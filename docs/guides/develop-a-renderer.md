@@ -333,6 +333,16 @@ what broke and where), or skipped:
   `:where(:root:not([data-selectable='false']))`, spread the kit's
   `useSelectControl` attributes onto each selection control, and mark other
   controls like toggles with `data-projections-action` so the check skips them.
+- **Edges, bands and labels drawn by checked primitives** — The checks find
+  routes, cards, status bands, chips and labels by the markers the kit's
+  primitives carry (`data-projections-surface`, `data-projections-route`,
+  `pk-label`), so a renderer built on them is checked without doing anything. A
+  stroked line, a band of text across a card or text on a chip that a renderer
+  draws outside them fails. Draw them with the kit, or spread its `routeMark`
+  (with `crossedCards`) onto links you route yourself. Where a renderer has
+  reviewed reason to draw its own, declare it once in `mountRenderer`'s
+  `uncheckedSurfaces`, a CSS selector mapped to the reason, and the check lists
+  it as exempt.
 
 These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for

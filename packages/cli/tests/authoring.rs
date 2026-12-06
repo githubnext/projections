@@ -2813,6 +2813,38 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
     );
 }
 
+/// A uv.lock locking `starlette` at `version`.
+fn uv_lock(version: &str) -> String {
+    format!(
+        "version = 1\nrevision = 5\nrequires-python = \">=3.10\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = {{ virtual = \".\" }}\ndependencies = [\n    {{ name = \"starlette\" }},\n]\n\n[package.metadata]\nrequires-dist = [{{ name = \"starlette\" }}]\n\n[[package]]\nname = \"starlette\"\nversion = \"{version}\"\nsource = {{ registry = \"https://pypi.org/simple\" }}\n"
+    )
+}
+
+/// A uv.lock bump from one pre-release to another (`0.65b0` to `0.66b1`) only moves a version.
+#[test]
+fn a_python_pre_release_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\ndependencies = [\"starlette\"]\n",
+    )
+    .unwrap();
+    fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+}
+
 /// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
 /// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
 #[test]
@@ -2858,4 +2890,73 @@ fn an_environment_file_alone_leaves_every_candidate_swept() {
         assert!(rows.contains(&(id, "ready")), "{id}: {rows:?}");
     }
     assert!(rows.iter().any(|(id, _)| *id == "workspace-dependencies"), "{rows:?}");
+}
+
+/// A tool that warns before it fails (Django's `UserWarning` about its secret key, then the `ImportError`) is reported
+/// by its error wherever the sweep says why, while its stderr keeps everything it said.
+#[test]
+#[cfg(unix)]
+fn a_failure_after_a_warning_is_reported_by_its_error() {
+    let script = "printf '%s\\n' \
+        'Extractor dj: Extractor tool python3 failed: python3 exited with exit status: 1: /app/settings.py:105: UserWarning: SECRET_KEY not configured, using a random temporary key.' \
+        '  warnings.warn(' \
+        \"ImportError: cannot import name 'Foo' from 'shop.core'\" >&2; exit 1";
+    let repo = scripted_repository(&[("dj", script)], 2, None);
+    let root = repo.path();
+    let error = "ImportError: cannot import name 'Foo' from 'shop.core'";
+    // Every extraction failed, so the sweep exits non-zero, its document on stdout all the same.
+    let output = cli(root, &["explore", "--sweep", "--trust", "--json", "--last", "1", "-p", "dj"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let cell = &swept["cells"][0];
+    assert!(
+        cell["error"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("exited with exit status: 1: {error}")),
+        "{cell}"
+    );
+    assert_eq!(cell["reason"], error, "{cell}");
+    assert!(cell["stderr"].as_str().unwrap().contains("UserWarning: SECRET_KEY"), "{cell}");
+    let output = cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "dj"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains(&format!("  dj: failed 1/1: {error}")), "{text}");
+}
+
+/// A repository whose `.gitignore` ignores dotfiles (`.*`) would ignore the bookmarks adopt writes: adopt and doctor
+/// say so, naming the rule and the fix, until the file is unignored.
+#[test]
+fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::write(root.join(".gitignore"), ".*\n!.gitignore\n!.github/\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Ignore dotfiles"]);
+    let warning = ".gitignore:1 (`.*`) ignores .projections-bookmarks.json, so Git won't commit it";
+    let output = cli(root, &["adopt", "prisma-schema", "--last", "3", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("Add `!.projections-bookmarks.json` to .gitignore, or commit it with `git add -f .projections-bookmarks.json`"),
+        "{stderr}"
+    );
+    assert!(adopted["notes"].to_string().contains(warning), "{adopted}");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    let flagged = |doctor: &Value| {
+        doctor["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["title"] == "Bookmarks" && item["status"] == "warn")
+    };
+    assert!(flagged(&doctor), "{doctor}");
+    // Unignored, nothing is said.
+    fs::write(
+        root.join(".gitignore"),
+        ".*\n!.gitignore\n!.github/\n!.projections-bookmarks.json\n",
+    )
+    .unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    assert!(!flagged(&doctor), "{doctor}");
 }

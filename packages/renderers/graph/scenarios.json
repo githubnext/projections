@@ -1892,6 +1892,14 @@
       "after": "fixtures/nuget-library-after.json"
     },
     {
+      "id": "nuget-project-references",
+      "title": "NuGet project references to a patched package",
+      "description": "A host with three target frameworks, below its project card, whose project references (its commands, security and core libraries, one referencing the next) end in the core's native package, which gets a patch upgrade in each. Nothing the frameworks declare reaches the references, so every one shows: the graph is wider and taller than its changes, which a diff opens on.",
+      "renderer": "dependencies",
+      "before": "fixtures/nuget-references-before.json",
+      "after": "fixtures/nuget-references-after.json"
+    },
+    {
       "id": "python-uv-workspace",
       "title": "Python uv workspace: a year of releases",
       "description": "Three projects in a uv workspace, read from uv.lock a year apart. Most packages move up a version, each one modified package; the core adopts pydantic, which brings its own packages, the API drops httpx's HTTP/2 extra, so h2 and its packages leave, newer anyio no longer needs sniffio, and the root swaps tomli for structlog, while pytest still pulls tomli in.",

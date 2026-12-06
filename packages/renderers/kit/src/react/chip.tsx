@@ -9,6 +9,7 @@ import {StatusTab} from './status-tab.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {ChipsContext} from './chips-context.js'
 import {useGrowSlack} from './grow-slack.js'
+import {surfaceMark} from '../surfaces.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -126,6 +127,7 @@ export function Chip({
       : {...(emphasis === undefined ? {} : {'--emphasis': emphasis}), ...(growth === undefined ? {} : {'--projections-grow': growth})}
   const attributes = {
     className: classes,
+    ...surfaceMark('chip'),
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
     // Outside a chip list, a growing chip keeps the room it hasn't taken after it; in one, its line keeps it (`Chips`).

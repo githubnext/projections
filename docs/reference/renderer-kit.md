@@ -974,6 +974,15 @@ layouts (trees, circle packings, lists). Compute one layout per stage, then draw
 a frame by interpolating `stages[from]` to `stages[to]` by `mix`. Only one
 step's move window is ever active, so layouts are never blended three ways.
 
+### `crossedCards`
+
+```ts
+crossedCards(route: Spline, cards: Iterable<RouteObstacle, any, any>, ends: Array<string>): Array<string>
+```
+
+The cards a route passes through, other than those it leaves and reaches (`ends`): those any of its samples falls
+inside, more than `crossingMargin` within their edges. Only cards its own bounds overlap are tested.
+
 ### `cubicPoint`
 
 ```ts
@@ -2970,6 +2979,33 @@ other to the other anywhere but within `ignore` of the given shared points
 meeting at a point, or running together along a stretch, cross there once
 if they leave on opposite sides from the ones they came from.
 
+### `routeMark`
+
+```ts
+routeMark(crosses: Array<string>): Record<string, string>
+```
+
+A route's marker for the `link-routes` check: `around` the cards, or `crossing` those it passes through, named in
+`data-projections-route-crosses` (see `crossedCards`). The kit's graph canvas marks every relationship it draws; a
+renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
+again over the others.
+
+### `RouteObstacle`
+
+```ts
+interface RouteObstacle extends Point
+```
+
+A card a route may cross: its ID and its centre and size, in layout units.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `"height": number` | The card's height, in layout units. |
+| `id` | `"id": string` | The card's ID, as `crossedCards` names it and `ends` leaves it out. |
+| `width` | `"width": number` | The card's width, in layout units. |
+| `x` | `"x": number` | Distance rightward. |
+| `y` | `"y": number` | Distance downward. |
+
 ### `RouteOptions`
 
 ```ts
@@ -3793,6 +3829,34 @@ summarySentence(items: Array<{ "added"?: number | undefined; "count": number; "m
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
 revision, `12 workspaces +1 −1 · 18 dependencies +2` for a comparison (changes that didn't happen are left out).
 
+### `surfaceAttribute`
+
+```ts
+surfaceAttribute: "data-projections-surface"
+```
+
+The attribute a kit primitive's outermost element carries, naming what it draws (`SurfaceKind`).
+
+### `SurfaceKind`
+
+```ts
+type SurfaceKind = "band" | "card" | "chip" | "group" | "route" | "status" | "table"
+```
+
+What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
+group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
+view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+relationship's line and its arrowhead). The renderer checks read
+these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
+
+### `surfaceMark`
+
+```ts
+surfaceMark(kind: SurfaceKind): { "data-projections-surface": SurfaceKind }
+```
+
+The attributes that mark an element as a kit primitive's `kind` of surface.
+
 ### `svgStatusWidth`
 
 ```ts
@@ -4113,6 +4177,15 @@ typeRoleClass(role: TypeRole): string
 
 The class that sets a type role on any element (`pk-type-<role>`), for markup without the kit's `Text`.
 
+### `uncheckedSurfacesAttribute`
+
+```ts
+uncheckedSurfacesAttribute: "data-projections-unchecked-surfaces"
+```
+
+The attribute of the element holding a renderer's reviewed exceptions to the `unchecked-surfaces` check, as JSON: CSS
+selectors, each with the reason what it matches is drawn outside the kit's primitives (`MountOptions.uncheckedSurfaces`).
+
 ### `unitProgress`
 
 ```ts
@@ -4364,7 +4437,7 @@ CardChangeMarks(__0: { "change": { "renamed"?: false | true | undefined; "status
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
 edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius less the inset, so it is concentric with
 the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
-words centred (see `SvgChangeStatus`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
+words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
 card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
 the border or pokes outside its corners. Draw it over the card's surface and under its text;
 everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
@@ -4410,14 +4483,25 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "className"?: string; "emphasis": number }): Element
+ChangeFooter(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "children"?: ReactNode; "className"?: string; "emphasis": number }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
 Its height is always reserved, for unchanged items too and at every
 progress, so status appearing or fading never moves anything. It shows the
 status (see `StatusText`) while the change is emphasized: empty at both
-endpoints and with highlighting off.
+endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
+the change; give them the same fade.
+
+### `ChangeGlyph`
+
+```ts
+ChangeGlyph(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "className"?: string; "description"?: string | undefined; "emphasis": number }): Element
+```
+
+A change-status cell holding only the icon of the change's last status part, for rows too narrow for a word (a
+table's columns): reserved on every row, tinted and faded with `emphasis`; size its cell with `className`. `description` (the change in words, by
+default its status) is its tooltip and what assistive technology hears.
 
 ### `ChangePills`
 
@@ -5082,6 +5166,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `"subjectNoun"?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
+| `uncheckedSurfaces` | `"uncheckedSurfaces"?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
 
@@ -5296,6 +5381,15 @@ Stack(__0: { "align"?: "baseline" | "center" | "end" | "start" | "stretch"; "as"
 
 Children in a column, `gap` steps of the space scale apart.
 
+### `StatusNotice`
+
+```ts
+StatusNotice(__0: { "children": ReactNode; "className"?: string }): Element
+```
+
+A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
+renderer checks see (`surfaceMark`).
+
 ### `StatusTab`
 
 ```ts
@@ -5325,7 +5419,7 @@ assistive technology.
 ### `SvgChangeStatus`
 
 ```ts
-SvgChangeStatus(__0: { "anchor"?: "end" | "middle" | "start"; "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "emphasis": number; "parts"?: Array<StatusPart> | undefined; "room"?: number | undefined; "x": number; "y": number }): Element | null
+SvgChangeStatus(__0: { "anchor"?: "end" | "middle" | "start"; "band"?: false | true; "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "emphasis": number; "parts"?: Array<StatusPart> | undefined; "room"?: number | undefined; "x": number; "y": number }): Element | null
 ```
 
 `StatusText` for SVG cards: one line at `x`, `y` (the text baseline) with
@@ -5879,7 +5973,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
+type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; uncheckedSurfaces?: Readonly<Record<string, string>>; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

@@ -13,6 +13,7 @@ import {CardIcon} from './card-icon.js'
 import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {isMassFold} from '../../mass-fold.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
 export const expanderMetrics = {size: 14, inset: 10}
@@ -41,6 +42,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
+      {...surfaceMark('card')}
       {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
       {...mark(node, emphasis)}

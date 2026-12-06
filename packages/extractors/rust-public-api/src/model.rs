@@ -291,6 +291,29 @@ pub(crate) mod glob_fixture {
         )
     }
 
+    /// [`serve`], also with `pub use http::*;`.
+    pub(crate) fn serve_over_http() -> Value {
+        let mut serve = serve();
+        serve["index"]["5"] = import(5, "http", "http", 30, true);
+        serve["index"]["0"]["inner"]["module"]["items"] = json!([1, 2, 5]);
+        serve["paths"]["30"] = json!({"crate_id": 21, "path": ["http"], "kind": "module"});
+        serve["external_crates"] = json!({"21": {"name": "http"}});
+        serve
+    }
+
+    /// The registry crate `http`: `pub struct Status;`.
+    pub(crate) fn http() -> Value {
+        document(
+            0,
+            vec![module(0, "http", true, &[1]), unit_struct(1, "Status")],
+            json!({
+                "0": {"crate_id": 0, "path": ["http"], "kind": "module"},
+                "1": {"crate_id": 0, "path": ["http", "Status"], "kind": "struct"}
+            }),
+            json!({}),
+        )
+    }
+
     /// `pub mod builder { pub struct Arg; pub struct ArgGroup; } pub use builder::Arg;
     /// pub struct Command; pub fn parse(name: &str)`.
     pub(crate) fn inner() -> Value {
@@ -461,6 +484,24 @@ mod tests {
         );
         // Resolving the sibling's own exports leaves no limitations of its own.
         assert!(extraction["metadata"].get("limitations").is_none());
+    }
+
+    #[test]
+    fn a_named_re_export_of_a_loaded_crates_variant_stays_a_re_export() {
+        // `pub use serve::Kind::Fast;`: a variant is declared only with its enum.
+        let mut facade = glob_fixture::named_facade();
+        facade["index"]["1"] = glob_fixture::import(1, "serve::Kind::Fast", "Fast", 10, false);
+        facade["paths"]["10"] = json!({"crate_id": 20, "path": ["facade_serve", "Kind", "Fast"], "kind": "variant"});
+        let mut serve = glob_fixture::serve();
+        serve["index"]["7"] = glob_fixture::item(7, Some("Fast"), json!({"variant": {"kind": "plain", "discriminant": null}}));
+        serve["paths"]["7"] = json!({"crate_id": 0, "path": ["facade_serve", "Kind", "Fast"], "kind": "variant"});
+        let serve = Dependency {
+            document: serve,
+            names: vec![(0, "facade_serve".to_owned())],
+        };
+        let extraction = api(&facade, &[serve], ".").unwrap();
+        assert!(entities(&extraction).contains(&("rust:facade::Fast", "re-export")));
+        assert_eq!(extraction["entities"][1]["data"]["contract"]["source"], "serve::Kind::Fast");
     }
 
     /// Adds `items` to the facade's index, and `children` to its root module.

@@ -143,19 +143,30 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
     // whether by a glob re-export; a named one only reads a workspace member's.
     let mut queue: VecDeque<(usize, Option<&str>, String, bool)> = first.into_iter().map(|(name, glob)| (0, root, name, glob)).collect();
     let (mut seen, mut loaded) = (BTreeSet::new(), BTreeMap::<&str, usize>::new());
+    // rustdoc names the crate that defines an item, which a re-export can reach through another crate.
+    let resolve = |package: Option<&str>, name: &str| match package {
+        Some(package) => dependency(&metadata, packages, package, name).or_else(|reason| match reason {
+            NOT_A_DEPENDENCY => reachable(&metadata, packages, package, name),
+            _ => Err(reason),
+        }),
+        None => Err("the documented package isn't in `cargo metadata`"),
+    };
+    // Named re-exports of crates that aren't documented for them (registry crates), which expand
+    // if a glob re-export documents the crate anyway.
+    let unqueued = |document: &Value| {
+        let queued: BTreeSet<String> = wanted(document).into_iter().map(|(name, _)| name).collect();
+        model::named_crates(document)
+            .into_iter()
+            .filter(|name| !queued.contains(name))
+            .collect::<Vec<_>>()
+    };
+    let mut deferred: Vec<(usize, Option<&str>, String)> = unqueued(document).into_iter().map(|name| (0, root, name)).collect();
     while let Some((from, package, name, glob)) = queue.pop_front() {
         if !seen.insert((from, name.clone())) {
             continue;
         }
-        let package = match package {
-            // rustdoc names the crate that defines an item, which a re-export can reach through another crate.
-            Some(package) => dependency(&metadata, packages, package, &name).or_else(|reason| match reason {
-                NOT_A_DEPENDENCY => reachable(&metadata, packages, package, &name),
-                _ => Err(reason),
-            }),
-            None => Err("the documented package isn't in `cargo metadata`"),
-        };
-        let package = match package {
+        let requested = package;
+        let package = match resolve(package, &name) {
             Ok(package) => package,
             Err(reason) => {
                 limitations.insert(format!("crate `{name}` was not documented: {reason}"));
@@ -163,8 +174,9 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
             }
         };
         let id = package["id"].as_str().unwrap_or_default();
-        // A registry crate's named re-exports stay `re-export` entities.
+        // A registry crate's named re-exports stay `re-export` entities, unless a glob documents it.
         if !glob && !members.contains(id) {
+            deferred.push((from, requested, name));
             continue;
         }
         if let Some(&document) = loaded.get(id) {
@@ -209,6 +221,7 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
                 let number = dependencies.len() + 1;
                 loaded.insert(id, number);
                 queue.extend(wanted(&document).into_iter().map(|(next, glob)| (number, Some(id), next, glob)));
+                deferred.extend(unqueued(&document).into_iter().map(|next| (number, Some(id), next)));
                 dependencies.push(Dependency {
                     document,
                     names: vec![(from, name)],
@@ -217,6 +230,14 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
             Err(_) => {
                 limitations.insert(format!("crate `{name}` was not documented: `cargo rustdoc` failed for `{spec}`"));
             }
+        }
+    }
+    for (from, package, name) in deferred {
+        if let Ok(package) = resolve(package, &name)
+            && let Some(&document) = package["id"].as_str().and_then(|id| loaded.get(id))
+            && !dependencies[document - 1].names.contains(&(from, name.clone()))
+        {
+            dependencies[document - 1].names.push((from, name));
         }
     }
     Ok((dependencies, limitations))
@@ -256,7 +277,7 @@ fn documented<'m>(
     }
 }
 
-/// The package that is crate `name` among package `from`'s dependencies.
+/// The package that is crate `name` among package `from`'s normal dependencies.
 /// Two (such as two versions, each renamed) can't be told apart by name.
 fn dependency<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &str) -> Result<&'m Value, &'static str> {
     let node = metadata["resolve"]["nodes"]
@@ -268,6 +289,7 @@ fn dependency<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &st
         .and_then(|node| node["deps"].as_array())
         .into_iter()
         .flatten()
+        .filter(|dependency| normal(dependency))
         .filter_map(|dependency| dependency["pkg"].as_str())
         .filter_map(|id| packages.iter().find(|package| package["id"] == id))
         .filter(|package| library(package).as_deref() == Some(name))
@@ -294,13 +316,10 @@ fn reachable<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &str
     let (mut queue, mut seen, mut found) = (VecDeque::from([from]), BTreeSet::from([from]), Vec::new());
     while let Some(id) = queue.pop_front() {
         let deps = nodes.get(id).and_then(|node| node["deps"].as_array()).into_iter().flatten();
-        // A dev- or build-dependency isn't part of a library's API; `dep_kinds` absent is a normal dependency.
-        let normal = deps.filter(|dependency| {
-            dependency["dep_kinds"]
-                .as_array()
-                .is_none_or(|kinds| kinds.iter().any(|kind| kind["kind"].is_null()))
-        });
-        for package in normal.filter_map(|dependency| dependency["pkg"].as_str()) {
+        for package in deps
+            .filter(|dependency| normal(dependency))
+            .filter_map(|dependency| dependency["pkg"].as_str())
+        {
             if !seen.insert(package) {
                 continue;
             }
@@ -317,6 +336,15 @@ fn reachable<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &str
         [] => Err(NOT_A_DEPENDENCY),
         _ => Err("more than one dependency has a crate of that name"),
     }
+}
+
+/// Whether a `cargo metadata` dependency edge is a normal dependency, which a
+/// library's API can use; a dev- or build-dependency isn't. Without
+/// `dep_kinds`, it is.
+fn normal(dependency: &Value) -> bool {
+    dependency["dep_kinds"]
+        .as_array()
+        .is_none_or(|kinds| kinds.iter().any(|kind| kind["kind"].is_null()))
 }
 
 /// A package's library crate name.
@@ -348,7 +376,8 @@ mod tests {
         let mut metadata = json!({
             "packages": [package("facade", "facade"), package("middle", "middle"), package("core@1", "core"), package("core@2", "core")],
             "resolve": {"nodes": [
-                {"id": "facade", "deps": [normal("middle")]},
+                // A dev-dependency on another version can't be what the library re-exports.
+                {"id": "facade", "deps": [normal("middle"), {"pkg": "core@2", "dep_kinds": [{"kind": "dev"}]}]},
                 {"id": "middle", "deps": [normal("core@1"), {"pkg": "core@2", "dep_kinds": [{"kind": "dev"}]}]}
             ]}
         });

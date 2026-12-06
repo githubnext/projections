@@ -39,6 +39,17 @@ impl Export<'_> {
     }
 }
 
+/// Whether `Builder::declare` declares an item on its own: what a module can contain.
+fn declarable(item: &Value) -> bool {
+    matches!(
+        inner(item),
+        Some((
+            "module" | "struct" | "union" | "enum" | "trait" | "function" | "constant" | "static" | "type_alias" | "macro" | "proc_macro",
+            _
+        ))
+    )
+}
+
 /// The namespaces an item's name is in: a unit or tuple struct's is its constructor's too.
 fn namespaces(item: &Value) -> u8 {
     match inner(item) {
@@ -260,13 +271,15 @@ impl<'a> Builder<'a> {
     }
 
     /// A named `use`: a local item, an item of a dependency whose rustdoc JSON
-    /// is loaded, or else a re-export of another crate's item.
+    /// is loaded, or else a re-export of another crate's item. An item only
+    /// its parent declares, such as an enum's variant, is a re-export too.
     fn named(&self, item: &'a Value, target: &Value) -> Export<'a> {
         let name = target["name"].as_str().unwrap_or_default().to_owned();
         let target_id = key(&target["id"]).ok();
         if let Some(id) = target_id.as_deref()
             && let Some(target_item) = self.item(id)
             && target_item["crate_id"] == 0
+            && declarable(target_item)
         {
             return Export {
                 name,
@@ -277,11 +290,13 @@ impl<'a> Builder<'a> {
                 },
             };
         }
-        if let Some((document, id)) = target_id.as_deref().and_then(|id| self.external(id).ok()) {
-            let namespaces = self.documents[document].index.get(&id).map_or(TYPES | VALUES | MACROS, namespaces);
+        if let Some((document, id)) = target_id.as_deref().and_then(|id| self.external(id).ok())
+            && let Some(target_item) = self.documents[document].index.get(&id)
+            && declarable(target_item)
+        {
             return Export {
                 name,
-                namespaces,
+                namespaces: namespaces(target_item),
                 target: Target::Item { document, id },
             };
         }

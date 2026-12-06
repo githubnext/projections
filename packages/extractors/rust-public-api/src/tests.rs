@@ -245,9 +245,9 @@ fn a_crate_that_cannot_be_documented_leaves_its_glob_re_export_as_a_limitation()
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A trusted context for a facade whose rustdoc JSON is `facade`, in a workspace with the member `facade-serve`
-/// and the registry crate `http`, which must never be documented.
-fn named_workspace(root: &Path, facade: Value, runs: Arc<Mutex<Vec<Run>>>) -> Context {
+/// A trusted context for a facade whose rustdoc JSON is `facade`, in a workspace with the member `facade-serve`,
+/// whose rustdoc JSON is `serve`, and the registry crate `http`, which both depend on.
+fn named_workspace(root: &Path, facade: Value, serve_document: Value, runs: Arc<Mutex<Vec<Run>>>) -> Context {
     fs::write(root.join("Cargo.toml"), "[package]\nname = \"facade\"\n").unwrap();
     let workspace = root.to_path_buf();
     let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "facade"}});
@@ -275,7 +275,7 @@ fn named_workspace(root: &Path, facade: Value, runs: Arc<Mutex<Vec<Run>>>) -> Co
                     "workspace_root": workspace,
                     "resolve": {"root": null, "nodes": [
                         {"id": facade_id, "deps": [{"name": "serve", "pkg": serve}, {"name": "http", "pkg": http}], "features": []},
-                        {"id": serve, "deps": [], "features": []},
+                        {"id": serve, "deps": [{"name": "http", "pkg": http}], "features": []},
                         {"id": http, "deps": [], "features": []}
                     ]}
                 })
@@ -285,8 +285,9 @@ fn named_workspace(root: &Path, facade: Value, runs: Arc<Mutex<Vec<Run>>>) -> Co
         let package = argv.iter().position(|arg| arg == "--package").map_or("facade", |at| argv[at + 1].as_str());
         let (file, document) = match package {
             "facade" => ("facade.json", facade.clone()),
-            "facade-serve@0.1.0" => ("facade_serve.json", model::glob_fixture::serve()),
-            other => bail!("`{other}` is not a workspace crate, and must not be documented"),
+            "facade-serve@0.1.0" => ("facade_serve.json", serve_document.clone()),
+            "http@1.0.0" => ("http.json", model::glob_fixture::http()),
+            other => bail!("`{other}` is not in the workspace"),
         };
         let target = Path::new(&argv[argv.iter().position(|arg| arg == "--target-dir").unwrap() + 1]).join("doc");
         fs::create_dir_all(&target)?;
@@ -299,7 +300,13 @@ fn named_workspace(root: &Path, facade: Value, runs: Arc<Mutex<Vec<Run>>>) -> Co
 fn named_re_exports_document_workspace_crates_and_leave_registry_crates_opaque() {
     let root = scratch_root();
     let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
-    let extraction = collect(&named_workspace(&root, model::glob_fixture::named_facade(), Arc::clone(&runs))).unwrap();
+    let extraction = collect(&named_workspace(
+        &root,
+        model::glob_fixture::named_facade(),
+        model::glob_fixture::serve(),
+        Arc::clone(&runs),
+    ))
+    .unwrap();
     let kind = |id: &str| {
         extraction["entities"]
             .as_array()
@@ -327,7 +334,7 @@ fn named_re_exports_document_workspace_crates_and_leave_registry_crates_opaque()
     facade["index"]["0"]["inner"]["module"]["items"] = json!([2]);
     facade["index"].as_object_mut().unwrap().remove("1");
     runs.lock().unwrap().clear();
-    let extraction = collect(&named_workspace(&root, facade, Arc::clone(&runs))).unwrap();
+    let extraction = collect(&named_workspace(&root, facade, model::glob_fixture::serve(), Arc::clone(&runs))).unwrap();
     assert!(
         extraction["entities"]
             .as_array()
@@ -336,6 +343,40 @@ fn named_re_exports_document_workspace_crates_and_leave_registry_crates_opaque()
             .any(|entity| entity["id"] == "rust:facade::Status")
     );
     assert_eq!(runs.lock().unwrap().len(), 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_named_re_export_of_a_registry_crate_a_glob_documents_expands() {
+    // The facade's `pub use http::Status`, and the sibling's `pub use http::*`, which documents `http`.
+    let root = scratch_root();
+    let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
+    let cx = named_workspace(
+        &root,
+        model::glob_fixture::named_facade(),
+        model::glob_fixture::serve_over_http(),
+        Arc::clone(&runs),
+    );
+    let extraction = collect(&cx).unwrap();
+    let status = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["id"] == "rust:facade::Status")
+        .unwrap();
+    assert_eq!(status["kind"], "struct");
+    assert_eq!(
+        status["data"]["attributes"],
+        json!([{"name": "reexportedFrom", "value": "http::Status"}])
+    );
+    // Documented once, for the glob.
+    let documented = runs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(argv, _)| argv.contains(&"http@1.0.0".to_owned()))
+        .count();
+    assert_eq!(documented, 1);
     fs::remove_dir_all(root).unwrap();
 }
 

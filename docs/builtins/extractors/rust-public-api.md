@@ -126,7 +126,9 @@ the sibling show up in this crate's API.
 Named re-exports of a crate outside the workspace, such as a registry crate
 (`pub use http::StatusCode;`), aren't expanded: each stays a single `re-export`
 entity whose `source` is the path it re-exports. (When a glob re-export already
-documents that crate, its named re-exports expand too.)
+documents that crate, its named re-exports expand too.) So does a named
+re-export of an enum's variant (`pub use sibling::Mode::Fast;`), which is
+declared only with its enum.
 
 As in Rust, the module's own names hide a glob's items of the same name and
 namespace; a name that two glob re-exports bring for different items is

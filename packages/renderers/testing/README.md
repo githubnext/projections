@@ -189,7 +189,10 @@ Build the bundle before the tests. The checks:
   its contents), or as an outline its contents sit under. Where a fill's curve
   meets the edge's, whichever is painted last dilutes the other's antialiased
   pixels, so an edge painted first is thinner around the curve than along its
-  sides. Checked in the primary view, in light and dark.
+  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
+  every row across it draws the edge where the others do, and no bordered box
+  inside a frame runs its border against the frame's. Checked in the primary
+  view, in light and dark.
 - `label-centring`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font

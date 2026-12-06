@@ -244,7 +244,11 @@ impl Runner {
         let step = event["step"].as_str().unwrap_or_default();
         match event["event"].as_str() {
             Some("start") => eprintln!(
-                "projections: preparing {step}: {} (log: {})",
+                "projections: preparing {step}{}: {} (log: {})",
+                event["after"]
+                    .as_str()
+                    .map(|earlier| format!(" again, since {earlier} ran before it"))
+                    .unwrap_or_default(),
                 event["run"]
                     .as_array()
                     .into_iter()

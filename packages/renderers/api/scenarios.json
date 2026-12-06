@@ -138,9 +138,16 @@
     {
       "id": "openapi-pet-store",
       "title": "Pet store API 1.1 (OpenAPI)",
-      "description": "The openapi-spec extraction of an OpenAPI 3.0 document: listPets gains a status filter and a lower page size limit, updatePet is replaced by deletePet, Pet gains a status, Dog's bark gains a value, an error code becomes a string and an API key scheme is added. Shared schemas read as their names, so Pet's new status shows once, on Pet.",
+      "description": "The openapi-spec extraction of an OpenAPI 3.0 document: listPets gains a status filter, the shared limit parameter a lower maximum, updatePet is replaced by deletePet, Pet gains a status, Dog's bark gains a value, an error code becomes a string and an API key scheme is added. Shared schemas and parameters read as their names, so Pet's new status shows once, on Pet, and the lower maximum once, on limit.",
       "before": "fixtures/openapi-before.json",
       "after": "fixtures/openapi-after.json"
+    },
+    {
+      "id": "openapi-swagger-inventory",
+      "title": "Inventory API 2.1 (Swagger)",
+      "description": "The openapi-spec extraction of a Swagger 2.0 document whose twelve operations share their responses and parameters, keeping x-acme-* extensions: the shared Problem response changes its schema, the shared id parameter's pattern tightens, one operation gains a scope and another a new permission, Status gains a value and a warehouse resource is added. Each shared change shows once, on the response or parameter, and the pattern as a quiet attribute.",
+      "before": "fixtures/openapi-swagger-before.json",
+      "after": "fixtures/openapi-swagger-after.json"
     },
     {
       "id": "long-type-one-property",

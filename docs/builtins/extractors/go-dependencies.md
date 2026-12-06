@@ -74,6 +74,14 @@ which carries their upgrades; one added or removed shows on its own. Toggle
 {
   "extractor": "go-dependencies",
   "id": "go-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "replace",
+      "go",
+      "toolchain"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Go dependencies"
 }

@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.4/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.5/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -219,14 +219,21 @@ adopt.
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never), `unknown` (fewer than four changes swept),
-   `partial` (failed on some changes, so not judged) or `failed` (failed on
-   every change); any failure is counted (`failed 13/20`). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. A cell with `presence`
-   (`added`, `removed` or `absent`) is a change that added or removed what the
-   projection describes, or lacked it on both sides: it isn't judged either,
-   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell with `presence` (`added`, `removed` or `absent`) is a change that
+   added or removed what the projection describes, or lacked it on both sides:
+   it isn't judged, whoever made it, and the row's `presence` counts them. Of
+   the rest, a cell marked `versionOnly` changed only versions (a dependency or
+   action bump, or a lockfile update that only moved transitive packages) and
+   doesn't count as a change. Only a projection whose definition lists its
+   version attributes in `presentation.versionAttributes` can be version-only;
+   explore fills it in for the built-in dependency and GitHub Actions
+   projections. A custom projection whose versions are what it shows leaves it
+   out and always counts them. A change marked `bot` (Renovate, Dependabot, a
+   release bot; `botChanges` counts them) counts a quarter as much. Both affect
+   only the ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.

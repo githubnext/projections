@@ -3,12 +3,25 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "petstore_auth(read:pets)"
+          },
+          {
+            "name": "body.file format",
+            "quiet": true,
+            "value": "binary"
+          },
+          {
+            "name": "header X-Request-ID format",
+            "quiet": true,
+            "value": "uuid"
+          }
+        ],
         "method": "POST",
         "path": "/pets/{petId}/photo",
-        "security": [
-          "petstore_auth(read:pets)"
-        ],
-        "signature": "(path petId: string, header X-Request-ID?: string($uuid), body?: { caption?: string(maxLength: 140), file: string($binary) } (multipart/form-data)) → 204",
+        "signature": "(path petId: string, header X-Request-ID?: string, body?: { caption?: string(maxLength: 140), file: string } (multipart/form-data)) → 204",
         "tags": [
           "photos"
         ]
@@ -26,12 +39,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "petstore_auth(write:pets)"
+          }
+        ],
         "method": "POST",
         "operationId": "createPets",
         "path": "/pets",
-        "security": [
-          "petstore_auth(write:pets)"
-        ],
         "signature": "createPets(body: NewPet (application/json, application/xml)) → 201, default: Error",
         "tags": [
           "pets"
@@ -50,14 +66,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "petstore_auth(write:pets) | api_key"
+          }
+        ],
         "method": "DELETE",
         "operationId": "deletePet",
         "path": "/pets/{petId}",
-        "security": [
-          "petstore_auth(write:pets)",
-          "api_key"
-        ],
-        "signature": "deletePet(path petId: string) → 204, 404: Error",
+        "signature": "deletePet(path petId: string) → 204, 404: NotFound",
         "tags": [
           "pets"
         ]
@@ -75,13 +93,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "petstore_auth(read:pets)"
+          }
+        ],
         "method": "GET",
         "operationId": "listPets",
         "path": "/pets",
-        "security": [
-          "petstore_auth(read:pets)"
-        ],
-        "signature": "listPets(query limit?: integer($int32, minimum: 1, maximum: 50) = 20, query status?: Status) → 200: Pet[], default: Error",
+        "signature": "listPets(limit, query status?: Status) → 200: Pet[], default: Error",
         "tags": [
           "pets"
         ]
@@ -99,13 +120,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "petstore_auth(read:pets)"
+          }
+        ],
         "method": "GET",
         "operationId": "showPetById",
         "path": "/pets/{petId}",
-        "security": [
-          "petstore_auth(read:pets)"
-        ],
-        "signature": "showPetById(path petId: string) → 200: Pet, 404: Error, default: Error",
+        "signature": "showPetById(path petId: string) → 200: Pet, 404: NotFound, default: Error",
         "tags": [
           "pets"
         ]
@@ -119,6 +143,58 @@
       "id": "operation:showPetById",
       "kind": "operation",
       "label": "GET /pets/{petId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "int32"
+          }
+        ],
+        "signature": "query limit?: integer(minimum: 1, maximum: 50) = 20"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "parameter:limit",
+      "kind": "parameter",
+      "label": "limit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Error"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "response:Error",
+      "kind": "response",
+      "label": "Error"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Error"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "response:NotFound",
+      "kind": "response",
+      "label": "NotFound"
     },
     {
       "confidence": "authoritative",
@@ -303,7 +379,14 @@
     {
       "confidence": "authoritative",
       "data": {
-        "signature": "readonly id: integer($int64)"
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "int64"
+          }
+        ],
+        "signature": "readonly id: integer"
       },
       "evidence": [
         {
@@ -378,7 +461,7 @@
     {
       "confidence": "authoritative",
       "data": {
-        "signature": "\"available\" | \"pending\" | \"sold\""
+        "signature": "enum(string)"
       },
       "evidence": [
         {
@@ -389,6 +472,51 @@
       "id": "schema:Status",
       "kind": "schema",
       "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"available\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"available\"",
+      "kind": "value",
+      "label": "available"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"pending\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"pending\"",
+      "kind": "value",
+      "label": "pending"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"sold\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"sold\"",
+      "kind": "value",
+      "label": "sold"
     },
     {
       "confidence": "authoritative",
@@ -425,9 +553,9 @@
     "document": "openapi.yaml",
     "limitations": [
       "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
-      "Documentation (summaries, descriptions, examples) and extensions (x-*) are left out, so changes to them don't show.",
+      "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
       "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
-      "Schemas read as their names where the document references them, and are written out where it declares them inline."
+      "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline."
     ],
     "specification": "OpenAPI",
     "specificationVersion": "3.0.3",
@@ -524,6 +652,30 @@
       "id": "contains:schema%3APet:schema%3APet%20tag",
       "kind": "contains",
       "to": "schema:Pet tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22available%22",
+      "kind": "contains",
+      "to": "schema:Status \"available\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22pending%22",
+      "kind": "contains",
+      "to": "schema:Status \"pending\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22sold%22",
+      "kind": "contains",
+      "to": "schema:Status \"sold\""
     }
   ],
   "schema": "api/v0"

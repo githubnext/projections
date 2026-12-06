@@ -117,11 +117,11 @@ fn covers(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
 /// The page's URL asking its renderers to fit the content whole, whatever size that draws its text at: everything, or
 /// what the request focuses on.
 fn fitted(options: &Capture) -> String {
-    if options.focusable {
+    if options.url.contains("&fit=1") {
+        options.url.clone()
+    } else if options.focusable {
         // A comparison asked only to fit opens on its changes.
         format!("{}&focus=all&fit=1", options.url)
-    } else if options.url.contains("&fit=1") {
-        options.url.clone()
     } else {
         format!("{}&fit=1", options.url)
     }
@@ -312,17 +312,17 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     let page = f64::from(start);
     // One pixel of the first capture, CSS px.
     let pixel = 1.0 / (options.scale * zoom);
-    let Some(estimate) = estimate(browser, session, deadline)? else {
-        return Ok(None);
-    };
     // An estimate within the page can still leave content cut off: a renderer that opens on part of it (a diff's
     // changes) reports that part's shape, and cuts what is around it off at the frame's edges. A focus the request asks
-    // for (`--focus`, `--entity`) frames part of it on purpose.
+    // for (`--focus`, `--entity`) frames part of it on purpose, so then only the estimate tells.
+    let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page || options.focusable) else {
+        return Ok(None);
+    };
     let Some(Drawn {
         frames,
         boxes: opened,
         edges,
-    }) = steady(browser, session, options, deadline)?.filter(|drawn| estimate > page || options.focusable && drawn.edges.contains(&true))
+    }) = steady(browser, session, options, deadline)?.filter(|drawn| estimate > page || drawn.edges.contains(&true))
     else {
         return Ok(None);
     };

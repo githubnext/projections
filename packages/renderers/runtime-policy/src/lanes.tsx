@@ -61,7 +61,7 @@ export function Lane({hook, frame}: {hook: HookItem; frame: Frame}) {
           </span>
           {stability && <span className="rp-meta">{stabilityText[stability] ?? stability}</span>}
         </button>
-        <Warnings entity={hook.entity} />
+        <Warnings entity={hook.entity} was={frame.side === 'diff' && hook.row.after ? hook.row.before : undefined} />
         {frame.comparing && <Status item={hook} strength={strength} inherited={false} />}
       </div>
       <Head frame={frame} cells={['Rule', 'Effect', 'Applies to']} status={status} as="div" />

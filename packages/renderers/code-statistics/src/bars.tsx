@@ -16,7 +16,7 @@ function BarRow({item, scale, p}: {item: Series; scale: number; p: RowPresentati
           {item.previousLabel && <del className="stat-was-label">{item.previousLabel}</del>}
           {item.label}
         </span>
-        <StatNote text={p.note(item)} />
+        <StatNote text={p.note(item)} changes={p.noteChanges(item)} />
       </span>
       <span className="stat-track">
         <Bar

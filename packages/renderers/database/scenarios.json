@@ -19,6 +19,13 @@
       "after": "fixtures/payments-after.json"
     },
     {
+      "id": "column-defaults",
+      "title": "Prisma: two columns' defaults change",
+      "description": "Only defaults change: a new account's plan starts as trial rather than free, and an invoice is due in 14 days rather than 30. Each column shows its old and new default.",
+      "before": "fixtures/prisma-defaults-before.json",
+      "after": "fixtures/prisma-defaults-after.json"
+    },
+    {
       "id": "django-library",
       "title": "Django: publishers and loans",
       "description": "A Django library app read by django-schema from its model registry: a Publisher table arrives and books gain a nullable foreign key to it, author names widen to 200 characters, page counts become a PositiveIntegerField and the check constraint it replaces is dropped, and loans gain a member/due-date index.",

@@ -1,5 +1,13 @@
 // Parts of a drawn card: its kind line, boundary heading, status footer and diff lines.
-import {identifier, keyed, kindAttribute, kindNoteAttribute, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  changedValue,
+  changedValueOf,
+  identifier,
+  keyed,
+  kindAttribute,
+  kindNoteAttribute,
+  wrapAttribute,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {entityKindLine, kindText, type KindLineText} from '../../card-text.js'
@@ -60,6 +68,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
                 key={at}
                 className={tones[span.tone]}
                 {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteAttributes : {})}
+                {...(span.tone === 'was' || span.tone === 'now' ? (line.of ? changedValueOf(line.of) : changedValue) : {})}
               >
                 {span.text}
               </tspan>

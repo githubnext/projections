@@ -1,8 +1,9 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldChanges, formatValue} from '@githubnext/projections-renderer-kit'
+import {formatValue, sameValue} from '@githubnext/projections-renderer-kit'
+import {otherFields} from './field-lines.js'
 import {keyColumnNames, keyColumnsShown, keyType} from './vocabulary.js'
-import {baseType} from './types.js'
+import {baseType, columnType} from './types.js'
 
 /** One thing that changed about a row, in words, with the old and new values when there are any. */
 export interface ChangeLine {
@@ -16,20 +17,11 @@ export interface ChangeLine {
 const text = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : undefined)
 export const both = (row: EntityChange<Entity>) => row.before !== undefined && row.after !== undefined
 
-/** Changed `data` fields other than those already said, by name, as one line. */
-function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
-  // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
-  const keys = fieldChanges(before, after)
-    .filter(change => change.source === 'data' && !said.includes(change.key))
-    .map(change => change.key)
-  return keys.length ? [{key: 'fields', word: `${keys.join(', ')} changed`}] : []
-}
-
 /**
  * What changed about a column, from its two versions only: its name
  * (`Renamed`), its shown type (`Type changed`, the native type when the
  * extractor knows it, else the declared one), its nullability (`Made
- * required`, `Made optional`), else the names of its other changed fields.
+ * required`, `Made optional`), else each other field that changed, with its old and new value.
  */
 export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
   const {before, after} = row
@@ -50,9 +42,14 @@ export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
   }
   const was = before.data?.nullable === true,
     now = after.data?.nullable === true
-  if (was && !now) lines.push({key: 'nullable', word: 'Made required'})
-  if (!was && now) lines.push({key: 'nullable', word: 'Made optional'})
-  return lines.length ? lines : otherFields(before, after, [])
+  // Its shown type, which ends in `?` while it is nullable: `varchar(320)?` → `varchar(320)`.
+  if (was !== now) {
+    lines.push({key: 'nullable', word: was ? 'Made required' : 'Made optional', before: columnType(before), after: columnType(after)})
+  }
+  // Its other fields when nothing above changed: a type change takes its arguments with it (`maxLength`), and whether
+  // a default is declared follows a changed default, which says it (Django declares `default=None` as `null` too).
+  const defaultChanged = !sameValue(before.data?.default, after.data?.default)
+  return lines.length ? lines : otherFields(before, after, defaultChanged ? ['hasDefault'] : [])
 }
 
 /**
@@ -122,3 +119,5 @@ export function markerChanges(row: EntityChange<Entity>, title: string): ChangeL
       : {...line, key: `key-${line.key}`, word: `${title} ${line.word.charAt(0).toLowerCase()}${line.word.slice(1)}`},
   )
 }
+
+export {rowShows} from './field-lines.js'

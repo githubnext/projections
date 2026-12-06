@@ -2,7 +2,7 @@ import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
 import {EntityCard, Icon, Prose, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
 import {dataOf} from './sections.js'
-import {asText, facts, lockText} from './facts.js'
+import {asText, facts, lockText, messagesOf} from './facts.js'
 import type {Direction, Entry, Section, Side, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 
@@ -124,14 +124,6 @@ function Meta({item, diff}: {item: WorkflowItem; diff: boolean}) {
       )}
     </p>
   )
-}
-
-/** The messages of an entity's findings. */
-function messagesOf(entity: WorkflowItem['entity'] | undefined): string[] {
-  const findings = dataOf(entity).findings
-  return (Array.isArray(findings) ? findings : [])
-    .map(finding => (typeof finding === 'object' && finding !== null ? (finding as Record<string, unknown>).message : undefined))
-    .filter((message): message is string => typeof message === 'string')
 }
 
 /**

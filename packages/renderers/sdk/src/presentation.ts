@@ -42,6 +42,21 @@ export const wrapAttribute = 'data-projections-wrap'
 export const wrapped = (key: string) => ({[wrapAttribute]: key}) as const
 
 /**
+ * Marks a part of an item that shows what changed in it, in diff mode: a value's old and new text (the kit's
+ * `ValueChange`, `ValueText` and `SvgValueChange`, a graph card's field lines), or a list member it gained or lost
+ * (`ValueList`, `ChangePills`, `MatrixGrid`). The built-in `changes-shown` check fails a modified item that the diff
+ * marks without showing any: `<del>` and `<ins>` count too, so a renderer's own old and new values need no mark. Empty,
+ * the part shows the change of the item it is drawn in; a JSON array of IDs (`changedValueOf`) names the items whose
+ * change it shows, for a part drawn outside their elements, such as a card's line about one of its parts or a
+ * relationship's label drawn over the cards.
+ */
+export const changedValueAttribute = 'data-projections-changed-value'
+/** Spread onto an element (HTML or SVG) that shows a changed value or member: `<span {...changedValue}>`. */
+export const changedValue = {[changedValueAttribute]: ''} as const
+/** Marks an element that shows the change of the items `ids` names, wherever it is drawn (see `changedValueAttribute`). */
+export const changedValueOf = (ids: readonly string[]) => ({[changedValueAttribute]: JSON.stringify(ids)}) as const
+
+/**
  * Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it
  * (`kindNoteAttribute`, in the same parent element). The built-in `kind-lines` check fails a kind cut at its start
  * (`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a

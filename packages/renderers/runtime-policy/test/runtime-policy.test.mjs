@@ -223,7 +223,7 @@ test('a modified rule and policy show old and new values in place', async () => 
   const markup = renderToStaticMarkup(createElement(RuntimePolicyView, props(comparisonModel(after, monitor, comparison), init)))
   assert.match(
     markup,
-    /mode <span class="pk-value-change rp-change" data-layout="inline"><del class="pk-change-pill" data-change="removed">.*?<code class="pk-code" data-projections-identifier="">enforce<\/code><\/span><\/del>.*?<ins class="pk-change-pill" data-change="added">.*?<code class="pk-code" data-projections-identifier="">monitor<\/code><\/span><\/ins>/u,
+    /mode <span class="pk-value-change rp-change" data-layout="inline" data-projections-changed-value=""><del class="pk-change-pill" data-change="removed">.*?<code class="pk-code" data-projections-identifier="">enforce<\/code><\/span><\/del>.*?<ins class="pk-change-pill" data-change="added">.*?<code class="pk-code" data-projections-identifier="">monitor<\/code><\/span><\/ins>/u,
   )
   assert.match(plain(markup), /was Kill \(Sigkill\)→, now Kill \(Sigkill\) \(elided in monitor mode\)/u)
   assert.match(plain(markup), /Mode changed/u)

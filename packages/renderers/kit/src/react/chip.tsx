@@ -2,6 +2,7 @@
 // status tab under it.
 import {Children, use, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {memberMark} from './changed-value.js'
 import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
@@ -130,6 +131,7 @@ export function Chip({
     ...surfaceMark('chip'),
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
+    ...memberMark(change, pane),
     // Outside a chip list, a growing chip keeps the room it hasn't taken after it; in one, its line keeps it (`Chips`).
     ...(growth === undefined ? {} : {'data-projections-grows': '', ...(listed ? {} : {'data-chip-alone': ''})}),
     // A held pane shows one revision: what it marks is in its hue, never struck through (chips.css).

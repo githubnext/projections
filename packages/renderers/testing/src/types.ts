@@ -186,6 +186,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'changedValues'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -590,6 +591,7 @@ export type CheckId =
   | 'mixed-treatments'
   | 'text-breaks'
   | 'kind-lines'
+  | 'changes-shown'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

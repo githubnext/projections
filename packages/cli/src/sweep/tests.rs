@@ -934,3 +934,39 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
         1
     );
 }
+
+#[test]
+fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let resolve = |given: &str| super::Window::resolve(&runner, root, given).ok().map(|window| window.start);
+    let range = |given: &str| super::Range {
+        last: 3,
+        since: Some(super::Window::resolve(&runner, root, given).unwrap()),
+        head: Some("a".repeat(40)),
+        commits: vec!["b".repeat(40)],
+    };
+    let head = "a".repeat(40);
+    let asks =
+        |range: &super::Range, last: Option<u16>, since: &str| super::range::asks_for(range, last, Some(since), Some(&head), resolve);
+    // A date, however it is written: by when it starts.
+    let dated = range("2026-11-01T00:00:00Z");
+    assert!(asks(&dated, None, "2026-11-01T00:00:00+00:00"));
+    assert!(asks(&dated, Some(3), "2026-11-01T00:00:00Z"));
+    assert!(!asks(&dated, None, "2026-11-02"));
+    assert!(!asks(&dated, Some(20), "2026-11-01T00:00:00Z"));
+    // A duration as written, however long ago the sweep resolved it.
+    let relative = range("30d");
+    assert!(asks(&relative, None, "30 days"));
+    assert!(!asks(&relative, None, "29d"));
+    // Not once HEAD has moved.
+    assert!(!super::range::asks_for(
+        &relative,
+        None,
+        Some("30d"),
+        Some(&"c".repeat(40)),
+        resolve
+    ));
+}

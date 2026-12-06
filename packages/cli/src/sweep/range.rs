@@ -142,14 +142,31 @@ pub fn recorded(runner: &Runner) -> Option<Range> {
 
 /// Whether `adopt`'s `--last` and `--since` ask for the range `range` covered: unset, they do, wherever `HEAD` is now;
 /// set, they do when each matches the sweep's (an unset `--last` matching any) and `HEAD` is the one it swept back
-/// from, so a relative `--since` that has moved on since still means the very changes it swept.
-fn asks_for(range: &Range, last: Option<u16>, since: Option<&str>, head: Option<&str>) -> bool {
+/// from, so a relative `--since` that has moved on since still means the very changes it swept. Durations match as
+/// written (`30d` and `30 days` alike); dates by when they start, as `resolve` reads them (`2026-11-01T00:00:00Z` and
+/// `2026-11-01T00:00:00+00:00` alike).
+pub(super) fn asks_for(
+    range: &Range,
+    last: Option<u16>,
+    since: Option<&str>,
+    head: Option<&str>,
+    resolve: impl Fn(&str) -> Option<i64>,
+) -> bool {
     if last.is_none() && since.is_none() {
         return true;
     }
     let same_since = match (since, &range.since) {
         (None, None) => true,
-        (Some(given), Some(window)) => matches!((window::since(given), window::since(&window.given)), (Ok(a), Ok(b)) if a == b),
+        (Some(given), Some(window)) => match (window::since(given), window::since(&window.given)) {
+            (Ok(a), Ok(b)) if a.ends_with(".ago") || b.ends_with(".ago") => a == b,
+            (Ok(_), Ok(_)) => {
+                let start = Some(window.start)
+                    .filter(|start| *start != i64::MIN)
+                    .or_else(|| resolve(&window.given));
+                start.is_some() && resolve(given) == start
+            }
+            _ => false,
+        },
         _ => false,
     };
     same_since && last.is_none_or(|last| usize::from(last) == range.last) && head.is_some() && range.head.as_deref() == head
@@ -172,7 +189,8 @@ pub fn adopt_changes(runner: &Runner, root: &Path, last: Option<u16>, since: Opt
     let mut notes = Vec::new();
     let head = runner.resolve(root, "HEAD").ok();
     let chosen = last.is_some() || since.is_some();
-    let recorded = recorded(runner).filter(|range| asks_for(range, last, since, head.as_deref()));
+    let resolve = |given: &str| Window::resolve(runner, root, given).ok().map(|window| window.start);
+    let recorded = recorded(runner).filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
     let (last, window, changes) = match &recorded {
         Some(range) => {
             let (changes, which, exact, window) = range.changes(runner, root)?;

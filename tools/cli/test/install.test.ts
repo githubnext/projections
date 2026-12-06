@@ -88,11 +88,22 @@ test('formerPackage: a project still on the former SDK name gets the rename and 
     const found = formerPackage({[field]: {'@githubnext/projections': spec}}, 'renderer')
     assert.match(
       found?.message ?? '',
-      /renderer\/package\.json depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u,
+      /renderer[\\/]package\.json depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u,
     )
-    assert.match(found?.hint ?? '', new RegExp(`\\(cd renderer && npm pkg delete "${field}\\.@githubnext/projections"\\)`, 'u'))
+    assert.ok(found?.hint.includes(`npm pkg delete "${field}.@githubnext/projections" --prefix renderer,`), found?.hint)
     assert.match(found?.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\/ in the renderer's imports/u)
   }
+  // Every entry goes, an override's too, and a path with a space is quoted.
+  const scaffolded = formerPackage(
+    {dependencies: {'@githubnext/projections': spec}, overrides: {'@githubnext/projections': spec}},
+    '/work/my renderer',
+  )
+  assert.ok(
+    scaffolded?.hint.includes(
+      `npm pkg delete "dependencies.@githubnext/projections" "overrides.@githubnext/projections" --prefix '/work/my renderer',`,
+    ),
+    scaffolded?.hint,
+  )
 })
 
 test("withoutNpmConfig: the project's npm doesn't inherit this workspace's npm run configuration", () => {

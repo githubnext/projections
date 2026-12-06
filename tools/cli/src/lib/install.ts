@@ -106,19 +106,28 @@ interface Manifest {
   [key: string]: unknown
 }
 
+/** A shell word: single-quoted, with embedded single quotes closed, escaped and reopened. */
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`
+}
+
 /** The SDK's name before it was renamed `@githubnext/projections-sdk`. */
 export const FORMER_PACKAGE = '@githubnext/projections'
 
 /**
  * Why a project that still depends on the SDK's former name can't be pointed at the tarball, with the fix: npm would
- * install the former dependency too, from a tarball that no longer exists. Undefined when it doesn't.
+ * install the former dependency too, from a tarball that no longer exists. The fix deletes every entry of it (a
+ * scaffolded renderer has one in `overrides` too). Undefined when it doesn't.
  */
 export function formerPackage(manifest: Manifest, project: string): {message: string; hint: string} | undefined {
-  const field = (['dependencies', 'devDependencies', 'overrides'] as const).find(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
-  if (!field) return undefined
+  const fields = (['dependencies', 'devDependencies', 'overrides'] as const).filter(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
+  if (!fields.length) return undefined
+  const keys = fields.map(field => `"${field}.${FORMER_PACKAGE}"`).join(' ')
+  // A plain path is a shell word as it is, on any platform; another is quoted for a POSIX shell.
+  const directory = /^[\w./:\\-]+$/u.test(project) ? project : shellQuote(project)
   return {
     message: `${join(project, 'package.json')} depends on ${FORMER_PACKAGE}, which was renamed ${PACKAGE}`,
-    hint: `Remove the former dependency with (cd ${project} && npm pkg delete "${field}.${FORMER_PACKAGE}"), then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,
+    hint: `Remove the former dependency with npm pkg delete ${keys} --prefix ${directory}, then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,
   }
 }
 

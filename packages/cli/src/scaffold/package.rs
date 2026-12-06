@@ -169,17 +169,24 @@ pub fn renderer_package_version(package: &Path) -> Option<String> {
 }
 
 /// Why the renderer package in `package` (shown as `shown`) still depends on
-/// [`FORMER_RENDERER_PACKAGE`], with the one-line fix; `None` when it doesn't.
+/// [`FORMER_RENDERER_PACKAGE`], with the one-line fix that deletes each entry of
+/// it and installs the renamed package; `None` when it doesn't.
 /// Its subpaths are unchanged, so its imports need only the new name.
 fn former_package(package: &Path, shown: &str) -> Option<String> {
     let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
-    let field = ["dependencies", "devDependencies"]
+    // Every entry goes, or npm still fetches the former one: a renderer scaffolded from a local pack overrides it too.
+    let keys: Vec<String> = ["dependencies", "devDependencies", "overrides"]
         .into_iter()
-        .find(|field| manifest[field].get(FORMER_RENDERER_PACKAGE).is_some())?;
-    Some(format!(
-        "{shown} depends on {FORMER_RENDERER_PACKAGE}, which was renamed {RENDERER_PACKAGE}: run npm pkg delete \"{field}.{FORMER_RENDERER_PACKAGE}\" && npm install {} there, and replace {FORMER_RENDERER_PACKAGE}/ with {RENDERER_PACKAGE}/ in its imports",
-        release_tarball(VERSION)
-    ))
+        .filter(|field| manifest[field].get(FORMER_RENDERER_PACKAGE).is_some())
+        .map(|field| format!("\"{field}.{FORMER_RENDERER_PACKAGE}\""))
+        .collect();
+    (!keys.is_empty()).then(|| {
+        format!(
+            "{shown} depends on {FORMER_RENDERER_PACKAGE}, which was renamed {RENDERER_PACKAGE}: run npm pkg delete {} && npm install {} there, and replace {FORMER_RENDERER_PACKAGE}/ with {RENDERER_PACKAGE}/ in its imports",
+            keys.join(" "),
+            release_tarball(VERSION)
+        )
+    })
 }
 
 /// A version without a development build's suffix: `npm run tools -- install`

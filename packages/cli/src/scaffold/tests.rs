@@ -184,6 +184,18 @@ fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
             "{message}"
         );
     }
+    // Each entry goes: one in dependencies and an override, as a renderer scaffolded from a local pack has.
+    let former = "file:../packs/githubnext-projections-0.3.3.tgz";
+    fs::write(
+        package.join("package.json"),
+        json!({"dependencies": {"@githubnext/projections": former}, "overrides": {"@githubnext/projections": former}}).to_string(),
+    )
+    .unwrap();
+    let message = version_mismatch(package, "flags/renderer").unwrap();
+    assert!(
+        message.contains("npm pkg delete \"dependencies.@githubnext/projections\" \"overrides.@githubnext/projections\" && npm install"),
+        "{message}"
+    );
 }
 
 #[test]

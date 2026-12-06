@@ -189,8 +189,11 @@ pub(super) fn unbuilt(
             }
         }
     }
+    let steps = prepare_steps(project);
     needed
         .into_iter()
+        // A declared prepare step that builds the package builds it in each revision's workspace.
+        .filter(|(name, _)| !steps.iter().any(|step| builds(step, name, &dependencies[name].directory)))
         .map(|(name, (target, local))| {
             let package = dependencies[name];
             let built = if local { ", built only in this working tree" } else { "" };
@@ -201,6 +204,70 @@ pub(super) fn unbuilt(
                 tsconfig.unwrap_or("its tsconfig"))})
         })
         .collect()
+}
+
+/// The prepare steps the project's environment file declares, as the working tree has it; none when it has none, or
+/// can't be read.
+fn prepare_steps(project: &Path) -> Vec<crate::environment::Step> {
+    let Some(root) = project
+        .ancestors()
+        .nth(crate::project::prefix().split('/').filter(|part| !part.is_empty()).count())
+    else {
+        return Vec::new();
+    };
+    crate::project::directories()
+        .iter()
+        .map(|directory| format!("{directory}/{}", crate::environment::FILE))
+        .find_map(|path| {
+            let text = std::fs::read_to_string(root.join(&path)).ok()?;
+            crate::environment::parse(&path, &text).ok()
+        })
+        .map(|environment| environment.prepare)
+        .unwrap_or_default()
+}
+
+/// Flags that choose which packages of a workspace a command runs for, followed by the package or a pattern.
+const FILTERS: [&str; 6] = ["--filter", "-F", "--workspace", "-w", "--scope", "--projects"];
+
+/// Whether a prepare step builds the package `name` in `directory` (project-relative): it runs from that directory or one
+/// above it, a build (`npm run build`, `pnpm -r build`, `tsc -b`, `turbo run build`), and any workspace filter it gives
+/// names the package, its directory or a pattern. A step's own script may build less than this says, which only its
+/// failure would show.
+fn builds(step: &crate::environment::Step, name: &str, directory: &str) -> bool {
+    let package = match crate::project::prefix() {
+        "" => directory.to_owned(),
+        prefix if directory.is_empty() => prefix.to_owned(),
+        prefix => format!("{prefix}/{directory}"),
+    };
+    let from = step.directory.trim_matches('/').trim_start_matches("./");
+    let above = matches!(from, "" | ".") || package == from || package.starts_with(&format!("{from}/"));
+    let words: Vec<&str> = step
+        .run
+        .iter()
+        .flat_map(|argument| argument.split(|character: char| character.is_whitespace() || character == '&' || character == ';'))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let building = words
+        .iter()
+        .any(|word| ["build", "tsc", "compile"].iter().any(|verb| word.contains(verb)));
+    let filters: Vec<&str> = words
+        .iter()
+        .enumerate()
+        .filter_map(|(index, word)| match word.split_once('=') {
+            Some((flag, value)) if FILTERS.contains(&flag) => Some(value),
+            _ if FILTERS.contains(word) => words.get(index + 1).copied(),
+            _ => None,
+        })
+        .collect();
+    let chosen = filters.is_empty()
+        || filters.iter().any(|filter| {
+            let filter = filter.trim_matches(['\'', '"']);
+            filter.contains('*')
+                || filter.contains("...")
+                || filter == name
+                || (!directory.is_empty() && filter.trim_start_matches("./").trim_end_matches('/') == directory)
+        });
+    above && building && chosen
 }
 
 /// The project's environment file, where prepare steps are declared.

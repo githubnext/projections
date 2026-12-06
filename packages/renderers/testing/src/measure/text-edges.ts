@@ -1,6 +1,6 @@
 // Text drawn where its boxes don't hold it: before the start of a box that cuts it with an ellipsis, and past its
 // item's top or bottom.
-import {describe} from './paint.js'
+import {describe, visible} from './paint.js'
 import {paddingBox, rounded, textTolerance, type Measured} from './text-geometry.js'
 
 /**
@@ -18,39 +18,73 @@ function cutStart(text: Measured): {clipper: HTMLElement; amount: number} | unde
   return undefined
 }
 
-/** Whether a box overlaps another item's: one neither inside the item nor holding it. */
-function overItem(item: Element, box: {top: number; bottom: number; left: number; right: number}): boolean {
+interface Box {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
+/** Whether a box overlaps another item's, one shown and neither inside the item nor holding it. */
+function overItem(item: Element, box: Box): boolean {
   return [...document.querySelectorAll('[data-entity-id]')].some(other => {
-    if (other === item || other.contains(item) || item.contains(other)) return false
+    if (other === item || other.contains(item) || item.contains(other) || !visible(other)) return false
     const at = other.getBoundingClientRect()
     return at.width > 0 && at.height > 0 && box.left < at.right && box.right > at.left && box.top < at.bottom && box.bottom > at.top
   })
 }
 
 /**
+ * Where a text's ancestors let it show: inside every box whose overflow clips or scrolls it, on the axes it does.
+ * Undefined under a line clamp, which hides lines whole.
+ */
+function shownArea(text: Measured): Box | undefined {
+  let shown: Box = {top: -Infinity, bottom: Infinity, left: -Infinity, right: Infinity}
+  for (let node: HTMLElement | null = text.block; node && node !== document.documentElement; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    if ((style.getPropertyValue('-webkit-line-clamp') || 'none') !== 'none') return undefined
+    const [across, down] = [style.overflowX !== 'visible', style.overflowY !== 'visible']
+    if (!across && !down) continue
+    const box = paddingBox(node, style)
+    shown = {
+      top: down ? Math.max(shown.top, box.top) : shown.top,
+      bottom: down ? Math.min(shown.bottom, box.bottom) : shown.bottom,
+      left: across ? Math.max(shown.left, box.left) : shown.left,
+      right: across ? Math.min(shown.right, box.right) : shown.right,
+    }
+  }
+  return shown
+}
+
+/**
  * How far an item's text is drawn past the top or bottom of the item (the nearest element with a `data-entity-id`),
- * over another item beside it: a row that keeps a fixed height while its text wraps onto more lines. Text hanging past
- * its item into room left for it (a status tab under a pill) draws over nothing and passes.
+ * over another item beside it: a row that keeps a fixed height while its text wraps onto more lines. Only what its
+ * ancestors' overflow shows counts; text hanging past its item into room left for it (a status tab under a pill), or
+ * over an item that isn't shown, draws over nothing and passes.
  */
 function pastItem(text: Measured): {item: Element; amount: number; side: 'top' | 'bottom'} | undefined {
   const item = text.node.parentElement?.closest('[data-entity-id]')
-  if (!item || item.closest('svg')) return undefined
+  const shown = shownArea(text)
+  if (!item || item.closest('svg') || !shown) return undefined
   const box = item.getBoundingClientRect()
   let found: {item: Element; amount: number; side: 'top' | 'bottom'} | undefined
   for (const fragment of text.fragments) {
-    const above = (box.top - fragment.top) / text.scale
-    const below = (fragment.bottom - box.bottom) / text.scale
+    // The part of the line its ancestors show (a DOMRect's sides are getters, so they are read one by one).
+    const line = {
+      top: Math.max(fragment.top, shown.top),
+      bottom: Math.min(fragment.bottom, shown.bottom),
+      left: Math.max(fragment.left, shown.left),
+      right: Math.min(fragment.right, shown.right),
+    }
+    if (line.bottom <= line.top || line.right <= line.left) continue
+    const above = (box.top - line.top) / text.scale
+    const below = (line.bottom - box.bottom) / text.scale
     const side = above >= below ? 'top' : 'bottom'
     const amount = Math.max(above, below)
     if (amount <= textTolerance || (found && found.amount >= amount)) continue
-    // The part of the line outside the item (a DOMRect's sides are getters, so they are read one by one).
-    const outside =
-      side === 'top'
-        ? {top: fragment.top, bottom: box.top, left: fragment.left, right: fragment.right}
-        : {top: box.bottom, bottom: fragment.bottom, left: fragment.left, right: fragment.right}
-    if (overItem(item, outside)) {
-      found = {item, amount, side}
-    }
+    // The part of that line outside the item, never the gap between a line wholly outside it and the item.
+    const outside = side === 'top' ? {...line, bottom: Math.min(line.bottom, box.top)} : {...line, top: Math.max(line.top, box.bottom)}
+    if (overItem(item, outside)) found = {item, amount, side}
   }
   return found
 }

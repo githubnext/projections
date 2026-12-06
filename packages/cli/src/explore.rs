@@ -28,6 +28,7 @@ mod needs;
 mod nestjs;
 mod nuget;
 mod openapi;
+mod prisma;
 mod python;
 mod rust;
 mod scip;
@@ -209,6 +210,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(root, descriptor, &matched, &subjects, &authored, runner))
             .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
+            .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
         {

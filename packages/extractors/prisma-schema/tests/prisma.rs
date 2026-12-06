@@ -182,6 +182,11 @@ fn multi_file_schemas_equal_the_single_file_schema_in_any_order() {
         duplicate.contains("b.prisma:1") && duplicate.contains("already defined at a.prisma:1"),
         "{duplicate}"
     );
+    // Two files' datasources are two schemas read as one: name the one to read.
+    let datasource = "datasource db {\n  provider = \"postgresql\"\n  url = env(\"DATABASE_URL\")\n}\n";
+    let schemas = error(&[("app/schema.prisma", datasource), ("example/schema.prisma", datasource)]);
+    assert!(schemas.contains("name the one to read with inputs.schema"), "{schemas}");
+    assert!(!duplicate.contains("inputs.schema"), "{duplicate}");
 }
 
 #[test]

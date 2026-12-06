@@ -13,7 +13,8 @@ function cutStart(text: Measured): {clipper: HTMLElement; amount: number} | unde
     if (style.textOverflow !== 'ellipsis' || !['hidden', 'clip'].includes(style.overflowX)) continue
     const box = paddingBox(node, style)
     const before = Math.max(...text.fragments.map(fragment => box.left - fragment.left)) / text.scale
-    return before > textTolerance ? {clipper: node, amount: before} : undefined
+    // A box that keeps the start in view may sit in one further out that doesn't.
+    if (before > textTolerance) return {clipper: node, amount: before}
   }
   return undefined
 }
@@ -77,14 +78,16 @@ function pastItem(text: Measured): {item: Element; amount: number; side: 'top' |
       right: Math.min(fragment.right, shown.right),
     }
     if (line.bottom <= line.top || line.right <= line.left) continue
-    const above = (box.top - line.top) / text.scale
-    const below = (line.bottom - box.bottom) / text.scale
-    const side = above >= below ? 'top' : 'bottom'
-    const amount = Math.max(above, below)
-    if (amount <= textTolerance || (found && found.amount >= amount)) continue
-    // The part of that line outside the item, never the gap between a line wholly outside it and the item.
-    const outside = side === 'top' ? {...line, bottom: Math.min(line.bottom, box.top)} : {...line, top: Math.max(line.top, box.bottom)}
-    if (overItem(item, outside)) found = {item, amount, side}
+    // Either side's part of the line outside the item, never the gap between a line wholly outside it and the item:
+    // the furthest that is drawn over another item.
+    const sides = [
+      {side: 'top' as const, amount: (box.top - line.top) / text.scale, outside: {...line, bottom: Math.min(line.bottom, box.top)}},
+      {side: 'bottom' as const, amount: (line.bottom - box.bottom) / text.scale, outside: {...line, top: Math.max(line.top, box.bottom)}},
+    ]
+    for (const {side, amount, outside} of sides) {
+      if (amount <= textTolerance || (found && found.amount >= amount)) continue
+      if (overItem(item, outside)) found = {item, amount, side}
+    }
   }
   return found
 }

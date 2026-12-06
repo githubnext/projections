@@ -248,11 +248,18 @@ test("the clipping probe finds an item's text drawn over another item, and none 
       <div style="${row}" data-entity-id="fixture-scrolled"><div style="height:20px;overflow:auto">${words}</div></div>
       <div style="${row}" data-entity-id="fixture-below-scrolled">row below</div>
       <div style="${row}" data-entity-id="fixture-away"><div style="position:absolute;top:60px;white-space:nowrap">far below</div></div>
-      <div style="${row};margin:5px 0 60px" data-entity-id="fixture-between">between</div>`
+      <div style="${row};margin:5px 0 60px" data-entity-id="fixture-between">between</div>
+      <div style="${row};height:4px;margin-top:30px" data-entity-id="fixture-thin"><div style="position:absolute;top:-10px">thin row</div></div>
+      <div style="${row};height:15px" data-entity-id="fixture-under">row under</div>
+      <div class="fixture-wrapper" style="width:200px;margin-top:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-indent:-20px"><span style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-indent:0;vertical-align:top">broadcastReconnectNotification</span></div>`
     root.prepend(fixture)
   })
   const found = (await stage.measure<string[]>('clipping')).filter(line => line.includes('fixture-'))
+  // Text past both sides of a thin row is drawn over the row under it; a box that keeps a text's start sits in one that
+  // hides it.
   expect(found).toEqual([
     expect.stringMatching(/^div\[data-entity-id="fixture-grows"\]'s text "a signature that wraps[^"]*" is drawn [\d.]+px past its top/u),
+    expect.stringMatching(/^div\[data-entity-id="fixture-thin"\]'s text "thin row" is drawn [\d.]+px past its bottom/u),
+    expect.stringMatching(/^div\.fixture-wrapper hides the start of its text "broadcastReconnectNotification"/u),
   ])
 })

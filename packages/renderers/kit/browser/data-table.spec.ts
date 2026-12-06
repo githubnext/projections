@@ -8,7 +8,7 @@ import type {TableMode} from './data-table-page.js'
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
  * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
  * changed value or a rename shows are centred on their capitals, and the group's edge is drawn as the check allows, in
- * every comparison mode, measured by the checks' own probe.
+ * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -47,6 +47,9 @@ const modes: TableMode[] = [
   {diff: false, progress: 1, emphasis: 1},
   {diff: false, progress: 0.25, emphasis: 0.5},
   {diff: false, progress: 1, emphasis: 0},
+  // Folds: a fold's band in the table draws the frame's edge as its rows do, and cards between folds in a group are
+  // set in from its edge.
+  {diff: true, progress: 1, emphasis: 1, folded: true},
 ]
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({

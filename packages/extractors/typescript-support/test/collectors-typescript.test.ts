@@ -1310,6 +1310,8 @@ test('a namespace that declares types alone is its exports, its imports through 
           '}',
           'export namespace Values { export const answer = 42 }',
           'export interface Api { value: string }',
+          'export namespace Shapes { export interface Left { a: string } export interface Right { a: string } }',
+          'export function pick(shape: Shapes.Left): void {}',
           'export namespace Api { export type Options = number }',
         ].join('\n'),
       },
@@ -1319,12 +1321,14 @@ test('a namespace that declares types alone is its exports, its imports through 
   const byLabel = new Map(extraction.entities.map(entity => [entity.label, entity]))
   const jsx = byLabel.get('JSX')
   assert.equal(jsx?.kind, 'type')
-  assert.equal(
-    stringData(jsx, 'signature'),
-    // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
-    'namespace JSX { type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown } }',
-  )
-  assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public'})
+  // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
+  const members =
+    'type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown }'
+  assert.equal(stringData(jsx, 'signature'), `namespace JSX { ${members} }`)
+  // Its members are a contract fact, so changing one is a contract change.
+  assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public', native: {members}})
+  // A namespace's exported member is the API's, named by its namespace, so naming another of the same shape is a change.
+  assert.ok(stringData(byLabel.get('pick'), 'signature').includes('Shapes.Left'), stringData(byLabel.get('pick'), 'signature'))
   // A namespace with values is its value, as before.
   assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
   // A namespace merged with an interface is the interface, with its members.

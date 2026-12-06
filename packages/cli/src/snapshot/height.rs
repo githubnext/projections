@@ -194,6 +194,11 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
     Ok(Lengthened { recheck: true, ..again })
 }
 
+/// The warning for a card whose height `capture` could not check.
+fn unmeasured(error: &anyhow::Error) -> String {
+    format!("Could not tell whether the image cuts its content off at its height: {error:#}")
+}
+
 /// The warning for content a card grown to its height (`lengthen`) still cuts off at its top or bottom.
 fn still_cut(options: &Capture) -> String {
     format!(
@@ -224,17 +229,18 @@ pub(super) fn capture(
     if notice.is_some() {
         return Ok((png, settled, notice, None));
     }
+    let (height, url) = (options.height, options.url.clone());
     let lengthened = match lengthen(browser, session, options) {
         Ok(lengthened) => lengthened,
         Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
-        // The image is captured: measuring its content further only adds to it, so a failure there doesn't fail it.
-        Err(error) => Lengthened {
-            again: true,
-            warning: Some(format!(
-                "Could not tell whether the image cuts its content off at its height: {error:#}"
-            )),
-            ..Lengthened::default()
-        },
+        // The image is captured: measuring its content further only adds to it, so a failure there doesn't fail it. The
+        // page is opened again as it was captured, if it can be, for what measures it next (`width::fit`).
+        Err(error) => {
+            (options.height, options.url) = (height, url);
+            let _ = hugging::resize(browser, session, options, Instant::now() + options.timeout)
+                .and_then(|()| capture_hugging(browser, session, options));
+            return Ok((png, settled, notice, Some(unmeasured(&error))));
+        }
     };
     if !lengthened.again {
         return Ok((png, settled, notice, lengthened.warning));
@@ -246,9 +252,7 @@ pub(super) fn capture(
             Ok(cut) => cut.then(|| still_cut(options)),
             Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
             // As above: the image is captured, so a failure to measure it again doesn't fail it.
-            Err(error) => Some(format!(
-                "Could not tell whether the image cuts its content off at its height: {error:#}"
-            )),
+            Err(error) => Some(unmeasured(&error)),
         },
         warning => warning,
     };

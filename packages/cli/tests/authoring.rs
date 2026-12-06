@@ -1222,16 +1222,18 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         notes.contains("Bookmarks are from the 1 change the latest sweep swept (--last 1)"),
         "{notes}"
     );
-    assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
+    assert!(notes.contains("showed no change in the last 1 change,"), "{notes}");
     assert!(
         notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
         "{notes}"
     );
-    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does.
+    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
+    // only the changes it sweeps.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
+    assert!(stderr.contains("Swept 1 of 1 change\n"), "{stderr}");
+    assert!(!stderr.contains("of 2 changes"), "{stderr}");
     let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
     assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
     assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
@@ -1257,6 +1259,8 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
+    // Nothing was swept, so no progress is reported: the note says what was reused, once.
+    assert!(!stderr.contains("Swept "), "{stderr}");
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
     // The reused results bookmark what a sweep would: #7, which changed the schema.
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
@@ -1485,6 +1489,12 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     assert!(
         notes.contains("Bookmarks are from the 1 change the latest sweep swept, since 20")
             && notes.contains("(--since 1d, resolved when it swept)"),
+        "{notes}"
+    );
+    // The change it showed nothing on was sampled from the window, and said so, not as the last one.
+    assert!(
+        notes.contains("prisma-schema showed no change in the 1 change sampled from the 2 since 20")
+            && notes.contains("Z (--since 1d), so nothing was bookmarked"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
@@ -2370,4 +2380,83 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
             "{notes}"
         );
     }
+}
+
+/// The trial's reproduction: `adopt --since 30d` after `explore --sweep --since 30d`, once the oldest change in the
+/// window has aged out of it. Git's clock is set with `GIT_TEST_DATE_NOW`, which `--since` resolves against.
+#[test]
+fn adopt_with_the_sweeps_own_since_reuses_its_very_changes_though_the_window_moved_on() {
+    let repo = repository(None);
+    let root = repo.path();
+    let cache = tempfile::tempdir().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let month = 30 * 24 * 60 * 60;
+    commit_at(root, now - month - 3600, "Start");
+    commit_at(root, now - month + 60, "Leaving");
+    for (index, model) in ["B", "C", "D", "E", "F"].iter().enumerate() {
+        commit_at(root, now - 3600 * (5 - index as u64), model);
+    }
+    let run = |clock: u64, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_TEST_DATE_NOW", clock.to_string())
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    let sweep = [
+        "explore",
+        "--sweep",
+        "--json",
+        "--since",
+        "30d",
+        "--last",
+        "3",
+        "-p",
+        "prisma-schema",
+    ];
+    let swept: Value = serde_json::from_str(&succeed(run(now, &sweep))).unwrap();
+    assert!(
+        swept["notes"].to_string().contains("Swept 3 changes spread across the 6 since 20"),
+        "{swept}"
+    );
+    // An hour later, "Leaving" has left the window: resolved again, it would hold 5 changes and spread 3 differently.
+    let later = now + 3600;
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
+    for since in ["30d", "30 days"] {
+        let output = run(later, &["adopt", "prisma-schema", "--dry-run", "--json", "--since", since]);
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+        let notes = adopted["notes"].to_string();
+        assert!(notes.contains(reused), "{notes}");
+        assert!(
+            notes.contains("Bookmarks are from the 3 changes the latest sweep swept, since 20")
+                && notes.contains("(--since 30d, resolved when it swept)\""),
+            "{notes}"
+        );
+        assert!(!stderr.contains("Swept "), "{stderr}");
+    }
+    // Another window is resolved now, and its changes swept.
+    let adopted: Value = serde_json::from_str(&succeed(run(
+        later,
+        &["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"],
+    )))
+    .unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("Bookmarks are from 3 changes since 20"), "{notes}");
+    assert!(!notes.contains(reused), "{notes}");
+    // So is the same window once HEAD has moved.
+    commit_at(root, later - 60, "G");
+    let adopted: Value = serde_json::from_str(&succeed(run(
+        later,
+        &["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"],
+    )))
+    .unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("Bookmarks are from 3 changes since 20"), "{notes}");
 }

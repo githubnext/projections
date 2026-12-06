@@ -28,9 +28,16 @@ renderer's
   from a package feed that can't be reached or refuses access (`NU1301` or
   `NU1801`, or a 401, 403 or 407 response), such as a sample's private feed, or
   is Windows-only and fails even with `EnableWindowsTargeting` (it overrides the
-  property, or its feeds lack the targeting packs). The extraction's limitations
-  name it and the error, without any credentials in the feed's URL; the
-  extraction fails only when every project is skipped.
+  property, or its feeds lack the targeting packs). Any other project whose
+  restore fails, writes no assets or logs an error is skipped too, such as one
+  that restores only with properties its build passes (`NU1015` for a version
+  from `$(RELEASE_VERSION)`, or no assets when it imports the SDK only if
+  `$(SDKToUse)` is set). The extraction's limitations name it and its first
+  error, without any credentials in a feed's URL; the extraction fails only when
+  every project is skipped. `explore` adds a configuration need naming the
+  projects whose package version is an unset environment-variable-style property
+  or whose every SDK import is conditional on properties nothing in the
+  repository sets.
 
 Consumes NuGet assets schema versions 3 and 4. Project entities use
 `project.restore.projectName`; names must be unique across supplied assets. Each

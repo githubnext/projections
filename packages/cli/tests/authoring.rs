@@ -929,6 +929,37 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
 }
 
 #[test]
+fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        ("go.mod", "module example.com/cli\n\ngo 1.24\n"),
+        ("main.go", "package main\n\nfunc main() {}\n"),
+        ("script/mock/go.mod", "module example.com/cli/script/mock\n\ngo 1.24\n"),
+        ("tools/lint/go.mod", "module example.com/cli/tools/lint\n\ngo 1.24\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    // Nothing requires the modules below the root and they have no tags: one proposal each, for the root module, which
+    // reads the root go.mod alone.
+    for extractor in ["go-public-api", "go-dependencies"] {
+        let found: Vec<&Value> = listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == extractor)
+            .collect();
+        assert_eq!(found.len(), 1, "{extractor}: {found:?}");
+        assert_eq!(found[0]["basis"]["count"], 1, "{extractor}: {}", found[0]["basis"]);
+        assert_eq!(found[0]["basis"]["examples"], json!(["go.mod"]), "{extractor}");
+    }
+}
+
+#[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);
     let root = repo.path();
@@ -2653,4 +2684,51 @@ fn a_python_pre_release_bump_is_only_a_version() {
         "{swept}"
     );
     assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+}
+
+/// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
+/// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
+#[test]
+fn an_environment_file_alone_leaves_every_candidate_swept() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!("{{\"name\": \"app\", \"version\": \"1.0.0\", \"dependencies\": {{\"left-pad\": \"{version}\"}}}}\n"),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/environment.json"),
+        "{\"format\": \"projections.environment\", \"version\": 0, \"prepare\": []}\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    write("1.1.0");
+    git(root, &["commit", "--quiet", "-am", "Bump left-pad (#1)"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    assert!(candidates.iter().all(|candidate| candidate["adopted"].is_null()), "{listed}");
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1"]))).unwrap();
+    let rows: Vec<(&str, &str)> = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["projection"].as_str().unwrap(), row["status"].as_str().unwrap()))
+        .collect();
+    for candidate in candidates {
+        let id = candidate["id"].as_str().unwrap();
+        assert!(rows.contains(&(id, "ready")), "{id}: {rows:?}");
+    }
+    assert!(rows.iter().any(|(id, _)| *id == "workspace-dependencies"), "{rows:?}");
 }

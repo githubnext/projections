@@ -13,9 +13,24 @@ Usage, inputs, permissions, trust and retention are in the
 ```yaml
 - uses: actions/checkout@v6
   with:
+    persist-credentials: false
+- uses: githubnext/projections@v0
+```
+
+By default the Action projects only the commit the job checked out
+(`GITHUB_SHA`: on a pull request, GitHub's merge commit), in place, and runs no
+Git command of its own. Comparing a pull request's merge base with its head is
+opt-in, with `compare: true` and a full-history checkout:
+
+```yaml
+- uses: actions/checkout@v6
+  with:
     fetch-depth: 0
     persist-credentials: false
 - uses: githubnext/projections@v0
+  with:
+    compare: true
+    comment: true
 ```
 
 - `src/install.mjs`: Downloads `gh-projections-<os>-<arch>[.exe]` and its
@@ -23,29 +38,29 @@ Usage, inputs, permissions, trust and retention are in the
   the build provenance attestation (`gh attestation verify`). With
   `build-from-source: true`, builds the CLI from the action's own checkout
   (`cargo build --release -p projections-cli`) instead.
-- `src/base.mjs`: On pull requests (unless `reuse-base-artifact: false`),
-  downloads the merge base's own `projections` artifact from the newest
-  successful run of this workflow file for that commit, for a push or a pull
-  request whose head is this repository (never a fork's), with
-  `gh run download`, holding the token and running nothing from the repository.
-  A failure is a warning.
-- `src/collect.mjs`: Reads the `pull_request` or `push` event, computes the
-  merge base with Git, runs
-  `compare --all <merge-base>..<head> --definition base --json` or
-  `show --all <commit> --json` (`--trust` only when `trust: true`), and splits
-  the batch into `projections/<id>.json` plus `projections.artifact.json`. It
-  passes `--in-place` (CI's checkout is the revision, so a checked-out head is
-  extracted in place, with the dependencies the workflow installed) and
-  `--artifact` with the base step's download, whose verified extractions the CLI
-  reuses for the base, labelled imported; projections it lacks are extracted, in
-  a workspace prepared by the repository's environment file when `trust: true`.
-  Failed projections become annotations and manifest entries with diagnostics.
+- `src/base.mjs`: With `compare: true`, on pull requests (unless
+  `reuse-base-artifact: false`), downloads the merge base's own `projections`
+  artifact from the newest successful run of this workflow file for that commit,
+  for a push or a pull request whose head is this repository (never a fork's),
+  with `gh run download`, holding the token and running nothing from the
+  repository. A failure is a warning. Without `compare`, it exits at once.
+- `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
+  `show --all <commit> --json --in-place` on the checked-out commit
+  (`GITHUB_SHA`, or a push's commit), running no Git command itself. With
+  `compare: true`, a pull request instead computes the merge base with Git and
+  runs `compare --all <merge-base>..<head> --definition base --json --in-place`
+  with `--artifact` and the base step's download, whose verified extractions the
+  CLI reuses for the base, labelled imported; projections it lacks are
+  extracted, in a workspace prepared by the repository's environment file when
+  `trust: true`. `--trust` is passed only when `trust: true`. It splits the
+  batch into `projections/<id>.json` plus `projections.artifact.json`. Failed
+  projections become annotations and manifest entries with diagnostics.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
-  again; no token in its environment): both sides of a pull request's comparison
-  or the pushed extraction, light and dark, into
-  `<id>[.<before|after>].<theme>.png` plus a `snapshots.json` index. Failures
-  are warnings.
+  again; no token in its environment): the projected commit's extractions, or,
+  only with `compare: true`, both sides of a pull request's comparison, light
+  and dark, into `<id>[.<before|after>].<theme>.png` plus a `snapshots.json`
+  index. Failures are warnings.
 - `src/publish.mjs`: Commits the snapshots through the Git database API (blobs,
   tree, commit, ref; never forced, no credentials on disk): on a push to the
   default branch with `snapshots-commit`, into `snapshots-path`, unless
@@ -60,10 +75,11 @@ Usage, inputs, permissions, trust and retention are in the
   details that don't fit GitHub's limit are left out with a note. A hosted view
   is linked only when `hosted-url` is set.
 - `src/comment.mjs`: With `comment: true`, creates or updates one comment marked
-  `<!-- projections:sticky-comment -->` holding the same summary, with before
-  and after thumbnails (`<picture>` switching with the reader's theme) when
-  `publish.mjs` committed them, else a link to the snapshots artifact. A
-  read-only token (pull requests from forks) produces a warning, not a failure.
+  `<!-- projections:sticky-comment -->` holding the same summary, with the
+  snapshots' thumbnails (before and after, with `compare: true`) (`<picture>`
+  switching with the reader's theme) when `publish.mjs` committed them, else a
+  link to the snapshots artifact. A read-only token (pull requests from forks)
+  produces a warning, not a failure.
 
 With `attest: true`, `actions/attest` attests the manifest (on pushes and pull
 requests from this repository), so `projections --ci --artifact DIR` can
@@ -84,12 +100,13 @@ npm test --workspace @githubnext/projections-action
 
 The tests cover the pure helpers (the summary's wording, escaping and size limit
 included), run `collect.mjs` and `summary.mjs` against real Git repositories
-with the built CLI (pull request and push), run `snapshot.mjs` with the built
-CLI and the local Chrome, Chromium or Edge (skipped with a message when none is
-installed, except in CI), run `publish.mjs` against an in-memory stand-in for
-GitHub's Git database API, and run `install.mjs` with a fake `gh` to prove the
-checksum is enforced before the attestation. To run the Action itself in CI on a
-synthetic repository (with `build-from-source: true`),
-`PROJECTIONS_TEST_EVENT_NAME`, `PROJECTIONS_TEST_EVENT_PATH` and
-`PROJECTIONS_TEST_REF` replace the workflow's own event; they are for that test
-only.
+with the built CLI (pull request and push, with and without `compare`), check
+with a stand-in CLI and a failing `git` that the default path runs no Git
+command, run `snapshot.mjs` with the built CLI and the local Chrome, Chromium or
+Edge (skipped with a message when none is installed, except in CI), run
+`publish.mjs` against an in-memory stand-in for GitHub's Git database API, and
+run `install.mjs` with a fake `gh` to prove the checksum is enforced before the
+attestation. To run the Action itself in CI on a synthetic repository (with
+`build-from-source: true`), `PROJECTIONS_TEST_EVENT_NAME`,
+`PROJECTIONS_TEST_EVENT_PATH`, `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA`
+replace the workflow's own event; they are for that test only.

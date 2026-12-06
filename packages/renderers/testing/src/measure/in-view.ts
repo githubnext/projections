@@ -92,13 +92,14 @@ function wordsShown(part: Element): number | undefined {
 }
 
 /**
- * How far each shown entity is scrolled, keyed as `entitySamples` keys it: the page's scroll and that of every box
+ * How far each shown entity is scrolled, as entries keyed as `entitySamples` keys it: the page's scroll and that of every box
  * around it, summed. Two loads of one view whose items moved by their own scroll were scrolled, not shifted; a box
  * scrolled beside an item doesn't move it.
  */
-export function scrollOffsets(root: Element = document.body): Record<string, [number, number]> {
+export function scrollOffsets(root: Element = document.body): [string, [number, number]][] {
   const seen = new Map<string, number>()
-  const offsets: Record<string, [number, number]> = {}
+  // Entries, not an object: an ID such as `__proto__` stays a key of its own through every copy on the way to the check.
+  const offsets: [string, [number, number]][] = []
   for (const element of root.querySelectorAll('[data-entity-id]')) {
     if (!visible(element)) continue
     const id = element.getAttribute('data-entity-id') ?? ''
@@ -110,7 +111,7 @@ export function scrollOffsets(root: Element = document.body): Record<string, [nu
       x += box.scrollLeft
       y += box.scrollTop
     }
-    offsets[count ? `${id}#${count}` : id] = [x, y]
+    offsets.push([count ? `${id}#${count}` : id, [x, y]])
   }
   return offsets
 }

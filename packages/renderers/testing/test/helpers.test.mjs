@@ -260,8 +260,13 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
       // The view scrolled by that much, or (a header added above every row) not at all; or only the box around one
       // item scrolled, which moves no other.
       if (call === 'scroll') {
-        if (beside) return {a: [0, highlighted ? 100 : 0], b: [0, 0], c: [0, 0]}
-        return Object.fromEntries(items.map(key => [key, [0, highlighted && scrolls ? 3639 : 0]]))
+        const alone = [
+          ['a', [0, highlighted ? 100 : 0]],
+          ['b', [0, 0]],
+          ['c', [0, 0]],
+        ]
+        if (beside) return alone
+        return items.map(key => [key, [0, highlighted && scrolls ? 3639 : 0]])
       }
       return []
     },

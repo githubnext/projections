@@ -91,10 +91,14 @@ function progressSamples(modes: readonly ComparisonMode[]): number[] {
 
 /** How far each entity is scrolled (the probe's `scroll`), by sample key; none when the probe doesn't say. */
 async function scrollOf(driver: CheckDriver): Promise<Map<string, readonly [number, number]>> {
-  const offsets = await driver.measure<Record<string, unknown> | undefined>('scroll')
+  const entries = await driver.measure('scroll')
   const found = new Map<string, readonly [number, number]>()
-  for (const [key, offset] of Object.entries(offsets ?? {})) {
-    if (Array.isArray(offset) && typeof offset[0] === 'number' && typeof offset[1] === 'number') found.set(key, [offset[0], offset[1]])
+  for (const entry of Array.isArray(entries) ? (entries as unknown[]) : []) {
+    if (!Array.isArray(entry)) continue
+    const [key, offset] = entry as unknown[]
+    if (typeof key === 'string' && Array.isArray(offset) && typeof offset[0] === 'number' && typeof offset[1] === 'number') {
+      found.set(key, [offset[0], offset[1]])
+    }
   }
   return found
 }

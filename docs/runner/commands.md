@@ -211,13 +211,13 @@ projections validate /tmp/services.extraction.json
 - `show [REVISION]` runs a projection's extractor on a single revision (the
   working tree by default) and prints the result. Specify the projection with
   `-p ID` (optional if the revision defines only one) or use `--all` to show
-  every defined projection. Pass `--definition-revision REV` to apply another
-  revision's definition so extractions across revisions can be compared later.
-  With `--from FILE`, `show` renders a saved extraction or comparison without
-  running an extractor; combined with `-p ID`, `FILE` is treated as raw
-  extractor stdout (even hand-written), which the working tree's definition
-  normalizes, digests, and validates. Pass `--png FILE` to also render an image
-  (see [Images](#images)).
+  every defined projection. A revision without it uses the working tree's
+  definition, with a note; `--definition-revision REV` applies another's. With
+  `--from FILE`, `show` renders a saved extraction or comparison without running
+  an extractor; combined with `-p ID`, `FILE` is treated as raw extractor stdout
+  (even hand-written), which the working tree's definition normalizes, digests,
+  and validates. Pass `--png FILE` to also render an image (see
+  [Images](#images)).
 - `compare <BASE>[..<HEAD>]` extracts both revisions using one definition, runs
   the comparator, and prints the comparison. Passing a single revision compares
   it with the working tree; `<BASE>...<HEAD>` starts at their merge base; an

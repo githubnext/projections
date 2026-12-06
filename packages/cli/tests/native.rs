@@ -517,6 +517,15 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     );
     assert!(ok, "{stderr}");
 
+    // show falls back the same way, for the one revision it extracts, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let shown = format!("{a} doesn't define projection late, so it was extracted with the working tree's definition.");
+    assert_eq!(stdout.matches(&shown).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late", "--json"]);
+    assert!(ok && stderr.contains(&shown), "{stderr}");
+    assert_eq!(first_document(&stdout)["provenance"]["revision"]["commit"], json!(a), "{stdout}");
+
     // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic.
     let clones = tempfile::tempdir().unwrap();
     git(
@@ -528,6 +537,8 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
         !ok && stderr.contains("not defined at the base or the head revision") && !stderr.contains("Bare repository"),
         "{stderr}"
     );
+    let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["show", &a, "-p", "late"]);
+    assert!(!ok && !stderr.contains("working tree's definition"), "{stderr}");
 
     // Once a compared revision defines it, that definition applies, as in CI: no fallback.
     let c = commit(repo);

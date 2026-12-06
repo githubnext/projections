@@ -220,17 +220,31 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         return batch_failed(&value);
     }
     let id = projection(&runner, args.projection, args.definition_revision.as_deref().unwrap_or(reference))?;
-    let value = runner.show(&id, reference, args.definition_revision.as_deref())?;
-    let notices: Vec<String> = candidate.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
+    // Without --definition-revision, a revision that doesn't define the projection is extracted with the working
+    // tree's definition, as compare does.
+    let (value, fallback) = runner.show_by_default(&id, reference, args.definition_revision.as_deref())?;
+    let said: Vec<String> = candidate.iter().chain(&fallback).cloned().collect();
+    let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
     let text = || {
         let mut text = render::extraction(&value);
-        if let Some(notice) = &candidate {
+        for notice in &said {
             text.push_str(&format!("\nNote: {notice}\n"));
         }
         text
     };
     present(&value, &args.format, text, &notices)?;
-    draw(&args.png, value, &runner, DefinitionSource::Base, runner.cancel.clone()).await
+    // The image draws with the renderer of the definition that applied.
+    let definition_revision = fallback.map(|_| "working-tree".to_owned());
+    draw_with(
+        &args.png,
+        value,
+        &runner,
+        DefinitionSource::Base,
+        definition_revision,
+        None,
+        runner.cancel.clone(),
+    )
+    .await
 }
 
 pub async fn compare(directory: &Path, args: Compare) -> Result<()> {

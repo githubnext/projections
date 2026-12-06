@@ -42,14 +42,100 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
     let checkout = cx.checkout()?;
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= MAX_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
-    let argv = vec![
-        "node".into(),
-        helper.to_string_lossy().into_owned(),
-        id,
-        checkout.to_string_lossy().into_owned(),
-    ];
+    let mut argv = vec!["node".to_owned()];
+    // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
+    let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();
+    if !sets_heap(&options)
+        && let Some(heap) = heap_mib(total_memory_mib())
+    {
+        argv.push(format!("--max-old-space-size={heap}"));
+    }
+    argv.extend([helper.to_string_lossy().into_owned(), id, checkout.to_string_lossy().into_owned()]);
     let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
     parse_json(&output)
+}
+
+/// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
+/// tenths of it, at most 8 GiB, so a large program (a monorepo's packages read together) has room. A sweep runs two
+/// extractions at once by default, which together may then take three fifths, leaving the rest to the system. None
+/// where that is no more than Node's own default (about 2 GiB on a 64-bit machine with enough memory), or the memory
+/// isn't known.
+fn heap_mib(total: Option<u64>) -> Option<u64> {
+    let heap = (total? * 3 / 10).min(8 * 1024);
+    (heap > 2 * 1024).then_some(heap)
+}
+
+/// The memory this process may use, in MiB: the machine's, and on Linux at most its control group's limit.
+fn total_memory_mib() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        let machine = std::fs::read_to_string("/proc/meminfo").ok().and_then(|text| {
+            let line = text.lines().find(|line| line.starts_with("MemTotal:"))?;
+            line.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kib| kib / 1024)
+        });
+        let limit = cgroup_limit_mib(|path| std::fs::read_to_string(path).ok());
+        match (machine, limit) {
+            (Some(machine), Some(limit)) => Some(machine.min(limit)),
+            (machine, limit) => machine.or(limit),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()?;
+        String::from_utf8(output.stdout)
+            .ok()?
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(|bytes| bytes / (1024 * 1024))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        None
+    }
+}
+
+/// Whether `NODE_OPTIONS` sets Node's heap itself, in either spelling Node accepts.
+fn sets_heap(options: &str) -> bool {
+    options.replace('_', "-").contains("--max-old-space-size")
+}
+
+/// The tightest memory limit, in MiB, of the control groups `/proc/self/cgroup` lists this process in and of their
+/// ancestors, read through `read`: a service's limit can be on its own group while the root's is `max`. A group whose
+/// directory isn't under the mount (a container without its own cgroup namespace) is passed over, and the mount root,
+/// the container's own group then, still counts.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn cgroup_limit_mib(read: impl Fn(&str) -> Option<String>) -> Option<u64> {
+    let groups = read("/proc/self/cgroup")?;
+    let mut limits = Vec::new();
+    for line in groups.lines() {
+        let mut fields = line.splitn(3, ':');
+        let (Some(_), Some(controllers), Some(path)) = (fields.next(), fields.next(), fields.next()) else {
+            continue;
+        };
+        let (mount, file) = if controllers.is_empty() {
+            ("/sys/fs/cgroup", "memory.max")
+        } else if controllers.split(',').any(|controller| controller == "memory") {
+            ("/sys/fs/cgroup/memory", "memory.limit_in_bytes")
+        } else {
+            continue;
+        };
+        let mut directory = mount.to_owned();
+        let mut read_limit = |directory: &str| {
+            if let Some(bytes) = read(&format!("{directory}/{file}")).and_then(|text| text.trim().parse::<u64>().ok()) {
+                limits.push(bytes / (1024 * 1024));
+            }
+        };
+        read_limit(&directory);
+        for segment in path.split('/').filter(|segment| !segment.is_empty()) {
+            directory = format!("{directory}/{segment}");
+            read_limit(&directory);
+        }
+    }
+    limits.into_iter().min()
 }
 
 /// Node stops a helper that runs out of heap with an abort and a garbage collector trace, which reads like a crash: the
@@ -146,6 +232,60 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_heap_grows_with_the_machine_up_to_a_bound() {
+        assert_eq!(super::heap_mib(None), None);
+        // No more than Node's own default: left to Node.
+        assert_eq!(super::heap_mib(Some(2 * 1024)), None);
+        assert_eq!(super::heap_mib(Some(3 * 1024)), None);
+        assert_eq!(super::heap_mib(Some(6 * 1024)), None);
+        // A 16 GiB machine gives each of a sweep's two extractions the 4 GiB a monorepo's packages read together needed.
+        assert_eq!(super::heap_mib(Some(16 * 1024)), Some(4915));
+        assert_eq!(super::heap_mib(Some(64 * 1024)), Some(8 * 1024));
+        assert!(super::total_memory_mib().is_none_or(|total| total > 0));
+    }
+
+    #[test]
+    fn the_heap_node_options_set_is_kept_in_either_spelling() {
+        assert!(sets_heap("--max-old-space-size=4096"));
+        assert!(sets_heap("--trace-warnings --max_old_space_size=4096"));
+        assert!(!sets_heap("--trace-warnings"));
+    }
+
+    #[test]
+    fn the_memory_limit_is_the_tightest_of_the_process_groups_and_their_ancestors() {
+        let files = |entries: &[(&str, &str)]| {
+            let entries: BTreeMap<String, String> = entries
+                .iter()
+                .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
+                .collect();
+            move |path: &str| entries.get(path).cloned()
+        };
+        const GIB: &str = "4294967296\n";
+        // A service limited to 4 GiB under a root without a limit.
+        let service = files(&[
+            ("/proc/self/cgroup", "0::/system.slice/build.service\n"),
+            ("/sys/fs/cgroup/memory.max", "max\n"),
+            ("/sys/fs/cgroup/system.slice/memory.max", "max\n"),
+            ("/sys/fs/cgroup/system.slice/build.service/memory.max", GIB),
+        ]);
+        assert_eq!(cgroup_limit_mib(service), Some(4096));
+        // cgroup v1, its limit on a parent group, the leaf's absent.
+        let v1 = files(&[
+            ("/proc/self/cgroup", "12:cpu,cpuacct:/a\n4:memory:/a/b\n"),
+            ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "9223372036854771712\n"),
+            ("/sys/fs/cgroup/memory/a/memory.limit_in_bytes", GIB),
+        ]);
+        assert_eq!(cgroup_limit_mib(v1), Some(4096));
+        // A container's own group is the mount root; the host's path for it isn't under the mount.
+        let container = files(&[("/proc/self/cgroup", "0::/docker/abc\n"), ("/sys/fs/cgroup/memory.max", GIB)]);
+        assert_eq!(cgroup_limit_mib(container), Some(4096));
+        assert_eq!(
+            cgroup_limit_mib(files(&[("/proc/self/cgroup", "0::/\n"), ("/sys/fs/cgroup/memory.max", "max")])),
+            None
+        );
+    }
 
     #[test]
     fn a_helper_out_of_heap_says_it_ran_out_of_memory() {

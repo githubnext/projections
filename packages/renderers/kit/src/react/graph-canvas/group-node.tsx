@@ -7,6 +7,7 @@ import {displayed, groupHeading} from './cards.js'
 import {CardIcon} from './card-icon.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import type {Drawing} from './drawing.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /** `holdsChanges`: changes are drawn inside it, so it is drawn neutral (see `boundariesHoldingChanges`). */
 export function GroupNode({node, drawing, holdsChanges = false}: {node: TransitionNode; drawing: Drawing; holdsChanges?: boolean}) {
@@ -18,6 +19,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
     <g
       className={`graph-node graph-group ${selectedId === node.id ? 'selected' : ''}${holdsChanges ? ' pk-holds-changes' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}`}
       data-entity-id={node.id}
+      {...surfaceMark('group')}
       {...mark(node, emphasis)}
       opacity={node.opacity}
       aria-label={label(node, entity)}
@@ -70,6 +72,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         parts={statusOf(node)}
         x={node.x - node.width / 2 + 16}
         y={node.y + node.height / 2 - 8}
+        band
       />
     </g>
   )

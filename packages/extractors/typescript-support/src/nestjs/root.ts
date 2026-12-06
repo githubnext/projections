@@ -1,7 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {readSource, sourcePath, type ExtractorContext} from '../shared.js'
-import {optionalString, sourceFile} from './model.js'
+import {optionalString, slash, sourceFile, within} from './model.js'
 
 export interface RootModule {
   file: string
@@ -58,8 +58,24 @@ function factoryArgument(source: ts.SourceFile): ts.Expression | undefined {
   return argument
 }
 
-/** The root module named by `inputs.module` (`file#Export`), or found from the bootstrap file. */
-export async function rootModule(context: ExtractorContext): Promise<RootModule> {
+/**
+ * The repository source a bare `specifier` in `importer` names through the compiler options' `paths` or `baseUrl`
+ * (`@app/app.module`, `src/app.module.js`), resolved as TypeScript resolves it: a `.js` specifier names its `.ts`
+ * source. `undefined` for a package.
+ */
+function aliased(root: string, importer: string, specifier: string, options: ts.CompilerOptions): string | undefined {
+  if (!options.paths && options.baseUrl === undefined) return undefined
+  const resolved = ts.resolveModuleName(specifier, importer, options, ts.sys).resolvedModule?.resolvedFileName
+  if (!resolved || resolved.endsWith('.d.ts') || !sourceFile.test(resolved)) return undefined
+  const file = path.resolve(resolved)
+  return within(root, file) && !file.split(path.sep).includes('node_modules') ? slash(path.relative(root, file)) : undefined
+}
+
+/**
+ * The root module named by `inputs.module` (`file#Export`), or found from the bootstrap file; `options` gives the
+ * compiler options for a directory, whose `paths` and `baseUrl` the bootstrap file's import may go through.
+ */
+export async function rootModule(context: ExtractorContext, options: (directory: string) => ts.CompilerOptions): Promise<RootModule> {
   const configured = optionalString(context, 'module')
   if (configured) {
     const separator = configured.lastIndexOf('#')
@@ -83,11 +99,20 @@ export async function rootModule(context: ExtractorContext): Promise<RootModule>
     const element = bindings.elements.find(item => item.name.text === local)
     if (!element) continue
     const specifier = statement.moduleSpecifier.text
-    if (!specifier.startsWith('.')) {
-      throw new Error(`${entry} imports ${local} from the package ${specifier}. Set inputs.module to "<file>#<module class>".`)
+    let file: string | undefined
+    if (specifier.startsWith('.')) {
+      const base = path.posix.join(path.posix.dirname(entry), specifier.replace(/\.[cm]?js$/u, ''))
+      file = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, base].find(candidate => context.files.includes(candidate))
+    } else {
+      const root = await sourcePath(context, '.')
+      const importer = await sourcePath(context, entry)
+      file = aliased(root, importer, specifier, options(path.dirname(importer)))
+      if (!file || !context.files.includes(file)) {
+        throw new Error(
+          `${entry} imports ${local} from ${specifier}, which is neither a relative path nor a tsconfig \`paths\` or \`baseUrl\` alias of a source file. Set inputs.module to "<file>#<module class>".`,
+        )
+      }
     }
-    const base = path.posix.join(path.posix.dirname(entry), specifier.replace(/\.[cm]?js$/u, ''))
-    const file = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, base].find(candidate => context.files.includes(candidate))
     if (!file) throw new Error(`Cannot find the module ${specifier} that ${entry} imports ${local} from.`)
     return {file: await sourcePath(context, file), name: (element.propertyName ?? element.name).text, entry}
   }

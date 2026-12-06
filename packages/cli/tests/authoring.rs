@@ -309,6 +309,30 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
     let items = doctor["projections"][0]["items"].as_array().unwrap();
     assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+
+    // A renderer still on the package's former name is told the rename and its fix.
+    let current = manifest["dependencies"]["@githubnext/projections-sdk"].take();
+    manifest["dependencies"]
+        .as_object_mut()
+        .unwrap()
+        .remove("@githubnext/projections-sdk");
+    manifest["dependencies"]["@githubnext/projections"] = current;
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let warning = items
+        .iter()
+        .find(|item| item["title"] == "Renderer package")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    let message = warning["message"].as_str().unwrap();
+    assert!(
+        message.contains("depends on @githubnext/projections, which was renamed @githubnext/projections-sdk"),
+        "{warning}"
+    );
+    assert!(
+        message.contains("npm pkg delete \"dependencies.@githubnext/projections\""),
+        "{warning}"
+    );
 }
 
 #[cfg(unix)]

@@ -162,6 +162,31 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
 }
 
 #[test]
+fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
+    let package = tempfile::tempdir().unwrap();
+    let package = package.path();
+    for field in ["dependencies", "devDependencies"] {
+        fs::write(
+            package.join("package.json"),
+            json!({field: {"@githubnext/projections": release_tarball("0.3.3")}}).to_string(),
+        )
+        .unwrap();
+        let message = version_mismatch(package, "flags/renderer").unwrap();
+        assert!(
+            message.starts_with("flags/renderer depends on @githubnext/projections, which was renamed @githubnext/projections-sdk"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!(
+                "npm pkg delete \"{field}.@githubnext/projections\" && npm install {}",
+                release_tarball(VERSION)
+            )),
+            "{message}"
+        );
+    }
+}
+
+#[test]
 fn definitions_are_pretty_and_keep_an_existing_files_layout() {
     let repository = tempfile::tempdir().unwrap();
     let options = |renderer: Option<Renderer>, extractor: Option<Extractor>| Options {

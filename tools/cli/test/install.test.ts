@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {selectParts} from '../src/commands/install.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
-import {devVersion, findEditor, nextVersion, pointAtTarball, tarballSpec, vsceTarget, withoutNpmConfig} from '../src/lib/install.ts'
+import {
+  devVersion,
+  findEditor,
+  formerPackage,
+  nextVersion,
+  pointAtTarball,
+  tarballSpec,
+  vsceTarget,
+  withoutNpmConfig,
+} from '../src/lib/install.ts'
 
 // The next release is the default one unless a test names another, whatever the environment says.
 delete process.env.PROJECTIONS_NEXT_VERSION
@@ -70,6 +79,20 @@ test('pointAtTarball: sets the dependency where it is, and removes only a confli
     overrides: {'@githubnext/projections-sdk': 'file:../work/p.tgz'},
   }
   assert.deepEqual(pointAtTarball(saved, 'file:/work/p.tgz', '/site').changes, [])
+})
+
+test('formerPackage: a project still on the former SDK name gets the rename and the one-line fix', () => {
+  const spec = 'file:../../dist/dogfood/githubnext-projections.tgz'
+  assert.equal(formerPackage({dependencies: {'@githubnext/projections-sdk': spec}}, 'renderer'), undefined)
+  for (const field of ['dependencies', 'devDependencies'] as const) {
+    const found = formerPackage({[field]: {'@githubnext/projections': spec}}, 'renderer')
+    assert.match(
+      found?.message ?? '',
+      /renderer\/package\.json depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u,
+    )
+    assert.match(found?.hint ?? '', new RegExp(`\\(cd renderer && npm pkg delete "${field}\\.@githubnext/projections"\\)`, 'u'))
+    assert.match(found?.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\/ in the renderer's imports/u)
+  }
 })
 
 test("withoutNpmConfig: the project's npm doesn't inherit this workspace's npm run configuration", () => {

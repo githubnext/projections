@@ -19,6 +19,8 @@ pub const RENDERER_PACKAGES_VARIABLE: &str = "PROJECTIONS_RENDERER_PACKAGES";
 /// version as this CLI. Until npm publishing is approved, each GitHub release
 /// attaches its `npm pack` tarball, which renderers depend on by URL.
 pub const RENDERER_PACKAGE: &str = "@githubnext/projections-sdk";
+/// The renderer package's name before it was renamed [`RENDERER_PACKAGE`].
+pub const FORMER_RENDERER_PACKAGE: &str = "@githubnext/projections";
 /// Where GitHub releases' assets download from.
 const RELEASES: &str = "https://github.com/githubnext/projections/releases/download";
 /// Where `npm run tools -- install` packs `@githubnext/projections-sdk` in a source
@@ -166,6 +168,20 @@ pub fn renderer_package_version(package: &Path) -> Option<String> {
     .then(|| version.to_owned())
 }
 
+/// Why the renderer package in `package` (shown as `shown`) still depends on
+/// [`FORMER_RENDERER_PACKAGE`], with the one-line fix; `None` when it doesn't.
+/// Its subpaths are unchanged, so its imports need only the new name.
+fn former_package(package: &Path, shown: &str) -> Option<String> {
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    let field = ["dependencies", "devDependencies"]
+        .into_iter()
+        .find(|field| manifest[field].get(FORMER_RENDERER_PACKAGE).is_some())?;
+    Some(format!(
+        "{shown} depends on {FORMER_RENDERER_PACKAGE}, which was renamed {RENDERER_PACKAGE}: run npm pkg delete \"{field}.{FORMER_RENDERER_PACKAGE}\" && npm install {} there, and replace {FORMER_RENDERER_PACKAGE}/ with {RENDERER_PACKAGE}/ in its imports",
+        release_tarball(VERSION)
+    ))
+}
+
 /// A version without a development build's suffix: `npm run tools -- install`
 /// packs `0.2.1-dev.<commit>` from a checkout whose CLI is `0.2.0`, and whose
 /// development build reports `0.2.1-dev.<commit>` too (see [`crate::version`]).
@@ -173,10 +189,14 @@ fn released(version: &str) -> &str {
     version.split_once("-dev.").map_or(version, |(release, _)| release)
 }
 
-/// Why the renderer package in `package` (shown as `shown`) needs updating,
-/// when its `@githubnext/projections-sdk` isn't this CLI's version: the two
-/// release together.
+/// Why the renderer package in `package` (shown as `shown`) needs updating:
+/// it still depends on the package's former name ([`former_package`]), or its
+/// `@githubnext/projections-sdk` isn't this CLI's version, and the two release
+/// together.
 pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
+    if let Some(message) = former_package(package, shown) {
+        return Some(message);
+    }
     let version = renderer_package_version(package)?;
     let sdk = released(&version);
     // `npm run tools -- install` packs the SDK as the next release's development version, even from a release's

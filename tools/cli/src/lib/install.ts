@@ -106,6 +106,22 @@ interface Manifest {
   [key: string]: unknown
 }
 
+/** The SDK's name before it was renamed `@githubnext/projections-sdk`. */
+export const FORMER_PACKAGE = '@githubnext/projections'
+
+/**
+ * Why a project that still depends on the SDK's former name can't be pointed at the tarball, with the fix: npm would
+ * install the former dependency too, from a tarball that no longer exists. Undefined when it doesn't.
+ */
+export function formerPackage(manifest: Manifest, project: string): {message: string; hint: string} | undefined {
+  const field = (['dependencies', 'devDependencies', 'overrides'] as const).find(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
+  if (!field) return undefined
+  return {
+    message: `${join(project, 'package.json')} depends on ${FORMER_PACKAGE}, which was renamed ${PACKAGE}`,
+    hint: `Remove the former dependency with (cd ${project} && npm pkg delete "${field}.${FORMER_PACKAGE}"), then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,
+  }
+}
+
 /**
  * Points a project's `@githubnext/projections-sdk` dependency at `spec` (in devDependencies when it is there, else
  * dependencies) and removes an override of it that differs, which npm would reject. Returns what changed. A `file:`

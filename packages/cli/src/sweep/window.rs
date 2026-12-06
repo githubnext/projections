@@ -1,6 +1,9 @@
 //! A sweep's `--since` window: what it means, which of its changes are swept, and how many it held.
 
-use super::{Change, LOG_FORMAT, MAX_LAST, parse_log};
+use super::{
+    Change, MAX_LAST,
+    log::{LOG_FORMAT, parse_log},
+};
 use crate::runtime::Runner;
 use anyhow::{Context, Result};
 use std::path::Path;

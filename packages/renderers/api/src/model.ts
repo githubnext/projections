@@ -1,10 +1,17 @@
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
-import {compareIds, sameValue, type ChangesScope, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
+import {compareIds, sameValue, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererKind} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Side} from './signature.js'
 
 export const declarationLimit = 500
+
+/**
+ * Above this many rows drawn, a list is compact: a nested declaration is named by its qualified name on one line rather
+ * than its label with its qualified name under it, and rows are closer, so a long list of operations or properties
+ * stays readable at a glance.
+ */
+export const compactRows = 30
 
 /** Declarations one revision exports, in its own ID order, so each side lists exactly what its extraction alone would. */
 export function revisionRows(model: ComparisonModel, side: Side): EntityChange<Entity>[] {
@@ -14,28 +21,6 @@ export function revisionRows(model: ComparisonModel, side: Side): EntityChange<E
 /** Every declaration of a comparison, removed ones included, in ID order. */
 export function comparisonRows(model: ComparisonModel): EntityChange<Entity>[] {
   return model.entities.toSorted((a, b) => compareIds(a.id, b.id))
-}
-
-/**
- * A diff's rows with its changes first when they don't all fit under `limit`, each group in its own order, so the
- * limit cuts unchanged declarations rather than changed ones. Rows that fit keep their order.
- */
-export function changesFirst<T extends {status: string}>(rows: readonly T[], limit: number): T[] {
-  if (rows.length <= limit) return [...rows]
-  return [...rows.filter(row => row.status !== 'unchanged'), ...rows.filter(row => row.status === 'unchanged')]
-}
-
-/**
- * The Changes scope with at most `limit` of `rows` shown: its changes first, then their context, each in list order, so
- * the limit folds context rather than changes. Within the limit, the scope as it is.
- */
-export function limitScope(scope: ChangesScope, rows: readonly {id: string}[], limit: number): ChangesScope {
-  const listed = rows.filter(row => scope.shown.has(row.id))
-  if (listed.length <= limit) return scope
-  const kept = [...listed.filter(row => scope.changes.has(row.id)), ...listed.filter(row => !scope.changes.has(row.id))].slice(0, limit)
-  const shown = new Set(kept.map(row => row.id))
-  const within = (ids: ReadonlySet<string>) => new Set([...ids].filter(id => shown.has(id)))
-  return {changes: within(scope.changes), context: within(scope.context), shown}
 }
 
 /** An ID as people read it: extractors percent-encode the IDs nested in it (`ts-api%3A(root)` is `ts-api:(root)`). */
@@ -141,7 +126,55 @@ export interface DataChange {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * What changed in a modified declaration's `data` besides its signature, which the row draws itself: every other field
+ * One of a declaration's attributes (`data.attributes`): what its contract says beside its signature, a name and a
+ * value (`security` `petstore_auth(read:pets)`). A quiet one (a type's `format` or `pattern`) is drawn with less
+ * emphasis, so a change to it doesn't dominate its row.
+ */
+export interface Attribute {
+  name: string
+  value: string
+  quiet: boolean
+}
+
+/** A declaration's attributes, in order: the well-formed items of `data.attributes`, each name once. */
+export function attributesOf(entity: Entity | undefined): Attribute[] {
+  const items = entity?.data?.attributes
+  if (!Array.isArray(items)) return []
+  const seen = new Set<string>()
+  return items.flatMap(item => {
+    if (!isRecord(item) || typeof item.name !== 'string' || typeof item.value !== 'string' || seen.has(item.name)) return []
+    seen.add(item.name)
+    return [{name: item.name, value: item.value, quiet: item.quiet === true}]
+  })
+}
+
+/** An attribute in a comparison: in both revisions (its value the same or changed), or only in one. */
+export interface AttributeChange {
+  name: string
+  quiet: boolean
+  status: 'unchanged' | 'modified' | 'added' | 'removed'
+  before?: string
+  after?: string
+}
+
+/** Two revisions' attributes by name: After's in its order, then those only Before has, in its. */
+export function attributeChanges(before: Entity | undefined, after: Entity | undefined): AttributeChange[] {
+  const was = new Map(attributesOf(before).map(attribute => [attribute.name, attribute]))
+  const now = attributesOf(after)
+  const changes: AttributeChange[] = now.map(({name, value, quiet}) => {
+    const previous = was.get(name)
+    if (!previous) return {name, quiet, status: before ? 'added' : 'unchanged', after: value}
+    return {name, quiet, status: previous.value === value ? 'unchanged' : 'modified', before: previous.value, after: value}
+  })
+  const names = new Set(now.map(attribute => attribute.name))
+  for (const {name, value, quiet} of was.values()) {
+    if (!names.has(name)) changes.push({name, quiet, status: after ? 'removed' : 'unchanged', before: value})
+  }
+  return changes
+}
+
+/**
+ * What changed in a modified declaration's `data` besides its signature and attributes, which the row draws itself: every other field
  * (a `description`), and the `contract` facts too when the signature is the same, since then nothing else shows the
  * change (an attribute added, `contract.attributes`). Nested objects are compared field by field, in path order.
  */
@@ -157,7 +190,8 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
   const a = before.data ?? {},
     b = after.data ?? {}
   for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].toSorted()) {
-    if (key === 'signature' || (key === 'contract' && signatureChanged)) continue
+    // The row draws its signature and its attributes itself.
+    if (key === 'signature' || key === 'attributes' || (key === 'contract' && signatureChanged)) continue
     walk(key, a[key], b[key])
   }
   return changes
@@ -165,9 +199,14 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
 
 /**
  * A folded list drawn with at most `limit` declarations: entries in order until the limit, counting a fold's opened run
- * and any declaration outside a fold; then nothing more. Also how many it draws and would draw.
+ * and any declaration outside a fold; then only the declarations `keep` keeps (the changes and what contains them),
+ * however many. Also how many it draws and would draw.
  */
-export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {entries: Folded<T>[]; drawn: number; total: number} {
+export function limitEntries<T>(
+  entries: readonly Folded<T>[],
+  limit: number,
+  keep: (item: T) => boolean = () => false,
+): {entries: Folded<T>[]; drawn: number; total: number} {
   const kept: Folded<T>[] = []
   let drawn = 0,
     total = 0
@@ -177,7 +216,7 @@ export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {
       continue
     }
     total++
-    if (drawn >= limit) continue
+    if (drawn >= limit && !keep(entry.item)) continue
     kept.push(entry)
     drawn++
   }

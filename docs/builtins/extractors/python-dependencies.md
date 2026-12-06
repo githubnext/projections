@@ -93,6 +93,12 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 {
   "extractor": "python-dependencies",
   "id": "python-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Python dependencies"
 }

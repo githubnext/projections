@@ -158,8 +158,10 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
 /// the examined revision has, or `None` when it has none of them (the project
-/// predates them). They are the anchors of its subject
-/// ([`Context::subject_exists`]); each one it lacks is recorded as a missing input.
+/// predates them). They are the anchors of its subject ([`Context::subject_exists`],
+/// and [`Context::subject_found`] for an entry point pattern); each one it lacks is
+/// recorded as a missing input: a path it doesn't have, or an entry point pattern
+/// (`src/*.ts`) that matches none of its files.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
@@ -175,7 +177,11 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             return Ok(true);
         };
         declared += 1;
-        let exists = cx.subject_exists(path)?;
+        let exists = if path.contains('*') {
+            pattern_exists(cx, path)?
+        } else {
+            cx.subject_exists(path)?
+        };
         present += usize::from(exists);
         Ok(exists)
     };
@@ -226,6 +232,48 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         }
     }
     Ok((declared == 0 || present > 0).then_some(request))
+}
+
+/// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as an anchor of the
+/// subject, and as a missing input when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
+/// project), as the extractor resolves it.
+fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
+    let normalized = cx.repository_path(pattern)?;
+    // The directory it names before its first `*` must be in a declared scope, or hold some of it: a pattern that can
+    // reach nothing the extractor may examine is an error, as a path outside it is, not absence.
+    if let Some(scope) = cx.scope() {
+        let fixed = &normalized[..normalized.find('*').unwrap_or(normalized.len())];
+        let directory = fixed.rsplit_once('/').map_or("", |(directory, _)| directory);
+        let under = |path: &str, parent: &str| parent.is_empty() || path == parent || path.starts_with(&format!("{parent}/"));
+        ensure!(
+            scope.iter().any(|item| under(directory, item) || under(item, directory)),
+            "{} read {normalized}, outside its declared scope ({}); declare it in the definition's scope",
+            cx.extractor(),
+            scope.join(", ")
+        );
+    }
+    let exists = cx.repository_files()?.iter().any(|file| pattern_matches(&normalized, file));
+    // Matched with Node's subpath patterns rather than the SDK's glob grammar (subject_matches), so anchored directly.
+    cx.subject_found(pattern, exists);
+    Ok(exists)
+}
+
+/// Whether `file` matches `pattern` as Node's subpath patterns match: every `*` stands for the same text, which may
+/// span directories.
+fn pattern_matches(pattern: &str, file: &str) -> bool {
+    let pieces: Vec<&str> = pattern.split('*').collect();
+    let (Some(first), Some(last)) = (pieces.first(), pieces.last()) else {
+        return false;
+    };
+    let fixed: usize = pieces.iter().map(|piece| piece.len()).sum();
+    if pieces.len() < 2 || file.len() <= fixed || !file.starts_with(first) || !file.ends_with(last) {
+        return false;
+    }
+    let extra = file.len() - fixed;
+    extra % (pieces.len() - 1) == 0
+        && file
+            .get(first.len()..first.len() + extra / (pieces.len() - 1))
+            .is_some_and(|star| pieces.join(star) == file)
 }
 
 #[cfg(test)]
@@ -305,6 +353,75 @@ mod tests {
         );
         let other = format!("{:#}", out_of_memory(failure("TypeScript analysis failed")));
         assert!(other.contains("TypeScript analysis failed"), "{other}");
+    }
+
+    #[test]
+    fn an_entry_point_pattern_is_present_when_it_matches_a_file() {
+        let root = tempfile::tempdir().unwrap();
+        for file in ["tsconfig.json", "src/index.ts", "src/button.ts", "src/deep/one.ts"] {
+            let path = root.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "export {};").unwrap();
+        }
+        let entrypoints = json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": "components/*.tsx"});
+        let definition =
+            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "tsconfig.json", "entrypoints": entrypoints}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        let request = present_inputs(&cx).unwrap().unwrap();
+        // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
+        assert_eq!(
+            request["projection"]["definition"]["inputs"]["entrypoints"],
+            json!({".": "src/index.ts", "./*": "./src/./*.ts"})
+        );
+        assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
+        // Outside a declared scope, a pattern can't be examined: that's an error, as it is for a path.
+        let mut request = projections_extractor_sdk::testing::request(
+            root.path(),
+            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {".": "src/index.ts", "./*": "other/*.ts"}}}),
+            false,
+        );
+        request["repository"]["scope"] = json!(["src"]);
+        std::fs::create_dir_all(root.path().join("other")).unwrap();
+        std::fs::write(root.path().join("other/one.ts"), "export {};").unwrap();
+        let scoped = Context::new("typescript-public-api", request.clone()).unwrap();
+        let error = present_inputs(&scoped).unwrap_err();
+        assert!(format!("{error:#}").contains("outside its declared scope"), "{error:#}");
+        // A scope of files is one a pattern of their directory reaches.
+        request["repository"]["scope"] = json!(["src/index.ts", "src/button.ts"]);
+        request["projection"]["definition"]["inputs"]["entrypoints"] = json!({".": "src/index.ts", "./*": "src/*.ts"});
+        let files = Context::new("typescript-public-api", request).unwrap();
+        let kept = present_inputs(&files).unwrap().unwrap();
+        assert_eq!(
+            kept["projection"]["definition"]["inputs"]["entrypoints"],
+            json!({".": "src/index.ts", "./*": "src/*.ts"})
+        );
+        assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));
+        assert!(!pattern_matches("src/*/*.ts", "src/one/two.ts"));
+        assert!(!pattern_matches("src/*.ts", "src/.ts"));
+    }
+
+    #[test]
+    fn an_entry_point_pattern_anchors_the_subject() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("README.md"), "").unwrap();
+        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {"./*": "src/*.ts"}}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        assert!(present_inputs(&cx).unwrap().is_none());
+        // A pattern that matches nothing is the only anchor checked, so the subject is absent, and missing once.
+        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
+        assert_eq!(extraction["presence"], "absent");
+        assert_eq!(extraction["missingInputs"], json!(["src/*.ts"]));
+
+        std::fs::create_dir_all(root.path().join("src/deep")).unwrap();
+        std::fs::write(root.path().join("src/deep/one.ts"), "export {};").unwrap();
+        let entrypoints = json!({".": "src/index.ts", "./*": "src/*.ts"});
+        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": entrypoints}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        assert!(present_inputs(&cx).unwrap().is_some());
+        // A pattern that matches (`*` spanning directories, as Node's does) keeps the subject present beside a missing path.
+        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
+        assert_eq!(extraction["presence"], "present");
+        assert_eq!(extraction["missingInputs"], json!(["src/index.ts"]));
     }
 
     #[test]

@@ -50,9 +50,13 @@ In most repositories, it works out of the box with no extra configuration:
   apps.
 - **The project's own toolchain** must be installed in the checkout: Node.js 20
   or newer, `typescript` (5.x or 6.x), and `@nestjs/core` (9.3 or newer).
-  Projections bundles neither, so run your package manager's install first.
-  Source files are transpiled to CommonJS on the fly using the compiler options
-  from `tsconfig` (defaulting to the nearest one to the root module).
+  Projections bundles neither, so run your package manager's install first. Each
+  revision a comparison reads installs its own packages from its lockfile, so
+  `explore` and `doctor` also judge these by the versions the last commit's
+  `package.json` files and lockfile install: an upgrade made only in the working
+  tree stays a need until it is committed. Source files are transpiled to
+  CommonJS on the fly using the compiler options from `tsconfig` (defaulting to
+  the nearest one to the root module).
 - **Nest's preview mode** composes the root module via
   `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`,
   scanning modules and resolving dependencies without instantiating providers or

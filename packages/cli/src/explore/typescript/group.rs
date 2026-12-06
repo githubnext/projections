@@ -152,7 +152,16 @@ mod tests {
         ];
         let (root, mut listed) = repository(&files);
         listed.sort();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         assert_eq!(ids, [EXTRACTOR, "typescript-public-api-lost"]);
         let group = &found[0];
@@ -185,7 +194,16 @@ mod tests {
         files.push(("packages/other/src/main.ts", "export const other = 1;"));
         let (root, mut listed) = repository(&files);
         listed.sort();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         assert_eq!(
             found[0]["definition"]["inputs"],
             json!({"tsconfigs": ["packages/other/tsconfig.json", "packages/plain/tsconfig.json"]})
@@ -198,7 +216,16 @@ mod tests {
             json!({"tsconfigs": ["packages/plain/tsconfig.json"]}),
         ] {
             let adopted = json!({"id": "plain", "extractor": EXTRACTOR, "inputs": inputs});
-            let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[&adopted], "**/tsconfig.json", 3);
+            let found = super::super::candidates(
+                root.path(),
+                &descriptor(),
+                &listed,
+                &listed,
+                &super::super::Committed::working_tree(root.path()),
+                &[&adopted],
+                "**/tsconfig.json",
+                3,
+            );
             let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
             assert_eq!(
                 ids,
@@ -245,7 +272,16 @@ mod tests {
         let generated = root.path().join("packages/prisma/generated/types.ts");
         std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
         std::fs::write(&generated, "export type User = {id: string};").unwrap();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         assert_eq!(ids, [EXTRACTOR, "typescript-public-api-prisma"]);
         assert_eq!(
@@ -265,7 +301,16 @@ mod tests {
         );
         // Not generated at all, it says so; listed by Git (committed), it needs nothing.
         std::fs::remove_dir_all(generated.parent().unwrap()).unwrap();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         assert!(
             found[1]["needs"][0]["message"]
                 .as_str()
@@ -273,7 +318,16 @@ mod tests {
                 .contains("which Git doesn't list, not generated yet:")
         );
         listed.push("packages/prisma/generated/types.ts".to_owned());
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0]["basis"]["packages"].as_array().unwrap().len(), 3);
     }
@@ -307,7 +361,16 @@ mod tests {
         ];
         let (root, mut listed) = repository(&files);
         listed.sort();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(
+            root.path(),
+            &descriptor(),
+            &listed,
+            &listed,
+            &super::super::Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         assert_eq!(ids, [EXTRACTOR, "typescript-public-api-app"]);
         assert_eq!(

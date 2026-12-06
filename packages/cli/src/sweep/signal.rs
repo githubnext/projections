@@ -5,13 +5,29 @@
 //! touch it, times how often the sampled ones changed it. The Inspector's
 //! Explore view judges the same way, for sweeps that don't sample
 //! (packages/host/inspector/src/sweep/stats.ts); keep the two together.
+//!
+//! Two kinds of change count for less. One that only moved versions
+//! (`versionOnly` cells) doesn't count as a change at all. One a bot made
+//! (`bot` cells, see [`super::bots`]) counts as a quarter of a change ([`BOT_SHARE`]),
+//! both when it changed and when it didn't; and once a sweep has judged a
+//! projection on enough changes people made ([`JUDGED_FROM`]), changing only on
+//! bot changes leaves it quiet. Ranking is all these change: extractions,
+//! comparisons and pictures are the same for every change.
 
 use super::sample::Touch;
+pub use super::wording::{advice, note};
 use serde_json::Value;
 
 /// Below this many judged changes (swept, not failed, and with what it describes on both sides), a projection isn't
 /// judged.
 pub const JUDGED_FROM: usize = 4;
+
+/// How much a bot change counts, as a share of a change people made: a quarter (1 / `BOT_SHARE`). A dependency bump,
+/// translation sync or release commit says little about what a projection shows of the work a repository's people
+/// do, but not nothing: a bump can still reshape a dependency graph. A quarter keeps a run of them (the 7 bumps of 20
+/// changes a busy repository's Renovate makes) from deciding a projection's signal, which then rests on the changes
+/// people made, while a projection that changes on every bot change and every other change stays noisy.
+pub const BOT_SHARE: usize = 4;
 
 /// A projection's signal across a sweep, best first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -25,7 +41,7 @@ pub enum Signal {
     Partial,
     /// Changed on four in five changes or more: likely noise.
     Noisy,
-    /// Never changed.
+    /// Never changed, apart from versions, or only on bot changes.
     Quiet,
     /// Failed on every change it was swept on.
     Failed,
@@ -50,10 +66,14 @@ impl Signal {
 pub struct Tally {
     /// Changes it changed on, apart from those where only versions moved.
     pub changed: usize,
+    /// Of those, the bot changes (`bot` cells).
+    pub bots: usize,
     /// Changes where only versions moved (`versionOnly` cells): a bump, not a change in what it shows.
     pub versions: usize,
     /// Changes it was extracted on both sides of, with what it describes present on both, whether or not it changed.
     pub judged: usize,
+    /// Of those, the bot changes.
+    pub bots_judged: usize,
     pub failed: usize,
     /// Changes that added what it describes (`presence: "added"` cells): every item shows as added, which says nothing
     /// about how often it changes, so they aren't judged.
@@ -68,6 +88,16 @@ pub struct Tally {
 }
 
 impl Tally {
+    /// Changes it changed on, weighted: each bot change counts as 1 / [`BOT_SHARE`] of a change. In shares.
+    pub fn weighted_changed(&self) -> usize {
+        (self.changed - self.bots) * BOT_SHARE + self.bots
+    }
+
+    /// Changes it was judged on, weighted as [`Tally::weighted_changed`] is.
+    pub fn weighted_judged(&self) -> usize {
+        (self.judged - self.bots_judged) * BOT_SHARE + self.bots_judged
+    }
+
     /// Changes it was swept on: judged, failed, or without what it describes on some side.
     pub fn swept(&self) -> usize {
         self.judged + self.failed + self.outside()
@@ -95,36 +125,56 @@ impl Tally {
 }
 
 /// The tally of `projection`'s cells, given how often changes touch it (`touch`) when it sampled them from those that
-/// do: it changes on about (touching / window) × (changed / judged) of the window's changes, and it is judged on that.
-/// With no change touching it, it is `quiet`; having swept every change that touches it, it is judged however few.
+/// do: it changes on about (touching / window) × (changed / judged) of the window's changes, its changes weighted as
+/// [`Tally::weighted_changed`] says, and it is judged on that. With no change touching it, it is `quiet`; having swept
+/// every change that touches it, it is judged however few.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, touch: Option<Touch>) -> Tally {
-    let (mut changed, mut versions, mut judged, mut failed) = (0, 0, 0, 0);
+    let (mut changed, mut bots, mut versions, mut judged, mut bots_judged, mut failed) = (0, 0, 0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
+        let bot = cell["bot"] == true;
         match (cell["status"].as_str(), cell["presence"].as_str()) {
             (Some("failed"), _) => failed += 1,
             // A change that adds or removes what it describes changes every item; one without it on either side has
-            // nothing to compare. Neither says how often it changes.
+            // nothing to compare. Neither says how often it changes, so neither is judged, whoever made it and whether
+            // or not only versions moved.
             (_, Some("added")) => added += 1,
             (_, Some("removed")) => removed += 1,
             (_, Some("absent")) => absent += 1,
-            (Some("changed"), _) if cell["versionOnly"] == true => {
-                versions += 1;
+            (status, _) => {
                 judged += 1;
+                bots_judged += usize::from(bot);
+                match status {
+                    Some("changed") if cell["versionOnly"] == true => versions += 1,
+                    Some("changed") => {
+                        changed += 1;
+                        bots += usize::from(bot);
+                    }
+                    _ => {}
+                }
             }
-            (Some("changed"), _) => {
-                changed += 1;
-                judged += 1;
-            }
-            _ => judged += 1,
         }
     }
+    let mut tally = Tally {
+        changed,
+        bots,
+        versions,
+        judged,
+        bots_judged,
+        failed,
+        added,
+        removed,
+        absent,
+        signal: Signal::Unknown,
+        touch,
+    };
+    let (weighted, of) = (tally.weighted_changed(), tally.weighted_judged());
     // Without sampling, every change of the window touches it.
     let (touching, window) = touch.map_or((judged, judged), |touch| (touch.touching, touch.window));
     // Every change that touches it was swept, so its rate is known however few there were.
     let whole = touch.is_some() && judged + added + removed + absent == touching && window >= JUDGED_FROM;
     // Any failure is said, never read as a projection that showed nothing.
-    let signal = if touch.is_some_and(|touch| touch.touching == 0) {
+    tally.signal = if touch.is_some_and(|touch| touch.touching == 0) {
         Signal::Quiet
     } else if failed > 0 && judged + added + removed + absent == 0 {
         Signal::Failed
@@ -132,26 +182,16 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
         Signal::Partial
     } else if judged < JUDGED_FROM && !whole {
         Signal::Unknown
-    } else if changed == 0 {
+    } else if changed == 0 || (changed == bots && judged - bots_judged >= JUDGED_FROM) {
         Signal::Quiet
-    } else if changed * touching * 5 >= judged * window * 4 {
+    } else if weighted * touching * 5 >= of * window * 4 {
         Signal::Noisy
-    } else if changed * touching * 4 <= judged * window {
+    } else if weighted * touching * 4 <= of * window {
         Signal::Rare
     } else {
         Signal::Steady
     };
-    Tally {
-        changed,
-        versions,
-        judged,
-        failed,
-        added,
-        removed,
-        absent,
-        signal,
-        touch,
-    }
+    tally
 }
 
 /// A sweep row's signal: its tally's when it ran, `failed` when it failed before any change was swept (its definition
@@ -160,63 +200,6 @@ pub fn of_row(row: &Value, tally: Option<&Tally>) -> Option<Signal> {
     match tally {
         Some(tally) => Some(tally.signal),
         None => (row["status"] == "failed").then_some(Signal::Failed),
-    }
-}
-
-/// What a tally means, in words, when it means something: why a noisy
-/// projection is likely noise, that a quiet one showed nothing, and that one
-/// that failed isn't judged.
-pub fn note(tally: &Tally) -> Option<String> {
-    match tally.signal {
-        Signal::Failed => Some(format!(
-            "failed on every one of these {} changes, so it shows nothing yet: fix the failure and sweep again",
-            tally.swept()
-        )),
-        Signal::Partial => Some(format!(
-            "failed on {} of {} changes, so it isn't judged: fix the failures and sweep again",
-            tally.failed,
-            tally.swept()
-        )),
-        Signal::Noisy => Some(format!(
-            "likely noise: it changed on {} of {} changes{}, so it doesn't single out the ones that reshape what it shows. \
-             Adopt it only if every change really does; for a custom extractor, look for data that changes for unrelated reasons",
-            tally.changed,
-            tally.judged,
-            touched_text(tally)
-        )),
-        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) => Some(format!(
-            "none of these {} changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
-            tally.touch.map_or(0, |touch| touch.window)
-        )),
-        Signal::Quiet if tally.versions > 0 => Some(format!(
-            "only versions changed on these {} changes (a dependency or action bump on {} of them): nothing structural to show",
-            tally.judged, tally.versions
-        )),
-        Signal::Quiet => Some(format!(
-            "never changed on these {} changes{}: nothing to show unless older or larger changes touch what it reads (--last N sweeps more)",
-            tally.judged,
-            touched_text(tally)
-        )),
-        Signal::Rare => Some(format!(
-            "changes only on a few changes{}, likely the structural ones: worth a look",
-            touched_text(tally)
-        )),
-        Signal::Unknown if tally.outside() > 0 => Some(format!(
-            "what it describes isn't on both sides of most of these changes ({}), so it isn't judged: --last N sweeps more",
-            tally.presence_text().unwrap_or_default()
-        )),
-        Signal::Steady | Signal::Unknown => None,
-    }
-}
-
-/// How often changes touch a sampling projection, said after its change rate: `, sampled from the 49 of 475 that
-/// touched its files`; nothing when every change touches it.
-fn touched_text(tally: &Tally) -> String {
-    match tally.touch {
-        Some(touch) if touch.touching < touch.window => {
-            format!(", sampled from the {} of {} that touched its files", touch.touching, touch.window)
-        }
-        _ => String::new(),
     }
 }
 
@@ -238,7 +221,7 @@ pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value], w
         let (x, y) = (x.expect("ready rows are tallied"), y.expect("ready rows are tallied"));
         x.signal
             .cmp(&y.signal)
-            .then(y.changed.cmp(&x.changed))
+            .then(y.weighted_changed().cmp(&x.weighted_changed()))
             .then(a["projection"].as_str().cmp(&b["projection"].as_str()))
     });
     ready.extend(skipped);
@@ -251,73 +234,4 @@ pub fn touch(row: &Value, window: Option<usize>) -> Option<Touch> {
         touching: usize::try_from(row["touching"].as_u64()?).ok()?,
         window: window?,
     })
-}
-
-/// The closing advice for a ranked sweep: which projections are worth a look,
-/// which are likely noise, which never changed and which failed.
-pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
-    let names = |wanted: &[Signal]| -> Vec<&str> {
-        ranked
-            .iter()
-            .filter(|(_, tally)| tally.is_some_and(|tally| wanted.contains(&tally.signal)))
-            .filter_map(|(row, _)| row["projection"].as_str())
-            .collect()
-    };
-    let mut lines = Vec::new();
-    let worth = names(&[Signal::Rare, Signal::Steady]);
-    if !worth.is_empty() {
-        lines.push(format!("Worth a look: {}.", worth.join(", ")));
-    }
-    let noisy = names(&[Signal::Noisy]);
-    if !noisy.is_empty() {
-        lines.push(format!("Likely noise (changed on nearly every change): {}.", noisy.join(", ")));
-    }
-    let quiet = |bumped: bool| -> Vec<&str> {
-        ranked
-            .iter()
-            .filter(|(_, tally)| tally.is_some_and(|tally| tally.signal == Signal::Quiet && (tally.versions > 0) == bumped))
-            .filter_map(|(row, _)| row["projection"].as_str())
-            .collect()
-    };
-    let bumped = quiet(true);
-    if !bumped.is_empty() {
-        lines.push(format!(
-            "Only versions changed (dependency or action bumps): {}.",
-            bumped.join(", ")
-        ));
-    }
-    let quiet = quiet(false);
-    if !quiet.is_empty() {
-        lines.push(format!("Never changed here: {}.", quiet.join(", ")));
-    }
-    let failed = |signal: Signal| -> Vec<String> {
-        ranked
-            .iter()
-            .filter_map(|(row, tally)| Some((row["projection"].as_str()?, tally.filter(|tally| tally.signal == signal)?)))
-            .map(|(id, tally)| format!("{id} ({})", tally.failed_text()))
-            .collect()
-    };
-    let partial = failed(Signal::Partial);
-    if !partial.is_empty() {
-        lines.push(format!("Failed on some changes, so not judged: {}.", partial.join(", ")));
-    }
-    let failed = failed(Signal::Failed);
-    if !failed.is_empty() {
-        lines.push(format!("Failed on every change: {}.", failed.join(", ")));
-    }
-    let unswept: Vec<&str> = ranked
-        .iter()
-        .filter(|(row, tally)| tally.is_none() && of_row(row, None) == Some(Signal::Failed))
-        .filter_map(|(row, _)| row["projection"].as_str())
-        .collect();
-    if !unswept.is_empty() {
-        lines.push(format!("Failed before sweeping any change: {}.", unswept.join(", ")));
-    }
-    if worth.is_empty() && !(noisy.is_empty() && quiet.is_empty() && bumped.is_empty()) {
-        lines.push(
-            "None of these singles out particular changes: build a projection of what this repository is about (projections help agents create-projection)."
-                .to_owned(),
-        );
-    }
-    lines.iter().map(|line| format!("{line}\n")).collect()
 }

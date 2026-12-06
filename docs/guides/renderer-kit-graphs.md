@@ -113,6 +113,24 @@ way github.com draws a workflow run's jobs by `needs`. Cards with no
 relationships go in the first layer, and `junctions` is ignored, since each
 junction would take a layer of its own.
 
+**Cycles.** ELK lays out a graph with no cycle: before it runs, `breakCycles`
+takes out each relationship that returns to a card still on its path in a
+depth-first search from the sources, and every relationship from a card to
+itself. A step of a transition takes out the relationships its union laid out
+against the layers, so each step breaks its cycles the same way. Once the rest
+is placed and routed, `routeCycles` draws them round it. A **back edge** leaves
+its source's exit face as that card's other relationships of its bundle do, runs
+through the gap after the source's layer to a lane beside every card the layers
+between hold, back along it, and through the gap after its target's layer into
+the target's exit face, near its corner toward the lane, with its arrowhead
+pointing against the layers. Back edges from one card drawn alike share their
+run and part at their lanes; one spanning fewer layers takes the inner lane. A
+**self-loop** is a small arc on its card's far side across the layers (the
+right, top to bottom; the bottom, left to right), leaving and re-entering that
+face with its arrowhead pointing back in. Off the top-to-bottom column grid,
+whose route channels hold it, ELK lays a looped card out with room beside it for
+its loop.
+
 **Mass changes.** In a comparison, a dozen or more sibling cards
 (`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card
 (`foldMassChanges`): cards of one kind with the same status in the same

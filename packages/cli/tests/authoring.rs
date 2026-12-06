@@ -872,6 +872,64 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |file: &str, text: &str| {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    };
+    write("src/main/java/shop/Service.java", "package shop;\nclass Service {}\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let ids = |root: &Path| -> Vec<String> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Java sources alone aren't a mapping.
+    assert!(!ids(root).contains(&"jpa-schema".to_owned()));
+
+    write(
+        "src/main/java/shop/Order.java",
+        "package shop;\nimport jakarta.persistence.*;\n@Entity @Table(name = \"orders\") class Order { @Id Long id; String customerName; }\n",
+    );
+    write("build.gradle", "plugins { id 'org.springframework.boot' version '3.4.0' }\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Map orders"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let jpa = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "jpa-schema")
+        .unwrap()
+        .clone();
+    assert_eq!(jpa["basis"]["count"], 1, "{jpa}");
+    assert_eq!(jpa["basis"]["examples"], json!(["src/main/java/shop/Order.java"]));
+    assert_eq!(jpa["requiresTrust"], false);
+    assert_eq!(jpa["definition"]["inputs"], json!({"naming": "spring-boot"}));
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(vec![jpa["definition"].clone()])
+        .unwrap();
+    let shown = runner.show("jpa-schema", "HEAD", None).unwrap();
+    let mut labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "column")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    labels.sort();
+    assert_eq!(labels, ["customer_name", "id"]);
+}
+
+#[test]
 fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
     let repo = repository(None);
     let root = repo.path();
@@ -2565,6 +2623,145 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     assert_eq!(moved, 2, "{messages:?}");
 }
 
+/// An npm package `web` at `version` depending on `a`, which pulls in `b` at `transitive` and `b` each of `extra`.
+fn npm_workspace(root: &Path, version: &str, transitive: &str, extra: &[&str]) {
+    let manifest = json!({"name": "web", "version": version, "dependencies": {"a": "^1.0.0"}});
+    fs::write(root.join("package.json"), format!("{manifest:#}\n")).unwrap();
+    let mut packages = json!({
+        "": {"name": "web", "version": version, "dependencies": {"a": "^1.0.0"}},
+        "node_modules/a": {"version": "1.0.0", "dependencies": {"b": format!("^{transitive}")}},
+        "node_modules/b": {"version": transitive, "dependencies": {}},
+    });
+    for name in extra {
+        packages["node_modules/b"]["dependencies"][*name] = json!("^0.1.0");
+        packages[format!("node_modules/{name}")] = json!({"version": "0.1.0"});
+    }
+    let lockfile = json!({"name": "web", "version": version, "lockfileVersion": 3, "requires": true, "packages": packages});
+    fs::write(root.join("package-lock.json"), format!("{lockfile:#}\n")).unwrap();
+}
+
+#[test]
+fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projections() {
+    let repo = repository(None);
+    let root = repo.path();
+    // The same graph twice: as the dependencies explore proposes, which name their version attributes, and as a custom
+    // projection that doesn't, whose versions are what it shows (as a projection of releases would be).
+    npm_workspace(root, "1.0.0", "2.0.0", &[]);
+    let candidates: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed = candidates["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["id"] == "workspace-dependencies")
+        .unwrap();
+    assert_eq!(
+        proposed["definition"]["presentation"]["versionAttributes"],
+        json!(["version", "resolved"]),
+        "{proposed}"
+    );
+    let mut deps = proposed["definition"].clone();
+    deps["id"] = json!("deps");
+    let releases = json!({"id": "releases", "title": "releases", "extractor": "workspace-dependencies", "renderer": "graph"});
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    for definition in [deps, releases] {
+        let id = definition["id"].as_str().unwrap();
+        fs::write(root.join(format!(".github/projections/{id}.json")), format!("{definition:#}\n")).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Renovate updates the lockfile alone: a transitive package moves and pulls in another.
+    npm_workspace(root, "1.0.0", "2.1.0", &["c"]);
+    let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Update dependency b to v2.1.0 (#2)", renovate]);
+    npm_workspace(root, "1.1.0", "2.1.0", &["c"]);
+    git(root, &["commit", "--quiet", "-am", "Release 1.1.0 (#3)"]);
+    for number in [4, 5] {
+        fs::write(root.join("README.md"), format!("# Web {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Write docs (#{number})")]);
+    }
+
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "deps", "-p", "releases"],
+    )))
+    .unwrap();
+    assert_eq!(swept["botChanges"], 1, "{swept}");
+    let changes = swept["changes"].as_array().unwrap();
+    let bumped = changes.iter().find(|change| change["number"] == 2).unwrap();
+    assert_eq!((&bumped["bot"], &bumped["author"]), (&json!(true), &json!("renovate[bot]")));
+    let release = changes.iter().find(|change| change["number"] == 3).unwrap();
+    assert_eq!(release["bot"], false);
+    let cell = |projection: &str, change: &Value| {
+        swept["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|cell| cell["projection"] == projection && cell["after"] == change["after"])
+            .unwrap()
+            .clone()
+    };
+    // As dependencies, the lockfile churn and the release only moved versions: it's quiet.
+    assert_eq!(
+        (&cell("deps", bumped)["versionOnly"], &cell("deps", bumped)["bot"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(cell("deps", release)["versionOnly"], true);
+    let row = |id: &str| {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["projection"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!((&row("deps")["signal"], &row("deps")["versionOnly"]), (&json!("quiet"), &json!(2)));
+    // The custom projection shows those versions: the release is a change, and it isn't degraded to quiet.
+    assert_eq!(cell("releases", release)["status"], "changed");
+    assert!(cell("releases", release)["versionOnly"].is_null(), "{swept}");
+    assert_eq!((&row("releases")["changed"], &row("releases")["bots"]), (&json!(2), &json!(1)));
+    assert_ne!(row("releases")["signal"], "quiet", "{swept}");
+
+    let text = succeed(cli(root, &["explore", "--sweep", "-p", "deps", "-p", "releases"]));
+    assert!(text.contains("1 of 4 changes was a bot update"), "{text}");
+    assert!(text.contains("#2 (") && text.contains(", bot update)"), "{text}");
+}
+
+#[test]
+fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
+    let repo = swept_repository();
+    let root = repo.path();
+    git(root, &["checkout", "--quiet", "-b", "bump"]);
+    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
+    git(root, &["checkout", "--quiet", "-"]);
+    git(
+        root,
+        &[
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "bump",
+            "-m",
+            "Merge pull request #9 from acme/bump",
+            "-m",
+            "Bump b",
+        ],
+    );
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]))).unwrap();
+    let bots: Vec<_> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| (change["number"].clone(), change["bot"].clone()))
+        .collect();
+    assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
+    assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
+    assert_eq!(swept["botChanges"], 1);
+}
+
 #[cfg(unix)]
 #[test]
 fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {
@@ -2666,6 +2863,80 @@ fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     fs::write(&file, definition.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
     assert!(!doctor.to_string().contains(need), "{doctor}");
+}
+
+/// An install the working tree alone has (TypeScript 6's compiler API beside TypeScript 7, added but not committed) is
+/// still needed: every revision a comparison reads installs its own packages from what its commit's lockfile locks.
+#[test]
+fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
+    let repo = repository(None);
+    let root = repo.path();
+    let manifest = |dependencies: &str| format!(r#"{{"name": "app", "types": "./index.ts", "devDependencies": {{{dependencies}}}}}"#);
+    let lockfile = |entries: &[(&str, &str)]| {
+        let mut text = "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n".to_owned();
+        for (package, version) in entries {
+            text.push_str(&format!(
+                "      '{package}':\n        specifier: ^{version}\n        version: {version}\n"
+            ));
+        }
+        text
+    };
+    fs::write(root.join("package.json"), manifest(r#""typescript": "^7.0.1""#)).unwrap();
+    fs::write(root.join("pnpm-lock.yaml"), lockfile(&[("typescript", "7.0.1")])).unwrap();
+    fs::write(root.join("tsconfig.json"), "{}").unwrap();
+    fs::write(root.join("index.ts"), "export const app = 1;\n").unwrap();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "TypeScript 7"]);
+    // Then, in the working tree only, the TypeScript 6 API is added beside it and installed.
+    fs::write(
+        root.join("package.json"),
+        manifest(r#""typescript": "^7.0.1", "@typescript/typescript6": "^6.0.2""#),
+    )
+    .unwrap();
+    fs::write(
+        root.join("pnpm-lock.yaml"),
+        lockfile(&[("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")]),
+    )
+    .unwrap();
+    for (package, version) in [("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")] {
+        let directory = root.join("node_modules").join(package);
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("package.json"),
+            format!(r#"{{"name": "{package}", "version": "{version}"}}"#),
+        )
+        .unwrap();
+    }
+    let note =
+        "installed only in this working tree: every revision a sweep or comparison reads installs its own Node packages from its lockfile";
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    assert!(listed.to_string().contains(note), "explore says it: {listed}");
+
+    succeed(cli(root, &["adopt", "typescript-public-api-app", "--bookmarks", "0"]));
+    let needs = || -> Vec<Value> {
+        let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "typescript-public-api-app"]).stdout).unwrap();
+        doctor["projections"][0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["title"] == "Needs an install")
+            .cloned()
+            .collect()
+    };
+    let found = needs();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["status"], "fail");
+    assert!(found[0]["message"].as_str().unwrap().contains(note), "{found:?}");
+
+    // The manifest committed without its lockfile installs nothing new: a revision's frozen install reads the lockfile.
+    git(root, &["add", "package.json"]);
+    git(root, &["commit", "--quiet", "-m", "TypeScript 6 API, without its lockfile"]);
+    assert_eq!(needs().len(), 1);
+    // Committed with its lockfile, the revisions from then on install it, and nothing reads as missing from it.
+    git(root, &["add", "pnpm-lock.yaml"]);
+    git(root, &["commit", "--quiet", "-m", "Lock the TypeScript 6 API"]);
+    assert_eq!(needs(), Vec::<Value>::new());
 }
 
 #[test]

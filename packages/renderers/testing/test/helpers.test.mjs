@@ -130,6 +130,45 @@ test('checks share a presentation they only read, and load it again once one act
   assert.equal(diffLoads(acted.loads).length, 2)
 })
 
+test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {
+  const events = []
+  const logged = fakeDriver(['diff'])
+  const {load, measure, sleep, state} = logged.driver
+  Object.assign(logged.driver, {
+    load: (loaded, options) => {
+      events.push('load')
+      return load(loaded, options)
+    },
+    measure: (call, args) => {
+      events.push(call)
+      return measure(call, args)
+    },
+    sleep: ms => {
+      events.push('sleep')
+      return sleep(ms)
+    },
+    state: () => {
+      events.push('state')
+      return state()
+    },
+  })
+  await runChecks(logged.driver, subject, {checks: ['diff-clipping', 'legend']})
+  // The legend check's load is answered from diff-clipping's, but its wait for the legend message follows a real load.
+  assert.deepEqual(events.slice(-5), ['load', 'settle', 'sleep', 'legends', 'state'])
+  // Once the comparison's diff fails to load again, a check that only samples it fails too, rather than being answered
+  // from the load before.
+  const failing = fakeDriver(['diff'])
+  const real = failing.driver.load
+  failing.driver.load = async (loaded, options) => {
+    if (failing.loads.length >= 4) throw new Error('The renderer failed')
+    return real(loaded, options)
+  }
+  const [changes, clipping, neutral] = await runChecks(failing.driver, subject, {checks: ['diff-changes', 'diff-clipping', 'diff-neutral']})
+  assert.equal(changes.status, 'pass', changes.details.join('\n'))
+  assert.equal(clipping.status, 'fail')
+  assert.equal(neutral.status, 'fail')
+})
+
 test('stable-layout compares two diffs once each frame has the height its renderer asked for', async () => {
   // A new frame paints first at 320 px, then the host applies the renderer's 1217 px; a fitted drawing re-centres.
   let height = 1217

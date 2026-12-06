@@ -68,7 +68,8 @@ interface Known {
  * - a load of what the stage already shows doesn't load it again;
  * - its snapshot measurements (`snapshots`), taken once it has settled, are kept, and a later load of it that only
  *   takes snapshots it already has (and settles) is answered from them without loading it at all. Anything else
- *   (another measurement, the stage's state, a seek, a selection, a hover) first loads it for real, as the check asked.
+ *   (another measurement, the stage's state, a wait, a seek, a selection, a hover) first loads it for real, as the
+ *   check asked, and what that load answers replaces what was known.
  *
  * A presentation loaded into a reused frame (`reuse`) serves only another load that allows reuse; a fresh frame serves
  * either. The same pair of revisions is compared once, so checks that compare a revision with itself share it.
@@ -98,10 +99,12 @@ export function sharingPresentations(driver: CheckDriver): CheckDriver {
   const present = async (key: string, subject: StageSubject, options: LoadOptions): Promise<StageState> => {
     shown = undefined
     wanted = undefined
+    // What an earlier load answered stands only until this one: a load that fails leaves nothing to answer from, and one
+    // that succeeds is what later checks are answered from.
+    known.delete(key)
     const state = await driver.load(subject, options)
     const fresh = !options.reuse
-    const before = known.get(key)
-    if (!before || (fresh && !before.fresh)) known.set(key, {state: structuredClone(state), fresh, measured: new Map()})
+    known.set(key, {state: structuredClone(state), fresh, measured: new Map()})
     shown = {key, fresh, settled: false}
     return state
   }
@@ -111,11 +114,7 @@ export function sharingPresentations(driver: CheckDriver): CheckDriver {
     const result = await driver.measure<T>(call, args)
     if (!shown) return result
     if (call === 'settle') shown.settled = true
-    const entry = known.get(shown.key)
-    // Kept from the kind of frame it describes: a reused frame's answers don't stand for a fresh one's.
-    if (shown.settled && snapshots.has(call) && entry?.fresh === shown.fresh) {
-      entry.measured.set(answerKey(call, args), structuredClone(result))
-    }
+    if (shown.settled && snapshots.has(call)) known.get(shown.key)?.measured.set(answerKey(call, args), structuredClone(result))
     return result
   }
   /** Loads what the last load asked for, if it was answered without loading, and settles it if the check did. */
@@ -160,6 +159,12 @@ export function sharingPresentations(driver: CheckDriver): CheckDriver {
     async state() {
       await materialize()
       return driver.state()
+    },
+    // A check waits for something the presentation does after it paints (a legend or summary message): it waits once
+    // the presentation is loaded, as it would have without sharing.
+    async sleep(ms) {
+      await materialize()
+      return driver.sleep(ms)
     },
     async measure<T>(call: ProbeCall, args?: unknown): Promise<T> {
       const key = wanted?.key ?? shown?.key

@@ -16,7 +16,7 @@ import {
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
-import {apiSection, declarationSections, sectionOrder, type SectionId} from './sections.js'
+import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -214,8 +214,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
   // Each declaration's section (Routes, the other declarations, Security schemes), by its outermost container's kind.
-  const sections = useMemo(() => declarationSections(model), [model])
-  const sectionOf = useCallback((row: EntityChange<Entity>) => sections.get(row.id) ?? 'declarations', [sections])
+  const sections = useMemo(() => ({before: declarationSections(model.before), after: declarationSections(model.after)}), [model])
+  const sectionOf = useCallback((row: EntityChange<Entity>) => rowSection(row, sections, diff ? undefined : side), [sections, diff, side])
   const all = useMemo(() => {
     // Every row stays in order, section by section: under the Changes scope, which folds what it doesn't show, and past
     // the limit.

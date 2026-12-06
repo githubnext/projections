@@ -1,6 +1,6 @@
 // The sections the api renderer lists declarations in, each led by the subject it holds.
-import type {Entity} from '@githubnext/projections-schemas'
-import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+import type {Entity, Extraction} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
@@ -24,17 +24,14 @@ const componentKinds: ReadonlySet<string> = new Set(['schema', 'property', 'valu
 export const sectionOrder: readonly SectionId[] = ['routes', 'declarations', 'security']
 
 /**
- * Each declaration's section, by the kind of the outermost declaration containing it (`contains`, in either
- * revision), so a schema's properties stay with their schema and a scope's routes with their scope.
+ * Each of one revision's declarations' sections, by entity ID: the kind of the outermost declaration containing it
+ * (`contains`), so a schema's properties stay with their schema and a scope's routes with their scope.
  */
-export function declarationSections(model: Pick<ComparisonModel, 'before' | 'after'>): Map<string, SectionId> {
-  const kinds = new Map<string, string>(),
-    parents = new Map<string, string>()
-  for (const extraction of [model.before, model.after]) {
-    for (const entity of extraction.entities) kinds.set(entity.id, entity.kind)
-    for (const relationship of extraction.relationships) {
-      if (relationship.kind === 'contains' && !parents.has(relationship.to)) parents.set(relationship.to, relationship.from)
-    }
+export function declarationSections(extraction: Pick<Extraction, 'entities' | 'relationships'>): Map<string, SectionId> {
+  const kinds = new Map(extraction.entities.map(entity => [entity.id, entity.kind]))
+  const parents = new Map<string, string>()
+  for (const relationship of extraction.relationships) {
+    if (relationship.kind === 'contains' && !parents.has(relationship.to)) parents.set(relationship.to, relationship.from)
   }
   const sections = new Map<string, SectionId>()
   for (const id of kinds.keys()) {
@@ -48,6 +45,21 @@ export function declarationSections(model: Pick<ComparisonModel, 'before' | 'aft
     sections.set(id, routeKinds.has(kind) ? 'routes' : securityKinds.has(kind) ? 'security' : 'declarations')
   }
   return sections
+}
+
+/**
+ * A row's section: its shown revision's entity's in that revision (`side`, or in the diff After's, Before's for a
+ * removed one), so a declaration moved to another container is drawn where that revision puts it. A row is looked up
+ * by its entity's ID, never its change's, which need not be the same.
+ */
+export function rowSection(
+  row: EntityChange<Entity>,
+  sections: {before: ReadonlyMap<string, SectionId>; after: ReadonlyMap<string, SectionId>},
+  side: 'before' | 'after' | undefined,
+): SectionId {
+  const shown = side && row[side] ? side : row.after ? 'after' : 'before'
+  const entity = row[shown]
+  return (entity && sections[shown].get(entity.id)) ?? 'declarations'
 }
 
 /**

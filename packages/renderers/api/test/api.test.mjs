@@ -20,6 +20,7 @@ import {
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
+import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -677,6 +678,26 @@ test('declarations are drawn in sections by the kind of their outermost containe
     [...scoped.matchAll(/class="pk-fold-label[^"]*"[^>]*>([^<]+)</gu)].map(([, label]) => label),
     ['3 unchanged declarations', '2 unchanged declarations'],
   )
+})
+
+test("a row's section is its shown revision's, looked up by its entity's ID", () => {
+  const contains = (from, to) => ({id: `contains:${from}:${to}`, kind: 'contains', from, to})
+  const operation = declaration('operation:get', 'get()', 'operation')
+  const schema = declaration('schema:Pet', 'object', 'schema')
+  const property = declaration('property:id', 'id: string', 'property')
+  // The property moves from the operation into the schema.
+  const sections = {
+    before: declarationSections({...api([operation, schema, property]), relationships: [contains('operation:get', 'property:id')]}),
+    after: declarationSections({...api([operation, schema, property]), relationships: [contains('schema:Pet', 'property:id')]}),
+  }
+  const moved = {id: 'property:id', status: 'unchanged', before: property, after: property}
+  assert.equal(rowSection(moved, sections, undefined), 'declarations', "the diff draws After's")
+  assert.equal(rowSection(moved, sections, 'before'), 'routes', "a Before pane draws Before's")
+  assert.equal(rowSection(moved, sections, 'after'), 'declarations')
+  // A removed declaration is drawn where Before had it.
+  assert.equal(rowSection({id: 'property:id', status: 'removed', before: property}, sections, undefined), 'routes')
+  // A change's ID need not be its entity's.
+  assert.equal(rowSection({id: 'change:get', status: 'modified', before: operation, after: operation}, sections, undefined), 'routes')
 })
 
 test('the declaration limit counts what is drawn: declarations outside folds and an opened run, never more', () => {

@@ -14,7 +14,7 @@ impl Runner {
     pub fn prepare(&self, id: &str, program_reference: &str) -> Result<Prepared> {
         let program = self.capture(program_reference)?;
         let definition = self.definition(&program, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::Each)?;
         let digest = self.definition_digest(&definition, &program)?;
         let rules = self.comparator_bytes(&definition, &program)?;
         Ok(Prepared {
@@ -40,7 +40,7 @@ impl Runner {
     /// programs come from the definition's revision while
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
-        self.require_trust(definition)?;
+        self.require_trust(definition, super::TrustRequired::One)?;
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
@@ -281,6 +281,8 @@ impl Runner {
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
+            // Toolchains build into Projections' own caches, never the user's.
+            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
             self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
                 .map_err(|error| self.timeout_advice(definition, error))
                 .map_err(|error| start_advice(definition, error))

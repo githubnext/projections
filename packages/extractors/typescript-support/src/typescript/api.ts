@@ -6,14 +6,12 @@ import {code, evidence, id, inputs, native, slash, sort, type Project} from './m
 import {renderer} from './contracts.js'
 import {describeExport, typesOnlyNamespace} from './declaration.js'
 import {apiEntries, type Entry} from './entries.js'
+import {entryModule, entrySource} from './modules.js'
 import {MemberNodes} from './members.js'
 import {analysisFailure, toleratedErrors} from './programs.js'
 import {resolve} from './symbols.js'
 import type {Unresolved} from './unresolved.js'
-
-function entrySource(project: Project, entry: Entry): Project['sources'][number] {
-  return project.sources.find(item => native(item.source.fileName) === entry.file)!
-}
+import {untypedModules} from './untyped.js'
 
 /**
  * Every symbol an entry point exports, resolved through aliases: these are spelled by name in signatures. So are the
@@ -24,13 +22,8 @@ function exportedSymbols(project: Project, entries: Entry[]): {exported: Set<ts.
   const qualified = new Map<ts.Symbol, string>()
   const namespaces: [ts.TypeChecker, ts.Symbol, string][] = []
   for (const entry of entries) {
-    const {source, checker} = entrySource(project, entry)
-    const module = checker.getSymbolAtLocation(source)
-    if (!module) {
-      throw new Error(
-        `Public API entrypoint ${code(slash(path.relative(project.root, entry.file)))} is not an external module; add exports`,
-      )
-    }
+    const {checker} = entrySource(project, entry)
+    const module = entryModule(project, entry)
     for (const symbol of checker.getExportsOfModule(module)) {
       const resolved = resolve(checker, symbol)
       if (!resolved) continue
@@ -139,9 +132,8 @@ function wildcardReporters(project: Project, entries: Entry[]): (entry: Entry, n
   const fixed = new Set<string>()
   const reporters = new Map<string, {entry: Entry; name: string}>()
   for (const entry of entries) {
-    const {source, checker} = entrySource(project, entry)
-    const module = checker.getSymbolAtLocation(source)
-    for (const alias of module ? checker.getExportsOfModule(module) : []) {
+    const {checker} = entrySource(project, entry)
+    for (const alias of checker.getExportsOfModule(entryModule(project, entry))) {
       const symbol = resolve(checker, alias)
       const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
       if (!declaration) continue
@@ -180,12 +172,12 @@ function collect(project: Project): {
   const unresolved = new Map<string, Unresolved>()
   const named = new Set<string>()
   for (const entry of entries) {
-    const {source, checker} = entrySource(project, entry)
+    const {checker} = entrySource(project, entry)
     const home = packageOf(entry.file)
-    const render = renderer(checker, exported, file => packageOf(file) === home, qualified)
+    const program = project.programs.find(candidate => candidate.getTypeChecker() === checker)
+    const render = renderer(checker, exported, file => packageOf(file) === home, qualified, program && untypedModules(program))
     const members = new MemberNodes(project, checker, render, nodes, edges)
-    const module = checker.getSymbolAtLocation(source)!
-    for (const alias of checker.getExportsOfModule(module)) {
+    for (const alias of checker.getExportsOfModule(entryModule(project, entry))) {
       const symbol = resolve(checker, alias)
       if (symbol?.declarations === undefined || symbol.declarations.length === 0) {
         throw new Error(`Cannot resolve public export ${code(`${entry.pkg.name}:${alias.name}`)}; fix module diagnostics`)

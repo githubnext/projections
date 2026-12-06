@@ -23,7 +23,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, pause};
 
@@ -282,8 +282,10 @@ pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, de
     Ok(last)
 }
 
-/// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and measures its content there once
-/// its renderers have drawn it again (`steady`).
+/// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and as tall as its renderers then ask
+/// for, up to the tallest page, whatever height the image may have: a renderer fits its content to both of its frame's
+/// sides, so a frame shorter than the content draws it smaller, and its width measured there is less than its own.
+/// Measures the content there once its renderers have drawn it again (`steady`).
 fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Drawn>> {
     options.width = width;
     options.zoom = (PROBE_PIXELS / f64::from(width) / options.scale).min(1.0);
@@ -291,6 +293,7 @@ fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width
     // The renderer hears of its new frame, lays out and paints again before the page is ready once more.
     pause(&options.cancel, Duration::from_millis(300))?;
     hugging::settle(browser, session, options, deadline)?;
+    hugging::grow(browser, session, options, hugging::tallest_page(options), deadline)?;
     steady(browser, session, options, deadline)
 }
 
@@ -314,7 +317,7 @@ fn same(a: [f64; 2], b: [f64; 2], pixel: f64) -> bool {
 /// What a hugging card's content needs, once captured (see the module), when it was cut off. Lays the page out wider,
 /// and opens it again fitted, to tell, which the captured image no longer depends on.
 fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Needed>> {
-    let (start, zoom) = (options.width, options.zoom);
+    let (start, zoom, height) = (options.width, options.zoom, options.height);
     let page = f64::from(start);
     // One pixel of the first capture, CSS px.
     let pixel = 1.0 / (options.scale * zoom);
@@ -397,8 +400,7 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
         // at the first width asking its renderers to fit it whole, content drawn other than it opened was cut off, as
         // wide as the page's estimate says. It is opened at the first capture's density, which keeps a page wider than
         // the image from drawing a larger capture.
-        options.width = start;
-        options.zoom = zoom;
+        (options.width, options.zoom, options.height) = (start, zoom, height);
         hugging::resize(browser, session, options, deadline)?;
         navigate(browser, session, &fitted(options), deadline)?;
         pause(&options.cancel, Duration::from_millis(300))?;
@@ -446,7 +448,11 @@ fn widen(
         return Ok((false, None));
     }
     let given = options.width;
-    let Some(Needed { whole, full, fills }) = needed(browser, session, options, deadline)? else {
+    // Measuring lays the page out taller (`measure_at`); the image keeps the height it was captured at.
+    let height_before = options.height;
+    let needed = needed(browser, session, options, deadline);
+    options.height = height_before;
+    let Some(Needed { whole, full, fills }) = needed? else {
         return Ok((false, None));
     };
     let projection = &options.projection;
@@ -454,24 +460,26 @@ fn widen(
         return Ok((
             false,
             Some(format!(
-                "The image cuts off part of {projection}, which may hide changed items: its content needs about {} px of \
-                 width, more than the {given} px it is given; without --width the image fits it, and {NARROW}",
-                whole.round()
+                "The image cuts off part of {projection}, which may hide changed items: its content {} it is given; without \
+                 --width the image fits it, and {NARROW}",
+                needs(whole, given)
             )),
         ));
     }
     // At its own size, which a page wider than the image may be draws smaller; content that fills even the widest
     // page, fitted to it by its renderer, smaller still.
-    let width = (full.ceil() as u32).clamp(given, WIDEST_PAGE);
+    // Content cut off though it measures no wider than the page (its renderer lays it out otherwise at another width)
+    // is given more each time, so the image converges on a width that shows it whole, or on the widest page.
+    let width = (full.ceil() as u32).clamp(stepped(given), WIDEST_PAGE);
     let url = if fills { fitted(options) } else { options.url.clone() };
     if last || (width <= given && url == options.url) {
         // Widened as often as it may be, or already as wide, and as fitted, as it can be drawn.
         return Ok((
             false,
             Some(format!(
-                "The image cuts off part of {projection}, which may hide changed items: its content needs about {} px of \
-                 width, more than the {given} px the image can give it; {NARROW}",
-                whole.round()
+                "The image cuts off part of {projection}, which may hide changed items: its content {} the image can give \
+                 it; {NARROW}",
+                needs(whole, given)
             )),
         ));
     }
@@ -490,6 +498,22 @@ fn widen(
         )
     });
     Ok((true, warning))
+}
+
+/// The least width, CSS px, a card captured again after `given` is: an eighth more, at least 64 px, up to the widest page.
+fn stepped(given: u32) -> u32 {
+    (given + (given / 8).max(64)).min(WIDEST_PAGE)
+}
+
+/// What content cut off at `width` needs, by its measured width `whole`: about that, when it is more, or more than
+/// `width`, when measuring says no more (a renderer that lays its content out otherwise at another width), never a
+/// width as much as it is given.
+fn needs(whole: f64, width: u32) -> String {
+    if whole.round() > f64::from(width) {
+        format!("needs about {} px of width, more than the {width} px", whole.round())
+    } else {
+        format!("needs more than the {width} px of width")
+    }
 }
 
 /// How many times `fit` captures a card again, wider each time, at most: a page given more width can arrange its panes
@@ -533,16 +557,26 @@ pub(super) fn fit<T>(
     unreachable!("the last widening doesn't capture again")
 }
 
-/// How warnings name the document's projection: its title and ID, or its ID.
-pub(super) fn projection(document: &Value) -> String {
-    let shown = if document["format"] == "projections.comparison" {
-        &document["after"]["projection"]
-    } else {
-        &document["projection"]
-    };
-    match (shown["id"].as_str(), shown["title"].as_str().filter(|title| !title.is_empty())) {
-        (Some(id), Some(title)) if title != id => format!("the {title} projection ({id})"),
-        (Some(id), _) => format!("the {id} projection"),
-        _ => "the projection".to_owned(),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A warning names how much width content needs only when that is more than it has; when measuring says no more,
+    /// it says only that it needs more, never "about 1353 px, more than the 1353 px".
+    #[test]
+    fn content_cut_off_needs_more_than_it_has() {
+        assert_eq!(needs(2087.4, 1280), "needs about 2087 px of width, more than the 1280 px");
+        // Widths measured as the image's own, as GitHub Actions and workspace dependency graphs were.
+        for (whole, width) in [(1353.0, 1353), (1352.6, 1353), (1200.0, 1353), (1709.0, 1709), (2552.4, 2552)] {
+            assert_eq!(needs(whole, width), format!("needs more than the {width} px of width"));
+        }
+    }
+
+    /// Captured again, a card is always wider, up to the widest page.
+    #[test]
+    fn a_card_captured_again_is_wider() {
+        assert_eq!(stepped(1280), 1440);
+        assert_eq!(stepped(320), 384);
+        assert_eq!(stepped(WIDEST_PAGE - 10), WIDEST_PAGE);
     }
 }

@@ -2,51 +2,16 @@
 // the icon a field names, a numeric field to size cards by, a card color by kind or data field, which relationship
 // kinds to draw and a color per relationship kind, each described in the host legend.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import {
-  categoryPalette,
-  languageCategory,
-  plainCategory,
-  type CardAccent,
-  type CardBadge,
-  type ComparisonModel,
-  type LegendItem,
-  type Palette,
-  type RendererLegend,
-} from '@githubnext/projections-renderer-kit'
+import type {CardAccent, CardBadge, ComparisonModel, LegendItem, RendererLegend} from '@githubnext/projections-renderer-kit'
 import {badgeValues, colorValue, iconValue, numberValue, pointerField, textValue} from './facts/fields.js'
 import {compactNumbers} from './facts/numbers.js'
+import {factPalette} from './facts/palette.js'
 
 export * from './facts/fields.js'
 export * from './facts/controls.js'
 export * from './facts/changes.js'
 export * from './facts/icons.js'
-
-/** The colors of a document's card values and relationship kinds, from one palette so no two share a color. */
-export function factPalette(
-  model: ComparisonModel,
-  colorBy: string | undefined,
-  kinds: readonly string[],
-  colorMode: 'light' | 'dark',
-): Palette | undefined {
-  const categories: {category: ReturnType<typeof plainCategory>; weight: number}[] = []
-  if (colorBy) {
-    const values = model.entities.map(row => colorValue((row.after ?? row.before)!, colorBy)).filter(value => value !== undefined)
-    // A field naming programming languages (`Rust`, `TypeScript`) takes their GitHub colors, as everywhere else.
-    const languages = colorBy !== 'kind' && values.length > 0 && values.every(value => languageCategory(value).language)
-    for (const value of values) {
-      categories.push({
-        category: languages ? {...languageCategory(value), key: `card:${value}`, label: value} : plainCategory(`card:${value}`, value),
-        weight: 1,
-      })
-    }
-  }
-  for (const kind of kinds) {
-    const count = model.relationships.filter(row => (row.after ?? row.before)!.kind === kind).length
-    // After every card value, so relationship kinds never take a card value's slot.
-    categories.push({category: plainCategory(`edge:${kind}`, kind), weight: -1 / (1 + count)})
-  }
-  return categories.length ? categoryPalette(categories, colorMode) : undefined
-}
+export * from './facts/palette.js'
 
 export interface CardFacts {
   badges?: (entity: Entity) => readonly CardBadge[] | undefined

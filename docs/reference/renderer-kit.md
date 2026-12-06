@@ -816,6 +816,14 @@ opens on empty canvas above it. Neither edge cuts a box the view reaches, as non
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
 the view's edge, on the host's column.
 
+### `contextLength`
+
+```ts
+contextLength(kind: KindLineText | undefined): number
+```
+
+How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`).
+
 ### `ContextPaths`
 
 ```ts
@@ -1046,7 +1054,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
-| `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `kind` | `"kind"?: undefined \| { "context"?: false \| true; "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |
 | `reserve` | `"reserve"?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `"status"?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1090,6 +1098,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `"text": string` | The text, verbatim. |
 | `tone` | `"tone"?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2098,6 +2107,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't compare across views, and stays out of the card's tooltip. |
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
 | `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
@@ -2307,6 +2317,31 @@ lineSpline(from: Point, to: Point): Spline
 
 A straight segment as one cubic, so every route is a uniform chain.
 
+### `listCap`
+
+```ts
+listCap(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, rows: Array<EntityChange<{ "id": string; "kind": string }>>, limit: number, changes?: ReadonlySet<string> | undefined): ListCap
+```
+
+The rows a list draws when it presents more than `limit` (`rows`, in list order): every change, each with the rows
+that contain it (`contains`, in either revision), however many they are, then the other rows in list order up to the
+limit. So the limit leaves out only rows that didn't change, and never a change. `changes` names the changes (a
+Changes scope's); by default every row whose status isn't `unchanged`. Up to `limit`, every row is drawn.
+
+### `ListCap`
+
+```ts
+interface ListCap
+```
+
+What a list draws of the rows it presents, and what it leaves out (see `listCap`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `include` | `"include": ReadonlySet<string>` | The rows drawn. |
+| `kept` | `"kept": ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
+| `leftOut` | `"leftOut": number` | How many presented rows are left out, none of them changes. |
+
 ### `listMembers`
 
 ```ts
@@ -2507,6 +2542,15 @@ class NoRouteError extends Error
 | `prepareStackTrace` | `static "prepareStackTrace"(err: Error, stackTraces: Array<CallSite>): any` |  |
 | `stack` | `"stack"?: string` |  |
 | `stackTraceLimit` | `static "stackTraceLimit": number` |  |
+
+### `noteParts`
+
+```ts
+noteParts(shown: string, context: number): Array<{ "context": false | true; "text": string }>
+```
+
+A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
 ### `numericValue`
 
@@ -3498,7 +3542,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `"floor"?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `"hold"?: { "key": unknown; "scale": number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
-| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start centres a focus in the view, so it isn't moved clear of a stage cover as a reading start is. |
+| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `"start"?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `statusGlyphs`
@@ -4349,6 +4393,16 @@ The fewest characters a line of a label wrapped onto at most `max` lines needs (
 length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
 name takes a balanced block, not one long line and a short one.
 
+### `wrapRows`
+
+```ts
+wrapRows(spans: Array<number>): Array<Array<number>>
+```
+
+The rows a layer of `spans` (each unit's columns, in order) wraps into, by index: as few as hold `wrapAcross` columns
+each, about as full (22 cards in rows of 6, 6, 6 and 4; 7 in rows of 4 and 3). Units wider than a column that leave
+evened rows short take rows as full as `wrapAcross` allows instead.
+
 ### `wrapText`
 
 ```ts
@@ -4921,6 +4975,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `focus` | `"focus"?: undefined \| { "ids": ReadonlySet<string>; "label": string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `"highlighting": number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
+| `holdsChanges` | `"holdsChanges"?: undefined \| { (id: string): false \| true }` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |

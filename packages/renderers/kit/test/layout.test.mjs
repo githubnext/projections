@@ -21,6 +21,7 @@ import {
 import {wrapRows} from '../dist/layout/wraps.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
 import {graphCap} from '../dist/graph-canvas/cap.js'
+import {freePorts} from '../dist/layout/back-edge-ports.js'
 import {cardWidths, compare, entity, extraction, relationship, sizedNodes} from './engine.mjs'
 
 const renderers = new URL('../../', import.meta.url)
@@ -78,7 +79,10 @@ const box = (layout, id) => {
   }
 }
 
-/** Problems with one layout: relationships through cards, and ends off the faces that face along the layers. */
+/**
+ * Problems with one layout: relationships through cards, and ends off the faces that face along the layers (a
+ * self-loop's, off its card's far side across them).
+ */
 function layoutIssues(layout, edges, orientation) {
   const issues = []
   // A block's tray stands for its cards (see `GraphLayout.blocks`): its relationships leave and enter it.
@@ -94,14 +98,19 @@ function layoutIssues(layout, edges, orientation) {
       [finish, end(edge.to), 'enters'],
     ]) {
       const card = box(layout, id)
+      // A self-loop leaves and enters its card's far side across the layers (see `routeCycles`).
       const onFace =
-        orientation === 'horizontal'
-          ? (Math.abs(point.x - card.left) < 0.5 || Math.abs(point.x - card.right) < 0.5) &&
-            point.y >= card.top - 0.5 &&
-            point.y <= card.bottom + 0.5
-          : (Math.abs(point.y - card.top) < 0.5 || Math.abs(point.y - card.bottom) < 0.5) &&
-            point.x >= card.left - 0.5 &&
-            point.x <= card.right + 0.5
+        edge.from === edge.to
+          ? orientation === 'horizontal'
+            ? Math.abs(point.y - card.bottom) < 0.5 && point.x > card.left && point.x < card.right
+            : Math.abs(point.x - card.right) < 0.5 && point.y > card.top && point.y < card.bottom
+          : orientation === 'horizontal'
+            ? (Math.abs(point.x - card.left) < 0.5 || Math.abs(point.x - card.right) < 0.5) &&
+              point.y >= card.top - 0.5 &&
+              point.y <= card.bottom + 0.5
+            : (Math.abs(point.y - card.top) < 0.5 || Math.abs(point.y - card.bottom) < 0.5) &&
+              point.x >= card.left - 0.5 &&
+              point.x <= card.right + 0.5
       if (!onFace) issues.push(`${edge.id} ${name} ${id} off its ${orientation === 'horizontal' ? 'left/right' : 'top/bottom'} faces`)
     }
     for (const id of cards) {
@@ -1699,4 +1708,233 @@ test('by depth, every card takes the layer of its longest chain from a source, w
   }
   const grid = await layoutGraph(loose, [], {orientation: 'horizontal'})
   assert.ok(new Set(loose.map(card => Math.round(grid.points.get(card.id).x))).size > 1, 'by default they form a grid')
+})
+
+test('a back edge goes round the layers into its target from after it, and a self-loop arcs on its card side, in either direction', async () => {
+  const nodes = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, kind: 'service'}))
+  const edges = [
+    ['a', 'b'],
+    ['b', 'c'],
+    ['c', 'd'],
+    ['b', 'e'],
+    ['d', 'a'],
+    ['c', 'b'],
+    ['e', 'e'],
+  ].map(([from, to]) => ({id: `${from}>${to}`, from, to, kind: 'calls'}))
+  for (const orientation of ['vertical', 'horizontal']) {
+    const layout = await layoutGraph(nodes, edges, {orientation})
+    assert.equal(layout.routes.size, edges.length, `${orientation}: every relationship has a route`)
+    const along = orientation === 'vertical' ? 'y' : 'x',
+      across = orientation === 'vertical' ? 'x' : 'y'
+    const length = orientation === 'vertical' ? 'height' : 'width'
+    // The cycle a > b > c > d breaks at the relationship returning to a card on its path: d > a, then c > b.
+    for (const [from, to] of [
+      ['d', 'a'],
+      ['c', 'b'],
+    ]) {
+      assert.ok(layout.points.get(to)[along] < layout.points.get(from)[along], `${orientation}: ${to} is laid out before ${from}`)
+      const route = layout.routes.get(`${from}>${to}`)
+      const target = layout.points.get(to),
+        source = layout.points.get(from)
+      // Leaves its source's out face and enters its target's out face, its arrowhead pointing against the layers.
+      assert.ok(
+        Math.abs(route[0][along] - (source[along] + layout.sizes.get(from)[length] / 2)) < 0.5,
+        `${orientation}: ${from}>${to} leaves`,
+      )
+      assert.ok(
+        Math.abs(route.at(-1)[along] - (target[along] + layout.sizes.get(to)[length] / 2)) < 0.5,
+        `${orientation}: ${from}>${to} enters`,
+      )
+      assert.ok(route.at(-4)[along] > route.at(-1)[along] + arrowHeadLength, `${orientation}: ${from}>${to} has a straight lead-in`)
+      assert.equal(route.at(-4)[across], route.at(-1)[across])
+    }
+    assert.deepEqual(layoutIssues(layout, edges, orientation), [], orientation)
+    // Everything drawn lies inside the drawing.
+    for (const [id, route] of layout.routes) {
+      for (const point of sampleSpline(route, 2)) {
+        assert.ok(
+          point.x > 0 && point.x < layout.width && point.y > 0 && point.y < layout.height,
+          `${orientation}: ${id} inside the drawing`,
+        )
+      }
+    }
+  }
+})
+
+test('back edges and self-loops keep clear of cards, of each other, and off one another ports, when crowded', async () => {
+  const edge = (from, to, bundle) => ({
+    id: `${from}>${to}${bundle ? `:${bundle}` : ''}`,
+    from,
+    to,
+    kind: 'calls',
+    ...(bundle ? {bundle} : {}),
+  })
+  const distance = (a, b) => Math.min(...sampleSpline(a, 2).flatMap(p => sampleSpline(b, 2).map(q => Math.hypot(p.x - q.x, p.y - q.y))))
+  const cases = [
+    {
+      what: 'a back edge whose source has a taller card toward the lanes',
+      nodes: [
+        {id: 'a', kind: 'service'},
+        {id: 's', kind: 'service'},
+        {id: 't', kind: 'service', height: 260},
+      ],
+      edges: [edge('a', 's'), edge('a', 't'), edge('s', 'a')],
+    },
+    {
+      what: 'a loop on the middle card of a cycle in one column',
+      nodes: ['a', 'b', 'c'].map(id => ({id, kind: 'service'})),
+      edges: [edge('a', 'b'), edge('b', 'c'), edge('c', 'a'), edge('b', 'b')],
+    },
+    {
+      what: 'a card with two loops beside a card with no relationships, left to right',
+      orientation: 'horizontal',
+      nodes: [
+        {id: 'l', kind: 'service'},
+        {id: 'i', kind: 'service'},
+      ],
+      edges: [edge('l', 'l'), edge('l', 'l', 'added')],
+    },
+    {
+      what: 'a card with five loops beside another on the grid',
+      nodes: ['r', 'p', 'q'].map(id => ({id, kind: 'service'})),
+      edges: [edge('r', 'p'), edge('r', 'q'), ...['', 'added', 'removed', 'renamed', 'moved'].map(bundle => edge('p', 'p', bundle))],
+    },
+    {
+      what: 'four back edges drawn differently from one card, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 'w1', 'w2', 'w3', 'w4', 'u'].map(id => ({id, kind: 'service'})),
+      edges: [
+        edge('r', 'w1'),
+        edge('w1', 'w2'),
+        edge('w2', 'w3'),
+        edge('w3', 'w4'),
+        edge('w4', 'u'),
+        edge('u', 'w1'),
+        edge('u', 'w2', 'added'),
+        edge('u', 'w3', 'removed'),
+        edge('u', 'w4', 'renamed'),
+      ],
+    },
+    {
+      what: 'a back edge in a fourth bundle from a card three bundles already leave, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 'u', 'p1', 'p2', 'p3'].map(id => ({id, kind: 'service'})),
+      edges: [edge('r', 'u'), edge('u', 'p1'), edge('u', 'p2', 'added'), edge('u', 'p3', 'removed'), edge('u', 'r', 'renamed')],
+    },
+    {
+      what: 'five back edges into one card, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 's1', 's2', 's3', 's4', 's5'].map(id => ({id, kind: 'service'})),
+      edges: ['s1', 's2', 's3', 's4', 's5'].flatMap(id => [edge('r', id), edge(id, 'r')]),
+    },
+  ]
+  const problems = []
+  for (const {what, nodes, edges, orientation = 'vertical'} of cases) {
+    const layout = await layoutGraph(nodes, edges, {orientation})
+    if (layout.routes.size !== edges.length) problems.push(`${what}: ${layout.routes.size} routes for ${edges.length} relationships`)
+    problems.push(...layoutIssues(layout, edges, orientation).map(issue => `${what}: ${issue}`))
+    // Routes drawn differently leave from ports of their own (see `LayoutEdge.bundle`), and none meets a self-loop.
+    for (const [index, a] of edges.entries()) {
+      for (const b of edges.slice(index + 1)) {
+        const [p, q] = [layout.routes.get(a.id), layout.routes.get(b.id)]
+        if (a.from === b.from && (a.bundle ?? '') !== (b.bundle ?? '') && Math.hypot(p[0].x - q[0].x, p[0].y - q[0].y) < 6) {
+          problems.push(`${what}: ${a.id} and ${b.id} leave from one port`)
+        }
+        // Routes into one card arrive at ports of their own, and none arrives where another leaves.
+        if (a.to === b.to && Math.hypot(p.at(-1).x - q.at(-1).x, p.at(-1).y - q.at(-1).y) < 6) {
+          problems.push(`${what}: ${a.id} and ${b.id} enter at one port`)
+        }
+        for (const [into, out, [i, o]] of [
+          [a, b, [p, q]],
+          [b, a, [q, p]],
+        ]) {
+          if (
+            into.to === out.from &&
+            into.from !== into.to &&
+            out.from !== out.to &&
+            Math.hypot(i.at(-1).x - o[0].x, i.at(-1).y - o[0].y) < 6
+          ) {
+            problems.push(`${what}: ${into.id} enters where ${out.id} leaves`)
+          }
+        }
+        const loops = [a, b].filter(link => link.from === link.to).length
+        const apart = loops === 2 ? a.from === b.from : loops === 1 && a.from !== b.from && a.to !== b.to
+        if (apart && distance(p, q) <= 2) problems.push(`${what}: ${a.id} and ${b.id} meet`)
+      }
+    }
+  }
+  assert.deepEqual(problems, [])
+})
+
+test('a new bundle takes a port between the ports a face already has when there is no room past them', () => {
+  // A 74-unit face, 21 either side of its middle inside its corners, already leaving at -16, 0 and 16.
+  const [port] = freePorts([-16, 0, 16], 1, 21)
+  for (const taken of [-16, 0, 16]) assert.ok(Math.abs(port - taken) >= 6, `${port} is at least 6 from ${taken}`)
+  // Ports apart from each other too, however many.
+  const ports = freePorts([0], 3, 21)
+  for (const [index, a] of [0, ...ports].entries()) for (const b of [0, ...ports].slice(index + 1)) assert.ok(Math.abs(a - b) >= 6)
+})
+
+test("a back edge's way down to its run jogs past a card after its source, beside a taller boundary", async () => {
+  // r > s > v in one boundary, s > r back, beside a taller boundary toward the lanes: the back edge's run passes
+  // beneath that boundary, past v, so its way down from s jogs aside rather than through v.
+  for (const tall of [3, 4, 5, 6]) {
+    const chain = Array.from({length: tall}, (_, index) => `t${index}`)
+    const edges = [
+      ...['r', 's', 'v'].map(id => ({id: `a-box>${id}`, from: 'a-box', to: id, kind: 'contains'})),
+      ...chain.map(id => ({id: `b-box>${id}`, from: 'b-box', to: id, kind: 'contains'})),
+      ...[['r', 's'], ['s', 'v'], ['s', 'r'], ...chain.slice(1).map((id, index) => [chain[index], id])].map(([from, to]) => ({
+        id: `${from}>${to}`,
+        from,
+        to,
+        kind: 'calls',
+      })),
+    ]
+    const nodes = ['a-box', 'b-box', 'r', 's', 'v', ...chain].map(id => ({id, kind: id.endsWith('box') ? 'module' : 'service'}))
+    const layout = await layoutGraph(nodes, edges, {compound: true})
+    assert.deepEqual(
+      layoutIssues(
+        layout,
+        edges.filter(edge => edge.kind !== 'contains'),
+        'vertical',
+      ),
+      [],
+      `${tall} cards beside`,
+    )
+  }
+})
+
+test('cards whose relationships all run back in their union are laid out in its layers, in a held pane too', async () => {
+  // A > B > C before, C > B > A after: the union breaks one revision's relationships as back edges, which still link
+  // its cards, so they keep the union's three layers rather than taking places as cards with no relationships.
+  const chain = pairs =>
+    extraction(
+      'graph/v0',
+      ['a', 'b', 'c'].map(id => entity(id)),
+      pairs.map(([from, to]) => relationship(`${from}->${to}`, from, to)),
+    )
+  const before = chain([
+    ['a', 'b'],
+    ['b', 'c'],
+  ])
+  const after = chain([
+    ['c', 'b'],
+    ['b', 'a'],
+  ])
+  const model = comparisonModel(before, after, await compare(before, after))
+  for (const held of [undefined, 'before', 'after']) {
+    const transition = await createGraphTransition(model, scheduleSteps(model), {
+      widths: await cardWidths(model.entities, true),
+      ...(held ? {held} : {}),
+    })
+    for (const layout of transition.layouts) {
+      const tops = ['a', 'b', 'c'].map(id => Math.round(box(layout, id).top))
+      assert.equal(new Set(tops).size, 3, `${held ?? 'transition'}: ${tops}`)
+      const edges = [...layout.routes.keys()].map(key => {
+        const [from, to] = key.split(':')[0].split('->')
+        return {id: key, from, to}
+      })
+      assert.deepEqual(layoutIssues(layout, edges, 'vertical'), [], held ?? 'transition')
+    }
+  }
 })

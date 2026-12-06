@@ -245,7 +245,11 @@ what broke and where), or skipped:
 - **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
   be emphasized. Every entity should look the same as it would in an unchanged
   comparison of that revision. A renderer without animated mode skips it: its
-  panes are static comparisons.
+  panes are static comparisons. Text that describes the view around an item
+  rather than the item, such as a count of what else the view shows, differs
+  between views of one revision: mark it `data-projections-context` (the SDK's
+  `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
+  note) and the checks that compare an item across views leave it out.
 - **Each pane marks its own side's changes** — In side by side (and swipe),
   Before marks only its removals and changes and After only its additions and
   changes, and a changed card's border, band and tint share its change's hue, as

@@ -1,0 +1,61 @@
+# HTML pages
+
+Pass `--html FILE` to `show` or `compare` to write one self-contained HTML file
+that presents the projection the way the Inspector does without its
+surroundings, drawn by its real renderer: hover and select items, switch the
+scope between changes and everything, and, for a comparison, switch between the
+renderer's modes (animated, side by side, its diff) and scrub or play the
+transition where the renderer supports it. The file opens from disk (`file://`)
+in a browser with no server and no network, so you can attach it to an issue,
+archive it with a build, or send it to someone without Projections. Normal text
+(or JSON) output is still printed as usual, and `--html` combines with `--png`
+in one run:
+
+```sh
+projections show -p files --html files.html
+projections compare main...feature -p files --html change.html --png change.png
+projections show --from saved.comparison.json --html saved.html
+```
+
+`--html` never overwrites an existing file. When it is written, the command
+prints `Wrote FILE (SIZE)` to standard error in every output mode, as `--png`
+prints `Wrote FILE`. The image options (`--theme`, `--mode`, `--progress`,
+`--side`, sizes and frames) apply only to images: the page follows the reader's
+light or dark preference and opens in the renderer's default mode, and the
+reader chooses the rest.
+
+**What the file holds.** Building the page runs no browser. The CLI computes the
+document exactly as `show` or `compare` does and writes it into the page along
+with the Inspector's page script and stylesheet, the shared Engine (its Worker
+and Wasm modules), and the renderer documents: the built-in renderer the
+definition names and the one its schema falls back to, and the document's custom
+renderer under the same [trust rule](../contracts.md#trust) as `--png`. A
+renderer can show other built-in renderers in frames of its own, as the gallery
+does, so with the gallery or a custom renderer the page holds every built-in
+one. A custom renderer that differs from the default branch's needs `--trust`
+(also accepted with `--from` and `--before-extraction`, where it authorizes only
+the renderer); without it, the page draws with the built-in renderer for the
+schema and the CLI notes it on stderr. With `--from`, the custom renderer is
+found as it is for `--png`, including `--projections DIR`. Custom comparator
+comparisons are presented as computed; the page runs no comparator.
+
+The Engine, the renderers and the page script make up most of the file. All but
+the page script and stylesheet are gzipped, and the page inflates them in the
+browser, so a comparison a built-in renderer draws is about 4 MB, one a custom
+renderer draws about 8 MB, and a large document adds a fraction of its JSON.
+Past 32 MB the CLI still writes the file, with a warning that a browser may be
+slow to open it.
+
+The file also carries the licenses of everything it bundles: a comment at its
+top says what it bundles and holds Projections' MIT license, and the
+`#projections-notices` element holds every license and third-party notice (those
+`projections licenses` prints for the page's parts, and a custom renderer's own
+`THIRD_PARTY_NOTICES.txt`), gzipped in base64.
+
+**Isolation.** The page carries a content security policy that admits only its
+own scripts and allows no connections: nothing is fetched, from the network or
+from disk. Each renderer runs in a `sandbox="allow-scripts"` frame with an
+opaque origin, under the same renderer policy as in the Inspector (no network),
+loaded from a Blob document made from the copy in the file. The document is
+data; the renderers are code, exactly as `--png` and the Inspector would run
+them.

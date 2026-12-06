@@ -23,6 +23,7 @@ pub mod generation_store;
 pub mod headless;
 pub mod help_text;
 pub mod history;
+pub mod html_export;
 pub mod json_text;
 pub mod mcp;
 pub mod node;
@@ -45,6 +46,7 @@ pub(crate) mod supervision;
 pub mod sweep;
 #[cfg(test)]
 mod test_support;
+pub mod toolchain_caches;
 pub mod tools;
 pub mod version;
 pub mod view;

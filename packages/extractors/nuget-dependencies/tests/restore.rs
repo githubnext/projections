@@ -179,7 +179,7 @@ fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
     let extraction = collect(&context(&fixture.0)).unwrap();
     assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
     assert_eq!(
-        extraction["metadata"]["limitations"][2],
+        extraction["metadata"]["limitations"][1],
         "Skipped src/Mobile/Mobile.csproj (NETSDK1147: To build this project, the following workloads must be installed: maui-android): it needs a .NET workload this installation lacks."
     );
     // With nothing left to restore, the extraction fails rather than showing an empty graph.
@@ -255,8 +255,8 @@ fn a_windows_only_project_is_restored_on_any_operating_system() {
     let extraction = collect(&windows_targeting(&fixture.0, None, Arc::clone(&runs))).unwrap();
     let labels = labels(&extraction);
     assert!(labels.contains(&"Lib") && labels.contains(&"Wpf"), "{extraction}");
-    // Nothing was skipped: only the two limitations every restored extraction has.
-    assert_eq!(extraction["metadata"]["limitations"].as_array().unwrap().len(), 2, "{extraction}");
+    // Nothing was skipped: only the limitation every restored extraction has.
+    assert_eq!(extraction["metadata"]["limitations"].as_array().unwrap().len(), 1, "{extraction}");
     // Only the project the SDK refused is restored again with EnableWindowsTargeting, which would make every
     // project download the Windows targeting packs.
     let runs = runs.lock().unwrap();
@@ -279,7 +279,7 @@ fn a_windows_only_project_that_still_cannot_be_restored_is_skipped_with_a_limita
     let labels = labels(&extraction);
     assert!(labels.contains(&"Lib") && !labels.contains(&"Wpf"), "{extraction}");
     assert_eq!(
-        extraction["metadata"]["limitations"][2],
+        extraction["metadata"]["limitations"][1],
         "Skipped src/Wpf/Wpf.csproj (NETSDK1100): it targets Windows, which this operating system can't restore it for even with EnableWindowsTargeting."
     );
     // Restoring it with EnableWindowsTargeting needs the Windows targeting packs, which the feeds may not have.
@@ -287,7 +287,7 @@ fn a_windows_only_project_that_still_cannot_be_restored_is_skipped_with_a_limita
         "error NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): offline";
     let extraction = collect(&windows_targeting(&fixture.0, Some(missing), Arc::default())).unwrap();
     assert_eq!(
-        extraction["metadata"]["limitations"][2],
+        extraction["metadata"]["limitations"][1],
         "Skipped src/Wpf/Wpf.csproj (NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): offline): it targets Windows, and restoring it on this operating system with EnableWindowsTargeting failed."
     );
     // With nothing left to restore, the extraction fails rather than showing an empty graph.
@@ -348,7 +348,7 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
     .unwrap();
     assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
     assert_eq!(
-        extraction["metadata"]["limitations"][2],
+        extraction["metadata"]["limitations"][1],
         "Skipped docs/Sample/Sample.csproj (NU1801: Unable to load the service index for source https://pkgs.example.test/org/_packaging/docs/nuget/v3/index.json.): a package feed it restores from couldn't be reached or refused access."
     );
 }
@@ -422,7 +422,7 @@ fn a_project_that_fails_to_restore_on_its_own_is_skipped_with_a_limitation() {
     let extraction = collect(&build_properties(&fixture.0)).unwrap();
     assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
     assert_eq!(
-        extraction["metadata"]["limitations"].as_array().unwrap()[2..],
+        extraction["metadata"]["limitations"].as_array().unwrap()[1..],
         [
             "Skipped src/Conditional/Conditional.csproj: restoring it wrote no assets, as for a project that imports the .NET SDK only when its build sets a property.",
             "Skipped src/Logged/Logged.csproj (NU1101: Unable to find package Example.Missing.): restoring it failed.",
@@ -435,4 +435,261 @@ fn a_project_that_fails_to_restore_on_its_own_is_skipped_with_a_limitation() {
     let error = format!("{:#}", collect(&build_properties(&none.0)).unwrap_err());
     assert!(error.contains("No project could be restored"), "{error}");
     assert!(error.contains("Skipped src/Versioned/Versioned.csproj (NU1015: "), "{error}");
+}
+
+/// A trusted context restoring `inputs` whose `dotnet restore` writes the fixture's assets for every project, named
+/// as NuGet names it: after its file, or its `AssemblyName` (`Domain` for `Api.csproj`). Only `Web.csproj` references
+/// the `../Domain/Domain.csproj` beside it, with a `path` naming a `project.json` as NuGet can; the others' reference
+/// is to a project outside the revision.
+fn same_names(root: &Path, inputs: Value) -> Context {
+    testing::trusted(root, definition(inputs)).with_tools(|call| {
+        let stdout = match call.argv[1].as_str() {
+            "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+            "restore" => {
+                let output = call
+                    .argv
+                    .iter()
+                    .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                    .unwrap();
+                let stem = Path::new(&call.argv[2]).file_stem().unwrap().to_string_lossy().into_owned();
+                let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
+                assets["project"]["restore"]["projectName"] = json!(if stem == "Api" { "Domain" } else { &stem });
+                let reference = &mut assets["libraries"]["Domain/1.0.0"];
+                if stem == "Web" {
+                    reference["path"] = json!("../Domain/project.json");
+                } else {
+                    reference["path"] = json!("../../../Elsewhere/Domain.csproj");
+                    reference["msbuildProject"] = json!("../../../Elsewhere/Domain.csproj");
+                }
+                fs::create_dir_all(output)?;
+                fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
+                String::new()
+            }
+            other => panic!("Unexpected dotnet {other}"),
+        };
+        Ok(Output {
+            stdout,
+            stderr: String::new(),
+        })
+    })
+}
+
+#[test]
+fn projects_that_share_a_name_are_told_apart_by_their_paths() {
+    let fixture = Fixture::new("same-names");
+    for project in [
+        "src/Api/Api.csproj",
+        "src/Domain/Domain.csproj",
+        "src/Web/Web.csproj",
+        "test/Domain/Domain.csproj",
+    ] {
+        fixture.put(project, "<Project />");
+    }
+    let extraction = collect(&same_names(&fixture.0, json!({}))).unwrap();
+    let entities = extraction["entities"].as_array().unwrap();
+    let projects: Vec<(&str, &str)> = entities
+        .iter()
+        .filter(|entity| entity["kind"] == "project")
+        .map(|entity| (entity["id"].as_str().unwrap(), entity["label"].as_str().unwrap()))
+        .collect();
+    let id = |path: &str| projections_extractor_sdk::key(&["nuget-project", path]);
+    assert_eq!(
+        projects,
+        [
+            (id("src/Api/Api.csproj").as_str(), "Domain (src/Api)"),
+            (id("src/Domain/Domain.csproj").as_str(), "Domain (src/Domain)"),
+            (id("src/Web/Web.csproj").as_str(), "Web"),
+            (id("test/Domain/Domain.csproj").as_str(), "Domain (test/Domain)"),
+        ],
+        "{extraction}"
+    );
+    // Each project's targets and packages are its own.
+    let clients = entities.iter().filter(|entity| entity["label"] == "Example.Client").count();
+    assert_eq!(clients, 4 * 3, "{extraction}");
+    // A project reference is to the project at its path, not every project with its name.
+    let references: Vec<&str> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["kind"] == "references-project")
+        .map(|edge| edge["to"].as_str().unwrap())
+        .collect();
+    assert!(!references.is_empty(), "{extraction}");
+    assert!(references.iter().all(|to| *to == id("src/Domain/Domain.csproj")), "{references:?}");
+    // Projects listed however they are spelled have the same identities.
+    let projects = ["./src/Domain/Domain.csproj", "src/Web//Web.csproj", "src/Web/Web.csproj"];
+    let listed = collect(&same_names(&fixture.0, json!({"projects": projects}))).unwrap();
+    let ids = |extraction: &Value| -> Vec<String> {
+        let mut ids: Vec<String> = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entity| entity["kind"] == "project")
+            .map(|entity| entity["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(&listed), [id("src/Domain/Domain.csproj"), id("src/Web/Web.csproj")], "{listed}");
+    assert!(
+        listed["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["to"] == id("src/Domain/Domain.csproj")),
+        "{listed}"
+    );
+}
+
+#[test]
+fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths() {
+    let fixture = Fixture::new("same-names-imported");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    // Restored on other machines, one of them Windows.
+    for (directory, recorded) in [
+        ("src/Domain", "/srv/ci/checkout/src/Domain/Domain.csproj"),
+        ("test/Domain", "C:\\agent\\_work\\1\\s\\test\\Domain\\Domain.csproj"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!("Domain");
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(&format!("{directory}/Domain.csproj"), "<Project />");
+        fixture.put(&format!("{directory}/obj/project.assets.json"), &assets.to_string());
+    }
+    let inputs = json!({"assetsPaths": ["src/Domain/obj/project.assets.json", "test/Domain/obj/project.assets.json"]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let id = |path: &str| projections_extractor_sdk::key(&["nuget-project", path]);
+    let projects: Vec<(&str, &str)> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "project")
+        .map(|entity| (entity["id"].as_str().unwrap(), entity["label"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        projects,
+        [
+            (id("src/Domain/Domain.csproj").as_str(), "Domain (src/Domain)"),
+            (id("test/Domain/Domain.csproj").as_str(), "Domain (test/Domain)"),
+        ],
+        "{extraction}"
+    );
+    // Two assets files of one project are each identified by where they are, whichever is listed first.
+    let mut copy = assets.clone();
+    copy["project"]["restore"]["projectPath"] = json!("/srv/ci/checkout/src/Domain/Domain.csproj");
+    fixture.put("artifacts/Domain/project.assets.json", &copy.to_string());
+    let both = ["src/Domain/obj/project.assets.json", "artifacts/Domain/project.assets.json"];
+    for listed in [both, [both[1], both[0]]] {
+        let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+        let mut ids: Vec<&str> = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entity| entity["kind"] == "project")
+            .map(|entity| entity["id"].as_str().unwrap())
+            .collect();
+        ids.sort_unstable();
+        let mut expected = [
+            projections_extractor_sdk::key(&["nuget-project", both[0]]),
+            projections_extractor_sdk::key(&["nuget-project", both[1]]),
+        ];
+        expected.sort();
+        assert_eq!(ids, expected, "{extraction}");
+    }
+}
+
+#[test]
+fn a_target_framework_depends_directly_on_the_projects_it_references() {
+    let fixture = Fixture::new("project-references");
+    fixture.put("Web/Web.csproj", "<Project />");
+    let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    // Domain, which net8.0 references, references Shared in turn: Shared is no direct dependency.
+    assets["libraries"]["Shared/1.0.0"] =
+        json!({"type": "project", "path": "../Shared/Shared.csproj", "msbuildProject": "../Shared/Shared.csproj"});
+    for target in ["net8.0", "net8.0/linux-x64"] {
+        assets["targets"][target]["Domain/1.0.0"]["dependencies"]["Shared"] = json!("1.0.0");
+        assets["targets"][target]["Shared/1.0.0"] = json!({"type": "project"});
+    }
+    fixture.put("Web/obj/project.assets.json", &assets.to_string());
+    let inputs = json!({"assetsPaths": ["Web/obj/project.assets.json"]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let key = projections_extractor_sdk::key;
+    let mut direct: Vec<(String, String)> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["kind"] == "direct-dependency" && edge["to"].as_str().unwrap().contains("nuget-library:Web%2FWeb.csproj"))
+        .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+        .filter(|(_, to)| !to.ends_with("example.client"))
+        .collect();
+    direct.sort();
+    let edge = |target: &str| {
+        (
+            key(&["nuget-target", "Web/Web.csproj", target]),
+            key(&["nuget-library", "Web/Web.csproj", target, "domain"]),
+        )
+    };
+    assert_eq!(direct, [edge("net8.0"), edge("net8.0/linux-x64")], "{extraction}");
+}
+
+#[test]
+fn assets_files_of_one_project_resolve_its_references_from_where_it_is() {
+    let fixture = Fixture::new("duplicate-references");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    let mut listed = vec![];
+    for (directory, name, assets_path) in [
+        ("src/Domain", "Domain", "src/Domain/obj/project.assets.json"),
+        ("test/Domain", "Domain", "test/Domain/obj/project.assets.json"),
+        ("src/Web", "Web", "src/Web/obj/project.assets.json"),
+        ("src/Web", "Web", "artifacts/Web/project.assets.json"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+        fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+        fixture.put(assets_path, &assets.to_string());
+        listed.push(assets_path);
+    }
+    let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+    let key = projections_extractor_sdk::key;
+    // Both of Web's assets files reference the Domain beside Web, not the one under test/.
+    let mut references: Vec<(String, String)> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["kind"] == "references-project")
+        .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+        .filter(|(from, _)| from.contains("Web"))
+        .collect();
+    references.sort();
+    let domain = key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    let from = |identity: &str, target: &str| key(&["nuget-library", identity, target, "domain"]);
+    let mut expected = vec![];
+    for identity in ["src/Web/obj/project.assets.json", "artifacts/Web/project.assets.json"] {
+        for target in ["net8.0", "net8.0/linux-x64"] {
+            expected.push((from(identity, target), domain.clone()));
+        }
+    }
+    expected.sort();
+    assert_eq!(references, expected, "{extraction}");
+}
+
+#[test]
+fn a_nested_project_imports_assets_beside_it() {
+    let fixture = Fixture::new("nested-import");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    fixture.put("src/Shared/obj/project.assets.json", &fs::read_to_string(ASSETS).unwrap());
+    let mut request = testing::request(
+        &fixture.0,
+        definition(json!({"assetsPaths": ["../Shared/./obj/project.assets.json"]})),
+        false,
+    );
+    request["repository"]["project"] = json!("src/App");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let id = projections_extractor_sdk::key(&["nuget-project", "../Shared/obj/project.assets.json"]);
+    assert!(
+        extraction["entities"].as_array().unwrap().iter().any(|entity| entity["id"] == id),
+        "{extraction}"
+    );
 }

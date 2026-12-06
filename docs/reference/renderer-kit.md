@@ -4544,7 +4544,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `"render"?: { (item: T): ReactNode }` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `"sort"?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `"value"?: { (item: T): TableValue }` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `"width"?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content. |
+| `width` | `"width"?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to 24rem, past which its cells wrap between their words. |
 
 ### `DataTableProps`
 
@@ -5799,7 +5799,7 @@ ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: stri
 
 A value that changed: the old one struck through in a removed pill, then
 the new one in an added pill, stacked (the default) or on one line with an
-arrow. Assistive technology reads "was …, now …". A missing side shows
+arrow. Assistive technology reads "was …, now …". A missing (or empty) side shows
 only the other pill. `code` marks the values as identifiers (a type, a
 version), in the monospace font. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an

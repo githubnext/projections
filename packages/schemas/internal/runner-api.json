@@ -146,6 +146,11 @@
               "schema": {"type": "string"},
               "renderer": {"type": "string"},
               "requiresTrust": {"type": "boolean"},
+              "prepares": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The environment's prepare steps it runs, which need `--trust`."
+              },
               "timeoutMs": {
                 "type": "integer",
                 "minimum": 1,

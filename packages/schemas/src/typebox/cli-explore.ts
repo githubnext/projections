@@ -25,7 +25,16 @@ export const CandidateSchema = define(
       extractor: Identifier,
       schema: Type.String({description: 'The domain schema its extractions use, such as `graph/v0`.'}),
       renderer: Type.String(),
-      requiresTrust: Type.Boolean(),
+      requiresTrust: Type.Boolean({
+        description:
+          "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+      }),
+      prepares: Type.Optional(
+        Type.Array(Type.String(), {
+          description:
+            "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+        }),
+      ),
       timeoutMs: Type.Optional(
         Type.Integer({
           minimum: 1,

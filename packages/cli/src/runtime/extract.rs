@@ -54,7 +54,9 @@ impl Runner {
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
-        let key = (self.cache.is_some() && !observed && !built && (files_only || examined.is_commit()))
+        // Nor is a run that skips its prepare steps, for want of --trust.
+        let skips = self.skips_preparation(program, files_only)?;
+        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
@@ -85,7 +87,9 @@ impl Runner {
         // Upstream extractions run (or come from the cache) before this extractor is placed.
         let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
-        placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
+        placement.build_outputs = self
+            .build_outputs(examined, definition, &mut placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         let argv = self.extractor_argv(definition, program, &placement)?;
         let store = self.generation_store(definition);
         // The snapshot file lives until the extractor has finished.
@@ -100,7 +104,9 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self.run_request(definition, &argv, request, &placement)?;
+        let extraction = self
+            .run_request(definition, &argv, request, &placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -114,8 +120,7 @@ impl Runner {
         if let Some(store) = &store {
             document = record_generations(store, &placement, document)?;
         }
-        if placement.fidelity != "stale"
-            && !placement.install_failed
+        if placement.cacheable()
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.

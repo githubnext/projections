@@ -87,6 +87,7 @@ export const ExploreCandidateSchema = Type.Object({
   schema: Type.String(),
   renderer: Type.String(),
   requiresTrust: Type.Boolean(),
+  prepares: Type.Optional(Type.Array(Type.String(), {description: "The environment's prepare steps it runs, which need `--trust`."})),
   timeoutMs: Type.Optional(
     Type.Integer({
       minimum: 1,

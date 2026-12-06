@@ -16,7 +16,7 @@ mod view_process;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
-pub use environment::{Doctor, Prepare, Workspace, doctor, prepare, workspace};
+pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
 pub use image::{FocusOn, ImageMode, Png, Side, Theme};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};

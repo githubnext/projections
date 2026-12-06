@@ -43,6 +43,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'bookmarks',
     'cli/adopt',
     'cli/batch',
+    'cli/cache-prune',
     'cli/check',
     'cli/doctor',
     'cli/error',

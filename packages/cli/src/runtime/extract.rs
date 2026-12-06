@@ -281,6 +281,11 @@ impl Runner {
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
+            // Toolchains build into Projections' own caches, never the user's.
+            let _caches = self
+                .cache_base()
+                .ok()
+                .map(|base| crate::toolchain_caches::Lease::acquire(&base, &mut environment));
             self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
                 .map_err(|error| self.timeout_advice(definition, error))
                 .map_err(|error| start_advice(definition, error))

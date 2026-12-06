@@ -27,6 +27,8 @@ These apply to every command.
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
 | [`projections workspace list`](#projections-workspace-list) | The workspaces: strategy, commit, prepared steps and whether one is in use. |
 | [`projections workspace clean`](#projections-workspace-clean) | Remove every workspace no run is using (and its Git worktree registration). |
+| [`projections cache`](#projections-cache) | Trim the caches Projections keeps for the toolchains extractors run. |
+| [`projections cache prune`](#projections-cache-prune) | Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first. |
 | [`projections show`](#projections-show) | Show one revision (the working tree by default) through a projection. |
 | [`projections serve`](#projections-serve) | Serve the VS Code extension over standard input and output (--stdio). |
 | [`projections mcp`](#projections-mcp) | Serve Projections' tools to a coding agent (an MCP server over standard input and output). |
@@ -219,6 +221,28 @@ projections workspace clean [OPTIONS]
 | Argument | Description |
 |---|---|
 | `--json` |  |
+
+## `projections cache`
+
+Trim the caches Projections keeps for the toolchains extractors run.
+
+```sh
+projections cache [OPTIONS] <COMMAND>
+```
+
+Its commands: [`projections cache prune`](#projections-cache-prune).
+
+## `projections cache prune`
+
+Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first.
+
+```sh
+projections cache prune [OPTIONS]
+```
+
+| Argument | Description |
+|---|---|
+| `--json` | Print the projections.cache-prune document. |
 
 ## `projections show`
 

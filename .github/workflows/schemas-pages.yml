@@ -4,10 +4,12 @@ name: Schemas on GitHub Pages
 # from the schemas committed at every release tag (packages/schemas/scripts/site.mjs): immutable snapshots at
 # <name>/v<major>/<release>.json, and each <name>/v<major>.json from the newest stable release that has it. Since every
 # file comes from a tag, published snapshots can't drift; the build also fails if one would differ from the live site.
+# The first deployment has no live site to compare with, so it must say so: run it with bootstrap.
 #
 # A dist post-announce job (post-announce-jobs in dist-workspace.toml): the release dispatches this workflow on the
 # default branch, because the github-pages environment only deploys from there. Run it by hand the same way:
 #   gh workflow run schemas-pages.yml --ref main
+#   gh workflow run schemas-pages.yml --ref main -f bootstrap=true    (the first deployment only)
 on:
   workflow_call:
     inputs:
@@ -15,6 +17,11 @@ on:
         required: true
         type: string
   workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: The first deployment, with no live site to compare with
+        type: boolean
+        default: false
 permissions: {}
 # One run builds and deploys at a time, so an older site is never deployed over a newer one. A newer run replaces a
 # waiting one, which loses nothing: each builds from every release. The release's call, which only dispatches, has its
@@ -50,9 +57,12 @@ jobs:
   build:
     if: inputs.plan == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Up to 13 minutes of it waits out a cached index.json.
+    timeout-minutes: 30
     permissions:
       contents: read
+      # The latest deployment of the site, which index.json is compared with.
+      deployments: read
     steps:
       # Every tag, for each release's schemas.
       - uses: actions/checkout@v6.1.0
@@ -63,17 +73,30 @@ jobs:
         with:
           node-version-file: .node-version
       # Only published releases: a release's tag is pushed before the release is proved and approved, and may never be.
+      # The live site's index.json must come from the run of the latest successful deployment, whose statuses link it.
       - name: Build the site from every published release
         shell: bash
         env:
+          BOOTSTRAP: ${{ inputs.bootstrap }}
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
         run: |
           set -euo pipefail
           gh api --paginate "repos/$REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/releases.txt"
+          deployed=
+          for id in $(gh api "repos/$REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[].id'); do
+            deployed=$(gh api "repos/$REPOSITORY/deployments/$id/statuses?per_page=100" \
+              --jq '[.[] | select(.state == "success")][0].log_url // ""' | sed -nE 's|.*/actions/runs/([0-9]+).*|\1|p')
+            if [ -n "$deployed" ]; then break; fi
+          done
+          live=(--live)
+          if [ "$BOOTSTRAP" = true ]; then live+=(--bootstrap); fi
+          if [ -n "$deployed" ]; then live+=(--deployed-run "$deployed"); fi
           npm ci --ignore-scripts --no-audit --no-fund --workspace @githubnext/projections-schemas --include-workspace-root
           npm run build --workspace @githubnext/projections-schemas
-          node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.txt" --live
+          node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.txt" \
+            --run "$RUN" "${live[@]}"
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: ${{ runner.temp }}/site

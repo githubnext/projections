@@ -162,10 +162,24 @@ test('a published snapshot can never change or disappear', async () => {
     ]),
     base,
   )
+  site.run = '2'
   const respond = (status, body = '') => new Response(status === 404 ? 'Not found' : body, {status})
-  const serving = manifest => async url => (String(url) === `${base}index.json` ? respond(200, JSON.stringify(manifest)) : respond(404))
+  // Serves each index.json in turn, then the last one again, as a cache would until it refreshes.
+  const serving = (...manifests) => {
+    const reads = []
+    const fetchUrl = async url => {
+      reads.push(String(url))
+      const manifest = manifests[Math.min(reads.length, manifests.length) - 1]
+      return manifest ? respond(200, JSON.stringify(manifest)) : respond(404)
+    }
+    return {reads, fetchUrl}
+  }
+  const live = (fetchUrl, options = {}) =>
+    liveProblems(site, {fetchUrl, deployedRun: '2', attempts: 3, wait: resolve => resolve(), ...options})
 
-  assert.deepEqual(await liveProblems(site, serving(siteManifest(site))), {problems: [], notes: []})
+  const current = serving(siteManifest(site))
+  assert.deepEqual(await live(current.fetchUrl), {problems: [], notes: []})
+  assert.deepEqual(current.reads, [`${base}index.json`])
 
   const published = siteManifest(site)
   const changed = published.files.find(({path}) => path === 'graph/v0/0.1.0.json')
@@ -173,27 +187,37 @@ test('a published snapshot can never change or disappear', async () => {
   published.files.push({path: 'graph/v0/0.0.9.json', release: '0.0.9', snapshot: true, sha256: changed.sha256})
   // Schemas at their IDs change with stable releases.
   published.files.find(({path}) => path === 'graph/v0.json').sha256 = changed.sha256
-  assert.deepEqual((await liveProblems(site, serving(published))).problems, [
+  assert.deepEqual((await live(serving(published).fetchUrl)).problems, [
     'graph/v0/0.1.0.json is published with different content; snapshots are immutable',
     "graph/v0/0.0.9.json is published, but this site doesn't have it; snapshots are never removed",
   ])
 
-  // Without index.json, each snapshot is compared.
-  const bySnapshot = async url => (String(url) === `${base}graph/v0/0.1.0.json` ? respond(200, 'something else') : respond(404))
-  assert.deepEqual((await liveProblems(site, bySnapshot)).problems, [
-    'graph/v0/0.1.0.json is published with different content; snapshots are immutable',
+  // A cached index.json from before the latest deployment is read again until it's that deployment's.
+  const stale = {...siteManifest(site), run: '1', files: []}
+  const refreshed = serving(stale, undefined, published)
+  assert.equal((await live(refreshed.fetchUrl)).problems.length, 2)
+  assert.equal(refreshed.reads.length, 3)
+  assert.deepEqual((await live(serving(stale).fetchUrl)).problems, [
+    `${base}index.json is from run 1, not from run 2, which deployed the site`,
   ])
 
-  // Only a host name that doesn't resolve yet means nothing is published; any other failure stops the site.
+  // Without a readable inventory nothing is compared, which only the first deployment may do.
   const failing = code => async () => {
     throw new TypeError('fetch failed', {cause: {code}})
   }
-  assert.deepEqual(await liveProblems(site, failing('ENOTFOUND')), {
-    problems: [],
-    notes: [`${base} doesn't resolve (ENOTFOUND), so no published snapshots were compared`],
+  for (const code of ['ENOTFOUND', 'ECONNRESET']) {
+    assert.deepEqual(await live(failing(code)), {problems: [`${base}index.json couldn't be read: ${code}`], notes: []})
+  }
+  assert.deepEqual(await live(failing('ENOTFOUND'), {deployedRun: undefined}), {
+    problems: ['No deployment of the site was found to compare with; run the first deployment with bootstrap'],
+    notes: [],
   })
-  assert.deepEqual(await liveProblems(site, failing('ECONNRESET')), {
-    problems: [`${base}index.json couldn't be read: ECONNRESET`],
+  assert.deepEqual(await live(failing('ENOTFOUND'), {deployedRun: undefined, bootstrap: true}), {
+    problems: [],
+    notes: ['The first deployment: nothing is published yet to compare'],
+  })
+  assert.deepEqual(await live(failing('ENOTFOUND'), {bootstrap: true}), {
+    problems: ['run 2 has already deployed the site; bootstrap is only for the first deployment'],
     notes: [],
   })
 })

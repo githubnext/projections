@@ -29,9 +29,12 @@ deploys it. To rebuild and deploy by hand, run it from the Actions tab or with:
 gh workflow run schemas-pages.yml --ref main
 ```
 
-Every run builds the site from scratch with
-`node packages/schemas/scripts/site.mjs --out <dir> --releases <file> --live`.
-Runs never overlap, so an older site can't be deployed over a newer one.
+The first deployment has no live site to compare with, so it has to say so: run
+it with `-f bootstrap=true` once DNS is live. Until then, every run fails rather
+than deploy without checking.
+
+Every run builds the site from scratch with `packages/schemas/scripts/site.mjs`,
+and runs never overlap, so an older site can't be deployed over a newer one.
 
 1. **Every published release.** Each tag `vX.Y.Z` or `vX.Y.Z-<prerelease>` whose
    GitHub release is published (not a draft) contributes the schemas committed
@@ -44,10 +47,13 @@ Runs never overlap, so an older site can't be deployed over a newer one.
 2. **Append-only by construction.** Since every file comes from a tag, a rebuild
    never changes a snapshot unless a tag moves. With `--live`, the build also
    reads the live site's `index.json`, which lists every file with its SHA-256,
-   and fails if a published snapshot would change or disappear. If the live site
-   has no `index.json`, it compares each snapshot instead. Only if the host's
-   name doesn't resolve at all (before DNS is live) does it note that and go on;
-   any other failure to read the live site stops the build.
+   and fails if a published snapshot would change or disappear. `index.json`
+   names the workflow run that built it (`--run`), which must be the run of the
+   latest successful `github-pages` deployment (`--deployed-run`, found with the
+   Deployments API). The CDN caches `index.json` for up to ten minutes, so the
+   build reads an older copy again every minute, for up to 13 minutes. Without a
+   deployment, or if `index.json` can't be read, the build fails, unless
+   `--bootstrap` says this is the first deployment.
 3. **The same checks as a release.** Each tag's schemas pass the checks
    `publication.mjs` runs: every file is draft 2020-12 at its `$id` below the
    host, and every `$ref` resolves within the set. (Whether the files match the
@@ -64,7 +70,8 @@ yourself (it needs every release tag, so `git fetch --tags` first):
 
 ```sh
 npm run build --workspace @githubnext/projections-schemas
-node packages/schemas/scripts/site.mjs --out /tmp/schemas-site --live
+gh api --paginate repos/githubnext/projections/releases --jq '.[] | select(.draft | not) | .tag_name' > /tmp/releases.txt
+node packages/schemas/scripts/site.mjs --out /tmp/schemas-site --releases /tmp/releases.txt
 ```
 
 ### Setup

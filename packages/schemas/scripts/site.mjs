@@ -1,16 +1,17 @@
 // The schemas host as a static site for GitHub Pages (docs/maintainers/schema-publishing.md), rebuilt from every
 // release tag:
 //
-//   node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--live]
+//   node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--run ID] [--live (--deployed-run ID | --bootstrap)]
 //
 // Each release tag, vX.Y.Z or vX.Y.Z-<prerelease>, publishes the schemas committed at that tag
 // (packages/schemas/schemas/) as immutable snapshots, `<name>/v<major>/<release>.json`, and each
 // `<name>/v<major>.json` is that schema from the newest stable release that has it. Other tags, such as the major
 // version tag v0, are ignored, and so is any tag missing from --releases, a file with the tag of each published
 // release on a line. Every file comes from a tag, so a rebuild can't change a published snapshot unless a tag moves;
-// --live checks for that against the live site's index.json, which lists every file it serves with its SHA-256. Each
-// tag's set passes the same checks as publication.mjs, and every `$id` and `$ref` in the site resolves in it. Run
-// `npm run build` first: the schemas' base URL comes from dist.
+// --live checks for that against the live site's index.json, which lists every file it serves with its SHA-256 and
+// the workflow run (--run) that built it. That must be --deployed-run, the run of the latest successful deployment,
+// unless this is the first deployment (--bootstrap). Each tag's set passes the same checks as publication.mjs, and
+// every `$id` and `$ref` in the site resolves in it. Run `npm run build` first: the schemas' base URL comes from dist.
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
@@ -165,11 +166,12 @@ export function buildSite(repository, base, {published} = {}) {
   return {base, releases, files: sorted, problems, notes}
 }
 
-/** The site's index.json: its releases and every file it serves, with SHA-256 digests. */
+/** The site's index.json: the workflow run that built it, its releases and every file it serves, with SHA-256 digests. */
 export function siteManifest(site) {
   return {
     base: site.base,
     documentation,
+    ...(site.run ? {run: site.run} : {}),
     releases: site.releases.toReversed().map(({version, prerelease}) => ({version, prerelease})),
     files: [...site.files].map(([path, {bytes, release, snapshot}]) => ({path, release, snapshot, sha256: sha256(bytes)})),
   }
@@ -177,51 +179,56 @@ export function siteManifest(site) {
 
 /**
  * Why `site` can't replace the live site at its base: a snapshot already published there would change or
- * disappear, or the live site couldn't be read. Reads the live index.json, or, if the live site has none, each
- * snapshot. Only when the host's name doesn't resolve at all (ENOTFOUND, before its DNS record exists) is nothing
- * published there yet, which is a note rather than a problem.
+ * disappear, or the live site's inventory can't be trusted. The inventory is the live index.json, which must come
+ * from `deployedRun`, the workflow run of the latest successful deployment: the CDN in front of the site caches it
+ * for up to ten minutes, so an older copy is read again after `delay` milliseconds, `attempts` times in all. Without
+ * a deployment there's no inventory, and only `bootstrap`, the first deployment, may go on.
  */
-export async function liveProblems(site, fetchUrl = fetch) {
-  const problems = []
-  const notes = []
-  let response
-  try {
-    response = await fetchUrl(new URL('index.json', site.base), {signal: AbortSignal.timeout(30_000)})
-  } catch (error) {
-    const reason = error.cause?.code ?? error.message
-    if (reason === 'ENOTFOUND') notes.push(`${site.base} doesn't resolve (ENOTFOUND), so no published snapshots were compared`)
-    else problems.push(`${new URL('index.json', site.base)} couldn't be read: ${reason}`)
-    return {problems, notes}
+export async function liveProblems(
+  site,
+  {deployedRun, bootstrap = false, fetchUrl = fetch, attempts = 13, delay = 60_000, wait = setTimeout} = {},
+) {
+  const url = new URL('index.json', site.base)
+  if (bootstrap) {
+    return deployedRun
+      ? {problems: [`run ${deployedRun} has already deployed the site; bootstrap is only for the first deployment`], notes: []}
+      : {problems: [], notes: ['The first deployment: nothing is published yet to compare']}
   }
-  if (response.ok) {
-    const published = await response.json()
-    for (const {path, sha256: digest, snapshot} of published.files ?? []) {
-      if (!snapshot) continue
-      const file = site.files.get(path)
-      if (!file) problems.push(`${path} is published, but this site doesn't have it; snapshots are never removed`)
-      else if (sha256(file.bytes) !== digest) problems.push(`${path} is published with different content; snapshots are immutable`)
+  if (!deployedRun) {
+    return {problems: ['No deployment of the site was found to compare with; run the first deployment with bootstrap'], notes: []}
+  }
+  let published
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1) {
+      await new Promise(done => {
+        wait(done, delay)
+      })
     }
-    return {problems, notes}
-  }
-  if (response.status !== 404) {
-    problems.push(`${new URL('index.json', site.base)} returned ${response.status}`)
-    return {problems, notes}
-  }
-  const snapshots = [...site.files].filter(([, {snapshot}]) => snapshot)
-  const compare = async ([path, {bytes}]) => {
+    let response
     try {
-      const published = await fetchUrl(new URL(path, site.base), {signal: AbortSignal.timeout(30_000)})
-      if (published.status === 404) return
-      if (!published.ok) problems.push(`${new URL(path, site.base)} returned ${published.status}`)
-      else if (!Buffer.from(await published.arrayBuffer()).equals(bytes)) {
-        problems.push(`${path} is published with different content; snapshots are immutable`)
-      }
+      response = await fetchUrl(url, {signal: AbortSignal.timeout(30_000)})
     } catch (error) {
-      problems.push(`${new URL(path, site.base)} couldn't be read: ${error.cause?.code ?? error.message}`)
+      return {problems: [`${url} couldn't be read: ${error.cause?.code ?? error.message}`], notes: []}
+    }
+    if (!response.ok && response.status !== 404) return {problems: [`${url} returned ${response.status}`], notes: []}
+    published = response.ok ? await response.json() : undefined
+    if (String(published?.run) === String(deployedRun)) break
+    console.log(`${url} is ${published ? `from run ${published.run}` : 'missing'}, not run ${deployedRun}'s; reading it again`)
+  }
+  if (String(published?.run) !== String(deployedRun)) {
+    return {
+      problems: [`${url} is ${published ? `from run ${published.run}` : 'missing'}, not from run ${deployedRun}, which deployed the site`],
+      notes: [],
     }
   }
-  for (let index = 0; index < snapshots.length; index += 8) await Promise.all(snapshots.slice(index, index + 8).map(compare))
-  return {problems, notes}
+  const problems = []
+  for (const {path, sha256: digest, snapshot} of published.files ?? []) {
+    if (!snapshot) continue
+    const file = site.files.get(path)
+    if (!file) problems.push(`${path} is published, but this site doesn't have it; snapshots are never removed`)
+    else if (sha256(file.bytes) !== digest) problems.push(`${path} is published with different content; snapshots are immutable`)
+  }
+  return {problems, notes: []}
 }
 
 const escape = text =>
@@ -302,7 +309,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     return index === -1 ? undefined : process.argv[index + 1]
   }
   const out = option('--out')
-  if (!out) throw new Error('usage: node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--live]')
+  if (!out) {
+    throw new Error(
+      'usage: node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--run ID] [--live (--deployed-run ID | --bootstrap)]',
+    )
+  }
   const {schemaBaseUrl} = await import('../dist/index.js')
   const releases = option('--releases')
   const published = releases
@@ -314,8 +325,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       )
     : undefined
   const site = buildSite(resolve(option('--repository') ?? '.'), schemaBaseUrl, {published})
+  site.run = option('--run')
   if (process.argv.includes('--live')) {
-    const live = await liveProblems(site)
+    const live = await liveProblems(site, {deployedRun: option('--deployed-run'), bootstrap: process.argv.includes('--bootstrap')})
     site.problems.push(...live.problems)
     site.notes.push(...live.notes)
   }

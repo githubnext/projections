@@ -351,7 +351,7 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(cellSummary({...appeared[0], presence: 'removed'}), 'Removed in this change')
   assert.equal(cellSummary(appeared[1]), 'Not in either revision')
   // Nor when a bot made it: presence comes first, so a bot change that added it isn't judged, weighted or counted.
-  const botAppeared = appeared.map(cell => ({...cell, bot: true}))
+  const botAppeared = appeared.map(made => ({...made, bot: true}))
   assert.deepEqual((({bots, weighted, added, signal}) => ({bots, weighted, added, signal}))(columnStats('ci', botAppeared)), {
     bots: 0,
     weighted: 0,

@@ -31,14 +31,12 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String], sub
         inputs.remove("settings");
     }
     let project = crate::project::directory(root);
-    let (mut named, mut found) = located(&project, files.iter(), files);
+    let within = |file: &&String, names: &[&str]| file.split('/').rev().skip(1).any(|directory| names.contains(&directory));
+    // Explore's own listing leaves out `test` and `tests`, but not `testing`: the project's entry points are in none.
+    let (mut named, mut found) = located(&project, files.iter().filter(|file| !within(file, &TESTS)), files);
     let tests = named.is_empty();
     if tests {
-        let in_tests = every.iter().filter(|file| {
-            let directories: Vec<&str> = file.split('/').rev().skip(1).collect();
-            directories.iter().any(|directory| TESTS.contains(directory))
-                && !directories.iter().any(|directory| FOREIGN.contains(directory))
-        });
+        let in_tests = every.iter().filter(|file| within(file, &TESTS) && !within(file, &FOREIGN));
         (named, found) = located(&project, in_tests, every);
     }
     let message = match found.iter().collect::<Vec<_>>().as_slice() {

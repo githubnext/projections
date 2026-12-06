@@ -112,9 +112,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// when the definition names the import root.
 fn settings_exist(cx: &Context, module: &str, root: Option<&str>) -> Result<bool> {
     let path = module.replace('.', "/");
-    // `site/.` and `./site/` are `site`, as Python resolves them.
-    let under = match root.map(|root| root.split('/').filter(|part| !part.is_empty() && *part != ".").collect::<Vec<_>>()) {
-        Some(parts) if !parts.is_empty() => format!("{}/", parts.join("/")),
+    // `site/.`, `./site/` and, on Windows, `site\.` are `site`, as Python resolves them.
+    let under = match root.map(projections_extractor_sdk::repository_path).transpose()? {
+        Some(root) if !root.is_empty() => format!("{root}/"),
         Some(_) => String::new(),
         None => "**/".to_owned(),
     };

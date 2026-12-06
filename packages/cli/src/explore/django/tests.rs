@@ -1,4 +1,5 @@
-use super::{Listing, excluded, prefer_migrations, uses_django};
+use super::environment::interpreter;
+use super::{Listing, excluded, named, prefer_migrations, uses_django};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -187,6 +188,29 @@ fn a_library_s_test_settings_are_its_tests_and_its_apps_include_generated_migrat
 }
 
 #[test]
+fn a_library_testing_directory_is_its_tests() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    write(
+        root,
+        "mylib/testing/manage.py",
+        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'mylib.testing.settings')\n",
+    );
+    // Explore's listing keeps `testing`, so the project's files hold it too.
+    let listed = files(&[
+        "mylib/migrations/0001_initial.py",
+        "mylib/migrations/__init__.py",
+        "mylib/testing/manage.py",
+        "mylib/testing/settings.py",
+    ]);
+    let (inputs, needs) = settings(root, &listed, &listed);
+    assert_eq!(
+        (inputs, needs),
+        (json!({"settings": "mylib.testing.settings", "apps": ["mylib"]}), vec![])
+    );
+}
+
+#[test]
 fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packages() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
@@ -198,7 +222,7 @@ fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packa
         environment["prepare"],
         json!({"id": "python", "run": ["uv", "sync", "--frozen"], "key": ["uv.lock", "pyproject.toml"]})
     );
-    assert_eq!(definition["inputs"]["python"], "./.venv/bin/python");
+    assert_eq!(definition["inputs"]["python"], interpreter(".venv"));
     let needs = prepare(
         &mut schema(),
         "django-schema",
@@ -207,14 +231,20 @@ fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packa
         &[],
     );
     let environment = needs.iter().find(|need| need["kind"] == "environment").unwrap();
-    assert_eq!(
-        environment["prepare"]["run"],
+    let expected = if cfg!(windows) {
+        json!([
+            "cmd",
+            "/c",
+            "python -m venv .venv && .venv\\Scripts\\pip install -r requirements/base.txt"
+        ])
+    } else {
         json!([
             "sh",
             "-c",
             "python3 -m venv .venv && .venv/bin/pip install -r requirements/base.txt"
         ])
-    );
+    };
+    assert_eq!(environment["prepare"]["run"], expected);
     // Once the environment file installs them, nothing is needed.
     write(
         root,
@@ -224,7 +254,7 @@ fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packa
     let mut definition = schema();
     let needs = prepare(&mut definition, "django-schema", root, &files(&["uv.lock"]), &[]);
     assert!(needs.iter().all(|need| need["kind"] != "environment"), "{needs:?}");
-    assert_eq!(definition["inputs"]["python"], "./.venv/bin/python");
+    assert_eq!(definition["inputs"]["python"], interpreter(".venv"));
 }
 
 #[test]
@@ -318,4 +348,26 @@ fn migrations_read_the_user_model_the_settings_set() {
         root.path(),
         &files(&["pyproject.toml", "app/migrations/0001_initial.py"])
     ));
+}
+
+#[test]
+fn a_registry_asked_for_where_explore_found_no_models_says_what_it_needs() {
+    let root = tempfile::tempdir().unwrap();
+    let listed = files(&["manage.py", "pyproject.toml"]);
+    let listing = Listing {
+        files: &listed,
+        subjects: &listed,
+        every: &listed,
+    };
+    let mut found = vec![];
+    named(&mut found, &[], root.path(), &listing);
+    assert!(found.is_empty());
+    named(&mut found, &["django-schema".to_owned()], root.path(), &listing);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["basis"]["named"], true);
+    // No placeholder settings, and needs that keep adopt from writing it.
+    assert!(found[0]["definition"]["inputs"].get("settings").is_none());
+    assert!(found[0]["needs"].as_array().unwrap().iter().any(|need| need["blocking"] == true));
+    named(&mut found, &["django-schema".to_owned()], root.path(), &listing);
+    assert_eq!(found.len(), 1);
 }

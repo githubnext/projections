@@ -99,14 +99,16 @@ proposes for the project's `uv.lock`, `poetry.lock`, `Pipfile.lock`,
 requirements or own package, keyed on every requirements file a `-r` could
 include), and `python` is that step's `./.venv/bin/python`
 (`./.venv/Scripts/python.exe` on Windows). Once one is declared, `python` is the
-interpreter of the virtual environment it installs into (`.venv` for `uv sync`,
-the directory `-m venv` creates or whose `pip` installs, in the step's
-directory); one that changes directory or installs elsewhere needs
-`inputs.python` set. Only test directories (`test`, `tests`, `testing`) are
-searched for a library's settings, never examples, fixtures or vendored code. A
-proposal whose settings or interpreter explore can't find, or whose environment
-isn't declared, needs them: `projections adopt` doesn't write it until they are
-met.
+interpreter of the virtual environment the first such step that explore can
+locate installs into (`.venv` for `uv sync`, the directory `-m venv` creates or
+whose `pip` installs, in the step's directory, read from a `sh -c` or `cmd /c`
+script); if none can be located (a script that changes directory, an environment
+outside the project), the proposal needs `inputs.python` set. Asked for by name
+where explore found no models, `django-schema` is prepared the same way. Only
+test directories (`test`, `tests`, `testing`) are searched for a library's
+settings, never examples, fixtures or vendored code. A proposal whose settings
+or interpreter explore can't find, or whose environment isn't declared, needs
+them: `projections adopt` doesn't write it until they are met.
 
 The helper `helper/django_schema.py` receives one `ExtractorRequest` JSON object
 on stdin and writes one extraction JSON object on stdout. It imports its sibling

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The interpreter of the virtual environment `venv` (from the project's root), as this platform lays it out.
-fn interpreter(venv: &str) -> String {
+pub(super) fn interpreter(venv: &str) -> String {
     let venv = venv.trim_start_matches("./");
     let venv = if venv.is_empty() { "." } else { venv };
     if cfg!(windows) {
@@ -28,17 +28,18 @@ fn interpreter(venv: &str) -> String {
 pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> Vec<Value> {
     let project = crate::project::directory(root);
     let steps = super::super::typescript::prepare::steps(&project);
-    if let Some(step) = steps.iter().find(|step| installs(&step.run)) {
-        return match venv(step) {
-            Some(venv) => {
-                definition["inputs"]["python"] = json!(interpreter(&venv));
-                Vec::new()
-            }
-            None => vec![json!({"kind": "configuration", "blocking": true, "message": format!(
-                "the prepare step {} installs the project's Python packages, but not into a virtual environment in the project explore can locate: set inputs.python to the interpreter it installs them for",
-                step.id
-            )})],
-        };
+    let installing: Vec<&Step> = steps.iter().filter(|step| installs(&step.run)).collect();
+    // Any of them may install the project's environment (another may only install tooling): the first locatable one.
+    if let Some(venv) = installing.iter().find_map(|step| venv(step)) {
+        definition["inputs"]["python"] = json!(interpreter(&venv));
+        return Vec::new();
+    }
+    if !installing.is_empty() {
+        let ids: Vec<&str> = installing.iter().map(|step| step.id.as_str()).collect();
+        return vec![json!({"kind": "configuration", "blocking": true, "message": format!(
+            "the prepare steps that install Python packages ({}) install them into no virtual environment in the project explore can locate: set inputs.python to the interpreter they install the project's for",
+            ids.join(", ")
+        )})];
     }
     definition["inputs"]["python"] = json!(interpreter(".venv"));
     let file = format!("{}/{}", crate::project::directories()[0], crate::environment::FILE);
@@ -81,7 +82,7 @@ fn installs(run: &[String]) -> bool {
 /// None when this can't tell: a script it can't read, or one that changes directory, an installer that picks its own
 /// location, or a step outside the project.
 fn venv(step: &Step) -> Option<String> {
-    let commands = super::super::typescript::prepare::shell::commands(&step.run)?;
+    let commands = commands(&step.run)?;
     if commands.iter().any(|command| matches!(command[0].as_str(), "cd" | "pushd")) {
         return None;
     }
@@ -90,7 +91,7 @@ fn venv(step: &Step) -> Option<String> {
         let at = command.windows(2).position(|pair| pair[0] == "-m" && pair[1] == "venv")?;
         command[at + 2..].iter().find(|word| !word.starts_with('-')).cloned()
     });
-    // A virtual environment's `pip`: `<venv>/bin/pip`, or `<venv>\\Scripts\\pip.exe` on Windows.
+    // A virtual environment's `pip`: `<venv>/bin/pip`, or `<venv>\Scripts\pip.exe` on Windows.
     let used = words().find_map(|word| {
         let parts: Vec<&str> = word.split(['/', '\\']).collect();
         let at = parts
@@ -103,12 +104,39 @@ fn venv(step: &Step) -> Option<String> {
             .iter()
             .any(|command| command.len() > 1 && command[0] == "uv" && command[1] == "sync");
     let name = created.or(used).or_else(|| in_project.then(|| ".venv".to_owned()))?;
-    let name = name.trim_start_matches("./").trim_end_matches('/');
+    // One outside the step's directory (absolute, or above it) isn't found from the project's root.
+    let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
+    if name.starts_with(['/', '\\']) || name.contains(':') || parts.contains(&"..") || parts.is_empty() {
+        return None;
+    }
+    let name = parts.join("/");
     // The step's directory is repository-relative; the interpreter is found from the project's root.
     let directory: Vec<&str> = step.directory.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
     let prefix: Vec<&str> = crate::project::prefix().split('/').filter(|part| !part.is_empty()).collect();
     let inside = directory.strip_prefix(prefix.as_slice())?;
-    Some(inside.iter().copied().chain(std::iter::once(name)).collect::<Vec<_>>().join("/"))
+    Some(
+        inside
+            .iter()
+            .copied()
+            .chain(std::iter::once(name.as_str()))
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
+}
+
+/// A step's commands, each its words: a `cmd /c` script's split at its operators (`&&`, `||`, `&`, `|`), keeping its
+/// backslashes, or as the shared reader reads a `sh -c` script and any other command.
+fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
+    match run {
+        [program, flag, script] if program.eq_ignore_ascii_case("cmd") && flag.eq_ignore_ascii_case("/c") => Some(
+            script
+                .split(['&', '|'])
+                .map(|command| command.split_whitespace().map(str::to_owned).collect::<Vec<_>>())
+                .filter(|command| !command.is_empty())
+                .collect(),
+        ),
+        _ => super::super::typescript::prepare::shell::commands(run),
+    }
 }
 
 /// A command run in a shell, on this platform.
@@ -227,6 +255,23 @@ mod tests {
             venv(&step(&["sh", "-c", "PIPENV_VENV_IN_PROJECT=1 pipenv sync"], "")).as_deref(),
             Some(".venv")
         );
+        // Windows scripts are read too, their `set` assignments and backslashes kept.
+        let windows = [
+            "cmd",
+            "/c",
+            "python -m venv .venv && .venv\\Scripts\\pip install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&windows, "")).as_deref(), Some(".venv"));
+        let poetry = ["cmd", "/c", "set POETRY_VIRTUALENVS_IN_PROJECT=true&& poetry install --no-root"];
+        assert_eq!(venv(&step(&poetry, "")).as_deref(), Some(".venv"));
+        // One outside the project's checkout, or above the step's directory, isn't one explore can point to.
+        let absolute = [
+            "sh",
+            "-c",
+            "python3 -m venv /tmp/env && /tmp/env/bin/pip install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&absolute, "")), None);
+        assert_eq!(venv(&step(&["sh", "-c", "python3 -m venv ../env"], "")), None);
         // A script that changes directory, or an installer that picks its own location, can't be located.
         assert_eq!(venv(&step(&["sh", "-c", "cd web && uv sync"], "")), None);
         assert_eq!(venv(&step(&["poetry", "install"], "")), None);

@@ -280,6 +280,16 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         }
     }
     specific.extend(general);
+    django::named(
+        &mut specific,
+        ids,
+        root,
+        &django::Listing {
+            files: &files,
+            subjects: &subjects,
+            every: &every,
+        },
+    );
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);

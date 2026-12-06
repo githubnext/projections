@@ -69,6 +69,32 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, list
     }
 }
 
+/// A `django-schema` candidate prepared as explore prepares one it proposes, when `requested` names it but explore
+/// found no models to propose it for (a project of Django's own apps only, say): its needs then say what it lacks,
+/// rather than adopt writing the template's placeholder settings.
+pub(super) fn named(candidates: &mut Vec<Value>, requested: &[String], root: &Path, listing: &Listing) {
+    if !requested.iter().any(|id| id == EXTRACTOR) || candidates.iter().any(|candidate| candidate["id"] == EXTRACTOR) {
+        return;
+    }
+    let catalog = crate::extractors::catalog();
+    let Some(descriptor) = catalog["extractors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|descriptor| descriptor["id"] == EXTRACTOR)
+    else {
+        return;
+    };
+    let mut definition = descriptor["template"].clone();
+    let needs = prepare(&mut definition, EXTRACTOR, root, listing);
+    let basis = json!({"named": true, "count": 0, "examples": []});
+    let mut candidate = super::candidate(descriptor, EXTRACTOR, basis, None, definition);
+    if !needs.is_empty() {
+        candidate["needs"] = json!(needs);
+    }
+    candidates.push(candidate);
+}
+
 /// Keeps one Django schema proposal per project: `django-migrations`, which reads the committed migrations, where the
 /// project has them; `django-schema`, which runs the project, only where it has none, where `requested` names it, or
 /// where a definition already adopts it.

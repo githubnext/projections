@@ -144,10 +144,20 @@ instead.
 - `on_delete` reflects Django ORM behavior (`django.db.models.deletion.CASCADE`)
   rather than a SQL `ON DELETE` clause.
 - Generic relations do not produce foreign keys.
-- Defaults that cannot be serialized stably (objects without a stable
-  representation, lambdas, or local functions) cause the extraction to fail with
-  an error naming the model and field. Methods of built-in classes such as
-  `datetime.date.today` are recorded by import path like any other function.
+- Callable defaults are recorded by name, never called. Functions, including
+  methods of built-in classes such as `datetime.date.today`, are recorded by
+  import path (`{"callable": "datetime.date.today"}`); lambdas and local
+  functions by their qualified name (`{"callable": "app.models.Event.<lambda>"}`);
+  and objects with `__call__` by their class
+  (`{"callableInstance": "app.defaults.NextNumber"}`). The same code records the
+  same name in every run, but moving a lambda or class to another module
+  changes it.
+- Lazy translation strings (`gettext_lazy`), such as a constraint's
+  `violation_error_message`, are recorded as their untranslated text.
+- A value with no stable representation (an arbitrary object, for example) is
+  recorded as `null` rather than failing the extraction, and
+  `metadata.limitations` names its model and field or constraint
+  (`app.Ticket.opaque default was recorded as null: …`).
 - Importing your project executes its code with your user's privileges—blocking
   ORM queries is not a sandbox. Use a settings module with safe startup behavior
   and only trust repositories you have reviewed.

@@ -6,6 +6,7 @@ import functools
 import json
 import math
 import pathlib
+import sys
 import uuid
 from urllib.parse import quote
 
@@ -14,22 +15,43 @@ def identity(kind, *parts):
     return kind + ":" + "/".join(quote(str(part), safe="~()*!.'-") for part in parts)
 
 
-def symbol(value):
+def qualified(value):
+    """A function's or class's module and qualified name, never its memory address."""
     module = getattr(value, "__module__", None)
     name = getattr(value, "__qualname__", None)
     owner = getattr(value, "__self__", None)
     # A method of a built-in class (datetime.date.today) has no module of its own.
     if not module and isinstance(owner, type):
         module = owner.__module__
-    if module and name and "<lambda>" not in name and "<locals>" not in name:
-        return module + "." + name
-    raise TypeError("Cannot stably serialize callable " + (name or type(value).__name__)
-                    + "; use an importable named function")
+    if not isinstance(name, str):
+        raise TypeError("Cannot stably name " + type(value).__name__)
+    return module + "." + name if isinstance(module, str) and module else name
+
+
+def symbol(value):
+    name = qualified(value)
+    if "<lambda>" not in name and "<locals>" not in name:
+        return name
+    raise TypeError("Cannot stably serialize " + name + "; use an importable named class")
+
+
+def lazy_text(value):
+    """A lazy translation string's untranslated text, whatever language is active."""
+    functional = sys.modules.get("django.utils.functional")
+    if functional is None or not isinstance(value, functional.Promise):
+        return None
+    from django.utils import translation
+    from django.utils.encoding import force_str
+    with translation.override(None):
+        return force_str(value)
 
 
 def serialize(value):
     if value is None or isinstance(value, (str, bool, int)):
         return value
+    text = lazy_text(value)
+    if text is not None:
+        return text
     if isinstance(value, float):
         if not math.isfinite(value):
             raise TypeError("Non-finite schema value")
@@ -64,7 +86,11 @@ def serialize(value):
             name, args, kwargs = result
         return {"expression": name, "args": serialize(args), "kwargs": serialize(kwargs)}
     if callable(value):
-        return {"callable": symbol(value)}
+        # Functions, lambdas and methods are named by their qualified name (Event.<lambda>),
+        # an object with __call__ by its class; neither is ever called.
+        if hasattr(value, "__qualname__"):
+            return {"callable": qualified(value)}
+        return {"callableInstance": qualified(type(value))}
     raise TypeError("Unsupported stable schema metadata type: " + symbol(type(value)))
 
 

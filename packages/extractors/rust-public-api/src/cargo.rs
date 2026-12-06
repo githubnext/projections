@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 /// chain from crate to crate.
 const MAX_DEPENDENCIES: usize = 8;
 
+const NOT_A_DEPENDENCY: &str = "it is not a Cargo dependency";
+
 /// How each `cargo` command of an extraction runs: the same Cargo, manifest,
 /// toolchain, feature selection and target directory.
 pub(crate) struct Cargo<'a> {
@@ -146,7 +148,11 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
             continue;
         }
         let package = match package {
-            Some(package) => dependency(&metadata, packages, package, &name),
+            // rustdoc names the crate that defines an item, which a re-export can reach through another crate.
+            Some(package) => dependency(&metadata, packages, package, &name).or_else(|reason| match reason {
+                NOT_A_DEPENDENCY => reachable(&metadata, packages, package, &name),
+                _ => Err(reason),
+            }),
             None => Err("the documented package isn't in `cargo metadata`"),
         };
         let package = match package {
@@ -269,7 +275,46 @@ fn dependency<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &st
     found.dedup_by_key(|package| package["id"].as_str());
     match found.as_slice() {
         [package] => Ok(package),
-        [] => Err("it is not a Cargo dependency"),
+        [] => Err(NOT_A_DEPENDENCY),
+        _ => Err("more than one dependency has a crate of that name"),
+    }
+}
+
+/// The package that is crate `name` among those package `from` depends on
+/// through other packages' normal dependencies, as for `pub use middle::Item`
+/// of an item `middle` re-exports from a third crate. Two (such as two
+/// versions) can't be told apart by name.
+fn reachable<'m>(metadata: &Value, packages: &'m [Value], from: &str, name: &str) -> Result<&'m Value, &'static str> {
+    let nodes: BTreeMap<&str, &Value> = metadata["resolve"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| Some((node["id"].as_str()?, node)))
+        .collect();
+    let (mut queue, mut seen, mut found) = (VecDeque::from([from]), BTreeSet::from([from]), Vec::new());
+    while let Some(id) = queue.pop_front() {
+        let deps = nodes.get(id).and_then(|node| node["deps"].as_array()).into_iter().flatten();
+        // A dev- or build-dependency isn't part of a library's API; `dep_kinds` absent is a normal dependency.
+        let normal = deps.filter(|dependency| {
+            dependency["dep_kinds"]
+                .as_array()
+                .is_none_or(|kinds| kinds.iter().any(|kind| kind["kind"].is_null()))
+        });
+        for package in normal.filter_map(|dependency| dependency["pkg"].as_str()) {
+            if !seen.insert(package) {
+                continue;
+            }
+            queue.push_back(package);
+            if let Some(found_package) = packages.iter().find(|candidate| candidate["id"] == package)
+                && library(found_package).as_deref() == Some(name)
+            {
+                found.push(found_package);
+            }
+        }
+    }
+    match found.as_slice() {
+        [package] => Ok(package),
+        [] => Err(NOT_A_DEPENDENCY),
         _ => Err("more than one dependency has a crate of that name"),
     }
 }
@@ -294,6 +339,29 @@ fn library(package: &Value) -> Option<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_crate_reached_through_another_dependency_is_found_and_two_are_not_told_apart() {
+        let package = |id: &str, name: &str| json!({"id": id, "name": name, "targets": [{"name": name, "kind": ["lib"]}]});
+        let normal = |pkg: &str| json!({"pkg": pkg, "dep_kinds": [{"kind": null}]});
+        // `pub use middle::S`, of an `S` that `core` defines: rustdoc names `core`, which `facade` doesn't depend on.
+        let mut metadata = json!({
+            "packages": [package("facade", "facade"), package("middle", "middle"), package("core@1", "core"), package("core@2", "core")],
+            "resolve": {"nodes": [
+                {"id": "facade", "deps": [normal("middle")]},
+                {"id": "middle", "deps": [normal("core@1"), {"pkg": "core@2", "dep_kinds": [{"kind": "dev"}]}]}
+            ]}
+        });
+        let packages = metadata["packages"].as_array().unwrap().clone();
+        assert_eq!(dependency(&metadata, &packages, "facade", "core").unwrap_err(), NOT_A_DEPENDENCY);
+        // A dev-dependency isn't part of `middle`'s library.
+        assert_eq!(reachable(&metadata, &packages, "facade", "core").unwrap()["id"], "core@1");
+        metadata["resolve"]["nodes"][1]["deps"][1] = normal("core@2");
+        assert_eq!(
+            reachable(&metadata, &packages, "facade", "core").unwrap_err(),
+            "more than one dependency has a crate of that name"
+        );
+    }
 
     #[test]
     fn two_dependencies_with_one_crate_name_are_not_told_apart() {

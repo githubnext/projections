@@ -5,7 +5,7 @@ use super::builder::Builder;
 use super::rustdoc::{inner, key, public};
 use anyhow::Result;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Rust's namespaces, as bits: one name can name an item in each.
 const TYPES: u8 = 1;
@@ -79,6 +79,44 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Each item of dependency `document` by the first public path its own
+    /// crate exports it at, breadth first, with each module's exports resolved
+    /// as Rust does (so a glob's item that a module's own name hides isn't
+    /// exported there). Another crate's items are left out, and resolving them
+    /// adds no limitations: they're another crate's own.
+    pub(super) fn origins(&mut self, document: usize) -> Result<BTreeMap<String, String>> {
+        let limitations = self.limitations.clone();
+        let found = self.within(document, |builder| -> Result<BTreeMap<String, String>> {
+            let (root, name) = (
+                builder.documents[document].root.clone(),
+                builder.documents[document].name.to_owned(),
+            );
+            let mut found = BTreeMap::from([(root.clone(), name.clone())]);
+            let mut queue = VecDeque::from([(root, name)]);
+            while let Some((module, path)) = queue.pop_front() {
+                let Some(module) = builder.item(&module) else {
+                    continue;
+                };
+                for export in builder.exports(module, &path, &mut BTreeSet::new())? {
+                    let Target::Item { document: from, id } = export.target else {
+                        continue;
+                    };
+                    if from != document || found.contains_key(&id) {
+                        continue;
+                    }
+                    let full = format!("{path}::{}", export.name);
+                    found.insert(id.clone(), full.clone());
+                    if builder.item(&id).is_some_and(|item| matches!(inner(item), Some(("module", _)))) {
+                        queue.push_back((id, full));
+                    }
+                }
+            }
+            Ok(found)
+        });
+        self.limitations = limitations;
+        found
     }
 
     /// The names a module of the current document exports, as Rust resolves

@@ -50,9 +50,7 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
             format_version(&dependency.document)? == version,
             "a dependency's rustdoc JSON has another format than the crate's"
         );
-        let mut loaded = read(&dependency.document)?;
-        loaded.origins = loaded.public_paths();
-        documents.push(loaded);
+        documents.push(read(&dependency.document)?);
         for name in &dependency.names {
             links.insert(name.clone(), number + 1);
         }
@@ -73,6 +71,9 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
     for document in 0..builder.documents.len() {
         let root = builder.documents[document].root.clone();
         builder.within(document, |builder| builder.reach(&root, &mut BTreeSet::new()));
+    }
+    for document in 1..builder.documents.len() {
+        builder.documents[document].origins = builder.origins(document)?;
     }
     let crate_id = format!("rust:{name}");
     builder.entity(
@@ -421,6 +422,45 @@ mod tests {
         );
         assert_eq!(glob_crates(&glob_fixture::facade()), BTreeSet::from(["facade_inner".to_owned()]));
         assert!(glob_crates(&glob_fixture::inner()).is_empty());
+    }
+
+    #[test]
+    fn re_exported_from_names_a_path_to_the_item_itself_as_rust_resolves_it() {
+        use glob_fixture::{import, module, unit_struct};
+        // The sibling: `pub use inner::*; pub mod inner { pub struct S; } pub struct S;`. Its own `S` hides the
+        // glob's, so the facade's `pub use serve::inner::S` is `facade_serve::inner::S`, not `facade_serve::S`.
+        let mut serve = glob_fixture::serve();
+        for item in [
+            module(10, "inner", false, &[11]),
+            unit_struct(11, "S"),
+            unit_struct(12, "S"),
+            import(13, "inner", "inner", 10, true),
+        ] {
+            let id = item["id"].to_string();
+            serve["index"][id] = item;
+        }
+        serve["index"]["0"]["inner"]["module"]["items"] = json!([13, 10, 12]);
+        serve["paths"]["11"] = json!({"crate_id": 0, "path": ["facade_serve", "inner", "S"], "kind": "struct"});
+        let mut facade = glob_fixture::named_facade();
+        facade["index"]["1"] = import(1, "serve::inner::S", "S", 10, false);
+        facade["paths"]["10"] = json!({"crate_id": 20, "path": ["facade_serve", "inner", "S"], "kind": "struct"});
+        let serve = Dependency {
+            document: serve,
+            names: vec![(0, "facade_serve".to_owned())],
+        };
+        let extraction = api(&facade, &[serve], ".").unwrap();
+        let s = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["id"] == "rust:facade::S")
+            .unwrap();
+        assert_eq!(
+            s["data"]["attributes"],
+            json!([{"name": "reexportedFrom", "value": "facade_serve::inner::S"}])
+        );
+        // Resolving the sibling's own exports leaves no limitations of its own.
+        assert!(extraction["metadata"].get("limitations").is_none());
     }
 
     /// Adds `items` to the facade's index, and `children` to its root module.

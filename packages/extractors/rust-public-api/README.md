@@ -106,23 +106,25 @@ needs it. Expanded items are identified by the facade's paths
 implementations, and an item that is both glob- and explicitly re-exported is
 emitted once. Each item another crate's document brings has a `reexportedFrom`
 attribute in `data.attributes`: the first public path its own crate exports it
-at (`sibling::Limiter`, not the private module that defines it), so moving an
-item into a sibling crate the facade re-exports it from compares as that one
-attribute changing. Glob imports resolve as in Rust: a name the module declares
-or imports by name hides the glob's items of that name in the same namespace,
-and a name two glob imports bring for different items is ambiguous. An ambiguous
-name, or a glob item that a module's own item in another namespace would share
-an ID with, is left out with a `metadata.limitations` entry. Crates reached that
-way can re-export further crates, up to eight in all, each linked to the package
-`cargo metadata` resolves for the crate that names it; two dependencies with one
-crate name can't be told apart. A crate that isn't a Cargo package (`std`),
-can't be documented or is past the limit leaves a `re-export` entity
-(`rust:<module>::*` for a glob) and a `metadata.limitations` entry, as does any
-glob re-export of another crate in an imported `rustdocJson`.
-`tests/fixtures/glob-reexport` is a facade over a builder crate, and
-`tests/fixtures/named-reexport` a facade before and after its `serve` module's
-items move into a sibling crate it re-exports them from by name; the native
-tests below extract both.
+at, with each module's names resolved as Rust does (`sibling::Limiter`, not the
+private module that defines it), so moving an item into a sibling crate the
+facade re-exports it from compares as that one attribute changing. Glob imports
+resolve as in Rust: a name the module declares or imports by name hides the
+glob's items of that name in the same namespace, and a name two glob imports
+bring for different items is ambiguous. An ambiguous name, or a glob item that a
+module's own item in another namespace would share an ID with, is left out with
+a `metadata.limitations` entry. Crates reached that way can re-export further
+crates, up to eight in all, each linked to the package `cargo metadata` resolves
+for the crate that names it (rustdoc names the crate that defines an item, so
+one re-exported through another crate is found among the packages its normal
+dependencies reach); two dependencies with one crate name can't be told apart. A
+crate that isn't a Cargo package (`std`), can't be documented or is past the
+limit leaves a `re-export` entity (`rust:<module>::*` for a glob) and a
+`metadata.limitations` entry, as does any glob re-export of another crate in an
+imported `rustdocJson`. `tests/fixtures/glob-reexport` is a facade over a
+builder crate, and `tests/fixtures/named-reexport` a facade before and after its
+`serve` module's items move into a sibling crate it re-exports them from by
+name; the native tests below extract both.
 
 `tests/fixtures/compatibility` holds a before and after crate whose every change
 the native test classifies:

@@ -36,9 +36,14 @@ pub(super) fn resolved(committed: &Committed, directory: &str, package: &str) ->
     })?;
     let lockfile = join(&root, &name);
     let text = committed.repository_text(&lockfile)?;
-    // Each directory from `directory` up to the lockfile's, relative to the lockfile's.
+    // Each directory from `directory` up to the lockfile's, relative to the lockfile's, within the project: the
+    // extractor resolves packages no higher than the project's directory, wherever the lockfile is.
+    let within = |ancestor: &String| {
+        committed.prefix.is_empty() || *ancestor == committed.prefix || ancestor.starts_with(&format!("{}/", committed.prefix))
+    };
     let directories: Vec<String> = ancestors(&join(&committed.prefix, directory))
         .into_iter()
+        .filter(within)
         .filter_map(|ancestor| match ancestor.strip_prefix(root.as_str()) {
             Some(rest) if root.is_empty() || rest.is_empty() || rest.starts_with('/') => Some(rest.trim_start_matches('/').to_owned()),
             _ => None,
@@ -102,9 +107,12 @@ fn pnpm(text: &str, directories: &[String], package: &str) -> Option<Option<Stri
             wanted.push(vec!["importers", importer, section, package]);
         }
     }
-    for section in sections {
-        wanted.push(vec![section, package, "version"]);
-        wanted.push(vec![section, package]);
+    // A single project's lockfile locks it at the top level, for the lockfile's own directory.
+    if directories.iter().any(String::is_empty) {
+        for section in sections {
+            wanted.push(vec![section, package, "version"]);
+            wanted.push(vec![section, package]);
+        }
     }
     Some(scalars(text, &wanted))
 }
@@ -155,7 +163,13 @@ fn scalars(text: &str, wanted: &[Vec<&str>]) -> Option<String> {
         let Some(split) = split.filter(|split| content[*split..].starts_with(':')) else {
             continue;
         };
-        let (key, value) = (unquote(&content[..split]), unquote(&content[split + 1..]));
+        // A plain value ends where a comment begins; a quoted one at its closing quote.
+        let raw = content[split + 1..].trim();
+        let value = match raw.chars().next() {
+            Some(quote @ ('\'' | '"')) => raw[1..].split(quote).next().unwrap_or_default().to_owned(),
+            _ => raw.split(" #").next().unwrap_or(raw).trim().to_owned(),
+        };
+        let key = unquote(&content[..split]);
         let indent = line.len() - content.len();
         while parents.last().is_some_and(|(column, _)| *column >= indent) {
             parents.pop();
@@ -213,6 +227,10 @@ mod tests {
         assert_eq!(pnpm(pnpm_lock, &server, "typescript"), Some(Some("7.0.1".to_owned())));
         assert_eq!(pnpm(pnpm_lock, &server, "react"), Some(None));
         assert_eq!(pnpm("", &server, "typescript"), None);
+        // A comment after a value isn't part of it.
+        let commented =
+            "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n      typescript:\n        version: 7.0.1 # native compiler\n";
+        assert_eq!(pnpm(commented, &directories(&[""]), "typescript"), Some(Some("7.0.1".to_owned())));
         // A lockfile of format 5 writes the reference itself, at the top level for a single project.
         let five = "lockfileVersion: 5.4\ndependencies:\n  '@nestjs/core': 9.2.0_@nestjs+common@9.2.0\n  ts: /@typescript/native-preview/7.0.0_x\n";
         assert_eq!(

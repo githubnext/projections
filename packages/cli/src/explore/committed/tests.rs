@@ -154,4 +154,8 @@ fn a_nested_project_reads_the_lockfile_at_the_repository_root() {
         ("package-lock.json", Some(Fit::Above))
     );
     assert_eq!(committed.declared("", "typescript").unwrap().manifest, "package.json");
+    // The extractor resolves packages no higher than the project: what the lockfile locks for the repository's root
+    // isn't the project's.
+    let api = committed.install("", "@typescript/typescript6");
+    assert!(api.is_some_and(|install| !install.installed()));
 }

@@ -16,9 +16,12 @@ bar handles the change counts (see
 [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
-versions, and values wrap with `wrapText` and the card expands so nothing gets
-truncated with an ellipsis. If a value exceeds six lines, the card notes that
-the full value is in the detail panel.
+versions, and values wrap with `wrapText` and the card expands to hold them.
+Lines break only between words: after a space or one of `, . _ / - :`, or before
+a capital that starts a word inside a camelCase name, never inside a word. Only
+a word longer than a whole line is cut with an ellipsis, and the card's tooltip
+has it whole. If a value exceeds six lines, the card notes that the full value
+is in the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -26,8 +29,10 @@ Several props tailor how cards look and behave:
   that can act as boundaries; a card contained by another card is placed in
   their nearest boundary.
 - `kindLine` replaces a card's kind line (and a boundary's heading prefix) with
-  renderer-supplied text—drawn in monospace when it is an identifier, preserving
-  the tail of long identifiers, with an optional sans `note`.
+  renderer-supplied text—drawn in monospace when it is an identifier, with an
+  optional sans `note`. The kind is the more important label: when the two don't
+  fit, the note gives way first (to the card's tooltip), and a kind still too
+  long is cut at its end, never its start.
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
   (glyph, word, and matching change color) for the status footer, while keeping
   the comparison's standard wording in its accessible name

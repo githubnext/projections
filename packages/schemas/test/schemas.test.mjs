@@ -54,6 +54,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'cli/pull-request',
     'cli/screenshot',
     'cli/sweep',
+    'cli/sweep-line',
     'cli/validation',
     'cli/view',
     'cli/workspace-clean',

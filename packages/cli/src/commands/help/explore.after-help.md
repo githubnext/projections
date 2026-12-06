@@ -6,4 +6,5 @@ Examples:
   projections explore --sweep --since 30d   try each on 20 changes spread across the last 30 days
   projections explore --sweep --all         try every candidate, not 5 per extractor
   projections explore --sweep -p prisma-schema --json
+  projections explore --sweep --json-lines  a JSON line per projection and change as each finishes, for agents
 ```

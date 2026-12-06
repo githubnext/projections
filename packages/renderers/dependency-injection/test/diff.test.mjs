@@ -6,16 +6,9 @@ import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
 import {diFacts} from '../node_modules/.cache/test/facts.js'
-import {
-  diMetrics,
-  diCardText,
-  dependencyLines,
-  facetLines,
-  lineRoom,
-  monoAdvance,
-  registrationWidth,
-  sansAdvance,
-} from '../node_modules/.cache/test/geometry.js'
+import {diMetrics, lineRoom, monoAdvance, registrationWidth, sansAdvance} from '../node_modules/.cache/test/geometry.js'
+import {diCardText} from '../node_modules/.cache/test/diff-text.js'
+import {dependencyLines, facetLines} from '../node_modules/.cache/test/flow.js'
 import {layoutDiModel} from '../node_modules/.cache/test/layout.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {dependencyWords, facetWords, unitStatusParts, unitTone} from '../node_modules/.cache/test/diff.js'

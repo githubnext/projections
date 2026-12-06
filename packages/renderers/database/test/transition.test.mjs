@@ -353,11 +353,15 @@ test('endpoints carry no change decoration; the middle states each change as tex
     count(middle, /<header /gu),
     'headers reserve a status cell with the word',
   )
-  assert.equal(count(middle, /class="database-glyph"/gu), count(middle, /class="database-column /gu), 'column rows reserve a glyph cell')
+  assert.equal(
+    count(middle, /class="pk-change-glyph database-glyph"/gu),
+    count(middle, /class="database-column /gu),
+    'column rows reserve a glyph cell',
+  )
   // A column row shows the icon; the word is there for assistive technology and as the cell's title.
   assert.match(
     middle,
-    /<span class="database-glyph" data-change-footer="" title="Added"><span class="pk-status-text"[^>]*><span class="pk-status-part added" data-change-status="added" aria-hidden="true"><span class="pk-icon" data-icon="added" aria-hidden="true"><\/span><\/span><span class="sr-only">Added<\/span>/u,
+    /<span class="pk-change-glyph database-glyph" data-change-footer="" title="Added" data-projections-surface="status"><span class="pk-status-text"[^>]*><span class="pk-status-part added" data-change-status="added" aria-hidden="true"><span class="pk-icon" data-icon="added" aria-hidden="true"><\/span><\/span><span class="sr-only">Added<\/span>/u,
   )
   assert.match(
     middle,
@@ -367,7 +371,7 @@ test('endpoints carry no change decoration; the middle states each change as tex
   const single = renderToStaticMarkup(createElement(DatabaseRenderer, props(extractionModel(after), 1, 0)))
   assert.ok(single.includes('Organizations') && !single.includes('class="badge') && !single.includes('pk-status-text'))
   assert.equal(
-    count(single, /class="database-glyph"/gu),
+    count(single, /class="pk-change-glyph database-glyph"/gu),
     count(single, /class="database-column /gu),
     'unchanged rows keep their status cell',
   )

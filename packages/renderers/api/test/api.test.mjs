@@ -73,10 +73,14 @@ const props = (model, {comparing = true, diff = false, progress = 1, highlightin
 })
 const render = p => renderToStaticMarkup(createElement(ApiView, p))
 /** Each row's markup, by data-entity-id. */
-const footer = '<div class="pk-change-footer api-declaration-footer" data-change-footer=""></div>'
+const footer = '<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band"></div>'
 /** A row's footer status text: the word per part (icons carry no text), empty for an unchanged row. */
 const statusOf = body =>
-  plain(/<div class="pk-change-footer api-declaration-footer" data-change-footer="">(.*?)<\/div>/u.exec(body)?.[1] ?? '')
+  plain(
+    /<div class="pk-change-footer api-declaration-footer(?: api-classified-footer)?" data-change-footer="" data-projections-surface="band">(.*?)<\/div>/u.exec(
+      body,
+    )?.[1] ?? '',
+  )
 const rowsOf = markup =>
   Object.fromEntries(
     [...markup.matchAll(/<section [^>]*data-entity-id="([^"]+)"[^>]*>(.*?)<\/section>/gu)].map(([, id, body]) => [id, body]),
@@ -301,7 +305,7 @@ test('names, IDs and signatures are marked as code identifiers; status sits in t
   )
   assert.match(
     rows.getJson,
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer=""><span class="pk-status-text"[^>]*><span class="pk-status-part renamed"/u,
+    /<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"[^>]*><span class="pk-status-part renamed"/u,
   )
   assert.doesNotMatch(rows.getJson, /class="pk-status[^"]*" data-projections-identifier/u)
   assert.match(
@@ -493,7 +497,7 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   // Change status keeps its own fixed cell before the compatibility.
   assert.match(
     rows.legacy,
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer=""><span class="pk-status-text api-change-status"/u,
+    /<div class="pk-change-footer api-declaration-footer api-classified-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"/u,
   )
   assert.ok(!rows.stable.includes('api-compatibility'))
   // An unchanged row's footer is exactly the kit's empty footer.
@@ -524,7 +528,10 @@ test('breaking only lists the breaking changes, in both modes', async () => {
 
 test('side by side, the level reads its reason to assistive technology instead of a reason line', async () => {
   const rows = rowsOf(render(await classified({progress: 0})))
-  assert.match(rows.legacy, /data-icon="breaking" aria-hidden="true"><\/span>Breaking<span class="sr-only">: legacy was removed<\/span>/u)
+  assert.match(
+    rows.legacy,
+    /data-icon="breaking" aria-hidden="true"><\/span><span class="pk-label">Breaking<\/span><span class="sr-only">: legacy was removed<\/span>/u,
+  )
   assert.ok(!rows.legacy.includes('api-compatibility-reason'))
   // At the endpoint without highlighting, nothing is stated.
   assert.ok(!rowsOf(render(await classified({progress: 0, highlighting: 0}))).legacy.includes('api-compatibility '))

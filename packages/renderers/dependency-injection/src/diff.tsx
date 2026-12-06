@@ -1,6 +1,7 @@
 import {useId, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {
   cardBorderOutset,
+  cardFooterHeight,
   changeMark,
   classifyChange,
   describeChange,
@@ -27,6 +28,7 @@ import {
   useStageZoom,
   type RendererProps,
   useSelectControl,
+  StatusNotice,
 } from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
@@ -110,11 +112,12 @@ type PartName = 'registration' | 'contract' | 'implementation' | 'whole'
  * (at the kind line's right, or the lines it takes under it), the contract the rest of the kind line's rows and the
  * implementation everything below (and the contract's rows too, when it is registered as its own type).
  */
-function partPaths(card: DiDiffUnit, registered: boolean, inset = 0): Record<PartName, string> {
+function partPaths(card: DiDiffUnit, registered: boolean, inset = 0, footer = 0): Record<PartName, string> {
   const {registration, split} = card.text
   const top = -halfHeight
-  // Each part's box, kept `inset` inside the card's sides.
-  const [left, right, bottom] = [-halfWidth + inset, halfWidth - inset, top + card.height - inset]
+  // Each part's box, kept `inset` inside the card's sides and above its status band (`footer`), which is the card's own:
+  // a part's tint never lies under the card's status.
+  const [left, right, bottom] = [-halfWidth + inset, halfWidth - inset, top + card.height - Math.max(inset, footer)]
   const rect = (x: number, y: number, width: number, height: number) => {
     const [x0, y0] = [Math.max(x, left), Math.max(y, top + inset)]
     const [x1, y1] = [Math.min(x + width, right), Math.min(y + height, bottom)]
@@ -255,7 +258,7 @@ function DiffCard({
   const holdsChanges =
     card.text.dependencies.length > 0 || card.text.lines.some(line => line.spans.some(span => span.tone === 'was' || span.tone === 'now'))
   const slices = tone && !holdsChanges ? parts.filter(item => !(item.id && partMark(item.changeId)['data-change'])) : []
-  const slicePaths = partPaths(card, !!unit.registrationId, fillInset)
+  const slicePaths = partPaths(card, !!unit.registrationId, fillInset, tone ? cardFooterHeight : 0)
   // A lifetime at the kind line's right is a pill as wide as the browser draws it, neutral over its part's slice.
   const lifetime = card.text.lines.find(line => line.role === 'lifetime')
   const lifetimeText = lifetime?.spans.map(span => span.text).join('') ?? ''
@@ -451,9 +454,9 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   return (
     <div className="di-view" data-diff="">
       {diff.units.length > diUnitLimit && (
-        <p className="graph-notice" role="status">
+        <StatusNotice>
           Showing {diUnitLimit} of {diff.units.length} registrations. Use the host's table for the complete model.
-        </p>
+        </StatusNotice>
       )}
       <div
         className="di-scroll pk-dot-grid"

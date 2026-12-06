@@ -271,9 +271,9 @@ footer lines center on the same axis: `SvgFooterRow` renders change details
 extra centered lines when needed so text never crowds the card edges while
 keeping each row's vertical position stable. The HTML footer in `EntityCard`
 uses the same band—same rule, tint, centered layout, and ellipsis truncation.
-Its space is reserved, and it fades with `emphasis`. Don't place status text at
-the bottom of a card yourself; the `status-bands` check fails on loose status
-text there.
+Its space is reserved, and it fades with `emphasis`. Don't place status text in
+a card yourself; the `status-bands` check fails on status text outside the kit's
+bands and status cells, which mark what they draw (`data-projections-surface`).
 
 **Card change marks (`CardChangeMarks`).** `CardChangeMarks` draws the standard
 visual treatment for a changed SVG card: a soft change-colored fill, a strong
@@ -282,9 +282,10 @@ Custom SVG renderers—such as the dependency injection renderer—reuse it to m
 graph cards directly, passing `fill: false` when child parts tint their own
 slices. Cards that display internal changes (old/new values or changed fields)
 and cards marked `pk-holds-changes` stay visually neutral—no fill, neutral
-border and band, muted status—so change colors never nest. Boundaries containing
-changed cards or links stay neutral in the same way
-(`boundariesHoldingChanges`).
+border and band—so change colors never nest. Their status words keep their
+change's hue: they say what happened to the card, beside what changed in it
+rather than around it. Boundaries containing changed cards or links stay neutral
+in the same way (`boundariesHoldingChanges`).
 
 **Edge routing.** Across every graph view (graph, DAG, architecture,
 infrastructure, dependencies) as well as dependency injection arrows and

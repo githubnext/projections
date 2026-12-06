@@ -48,6 +48,44 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
     : []
 }
 
+/**
+ * A namespace that declares types alone (`export namespace JSX { export interface IntrinsicElements {} }`) has no value,
+ * so it is its exports: each described as an export of its own is, in name order, a class's or an interface's with its
+ * shape. Unexported members are expanded where an exported one uses them. Every file declaring it or its members (an
+ * augmentation elsewhere too) is the API's own, and its members' text is a contract fact, so changing one is a contract
+ * change.
+ */
+function describeNamespace(checker: ts.TypeChecker, render: Renderer, symbol: ts.Symbol, name: string): ExportDescription {
+  for (const declaration of symbol.declarations ?? []) render.named().add(declaration.getSourceFile().fileName)
+  const members = checker
+    .getExportsOfModule(symbol)
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map(member => {
+      const resolved = member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member
+      for (const item of resolved.declarations ?? []) render.named().add(item.getSourceFile().fileName)
+      const declaration = resolved.valueDeclaration ?? resolved.declarations?.[0]
+      if (!declaration) return member.name
+      const described = render.within(declaration, () => describeExport(checker, render, resolved, member.name, declaration))
+      return described.structured
+        ? `${described.signature} ${render.within(declaration, () => render.type(described.declared, new Set(), resolved))}`
+        : described.signature
+    })
+  const signature = `namespace ${name} { ${members.join('; ')} }`
+  return {
+    isType: true,
+    structured: false,
+    declared: checker.getDeclaredTypeOfSymbol(symbol),
+    signature,
+    contract: {...apiKind('namespace'), native: {members: members.join('; ')}},
+    surface: signature,
+  }
+}
+
+/** Whether a symbol is a namespace of types alone: not merged with a value, an interface, class or type alias. */
+export function typesOnlyNamespace(symbol: ts.Symbol): boolean {
+  return Boolean(symbol.flags & ts.SymbolFlags.NamespaceModule) && !(symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Type))
+}
+
 export function describeExport(
   checker: ts.TypeChecker,
   render: Renderer,
@@ -55,6 +93,10 @@ export function describeExport(
   name: string,
   declaration: ts.Declaration,
 ): ExportDescription {
+  // A namespace merged with an interface, class or type alias is described by that declaration, as before.
+  if (typesOnlyNamespace(symbol)) {
+    return describeNamespace(checker, render, symbol, name)
+  }
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
   const isType = Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
   const declared = isType || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)

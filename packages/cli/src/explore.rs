@@ -24,6 +24,7 @@ mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
+mod nuget;
 mod openapi;
 mod python;
 mod rust;
@@ -225,6 +226,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             django::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
+            nuget::prepare(&definition, id, root, &files),
         ]
         .concat();
         if !configuration.is_empty() {

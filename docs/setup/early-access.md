@@ -38,9 +38,11 @@ git pull && npm ci && npm run tools -- install
 
 When you run `projections init <id> --renderer custom` with this development
 build, the scaffolded renderer is already wired to the packed tarball via a
-`file:` reference. If you have an existing renderer package (a directory with a
-`package.json`), point it at the tarball and install it using that project's own
-npm configuration:
+`file:` reference. When your repository is outside the clone, `init` copies the
+tarball into the renderer's `vendor/` folder and references the copy, so the
+renderer installs from any clone of your repository, including in CI. If you
+have an existing renderer package (a directory with a `package.json`), point it
+at the tarball and install it using that project's own npm configuration:
 
 ```sh
 npm run tools -- install --only npm --project ../my-repo/.github/projections/flags/renderer
@@ -50,10 +52,13 @@ That command sets
 `"@githubnext/projections-sdk": "file:…/dist/dogfood/githubnext-projections-sdk.tgz"`
 (using a relative path when the project lives beside your clone) and clears out
 any conflicting `overrides` entry. Re-run it after every update—each pack bumps
-the version so npm reinstalls cleanly. Always use the tarball rather than
-`npm link` or a `file:` reference to the `package` directory, because those
-resolve React and other peer dependencies from the clone's `node_modules` and
-leave the renderer with duplicate copies.
+the version so npm reinstalls cleanly. That path into your clone exists only on
+your machine, so don't commit it: `projections doctor` warns about a `file:`
+path outside the repository. To commit a renderer, copy the tarball into its
+`vendor/` folder and run `npm install ./vendor/githubnext-projections-sdk.tgz`
+there. Always use the tarball rather than `npm link` or a `file:` reference to
+the `package` directory, because those resolve React and other peer dependencies
+from the clone's `node_modules` and leave the renderer with duplicate copies.
 
 ## Uninstall
 

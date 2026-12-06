@@ -46,12 +46,18 @@ for each project (assets format versions 3 and 4), from one of two sources:
   `UseWindowsForms`), which the .NET SDK refuses to restore off Windows, are
   restored again with `EnableWindowsTargeting` set, so their packages are read
   on Linux and macOS too; other projects are restored without it, so they never
-  need the Windows targeting packs. A project that can't be restored where the
-  extraction runs—one needing a .NET workload that isn't installed, a
-  Windows-only project that fails even with `EnableWindowsTargeting`, or one
-  whose package feed is unreachable or refuses access—is skipped, and the
-  extraction's limitations name it and why. The extraction fails only when no
-  project could be restored.
+  need the Windows targeting packs. A project that can't be restored on its own
+  where the extraction runs—one needing a .NET workload that isn't installed, a
+  Windows-only project that fails even with `EnableWindowsTargeting`, one whose
+  package feed is unreachable or refuses access, or one that restores only with
+  properties your build script passes (a package version from
+  `$(RELEASE_VERSION)`, say)—is skipped, and the extraction's limitations name
+  it and its first error. The extraction fails only when no project could be
+  restored. Because a skipped project's packages are left out of that revision,
+  a project that restores in one revision and not the other shows its packages
+  as added or removed; the limitation says why. `projections explore` names the
+  projects it can tell need such a property, one that nothing in the repository
+  sets, in the proposal's needs.
 - **Imported from the revision**: reads the paths listed in `assetsPaths`
   without requiring `--trust`. Only tracked files in each revision are
   read—never Git-ignored files. Since `obj/` is usually ignored, this mode is

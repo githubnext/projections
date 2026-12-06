@@ -32,7 +32,8 @@ function fieldWords(key: string): string {
 /** Changed `data` fields other than those already said, each a line by name with its old and new values (`Default changed`). */
 export function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
   return fieldChanges(before, after)
-    .filter(change => !['label', 'kind', 'confidence', ...said].includes(change.key))
+    // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
+    .filter(change => change.source === 'data' && !said.includes(change.key))
     .map(change => {
       // Values that read alike though they differ (`null` and `"null"`) are told apart as JSON.
       const [was, now] = [fieldValue(change.before), fieldValue(change.after)]

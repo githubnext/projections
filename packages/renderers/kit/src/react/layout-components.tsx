@@ -10,6 +10,7 @@ import {identifier as identifierAttributes, type EntityChange} from '@githubnext
 import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
+import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
@@ -130,10 +131,11 @@ export function Group({
       className={join('pk-group', holdsChanges && 'pk-holds-changes', className)}
       aria-labelledby={heading}
       data-entity-id={id}
+      {...surfaceMark('group')}
       {...marks}
       style={style}
     >
-      <header className="pk-group-header">
+      <header className="pk-group-header" {...surfaceMark('band')}>
         <Heading className="pk-group-title pk-type-heading" id={heading}>
           {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
           {icon !== undefined && (
@@ -275,6 +277,7 @@ export function EntityCard({
       )}
       data-entity-id={id}
       data-projections-unit=""
+      {...surfaceMark('card')}
       {...place?.slot}
       hidden={folded}
       data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}

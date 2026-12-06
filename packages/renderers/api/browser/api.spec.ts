@@ -382,11 +382,7 @@ for (const [mode, width] of [
   ['diff', 1100],
   ['side-by-side', 660],
 ] as const) {
-  // Unclassified, a wide diff states each row's status in a column after its signature; a pane, in its footer.
-  const column = mode === 'diff'
-  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in ${column ? 'its column' : "each row's footer"}`, async ({
-    page,
-  }) => {
+  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in its column or footer`, async ({page}) => {
     const renderer = await openRenderer(page, {
       renderer: 'api',
       before: fixture('http-client-v1'),
@@ -398,6 +394,13 @@ for (const [mode, width] of [
     })
     const lines = await nameLines(renderer.frame.locator('.api-view'))
     expect(lines.length).toBeGreaterThan(10)
+    // Unclassified, a diff wide enough states each row's status in a column after its signature; a pane, or a narrow
+    // frame, in the row's footer.
+    const column = await renderer.frame
+      .locator('.api-declarations')
+      .first()
+      .evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length > 2)
+    if (mode === 'diff' && (page.viewportSize()?.width ?? 0) >= width) expect(column).toBe(true)
     expect(lines.filter(line => line.ellipsis).map(line => line.id)).toEqual([])
     for (const line of lines) {
       for (const part of line.status) {

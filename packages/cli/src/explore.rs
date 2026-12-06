@@ -22,6 +22,7 @@ mod efcore;
 mod evidence;
 mod go;
 mod ids;
+mod jpa;
 mod lockfiles;
 mod named;
 mod needs;
@@ -95,8 +96,7 @@ fn glob(pattern: &str) -> Result<regex::Regex> {
     regex::Regex::new(&expression).with_context(|| format!("Invalid detection pattern {pattern}"))
 }
 
-/// Files Git tracks or would track in the working tree, sorted, in [`IGNORED`] directories too: a package's code may
-/// import its own test fixtures, which are no less listed for proposing nothing.
+/// Files Git tracks or would track in the working tree, sorted, including those in [`IGNORED`] directories.
 fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     let listed = runner.git(
         root,
@@ -130,8 +130,8 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
-    let everything = files(runner, root)?;
-    let listed: Vec<String> = everything.iter().filter(|path| !ignored(path)).cloned().collect();
+    let every = files(runner, root)?;
+    let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
     // A nested project's definitions name its files relative to it.
     let project = |path: &String| match crate::project::prefix() {
@@ -139,8 +139,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
-    // Every file Git lists, whether it proposes anything or not: what a revision has.
-    let tracked: Vec<String> = everything.iter().map(project).collect();
+    // Every file of the revision, as an extractor that reads them all (restoring every project, say) sees it.
+    let every: Vec<String> = every.iter().map(project).collect();
     let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
     let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
@@ -178,9 +178,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -194,7 +195,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 root,
                 descriptor,
                 &files,
-                &tracked,
+                &every,
                 &committed,
                 &authored,
                 pattern,
@@ -204,6 +205,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(input) = extractors::per_file_input(id) {
             let mut found = per_file(descriptor, input, &matched, &authored);
+            openapi::note_same_api(&mut found, &same_api);
             scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
             specific.extend(found);
             continue;
@@ -233,9 +235,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
             django::prepare(&mut definition, id, root, &files),
+            jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
-            nuget::prepare(&definition, id, root, &files),
+            nuget::prepare(&definition, id, root, &every),
         ]
         .concat();
         if !configuration.is_empty() {
@@ -388,6 +391,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
+        notes.extend(openapi::same_api_note(candidate));
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }

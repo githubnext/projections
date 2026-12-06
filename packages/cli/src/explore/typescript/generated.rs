@@ -140,31 +140,99 @@ const SELECTORS: [&str; 8] = [
     "nx run ",
 ];
 
-/// The files `command` sends its standard output to with `>` or `>>` (not `2>`, nor a duplication like `>&2`).
-fn redirects(command: &str) -> Vec<&str> {
+/// The files `command` sends its standard output to with `>` or `>>` (not `2>`, nor a duplication like `>&2`), each
+/// unquoted and with the directory a preceding `cd` moved to: relative to where the script runs.
+fn redirects(command: &str) -> Vec<String> {
     let mut targets = Vec::new();
+    let mut moved = String::new();
     let mut rest = command;
-    while let Some(index) = rest.find('>') {
+    loop {
+        // A `cd DIR` before the next redirect moves the script.
+        let next = rest.find('>');
+        if let Some(cd) = rest
+            .find("cd ")
+            .filter(|cd| next.is_none_or(|next| *cd < next) && (*cd == 0 || rest[..*cd].ends_with([' ', '&', ';', '(', '|'])))
+        {
+            let (directory, after) = word(&rest[cd + 3..]);
+            moved = join(&moved, &directory);
+            rest = after;
+            continue;
+        }
+        let Some(index) = next else {
+            break;
+        };
         let before = rest[..index].chars().last();
         let mut after = &rest[index + 1..];
         after = after.strip_prefix('>').unwrap_or(after);
-        let target = after.split_whitespace().next().unwrap_or_default();
+        let (target, remainder) = word(after);
         let stderr = before.is_some_and(|character| character.is_ascii_digit() && character != '1');
         if !stderr && !target.is_empty() && !target.starts_with('&') {
-            targets.push(target.trim_start_matches("./"));
+            targets.push(join(&moved, &target));
         }
-        rest = after;
+        rest = remainder;
     }
     targets
 }
 
-/// Whether `command` may write `path` (an import, resolved as the compiler resolves it): unless it sends its output
-/// to some other file.
-fn writes_only(command: &str, path: &str) -> bool {
+/// The next shell word of `text`, unquoted (`'a b'`, `"a b"`), and what follows it.
+fn word(text: &str) -> (String, &str) {
+    let text = text.trim_start();
+    let mut word = String::new();
+    let mut quote: Option<char> = None;
+    for (index, character) in text.char_indices() {
+        match (quote, character) {
+            (Some(open), close) if close == open => quote = None,
+            (Some(_), other) => word.push(other),
+            (None, '\'' | '"') => quote = Some(character),
+            (None, other) if other.is_whitespace() || matches!(other, ';' | '&' | '|' | ')') => return (word, &text[index..]),
+            (None, other) => word.push(other),
+        }
+    }
+    (word, "")
+}
+
+/// `path` from `base`, both relative with `/`, `.` and `..` resolved by name.
+fn join(base: &str, path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in base.split('/').chain(path.split('/')) {
+        match part {
+            "" | "." => (),
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
+}
+
+/// Whether `command`, run in `directory` (project-relative), may write `path` (an import, resolved as the compiler
+/// resolves it): unless it sends its output to some other file.
+fn writes_only(command: &str, directory: &str, path: &str) -> bool {
     let files = candidates(path).unwrap_or_else(|| vec![path.to_owned()]);
-    redirects(command)
-        .iter()
-        .all(|target| files.iter().chain([&path.to_owned()]).any(|file| file.ends_with(target)))
+    redirects(command).iter().all(|target| {
+        let written = join(directory, target);
+        files.contains(&written) || written == path
+    })
+}
+
+/// Whether `command` names `needle` (a package's name or directory) as one to run in: not only after `!` or as what
+/// `--ignore` or `--exclude` leaves out.
+fn names(command: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    command.match_indices(needle).any(|(index, _)| {
+        let before = command[..index].trim_end_matches(['\'', '"']);
+        let excluded = before.ends_with('!')
+            || ["--ignore", "--exclude"].iter().any(|flag| {
+                let flag_before = before.trim_end_matches('=').trim_end();
+                flag_before.ends_with(flag)
+            });
+        // Only the name itself: `@acme/db` isn't `@acme/dbx`.
+        let after = command[index + needle.len()..].chars().next();
+        !excluded && after.is_none_or(|character| !(character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '/' | '.')))
+    })
 }
 
 /// The need of a package whose `file` imports `path`, which Git doesn't list; `local` when the working tree has it.
@@ -172,17 +240,18 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
     let root: Option<Value> = std::fs::read_to_string(project.join("package.json"))
         .ok()
         .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok());
-    let generates = |name: &str, command: &str| {
+    let generates = |name: &str, command: &str, own: bool| {
         let words = |text: &str| text.contains("generate") || text.contains("codegen");
-        (words(name) || words(command)) && writes_only(command, path)
+        // A package's script runs in its folder, the root's at the root.
+        (words(name) || words(command)) && writes_only(command, if own { directory } else { "" }, path)
     };
     // The package's own scripts, then the root's that plausibly reach the package: by naming it, or by running a task
     // in every workspace. A root script about something else (writing an example .env from a secrets manager) isn't
     // the package's step.
     let package_name = manifest["name"].as_str().unwrap_or_default();
     let reaches = |command: &str| {
-        (!directory.is_empty() && command.contains(directory))
-            || (!package_name.is_empty() && command.contains(package_name))
+        names(command, directory)
+            || names(command, package_name)
             || (ACROSS_WORKSPACES.iter().any(|runner| command.contains(runner))
                 && !SELECTORS.iter().any(|selector| command.contains(selector)))
     };
@@ -197,7 +266,7 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
     let script = scripts(Some(manifest), true)
         .into_iter()
         .chain(scripts(root.as_ref().filter(|_| !directory.is_empty()), false))
-        .find(|(name, command, own)| generates(name, command) && (*own || reaches(command)))
+        .find(|(name, command, own)| generates(name, command, *own) && (*own || reaches(command)))
         .map(|(name, command, _)| (name, command));
     let step = match script {
         Some((name, command)) => format!(" (its {name} script, `{command}`)"),
@@ -269,20 +338,43 @@ mod tests {
         )
         .unwrap();
         assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script, `turbo run codegen`)"));
+        let x = "packages/x";
         assert!(writes_only(
             "graphql-codegen > src/generated/types.ts",
+            x,
             "packages/x/src/generated/types.ts"
         ));
-        assert!(writes_only("tsc 2>&1", "a/b"));
-        // An extensionless import, resolved as the compiler does.
-        assert!(writes_only("graphql-codegen > generated/types.ts", "packages/x/generated/types"));
-        assert!(writes_only("tsc 2> errors.log", "a/b"));
-        // Duplicating standard error doesn't hide where the output goes.
-        assert!(!writes_only(
-            "node generate-env.js > .env.example 2>&1",
+        assert!(writes_only("tsc 2>&1", x, "a/b"));
+        // An extensionless import, resolved as the compiler does; a quoted target; one in a folder `cd` moved to.
+        assert!(writes_only("graphql-codegen > generated/types.ts", x, "packages/x/generated/types"));
+        assert!(writes_only(
+            "graphql-codegen > 'generated/my types.ts'",
+            x,
+            "packages/x/generated/my types"
+        ));
+        assert!(writes_only(
+            "cd packages/x && graphql-codegen > \"generated/types.ts\"",
+            "",
             "packages/x/generated/types"
         ));
-        assert!(!writes_only("node generate-env.js >> .env.example", "packages/x/generated/types"));
+        assert!(writes_only("tsc 2> errors.log", x, "a/b"));
+        // Duplicating standard error doesn't hide where the output goes, nor does a name the import's ends with.
+        assert!(!writes_only(
+            "node generate-env.js > .env.example 2>&1",
+            x,
+            "packages/x/generated/types"
+        ));
+        assert!(!writes_only(
+            "node generate-env.js >> .env.example",
+            x,
+            "packages/x/generated/types"
+        ));
+        assert!(!writes_only("node generate.js > types.ts", x, "packages/x/generated/types"));
+        // Excluding the package isn't naming it.
+        assert!(names("turbo run codegen --filter=@acme/db", "@acme/db"));
+        assert!(!names("turbo run codegen --filter='!@acme/db'", "@acme/db"));
+        assert!(!names("lerna run codegen --ignore @acme/db", "@acme/db"));
+        assert!(!names("turbo run codegen --filter=@acme/dbx", "@acme/db"));
         // A task runner limited to other workspaces doesn't reach this one.
         std::fs::write(
             project.path().join("package.json"),

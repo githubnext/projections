@@ -58,7 +58,8 @@ static SET: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"<([A-Za-z_][\w.-]*)[\s/>]|(?i:[-/](?:p|property):)([A-Za-z_][\w.-]*)\s*=").expect("valid pattern")
 });
 
-/// The configuration need of the `extractor` proposal `definition`, for the project at `root` with `files`: the
+/// The configuration need of the `extractor` proposal `definition`, for the project at `root` with `files` (every one,
+/// those in directories that propose nothing too, as the extractor restores them all): the
 /// projects it restores that can be restored only with properties their build passes.
 pub(super) fn prepare(definition: &Value, extractor: &str, root: &Path, files: &[String]) -> Vec<Value> {
     if extractor != EXTRACTOR || definition["inputs"].get("projects").is_some() || definition["inputs"].get("assetsPaths").is_some() {
@@ -268,5 +269,42 @@ mod tests {
         ] {
             assert_eq!(named(&[("A/A.csproj", &imports(condition))]), skipped, "{condition}");
         }
+    }
+
+    #[test]
+    fn the_nuget_need_names_projects_in_directories_that_propose_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(directory.path()).unwrap();
+        let output = std::process::Command::new("git")
+            .args(["init", "-q", "--template="])
+            .current_dir(&root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let versioned = "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Example\" Version=\"$(RELEASE_VERSION)\" /></ItemGroup></Project>";
+        // The proposal restores every project, those under test/ and examples/ too, though they propose nothing.
+        for (file, text) in [
+            ("src/App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />"),
+            ("test/Hosting/Hosting.csproj", versioned),
+            ("examples/Sample/Sample.csproj", versioned),
+        ] {
+            let path = root.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let found = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        let nuget = found
+            .iter()
+            .find(|candidate| candidate["extractor"] == "nuget-dependencies")
+            .unwrap_or_else(|| panic!("{found:?}"));
+        let message = nuget["needs"][0]["message"].as_str().unwrap_or_else(|| panic!("{nuget}"));
+        assert!(
+            message.starts_with(
+                "examples/Sample/Sample.csproj ($(RELEASE_VERSION)), test/Hosting/Hosting.csproj ($(RELEASE_VERSION)) can be restored only with"
+            ),
+            "{message}"
+        );
     }
 }

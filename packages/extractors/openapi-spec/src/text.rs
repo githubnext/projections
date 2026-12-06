@@ -3,8 +3,9 @@
 
 use serde_json::{Map, Value};
 
-/// Validation keywords written after a type, in this order: `string($email, maxLength: 254)`.
-const CONSTRAINTS: [&str; 14] = [
+/// Validation keywords written after a type, in this order: `string(minLength: 1, maxLength: 254)`.
+/// `format` and `pattern` are details, read apart from the type (see `types::details`).
+const CONSTRAINTS: [&str; 13] = [
     "minimum",
     "exclusiveMinimum",
     "maximum",
@@ -12,7 +13,6 @@ const CONSTRAINTS: [&str; 14] = [
     "multipleOf",
     "minLength",
     "maxLength",
-    "pattern",
     "minItems",
     "maxItems",
     "uniqueItems",
@@ -21,27 +21,26 @@ const CONSTRAINTS: [&str; 14] = [
     "collectionFormat",
 ];
 
-/// A schema's format and validation keywords, `($uuid, maxLength: 36)`, or nothing.
+/// A schema's validation keywords, `(minLength: 1, maxLength: 36)`, or nothing.
 pub fn constraints(object: &Map<String, Value>) -> String {
     let mut items = Vec::new();
-    if let Some(format) = object.get("format").and_then(Value::as_str) {
-        items.push(format!("${format}"));
-    }
     for key in CONSTRAINTS {
         let Some(value) = object.get(key) else { continue };
+        // A number as it is written (an integer past 64 bits too), a string as itself.
+        let text =
+            crate::json::big_integer(value).map_or_else(|| value.as_str().map_or_else(|| value.to_string(), str::to_owned), str::to_owned);
         match (key, value) {
             // OpenAPI 3.0 and Swagger 2.0: a flag that makes `minimum` or `maximum` exclusive.
             ("exclusiveMinimum" | "exclusiveMaximum", Value::Bool(_)) => {}
             ("minimum", _) if object.get("exclusiveMinimum") == Some(&Value::Bool(true)) => {
-                items.push(format!("exclusiveMinimum: {value}"));
+                items.push(format!("exclusiveMinimum: {text}"));
             }
             ("maximum", _) if object.get("exclusiveMaximum") == Some(&Value::Bool(true)) => {
-                items.push(format!("exclusiveMaximum: {value}"));
+                items.push(format!("exclusiveMaximum: {text}"));
             }
             ("uniqueItems", Value::Bool(true)) => items.push("uniqueItems".to_owned()),
             ("uniqueItems", _) => {}
-            (_, Value::String(text)) => items.push(format!("{key}: {text}")),
-            _ => items.push(format!("{key}: {value}")),
+            _ => items.push(format!("{key}: {text}")),
         }
     }
     if items.is_empty() {

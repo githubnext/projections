@@ -105,7 +105,7 @@ fn add_command(project: &Path, directory: &str, package: &str) -> String {
 /// isn't what installs it); otherwise the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
 pub(in crate::explore) fn install_command(project: &Path, directory: &str) -> &'static str {
     workspace_root(project, directory)
-        .and_then(|root| nearest_install(project, root))
+        .and_then(|root| root_install(project, root))
         .or_else(|| nearest_install(project, directory))
         .unwrap_or("npm install")
 }
@@ -168,7 +168,13 @@ fn workspace_glob(pattern: &str) -> Option<regex::Regex> {
         match character {
             '*' if characters.peek() == Some(&'*') => {
                 characters.next();
-                expression.push_str(".*");
+                // `**/`: any directories, or none.
+                if characters.peek() == Some(&'/') {
+                    characters.next();
+                    expression.push_str("(?:.*/)?");
+                } else {
+                    expression.push_str(".*");
+                }
             }
             '*' => expression.push_str("[^/]*"),
             '?' => expression.push_str("[^/]"),
@@ -210,17 +216,41 @@ fn workspace_glob(pattern: &str) -> Option<regex::Regex> {
     regex::Regex::new(&expression).ok()
 }
 
+/// The install command a workspace `root`'s own lockfile names, else its own `packageManager` field: nothing above it,
+/// which may be another project's.
+fn root_install(project: &Path, root: &str) -> Option<&'static str> {
+    let folder = project.join(root);
+    LOCKFILES
+        .iter()
+        .find(|(file, _)| folder.join(file).is_file())
+        .map(|(_, command)| *command)
+        .or_else(|| declared_install(&folder))
+}
+
+/// The install command the `packageManager` field of the `package.json` in `folder` names.
+fn declared_install(folder: &Path) -> Option<&'static str> {
+    let manifest: Value = serde_json::from_str(&json_text(&folder.join("package.json"))?).ok()?;
+    let name = manifest["packageManager"].as_str()?.split('@').next()?;
+    ["bun", "pnpm", "yarn", "npm"]
+        .into_iter()
+        .zip(["bun install", "pnpm install", "yarn install", "npm install"])
+        .find(|(manager, _)| *manager == name)
+        .map(|(_, command)| command)
+}
+
+/// The lockfiles that say which package manager installs a project, and its install command.
+const LOCKFILES: [(&str, &str); 6] = [
+    ("bun.lock", "bun install"),
+    ("bun.lockb", "bun install"),
+    ("pnpm-lock.yaml", "pnpm install"),
+    ("yarn.lock", "yarn install"),
+    ("package-lock.json", "npm ci"),
+    ("npm-shrinkwrap.json", "npm ci"),
+];
+
 /// The install command the nearest lockfile to `directory` names, else the nearest `packageManager` field; `None` when
 /// neither says.
 fn nearest_install(project: &Path, directory: &str) -> Option<&'static str> {
-    const LOCKFILES: [(&str, &str); 6] = [
-        ("bun.lock", "bun install"),
-        ("bun.lockb", "bun install"),
-        ("pnpm-lock.yaml", "pnpm install"),
-        ("yarn.lock", "yarn install"),
-        ("package-lock.json", "npm ci"),
-        ("npm-shrinkwrap.json", "npm ci"),
-    ];
     let start = project.join(directory);
     let ancestors: Vec<&Path> = start.ancestors().take_while(|ancestor| ancestor.starts_with(project)).collect();
     let locked = ancestors.iter().find_map(|ancestor| {
@@ -229,18 +259,7 @@ fn nearest_install(project: &Path, directory: &str) -> Option<&'static str> {
             .find(|(file, _)| ancestor.join(file).is_file())
             .map(|(_, command)| *command)
     });
-    let declared = || {
-        ancestors.iter().find_map(|ancestor| {
-            let manifest: Value = serde_json::from_str(&json_text(&ancestor.join("package.json"))?).ok()?;
-            let name = manifest["packageManager"].as_str()?.split('@').next()?;
-            ["bun", "pnpm", "yarn", "npm"]
-                .into_iter()
-                .zip(["bun install", "pnpm install", "yarn install", "npm install"])
-                .find(|(manager, _)| *manager == name)
-                .map(|(_, command)| command)
-        })
-    };
-    locked.or_else(declared)
+    locked.or_else(|| ancestors.iter().find_map(|ancestor| declared_install(ancestor)))
 }
 
 #[cfg(test)]

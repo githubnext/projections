@@ -74,7 +74,10 @@ jobs:
 const environmentFile = {
   format: 'projections.environment',
   version: 0,
-  prepare: [{id: 'noop', run: ['node', '-e', ''], key: ['services.json']}],
+  prepare: [
+    {id: 'noop', run: ['node', '-e', ''], key: ['services.json']},
+    {id: 'later', run: ['node', '-e', ''], key: ['services.json']},
+  ],
 }
 
 /** The polyglot example, with a workflow, an environment, a built-in projection, bookmarks and two more commits. */
@@ -128,6 +131,11 @@ test('check, doctor, prepare and the workspaces print their documents', async ()
   conforms('cli/prepare', await ok(root, ['prepare', '--json', '--trust', '--revision', middle, '--workspace', 'worktree']))
   conforms('cli/workspaces', await ok(root, ['workspace', 'list', '--json']))
   conforms('cli/doctor', (await run(root, ['doctor', '--json'])).stdout)
+  // A preparation that runs only the first step leaves the one after it due, saying why.
+  conforms('cli/prepare', await ok(root, ['prepare', '--json', '--trust', '--force', '--step', 'noop']))
+  const due = conforms('cli/doctor', (await run(root, ['doctor', '--json'])).stdout)
+  const later = due.environment.prepare.find(step => step.id === 'later')
+  assert.deepEqual([later.state, later.after, later.last.after], ['stale', 'noop', 'noop'])
   conforms('cli/workspace-clean', await ok(root, ['workspace', 'clean', '--json']))
   // A custom comparator's tests: their cases, coverage and the snapshot --update writes, and a comparator without tests.
   const projections = path.join(root, '.github', 'projections')

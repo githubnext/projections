@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The notices for declared inputs a revision lacks (`missingInputs`), which the CLI (packages/cli/src/artifact/comparison.rs) and the Inspector (packages/host/inspector/src/notices.ts) word alike, reading presence through the engine's `presence_change` and its TypeScript mirror `presenceChange`. A reported `presence` wins; an extraction that omits it is inferred absent when it records missing inputs and holds no items. Absent before and present after, the change adds the subject; present before and absent after, it removes it. Each comparison expects its presence change and notices; each extraction its presence and notice (null for none).",
+  "description": "The notices for declared inputs a revision lacks (`missingInputs`), which the CLI (packages/cli/src/artifact/missing.rs) and the Inspector (packages/host/inspector/src/notices.ts) word alike (a path doesn't exist; a pattern such as `src/*.ts` matches no files), reading presence through the engine's `presence_change` and its TypeScript mirror `presenceChange`. A reported `presence` wins; an extraction that omits it is inferred absent when it records missing inputs and holds no items. Absent before and present after, the change adds the subject; present before and absent after, it removes it. Each comparison expects its presence change and notices; each extraction its presence and notice (null for none).",
   "comparisons": [
     {
       "id": "workflow-added",
@@ -556,7 +556,7 @@
       },
       "presence": "present",
       "notices": [
-        "`policies/*.yaml` doesn't exist at `2749e6e7`, so its contents show as added."
+        "`policies/*.yaml` matches no files at `2749e6e7`, so the contents of the files it matches show as added."
       ]
     },
     {
@@ -718,6 +718,283 @@
       },
       "presence": "present",
       "notices": []
+    },
+    {
+      "id": "pattern-added",
+      "before": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`src/*.ts` matches files at `d0c4770e` but none at `2749e6e7`, so everything in those files shows as added."
+      ]
+    },
+    {
+      "id": "patterns-removed",
+      "before": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "src/*.ts",
+            "lib/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "removed",
+      "notices": [
+        "`src/*.ts` and `lib/*.ts` match files at `2749e6e7` but none at `d0c4770e`, so everything in those files shows as removed."
+      ]
+    },
+    {
+      "id": "path-and-pattern-added",
+      "before": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "tsconfig.json",
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`tsconfig.json` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added.",
+        "`src/*.ts` matches files at `d0c4770e` but none at `2749e6e7`, so everything in those files shows as added."
+      ]
+    },
+    {
+      "id": "pattern-absent-on-both",
+      "before": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "absent",
+      "notices": [
+        "`src/*.ts` matches no files at `2749e6e7` or `d0c4770e`, so there is nothing of it to compare."
+      ]
+    },
+    {
+      "id": "auxiliary-patterns-missing-after",
+      "before": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "a/*.ts",
+            "b/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notices": [
+        "`a/*.ts` and `b/*.ts` match no files at `d0c4770e`, so the contents of the files they match show as removed."
+      ]
     }
   ],
   "extractions": [
@@ -867,6 +1144,67 @@
       },
       "presence": "present",
       "notice": null
+    },
+    {
+      "id": "pattern-absent",
+      "document": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "tsconfig.json",
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "absent",
+      "notice": "Projection `types` has nothing to show at `2749e6e7`: `tsconfig.json` doesn't exist and `src/*.ts` matches no files there."
+    },
+    {
+      "id": "auxiliary-pattern-missing",
+      "document": {
+        "projection": {
+          "id": "types"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "symbols/v0",
+          "entities": [
+            {
+              "id": "module:src/index.ts",
+              "kind": "module",
+              "label": "src/index.ts"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "src/*.ts"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notice": "`src/*.ts` matches no files at `2749e6e7`, so the contents of the files it matches aren't shown."
     }
   ]
 }

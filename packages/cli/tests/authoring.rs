@@ -2711,6 +2711,12 @@ fn an_interrupted_adopt_concludes_nothing_and_writes_nothing() {
     assert!(output.stdout.is_empty(), "{}", String::from_utf8_lossy(&output.stdout));
     assert!(!root.join(".github/projections/prisma-schema.json").exists());
     assert!(!root.join(".projections-bookmarks.json").exists());
+    // So adopting again isn't refused as already adopted: it finishes, with its bookmarks.
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--json"]))).unwrap();
+    assert_eq!(adopted["adopted"], json!(["prisma-schema"]), "{adopted}");
+    assert!(root.join(".github/projections/prisma-schema.json").exists());
+    let bookmarks = fs::read_to_string(root.join(".projections-bookmarks.json")).unwrap();
+    assert!(bookmarks.contains("prisma-schema-pr-"), "{bookmarks}");
 }
 
 /// A sweep stopped partway concludes nothing: no signals or advice, and the interrupt's exit status.

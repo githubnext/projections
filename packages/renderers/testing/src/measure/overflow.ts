@@ -4,6 +4,17 @@ import type {OverflowMeasurement} from '../types.js'
 import {visuallyHidden, visible, describe} from './paint.js'
 import {cutText} from './text-bounds.js'
 
+/** The smallest font size an element's text is set in: of each element holding a run of its text, itself included. */
+function textSize(element: HTMLElement): number {
+  let size = Number.POSITIVE_INFINITY
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || !node.parentElement) continue
+    size = Math.min(size, Number.parseFloat(getComputedStyle(node.parentElement).fontSize))
+  }
+  return Number.isFinite(size) ? size : Number.parseFloat(getComputedStyle(element).fontSize)
+}
+
 /** How far the document extends past its viewport, and the outermost elements that do. */
 export function horizontalOverflow(): OverflowMeasurement {
   const root = document.documentElement
@@ -44,9 +55,10 @@ export function clippedContent(root: Element = document.body): string[] {
     const inset = style.clipPath.startsWith('inset(')
     const cuts = (overflow: string) => inset || overflow === 'hidden' || overflow === 'clip'
     const truncated = style.textOverflow === 'ellipsis' || (style.getPropertyValue('-webkit-line-clamp') || 'none') !== 'none'
-    // An ellipsis cuts a line short; a box less than half as tall as its text (its font size, in its own coordinates, so
-    // a rotated heading reads as drawn) hides the text instead. An inline box's height isn't a clip (`clientHeight` is 0).
-    const size = Number.parseFloat(style.fontSize)
+    // An ellipsis cuts a line short; a box less than half as tall as its text (the smallest font its text is set in, in
+    // its own coordinates, so a rotated heading reads as drawn) hides the text instead. An inline box's height isn't a
+    // clip (`clientHeight` is 0).
+    const size = textSize(element)
     if (
       truncated &&
       style.display !== 'inline' &&

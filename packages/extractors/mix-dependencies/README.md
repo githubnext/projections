@@ -71,12 +71,14 @@ stale lock entry of its name), with `data.version` (the requirement, also the
 label), `only` and `optional`; and from each locked package to each locked
 package it depends on, with the requirement and `optional`. An optional
 dependency nothing locks is left out. A locked package nothing declared reaches
-is never a dependency of the project: when a Git dependency is locked
-(`mix.lock` doesn't record what it depends on, so the package may be one of its
-dependencies), the package is kept, unconnected, with `data.unreferenced`;
-otherwise it is a stale entry Mix doesn't install (`mix deps.unlock --unused`
-removes it), left out and named in `metadata.stale`. `metadata` names the
-`lockfile`, the dependencies that resolve to nothing (`unresolved`,
+is never a dependency of the project. When reading saw every declaration (each
+project's manifest and `deps`, every path dependency's project) and no Git
+dependency is locked, it is a stale entry Mix doesn't install
+(`mix deps.unlock --unused` removes it), left out and named in `metadata.stale`.
+Otherwise it may be what a Git dependency (whose dependencies `mix.lock` doesn't
+record), a path dependency outside the projects, or a `deps` list reading can't
+follow needs, so it is kept, unconnected, with `data.unreferenced`. `metadata`
+names the `lockfile`, the dependencies that resolve to nothing (`unresolved`,
 `[from ID, name]`) and `limitations`. Entities and relationships are sorted by
 ID.
 

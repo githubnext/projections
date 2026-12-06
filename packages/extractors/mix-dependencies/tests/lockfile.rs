@@ -203,3 +203,32 @@ fn with_a_git_dependency_unreached_lock_entries_are_unreferenced_not_direct() {
     );
     assert!(extraction["metadata"].get("stale").is_none());
 }
+
+#[test]
+fn without_every_declaration_read_unreached_lock_entries_are_kept_unreferenced() {
+    // shared, outside the project, isn't read: what it needs (jason) is reached from nothing, but may be installed.
+    let manifest = BCRYPT_ONLY.replace(
+        "[{:bcrypt_elixir, \"~> 3.0\"}]",
+        "[{:bcrypt_elixir, \"~> 3.0\"}, {:shared, path: \"../shared\"}]",
+    );
+    let lockfile = "%{\n  \"bcrypt_elixir\": {:hex, :bcrypt_elixir, \"3.3.0\", \"a\", [:mix], [], \"hexpm\", \"b\"},\n  \"jason\": {:hex, :jason, \"1.4.4\", \"c\", [:mix], [], \"hexpm\", \"d\"},\n}\n";
+    let extraction = scratch(&manifest, lockfile);
+    assert_eq!(entity(&extraction, "package:jason").unwrap()["data"]["unreferenced"], true);
+    assert!(edge(&extraction, "project-root", "package:jason").is_none());
+    assert!(extraction["metadata"].get("stale").is_none());
+    // A lockfile without its mix.exs declares nothing that was read: every package stays, none hangs from the root.
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("mix.lock"), lockfile).unwrap();
+    let files = repository_files(directory.path()).unwrap();
+    let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
+    let alone = testing::extract(&testing::context(directory.path(), definition).with_files(files), collect).unwrap();
+    assert_eq!(entity(&alone, "package:jason").unwrap()["data"]["unreferenced"], true);
+    assert_eq!(entity(&alone, "package:bcrypt_elixir").unwrap()["data"]["unreferenced"], true);
+    assert!(
+        alone["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["from"] != "project-root")
+    );
+}

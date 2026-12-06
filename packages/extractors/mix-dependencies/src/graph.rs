@@ -51,8 +51,20 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
         data
     };
 
+    // Whether reading saw every declaration that can pull in a locked package: every project's manifest and deps,
+    // and every path dependency's own project. Only then is a locked package nothing reaches known to be stale.
+    let mut complete = projects.iter().all(|p| p.manifest.is_some() && p.dependencies.is_some())
+        && projects.iter().all(|project| {
+            project
+                .dependencies
+                .iter()
+                .flatten()
+                .filter_map(|d| d.path.as_deref())
+                .all(|path| local(&project.directory, path).is_some_and(|directory| project_by_directory.contains_key(&directory)))
+        });
     if let Some(limitation) = guess_root_dependencies(&mut projects, &locked) {
         limitations.push(limitation);
+        complete = false;
     }
     let mut queue: VecDeque<usize> = VecDeque::new();
     for project in &projects {
@@ -118,17 +130,18 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             }
         }
     }
-    // Locked, but reached from nothing a project declares: a Git dependency's own dependencies (mix.lock doesn't record
-    // them), or stale entries (a dependency removed, or no longer needed by the package that pulled it in), which Mix
-    // doesn't install. Neither is a dependency the project declares, so neither hangs from it: with a Git dependency
-    // locked they are kept, unconnected and marked unreferenced; otherwise they are stale and left out.
-    let git = locked.iter().any(|l| l.scm == "git");
+    // Locked, but reached from nothing a project declares: what a Git or path dependency needs (mix.lock doesn't
+    // record a Git dependency's dependencies; a path dependency's manifest outside the projects isn't read), or stale
+    // entries (a dependency removed, or no longer needed by the package that pulled it in), which Mix doesn't install.
+    // Neither is a dependency the project declares, so neither hangs from it: when reading saw every declaration they
+    // are stale and left out; otherwise they are kept, unconnected and marked unreferenced.
+    let complete = complete && !locked.iter().any(|l| l.scm == "git");
     let mut stale = BTreeSet::new();
     for (index, package) in locked.iter().enumerate() {
         if reached.contains(&index) {
             continue;
         }
-        if !git {
+        if complete {
             stale.insert(package.name.clone());
             continue;
         }
@@ -179,14 +192,19 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
     }
     if locked.iter().any(|l| l.scm == "git") {
         limitations.push(
-            "mix.lock doesn't record what a Git dependency depends on: locked packages nothing declared reaches (those only it needs, or stale entries) are drawn unconnected, marked unreferenced."
-                .to_owned(),
+            "mix.lock doesn't record what a Git dependency depends on, so the packages only it needs are reached from nothing.".to_owned(),
         );
     }
     limitations.push(
         "Every dependency is included whatever its environment (`only: :test`, recorded as `only`) or target; mix.exs is read, never run."
             .to_owned(),
     );
+    if !complete && reached.len() < locked.len() {
+        limitations.push(
+            "Locked packages nothing declared reaches are drawn unconnected, marked unreferenced: a Git or path dependency, or a deps list reading can't follow, may need them, or they are stale."
+                .to_owned(),
+        );
+    }
     if !stale.is_empty() {
         limitations.push(
             "Locked packages nothing declared reaches are stale entries Mix doesn't install (`mix deps.unlock --unused` removes them): they are left out and listed in metadata.stale."

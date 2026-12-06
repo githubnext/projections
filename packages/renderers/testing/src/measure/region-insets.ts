@@ -13,7 +13,14 @@ const transparent = (color: string) => colorAlpha(color) <= 0.01
 /** Whether a box paints a surface of its own: a background color or image. */
 const paints = (style: CSSStyleDeclaration) => !transparent(style.backgroundColor) || style.backgroundImage !== 'none'
 
-/** How wide a region's edge is on each side: its border, else a sharp inset shadow spread all round. */
+/** The color a shadow is drawn in: its color function or keyword, `currentColor` when it names none. */
+const shadowColor = (shadow: string) =>
+  /(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|\btransparent\b/u.exec(shadow)?.[0] ?? 'currentColor'
+
+/**
+ * How wide a region's edge is on each side, unscaled: its border, else a visible sharp inset shadow spread all round,
+ * else a visible outline drawn inside its box.
+ */
 function edgeWidths(style: CSSStyleDeclaration): {top: number; bottom: number; left: number} | undefined {
   const border = (side: string) =>
     style.getPropertyValue(`border-${side}-style`) !== 'none' && !transparent(style.getPropertyValue(`border-${side}-color`))
@@ -22,18 +29,34 @@ function edgeWidths(style: CSSStyleDeclaration): {top: number; bottom: number; l
   const spread = Math.max(
     0,
     ...(style.boxShadow === 'none' ? [] : style.boxShadow.split(/,(?![^(]*\))/u))
-      .filter(shadow => /\binset\b/u.test(shadow) && !/(?:^|\s)transparent(?:\s|$)/u.test(shadow))
+      .filter(shadow => /\binset\b/u.test(shadow) && (shadowColor(shadow) === 'currentColor' || !transparent(shadowColor(shadow))))
       .map(shadow => {
         const [x = 0, y = 0, blur = 0, size = 0] = shadow
-          .replace(/(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)/u, '')
+          .replace(shadowColor(shadow), '')
           .split(/\s+/u)
           .filter(part => /^-?[\d.]+px$/u.test(part))
           .map(px)
         return x === 0 && y === 0 && blur === 0 ? size : 0
       }),
   )
-  const widths = {top: border('top') || spread, bottom: border('bottom') || spread, left: border('left') || spread}
+  // An outline drawn wholly inside its box (offset in by at least its width, as a removed run's dashes are) reaches as
+  // far in as its offset.
+  const outline =
+    style.outlineStyle !== 'none' && !transparent(style.outlineColor) && px(style.outlineOffset) <= -px(style.outlineWidth) + 0.01
+      ? -px(style.outlineOffset)
+      : 0
+  const edge = (side: string) => border(side) || spread || outline
+  const widths = {top: edge('top'), bottom: edge('bottom'), left: edge('left')}
   return widths.top > 0 && widths.bottom > 0 && widths.left > 0 ? widths : undefined
+}
+
+/**
+ * How much an element is drawn scaled from its layout (a renderer that fits its drawing with a transform): its drawn
+ * height over its laid-out height, 1 when it has none.
+ */
+function drawnScale(element: Element): number {
+  const laidOut = element instanceof HTMLElement ? element.offsetHeight : 0
+  return laidOut > 0 ? element.getBoundingClientRect().height / laidOut : 1
 }
 
 /** Whether an element is a change region drawn as one: marked changed, filled with a tint and edged all round. */
@@ -121,10 +144,12 @@ export function flushText(root: Element = document.body): FlushText[] {
       .flatMap(lineBoxes)
       .filter(line => line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5 && line.left >= box.left - 0.5)
     if (lineCount(lines) < 2) continue
+    // In the region's own CSS px, however a renderer scales its drawing to fit.
+    const scale = drawnScale(region)
     const gaps = {
-      top: Math.min(...lines.map(line => line.top)) - box.top - edges.top,
-      bottom: box.bottom - edges.bottom - Math.max(...lines.map(line => line.bottom)),
-      left: Math.min(...lines.map(line => line.left)) - box.left - edges.left,
+      top: (Math.min(...lines.map(line => line.top)) - box.top) / scale - edges.top,
+      bottom: (box.bottom - Math.max(...lines.map(line => line.bottom))) / scale - edges.bottom,
+      left: (Math.min(...lines.map(line => line.left)) - box.left) / scale - edges.left,
     }
     const short: FlushText[] = []
     if (gaps.top < regionInset.block - 0.25) short.push({element: describe(region), side: 'top', gap: gaps.top})

@@ -49,21 +49,32 @@ for (const width of [1280, 390]) {
     await target.addScriptTag({path: probeScript})
     await target.evaluate(() => globalThis.showRelationships(1))
     await target.evaluate(() => document.fonts.ready)
-    const insets = await target.evaluate(
-      () =>
-        new Promise<unknown>((resolve, reject) => {
-          const channel = new MessageChannel()
-          channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
-            if (data.id !== 1) return
-            if (data.error) reject(new Error(data.error))
-            else resolve(data.result)
-          })
-          channel.port1.start()
-          window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
-          channel.port1.postMessage({id: 1, call: 'insets'})
-        }),
-    )
-    expect(insets).toEqual([])
+    // The probe answers its parent: a top-level page is its own.
+    const insets = () =>
+      target.evaluate(
+        () =>
+          new Promise<unknown>((resolve, reject) => {
+            const channel = new MessageChannel()
+            channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+              if (data.id !== 1) return
+              if (data.error) reject(new Error(data.error))
+              else resolve(data.result)
+            })
+            channel.port1.start()
+            window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+            channel.port1.postMessage({id: 1, call: 'insets'})
+          }),
+      )
+    // With the one-line padding the kit had, the probe finds the added flag's lines against its tint's left edge.
+    const buttons = target.locator('.pk-relationship > button')
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.padding = '0 var(--projections-space-1)'
+    })
+    expect(await insets()).toEqual([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})])
+    await buttons.evaluateAll(each => {
+      for (const button of each) button.removeAttribute('style')
+    })
+    expect(await insets()).toEqual([])
     // One-line relationships keep the height of their line.
     const heights = await target
       .locator('.pk-relationship:is([data-entity-id="--body"], [data-entity-id="--web"])')

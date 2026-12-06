@@ -875,7 +875,7 @@
   ],
   "metadata": {
     "limitations": [
-      "mix.lock doesn't record what a Git dependency depends on: packages only it needs are drawn from the root project, marked indirect.",
+      "mix.lock doesn't record what a Git dependency depends on: locked packages nothing declared reaches (those only it needs, or stale entries) are drawn unconnected, marked unreferenced.",
       "Every dependency is included whatever its environment (`only: :test`, recorded as `only`) or target; mix.exs is read, never run."
     ],
     "lockfile": "mix.lock",

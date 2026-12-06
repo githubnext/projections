@@ -209,8 +209,11 @@ impl Runner {
                 limitations.push(examined.materialized_limitation().to_owned());
                 // A fresh copy's prepare runs are recorded beside it, so they always run.
                 let scratch = tempfile::Builder::new().prefix("projections-records-").tempdir()?;
-                // Its logs outlive it, so a failure's log can still be read.
-                let records = crate::environment::Records::with_logs(scratch.path().to_path_buf(), self.fresh_logs(commit)?);
+                // Its logs outlive it, so a failure's log can still be read: in the per-user cache, when there is one.
+                let records = match self.fresh_logs(commit) {
+                    Ok(logs) => crate::environment::Records::with_logs(scratch.path().to_path_buf(), logs),
+                    Err(_) => crate::environment::Records::new(scratch.path().to_path_buf()),
+                };
                 scratches.push(scratch);
                 ("materialized", "local-materialized", "fresh", root, records, None)
             }

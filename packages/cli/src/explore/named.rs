@@ -111,6 +111,10 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             .trim_end_matches('/');
         return Some(json!(if project.is_empty() { "." } else { project }));
     }
+    if id == super::prisma::EXTRACTOR {
+        // Its schema files and folders, as the extractor selects them.
+        return Some(super::prisma::target(inputs));
+    }
     if super::go::EXTRACTORS.contains(&id) {
         return Some(json!(super::go::module(inputs)));
     }

@@ -20,7 +20,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `provenance.revision` | [`revision`](#revision) | Yes |  |
 | `provenance.extractor` | object | Yes |  |
 | `provenance.extractor.id` | string | Yes | At least 1 character. |
-| `provenance.extractor.version` | string | Yes | At least 1 character. |
+| `provenance.extractor.version` | string | Yes | A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor. At least 1 character. |
 | `provenance.definition` | [Projection definition](definition.md) | Yes |  |
 | `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
 | `provenance.reproducibility` | [`reproducibility`](definition.md#reproducibility) | Yes |  |

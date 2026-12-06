@@ -1,0 +1,620 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "src/Shop.AppHost",
+        "files": [
+          "src/Shop.AppHost/AppHost.cs"
+        ],
+        "project": "src/Shop.AppHost/Shop.AppHost.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "app-host:src/Shop.AppHost",
+      "kind": "app-host",
+      "label": "Shop.AppHost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "method": "AddAzureContainerAppEnvironment"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 46
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:aca",
+      "kind": "environment",
+      "label": "aca"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Shop.Basket.Api/Shop.Basket.Api.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 26
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:basket-api",
+      "kind": "project",
+      "label": "basket-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "calls": [
+          "WithRedisInsight"
+        ],
+        "method": "AddRedis"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:cache",
+      "kind": "cache",
+      "label": "cache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Shop.Catalog.Api/Shop.Catalog.Api.csproj",
+        "replicas": 2
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 20
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:catalog-api",
+      "kind": "project",
+      "label": "catalog-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "shop/catalog-migrations:1.4",
+        "method": "AddContainer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 16
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:catalog-migrations",
+      "kind": "container",
+      "label": "catalog-migrations"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:catalogdb",
+      "kind": "database",
+      "label": "catalogdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "calls": [
+          "WithManagementPlugin"
+        ],
+        "method": "AddRabbitMQ"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 54
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:messaging",
+      "kind": "broker",
+      "label": "messaging"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Shop.Ordering.Api/Shop.Ordering.Api.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 30
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:ordering-api",
+      "kind": "project",
+      "label": "ordering-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Shop.Ordering.Worker/Shop.Ordering.Worker.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 34
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:ordering-worker",
+      "kind": "project",
+      "label": "ordering-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 8
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:orderingdb",
+      "kind": "database",
+      "label": "orderingdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "calls": [
+          "WithDataVolume",
+          "WithLifetime"
+        ],
+        "method": "AddPostgres"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 4
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:postgres",
+      "kind": "database-server",
+      "label": "postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddParameter",
+        "secret": true
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:postgres-password",
+      "kind": "parameter",
+      "label": "postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "arguments": [
+          "../Shop.Storefront"
+        ],
+        "endpoints": {
+          "http": {
+            "scheme": "http"
+          }
+        },
+        "external": true,
+        "method": "AddNpmApp"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 37
+          },
+          "source": "src/Shop.AppHost/AppHost.cs"
+        }
+      ],
+      "id": "src/Shop.AppHost:storefront",
+      "kind": "executable",
+      "label": "storefront"
+    }
+  ],
+  "metadata": {
+    "appHosts": 1,
+    "limitations": [
+      "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in another file adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
+      "Helper methods (extension methods and local functions) are followed when the same file declares them; calls into other files or packages are read as the integration methods they name.",
+      "Conditions and loops aren't evaluated: what they add is included and marked conditional, a value a condition chooses (a variable assigned in a branch, a conditional expression, a helper's returns) is each alternative, conditionally, and a loop's resources are only found when their names are constant.",
+      "Kinds come from the Add method's name: an integration Projections doesn't know is a resource, with its method in data.method. Default images, ports and companion containers that integrations add (WithPgAdmin, WithRedisInsight) aren't modeled; their calls are listed in data.calls.",
+      "Parameter and connection-string values are never read, only whether a parameter is secret."
+    ],
+    "source": "Aspire AppHost C# source, read statically by Projections",
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Aaca",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:aca"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Abasket-api",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:basket-api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Acache",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:cache"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Acatalog-api",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:catalog-api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Acatalog-migrations",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:catalog-migrations"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Acatalogdb",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:catalogdb"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Amessaging",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:messaging"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Aordering-api",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:ordering-api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Aordering-worker",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:ordering-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Aorderingdb",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:orderingdb"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Apostgres",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Apostgres-password",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/Shop.AppHost",
+      "id": "contains:app-host%3Asrc%2FShop.AppHost:src%2FShop.AppHost%3Astorefront",
+      "kind": "contains",
+      "to": "src/Shop.AppHost:storefront"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalogdb",
+      "id": "parent:src%2FShop.AppHost%3Acatalogdb:src%2FShop.AppHost%3Apostgres",
+      "kind": "parent",
+      "to": "src/Shop.AppHost:postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "src/Shop.AppHost:orderingdb",
+      "id": "parent:src%2FShop.AppHost%3Aorderingdb:src%2FShop.AppHost%3Apostgres",
+      "kind": "parent",
+      "to": "src/Shop.AppHost:postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:basket-api",
+      "id": "references:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache",
+      "kind": "references",
+      "to": "src/Shop.AppHost:cache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalog-api",
+      "id": "references:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acache",
+      "kind": "references",
+      "to": "src/Shop.AppHost:cache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalog-api",
+      "id": "references:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb",
+      "kind": "references",
+      "to": "src/Shop.AppHost:catalogdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalog-migrations",
+      "id": "references:src%2FShop.AppHost%3Acatalog-migrations:src%2FShop.AppHost%3Acatalogdb",
+      "kind": "references",
+      "to": "src/Shop.AppHost:catalogdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-api",
+      "id": "references:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Amessaging",
+      "kind": "references",
+      "to": "src/Shop.AppHost:messaging"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-api",
+      "id": "references:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Aorderingdb",
+      "kind": "references",
+      "to": "src/Shop.AppHost:orderingdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-worker",
+      "id": "references:src%2FShop.AppHost%3Aordering-worker:src%2FShop.AppHost%3Amessaging",
+      "kind": "references",
+      "to": "src/Shop.AppHost:messaging"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddPostgres(password)"
+        ]
+      },
+      "from": "src/Shop.AppHost:postgres",
+      "id": "references:src%2FShop.AppHost%3Apostgres:src%2FShop.AppHost%3Apostgres-password",
+      "kind": "references",
+      "to": "src/Shop.AppHost:postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:storefront",
+      "id": "references:src%2FShop.AppHost%3Astorefront:src%2FShop.AppHost%3Abasket-api",
+      "kind": "references",
+      "to": "src/Shop.AppHost:basket-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:storefront",
+      "id": "references:src%2FShop.AppHost%3Astorefront:src%2FShop.AppHost%3Acatalog-api",
+      "kind": "references",
+      "to": "src/Shop.AppHost:catalog-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/Shop.AppHost:storefront",
+      "id": "references:src%2FShop.AppHost%3Astorefront:src%2FShop.AppHost%3Aordering-api",
+      "kind": "references",
+      "to": "src/Shop.AppHost:ordering-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/Shop.AppHost:basket-api",
+      "id": "waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:cache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitForCompletion"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalog-api",
+      "id": "waits-for:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalog-migrations",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:catalog-migrations"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/Shop.AppHost:catalog-migrations",
+      "id": "waits-for:src%2FShop.AppHost%3Acatalog-migrations:src%2FShop.AppHost%3Acatalogdb",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:catalogdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-api",
+      "id": "waits-for:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Amessaging",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:messaging"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-api",
+      "id": "waits-for:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Aorderingdb",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:orderingdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/Shop.AppHost:ordering-worker",
+      "id": "waits-for:src%2FShop.AppHost%3Aordering-worker:src%2FShop.AppHost%3Amessaging",
+      "kind": "waits-for",
+      "to": "src/Shop.AppHost:messaging"
+    }
+  ],
+  "schema": "architecture/v0"
+}

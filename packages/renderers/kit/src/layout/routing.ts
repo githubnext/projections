@@ -1,8 +1,9 @@
 // Relationship routes between laid-out cards.
+import {trackSpacing} from '../routes/tracks.js'
 import {joinSplines, type Spline} from '../splines.js'
 import type {RoutePorts} from './model.js'
 import {build} from './routing/build.js'
-import {routingContext, type RoutingInput} from './routing/context.js'
+import {routingContext, type RoutingContext, type RoutingInput, type Segment} from './routing/context.js'
 import {untangleConverging} from './routing/converge.js'
 import {assign, byLeaving} from './routing/ports.js'
 import {separateRuns} from './routing/separate.js'
@@ -54,6 +55,8 @@ export function routeEdges(
     routingWork.stopped++
     return {crowding: ctx.crowding}
   }
+  // Routes through a corridor were placed against the routes built before them: placed again against them all.
+  rebuildCorridors(ctx)
   // Last, two direct routes into one card that still cross change places with their trunks.
   swapCrossingTrunks(ctx)
   // And where two routes drawn differently still run on one course, one moves off it.
@@ -79,4 +82,33 @@ export function routeEdges(
   }
   routingWork.routed++
   return {routes, ports, crowding: ctx.crowding}
+}
+
+/**
+ * Routes through a corridor (see `corridorRoute`) whose turns run on another card's runs, placed again now that every
+ * other route is in place: one built before the routes around it turns where they run later, and `separateRuns` moves
+ * only direct runs. Placed against them all, its turns keep a track off their runs, so the two read as lines of their
+ * own rather than one line from either card.
+ */
+function rebuildCorridors(ctx: RoutingContext): void {
+  for (const list of ctx.segments.values()) {
+    for (const segment of list) {
+      const route = segment.route
+      if (!route || route !== ctx.corridors.get(segment)?.route || !onOtherRuns(ctx, segment, route)) continue
+      ctx.corridors.delete(segment)
+      build(ctx, segment)
+    }
+  }
+}
+
+/** Whether a run of `route` across the layers lies on one of a route leaving another card, within half a track. */
+function onOtherRuns(ctx: RoutingContext, segment: Segment, route: Spline): boolean {
+  const others = ctx.all().flatMap(other => (other.from !== segment.from && other.route ? ctx.crossRuns(other.route) : []))
+  return ctx
+    .crossRuns(route)
+    .some(run =>
+      others.some(
+        other => Math.abs(other.along - run.along) < trackSpacing / 2 && Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
+      ),
+    )
 }

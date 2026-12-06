@@ -68,23 +68,37 @@ projections explore --sweep
 
 The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
-structural ones (showing up only when a change reshapes something). Pass
+structural ones (showing up only when a change reshapes something). Dependency
+bumps count for less: a pull request from Renovate, Dependabot or a release bot
+counts a quarter as much. In the built-in dependency and GitHub Actions
+projections, whose definitions name their version attributes, a change that only
+moves versions, transitive lockfile entries included, doesn't count. Neither
+changes what a projection extracts or draws, only how the sweep ranks it. Pass
 `--json` if you want structured output for scripts or tools.
 
 A monorepo can hold dozens of projects. Where a projection can show them all in
 one picture, explore proposes it once: your TypeScript packages' public APIs are
 one candidate. Where it reads one project at a time (a .NET project, a Rust
-crate, a Spring Boot application), the sweep tries the five projects your swept
+crate, a Spring Boot application), the sweep tries the five projects your recent
 changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
+Each projection is tried only on changes that touch the files it reads: a
+projection of one workflow, one lockfile or one OpenAPI document sweeps the
+changes to it, one that declares `execution.scope` the changes to the paths it
+names, and any other projection every change. The sweep says how many changes it
+sampled of those touching each one (`sampled 5 of 49 touching`), and judges it
+by both: a projection that changes whenever its rarely touched files do is still
+rare. A projection that no change touched is quiet, and isn't extracted at all.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
-`projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
-the last 30 days (or pass a date, like `--since 2026-11-01`). The sweep resolves
-the window once, when it starts, and says where it starts. `projections adopt`
-then looks for bookmarks across the very changes it swept.
+`projections explore --sweep --since 30d` gives each projection up to 20 of the
+changes from the last 30 days that touch its files, spaced evenly across them
+(or pass a date, like `--since 2026-11-01`). The sweep resolves the window once,
+when it starts, and says where it starts. `projections adopt` then looks for
+each projection's bookmarks across the very changes it sampled.
 
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until
@@ -110,7 +124,10 @@ bookmarks the pull requests where it showed the most change, so your team can
 revisit them later with `projections bookmark run`. It skips any change too
 large to read, such as one that changed more than 200 items, bookmarks the next
 one instead, and says which it skipped and why. It never overwrites existing
-files, and you can commit the definitions whenever you're ready.
+files, and you can commit the definitions whenever you're ready. If your
+`.gitignore` ignores `.projections-bookmarks.json` (a rule such as `.*`), adopt
+and `projections doctor` say which rule does: add `!.projections-bookmarks.json`
+to it, or commit the file with `git add -f`, so the bookmarks are found.
 
 To find those pull requests, `adopt` reuses what the latest
 `projections explore --sweep` found, as long as it swept the same changes with

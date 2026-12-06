@@ -80,11 +80,12 @@ with an explicit error, never a fallback.
 
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
-for its schema ([Prisma](prisma-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` (or `db/structure.sql`, with sqlparser) and
-`config/routes.rb` themselves instead of booting the application, so every
-revision can be extracted without its gems
-([Rails schema](rails-schema/README.md),
+for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
+annotations of Java and Kotlin entity classes itself, without a JDK or a build
+([JPA schema](jpa-schema/README.md)). `rails-schema` and `rails-routes` read
+`db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
+themselves instead of booting the application, so every revision can be
+extracted without its gems ([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)).
 
 The examined project's installed Node packages are resolved from the repository
@@ -120,9 +121,10 @@ source-regex-derived approximations.
 Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
 must be listed in `execution.environment` (for example `RUSTUP_HOME`,
-`CARGO_HOME`, `GOCACHE`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`). Tool
-execution can compile repository code and download dependencies; only trust
-reviewed repositories. Normal fixture tests do not execute ecosystem tools.
+`CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
+extractor Projections' own Go build cache in `GOCACHE`. Tool execution can
+compile repository code and download dependencies; only trust reviewed
+repositories. Normal fixture tests do not execute ecosystem tools.
 
 ### Verification and CI
 

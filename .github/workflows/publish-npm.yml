@@ -65,11 +65,11 @@ jobs:
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PLAN: ${{ inputs.plan }}
+          # Only the tag: the whole plan can exceed the 128 KiB limit on one environment variable.
+          TAG: ${{ fromJson(inputs.plan).announcement_tag }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          TAG=$(jq -r '.announcement_tag' <<< "$PLAN")
           gh workflow run publish-npm.yml --repo "$REPOSITORY" --ref "$TAG" -f tag="$TAG"
           echo "::notice title=npm publish started::Publish npm package is publishing $TAG in its own run."
   publish:

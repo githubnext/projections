@@ -23,6 +23,7 @@ import {
   useStageZoom,
   type RendererProps,
   useSelectControl,
+  StatusNotice,
 } from '@githubnext/projections-renderer-kit/react'
 import {unitParts, type DiUnit} from './model.js'
 import {createDiTransition, type DiUnitFrame} from './transition.js'
@@ -483,9 +484,9 @@ function TransitionView({
   return (
     <div className="di-view">
       {frame.units.length > diUnitLimit && (
-        <p className="graph-notice" role="status">
+        <StatusNotice>
           Showing {diUnitLimit} of {frame.units.length} registrations. Use the host's table for the complete model.
-        </p>
+        </StatusNotice>
       )}
       <div
         className="di-scroll pk-dot-grid"

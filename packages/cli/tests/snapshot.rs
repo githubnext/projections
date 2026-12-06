@@ -874,6 +874,64 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
     assert_eq!(draw(39), widened);
 }
 
+/// The renderer's `fanout` scenario: triggers that start a dozen jobs, one of which collects three others' coverage in a
+/// second column, wider than 1280 px at its renderer's smallest readable text and taller than its frame there. Without
+/// `--width`, the image widens to show every card whole, with no warning, measuring the content's own width on a page
+/// as tall as its renderer asks for (a shorter one draws it smaller, so it measured narrower, and the image cut it off
+/// while warning that it needed as many pixels as it had). With `--width`, the warning says how much more it needs.
+#[test]
+fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
+    let Some(browser) = prerequisites("snapshot of a tall, wide workflow") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    jobs_projection(repo.path());
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/github-actions-jobs/tests/fixtures/fanout");
+    let side = |name: &str| fixtures.join(format!("{name}.expected.json")).to_string_lossy().into_owned();
+    let output = tempfile::tempdir().unwrap();
+    let draw = |extra: &[&str]| {
+        let png = output.path().join("drawn.png").to_string_lossy().into_owned();
+        let _ = fs::remove_file(&png);
+        let compare = [
+            "compare",
+            "--before-extraction",
+            &side("before"),
+            "--after-extraction",
+            &side("after"),
+            "-p",
+            "jobs",
+            "--png",
+            &png,
+        ];
+        let drawn = cli(repo.path(), &browser, &[&compare[..], extra].concat());
+        succeeded(&drawn);
+        (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let (png, notes) = draw(&[]);
+    let width = dimensions(&png).0;
+    assert!(width > 1280 && !notes.contains("warning:"), "{width} px: {notes}");
+    // Clear of the image's edges, every card is whole across: one cut off there fills up to the edge. (Whether its
+    // border and the stage lie beyond it, which `cards` reads a quarter of the way down, an arrow can meet there.)
+    let drawn = cards(&png);
+    assert!(
+        drawn.len() >= 10 && drawn.iter().all(|([left, right, ..], _)| *left > 8 && *right + 8 < width),
+        "{width} px: every card clear of the edges expected, found {drawn:?}"
+    );
+    let (png, notes) = draw(&["--width", "1400"]);
+    let cut = cards(&png);
+    assert!(
+        cut.iter().any(|([_, right, ..], _)| *right + 8 >= 1400),
+        "the 1400 px image cuts a card off: {cut:?}"
+    );
+    let needed: f64 = notes
+        .split("needs about ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|number| number.parse().ok())
+        .unwrap_or_else(|| panic!("no width needed: {notes}"));
+    assert!(needed > 1400.0 && notes.contains("more than the 1400 px it is given"), "{notes}");
+}
+
 /// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
 /// members before and after a package is added at its end: `before.json` and `after.json`.
 fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {
@@ -941,6 +999,160 @@ fn a_diff_opened_on_a_change_widens_to_show_what_its_edge_cuts_off() {
         cards.len() == 16 && cards.iter().all(|(_, whole)| *whole),
         "the diff at {width} px: 16 whole cards expected, found {cards:?}"
     );
+}
+
+/// The `refs` projection, drawn by the dependencies renderer, in `repo`, and in `output` a NuGet project before and after
+/// a package is upgraded in each of its three target frameworks, at the end of a chain of project references (one
+/// referencing the next, as a host's references its commands and they the core library), below the project's card:
+/// `before.json` and `after.json`.
+fn upgraded_behind_project_references(repo: &Path, output: &Path) {
+    fs::write(
+        repo.join(".projections/refs.json"),
+        serde_json::to_vec(&json!({"id": "refs", "renderer": "dependencies",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let references = [
+        "Host",
+        "Commands.Management",
+        "Commands.Utility",
+        "Commands.Diagnostics",
+        "Security",
+        "Core",
+    ];
+    let chain = [
+        ("Host", "Commands.Management"),
+        ("Host", "Commands.Utility"),
+        ("Host", "Commands.Diagnostics"),
+        ("Host", "Security"),
+        ("Host", "Core"),
+        ("Commands.Management", "Security"),
+        ("Commands.Management", "Core"),
+        ("Commands.Utility", "Core"),
+        ("Commands.Diagnostics", "Core"),
+        ("Security", "Core"),
+        ("Core", "Native"),
+    ];
+    for (name, version) in [("before.json", "1.0.0"), ("after.json", "1.0.1")] {
+        let project = "project:App";
+        let mut entities = vec![json!({"id": project, "kind": "project", "label": "App"})];
+        let mut relationships = vec![];
+        let mut relate = |kind: &str, from: &str, to: &str| {
+            relationships.push(json!({"id": format!("{kind}:{from}>{to}"), "kind": kind, "from": from, "to": to}));
+        };
+        for framework in ["net9.0", "net9.0/linux-x64", "net9.0/osx-x64"] {
+            let target = format!("target:{framework}");
+            entities.push(json!({"id": target, "kind": "target-framework", "label": framework, "data": {"framework": framework}}));
+            relate("targets", project, &target);
+            let id = |name: &str| format!("library:{framework}:{name}");
+            let library = |name: &str, kind: &str, version: &str| {
+                json!({"id": id(name), "kind": kind, "label": format!("Contoso.Shell.{name}"),
+                    "data": {"version": version, "target": framework, "type": if kind == "package" { "package" } else { "project" }}})
+            };
+            entities.extend(references.iter().map(|name| library(name, "project-reference", "7.7.0")));
+            entities.push(library("Native", "package", version));
+            for direct in ["Json", "Logging"] {
+                entities.push(library(direct, "package", "8.0.0"));
+                relate("direct-dependency", &target, &id(direct));
+            }
+            for name in references.iter().chain(&["Native", "Json", "Logging"]) {
+                relate("resolved", &target, &id(name));
+            }
+            for (from, to) in chain {
+                relate("depends-on", &id(from), &id(to));
+            }
+        }
+        let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
+        fs::write(output.join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+}
+
+/// Whether each card (`cards`) in an image is whole from top to bottom: just beyond its fill, above and below, its
+/// border, or a band of its own (a status footer), at a quarter, half or three quarters across. A card cut off at its
+/// renderer's view meets the stage's background there instead, and one cut off at the image's top the frame's border.
+fn cards_whole_down(png: &[u8]) -> Vec<([u32; 4], bool)> {
+    let (width, height, channels, bytes) = pixels(png);
+    let at = |x: u32, y: u32| {
+        let index = (y * width + x) as usize * channels;
+        [bytes[index], bytes[index + 1], bytes[index + 2]]
+    };
+    let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
+    for y in 0..height {
+        for x in 0..width {
+            *counts.entry(at(x, y)).or_default() += 1;
+        }
+    }
+    let background = counts
+        .into_iter()
+        .max_by_key(|(colour, count)| (*count, std::cmp::Reverse(*colour)))
+        .unwrap()
+        .0;
+    cards(png)
+        .into_iter()
+        .map(|(bounds @ [left, right, top, bottom], _)| {
+            let fill = at(left, top);
+            let closed = |edge: u32, step: i64| {
+                [1, 2, 3].into_iter().any(|quarter| {
+                    let x = left + (right - left) * quarter / 4;
+                    (1..=3).any(|distance| {
+                        let y = i64::from(edge) + step * distance;
+                        (0..i64::from(height)).contains(&y) && ![fill, background].contains(&at(x, y as u32))
+                    })
+                })
+            };
+            // Filled up to the image's top edge, it is cut off at the card frame's border there.
+            (bounds, top > 3 && closed(top, -1) && closed(bottom, 1))
+        })
+        .collect()
+}
+
+/// A NuGet diff that opens on its upgraded packages at the end of chains of project references, wider than the image
+/// at its smallest readable text: with `--width`, the renderer asks for the height its content takes fitted to that
+/// width but draws the changes larger, which cut the cards below them off at the frame's foot. The image keeps the width
+/// it is given and says so, and grows to the content's height there, every card whole from top to bottom; with
+/// `--height` too, it keeps that height and says it cuts the content's top or bottom off.
+#[test]
+fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom() {
+    let Some(browser) = prerequisites("snapshot of a diff drawn taller than it asks") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    upgraded_behind_project_references(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    let draw = |name: &str, size: &[&str]| {
+        let png = file(name);
+        let compare = [
+            "compare",
+            "--before-extraction",
+            &before,
+            "--after-extraction",
+            &after,
+            "-p",
+            "refs",
+            "--png",
+            &png,
+        ];
+        let drawn = cli(repo.path(), &browser, &[&compare[..], size].concat());
+        succeeded(&drawn);
+        (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let (png, notes) = draw("grown.png", &["--width", "1280"]);
+    let (width, height) = dimensions(&png);
+    assert!(
+        notes.contains("more than the 1280 px it is given") && !notes.contains("top or bottom"),
+        "{width}x{height} px: {notes}"
+    );
+    let cards = cards_whole_down(&png);
+    assert!(
+        cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
+        "{width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
+    );
+    let (png, notes) = draw("kept.png", &["--width", "1280", "--height", "900"]);
+    assert!(dimensions(&png).1 <= 900, "{:?}", dimensions(&png));
+    assert!(notes.contains("cuts off the top or bottom"), "{notes}");
 }
 
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
@@ -1098,6 +1310,106 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
         saved_trusted, saved_withheld,
         "the trusted renderer did not draw the saved document"
     );
+}
+
+/// The custom renderer an exported page holds (its document, inflated), and the built-in renderers it offers.
+fn exported(page: &Path) -> (Option<String>, Vec<String>) {
+    use std::io::Read;
+    let html = fs::read_to_string(page).unwrap();
+    let data = html
+        .split(r#"<script type="application/json" id="projections-export">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</script>").next())
+        .expect("the page holds its data");
+    let data: serde_json::Value = serde_json::from_str(data).unwrap();
+    let custom = data["custom"].as_str().map(|packed| {
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(&browser::base64_decode(packed).unwrap()[..])
+            .read_to_string(&mut text)
+            .unwrap();
+        text
+    });
+    let names = data["renderers"]["catalog"]["renderers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|manifest| manifest["name"].as_str().unwrap().to_owned())
+        .collect();
+    (custom, names)
+}
+
+/// `--html` holds a custom renderer under the same trust rule as `--png`: the default branch's runs without --trust;
+/// one that differs is left out without it, with a note, for the built-in renderer of its schema, and held with it;
+/// and `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
+#[test]
+fn html_pages_hold_custom_renderers_under_the_trust_rule() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping html pages: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    // The built-in file-packing renderer as a custom bundle, marked with its version.
+    let bundle = |version: &str| {
+        let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+        fs::create_dir_all(path.join("ui")).unwrap();
+        let marked = html.replacen("</head>", &format!("<meta name=\"test-renderer\" content=\"{version}\"></head>"), 1);
+        fs::write(path.join("ui/index.html"), marked).unwrap();
+        fs::copy(assets().join("renderers/file-packing/renderer.json"), path.join("ui/renderer.json")).unwrap();
+    };
+    bundle("merged");
+    fs::write(
+        path.join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": "ui"}})).unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "custom renderer"]);
+    let merged = git(path, &["rev-parse", "HEAD"]);
+    git(path, &["update-ref", "refs/remotes/origin/main", &merged]);
+    git(path, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+    git(path, &["checkout", "--quiet", "-b", "side"]);
+    bundle("changed");
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "changed renderer"]);
+    let changed = git(path, &["rev-parse", "HEAD"]);
+    git(path, &["checkout", "--quiet", &merged]);
+    let output = tempfile::tempdir().unwrap();
+    let export = |name: &str, args: &[&str]| {
+        let page = output.path().join(name);
+        let result = cli(
+            path,
+            Path::new("no-browser"),
+            &[args, &["--html", &page.to_string_lossy()]].concat(),
+        );
+        succeeded(&result);
+        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
+        assert!(stderr.contains(&format!("Wrote {} (", page.display())), "{stderr}");
+        (exported(&page), stderr)
+    };
+    let marked = |custom: &Option<String>, version: &str| {
+        custom
+            .as_deref()
+            .is_some_and(|html| html.contains(&format!("content=\"{version}\"")))
+    };
+    let ((custom, _), notes) = export("merged.html", &["show", &merged, "-p", "files"]);
+    assert!(!notes.contains("note:"), "{notes}");
+    assert!(marked(&custom, "merged"), "the default branch's renderer runs without --trust");
+    let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    assert!(custom.is_none(), "a changed renderer is left out without --trust");
+    assert_eq!(builtins, ["graph"], "the built-in renderer for its schema (graph/v0) draws instead");
+    let ((custom, builtins), notes) = export("trusted.html", &["show", &changed, "-p", "files", "--trust"]);
+    assert!(!notes.contains("note:"), "{notes}");
+    assert!(marked(&custom, "changed"));
+    // A custom renderer may present any built-in one, so the page holds them all.
+    assert!(builtins.len() > 1, "{builtins:?}");
+    let ((custom, _), _) = export(
+        "definition.html",
+        &["show", &merged, "-p", "files", "--definition-revision", &changed, "--trust"],
+    );
+    assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
 /// A saved document's custom renderer draws where the document's commit (or its definition there) is missing, as when

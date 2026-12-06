@@ -305,6 +305,7 @@ Contract (`typescript`):
 | `visibility` | all | `protected` for a `protected` member or constructor; otherwise `public` |
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
+| `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 
 Every type is shaped as `{text, union: [{text, primitive?}]}` — the checker's
 canonical text plus its union constituents (a single entry for non-unions), with
@@ -418,7 +419,7 @@ Contract (`go`):
 |---|---|---|
 | `declaration` (`term`) | all | `constant` (`const`), `variable` (`var`), `function` (`func`), `method`, `field`, `package`; types (`type`): `struct`, `interface`, `alias`, or `type` for other defined types |
 | `visibility` | all | `public`: the API is what is exported |
-| `type` | consts, vars, funcs, methods, fields, aliases | The type, package-qualified relative to the module (a function's without parameter names); an alias's aliased type |
+| `type` | consts, vars, funcs, methods, fields, aliases | The type, package-qualified relative to the module (a function's without parameter names, the predeclared `any` written as the empty interface it stands for); an alias's aliased type |
 | `value` | consts | The exact constant value |
 | `underlying` | defined types other than structs and interfaces | The underlying type |
 | `typeParameters` | generic types | Each name and its constraint |

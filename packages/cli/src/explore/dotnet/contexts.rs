@@ -1,7 +1,7 @@
 //! Where `efcore-schema` reads each EF Core context's model from, as `dotnet ef` would: the project holding a
 //! design-time factory for it, else the startup project that references its class library, else the library.
 
-use super::super::efcore::Connection;
+use super::super::efcore::{Connection, Read, SecretsId, Source};
 use super::{directory, harness, project_above, read};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,16 +63,7 @@ pub(super) fn candidates(
                 chosen.len() - 1
             }
         };
-        let message = match factory {
-            Some((file, Connection::Read(from))) => Some(format!(
-                "{file} creates {name} with a connection string it reads from {}, which extraction doesn't set: list the environment variable that sets it in execution.environment, or add an IDesignTimeDbContextFactory<{name}> that uses SQLite",
-                from.as_deref().unwrap_or("its configuration, the environment or its arguments")
-            )),
-            Some((file, Connection::NonRelational)) => Some(format!(
-                "{file} creates {name} with EF Core's in-memory or Cosmos DB provider, which has no relational model to read: add an IDesignTimeDbContextFactory<{name}> that uses a relational provider such as SQLite"
-            )),
-            _ => None,
-        };
+        let message = factory.and_then(|(file, connection)| need(file, project, &name, connection));
         if let Some(message) = message
             && !connections[index].contains(&message)
         {
@@ -116,14 +107,94 @@ pub(super) fn candidates(
     found
 }
 
+/// What the factory in `file`, in `project`, needs to create the context `name`, as a configuration need, when it needs
+/// something extraction doesn't provide: how to set the connection string it reads depends on where it reads it from.
+fn need(file: &str, project: &str, name: &str, connection: &Connection) -> Option<String> {
+    let sqlite = format!("add an IDesignTimeDbContextFactory<{name}> that uses SQLite");
+    match connection {
+        Connection::Read(read) => Some(match set(read, project) {
+            Some(set) => format!(
+                "{file} creates {name} with a connection string it reads from {}, which extraction doesn't set: {set}, or {sqlite}",
+                from(read)
+            ),
+            None if read.source == Source::Arguments && read.from.is_some() => format!(
+                "{file} creates {name} with a connection string it reads from {}, which only its command-line arguments set, and extraction passes it none: {sqlite}",
+                from(read)
+            ),
+            None if read.source == Source::Arguments => format!(
+                "{file} creates {name} with a connection string it reads from its arguments, which extraction passes it none of: {sqlite}"
+            ),
+            None => format!(
+                "{file} creates {name} with a connection string it reads from {}, which extraction doesn't set: {sqlite}",
+                from(read)
+            ),
+        }),
+        Connection::Server(read) => {
+            let reads = read
+                .as_ref()
+                .map(|read| format!(" with the connection string it reads from {}", from(read)))
+                .unwrap_or_default();
+            let set = read
+                .as_ref()
+                .and_then(|read| set(read, project))
+                .map(|set| format!("run the server and {set}, "))
+                .unwrap_or_default();
+            Some(format!(
+                "{file} creates {name} with ServerVersion.AutoDetect, which connects to a live MySQL server{reads} to ask its version, so it needs that server running, not just a connection string: {set}pass a fixed ServerVersion instead of AutoDetect, or {sqlite}"
+            ))
+        }
+        Connection::NonRelational => Some(format!(
+            "{file} creates {name} with EF Core's in-memory or Cosmos DB provider, which has no relational model to read: add an IDesignTimeDbContextFactory<{name}> that uses a relational provider such as SQLite"
+        )),
+        Connection::Local | Connection::Unread => None,
+    }
+}
+
+/// Where `read` reads its connection string from, in words.
+fn from(read: &Read) -> &str {
+    read.from.as_deref().unwrap_or(match read.source {
+        Source::Environment(_) => "its configuration or the environment",
+        Source::UserSecrets { .. } => "its configuration or user secrets",
+        Source::Arguments => "its arguments",
+        Source::Unknown => "its configuration",
+    })
+}
+
+/// How to set the connection string `read` reads, by its source, for a factory in `project`: none when only its
+/// arguments can, which extraction passes none of, or when the code doesn't show what does.
+fn set(read: &Read, project: &str) -> Option<String> {
+    match &read.source {
+        Source::Environment(Some(variable)) => Some(format!("list {variable} in execution.environment")),
+        Source::Environment(None) => Some("list the environment variable that sets it in execution.environment".to_owned()),
+        Source::UserSecrets { id, key } => {
+            let (secrets, option) = match id {
+                SecretsId::Named(id) => (format!("the user secrets {id}"), format!("--id {id}")),
+                SecretsId::Assembly => (format!("{project}'s user secrets"), format!("--project {project}")),
+                SecretsId::OfType(name) => (
+                    format!("the user secrets of the project that declares {name}"),
+                    "--id <its UserSecretsId>".to_owned(),
+                ),
+                SecretsId::Unknown => ("the user secrets it names".to_owned(), "--id <its id>".to_owned()),
+            };
+            Some(format!(
+                "set {} in {secrets} (dotnet user-secrets set \"{}\" \"<connection string>\" {option}) and grant HOME (APPDATA on Windows), where they are read from, in execution.environment",
+                key.as_deref().unwrap_or("the key it reads"),
+                key.as_deref().unwrap_or("<key>"),
+            ))
+        }
+        Source::Arguments | Source::Unknown => None,
+    }
+}
+
 /// The project to extract the context `name`, declared in the class library `library`, from, as `dotnet ef` needs
 /// one, and whether that is only `library` itself: a project holding an `IDesignTimeDbContextFactory` for it, `library`
 /// or one that references it (`dotnet ef` creates the context through it first, without starting anything); else the
 /// startup project, an executable that references `library`, directly or through other projects, nearest first
 /// (`library` itself when it is one); else `library`, which has neither the runtime dependencies nor the host a
 /// context's options come from. Of several factories, the one that needs no database server wins (SQLite), then one
-/// that reads no connection string, which extraction never provides, then one that does, and last one whose provider
-/// has no relational model (in-memory or Cosmos DB); then the nearest
+/// that reads no connection string, which extraction never provides, then one that does, then one that connects to a
+/// live server (`ServerVersion.AutoDetect`), and last one whose provider has no relational model (in-memory or Cosmos
+/// DB); then the nearest
 /// to `library`, and only then the first by path. The factory chosen comes with its file and what it needs.
 fn efcore_project<'a>(
     library: &'a str,
@@ -477,7 +548,7 @@ mod tests {
         );
         assert_eq!(
             found["needs"],
-            json!([{"kind": "configuration", "message": "util/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from the configuration key ConnectionStrings:Postgres (ConnectionStrings__Postgres), which extraction doesn't set: list the environment variable that sets it in execution.environment, or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite"}])
+            json!([{"kind": "configuration", "message": "util/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from the configuration key ConnectionStrings:Postgres, which extraction doesn't set: list ConnectionStrings__Postgres in execution.environment, or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite"}])
         );
         let found = propose(&[all[0], all[1], all[2], all[3]]);
         let message = found["needs"][0]["message"].as_str().unwrap();
@@ -515,5 +586,121 @@ mod tests {
         );
         let found = propose(&[all[0], all[1], all[2], all[3], indirect, indirect_factory, direct, direct_factory]);
         assert_eq!(found["definition"]["inputs"]["project"], "b/Direct/Direct.csproj");
+    }
+
+    #[test]
+    fn efcore_schema_advises_setting_a_connection_string_where_its_factory_reads_it_and_ranks_a_live_server_after() {
+        let library = ("src/Data/Data.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        let context = (
+            "src/Data/ShopDb.cs",
+            "public class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options) {}",
+        );
+        let reference = "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../../src/Data/Data.csproj\" /></ItemGroup></Project>";
+        // Settings bound from user secrets and the command line, never the environment.
+        let factory = |provider: &str, options: &str| {
+            format!(
+                concat!(
+                    "public class SettingsFactory\n",
+                    "{{\n",
+                    "    public ShopSettings Settings {{ get; }} = new();\n",
+                    "    public SettingsFactory(string[] args)\n",
+                    "    {{\n",
+                    "        var config = new ConfigurationBuilder()\n",
+                    "            .AddUserSecrets(\"shop-api\")\n",
+                    "            .AddCommandLine(args)\n",
+                    "            .Build();\n",
+                    "        config.GetSection(\"Shop\").Bind(Settings);\n",
+                    "    }}\n",
+                    "}}\n",
+                    "\n",
+                    "public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb>\n",
+                    "{{\n",
+                    "    public ShopDb CreateDbContext(string[] args)\n",
+                    "    {{\n",
+                    "        var settings = new SettingsFactory(args).Settings;\n",
+                    "        var connection = settings.{provider}?.ConnectionString;\n",
+                    "        if (string.IsNullOrWhiteSpace(connection)) throw new Exception(\"No {provider} connection string found.\");\n",
+                    "        return new(new DbContextOptionsBuilder<ShopDb>().{options}.Options);\n",
+                    "    }}\n",
+                    "}}\n",
+                ),
+                provider = provider,
+                options = options
+            )
+        };
+        let mysql = factory("MySql", "UseMySql(connection, ServerVersion.AutoDetect(connection))");
+        let postgres = factory("Postgres", "UseNpgsql(connection)");
+        let propose = |entries: &[(&str, &str)]| {
+            let (root, files) = repository(entries);
+            let contexts: Vec<_> = files
+                .iter()
+                .filter(|file| file.ends_with("Db.cs"))
+                .map(|file| ("**/*.cs", file))
+                .collect();
+            let found = candidates(root.path(), &descriptor("efcore-schema"), &contexts, &files, &[]).unwrap();
+            assert_eq!(found.len(), 1, "{found:?}");
+            found[0].clone()
+        };
+        let a_mysql = [
+            library,
+            context,
+            ("a/MySqlMigrations/MySqlMigrations.csproj", reference),
+            ("a/MySqlMigrations/Factories.cs", mysql.as_str()),
+        ];
+        // The factory that needs only a connection string wins over the one that needs a live server, whatever their paths.
+        let found = propose(&[
+            a_mysql[0],
+            a_mysql[1],
+            a_mysql[2],
+            a_mysql[3],
+            ("b/PostgresMigrations/PostgresMigrations.csproj", reference),
+            ("b/PostgresMigrations/Factories.cs", postgres.as_str()),
+        ]);
+        assert_eq!(
+            found["definition"]["inputs"]["project"],
+            "b/PostgresMigrations/PostgresMigrations.csproj"
+        );
+        assert_eq!(
+            found["needs"],
+            json!([{"kind": "configuration", "message": concat!(
+                "b/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from settings.Postgres?.ConnectionString, ",
+                "which extraction doesn't set: ",
+                "set Shop:Postgres:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:Postgres:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), ",
+                "where they are read from, ",
+                "in execution.environment, ",
+                "or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite",
+            )}])
+        );
+        // Alone, the live-server factory is proposed, saying it needs one.
+        let found = propose(&a_mysql);
+        assert_eq!(
+            found["needs"],
+            json!([{"kind": "configuration", "message": concat!(
+                "a/MySqlMigrations/Factories.cs creates ShopDb with ServerVersion.AutoDetect, ",
+                "which connects to a live MySQL server with the connection string it reads from settings.MySql?.ConnectionString to ask its version, ",
+                "so it needs that server running, ",
+                "not just a connection string: ",
+                "run the server and set Shop:MySql:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:MySql:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), ",
+                "where they are read from, ",
+                "in execution.environment, ",
+                "pass a fixed ServerVersion instead of AutoDetect, ",
+                "or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite",
+            )}])
+        );
+        // Read only from its command line, which extraction passes nothing: no setting to advise.
+        let arguments = postgres.replace("            .AddUserSecrets(\"shop-api\")\n", "");
+        let found = propose(&[
+            library,
+            context,
+            ("b/PostgresMigrations/PostgresMigrations.csproj", reference),
+            ("b/PostgresMigrations/Factories.cs", arguments.as_str()),
+        ]);
+        let message = found["needs"][0]["message"].as_str().unwrap();
+        assert!(
+            message
+                .contains("only its command-line arguments set, and extraction passes it none: add an IDesignTimeDbContextFactory<ShopDb>")
+                && !message.contains("execution.environment"),
+            "{message}"
+        );
     }
 }

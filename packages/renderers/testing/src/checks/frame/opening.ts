@@ -94,7 +94,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
     return {
       failure:
         `${where}, ${canvas.element} opens at the ${openingFloorPx}px floor scrolled away from the start of its content: ${canvas.start ? `${canvas.start.element} at [${canvas.start.corner.join(', ')}] is outside the visible canvas [${canvas.area.join(', ')}]` : 'no entity is drawn'}; ` +
-        "open at its top left (or the top centre of a centred layout, or the drawing's top left where the top row can't be in view without cutting a card).",
+        "open at its top left (or the top centre of a centred layout, the drawing's top left where the top row can't be in view without cutting a card, or the drawing's left at the top of what the view reaches across where the top row lies beyond the view's width).",
     }
   }
   if (opening && canvas.cut.length) {

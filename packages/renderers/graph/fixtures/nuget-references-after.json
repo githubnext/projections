@@ -1,0 +1,827 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "nuget-project:Shell.Host",
+      "kind": "project",
+      "label": "Shell.Host",
+      "data": {},
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-target:Shell.Host:net9.0",
+      "kind": "target-framework",
+      "label": "net9.0",
+      "data": {
+        "framework": "net9.0"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "kind": "project-reference",
+      "label": "Shell.ConsoleHost",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.commands.management",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Management",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.commands.utility",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Utility",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.commands.diagnostics",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Diagnostics",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.security",
+      "kind": "project-reference",
+      "label": "Shell.Security",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "kind": "project-reference",
+      "label": "Shell.Automation",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:shell.native",
+      "kind": "package",
+      "label": "Shell.Native",
+      "data": {
+        "version": "7.0.1",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:system.text.json",
+      "kind": "package",
+      "label": "System.Text.Json",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0:microsoft.extensions.logging",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Logging",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "kind": "target-framework",
+      "label": "net9.0/linux-x64",
+      "data": {
+        "framework": "net9.0/linux-x64"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "kind": "project-reference",
+      "label": "Shell.ConsoleHost",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.management",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Management",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.utility",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Utility",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.diagnostics",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Diagnostics",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.security",
+      "kind": "project-reference",
+      "label": "Shell.Security",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "kind": "project-reference",
+      "label": "Shell.Automation",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/linux-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.native",
+      "kind": "package",
+      "label": "Shell.Native",
+      "data": {
+        "version": "7.0.1",
+        "target": "net9.0/linux-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:system.text.json",
+      "kind": "package",
+      "label": "System.Text.Json",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0/linux-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Flinux-x64:microsoft.extensions.logging",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Logging",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0/linux-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "kind": "target-framework",
+      "label": "net9.0/osx-x64",
+      "data": {
+        "framework": "net9.0/osx-x64"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "kind": "project-reference",
+      "label": "Shell.ConsoleHost",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.management",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Management",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.utility",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Utility",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.diagnostics",
+      "kind": "project-reference",
+      "label": "Shell.Commands.Diagnostics",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.security",
+      "kind": "project-reference",
+      "label": "Shell.Security",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "kind": "project-reference",
+      "label": "Shell.Automation",
+      "data": {
+        "version": "7.7.0",
+        "target": "net9.0/osx-x64",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.native",
+      "kind": "package",
+      "label": "Shell.Native",
+      "data": {
+        "version": "7.0.1",
+        "target": "net9.0/osx-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:system.text.json",
+      "kind": "package",
+      "label": "System.Text.Json",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0/osx-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Shell.Host:net9.0%2Fosx-x64:microsoft.extensions.logging",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Logging",
+      "data": {
+        "version": "9.0.0",
+        "target": "net9.0/osx-x64",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "targets:nuget-project%3AShell.Host:nuget-target%3AShell.Host%3Anet9.0",
+      "kind": "targets",
+      "from": "nuget-project:Shell.Host",
+      "to": "nuget-target:Shell.Host:net9.0",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.management",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.utility",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.diagnostics",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.security",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Ashell.native",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:shell.native",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Asystem.text.json",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Asystem.text.json",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Amicrosoft.extensions.logging",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0:nuget-library%3AShell.Host%3Anet9.0%3Amicrosoft.extensions.logging",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0",
+      "to": "nuget-library:Shell.Host:net9.0:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.management",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.utility",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.diagnostics",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.utility:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.commands.utility",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.commands.diagnostics:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.commands.diagnostics",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.security:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.security",
+      "to": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%3Ashell.automation:nuget-library%3AShell.Host%3Anet9.0%3Ashell.native",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0:shell.automation",
+      "to": "nuget-library:Shell.Host:net9.0:shell.native",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "targets:nuget-project%3AShell.Host:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64",
+      "kind": "targets",
+      "from": "nuget-project:Shell.Host",
+      "to": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.management",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.utility",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.diagnostics",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.security",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.native",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.native",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Asystem.text.json",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Asystem.text.json",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Amicrosoft.extensions.logging",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0%252Flinux-x64:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Amicrosoft.extensions.logging",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0%2Flinux-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.management",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.utility",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.diagnostics",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.utility:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.utility",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.commands.diagnostics:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.commands.diagnostics",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.security:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.security",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.automation:nuget-library%3AShell.Host%3Anet9.0%252Flinux-x64%3Ashell.native",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.automation",
+      "to": "nuget-library:Shell.Host:net9.0%2Flinux-x64:shell.native",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "targets:nuget-project%3AShell.Host:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64",
+      "kind": "targets",
+      "from": "nuget-project:Shell.Host",
+      "to": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.management",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.utility",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.diagnostics",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.security",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.native",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.native",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Asystem.text.json",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Asystem.text.json",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:system.text.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Amicrosoft.extensions.logging",
+      "kind": "resolved",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AShell.Host%3Anet9.0%252Fosx-x64:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Amicrosoft.extensions.logging",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Shell.Host:net9.0%2Fosx-x64",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:microsoft.extensions.logging",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.management",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.management",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.utility",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.utility",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.diagnostics",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.diagnostics",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.consolehost:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.consolehost",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.security",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.security",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.management:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.management",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.utility:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.utility",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.commands.diagnostics:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.commands.diagnostics",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.security:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.security",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.automation:nuget-library%3AShell.Host%3Anet9.0%252Fosx-x64%3Ashell.native",
+      "kind": "depends-on",
+      "from": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.automation",
+      "to": "nuget-library:Shell.Host:net9.0%2Fosx-x64:shell.native",
+      "confidence": "authoritative"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Synthetic fixture modelled on the NuGet extractor; no repository was examined."
+    ]
+  }
+}

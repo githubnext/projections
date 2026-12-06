@@ -96,13 +96,14 @@ implementation), so a part that changed tints its own slice with its own change
 (the lifetime's pill stays neutral over it).
 
 - An added card is green, a removed one red, dashed and struck through.
-- A modified card shows each change in place, its old value struck through then
-  the new one: a lifetime at the kind line's right (`Scoped → Singleton`), an
-  implementation as the old name above the new. Other changes (the service type,
-  the registration count) are listed under the name. Its band says what changed
-  (`Lifetime changed`).
-- A card in both revisions that gained or lost links takes the modified hue,
-  lists them under its name by the cards they point at
+- A modified card shows each change in place, so it stays neutral (no fill, a
+  neutral border and band; change colours never nest) and its status words carry
+  the change's hue: its old value struck through then the new one: a lifetime at
+  the kind line's right (`Scoped → Singleton`), an implementation as the old
+  name above the new. Other changes (the service type, the registration count)
+  are listed under the name. Its band says what changed (`Lifetime changed`).
+- A card in both revisions that gained or lost links stays neutral, its status
+  in the modified hue, lists them under its name by the cards they point at
   (`− IPricing + IPriceCalculator`) and says so in its band
   (`Dependencies changed`, `Runtime resolution added`); the links are drawn
   green, or red and dashed, and a rewired link shows both.

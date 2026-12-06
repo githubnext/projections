@@ -41,6 +41,9 @@ mountRenderer(DatabaseRenderer, {
   },
   // What the kind counts can't say: type and nullability changes, renames and the enums' values.
   facts: ({model}) => databaseFacts(model),
+  // A table card's header is its name bar, tinted in its change's hue in the diff; the kit has no primitive for a table's
+  // header, and its status is the kit's `ChangeStatus`, which the checks see.
+  uncheckedSurfaces: {'.database-table > header': "A table's name bar; its status is the kit's ChangeStatus"},
   controls: defineControls([
     ...zoomControls,
     {

@@ -51,6 +51,7 @@ Built-in extractors that use it by default:
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
+| [`aspire-app-model`](../extractors/aspire-app-model.md)                     | `architecture`         |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
 
@@ -113,12 +114,14 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module or package. When a `module` or `package` has only
-`contains` relationships to children that have no other parent, it renders as a
-dashed boundary labeled along its top edge instead of a separate card with
-arrows. All other relationships remain arrows crossing those boundaries.
-Boundary containment edges are left out of the summary bar, as are modules or
-packages when every one of them renders as a boundary.
+Groups components by module or package. When a `module` or `package` (or an
+`app-host`, the Aspire AppHost
+[`aspire-app-model`](../extractors/aspire-app-model.md) draws around its
+resources) has only `contains` relationships to children that have no other
+parent, it renders as a dashed boundary labeled along its top edge instead of a
+separate card with arrows. All other relationships remain arrows crossing those
+boundaries. Boundary containment edges are left out of the summary bar, as are
+modules, packages or AppHosts when every one of them renders as a boundary.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -198,8 +201,10 @@ what explains a change and summarizes the rest:
   Turn on **All packages** to show everything without summary cards.
 - **One arrow per package.** Shared packages keep only the arrow from the first
   package that pulls them in, plus any added or removed dependency; extra
-  dependents are counted on the kind line ("Package · +3 dependents"). Turn on
-  **Every dependency** to draw all edges.
+  dependents are counted on the kind line ("Package · +3 dependents"). The count
+  is of the packages this view shows, so an unchanged package's count can differ
+  between a comparison and either revision on its own; it describes the view,
+  not a change. Turn on **Every dependency** to draw all edges.
 - **Focus highlighting.** Selecting a package highlights both its dependents and
   its dependencies—whether or not every arrow is drawn—and shows the counts in
   the footer (`3 packages depend on debug; it depends on 1 package`).
@@ -336,8 +341,12 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   place. A module emptied by removals stays visible as a boundary.
 - **Diff** merges both revisions into one static graph. Added cards and arrows
   use the added color, removed ones stay in place dashed and struck through, and
-  modified cards appear in amber with old labels or versions struck through
-  before new ones. Rewired arrows appear twice—removed on the old route and
+  modified cards show old labels or versions struck through before new ones.
+  Change colours never nest, so a modified card whose changes are drawn in
+  colour stays neutral: the old and new values carry the colour, and its status
+  (`Modified`, `Renamed`) keeps its change's colour. A card whose only change is
+  a summary note (a bulky object's, say) has no coloured part and keeps its
+  amber fill and edge. Rewired arrows appear twice—removed on the old route and
   added on the new one. Diff cards wrap text instead of truncating, and modified
   cards list up to three changed `data` fields inline (old value struck through,
   then new value, using `null` when absent) before counting the rest. In
@@ -383,6 +392,12 @@ table, where the details panel shows the change and any comparator summary.
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }

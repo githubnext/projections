@@ -141,7 +141,7 @@ test('an extraction and the unchanged outputs of a comparison are plain numbered
   const {model} = await comparison()
   const diff = render(props(model, 1))
   const section = (html, id) => html.match(new RegExp(`<section[^>]*data-entity-id="${id}".*?</section>`))?.[0]
-  const reserved = '<span class="pk-change-status pk-group-status" data-change-footer=""></span>'
+  const reserved = '<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"></span>'
   // The unchanged output reads exactly as in the extraction alone, with its status cell reserved and empty.
   assert.ok(section(diff, 'help').includes(reserved))
   assert.equal(section(diff, 'help').replace(reserved, ''), section(markup, 'help'))
@@ -188,7 +188,7 @@ test("each changed output states its status as text in a reserved cell at its he
     plain(
       markup.match(
         new RegExp(
-          `<section[^>]*data-entity-id="${id}"[^>]*><header class="pk-group-header">.*?<span class="pk-change-status pk-group-status"[^>]*>(.*?)</span></header>`,
+          `<section[^>]*data-entity-id="${id}"[^>]*><header class="pk-group-header" data-projections-surface="band">.*?<span class="pk-change-status pk-group-status"[^>]*>(.*?)</span></header>`,
         ),
       )[1],
     )
@@ -200,10 +200,12 @@ test("a formatted output's command label is a code identifier heading before its
   const {model} = await comparison()
   const markup = render(props(model, 1))
   const header = id =>
-    markup.match(new RegExp(`<section[^>]*data-entity-id="${id}"[^>]*><header class="pk-group-header">(.*?)</header>`))[1]
+    markup.match(
+      new RegExp(`<section[^>]*data-entity-id="${id}"[^>]*><header class="pk-group-header" data-projections-surface="band">(.*?)</header>`),
+    )[1]
   assert.match(
     header('report'),
-    /^<h2 class="pk-group-title pk-type-heading" id="[^"]+"><button type="button" class="pk-group-label pk-label pk-truncate pk-diff-text" data-projections-identifier="" title="report" aria-pressed="false">report<\/button><\/h2><span class="pk-change-status pk-group-status" data-change-footer=""><span class="pk-status-text"[^>]*><span class="pk-status-part modified"/u,
+    /^<h2 class="pk-group-title pk-type-heading" id="[^"]+"><button type="button" class="pk-group-label pk-label pk-truncate pk-diff-text" data-projections-identifier="" title="report" aria-pressed="false">report<\/button><\/h2><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><span class="pk-status-text"[^>]*><span class="pk-status-part modified"/u,
   )
   assert.match(header('new'), /title="new"/u)
   assert.doesNotMatch(header('new'), /data-projections-identifier/u)

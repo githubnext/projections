@@ -6,6 +6,7 @@ import {cardWidth, cardHeight} from './model.js'
 import type {Alignment} from './alignment.js'
 import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
+import {loopRooms} from './self-loops.js'
 import type {WrapCells} from './wraps.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
@@ -32,6 +33,7 @@ export type ElkRun = (
 /** ELK runs over `input` with layers `gap` apart. */
 export function elkRun(input: ElkInput, gap: number): ElkRun {
   const {nodes, direction, layering, groups, member, laid, elkId, byElk, stages} = input
+  const loopRoom = loopRooms(input)
   return async (order, ports, alignment = 'BALANCED', ordering = false, wraps = new Map()) => {
     const settings = {
       ...elkOptions(direction, order.size > 0 && !groups.size, gap, alignment),
@@ -63,14 +65,17 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             },
           ]
         }
+        // A card with self-loops is laid out broader on the side they arc on, by the room they take (see `loopRooms`), its
+        // ports and hinted place where the card itself is; `layOut` gives the room back.
+        const room = loopRoom.get(node.id) ?? 0
         const width = node.width ?? cardWidth,
           height = node.height ?? cardHeight(node.kind)
         return [
           node.id,
           {
             id,
-            width,
-            height,
+            width: width + (direction === 'DOWN' ? room : 0),
+            height: height + (direction === 'DOWN' ? 0 : room),
             ...cardPorts(direction, ports, id, width, height),
             // Interactive layering reads where a card is, by its corner, in either direction.
             ...(order.has(node.id) && !groups.size ? {x: order.get(node.id)!.x - width / 2, y: order.get(node.id)!.y - height / 2} : {}),

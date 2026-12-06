@@ -263,6 +263,17 @@ export const build: RendererBuildOptions = {entry: 'src/main.ts', name: 'x', tit
       const repository = join(scratch, 'repository')
       mkdirSync(repository)
       execFileSync('git', ['init', '-q'], {cwd: repository})
+      // The repository's own build configuration, which a renderer inside it must not load: PostCSS and Babel plugins
+      // it doesn't install (Tailwind's, say), a browserslist query nothing reads, and a tsconfig extending a package
+      // that isn't there.
+      for (const [file, text] of [
+        ['postcss.config.cjs', "module.exports = {plugins: {'projections-missing-postcss-plugin': {}}}\n"],
+        ['babel.config.cjs', "module.exports = {presets: ['projections-missing-babel-preset']}\n"],
+        ['.browserslistrc', 'projections missing query\n'],
+        ['tsconfig.json', '{"extends": "@projections-missing/tsconfig"}\n'],
+      ]) {
+        writeFileSync(join(repository, file), text)
+      }
       execFileSync(cli, ['init', 'service-map', '--language', 'node', '--renderer', 'custom'], {
         cwd: repository,
         env: {...env, PROJECTIONS_RENDERER_PACKAGES: scratch},

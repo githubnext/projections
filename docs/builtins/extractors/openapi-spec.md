@@ -2,9 +2,10 @@
 
 This extractor reads a committed OpenAPI 3.x or Swagger 2.0 document, JSON or
 YAML, and lists the HTTP API it declares: every operation with its parameters,
-request body and responses, every named schema with its properties, and every
-security scheme. When you compare two revisions in a pull request, it answers
-one question: how does this change the API's contract?
+request body and responses, every named schema with its properties, every shared
+parameter, request body and response, and every security scheme. When you
+compare two revisions in a pull request, it answers one question: how does this
+change the API's contract?
 
 <!-- generated: facts -->
 
@@ -35,11 +36,15 @@ committed for a code change to show up.
 ## What it reads
 
 Point `document` at the file. `projections explore` proposes one projection per
-document: any file named `openapi` or `swagger` (`.json`, `.yaml` or `.yml`),
-and any JSON or YAML file whose top level declares `openapi: 3.x` or
-`swagger: "2.0"`, skipping tests, fixtures, examples, vendored code and
-scaffolding templates. The document is also the projection's scope, so commits
-that don't touch it reuse the previous extraction.
+API: any file named `openapi` or `swagger` (`.json`, `.yaml` or `.yml`), and any
+JSON or YAML file whose top level declares `openapi: 3.x` or `swagger: "2.0"`,
+skipping tests, fixtures, examples, vendored code and scaffolding templates.
+Documents with the same title and operations (each method and path, under its
+base path) describe the same API, such as a Swagger 2.0 source and the OpenAPI 3
+document generated from it: explore proposes the source (Swagger 2.0 before
+OpenAPI 3, then one outside generated or build output) and names the others. The
+document is also the projection's scope, so commits that don't touch it reuse
+the previous extraction.
 
 Each operation is a row labeled with its method and path (`GET /pets`). Its
 signature reads like a function: its `operationId`, its parameters (each with
@@ -47,27 +52,40 @@ its location, type and default) and request body, then its responses by status
 code:
 
 ```text
-listPets(query limit?: integer($int32, minimum: 1, maximum: 100) = 20) → 200: Pet[], default: Error
+listPets(query limit?: integer(minimum: 1, maximum: 100) = 20) → 200: Pet[], default: Error
 ```
 
 Each named schema (`components.schemas`, or Swagger's `definitions`) is a row
 too. An object schema contains a row for each of its properties
-(`readonly id: integer($int64)`, `tag?: string`) and says which schemas it
-extends through `allOf`; other schemas are their type, such as
-`"available" | "pending" | "sold"` or `Cat | Dog discriminated by petType`.
-Security schemes are rows such as `oauth2 implicit(read:pets, write:pets)`.
+(`readonly id: integer`, `tag?: string`) and says which schemas it extends
+through `allOf`. An enum schema reads `enum(string)` and contains a row for each
+of its values (`"available"`, `"pending"`), so a value added to an enum of
+dozens is a row of its own. Other schemas are their type, such as `Pet[]` or
+`Cat | Dog discriminated by petType`. Security schemes are rows such as
+`oauth2 implicit(read:pets, write:pets)`.
 
-Wherever the document references a schema with `$ref`, it reads as the schema's
-name. Shared parameters, responses and request bodies are followed into the
-operations that use them.
+Shared parameters, request bodies and responses (`components.parameters`,
+`components.requestBodies` and `components.responses`, or Swagger's top-level
+`parameters` and `responses`) are rows of their own, such as `NotFound` reading
+`Error`. Wherever the document references a schema, or a shared parameter,
+request body or response, with `$ref`, it reads as its name, so a change to it
+shows once, on its own row.
+
+After a row's signature come its attributes: an operation's `security` (the
+requirements it is under, alternatives joined with `|`), the `x-` extensions the
+`extensions` input keeps (each a name or a prefix ending in `*`, such as
+`["x-permission", "x-acme-*"]`), and, muted so they never outweigh the row, its
+types' `format` and `pattern`. A changed attribute marks its change in place, as
+a signature does.
 
 ## Options
 
 <!-- generated: inputs -->
 
-| Input      | Meaning                                                        |
-| ---------- | -------------------------------------------------------------- |
-| `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+| Input        | Meaning                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| `document`   | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML.                                                  |
+| `extensions` | Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none. |
 
 <!-- end generated: inputs -->
 
@@ -79,15 +97,20 @@ their properties, then security schemes.
 - **Added or removed operations**, schemas, properties and security schemes.
 - **Modified operations**: a parameter added, removed, renamed or retyped, a
   constraint or default changed, a request body or response changed, an
-  operation deprecated or put under different security. Changed parts of the
-  signature are struck through and underlined in place.
-- **Modified schemas and properties**: a property retyped or made required, an
-  enum gaining a value, a schema extending another.
+  operation deprecated or put under different security, a kept extension
+  changed. Changed parts of the signature and attributes are struck through and
+  underlined in place.
+- **Modified shared parameters, request bodies and responses**, once each,
+  rather than on every operation that uses them.
+- **Modified schemas and properties**: a property retyped or made required, a
+  schema extending another.
+- **Added or removed enum values**, each its own row under its enum.
 
 Operations are identified by their `operationId`, so moving one to a new path
 shows as a modification rather than a removal and an addition. Because schemas
 read as their names, a change to a shared schema such as `Pet` shows once, on
-`Pet` and its properties, not again on every operation that returns a `Pet`.
+`Pet` and its properties, not again on every operation that returns a `Pet`; the
+same goes for shared parameters, request bodies and responses.
 
 The summary bar shows the total count and changes (`25 declarations +4 −1 ~3`).
 
@@ -113,15 +136,16 @@ The summary bar shows the total count and changes (`25 declarations +4 −1 ~3`)
 
 - Only the document itself is read. A `$ref` to another file reads as the name
   it points at, and isn't followed; a diagnostic names it.
-- Summaries, descriptions, examples and `x-` extensions aren't extracted, so
-  documentation-only edits show no change.
+- Summaries, descriptions, examples and `x-` extensions (other than those the
+  `extensions` input names) aren't extracted, so documentation-only edits show
+  no change.
 - Servers, callbacks, links, response headers and parameter serialization
   (`style`, `explode`) aren't described.
 - Changes aren't classified as breaking or compatible: the
   [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
   comparator has no rules for HTTP APIs.
-- The `api` renderer displays up to 500 declarations (putting changed ones first
-  in a comparison); the host's table view shows all of them.
+- The `api` renderer displays up to 500 declarations, though always every change
+  with the declarations containing it; the host's table view shows all of them.
 
 ## Related
 

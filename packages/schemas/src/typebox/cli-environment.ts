@@ -184,6 +184,31 @@ export const CliWorkspaceCleanSchema = define(
   ),
 )
 
+/** The JSON Schema of `projections.cache-prune`, what `projections cache prune --json` prints. */
+export const CliCachePruneSchema = define(
+  'cli/cache-prune',
+  undefined,
+  Document(
+    'projections.cache-prune',
+    {
+      caches: Type.Array(
+        Closed({
+          id: Type.String({description: 'The cache: `go` for the Go build cache.'}),
+          title: Type.String(),
+          path: Type.String(),
+          budget: Count,
+          before: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes before trimming.'}),
+          after: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes after trimming.'}),
+          removed: Count,
+          busy: Type.Boolean({description: 'Whether another Projections process was extracting with it, so it was left alone.'}),
+        }),
+        {description: 'Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.'},
+      ),
+    },
+    {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},
+  ),
+)
+
 /** A prepare step's last run in the working tree. */
 const LastRun = Closed({
   key: Type.String(),
@@ -192,6 +217,11 @@ const LastRun = Closed({
   log: Type.String(),
   status: Type.Enum(['succeeded', 'failed']),
   error: Type.Optional(Type.String()),
+  after: Type.Optional(
+    Type.String({
+      description: 'The earlier step that has run since, which may have undone what this run did: until this step runs again, it is due.',
+    }),
+  ),
 })
 
 /** The JSON Schema of the environment report, `cli/doctor#/$defs/environment`. */
@@ -226,6 +256,12 @@ export const EnvironmentReportSchema = define(
           directory: Type.String(),
           key: Type.String(),
           state: Type.Enum(['current', 'stale', 'failed', 'never']),
+          after: Type.Optional(
+            Type.String({
+              description:
+                'Why a step whose own key files are unchanged is stale: this earlier step has run since its last run, or is due, and what it writes may undo what this one did.',
+            }),
+          ),
           last: Type.Optional(LastRun),
         }),
       ),

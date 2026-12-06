@@ -207,20 +207,17 @@ fn compared_step(document: &Value) -> Value {
 /// there (its `presence`, or the legacy inference for an extraction that omits it), the projection describes nothing,
 /// and the step says so rather than that an input is missing.
 fn missing_inputs(source: &str, id: &str, document: &Value) -> Value {
-    let missing = crate::artifact::missing_inputs(document);
-    let names = missing.iter().map(|path| crate::runtime::code(path)).collect::<Vec<_>>().join(", ");
-    let revision = crate::artifact::revision_name(document);
     let message = if crate::artifact::subject_absent(document) {
         format!(
-            "{names} {} exist at {revision}, so projection {} describes nothing there. Fix the projection's inputs, or remove the projection.",
-            if missing.len() == 1 { "doesn't" } else { "don't" },
+            "{} at {}, so projection {} describes nothing there. Fix the projection's inputs, or remove the projection.",
+            crate::artifact::missing_input_clauses(document),
+            crate::artifact::revision_name(document),
             crate::runtime::code(id),
         )
     } else {
         format!(
-            "Declared {} {} not exist at {revision}: {names}. Fix the projection's inputs.",
-            if missing.len() == 1 { "input" } else { "inputs" },
-            if missing.len() == 1 { "does" } else { "do" },
+            "{} Fix the projection's inputs.",
+            crate::artifact::missing_input_sentences(document)
         )
     };
     step("extract", source, "fail", message)
@@ -268,8 +265,12 @@ mod tests {
     use serde_json::json;
 
     fn document(presence: Option<&str>, entities: serde_json::Value) -> serde_json::Value {
+        lacking(presence, entities, json!([".github/workflows/ci.yml"]))
+    }
+
+    fn lacking(presence: Option<&str>, entities: serde_json::Value, missing: serde_json::Value) -> serde_json::Value {
         let mut extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": [],
-            "missingInputs": [".github/workflows/ci.yml"]});
+            "missingInputs": missing});
         if let Some(presence) = presence {
             extraction["presence"] = json!(presence);
         }
@@ -284,6 +285,16 @@ mod tests {
             step["message"],
             "`.github/workflows/ci.yml` doesn't exist at the working tree, so projection `ci` describes nothing there. Fix the projection's inputs, or remove the projection."
         );
+        // A pattern among them matches no files, rather than not existing.
+        let step = super::missing_inputs(
+            "Working tree extraction",
+            "api",
+            &lacking(Some("absent"), json!([]), json!(["src/*.ts", "tsconfig.json"])),
+        );
+        assert_eq!(
+            step["message"],
+            "`tsconfig.json` doesn't exist and `src/*.ts` matches no files at the working tree, so projection `api` describes nothing there. Fix the projection's inputs, or remove the projection."
+        );
     }
 
     #[test]
@@ -292,7 +303,7 @@ mod tests {
         let step = super::missing_inputs("Working tree extraction", "ci", &document(Some("present"), json!([])));
         assert_eq!(
             step["message"],
-            "Declared input does not exist at the working tree: `.github/workflows/ci.yml`. Fix the projection's inputs."
+            "Declared input `.github/workflows/ci.yml` doesn't exist at the working tree. Fix the projection's inputs."
         );
         // Omitted presence falls back to the inference: an empty extraction naming missing inputs is absent.
         let step = super::missing_inputs("Working tree extraction", "ci", &document(None, json!([])));

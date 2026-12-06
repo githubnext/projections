@@ -11,6 +11,15 @@ An extractor that can show several projects in one picture is proposed once for
 all of them: a monorepo's TypeScript packages are one typescript-public-api
 candidate. One that reads a single project at a time (a .NET project, a Rust
 crate, a Spring Boot application, a workflow) is proposed once per project, and
---sweep tries only the 5 of them whose files the swept changes touched most,
+--sweep tries only the 5 of them whose files the window's changes touched most,
 counted with Git alone. It lists the rest as not swept, with those counts; --all
 sweeps every candidate, and -p sweeps the ones you name.
+
+Each projection sweeps its own sample of the changes: those that touch the files
+it reads (the paths its execution.scope names; for a built-in that reads only
+what its inputs name, those: a workflow, a Go, Mix or Bundler project's lockfile
+or directory, an OpenAPI document, declared Prisma schemas, a Rails application;
+else the whole repository), up to --last of them spread across the window. It
+reports how many it sampled of those touching it, and its signal weighs how
+often it changed on them by how often changes touch it. One that no change
+touched is quiet, and nothing is extracted for it.

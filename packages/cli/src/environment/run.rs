@@ -149,10 +149,12 @@ pub fn checkout_keys(runner: &Runner, root: &Path, environment: &Environment) ->
 }
 
 /// Each step's state, given its current key hashes: `current` (its last run
-/// succeeded with the same key), `stale` (it ran with another key), `failed`
-/// or `never`, with its key and last run.
+/// succeeded with the same key), `stale` (it ran with another key, or an
+/// earlier step is due, which `after` names: what that step writes may undo
+/// what this one did), `failed` or `never`, with its key and last run.
 pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, records: &Records) -> Result<Vec<Value>> {
     let recorded = records.load();
+    let mut due: Option<&str> = None;
     Ok(environment
         .prepare
         .iter()
@@ -170,8 +172,15 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
             };
             let mut value = json!({"id": step.id, "run": step.run, "directory": step.directory,
                 "key": key, "state": state});
+            if let (Some(earlier), "current") = (due, state) {
+                value["state"] = json!("stale");
+                value["after"] = json!(earlier);
+            }
             if !last.is_null() {
                 value["last"] = last.clone();
+            }
+            if state != "current" {
+                due = due.or(Some(step.id.as_str()));
             }
             value
         })
@@ -179,8 +188,10 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
 }
 
 /// Runs the environment's prepare steps in the checkout at `root`, each only
-/// when its key changed since its last successful run there (or with
-/// `options.force`), recording each run in `records`. `progress` receives
+/// when its key changed since its last successful run there, an earlier step
+/// ran (what it wrote may undo what this one did, as a fresh install undoes a
+/// later step's additions), or with `options.force`, recording each run in
+/// `records`. `progress` receives
 /// `{"step", "event": "start"|"skip"|"succeeded"|"failed", ...}`. Returns each
 /// step's outcome: `{"id", "key", "status": "current"|"succeeded", "durationMs"?, "log"?}`.
 /// A failed step stops the rest and fails, naming the step and its log.
@@ -206,6 +217,7 @@ pub fn prepare(
     }
     let recorded = records.load();
     let mut outcomes = Vec::new();
+    let mut ran: Option<&str> = None;
     for step in &environment.prepare {
         if !options.steps.is_empty() && !options.steps.contains(&step.id) {
             continue;
@@ -213,11 +225,14 @@ pub fn prepare(
         runner.check_cancelled()?;
         let key = &keys[&step.id];
         let last = &recorded["steps"][&step.id];
-        if !options.force && last["status"] == "succeeded" && last["key"] == key.as_str() {
+        if !options.force && ran.is_none() && last["status"] == "succeeded" && last["key"] == key.as_str() {
             progress(json!({"step": step.id, "event": "skip", "reason": "its key files are unchanged"}));
             outcomes.push(json!({"id": step.id, "key": key, "status": "current"}));
             continue;
         }
+        // Due only because an earlier step ran: the start says so.
+        let after = ran.filter(|_| last["status"] == "succeeded" && last["key"] == key.as_str());
+        ran = ran.or(Some(step.id.as_str()));
         let cwd = root.join(&step.directory);
         ensure!(
             cwd.is_dir(),
@@ -231,7 +246,11 @@ pub fn prepare(
         let log = records.log(&step.id);
         crate::cache::private_directory(&records.directory)?;
         crate::cache::private_directory(log.parent().context("log directory")?)?;
-        progress(json!({"step": step.id, "event": "start", "run": step.run, "log": log}));
+        let mut start = json!({"step": step.id, "event": "start", "run": step.run, "log": log});
+        if let Some(earlier) = after {
+            start["after"] = json!(earlier);
+        }
+        progress(start);
         let started = Instant::now();
         let at = crate::runtime::utc_now();
         let outcome = runner.run_logged(&step.run, &cwd, &variables, Duration::from_millis(step.timeout_ms), &log, LOG_LIMIT);

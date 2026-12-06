@@ -201,9 +201,9 @@ projections validate /tmp/services.extraction.json
   `projections.doctor` document.
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only
-  if its key files changed since its last run there (`--force` reruns all steps;
-  `--step ID` selects specific ones). Requires `--trust` and supports `--json`
-  for the `projections.prepare` document. See
+  if its key files changed since its last run there or an earlier step ran
+  (`--force` reruns all steps; `--step ID` selects specific ones). Requires
+  `--trust` and supports `--json` for the `projections.prepare` document. See
   [Environments and workspaces](environments.md#environments-and-workspaces).
 - `workspace list` and `workspace clean` inspect the workspaces Projections
   keeps for toolchain extractions of other commits and delete any that aren't in

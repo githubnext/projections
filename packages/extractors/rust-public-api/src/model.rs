@@ -1,9 +1,9 @@
 //! rustdoc JSON (format 61) to `api/v0`: every item reachable from the crate
-//! root through public modules and re-exports, including the items a glob
-//! re-exports from another crate whose rustdoc JSON is given, with its signature and the
-//! contract facts the Cargo SemVer reference's rules inspect, in the
-//! language-neutral terms of `packages/schemas/src/domains.ts`; the Rust-only ones are
-//! in `contract.native` (see the README).
+//! root through public modules and re-exports, including the items a glob or
+//! named re-export brings from another crate whose rustdoc JSON is given, with
+//! its signature and the contract facts the Cargo SemVer reference's rules
+//! inspect, in the language-neutral terms of `packages/schemas/src/domains.ts`;
+//! the Rust-only ones are in `contract.native` (see the README).
 
 mod builder;
 mod contract;
@@ -38,7 +38,7 @@ pub struct Dependency {
 }
 
 /// Converts a rustdoc JSON document; `dependencies` are other crates'
-/// documents, whose items glob re-exports of those crates expand to. `base` is
+/// documents, whose items re-exports of those crates expand to. `base` is
 /// the directory (relative to the repository root) span file names are
 /// relative to.
 pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<Value> {
@@ -50,7 +50,9 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
             format_version(&dependency.document)? == version,
             "a dependency's rustdoc JSON has another format than the crate's"
         );
-        documents.push(read(&dependency.document)?);
+        let mut loaded = read(&dependency.document)?;
+        loaded.origins = loaded.public_paths();
+        documents.push(loaded);
         for name in &dependency.names {
             links.insert(name.clone(), number + 1);
         }
@@ -100,13 +102,23 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
 /// The other crates a document's public glob re-exports (`pub use other::*`,
 /// `pub use other::module::*`) read from, by crate name.
 pub(crate) fn glob_crates(document: &Value) -> BTreeSet<String> {
+    re_exported_crates(document, true)
+}
+
+/// The other crates a document's public named re-exports (`pub use other::Item`,
+/// `pub use other::{a, b}`) read from, by crate name.
+pub(crate) fn named_crates(document: &Value) -> BTreeSet<String> {
+    re_exported_crates(document, false)
+}
+
+fn re_exported_crates(document: &Value, glob: bool) -> BTreeSet<String> {
     let index = document["index"].as_object();
     index
         .into_iter()
         .flatten()
         .filter(|(_, item)| public(item))
         .filter_map(|(_, item)| match inner(item) {
-            Some(("use", target)) if target["is_glob"] == true => key(&target["id"]).ok(),
+            Some(("use", target)) if (target["is_glob"] == true) == glob => key(&target["id"]).ok(),
             _ => None,
         })
         .filter(|id| index.is_some_and(|index| !index.contains_key(id)))
@@ -153,12 +165,15 @@ fn read(document: &Value) -> Result<Document<'_>> {
         index,
         paths: document["paths"].as_object(),
         external_crates: document["external_crates"].as_object(),
+        origins: BTreeMap::new(),
     })
 }
 
 /// A facade crate's rustdoc JSON and its builder crate's, as rustdoc writes
-/// them for `tests/fixtures/glob-reexport`, cut down to what's tested. Item IDs
-/// repeat across the two, as they do in real documents.
+/// them for `tests/fixtures/glob-reexport`, and a facade that re-exports a
+/// sibling crate's items by name, as for `tests/fixtures/named-reexport`, cut
+/// down to what's tested. Item IDs repeat across documents, as they do in real
+/// ones.
 #[cfg(test)]
 pub(crate) mod glob_fixture {
     use serde_json::{Value, json};
@@ -235,6 +250,46 @@ pub(crate) mod glob_fixture {
         )
     }
 
+    /// `pub use serve::{Limiter, Status};`, with `serve` the workspace crate `facade_serve`
+    /// and `Status` from the registry crate `http`.
+    pub(crate) fn named_facade() -> Value {
+        document(
+            0,
+            vec![
+                module(0, "facade", true, &[1, 2]),
+                import(1, "serve::Limiter", "Limiter", 10, false),
+                import(2, "http::Status", "Status", 11, false),
+            ],
+            json!({
+                "0": {"crate_id": 0, "path": ["facade"], "kind": "module"},
+                "10": {"crate_id": 20, "path": ["facade_serve", "limit", "Limiter"], "kind": "struct"},
+                "11": {"crate_id": 21, "path": ["http", "Status"], "kind": "struct"}
+            }),
+            json!({"20": {"name": "facade_serve"}, "21": {"name": "http"}}),
+        )
+    }
+
+    /// `mod limit { pub struct Limiter; } pub use limit::Limiter;`.
+    pub(crate) fn serve() -> Value {
+        let mut limit = module(1, "limit", false, &[3]);
+        limit["visibility"] = json!("default");
+        document(
+            0,
+            vec![
+                module(0, "facade_serve", true, &[1, 2]),
+                limit,
+                import(2, "limit::Limiter", "Limiter", 3, false),
+                unit_struct(3, "Limiter"),
+            ],
+            json!({
+                "0": {"crate_id": 0, "path": ["facade_serve"], "kind": "module"},
+                "1": {"crate_id": 0, "path": ["facade_serve", "limit"], "kind": "module"},
+                "3": {"crate_id": 0, "path": ["facade_serve", "limit", "Limiter"], "kind": "struct"}
+            }),
+            json!({}),
+        )
+    }
+
     /// `pub mod builder { pub struct Arg; pub struct ArgGroup; } pub use builder::Arg;
     /// pub struct Command; pub fn parse(name: &str)`.
     pub(crate) fn inner() -> Value {
@@ -302,7 +357,50 @@ mod tests {
         // The facade's own `parse` hides the glob's.
         assert_eq!(entity("rust:facade::parse")["data"]["signature"], "pub fn parse()");
         assert_eq!(entity("rust:facade::Arg")["data"]["contract"]["source"], "facade::builder::Arg");
+        // Where the other crate exports each item it brings; their own members are in that crate already.
+        let origin = |id: &str| entity(id)["data"]["attributes"].clone();
+        assert_eq!(
+            origin("rust:facade::Command"),
+            json!([{"name": "reexportedFrom", "value": "facade_inner::Command"}])
+        );
+        assert_eq!(
+            origin("rust:facade::builder"),
+            json!([{"name": "reexportedFrom", "value": "facade_inner::builder"}])
+        );
+        assert_eq!(origin("rust:facade::builder::Arg"), Value::Null);
+        assert_eq!(origin("rust:facade::parse"), Value::Null);
         assert!(extraction["metadata"].get("limitations").is_none());
+    }
+
+    #[test]
+    fn a_named_re_export_of_a_loaded_crate_is_its_item_at_the_re_exporting_path() {
+        let serve = Dependency {
+            document: glob_fixture::serve(),
+            names: vec![(0, "facade_serve".to_owned())],
+        };
+        let extraction = api(&glob_fixture::named_facade(), &[serve], ".").unwrap();
+        assert_eq!(
+            entities(&extraction),
+            [
+                ("rust:facade", "crate"),
+                ("rust:facade::Limiter", "struct"),
+                // `http`'s rustdoc JSON isn't loaded.
+                ("rust:facade::Status", "re-export"),
+            ]
+        );
+        let limiter = &extraction["entities"][1];
+        assert_eq!(limiter["data"]["signature"], "pub struct Limiter");
+        // The sibling's public path, not the private module that defines it.
+        assert_eq!(
+            limiter["data"]["attributes"],
+            json!([{"name": "reexportedFrom", "value": "facade_serve::Limiter"}])
+        );
+        assert!(extraction["metadata"].get("limitations").is_none());
+        assert_eq!(
+            named_crates(&glob_fixture::named_facade()),
+            BTreeSet::from(["facade_serve".to_owned(), "http".to_owned()])
+        );
+        assert_eq!(named_crates(&glob_fixture::facade()), BTreeSet::from(["facade_inner".to_owned()]));
     }
 
     #[test]

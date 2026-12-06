@@ -108,15 +108,15 @@ A re-export of another crate is documented in one of two ways. Glob re-exports
 (`pub use inner::*` or `pub use inner::module::*`), such as a facade crate over
 a builder crate, expand into that crate's items, as rustdoc's HTML shows them.
 Named re-exports (`pub use sibling::{serve, Limiter};`) of a crate in the same
-Cargo workspace expand too: each name gets the item's full declaration, with
-its fields, variants, methods, trait items and implementations, as if the
+Cargo workspace expand too: each name gets the item's full declaration, with its
+fields, variants, methods, trait items and implementations, as if the
 re-exporting crate declared it. Either way, each item is identified by the path
 users import it from (`rust:facade::serve::Limiter`, not
 `rust:sibling::Limiter`), and an item that is both glob- and explicitly
 re-exported appears once.
 
-Each item that comes from another crate this way records where it came from in
-a `reexportedFrom` attribute (`data.attributes`): the crate and the first public
+Each item that comes from another crate this way records where it came from in a
+`reexportedFrom` attribute (`data.attributes`): the crate and the first public
 path that crate exports it at (`sibling::Limiter`, even when a private module
 defines it). So moving items from a crate into a sibling crate it re-exports
 them from doesn't change their IDs or signatures: the comparison shows one
@@ -136,12 +136,13 @@ re-exports, the extractor runs `cargo metadata` and documents each crate with
 compiled are reused: every crate a glob re-exports, whether it's a workspace
 member or a registry crate, and every workspace member a named re-export reads
 from, for at most eight crates in all. When no re-export reads from a crate it
-could expand, it documents only the one crate. A crate it can't document
-(the standard library, or one whose documentation fails to build) leaves its
-glob re-export a single `re-export` entity (`rust:facade::*`) and its named
-re-exports `re-export` entities, and `metadata.limitations` says why. An imported
-`rustdocJson` has no other crates' JSON, so its glob re-exports of other crates
-are always limitations, and its named re-exports stay `re-export` entities.
+could expand, it documents only the one crate. A crate it can't document (the
+standard library, or one whose documentation fails to build) leaves its glob
+re-export a single `re-export` entity (`rust:facade::*`) and its named
+re-exports `re-export` entities, and `metadata.limitations` says why. An
+imported `rustdocJson` has no other crates' JSON, so its glob re-exports of
+other crates are always limitations, and its named re-exports stay `re-export`
+entities.
 
 ## Options
 

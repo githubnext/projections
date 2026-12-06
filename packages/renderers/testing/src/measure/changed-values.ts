@@ -68,7 +68,7 @@ export function changedValues(ids: readonly string[]): {id: string; drawn: boole
     through = new Map<string, string[]>()
   for (const unit of document.querySelectorAll('[data-entity-id]')) {
     // A bare mark, with no text of its own (a dot, a circle whose name is drawn apart), has no room for values.
-    if (!visible(unit) || unit.textContent.trim() === '') continue
+    if (!visible(unit) || hiddenWithin(unit, document.body) || unit.textContent.trim() === '') continue
     const aliases = aliasesOf(unit)
     const presents = [unit.getAttribute('data-entity-id') ?? '', ...(aliases.length === 1 ? aliases : [])].filter(id => wanted.has(id))
     if (!presents.length) continue

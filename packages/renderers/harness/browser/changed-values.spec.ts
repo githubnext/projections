@@ -33,6 +33,7 @@ test('the changes-shown probe finds the old and new values an item shows, and on
       <div data-entity-id="fixture-said">said <ins style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">60</ins></div>
       <div data-entity-id="fixture-bare" style="width:20px;height:20px;border:1px solid"></div>
       <div data-entity-id="fixture-host" data-entity-aliases='["fixture-guest"]'>host <ins>2.0</ins></div>
+      <div style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"><div data-entity-id="fixture-unseen">unseen</div></div>
       <div data-entity-id="fixture-holder">holder <span data-projections-changed-value='["fixture-link"]'><del>1</del> <ins>2</ins></span></div>`
     body.prepend(fixture)
   })
@@ -52,6 +53,7 @@ test('the changes-shown probe finds the old and new values an item shows, and on
     'guest',
     'holder',
     'link',
+    'unseen',
   ].map(name => `fixture-${name}`)
   const found = new Map((await stage.measure<Shown[]>('changedValues', ids)).map(item => [item.id.slice('fixture-'.length), item]))
   expect(found.get('marked')).toMatchObject({drawn: true, shown: false})
@@ -74,4 +76,6 @@ test('the changes-shown probe finds the old and new values an item shows, and on
   // Old and new text inside a part marked for another item is that item's, not its card's.
   expect(found.get('holder')).toMatchObject({drawn: true, shown: false})
   expect(found.get('link')).toMatchObject({shown: true})
+  // An item only assistive technology reads isn't drawn.
+  expect(found.get('unseen')).toMatchObject({drawn: false})
 })

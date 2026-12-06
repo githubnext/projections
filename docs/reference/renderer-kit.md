@@ -1785,6 +1785,15 @@ type FontWeightStep = "bold" | "medium" | "normal" | "semibold"
 
 Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 
+### `formatChange`
+
+```ts
+formatChange(before: unknown, after: unknown): { "after": string; "before": string }
+```
+
+A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
+(`false` and `"false"`, `1` and `"1"`), so the line still shows the change.
+
 ### `formatValue`
 
 ```ts
@@ -2953,7 +2962,7 @@ relationshipLines(row: { "after"?: Relationship | undefined; "before"?: Relation
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
-then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatValue`), and a list of
+then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatChange`: as JSON where two would read alike), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
 a data field's change (a dependency labelled with its version range) is left to that field.

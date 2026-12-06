@@ -154,3 +154,9 @@ test('list members cut alike are told apart however many share their start', () 
   assert.equal(shown.length, 2)
   assert.notEqual(shown[0], shown[1], shown.join(' / '))
 })
+
+test('values that would read alike are written as JSON, so the line still shows the change', () => {
+  const relationship = data => ({id: 'r', kind: 'uses', from: 'a', to: 'b', data})
+  const row = {id: 'r', status: 'modified', before: relationship({optional: false}), after: relationship({optional: 'false'})}
+  assert.deepEqual(relationshipLines(row), [{key: 'optional', before: 'false', after: '"false"'}])
+})

@@ -193,13 +193,23 @@ impl Expr {
     }
 }
 
-/// `text` on one line, its runs of whitespace collapsed outside strings.
+/// `text` on one line, its runs of whitespace collapsed and its comments removed outside strings.
 pub fn compact(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut quote = None;
     let mut escaped = false;
     let mut space = false;
+    let mut comment = false;
+    let mut previous = ' ';
     for c in text.chars() {
+        let before = std::mem::replace(&mut previous, c);
+        if comment {
+            if c == '\n' {
+                comment = false;
+                space = true;
+            }
+            continue;
+        }
         if let Some(q) = quote {
             out.push(c);
             if escaped {
@@ -213,6 +223,11 @@ pub fn compact(text: &str) -> String {
         }
         if c.is_whitespace() {
             space = true;
+            continue;
+        }
+        // A comment starts at a `#` after whitespace; elsewhere (`~s(#fff)`, `?#`) it is text.
+        if c == '#' && before.is_whitespace() {
+            comment = true;
             continue;
         }
         if space && !out.is_empty() && !matches!(c, ')' | ']' | '}' | ',') && !out.ends_with(['(', '[', '{']) {
@@ -233,5 +248,7 @@ mod tests {
     fn compacts_whitespace_outside_strings() {
         assert_eq!(super::compact("[\n  :a,\n  :b\n]"), "[:a, :b]");
         assert_eq!(super::compact("foo(\"a  b\",\n  1)"), "foo(\"a  b\", 1)");
+        assert_eq!(super::compact("[:a, # first\n :b, \"#{x}\"]"), "[:a, :b, \"#{x}\"]");
+        assert_eq!(super::compact("default: ~s(#fff)"), "default: ~s(#fff)");
     }
 }

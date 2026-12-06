@@ -1663,6 +1663,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-ecto-schema"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-elixir-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-efcore-schema"
 version = "0.3.4"
 dependencies = [

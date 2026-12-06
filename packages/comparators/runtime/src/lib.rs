@@ -14,7 +14,9 @@
 //! `{"error": "message"}`. The interpreter also exports
 //! `projections_rules_inspect`, which checks a rules file, and
 //! `projections_rules_cover`, which compares with rule coverage
-//! ([`ComparatorModule::compare_with_coverage`]).
+//! ([`ComparatorModule::compare_with_coverage`]), and the structural rules
+//! entry points `projections_rules_enforce` and `projections_rules_test`
+//! ([`ComparatorModule::structural`]).
 //!
 //! Every run uses a fresh instance in a fresh store with no host functions, a
 //! fuel (instruction) budget and a memory cap, so execution is deterministic and
@@ -99,6 +101,10 @@ impl Default for Limits {
 pub const RULES_INSPECT_EXPORT: &str = "projections_rules_inspect";
 /// The rules comparator module's export that compares with rule coverage.
 pub const RULES_COVER_EXPORT: &str = "projections_rules_cover";
+/// The rules interpreter's export that enforces structural rules against one extraction.
+pub const RULES_ENFORCE_EXPORT: &str = "projections_rules_enforce";
+/// The rules interpreter's export that runs structural rules' tests.
+pub const RULES_TEST_EXPORT: &str = "projections_rules_test";
 
 /// Fuel for a rules comparison. The rules interpreter spends most of its
 /// time allocating, which the interpreter runs slowly; a limit-sized

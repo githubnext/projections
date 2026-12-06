@@ -121,7 +121,7 @@ test('explore, sweep and adopt print their documents', async () => {
   assert.equal(unknown.projections[0].status, 'failed')
 })
 
-test('check, doctor, prepare and the workspaces print their documents', async () => {
+test('check, doctor, prepare, the workspaces and the caches print their documents', async () => {
   const {root, middle} = await repository()
   const report = conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '--trust'])).stdout)
   assert.ok(report.projections.length > 0)
@@ -137,6 +137,7 @@ test('check, doctor, prepare and the workspaces print their documents', async ()
   const later = due.environment.prepare.find(step => step.id === 'later')
   assert.deepEqual([later.state, later.after, later.last.after], ['stale', 'noop', 'noop'])
   conforms('cli/workspace-clean', await ok(root, ['workspace', 'clean', '--json']))
+  conforms('cli/cache-prune', await ok(root, ['cache', 'prune', '--json']))
   // A custom comparator's tests: their cases, coverage and the snapshot --update writes, and a comparator without tests.
   const projections = path.join(root, '.github', 'projections')
   await cp(priorityOrder, projections, {recursive: true, filter: source => !source.endsWith('README.md')})

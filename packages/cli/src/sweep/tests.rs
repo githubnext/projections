@@ -192,6 +192,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             concurrency: 1,
             stop_on_timeouts: false,
             reuse: None,
+            sampling: None,
         },
         &|row| rows.lock().unwrap().push(row),
         &|_| {},
@@ -204,7 +205,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
         broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
         "{broken}"
     );
-    let text = super::text(&[], &rows, &[]);
+    let text = super::text(&[], &rows, &[], None);
     assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
 }
 
@@ -227,7 +228,7 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     let rows = vec![json!({"projection": "api", "status": "ready"})];
     let cells = vec![json!({"projection": "api", "before": "a0", "after": "a1", "status": "failed",
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
-    let text = super::text(&[change], &rows, &cells);
+    let text = super::text(&[change], &rows, &cells, None);
     // The reason ends the summary line, the lines before it under it.
     assert!(text.contains("  api: failed 1/1: TypeError: x is undefined\n"), "{text}");
     assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
@@ -262,7 +263,7 @@ fn sweeps_rank_projections_by_signal_and_say_which_are_noise() {
                 "status": if changed { "changed" } else { "unchanged" }, "changes": usize::from(changed), "steps": usize::from(changed)}));
         }
     }
-    let text = super::text(&changes, &rows, &cells);
+    let text = super::text(&changes, &rows, &cells, None);
     let order: Vec<usize> = ["  schema:", "  map:", "  ci:", "  flags:"]
         .iter()
         .map(|line| text.find(line).unwrap_or_else(|| panic!("{line} in {text}")))
@@ -283,19 +284,23 @@ fn sweeps_rank_projections_by_signal_and_say_which_are_noise() {
         json!({"projection": "ci", "status": "ready"}),
     ];
     let cells: Vec<_> = cells.into_iter().filter(|cell| cell["projection"] != "schema").collect();
-    assert!(super::text(&changes, &rows, &cells).contains("None of these singles out particular changes"));
+    assert!(super::text(&changes, &rows, &cells, None).contains("None of these singles out particular changes"));
 }
 
 #[test]
 fn a_few_changes_are_too_few_to_judge() {
     let cells: Vec<_> = (0..3).map(|_| json!({"projection": "map", "status": "changed"})).collect();
-    let tally = super::signal::tally("map", &cells);
+    let tally = super::signal::tally("map", &cells, None);
     assert_eq!((tally.changed, tally.judged, tally.failed), (3, 3, 0));
     assert_eq!(tally.signal, super::signal::Signal::Unknown);
     let cells: Vec<_> = (0..5)
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
-    assert_eq!(super::signal::tally("map", &cells).signal, super::signal::Signal::Noisy, "4 of 5");
+    assert_eq!(
+        super::signal::tally("map", &cells, None).signal,
+        super::signal::Signal::Noisy,
+        "4 of 5"
+    );
 }
 
 #[test]
@@ -316,7 +321,7 @@ fn presence_comes_before_bot_weighting_and_version_only_changes() {
         cell("unchanged", json!({})),
         cell("unchanged", json!({})),
     ];
-    let tally = super::signal::tally("deps", &cells);
+    let tally = super::signal::tally("deps", &cells, None);
     // The change that added it isn't judged, though a bot made it: only the other six are, weighted as usual.
     assert_eq!(
         (
@@ -334,7 +339,7 @@ fn presence_comes_before_bot_weighting_and_version_only_changes() {
     // Changing only on a bot's change that added it isn't changing on a bot change: with four others judged, it's quiet.
     let mut added = vec![cells[0].clone()];
     added.extend(std::iter::repeat_n(cell("unchanged", json!({})), 4));
-    let tally = super::signal::tally("deps", &added);
+    let tally = super::signal::tally("deps", &added, None);
     assert_eq!((tally.added, tally.judged, tally.bots, tally.signal), (1, 4, 0, Signal::Quiet));
 }
 
@@ -364,7 +369,7 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
                 "changes": 0, "steps": 0, "presence": "absent"}),
         })
         .collect();
-    let tally = super::signal::tally("ci", &cells);
+    let tally = super::signal::tally("ci", &cells, None);
     assert_eq!(
         (tally.changed, tally.judged, tally.added, tally.removed, tally.absent, tally.swept()),
         (0, 0, 1, 0, 9, 10)
@@ -379,7 +384,7 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
     );
     assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
     let rows = vec![json!({"projection": "ci", "status": "ready"})];
-    let text = super::text(&changes, &rows, &cells);
+    let text = super::text(&changes, &rows, &cells, None);
     assert!(
         text.contains("  ci: changed in 0 of 10; added on #1; absent at both revisions of 9 changes\n"),
         "{text}"
@@ -391,14 +396,14 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
             _ => json!({"projection": "ci", "status": "unchanged"}),
         })
         .collect();
-    let tally = super::signal::tally("ci", &cells);
+    let tally = super::signal::tally("ci", &cells, None);
     assert_eq!((tally.changed, tally.judged, tally.removed, tally.signal), (0, 5, 1, Signal::Quiet));
     // Failed on a change and absent on the rest: partly failed, not failed on every change it was swept on.
     let cells = [
         json!({"projection": "ci", "status": "failed"}),
         json!({"projection": "ci", "status": "unchanged", "presence": "absent"}),
     ];
-    let tally = super::signal::tally("ci", &cells);
+    let tally = super::signal::tally("ci", &cells, None);
     assert_eq!((tally.signal, tally.failed_text()), (Signal::Partial, "failed 1/2".to_owned()));
 }
 
@@ -459,16 +464,16 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
             .enumerate()
             .map(|(index, change)| cell("deps", change, ["failed", "changed"].get(index).copied().unwrap_or("unchanged"))),
     );
-    let partial = super::signal::tally("routes", &cells);
+    let partial = super::signal::tally("routes", &cells, None);
     assert_eq!(
         (partial.signal, partial.failed_text()),
         (Signal::Partial, "failed 13/20".to_owned())
     );
-    let failed = super::signal::tally("schema", &cells);
+    let failed = super::signal::tally("schema", &cells, None);
     assert_eq!((failed.signal, failed.failed_text()), (Signal::Failed, "failed 20/20".to_owned()));
-    assert_eq!(super::signal::tally("deps", &cells).signal, Signal::Partial);
+    assert_eq!(super::signal::tally("deps", &cells, None).signal, Signal::Partial);
     let rows = ["routes", "schema", "deps"].map(|id| json!({"projection": id, "status": "ready"}));
-    let text = super::text(&changes, &rows, &cells);
+    let text = super::text(&changes, &rows, &cells, None);
     assert!(
         text.contains("  routes: partial, failed 13/20: Extractor exited with exit status: 1; changed in 0 of the 7 it ran on\n"),
         "{text}"
@@ -541,7 +546,7 @@ fn a_failure_is_its_first_error_not_the_advice_after_it() {
         author: None,
         bot: false,
     };
-    let text = super::text(&[change], &[json!({"projection": "di", "status": "ready"})], &[cell]);
+    let text = super::text(&[change], &[json!({"projection": "di", "status": "ready"})], &[cell], None);
     // The details follow it.
     assert!(text.contains("      Requested SDK version: 10.0.0\n"), "{text}");
     assert!(!text.contains("sdk-not-found"), "{text}");
@@ -885,7 +890,7 @@ fn a_projection_that_changed_only_versions_is_quiet() {
     let cells: Vec<_> = (0..5)
         .map(|index| cell(if index < 2 { "changed" } else { "unchanged" }, index < 2))
         .collect();
-    let tally = super::signal::tally("ci", &cells);
+    let tally = super::signal::tally("ci", &cells, None);
     assert_eq!((tally.changed, tally.versions, tally.judged), (0, 2, 5));
     assert_eq!(tally.signal, super::signal::Signal::Quiet);
     assert!(
@@ -894,7 +899,7 @@ fn a_projection_that_changed_only_versions_is_quiet() {
             .contains("only versions changed on these 5 changes (a dependency or action bump on 2 of them)")
     );
     let rows = [json!({"projection": "ci", "status": "ready"})];
-    let ranked = super::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>());
+    let ranked = super::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>(), None);
     let advice = super::signal::advice(&ranked);
     assert!(
         advice.contains("Only versions changed (dependency or action bumps): ci."),
@@ -935,13 +940,13 @@ fn bot_changes_count_a_quarter_in_a_ranking() {
     };
     // Changing on every one of 7 bot bumps and 1 of 13 other changes: 8 of 20 would be steady; it's rare on the
     // changes people made.
-    let busy = tally("deps", &cells(13, 1, 7, 7));
+    let busy = tally("deps", &cells(13, 1, 7, 7), None);
     assert_eq!((busy.changed, busy.bots, busy.judged, busy.bots_judged), (8, 7, 20, 7));
     assert_eq!(busy.signal, Signal::Rare);
     // Changing on every change people made, and no bot bump: 13 of 20 would be steady; it's noisy.
-    assert_eq!(tally("deps", &cells(13, 13, 7, 0)).signal, Signal::Noisy);
+    assert_eq!(tally("deps", &cells(13, 13, 7, 0), None).signal, Signal::Noisy);
     // Changing only on bot changes is quiet, once enough other changes were judged, and says so.
-    let botted = tally("deps", &cells(13, 0, 7, 7));
+    let botted = tally("deps", &cells(13, 0, 7, 7), None);
     assert_eq!(botted.signal, Signal::Quiet);
     assert!(
         super::signal::note(&botted)
@@ -952,11 +957,11 @@ fn bot_changes_count_a_quarter_in_a_ranking() {
     );
     let rows = [json!({"projection": "deps", "status": "ready"})];
     let swept = cells(13, 0, 7, 7);
-    let advice = super::signal::advice(&super::signal::ranked(&rows, &swept.iter().collect::<Vec<_>>()));
+    let advice = super::signal::advice(&super::signal::ranked(&rows, &swept.iter().collect::<Vec<_>>(), None));
     assert!(advice.contains("Changed only on bot updates: deps."), "{advice}");
     assert!(!advice.contains("Worth a look"), "{advice}");
     // A sweep of mostly bot changes still judges by them, at their weight.
-    assert_eq!(tally("deps", &cells(2, 0, 18, 3)).signal, Signal::Rare);
+    assert_eq!(tally("deps", &cells(2, 0, 18, 3), None).signal, Signal::Rare);
     // Within a signal, more weighted changes rank first: changes people made outweigh bot changes.
     let rows = [
         json!({"projection": "bots", "status": "ready"}),
@@ -970,7 +975,7 @@ fn bot_changes_count_a_quarter_in_a_ranking() {
     for cell in swept.iter_mut().take(20) {
         cell["projection"] = json!("bots");
     }
-    let ranked = super::signal::ranked(&rows, &swept.iter().collect::<Vec<_>>());
+    let ranked = super::signal::ranked(&rows, &swept.iter().collect::<Vec<_>>(), None);
     let order: Vec<_> = ranked.iter().map(|(row, _)| row["projection"].as_str().unwrap()).collect();
     assert_eq!(order, ["people", "bots"]);
 }
@@ -1135,6 +1140,7 @@ fn counted_sweep(
             concurrency: 2,
             stop_on_timeouts: false,
             reuse: results,
+            sampling: None,
         },
         &|_| {},
         &|cell| cells.lock().unwrap().push(cell.value),
@@ -1332,6 +1338,136 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
 }
 
 #[test]
+fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates() {
+    use super::sample::{Pool, Sampling, Touch};
+    use super::signal::{Signal, tally};
+    let commits: Vec<String> = (0..10).map(|index| format!("{index:040}")).collect();
+    let pool = Pool {
+        commits: commits.clone(),
+        files: vec![Vec::new(); 10],
+        held: 10,
+    };
+    let touched = std::collections::HashMap::from([
+        ("busy".to_owned(), vec![true; 10]),
+        ("some".to_owned(), (0..10).map(|index| index % 3 == 0).collect()),
+        ("none".to_owned(), vec![false; 10]),
+    ]);
+    let sampling = Sampling::new(&pool, &touched, 2);
+    // Spread across the changes that touch each: the newest and the oldest of them.
+    assert_eq!(sampling.samples["busy"].commits, [commits[0].clone(), commits[9].clone()]);
+    assert_eq!(sampling.samples["some"].touching, 4);
+    assert_eq!(sampling.samples["some"].commits, [commits[0].clone(), commits[9].clone()]);
+    // None touched, none sampled; fewer than asked for, all of them.
+    assert_eq!((sampling.samples["none"].touching, sampling.samples["none"].commits.len()), (0, 0));
+    let few = Sampling::new(&pool, &touched, 5);
+    assert_eq!(few.samples["some"].commits.len(), 4);
+    assert_eq!(sampling.commits(&pool), [commits[0].clone(), commits[9].clone()]);
+    assert!(!sampling.includes("none", &commits[0]) && sampling.includes("busy", &commits[9]));
+    assert!(
+        sampling.includes("unsampled", &commits[5]),
+        "a projection without a sample sweeps every change"
+    );
+    let row = sampling.annotate(json!({"projection": "some", "status": "ready"}));
+    assert_eq!(super::sample::sampled_text(&row).as_deref(), Some("sampled 2 of 4 touching"));
+
+    let cells = |id: &str, changed: usize, of: usize| -> Vec<serde_json::Value> {
+        (0..of)
+            .map(|index| json!({"projection": id, "status": if index < changed { "changed" } else { "unchanged" }}))
+            .collect()
+    };
+    let touch = |touching: usize, window: usize| Some(Touch { touching, window });
+    // Changed on every one of its 5 sampled changes, but changes touch it on 5 of 40: rare, not noisy.
+    assert_eq!(tally("p", &cells("p", 5, 5), None).signal, Signal::Noisy);
+    assert_eq!(tally("p", &cells("p", 5, 5), touch(5, 40)).signal, Signal::Rare);
+    // Touching every change, it is judged as before.
+    assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
+    // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
+    assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
+    assert_eq!(tally("p", &cells("p", 2, 2), touch(4, 10)).signal, Signal::Unknown);
+    // No change touched it: quiet, and said so.
+    let none = tally("p", std::iter::empty(), touch(0, 10));
+    assert_eq!(none.signal, Signal::Quiet);
+    assert_eq!(
+        super::signal::note(&none).unwrap(),
+        "none of these 10 changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
+    );
+}
+
+#[test]
+fn a_projection_reads_its_scope_or_what_its_inputs_name_else_anywhere() {
+    use super::sample::footprint;
+    let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
+    // What `execution.scope` names is all the extractor is given, whatever extractor it is.
+    let mut custom = definition(json!({"command": ["./extract"]}), json!({}));
+    custom["execution"] = json!({"scope": ["./modules/caddyhttp", "go.mod"]});
+    assert_eq!(footprint(&custom), Some(vec!["modules/caddyhttp".to_owned(), "go.mod".to_owned()]));
+    // Extractors that read only what their inputs name.
+    assert_eq!(
+        footprint(&definition(
+            json!("github-actions-jobs"),
+            json!({"workflowPath": ".github/workflows/ci.yml"})
+        )),
+        Some(vec![".github/workflows/ci.yml".to_owned()])
+    );
+    // Paths are resolved as any definition's: `.` segments dropped.
+    assert_eq!(
+        footprint(&definition(json!("go-dependencies"), json!({"module": "services/./api/"}))),
+        Some(vec!["services/api".to_owned()])
+    );
+    // A module at the root reads the whole repository.
+    assert_eq!(
+        footprint(&definition(json!("go-dependencies"), json!({}))),
+        Some(vec![String::new()])
+    );
+    assert!(super::sample::within("cmd/main.go", ""));
+    // Lockfiles and documents the inputs name, or their defaults; a Rails application around its schema or routes.
+    assert_eq!(
+        footprint(&definition(json!("mix-dependencies"), json!({"root": "apps/web"}))),
+        Some(vec!["apps/web".to_owned()])
+    );
+    assert_eq!(
+        footprint(&definition(json!("bundler-dependencies"), json!({}))),
+        Some(vec!["Gemfile.lock".to_owned(), "gems.locked".to_owned()])
+    );
+    assert_eq!(
+        footprint(&definition(json!("openapi-spec"), json!({"document": "api/openapi.yaml"}))),
+        Some(vec!["api/openapi.yaml".to_owned()])
+    );
+    assert_eq!(
+        footprint(&definition(json!("prisma-schema"), json!({"schemas": ["db/a.prisma", "db/b"]}))),
+        Some(vec!["db/a.prisma".to_owned(), "db/b".to_owned()])
+    );
+    assert_eq!(
+        footprint(&definition(
+            json!("rails-routes"),
+            json!({"routes": "services/web/config/routes.rb"})
+        )),
+        Some(vec!["services/web".to_owned()])
+    );
+    assert_eq!(
+        footprint(&definition(json!("rails-schema"), json!({"schema": "db/schema.rb"}))),
+        Some(vec![String::new()])
+    );
+    // Discovering their files, they read wherever those are.
+    assert_eq!(footprint(&definition(json!("prisma-schema"), json!({}))), None);
+    assert_eq!(footprint(&definition(json!("rails-schema"), json!({"inflections": "x.rb"}))), None);
+    // Anything else may read anywhere: an API can re-export another project's.
+    assert_eq!(footprint(&definition(json!("rust-public-api"), json!({"package": "facade"}))), None);
+    // Python dependencies follow a requirements file's `-r` includes out of their project.
+    assert_eq!(
+        footprint(&definition(json!("python-dependencies"), json!({"root": "backend"}))),
+        None
+    );
+    assert_eq!(
+        footprint(&definition(
+            json!("typescript-public-api"),
+            json!({"tsconfig": "api/tsconfig.json"})
+        )),
+        None
+    );
+}
+
+#[test]
 fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
@@ -1343,6 +1479,7 @@ fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
         since: Some(super::Window::resolve(&runner, root, given).unwrap()),
         head: Some("a".repeat(40)),
         commits: vec!["b".repeat(40)],
+        ..Default::default()
     };
     let head = "a".repeat(40);
     let asks =
@@ -1368,6 +1505,16 @@ fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
 }
 
 #[test]
+fn the_files_each_change_touched_are_read_whatever_their_names_hold() {
+    let (a, b) = ("a".repeat(40), "b".repeat(40));
+    // As `git log -z --name-only --format=/%H` lists them: a path may hold any byte but NUL, `\x01` and newlines too.
+    let listed = format!("/{a}\0\na\x01b\0b/go.mod\0\nweird\0/{b}\0\nc\0");
+    let files = super::sample::parse_files(listed.as_bytes());
+    assert_eq!(files[&a], ["a\x01b", "b/go.mod", "\nweird"]);
+    assert_eq!(files[&b], ["c"]);
+}
+
+#[test]
 fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
@@ -1378,4 +1525,34 @@ fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
     assert!(projections.contains(&"ghost".to_owned()), "{projections:?}");
     // One adopted under another ID that no definition has either is tried by its own.
     assert!(projections.contains(&"kept".to_owned()), "{projections:?}");
+}
+
+#[test]
+fn bot_weighting_and_a_touch_window_combine() {
+    use super::sample::Touch;
+    use super::signal::{Signal, tally};
+    // 4 changes people made (`human_changed` of them changed it) and 4 bot changes that all changed it.
+    let cells = |human_changed: usize| -> Vec<serde_json::Value> {
+        let cell =
+            |changed: bool, bot: bool| json!({"projection": "deps", "status": if changed { "changed" } else { "unchanged" }, "bot": bot});
+        (0..4)
+            .map(|index| cell(index < human_changed, false))
+            .chain((0..4).map(|_| cell(true, true)))
+            .collect()
+    };
+    let touch = |touching: usize, window: usize| Some(Touch { touching, window });
+    // Every sampled change changed it: noisy when every change of the window touches it, rare when few do.
+    assert_eq!(tally("deps", &cells(4), None).signal, Signal::Noisy);
+    assert_eq!(tally("deps", &cells(4), touch(8, 10)).signal, Signal::Noisy);
+    assert_eq!(tally("deps", &cells(4), touch(8, 40)).signal, Signal::Rare);
+    // 1 of 4 people's changes and every bot bump, weighted to 8 of 20 shares: steady over the whole window, rare when
+    // changes touch it on 8 of 40.
+    let mixed = tally("deps", &cells(1), touch(8, 8));
+    assert_eq!(
+        (mixed.weighted_changed(), mixed.weighted_judged(), mixed.signal),
+        (8, 20, Signal::Steady)
+    );
+    assert_eq!(tally("deps", &cells(1), touch(8, 40)).signal, Signal::Rare);
+    // Changing only on bot bumps is quiet however rarely changes touch it, once every change that does was swept.
+    assert_eq!(tally("deps", &cells(0), touch(8, 40)).signal, Signal::Quiet);
 }

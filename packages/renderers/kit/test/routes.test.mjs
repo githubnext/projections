@@ -801,6 +801,25 @@ test('morphs that would meet are redrawn alike whichever way the move runs', asy
   assert.deepEqual([...reverse].toSorted(), [...forward].toSorted())
 })
 
+test('routes from different cards never run along one another, a corridor around a row of cards neither', async () => {
+  // Two cards over a row: one's routes fan out to the row, the other's one route (into a block under the row) runs a
+  // corridor between the row's cards. It turns into the corridor on a track of its own, not along the first card's runs,
+  // where the two would read as one line.
+  const extraction = await fixture('release-channels')
+  const layout = await layoutOf(extraction)
+  const from = new Map(extraction.relationships.map(relationship => [relationship.id, relationship.from]))
+  const routes = [...layout.routes].filter(([id]) => from.has(id))
+  const issues = new Set()
+  for (const [at, [a, route]] of routes.entries()) {
+    for (const [b, other] of routes.slice(at + 1)) {
+      if (from.get(a) === from.get(b)) continue
+      const shared = Math.max(sharedCourse(route, other), sharedCourse(other, route))
+      if (shared > 12) issues.add(`${from.get(a)} and ${from.get(b)}: ${shared}`)
+    }
+  }
+  assert.deepEqual([...issues], [])
+})
+
 test('a route crosses the cards its course passes through, not those it leaves, reaches or only grazes', async () => {
   const kit = await import('../dist/index.js')
   const card = (id, x, y) => ({id, x, y, width: 100, height: 40})

@@ -26,6 +26,10 @@ to the next page you're likely to need.
    [security architecture](guides/security.md) for supported platforms and
    execution boundaries.
 
+For the broader picture of what projections are for, from planning a system to
+giving agents a view of it and enforcing its structure, read
+[Beyond change review](guides/beyond-review.md).
+
 To browse what comes out of the box, look through [the gallery](gallery.md) for
 examples of every built-in renderer, or open [the built-ins](builtins/README.md)
 for a dedicated page on each built-in extractor, renderer, and the default

@@ -120,11 +120,33 @@ async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
-function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
-  const failures: string[] = []
+/**
+ * The offset most items share between two loads, when they share one: a view scrolled to a change below the fold moves
+ * everything by the same amount, which is a scroll, not a shift.
+ */
+function scrolled(on: Map<string, EntitySample>, off: Map<string, EntitySample>): [number, number] {
+  const counts = new Map<string, {offset: [number, number]; count: number}>()
+  let total = 0
   for (const [key, sample] of on) {
     const other = off.get(key)
-    if (other && other.box.join(',') !== sample.box.join(',')) {
+    if (other?.box[2] !== sample.box[2] || other.box[3] !== sample.box[3]) continue
+    const offset: [number, number] = [sample.box[0] - other.box[0], sample.box[1] - other.box[1]]
+    const found = counts.get(offset.join(',')) ?? {offset, count: 0}
+    found.count += 1
+    counts.set(offset.join(','), found)
+    total += 1
+  }
+  const most = [...counts.values()].toSorted((a, b) => b.count - a.count)[0]
+  return most !== undefined && most.count * 2 > total ? most.offset : [0, 0]
+}
+
+function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
+  const failures: string[] = []
+  const [dx, dy] = scrolled(on, off)
+  for (const [key, sample] of on) {
+    const other = off.get(key)
+    const [x, y, width, height] = sample.box
+    if (other && [x - dx, y - dy, width, height].join(',') !== other.box.join(',')) {
       failures.push(
         `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,
       )

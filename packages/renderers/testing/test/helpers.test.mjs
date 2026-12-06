@@ -222,6 +222,43 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('stable-layout takes a view scrolled to a change below the fold as a scroll, and still finds what moved', async () => {
+  // With highlighting the diff opens scrolled to its change, so every item sits 3639 px higher; one item also moves.
+  let highlighted = false
+  let moving = false
+  const items = ['a', 'b', 'c']
+  const sample = (key, index) => ({
+    key,
+    id: key,
+    box: [0, index * 40 - (highlighted ? 3639 : 0) + (highlighted && moving && key === 'c' ? 4 : 0), 10, 10],
+    opacity: 1,
+    paint: 'plain',
+    text: key,
+    parts: [],
+    categories: {},
+  })
+  const driver = {
+    async load(_subject, options) {
+      highlighted = options.highlighting === 1
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}, steps: []}
+    },
+    seek: () => Promise.resolve(),
+    state: () => ({selections: []}),
+    async measure(call) {
+      if (call === 'samples') return items.map(sample)
+      if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
+      return []
+    },
+    sleep: () => Promise.resolve(),
+  }
+  const [scroll] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(scroll.status, 'pass', scroll.details.join('\n'))
+  moving = true
+  const [shift] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(shift.status, 'fail')
+  assert.match(shift.details[0], /"c" is at \[0, 80, 10, 10\] without highlighting but \[0, -3555, 10, 10\] with it/u)
+})
+
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
   // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
   // presents it; an unchanged comparison draws the same card plain and presenting nothing.

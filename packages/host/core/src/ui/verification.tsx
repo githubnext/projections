@@ -171,6 +171,23 @@ export function VerificationPanel({verification: v}: {verification: Verification
   )
 }
 
+/** Whether the figure shows the violations toggle: with violating items, or while its filter is on. */
+function figureShown(p: ProjectionController) {
+  const pressed = sameSummaryFilter(p.summaryFilter, violationsFilter)
+  return {pressed, filterable: p.violatingRows.length > 0 || pressed}
+}
+
+/**
+ * What the verification's figure shows, for the summary bar's sizing key (`useSummaryFit`): the bar measures again
+ * whenever it changes, whether the toggle appears, presses or the status reads differently.
+ */
+export function verificationFitKey(p: ProjectionController): string {
+  const v = p.verification
+  if (!v) return ''
+  const {pressed, filterable} = figureShown(p)
+  return [filterable ? violationsText(v.violations) : verificationStatus(v), filterable, pressed, verificationPasses(v)].join('/')
+}
+
 /**
  * The verification's figure at the summary bar's end: "2 rule violations", a toggle that shows only the items that
  * break a rule, and beside it a button that opens the whole verification (`VerificationPanel`). Without violating
@@ -180,8 +197,7 @@ export function VerificationPanel({verification: v}: {verification: Verification
 export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
   const v = p.verification
   if (!v) return null
-  const pressed = sameSummaryFilter(p.summaryFilter, violationsFilter)
-  const filterable = p.violatingRows.length > 0 || pressed
+  const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
   return (
     <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">

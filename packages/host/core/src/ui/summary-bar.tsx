@@ -23,7 +23,7 @@ import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './componen
 import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase} from './summary-button.js'
-import {VerificationFigure} from './verification.js'
+import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
   added: 'pj:text-added',
@@ -293,7 +293,7 @@ export function SummaryBar({
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
   const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
   const lead = presenceLabel(p.presence)
-  const rules = p.verification ? `${p.verification.violations}/${p.verification.unjudged.length}/${p.violatingRows.length}` : ''
+  const rules = verificationFitKey(p)
   const shown = useSummaryFit(
     bar,
     figures.length,

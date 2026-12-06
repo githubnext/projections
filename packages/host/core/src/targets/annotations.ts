@@ -1,6 +1,6 @@
 import type {AnnotationTone} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from '../model.js'
-import {resolveTarget, type TargetAnnotation} from './target.js'
+import {targetResolver, type TargetAnnotation} from './target.js'
 
 /**
  * Combines target annotations into one marker per presented row, and lists
@@ -17,14 +17,18 @@ export function placeAnnotations(
 } {
   const byRow = new Map<string, TargetAnnotation[]>()
   const unplaced: TargetAnnotation[] = []
+  // Rows and items are indexed once: a verification may mark thousands of items.
+  const resolve = targetResolver(subject, rows)
   for (const annotation of annotations) {
-    const resolution = resolveTarget(subject, rows, annotation.target)
+    const resolution = resolve(annotation.target)
     const rowId = resolution.status === 'present' ? resolution.rowId : resolution.rowId
     if (rowId === undefined) {
       unplaced.push(annotation)
       continue
     }
-    byRow.set(rowId, [...(byRow.get(rowId) ?? []), annotation])
+    const list = byRow.get(rowId)
+    if (list) list.push(annotation)
+    else byRow.set(rowId, [annotation])
   }
   const marks = [...byRow].map(([id, list]) => {
     const counted = list.filter(item => item.count !== undefined)

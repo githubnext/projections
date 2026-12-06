@@ -17,18 +17,26 @@ export const distAllowance = 5_000
 /** About how long the link that replaces a Fixes section is (tools/scripts/release-notes.mjs writes it). */
 const fixesLinkLength = 300
 
-/** Each line of `markdown`, and whether it is inside a fenced code block (its fences included), where `#` isn't a heading. */
+/**
+ * Each line of `markdown`, and whether it is in fenced code (its fences included), where `#` isn't a heading. A fence
+ * that never closes is taken as text, so a stray one can't hide every heading after it (older releases' among them).
+ */
 function fencedLines(markdown: string): {line: string; fenced: boolean}[] {
-  let fence: string | undefined
-  return markdown.split('\n').map(line => {
-    const marker = /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
-    if (fence !== undefined) {
-      if (marker?.startsWith(fence.charAt(0)) && marker.length >= fence.length && line.trim() === marker) fence = undefined
-      return {line, fenced: true}
-    }
-    if (marker !== undefined) fence = marker
-    return {line, fenced: marker !== undefined}
-  })
+  const lines = markdown.split('\n')
+  const marker = (line: string) => /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
+  const fenced = lines.map(() => false)
+  for (let index = 0; index < lines.length; index += 1) {
+    const open = marker(lines[index] ?? '')
+    if (open === undefined) continue
+    const close = lines.findIndex((line, at) => {
+      const found = marker(line)
+      return at > index && found !== undefined && found.startsWith(open.charAt(0)) && found.length >= open.length && line.trim() === found
+    })
+    if (close < 0) continue
+    fenced.fill(true, index, close + 1)
+    index = close
+  }
+  return lines.map((line, index) => ({line, fenced: fenced[index] ?? false}))
 }
 
 /** The index of the first line after `start` that is a heading of `level` or above outside fenced code, else the end. */

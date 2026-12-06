@@ -26,25 +26,41 @@ export const bodyLength = text => text.length
 
 const notesHeading = '## Release Notes'
 
+const fenceMarker = line => /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
+
+/**
+ * Which `lines` are in fenced code, fences included. A fence that never closes is taken as text, so a stray one can't
+ * hide every heading after it (dist's own sections among them).
+ */
+export function fencedLines(lines) {
+  const fenced = lines.map(() => false)
+  for (let index = 0; index < lines.length; index += 1) {
+    const open = fenceMarker(lines[index])
+    if (!open) continue
+    const close = lines.findIndex((line, at) => {
+      const marker = fenceMarker(line)
+      return at > index && marker?.startsWith(open.charAt(0)) && marker.length >= open.length && line.trim() === marker
+    })
+    if (close < 0) continue
+    fenced.fill(true, index, close + 1)
+    index = close
+  }
+  return fenced
+}
+
 /** Each Markdown heading outside fenced code: its level, text and the offset its line starts at. */
 function headings(markdown) {
   const found = []
-  let fence
+  const lines = markdown.split('\n')
+  const fenced = fencedLines(lines)
   let offset = 0
-  for (const line of markdown.split('\n')) {
-    const marker = /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
-    if (fence) {
-      if (marker?.startsWith(fence.charAt(0)) && marker.length >= fence.length && line.trim() === marker) fence = undefined
-    } else if (marker) {
-      fence = marker
-    } else {
-      const heading = /^(#{1,6})[ \t](.*)$/u.exec(line)
-      if (heading) {
-        // Without an optional closing sequence of #s.
-        const text = heading[2].trim()
-        const closing = text.search(/[ \t]#+$/u)
-        found.push({level: heading[1].length, text: closing < 0 ? text : text.slice(0, closing).trimEnd(), offset})
-      }
+  for (const [index, line] of lines.entries()) {
+    const heading = fenced[index] ? undefined : /^(#{1,6})[ \t](.*)$/u.exec(line)
+    if (heading) {
+      // Without an optional closing sequence of #s.
+      const text = heading[2].trim()
+      const closing = text.search(/[ \t]#+$/u)
+      found.push({level: heading[1].length, text: closing < 0 ? text : text.slice(0, closing).trimEnd(), offset})
     }
     offset += line.length + 1
   }

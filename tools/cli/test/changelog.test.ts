@@ -264,3 +264,9 @@ test("a prerelease's notes are checked where dist reads them: its own section if
   t.after(() => rmSync(base, {recursive: true, force: true}))
   assert.equal(changelogReport(base, {version: '0.4.0-beta.1'}).status, 'fail')
 })
+
+test("a code fence that never closes doesn't carry a version's notes into older releases", () => {
+  const text = ['## v0.3.2', '', '- **Fix** (#1).', '  ```sh', '', '## v0.3.1', '', '- Old.'].join('\n')
+  assert.equal(versionNotes(text, '0.3.2')?.notes, '- **Fix** (#1).\n  ```sh')
+  assert.equal(versionNotes(text, '0.3.1')?.notes, '- Old.')
+})

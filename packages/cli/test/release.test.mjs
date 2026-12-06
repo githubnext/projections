@@ -282,6 +282,14 @@ test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then
   assert.throws(() => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}), /without its notes/u)
 })
 
+test("a code fence in the notes that never closes hides no heading, so dist's sections always stay", () => {
+  const tail = '## Install x 1.0.0\n\nThe installers.\n'
+  const body = `## Release Notes\n\n- **A fix** (#1).\n  \x60\x60\x60sh\n${'i'.repeat(400)}\n\n${tail}`
+  const fitted = fitReleaseBody(body, {fixesUrl: 'f', notesUrl: 'n', limit: 200})
+  assert.equal(fitted.shortened, 'notes')
+  assert.ok(fitted.body.endsWith(tail), fitted.body)
+})
+
 test("a release's Fixes link points at its own section of CHANGELOG.md, a prerelease's at its base version's", () => {
   const changelog = [
     '# Changelog',

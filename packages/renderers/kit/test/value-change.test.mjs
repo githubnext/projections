@@ -29,7 +29,7 @@ test('a value change marks what it draws as a changed value, cut to its limit wi
   const long = 'postgres://reporting-replica.internal.example.com:5432/analytics'
   const markup = html(createElement(ValueChange, {before: 'postgres://primary.internal.example.com/app', after: long, limit: 32}))
   assert.match(markup, marked)
-  assert.match(markup, new RegExp(`title="${long.replaceAll('.', '\\.')}"`, 'u'))
+  assert.ok(markup.includes(`title="${long}"`), 'the tooltip has the whole value')
   assert.ok(!plain(markup).includes(long), 'the whole value is left to the tooltip')
   assert.match(html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text'})), marked)
   assert.equal(plain(html(createElement(ValueChange, {before: long, after: 'x', limit: false}))).includes(long), true)

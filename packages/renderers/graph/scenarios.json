@@ -506,13 +506,6 @@
       "extraction": "fixtures/feature-flags-after.json"
     },
     {
-      "id": "release-channels",
-      "title": "Release channels",
-      "description": "Two surfaces side by side: one shows a row of five flags, the other a block of sixteen under the row, whose route passes the first's.",
-      "renderer": "dag",
-      "extraction": "fixtures/release-channels.json"
-    },
-    {
       "id": "snapshot",
       "title": "Single extraction",
       "description": "One revision, with no comparison language.",
@@ -811,6 +804,13 @@
       "description": "A CI pipeline of 22 jobs that all start on push, and four gate jobs that each need up to five of them, drops its Python 3.9 tests for Python 3.14 tests, which release now needs too. The jobs wrap into rows six wide rather than one row thousands of pixels across, each keeping its cell in both revisions.",
       "before": "fixtures/parallel-jobs-before.json",
       "after": "fixtures/parallel-jobs-after.json"
+    },
+    {
+      "id": "release-channels",
+      "title": "Release channels",
+      "description": "Two surfaces side by side: one shows a row of five flags, the other a block of sixteen under the row, whose route passes the first's.",
+      "renderer": "dag",
+      "extraction": "fixtures/release-channels.json"
     },
     {
       "renderer": "architecture",

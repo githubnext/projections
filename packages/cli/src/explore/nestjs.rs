@@ -4,6 +4,8 @@
 //! TypeScript is installed there, and not at the root, needs `inputs.entry` set to be found at all.
 
 use serde_json::{Value, json};
+
+use super::committed::{Committed, EVERY_REVISION};
 use std::path::Path;
 
 pub(super) const EXTRACTOR: &str = "nestjs-di";
@@ -16,7 +18,14 @@ const MOST_READ: usize = 2_000;
 /// Prepares the `nestjs-di` `definition` (the extractor `id`) for the project in the repository at `root`, whose
 /// `files` hold the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
 /// `src/main.ts` that calls `NestFactory`, and returns what the proposal needs. `None` for another extractor.
-pub(super) fn prepare(definition: &mut Value, id: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<Vec<Value>> {
+pub(super) fn prepare(
+    definition: &mut Value,
+    id: &str,
+    root: &Path,
+    files: &[String],
+    matched: &[(&str, &String)],
+    committed: &Committed,
+) -> Option<Vec<Value>> {
     if id != EXTRACTOR {
         return None;
     }
@@ -52,9 +61,9 @@ pub(super) fn prepare(definition: &mut Value, id: &str, root: &Path, files: &[St
     let start = entry
         .as_deref()
         .map_or("", |entry| entry.rsplit_once('/').map_or("", |(directory, _)| directory));
-    needs.extend(super::typescript::installed(&project, start));
+    needs.extend(super::typescript::installed(&project, start, committed));
     if let Some(entry) = &entry {
-        needs.extend(core(&project, files, entry));
+        needs.extend(core(&project, files, entry, committed));
     }
     Some(needs)
 }
@@ -91,8 +100,11 @@ fn bootstraps(project: &Path, files: &[String], matched: &[(&str, &String)]) -> 
         .collect()
 }
 
-/// Why the application's own `@nestjs/core`, resolved from the package that holds `entry`, can't run the extractor.
-fn core(project: &Path, files: &[String], entry: &str) -> Option<Value> {
+/// Why the application's own `@nestjs/core`, resolved from the package that holds `entry`, can't run the extractor, in
+/// the working tree or in every revision a sweep or comparison reads: each installs its own Node packages from its
+/// lockfile, so a version older than the preview mode that the last commit's manifests declare stays a need, with a
+/// note that every revision needs the install, even when the working tree has a newer one.
+fn core(project: &Path, files: &[String], entry: &str, committed: &Committed) -> Option<Value> {
     let mut package = entry;
     let directory = loop {
         package = package.rsplit_once('/').map_or("", |(directory, _)| directory);
@@ -105,6 +117,26 @@ fn core(project: &Path, files: &[String], entry: &str) -> Option<Value> {
             break package;
         }
     };
+    let older = |(major, minor): (u32, u32)| major < MINIMUM_NEST[0] || (major == MINIMUM_NEST[0] && minor < MINIMUM_NEST[1]);
+    let here = core_here(project, directory, older);
+    let declared = committed
+        .declared(directory, "@nestjs/core")
+        .filter(|declared| declared.alias().is_none());
+    let Some(declared) = declared.filter(|declared| declared.version().is_some_and(older)) else {
+        return here;
+    };
+    let note = match here {
+        None => format!("upgraded only in this working tree: {EVERY_REVISION}"),
+        Some(_) => EVERY_REVISION.to_owned(),
+    };
+    Some(json!({"kind": "install", "message": format!(
+        "the application's @nestjs/core is {} in {}, older than {}.{}, which has the preview mode the extractor reads: upgrade it ({note})",
+        declared.range, declared.manifest, MINIMUM_NEST[0], MINIMUM_NEST[1])}))
+}
+
+/// Why the `@nestjs/core` installed for `directory` in the working tree can't run the extractor: none is installed, or
+/// it is `older` than the preview mode.
+fn core_here(project: &Path, directory: &str, older: impl Fn((u32, u32)) -> bool) -> Option<Value> {
     let Some(manifest) = super::typescript::package(project, directory, "@nestjs/core") else {
         return Some(json!({"kind": "install", "message": format!(
             "the application's own @nestjs/core isn't installed: run {}",
@@ -117,7 +149,7 @@ fn core(project: &Path, files: &[String], entry: &str) -> Option<Value> {
         .map_while(|part| part.parse().ok())
         .collect();
     let (major, minor) = (*version.first()?, version.get(1).copied().unwrap_or(0));
-    (major < MINIMUM_NEST[0] || (major == MINIMUM_NEST[0] && minor < MINIMUM_NEST[1])).then(|| {
+    older((major, minor)).then(|| {
         json!({"kind": "install", "message": format!(
             "the application's @nestjs/core is {}, older than {}.{}, which has the preview mode the extractor reads: upgrade it",
             manifest["version"].as_str().unwrap_or_default(), MINIMUM_NEST[0], MINIMUM_NEST[1])})
@@ -159,7 +191,15 @@ mod tests {
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[4]), ("**/*.module.ts", &files[5])];
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         // Nothing is installed: the proposal needs TypeScript and NestJS, each from the server package.
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(root.path()),
+        )
+        .unwrap();
         assert_eq!(definition["inputs"]["entry"], "server/src/main.ts");
         let messages: Vec<&str> = needs.iter().map(|need| need["message"].as_str().unwrap()).collect();
         assert_eq!(
@@ -180,22 +220,70 @@ mod tests {
         );
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         assert_eq!(
-            prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap(),
+            prepare(
+                &mut definition,
+                EXTRACTOR,
+                root.path(),
+                &files,
+                &matched,
+                &Committed::working_tree(root.path())
+            )
+            .unwrap(),
             Vec::<Value>::new()
+        );
+        // Upgraded only in the working tree, it is still too old at every revision that installs what the last commit
+        // declares.
+        let commit = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(commit.path().join("server")).unwrap();
+        std::fs::write(
+            commit.path().join("server/package.json"),
+            r#"{"dependencies": {"@nestjs/core": "^8.4.7", "typescript": "^5.9.3"}}"#,
+        )
+        .unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(commit.path()),
+        )
+        .unwrap();
+        assert_eq!(
+            needs,
+            [json!({"kind": "install", "message": format!(
+                "the application's @nestjs/core is ^8.4.7 in server/package.json, older than 9.3, which has the preview mode the extractor reads: upgrade it (upgraded only in this working tree: {})",
+                super::super::committed::EVERY_REVISION)})]
         );
         // A NestJS too old for preview mode is a need.
         write(
             "server/node_modules/@nestjs/core/package.json",
             r#"{"name": "@nestjs/core", "version": "8.4.7"}"#,
         );
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(root.path()),
+        )
+        .unwrap();
         assert!(needs[0]["message"].as_str().unwrap().contains("older than 9.3"), "{needs:?}");
         // Two bootstrap files need configuration.
         write("server/src/worker.ts", "NestFactory.createMicroservice(AppModule)");
         let files: Vec<String> = files.iter().cloned().chain(["server/src/worker.ts".to_owned()]).collect();
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[4])];
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(root.path()),
+        )
+        .unwrap();
         assert!(definition["inputs"].get("entry").is_none());
         assert_eq!(needs[0]["kind"], "configuration");
         assert!(
@@ -205,13 +293,31 @@ mod tests {
                 .contains("server/src/main.ts, server/src/worker.ts"),
             "{needs:?}"
         );
-        assert!(prepare(&mut definition, "spring-di", root.path(), &files, &matched).is_none());
+        assert!(
+            prepare(
+                &mut definition,
+                "spring-di",
+                root.path(),
+                &files,
+                &matched,
+                &Committed::working_tree(root.path())
+            )
+            .is_none()
+        );
         // A bootstrap file at the root is found from a module below it.
         write("main.ts", "NestFactory.create(AppModule)");
         let files: Vec<String> = ["main.ts".to_owned(), "app/app.module.ts".to_owned()].into();
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[1])];
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(root.path()),
+        )
+        .unwrap();
         assert_eq!(definition["inputs"]["entry"], "main.ts");
     }
 }

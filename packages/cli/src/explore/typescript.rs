@@ -11,17 +11,20 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
 mod group;
 mod imports;
+mod install;
 mod plan;
 pub(super) mod tsconfig;
 mod versions;
 
 use group::{Proposed, group};
 use imports::{placeholder_module, unbuilt, workspace_packages};
+pub(super) use install::{install_command, installed};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
@@ -29,17 +32,19 @@ pub(super) const EXTRACTOR: &str = "typescript-public-api";
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
 /// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too. The
 /// packages' proposals, those that can share one picture as one ([`group`]).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
     files: &[String],
     tracked: &[String],
+    committed: &Committed,
     authored: &[&Value],
     pattern: &str,
     count: usize,
 ) -> Vec<Value> {
     let project = crate::project::directory(root);
-    let (proposed, empty) = packages(root, descriptor, files, tracked, authored);
+    let (proposed, empty) = packages(root, descriptor, files, tracked, committed, authored);
     let mut found = group(descriptor, proposed);
     if found.is_empty() && empty == 0 {
         let basis = json!({
@@ -54,7 +59,7 @@ pub(super) fn candidates(
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
             "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
-        needs.extend(installed(&project, ""));
+        needs.extend(installed(&project, "", committed));
         proposal["needs"] = json!(needs);
         found.push(proposal);
     }
@@ -63,7 +68,14 @@ pub(super) fn candidates(
 
 /// Each package's own proposal: one per package that declares its public API beside a tsconfig; and how many packages
 /// were left out because their entry points export nothing.
-fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String], authored: &[&Value]) -> (Vec<Proposed>, usize) {
+fn packages(
+    root: &Path,
+    descriptor: &Value,
+    files: &[String],
+    tracked: &[String],
+    committed: &Committed,
+    authored: &[&Value],
+) -> (Vec<Proposed>, usize) {
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
@@ -120,7 +132,7 @@ fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
-            needs.extend(installed(&project, directory));
+            needs.extend(installed(&project, directory, committed));
             needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
             proposal["needs"] = json!(needs);
             Some(Proposed {
@@ -206,88 +218,6 @@ pub(super) fn package(project: &Path, directory: &str, package: &str) -> Option<
         .map(|text| serde_json::from_str(&text).unwrap_or(Value::Null))
 }
 
-/// Why the extractor can't load a compiler API in `directory` (project-relative), resolving packages from there as it
-/// does: the repository's own `typescript` must be TypeScript 5 or 6; TypeScript 7 (or only its native compiler's
-/// package) is the native compiler, which has no compiler API, and needs the TypeScript 6 API package, itself 5 or 6,
-/// beside it; and without either, nothing is installed. A version that can't be read is taken as one that works.
-pub(super) fn installed(project: &Path, directory: &str) -> Option<Value> {
-    let major = |manifest: &Value| {
-        manifest["version"]
-            .as_str()
-            .and_then(|version| version.split(['.', '-']).next()?.parse::<u32>().ok())
-    };
-    let works = |manifest: &Value| major(manifest).is_none_or(|major| (5..=6).contains(&major));
-    let typescript = package(project, directory, "typescript");
-    // The TypeScript 6 API package is a compiler API by itself.
-    let api = package(project, directory, "@typescript/typescript6").is_some_and(|manifest| works(&manifest));
-    match &typescript {
-        Some(manifest) if works(manifest) => None,
-        Some(manifest) if major(manifest).is_some_and(|major| major < 5) => Some(json!({"kind": "install", "message": format!(
-            "the repository's TypeScript is {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
-            manifest["version"].as_str().unwrap_or_default())})),
-        _ if api => None,
-        Some(_) => Some(native(project, directory)),
-        None if ["@typescript/native-preview", "@typescript/native"]
-            .iter()
-            .any(|name| package(project, directory, name).is_some()) =>
-        {
-            Some(native(project, directory))
-        }
-        None => Some(json!({"kind": "install", "message":
-            format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})),
-    }
-}
-
-/// The need of a repository whose TypeScript in `directory` is TypeScript 7's native compiler.
-fn native(project: &Path, directory: &str) -> Value {
-    json!({"kind": "install", "message": format!(
-        "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
-        add_command(project, directory, "@typescript/typescript6"))})
-}
-
-/// The command that adds `package` as a development dependency with the repository's package manager.
-fn add_command(project: &Path, directory: &str, package: &str) -> String {
-    match install_command(project, directory) {
-        "bun install" => format!("bun add --dev {package}"),
-        "pnpm install" => format!("pnpm add --save-dev --workspace-root {package}"),
-        "yarn install" => format!("yarn add --dev {package}"),
-        _ => format!("npm install --save-dev {package}"),
-    }
-}
-
-/// The command that installs the dependencies of `directory` (project-relative) with the package manager the
-/// repository uses: the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
-pub(super) fn install_command(project: &Path, directory: &str) -> &'static str {
-    const LOCKFILES: [(&str, &str); 6] = [
-        ("bun.lock", "bun install"),
-        ("bun.lockb", "bun install"),
-        ("pnpm-lock.yaml", "pnpm install"),
-        ("yarn.lock", "yarn install"),
-        ("package-lock.json", "npm ci"),
-        ("npm-shrinkwrap.json", "npm ci"),
-    ];
-    let start = project.join(directory);
-    let ancestors: Vec<&Path> = start.ancestors().take_while(|ancestor| ancestor.starts_with(project)).collect();
-    let locked = ancestors.iter().find_map(|ancestor| {
-        LOCKFILES
-            .iter()
-            .find(|(file, _)| ancestor.join(file).is_file())
-            .map(|(_, command)| *command)
-    });
-    let declared = || {
-        ancestors.iter().find_map(|ancestor| {
-            let manifest: Value = serde_json::from_str(&json_text(&ancestor.join("package.json"))?).ok()?;
-            let name = manifest["packageManager"].as_str()?.split('@').next()?;
-            ["bun", "pnpm", "yarn", "npm"]
-                .into_iter()
-                .zip(["bun install", "pnpm install", "yarn install", "npm install"])
-                .find(|(manager, _)| *manager == name)
-                .map(|(_, command)| command)
-        })
-    };
-    locked.or_else(declared).unwrap_or("npm install")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,21 +277,48 @@ mod tests {
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
             .clone();
-        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(
+            root.path(),
+            &descriptor,
+            &files,
+            &files,
+            &Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0]["id"], "typescript-public-api-sdk");
         assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "packages/sdk/tsconfig.json"}));
         assert_eq!(found[0]["needs"], json!([]));
         // Without TypeScript installed it says so; without a declared API, it needs configuration.
         std::fs::remove_dir_all(root.path().join("node_modules")).unwrap();
-        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(
+            root.path(),
+            &descriptor,
+            &files,
+            &files,
+            &Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            3,
+        );
         assert_eq!(found[0]["needs"][0]["kind"], "install");
         assert_eq!(
             found[0]["needs"][0]["message"],
             "the repository's own TypeScript isn't installed: run npm install"
         );
         let bare: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
-        let found = candidates(root.path(), &descriptor, &bare, &bare, &[], "**/tsconfig.json", 2);
+        let found = candidates(
+            root.path(),
+            &descriptor,
+            &bare,
+            &bare,
+            &Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            2,
+        );
         assert_eq!(found[0]["id"], EXTRACTOR);
         let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
         assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
@@ -395,9 +352,18 @@ mod tests {
     /// Each package's own proposal, before [`group`] makes those that can share one picture one; else the extractor's
     /// own proposal, as [`candidates`] makes it.
     fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
-        let (proposed, empty) = packages(root, &descriptor(), files, files, &[]);
+        let (proposed, empty) = packages(root, &descriptor(), files, files, &Committed::working_tree(root), &[]);
         if proposed.is_empty() && empty == 0 {
-            return candidates(root, &descriptor(), files, files, &[], "**/tsconfig.json", 1);
+            return candidates(
+                root,
+                &descriptor(),
+                files,
+                files,
+                &Committed::working_tree(root),
+                &[],
+                "**/tsconfig.json",
+                1,
+            );
         }
         proposed.into_iter().map(|item| item.proposal).collect()
     }
@@ -754,48 +720,6 @@ mod tests {
     }
 
     #[test]
-    fn typescript_7_needs_the_typescript_6_api() {
-        let (root, files) = repository(&[
-            ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
-            ("tsconfig.json", "{}"),
-            ("index.ts", ""),
-            ("pnpm-lock.yaml", ""),
-        ]);
-        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "7.0.1"}"#).unwrap();
-        let needs = &proposals(root.path(), &files)[0]["needs"];
-        assert_eq!(needs[0]["kind"], "install");
-        assert_eq!(
-            needs[0]["message"],
-            "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6"
-        );
-        std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
-        std::fs::write(root.path().join("node_modules/@typescript/typescript6/package.json"), "{}").unwrap();
-        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
-        // The TypeScript 6 API package alone is a compiler API too.
-        std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
-        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
-        // As the extractor reads them: an API package that is itself TypeScript 7 isn't one, and TypeScript 4 is too old.
-        std::fs::write(
-            root.path().join("node_modules/@typescript/typescript6/package.json"),
-            r#"{"name": "@typescript/typescript6", "version": "7.0.0"}"#,
-        )
-        .unwrap();
-        std::fs::create_dir_all(root.path().join("node_modules/@typescript/native-preview")).unwrap();
-        std::fs::write(root.path().join("node_modules/@typescript/native-preview/package.json"), "{}").unwrap();
-        let needs = &proposals(root.path(), &files)[0]["needs"];
-        assert!(
-            needs[0]["message"].as_str().unwrap().contains("TypeScript 7's native compiler"),
-            "{needs}"
-        );
-        std::fs::create_dir_all(root.path().join("node_modules/typescript")).unwrap();
-        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "4.9.5"}"#).unwrap();
-        assert_eq!(
-            proposals(root.path(), &files)[0]["needs"][0]["message"],
-            "the repository's TypeScript is 4.9.5, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it"
-        );
-    }
-
-    #[test]
     fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
         let (root, files) = repository(&[
             // Consumers import its files by deep paths; its index exports nothing.
@@ -895,7 +819,14 @@ mod tests {
         let mut committed = files.clone();
         committed.push("packages/core/dist/index.d.ts".to_owned());
         assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
-        let (generated, _) = packages(root.path(), &descriptor(), &files, &committed, &[]);
+        let (generated, _) = packages(
+            root.path(),
+            &descriptor(),
+            &files,
+            &committed,
+            &Committed::working_tree(root.path()),
+            &[],
+        );
         assert_eq!(sdk(generated.into_iter().map(|item| item.proposal).collect())["needs"], json!([]));
     }
 

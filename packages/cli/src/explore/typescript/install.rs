@@ -1,0 +1,254 @@
+//! Whether the extractor can load a TypeScript compiler API for a package: in the working tree's `node_modules`, and
+//! in what the last commit's manifests have each revision install.
+
+use serde_json::{Value, json};
+use std::path::Path;
+
+use super::{json_text, package};
+use crate::explore::committed::{Committed, Declared, EVERY_REVISION};
+
+/// The packages of TypeScript 7's native compiler, which has no compiler API.
+const NATIVE: [&str; 2] = ["@typescript/native-preview", "@typescript/native"];
+
+/// Why the extractor can't load a compiler API in `directory` (project-relative), for the working tree and for every
+/// revision a sweep or comparison reads ([`committed_need`]). Each revision installs its own Node packages from its
+/// lockfile, so a need the last commit's manifests have stays, with a note that every revision needs the install,
+/// even when the working tree's `node_modules` meets it.
+pub(in crate::explore) fn installed(project: &Path, directory: &str, committed: &Committed) -> Option<Value> {
+    let here = installed_here(project, directory);
+    let Some(mut need) = committed_need(project, directory, committed) else {
+        return here;
+    };
+    let message = need["message"].as_str().unwrap_or_default();
+    need["message"] = json!(match here {
+        None => format!("{message} (installed only in this working tree: {EVERY_REVISION})"),
+        Some(_) => format!("{message} ({EVERY_REVISION})"),
+    });
+    Some(need)
+}
+
+/// [`installed_here`]'s need, judged by the versions the last commit's manifests declare for `directory` rather than
+/// what `node_modules` holds: none where they declare neither TypeScript nor its native compiler, or name no version.
+fn committed_need(project: &Path, directory: &str, committed: &Committed) -> Option<Value> {
+    let native = |declared: &Declared| declared.alias().is_some_and(|name| NATIVE.contains(&name));
+    let works = |declared: &Declared| !native(declared) && declared.version().is_none_or(|(major, _)| (5..=6).contains(&major));
+    let typescript = committed.declared(directory, "typescript");
+    let api = committed
+        .declared(directory, "@typescript/typescript6")
+        .is_some_and(|declared| works(&declared));
+    match &typescript {
+        Some(declared) if works(declared) => None,
+        Some(declared) if !native(declared) && declared.version().is_some_and(|(major, _)| major < 5) => {
+            Some(json!({"kind": "install", "message": format!(
+                "the repository's TypeScript is {} in {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
+                declared.range, declared.manifest)}))
+        }
+        _ if api => None,
+        Some(_) => Some(native_need(project, directory)),
+        None if NATIVE.iter().any(|name| committed.declared(directory, name).is_some()) => Some(native_need(project, directory)),
+        None => None,
+    }
+}
+
+/// Why the extractor can't load a compiler API in `directory` (project-relative) of the working tree, resolving
+/// packages from there as it does: the repository's own `typescript` must be TypeScript 5 or 6; TypeScript 7 (or only
+/// its native compiler's package) is the native compiler, which has no compiler API, and needs the TypeScript 6 API
+/// package, itself 5 or 6, beside it; and without either, nothing is installed. A version that can't be read is taken
+/// as one that works.
+fn installed_here(project: &Path, directory: &str) -> Option<Value> {
+    let major = |manifest: &Value| {
+        manifest["version"]
+            .as_str()
+            .and_then(|version| version.split(['.', '-']).next()?.parse::<u32>().ok())
+    };
+    let works = |manifest: &Value| major(manifest).is_none_or(|major| (5..=6).contains(&major));
+    let typescript = package(project, directory, "typescript");
+    // The TypeScript 6 API package is a compiler API by itself.
+    let api = package(project, directory, "@typescript/typescript6").is_some_and(|manifest| works(&manifest));
+    match &typescript {
+        Some(manifest) if works(manifest) => None,
+        Some(manifest) if major(manifest).is_some_and(|major| major < 5) => Some(json!({"kind": "install", "message": format!(
+            "the repository's TypeScript is {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
+            manifest["version"].as_str().unwrap_or_default())})),
+        _ if api => None,
+        Some(_) => Some(native_need(project, directory)),
+        None if NATIVE.iter().any(|name| package(project, directory, name).is_some()) => Some(native_need(project, directory)),
+        None => Some(json!({"kind": "install", "message":
+            format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})),
+    }
+}
+
+/// The need of a repository whose TypeScript in `directory` is TypeScript 7's native compiler.
+fn native_need(project: &Path, directory: &str) -> Value {
+    json!({"kind": "install", "message": format!(
+        "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
+        add_command(project, directory, "@typescript/typescript6"))})
+}
+
+/// The command that adds `package` as a development dependency with the repository's package manager.
+fn add_command(project: &Path, directory: &str, package: &str) -> String {
+    match install_command(project, directory) {
+        "bun install" => format!("bun add --dev {package}"),
+        "pnpm install" => format!("pnpm add --save-dev --workspace-root {package}"),
+        "yarn install" => format!("yarn add --dev {package}"),
+        _ => format!("npm install --save-dev {package}"),
+    }
+}
+
+/// The command that installs the dependencies of `directory` (project-relative) with the package manager the
+/// repository uses: the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
+pub(in crate::explore) fn install_command(project: &Path, directory: &str) -> &'static str {
+    const LOCKFILES: [(&str, &str); 6] = [
+        ("bun.lock", "bun install"),
+        ("bun.lockb", "bun install"),
+        ("pnpm-lock.yaml", "pnpm install"),
+        ("yarn.lock", "yarn install"),
+        ("package-lock.json", "npm ci"),
+        ("npm-shrinkwrap.json", "npm ci"),
+    ];
+    let start = project.join(directory);
+    let ancestors: Vec<&Path> = start.ancestors().take_while(|ancestor| ancestor.starts_with(project)).collect();
+    let locked = ancestors.iter().find_map(|ancestor| {
+        LOCKFILES
+            .iter()
+            .find(|(file, _)| ancestor.join(file).is_file())
+            .map(|(_, command)| *command)
+    });
+    let declared = || {
+        ancestors.iter().find_map(|ancestor| {
+            let manifest: Value = serde_json::from_str(&json_text(&ancestor.join("package.json"))?).ok()?;
+            let name = manifest["packageManager"].as_str()?.split('@').next()?;
+            ["bun", "pnpm", "yarn", "npm"]
+                .into_iter()
+                .zip(["bun install", "pnpm install", "yarn install", "npm install"])
+                .find(|(manager, _)| *manager == name)
+                .map(|(_, command)| command)
+        })
+    };
+    locked.or_else(declared).unwrap_or("npm install")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{descriptor, repository};
+    use super::*;
+
+    fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
+        super::super::candidates(
+            root,
+            &descriptor(),
+            files,
+            files,
+            &Committed::working_tree(root),
+            &[],
+            "**/tsconfig.json",
+            1,
+        )
+    }
+
+    #[test]
+    fn typescript_7_needs_the_typescript_6_api() {
+        let (root, files) = repository(&[
+            ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
+            ("tsconfig.json", "{}"),
+            ("index.ts", ""),
+            ("pnpm-lock.yaml", ""),
+        ]);
+        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "7.0.1"}"#).unwrap();
+        let needs = &proposals(root.path(), &files)[0]["needs"];
+        assert_eq!(needs[0]["kind"], "install");
+        assert_eq!(
+            needs[0]["message"],
+            "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6"
+        );
+        std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
+        std::fs::write(root.path().join("node_modules/@typescript/typescript6/package.json"), "{}").unwrap();
+        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
+        // The TypeScript 6 API package alone is a compiler API too.
+        std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
+        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
+        // As the extractor reads them: an API package that is itself TypeScript 7 isn't one, and TypeScript 4 is too old.
+        std::fs::write(
+            root.path().join("node_modules/@typescript/typescript6/package.json"),
+            r#"{"name": "@typescript/typescript6", "version": "7.0.0"}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.path().join("node_modules/@typescript/native-preview")).unwrap();
+        std::fs::write(root.path().join("node_modules/@typescript/native-preview/package.json"), "{}").unwrap();
+        let needs = &proposals(root.path(), &files)[0]["needs"];
+        assert!(
+            needs[0]["message"].as_str().unwrap().contains("TypeScript 7's native compiler"),
+            "{needs}"
+        );
+        std::fs::create_dir_all(root.path().join("node_modules/typescript")).unwrap();
+        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "4.9.5"}"#).unwrap();
+        assert_eq!(
+            proposals(root.path(), &files)[0]["needs"][0]["message"],
+            "the repository's TypeScript is 4.9.5, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it"
+        );
+    }
+
+    #[test]
+    fn an_install_only_the_working_tree_has_is_still_needed_by_every_revision() {
+        // The working tree added the TypeScript 6 API beside TypeScript 7, and installed both; the last commit
+        // declares TypeScript 7 alone, through the workspace's catalog, so every revision installs no compiler API.
+        let (root, files) = repository(&[
+            (
+                "package.json",
+                r#"{"name": "app", "types": "./index.ts", "devDependencies": {"typescript": "catalog:", "@typescript/typescript6": "^6.0.2"}}"#,
+            ),
+            ("pnpm-workspace.yaml", "catalog:\n  typescript: ^7.0.1\n"),
+            ("tsconfig.json", "{}"),
+            ("index.ts", ""),
+            ("pnpm-lock.yaml", ""),
+        ]);
+        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "7.0.1"}"#).unwrap();
+        std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
+        std::fs::write(
+            root.path().join("node_modules/@typescript/typescript6/package.json"),
+            r#"{"version": "6.0.2"}"#,
+        )
+        .unwrap();
+        let commit = tempfile::tempdir().unwrap();
+        std::fs::write(
+            commit.path().join("package.json"),
+            r#"{"name": "app", "types": "./index.ts", "devDependencies": {"typescript": "catalog:"}}"#,
+        )
+        .unwrap();
+        std::fs::write(commit.path().join("pnpm-workspace.yaml"), "catalog:\n  typescript: ^7.0.1\n").unwrap();
+        let propose = |committed: &Path| {
+            super::super::candidates(
+                root.path(),
+                &descriptor(),
+                &files,
+                &files,
+                &Committed::working_tree(committed),
+                &[],
+                "**/tsconfig.json",
+                1,
+            )
+        };
+        let native = "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6";
+        assert_eq!(
+            propose(commit.path())[0]["needs"],
+            json!([{"kind": "install", "message": format!("{native} (installed only in this working tree: {EVERY_REVISION})")}])
+        );
+        // Without it in the working tree either, the need says every revision needs it too.
+        std::fs::remove_dir_all(root.path().join("node_modules/@typescript")).unwrap();
+        assert_eq!(
+            propose(commit.path())[0]["needs"],
+            json!([{"kind": "install", "message": format!("{native} ({EVERY_REVISION})")}])
+        );
+        // Once committed, every revision from then on installs it: the working tree's install is all that's left.
+        assert_eq!(propose(root.path())[0]["needs"], json!([{"kind": "install", "message": native}]));
+        // A commit declaring TypeScript 5, or no TypeScript at all, adds nothing to what the working tree needs.
+        std::fs::write(
+            commit.path().join("package.json"),
+            r#"{"devDependencies": {"typescript": "~5.9.3"}}"#,
+        )
+        .unwrap();
+        assert_eq!(propose(commit.path())[0]["needs"], json!([{"kind": "install", "message": native}]));
+        std::fs::write(commit.path().join("package.json"), "{}").unwrap();
+        assert_eq!(propose(commit.path())[0]["needs"], json!([{"kind": "install", "message": native}]));
+    }
+}

@@ -152,11 +152,23 @@ export const SweepProjectionSchema = define(
       touched: Type.Optional(
         annotated(Count, {
           description:
-            "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+            "For a candidate of an extractor whose per-project candidates were capped: the window's changes that touched its project's files.",
+        }),
+      ),
+      touching: Type.Optional(
+        annotated(Count, {
+          description:
+            "The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+        }),
+      ),
+      sampled: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it.',
         }),
       ),
     },
-    {description: 'One projection of the sweep, and its tally over the swept changes.'},
+    {description: 'One projection of the sweep, and its tally over the changes it sampled.'},
   ),
 )
 
@@ -213,7 +225,7 @@ export const SweepCellSchema = define(
 
 /**
  * The JSON Schema of a candidate a sweep left out, `cli/sweep#/$defs/notSwept`: of an extractor's per-project
- * candidates, the sweep tries the 5 whose project files the swept changes touched most.
+ * candidates, the sweep tries the 5 whose project files the window's changes touched most.
  */
 export const SweepNotSweptSchema = define(
   'cli/sweep',
@@ -222,7 +234,7 @@ export const SweepNotSweptSchema = define(
     {
       projection: Identifier,
       extractor: Type.String(),
-      touched: annotated(Count, {description: "The swept changes that touched its project's files."}),
+      touched: annotated(Count, {description: "The window's changes that touched its project's files."}),
     },
     {description: 'A candidate left out of the sweep: `--all`, or `-p` with its ID, sweeps it.'},
   ),
@@ -239,6 +251,12 @@ export const CliSweepSchema = define(
     'projections.sweep',
     {
       changes: Type.Array(SweepChangeSchema),
+      window: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.',
+        }),
+      ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       projections: Type.Array(SweepProjectionSchema),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
@@ -261,6 +279,12 @@ export const SweepStartLineSchema = define(
       format: Type.Literal('projections.sweep'),
       version: Type.Literal(0),
       changes: Type.Array(SweepChangeSchema),
+      window: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.',
+        }),
+      ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       notes: Type.Array(SweepNoteSchema),

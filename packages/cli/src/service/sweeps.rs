@@ -178,7 +178,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             } else {
                 let changes = crate::sweep::changes(&runner, &root, last, None)?;
                 let head = runner.resolve(&root, "HEAD").ok();
-                if let Err(error) = crate::sweep::record(&runner, &crate::sweep::Range::new(last, None, head, &changes)) {
+                if let Err(error) = crate::sweep::record(&runner, &crate::sweep::Range::new(last, None, head, &changes, None)) {
                     eprintln!("projections: warning: {error:#}");
                 }
                 changes
@@ -214,6 +214,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
                     stop_on_timeouts: false,
                     reuse: None,
+                    sampling: None,
                 },
                 &|row| update(&|sweep| sweep.rows.push(row.clone())),
                 &|cell| {

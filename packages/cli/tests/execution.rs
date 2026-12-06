@@ -1804,3 +1804,85 @@ fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
         state = now_state;
     }
 }
+
+#[test]
+fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    let user = tempfile::tempdir().unwrap();
+    let user_cache = user.path().join("go-build");
+    let log = user.path().join("seen.log");
+    // Like `go build`: before adding a 400-byte entry, it notes how many entries the cache has.
+    let script = format!(
+        "mkdir -p \"$GOCACHE/ab\" && find \"$GOCACHE\" -mindepth 2 -type f | wc -l >> '{}' && head -c 400 /dev/zero > \"$GOCACHE/ab/$(date +%s)-$$-d\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/go.json"),
+        serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":["GOCACHE"]},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..6 {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            "5",
+            "--concurrency",
+            "1",
+            "-p",
+            "go",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_GO_CACHE_BYTES", "1000")
+        .env("GOCACHE", &user_cache)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let seen: Vec<usize> = fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.trim().parse().unwrap())
+        .collect();
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    // Over its 1000-byte budget (three entries) it's trimmed to 750 (one entry) before the next revision.
+    assert_eq!(seen, [0, 1, 2, 1, 2, 1]);
+    assert!(!user_cache.exists(), "the user's own cache is never touched");
+    let cache = root.join(".git/test-cache/toolchains/go-build/ab");
+    assert_eq!(fs::read_dir(&cache).unwrap().count(), 2);
+
+    // Pruning trims it to its budget too.
+    let prune = |budget: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["cache", "prune", "--json"])
+            .current_dir(root)
+            .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+            .env("PROJECTIONS_GO_CACHE_BYTES", budget)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let pruned = prune("1000");
+    assert_eq!(pruned["format"], "projections.cache-prune");
+    assert_eq!(pruned["caches"][0]["id"], "go");
+    assert_eq!(
+        (pruned["caches"][0]["before"].as_u64(), pruned["caches"][0]["removed"].as_u64()),
+        (Some(800), Some(0))
+    );
+    let pruned = prune("500");
+    assert_eq!(pruned["caches"][0]["after"], 0);
+    assert_eq!(pruned["caches"][0]["removed"], 2);
+    assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
+}

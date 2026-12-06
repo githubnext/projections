@@ -266,3 +266,39 @@ fn rules_stay_within_their_sandboxed_regression_ceilings_() {
         );
     }
 }
+
+/// Structural rules run in the same module and sandbox, with the same results as natively.
+#[test]
+fn structural_rules_run_in_the_sandbox() {
+    use projections_comparator_rules::structural;
+    let module = ComparatorModule::load(&std::fs::read(build()).unwrap()).unwrap();
+    let rules = r#"
+format: projections.rules
+version: 0
+rules:
+  - id: no-cycles
+    description: No cycles.
+    enforcement: required
+    no-cycles: {select: {via: {kind: depends-on}}}
+"#;
+    let extraction = json!({"protocolVersion": 0, "schema": "graph/v0",
+        "entities": [{"id": "a", "kind": "package", "label": "a"}, {"id": "b", "kind": "package", "label": "b"}],
+        "relationships": [{"id": "ab", "kind": "depends-on", "from": "a", "to": "b"}, {"id": "ba", "kind": "depends-on", "from": "b", "to": "a"}]});
+    let input = json!({"protocolVersion": 0, "rules": rules, "extraction": extraction, "canonicalInputs": true});
+    let sandboxed = module
+        .structural(projections_comparator_runtime::RULES_ENFORCE_EXPORT, &input, &Limits::rules())
+        .unwrap();
+    let native: Value = serde_json::from_slice(&structural::enforce(input.to_string().as_bytes())).unwrap();
+    assert_eq!(Value::Object(sandboxed.clone()), native);
+    assert_eq!(
+        sandboxed["verification"]["results"][0]["violations"][0]["members"],
+        json!(["a", "b"])
+    );
+    let tests = json!({"protocolVersion": 0, "rules": rules, "tests": "format: projections.rule-tests\nversion: 0\ncases: []\n"});
+    let report = module
+        .structural(projections_comparator_runtime::RULES_TEST_EXPORT, &tests, &Limits::rules())
+        .unwrap();
+    assert_eq!(report["report"]["ok"], false);
+    // Only the structural entry points are reachable this way.
+    assert!(module.structural("projections_compare", &input, &Limits::rules()).is_err());
+}

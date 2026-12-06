@@ -25,9 +25,12 @@ extraction in a saved document with `format: "projections.extraction"` and
 
 Extractors never write provenance themselves—the runner attaches it. Provenance
 captures the immutable revision, actual dirty state, extractor metadata,
-definition and its digest, reproducibility class, and any limitations. When the
-runner executes an extractor, it also records `execution` to describe how that
-run happened:
+definition and its digest, reproducibility class, and any limitations. A
+built-in extractor's `extractor.version` is its identity version, which changes
+whenever a release changes how it writes IDs (see
+[structural rules](structural-rules.md#identity-versions)); a command extractor
+is `unversioned`. When the runner executes an extractor, it also records
+`execution` to describe how that run happened:
 
 - `source` records where the extraction came from (`local-in-place`,
   `local-git-objects`, `local-workspace`, `local-materialized`, or `ci` when

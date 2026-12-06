@@ -4374,6 +4374,16 @@ The fewest characters a line of a label wrapped onto at most `max` lines needs (
 length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
 name takes a balanced block, not one long line and a short one.
 
+### `wrapRows`
+
+```ts
+wrapRows(spans: Array<number>): Array<Array<number>>
+```
+
+The rows a layer of `spans` (each unit's columns, in order) wraps into, by index: as few as hold `wrapAcross` columns
+each, about as full (22 cards in rows of 6, 6, 6 and 4; 7 in rows of 4 and 3). Units wider than a column that leave
+evened rows short take rows as full as `wrapAcross` allows instead.
+
 ### `wrapText`
 
 ```ts

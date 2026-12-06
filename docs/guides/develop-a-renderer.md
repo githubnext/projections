@@ -28,6 +28,30 @@ kit's [diff mode helpers](renderer-kit.md#diff-mode) (`diffModel`, `changeMark`,
 and `ValueChange`), then layer side-by-side and animated modes on top of the
 same view.
 
+### Comparison modes
+
+Every mode speaks one vocabulary of change, drawn by the same kit primitives: a
+changed card's status border, its status band and its tint (`EntityCard`, a
+graph card, `pk-region`), and a changed value's hue (`ValueMark`, `ValueList`,
+`Fact`). A green card means added in every mode. The modes differ only in which
+changes they mark and how they show a value:
+
+- **Diff** marks every change, and shows a changed value as `old → new`, with
+  signs and the old value struck through.
+- **Side by side** (and swipe) marks in each pane only its own side's changes:
+  Before its removed and modified items, After its added and modified ones;
+  unchanged items are neutral in both. A changed value shows only its side's
+  value, in the change's hue, with no sign and no strikethrough.
+- **Animated** marks each change while its step plays, as the diff draws it, and
+  nothing at progress 0 and 1: its endpoints are neutral.
+
+The neutral endpoints apply only to the animated transition. A held pane is a
+static comparison of its revision, so it never goes neutral. The kit's
+components read the held pane (`RendererProps.pane`, or `useHeldPane`) and draw
+it this way, so pass them the same `change`, `sign` and `emphasis`
+(`props.emphasis(row)`) in every mode rather than special-casing panes. See
+[change emphasis](change-emphasis.md#comparison-modes).
+
 Skip drawing your own summary line. The host's summary bar already counts each
 kind and its changes using the domain vocabulary and facts you provide via
 `nouns` and `facts` (see the kit's
@@ -213,9 +237,14 @@ what broke and where), or skipped:
   identical to an unchanged comparison of After, and nothing may be clipped at
   either full or phone width. Affordances, selection, status text, and layout
   stability are verified in diff mode as well.
-- **Neutral endpoints** — At progress 0 and 1, nothing should be emphasized.
-  Every entity should look the same as it would in an unchanged comparison of
-  that revision.
+- **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
+  be emphasized. Every entity should look the same as it would in an unchanged
+  comparison of that revision. A renderer without animated mode skips it: its
+  panes are static comparisons.
+- **Each pane marks its own side's changes** — In side by side (and swipe),
+  Before marks only its removals and changes and After only its additions and
+  changes, and a changed card's border, band and tint share its change's hue, as
+  in the diff: never a tinted band on a neutral border.
 - **No motion inside step holds** — Around every hold you report via
   `client.steps(ends)`, nothing should move or fade while progress remains in
   that hold.
@@ -259,6 +288,18 @@ what broke and where), or skipped:
   whole pixel and icons are even squares, so a bar sized by them centres them on
   whole pixels; size any other bar so its room around a centred box is whole and
   even.
+- **Lines break between words** — A line of text breaks only after a space or
+  one of `, . _ / - :`, or before a capital that starts a word inside a
+  camelCase name (`order|Service`), never inside a word; a word longer than its
+  line is cut with an ellipsis, and the tooltip or details have it whole. SVG
+  text you wrap yourself: lay it out with the kit's `wrapText` and mark each
+  line of one value with the same `wrapped(key)` (`data-projections-wrap`), as
+  the kit's cards do. HTML identifiers: put them in the kit's `Identifier` or
+  `BreakableText`, which adds a break opportunity where a line may break.
+- **Kind labels cut at their end, after their note** — A card's kind label
+  (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
+  the note gives way first, and a kind still too long is cut at its end, never
+  at its start (`…dency`). The kit's graph cards draw them so.
 - **Legend shown once** — Render at most one legend, and omit it altogether when
   the host already draws one.
 - **No horizontal overflow at phone width** — The page must never scroll

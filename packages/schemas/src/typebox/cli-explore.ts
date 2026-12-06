@@ -35,6 +35,20 @@ export const CandidateSchema = define(
           file: Type.Optional(Type.String({description: 'The one file or manifest a per-file candidate reads.'})),
           skipped: Type.Optional(annotated(Count, {description: 'Files `.gitattributes` marks vendored or generated.'})),
           crates: Type.Optional(annotated(Count, {description: "The Rust workspace's crates."})),
+          project: Type.Optional(
+            Type.String({
+              description: "The project directory a per-project candidate reads (`''` for the root), whose changes rank it in a sweep.",
+            }),
+          ),
+          packages: Type.Optional(
+            Type.Array(
+              Closed({
+                name: Type.String(),
+                project: Type.String({description: "The package's directory."}),
+              }),
+              {description: 'The packages one candidate shows in one picture.'},
+            ),
+          ),
         },
         {description: 'Why it was proposed: the detection pattern that matched, how many files and the first few.'},
       ),
@@ -73,8 +87,11 @@ export const SweepChangeSchema = define(
   }),
 )
 
-/** Whether a projection could be swept: `ready`, skipped because it needs `--trust`, or failed to prepare. */
-export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed']))
+/**
+ * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
+ * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
+ */
+export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
@@ -90,11 +107,23 @@ export const SweepProjectionSchema = define(
       requiresTrust: Type.Optional(Type.Boolean()),
       error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
       signal: Type.Optional(
-        Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet'], {description: 'How useful its changes look, for a ready projection.'}),
+        Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
+          description: 'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them.',
+        }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
       versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+      timeouts: Type.Optional(annotated(Count, {description: 'For a `timedOut` projection, the revisions it timed out on.'})),
+      skipped: Type.Optional(
+        annotated(Count, {description: 'For a `timedOut` projection, the revisions the sweep skipped once it stopped.'}),
+      ),
+      touched: Type.Optional(
+        annotated(Count, {
+          description:
+            "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+        }),
+      ),
     },
     {description: 'One projection of the sweep, and its tally over the swept changes.'},
   ),
@@ -121,9 +150,37 @@ export const SweepCellSchema = define(
         Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
       ),
       error: Type.Optional(Type.String()),
+      reason: Type.Optional(
+        Type.String({
+          description:
+            "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+        }),
+      ),
       stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
+      skipped: Type.Optional(
+        Type.Literal(true, {
+          description: 'Failed because a revision it compares was skipped once its projection timed out 3 times in a row.',
+        }),
+      ),
     },
     {description: 'One projection on one change: its comparison counts, or why it failed.'},
+  ),
+)
+
+/**
+ * The JSON Schema of a candidate a sweep left out, `cli/sweep#/$defs/notSwept`: of an extractor's per-project
+ * candidates, the sweep tries the 5 whose project files the swept changes touched most.
+ */
+export const SweepNotSweptSchema = define(
+  'cli/sweep',
+  'notSwept',
+  Closed(
+    {
+      projection: Identifier,
+      extractor: Type.String(),
+      touched: annotated(Count, {description: "The swept changes that touched its project's files."}),
+    },
+    {description: 'A candidate left out of the sweep: `--all`, or `-p` with its ID, sweeps it.'},
   ),
 )
 
@@ -139,6 +196,7 @@ export const CliSweepSchema = define(
     {
       changes: Type.Array(SweepChangeSchema),
       projections: Type.Array(SweepProjectionSchema),
+      notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       cells: Type.Array(SweepCellSchema),
       notes: Type.Array(SweepNoteSchema),
     },
@@ -146,10 +204,81 @@ export const CliSweepSchema = define(
   ),
 )
 
+// Sweep lines ----------------------------------------------------------------------------------------------------
+
+/** The `start` line of `projections explore --sweep --json-lines`, `cli/sweep-line#/$defs/start`: what it sweeps. */
+export const SweepStartLineSchema = define(
+  'cli/sweep-line',
+  'start',
+  Closed(
+    {
+      type: Type.Literal('start'),
+      format: Type.Literal('projections.sweep'),
+      version: Type.Literal(0),
+      changes: Type.Array(SweepChangeSchema),
+      notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notes: Type.Array(SweepNoteSchema),
+    },
+    {description: 'The first line: the changes the sweep tries, the candidates it leaves out and its notes.'},
+  ),
+)
+
+/** A `cell` line, `cli/sweep-line#/$defs/cell`: one projection on one change, as soon as it's finished. */
+export const SweepCellLineSchema = define(
+  'cli/sweep-line',
+  'cell',
+  Closed(
+    {type: Type.Literal('cell'), ...SweepCellSchema.properties},
+    {description: 'One projection on one change (`cli/sweep#/$defs/cell`).'},
+  ),
+)
+
+/**
+ * A `projection` line, `cli/sweep-line#/$defs/projection`: a candidate once it's finished, at once when it can't run,
+ * else after its last cell, with its tally.
+ */
+export const SweepProjectionLineSchema = define(
+  'cli/sweep-line',
+  'projection',
+  Closed(
+    {type: Type.Literal('projection'), ...SweepProjectionSchema.properties},
+    {description: 'A finished candidate and its tally (`cli/sweep#/$defs/projection`).'},
+  ),
+)
+
+/** The `summary` line, `cli/sweep-line#/$defs/summary`: the last, the `projections.sweep` document with its `type`. */
+export const SweepSummaryLineSchema = define(
+  'cli/sweep-line',
+  'summary',
+  Closed(
+    {type: Type.Literal('summary'), ...CliSweepSchema.properties},
+    {description: 'The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`).'},
+  ),
+)
+
+/**
+ * The JSON Schema of one line `projections explore --sweep --json-lines` prints, told apart by its `type`. Each line is
+ * complete once it ends in a newline; a sweep killed mid-write can leave a last line without one.
+ */
+export const CliSweepLineSchema = define(
+  'cli/sweep-line',
+  undefined,
+  Type.Union([SweepStartLineSchema, SweepCellLineSchema, SweepProjectionLineSchema, SweepSummaryLineSchema], {
+    description: 'One line of a streamed sweep (`projections explore --sweep --json-lines`).',
+  }),
+)
+
 // Adopt ----------------------------------------------------------------------------------------------------------
 
-/** Something about how adopt chose bookmarks, or why a projection has none. */
-export const AdoptNoteSchema = define('cli/adopt', 'note', Type.String())
+/** Something about how adopt chose bookmarks, what it reused from the latest sweep, or why a projection has none. */
+export const AdoptNoteSchema = define(
+  'cli/adopt',
+  'note',
+  Type.String({
+    description:
+      'How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.',
+  }),
+)
 
 /** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
 export const AdoptSkipSchema = define(

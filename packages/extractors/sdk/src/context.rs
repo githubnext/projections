@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use subject::Subject;
+
+mod subject;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -52,6 +55,8 @@ pub struct Context {
     /// The project's directory, when the revision is on disk.
     project_root: Option<PathBuf>,
     scope: Option<Vec<String>>,
+    /// Build output on disk the revision's files include, repository-relative.
+    build_outputs: Vec<String>,
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
@@ -62,6 +67,7 @@ pub struct Context {
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
     missing: Mutex<BTreeSet<String>>,
+    subject: Mutex<Subject>,
 }
 
 impl Context {
@@ -122,6 +128,19 @@ impl Context {
                     .collect::<Result<Vec<_>>>()?,
             ),
         };
+        let build_outputs = match request["repository"].get("buildOutputs") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => {
+                ensure!(
+                    reader.root().is_some(),
+                    "repository.buildOutputs names files on disk, so a git-objects request can't have them"
+                );
+                strings(value, "repository.buildOutputs")?
+                    .iter()
+                    .map(|path| scope_path(path))
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -129,6 +148,7 @@ impl Context {
             project,
             project_root,
             scope,
+            build_outputs,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
@@ -137,6 +157,7 @@ impl Context {
             comparisons: None,
             diagnostics: Mutex::default(),
             missing: Mutex::default(),
+            subject: Mutex::default(),
         })
     }
 
@@ -302,6 +323,11 @@ impl Context {
             return Ok(files);
         }
         let mut files = self.reader.list()?;
+        if !self.build_outputs.is_empty() {
+            files.extend(self.build_outputs.iter().cloned());
+            files.sort();
+            files.dedup();
+        }
         if let Some(scope) = &self.scope {
             files.retain(|file| within(scope, file));
         }
@@ -375,13 +401,21 @@ impl Context {
     }
 
     /// `extraction` with the missing inputs recorded during the run, as its
-    /// `missingInputs`. [`crate::serve`] applies it to what an extractor returns.
-    pub fn finish(&self, mut extraction: Value) -> Value {
+    /// `missingInputs`, and, when the extractor checked its subject's anchors
+    /// ([`Context::subject_exists`]) and doesn't report `presence` itself, its
+    /// `presence`: `absent` when none exists, else `present`. Fails when none
+    /// exists but the extractor returned items: an absent subject has none.
+    /// [`crate::serve`] applies it to what an extractor returns.
+    pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_inputs();
-        if !missing.is_empty() && extraction.is_object() {
-            extraction["missingInputs"] = Value::from(missing);
+        let Some(object) = extraction.as_object_mut() else {
+            return Ok(extraction);
+        };
+        if !missing.is_empty() {
+            object.insert("missingInputs".to_owned(), Value::from(missing));
         }
-        extraction
+        self.report_presence(object)?;
+        Ok(extraction)
     }
 
     /// One of the revision's files: whether it is a symlink, and its size.

@@ -15,9 +15,12 @@ export interface Toolchain {
 }
 
 export interface ResolvedPackage {
+  /** The installed package's own name: for an npm alias (`"typescript": "npm:@typescript/typescript6"`), the aliased one. */
   name: string
   version: string
   directory: string
+  /** The name it is installed under, when an npm alias installs it under another. */
+  alias?: string
 }
 
 const within = (root: string, file: string): boolean => {
@@ -47,6 +50,9 @@ export function startDirectory(toolchain: Toolchain, relative: string | undefine
  * Finds an installed package the way Node looks up `node_modules` directories from
  * `start`, but only up to the checkout root, so a global or ancestor installation
  * is never used silently. Returns `undefined` when the package is not installed.
+ * An npm alias (`"typescript": "npm:@typescript/typescript6@^6"`) installs another
+ * package under the name, which `require` loads as Node would: it is that package,
+ * at its own version.
  */
 export function resolvePackage(toolchain: Toolchain, start: string, name: string): ResolvedPackage | undefined {
   for (let directory = start; within(toolchain.checkout, directory); directory = path.dirname(directory)) {
@@ -61,8 +67,15 @@ export function resolvePackage(toolchain: Toolchain, start: string, name: string
         )
       }
       const parsed = JSON.parse(withoutBom(readFileSync(real, 'utf8'))) as {name?: unknown; version?: unknown}
-      if (parsed.name !== name || typeof parsed.version !== 'string') throw new Error(`Invalid installed ${name} package manifest: ${real}`)
-      return {name, version: parsed.version, directory: path.dirname(real)}
+      if (typeof parsed.name !== 'string' || !parsed.name || typeof parsed.version !== 'string') {
+        throw new Error(`Invalid installed ${name} package manifest: ${real}`)
+      }
+      return {
+        name: parsed.name,
+        version: parsed.version,
+        directory: path.dirname(real),
+        ...(parsed.name === name ? {} : {alias: name}),
+      }
     }
     if (directory === toolchain.checkout) break
   }

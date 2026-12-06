@@ -7,6 +7,8 @@ import {
   cardIconNames,
   cardIconRoom,
   cardLabelLines,
+  cardTextMetrics,
+  cardTextWidth,
   cardWidthRange,
   comparisonModel,
   createGraphTransition,
@@ -91,11 +93,12 @@ test('a label wraps after its dots onto as many lines as it may, on a card no wi
   assert.equal(graphCardWidth(file, {labelLines: 3}), graphCardWidth(file))
 })
 
-test('text cut short keeps its start, and a kind line its end', () => {
+test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')
-  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), '…/extensions')
-  assert.equal(kindText('aws_secretsmanager_secret_version', 12), '…ret_version')
+  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), 'Microsoft.Compute/vir…')
+  assert.equal(kindText('aws_secretsmanager_secret_version', 12), 'aws_secrets…')
+  assert.equal(kindText('Service', 12), 'Service')
 })
 
 test('cards keep one width through a transition, and one revision has no status footer', async () => {
@@ -193,4 +196,33 @@ test('the graph renderer docs list exactly the card icons', () => {
     [...listed.matchAll(/\x60([a-z0-9-]+)\x60/gu)].map(match => match[1]),
     cardIconNames,
   )
+})
+
+test("a card's kind line and note never run into a long detail at its right", async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const leftPad = {id: 'package:left-pad', kind: 'external-package', label: 'left-pad'}
+  const layout = (note, detail, width = cardWidthRange.max) => {
+    const node = {id: leftPad.id, after: leftPad, x: 0, y: 0, width, height: 60, opacity: 1, local: 1, group: false, status: 'unchanged'}
+    const drawing = {props: {textScale: 1, detail: () => detail, labelLines: 1}, kindOf: () => ({text: 'Package', identifier: false, note})}
+    return cardLinesLayout(node, leftPad, drawing, false)
+  }
+  for (const [note, detail] of [
+    ['+12 dependents', '1.0.0-alpha.20240101+build'],
+    ['+3 dependents', '10.0.0-preview.7.25380.108'],
+    ['', '0.0.0-insiders.20250101.abcdef'],
+    ['+1 dependent', '2.1.0'],
+  ]) {
+    const text = layout(note, detail)
+    const kindLine = cardTextWidth(text.kindShown, 'prose') + (text.note ? cardTextWidth(` · ${text.note}`, 'prose') : 0)
+    const detailWidth = cardTextWidth(text.shownDetails[1], 'mono')
+    assert.ok(
+      text.kindLeft + kindLine + cardTextMetrics.detailGap + detailWidth <= text.textRight + 0.01,
+      `${note} beside ${detail}: ${text.kindShown}${text.note ? ` · ${text.note}` : ''} | ${text.shownDetails[1]}`,
+    )
+    // What is cut short is whole in the card's tooltip.
+    if (text.note !== note) assert.ok(text.whole.includes(note), note)
+  }
+  // A version that leaves room keeps the kind line whole.
+  const roomy = layout('+1 dependent', '1.0')
+  assert.deepEqual([roomy.kindShown, roomy.note, roomy.shownDetails[1]], ['Package', '+1 dependent', '1.0'])
 })

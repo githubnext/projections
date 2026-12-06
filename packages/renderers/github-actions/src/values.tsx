@@ -1,9 +1,12 @@
 // What every card reads (the frame) and how it writes values: plain text, identifiers in monospace, each change in its
 // hue with its sign, struck through when it leaves, old → new when it changes in place. No pills: a card reads as text.
+// A side-by-side pane draws its side's values only, in their hue, with no signs and nothing struck: the kit's marks
+// (`ValueMark`, `ValueList`) do that for a held pane, so these take the same props in every mode.
 import type {ReactNode} from 'react'
 import {Fact, ValueChange, ValueList, ValueMark, type RendererProps, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {paneChange} from '@githubnext/projections-renderer-kit'
 import type {Entry, Mark, Side} from './model.js'
 
 /** What every card reads: the host's props, the revision shown and how strongly a change shows. */
@@ -15,11 +18,8 @@ export interface Frame {
   strength: (row: EntityChange<Entity>) => number
 }
 
-/** A mark as this frame shows it: the diff marks everything; a side-by-side pane tints only while emphasized. */
-export function shownMark(mark: Mark, frame: Frame, strength: number): Mark {
-  if (frame.side === 'diff') return mark
-  return strength <= 0.01 ? 'unchanged' : mark
-}
+/** A mark as this frame shows it: the diff marks everything; a side-by-side pane only its side's (`paneChange`). */
+export const shownMark = (mark: Mark, frame: Frame): Mark => paneChange(mark, frame.props.pane)
 
 /** Text as code (an identifier, a path, a value) or as words. */
 export const code = (text: string) => (
@@ -33,14 +33,10 @@ const words: Partial<Record<Mark, string>> = {added: 'added: ', removed: 'remove
 /** A shown mark in words, for assistive technology: what color and dashes say. */
 export const spoken = (mark: Mark) => (mark === 'unchanged' ? '' : (words[mark] ?? 'changed: '))
 
-/** How strongly a change shows in this frame: the diff follows the host's highlighting, a pane the job's emphasis. */
-const emphasisIn = (frame: Frame, strength: number) => (frame.side === 'diff' ? frame.props.highlighting : strength)
-
-/** One value, marked (the kit's `ValueMark`): its sign in the diff (a pane hides it), its change in words. */
-export function Value({mark, frame, strength, children}: {mark: Mark; frame: Frame; strength: number; children: ReactNode}) {
-  const shown = shownMark(mark, frame, strength)
+/** One value, marked (the kit's `ValueMark`): its sign (none in a pane), its change in words, at the job's emphasis. */
+export function Value({mark, strength, children}: {mark: Mark; frame: Frame; strength: number; children: ReactNode}) {
   return (
-    <ValueMark change={shown} sign={frame.side === 'diff'} emphasis={emphasisIn(frame, strength)}>
+    <ValueMark change={mark} emphasis={strength}>
       {children}
     </ValueMark>
   )
@@ -93,10 +89,11 @@ export function Values({
   /** The list's accessible name. */
   label: string
 }) {
+  // A pane's entries are already its side's; the kit shows a modified item's own value there, old → new in the diff.
   const values: ValueItem[] = items.map(entry =>
     frame.side === 'diff' && entry.mark === 'modified' && entry.was !== undefined
       ? {key: entry.key, label: render(entry.text), was: render(entry.was), change: 'modified'}
-      : {key: entry.key, label: render(entry.text), change: shownMark(entry.mark, frame, strength)},
+      : {key: entry.key, label: render(entry.text), change: entry.mark},
   )
   return (
     <ValueList
@@ -104,8 +101,7 @@ export function Values({
       label={label}
       layout={list ? 'stack' : 'inline'}
       separator={separator === '·' ? 'dot' : 'comma'}
-      sign={frame.side === 'diff'}
-      emphasis={emphasisIn(frame, strength)}
+      emphasis={strength}
     />
   )
 }
@@ -126,13 +122,13 @@ export function Single({
   before?: string | undefined
   after?: string | undefined
   frame: Frame
-  /** The job's emphasis: a pane tints a value that differs from the other revision only while it's emphasized. */
+  /** The job's emphasis, which the value's change follows. */
   strength: number
   render: (text: string) => ReactNode
 }) {
   const shown = frame.side === 'before' ? before : after
-  // A pane tints a value that differs only while the change shows; at rest it reads as with nothing to compare.
-  if (frame.side !== 'diff' && before !== after && shown !== undefined && strength > 0.01) {
+  // A pane marks a value that differs from the other revision in its hue: its side's own value, as the kit's marks do.
+  if (frame.side !== 'diff' && before !== after && shown !== undefined) {
     const other = frame.side === 'before' ? after : before
     const mark: Mark = other === undefined ? (frame.side === 'before' ? 'removed' : 'added') : 'modified'
     return (
@@ -145,7 +141,7 @@ export function Single({
     if (before === undefined || after === undefined) {
       const text = before ?? after ?? ''
       return (
-        <Value mark={before === undefined ? 'added' : 'removed'} frame={frame} strength={1}>
+        <Value mark={before === undefined ? 'added' : 'removed'} frame={frame} strength={strength}>
           {render(text)}
         </Value>
       )

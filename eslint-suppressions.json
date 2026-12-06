@@ -211,9 +211,6 @@
   },
   "packages/extractors/typescript-support/src/typescript/entries.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
   },
@@ -1607,11 +1604,6 @@
       "count": 1
     }
   },
-  "packages/renderers/api/src/signature.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
   "packages/renderers/api/src/view.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -1883,6 +1875,11 @@
       "count": 5
     }
   },
+  "packages/renderers/dependency-injection/src/diff-text.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
   "packages/renderers/dependency-injection/src/diff.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -1899,9 +1896,9 @@
       "count": 1
     }
   },
-  "packages/renderers/dependency-injection/src/geometry.ts": {
+  "packages/renderers/dependency-injection/src/flow.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 7
     }
   },
   "packages/renderers/dependency-injection/src/layout.ts": {
@@ -2064,7 +2061,7 @@
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/facts.ts": {
@@ -2078,11 +2075,6 @@
     }
   },
   "packages/renderers/graph/src/dependencies/kinds.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/renderers/graph/src/dependencies/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
@@ -2671,7 +2663,7 @@
   },
   "packages/renderers/kit/src/wrap.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/renderers/runtime-policy/browser/runtime-policy.spec.ts": {

@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 36)
+  assert.equal(allChecks.length, 39)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -163,6 +163,58 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
+  // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
+  // presents it; an unchanged comparison draws the same card plain and presenting nothing.
+  const card = (paint, aliases) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    aliases,
+  })
+  const check = async (id, aliases, marked = true) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    driver.measure = async call => {
+      if (call !== 'samples') return []
+      const unchanged = loads.at(-1).subject.comparison?.changes.length === 0
+      return [unchanged ? card('plain', []) : card(marked ? 'tinted' : 'plain', aliases)]
+    }
+    const [result] = await runChecks(driver, subject, {checks: [id]})
+    return result
+  }
+  assert.equal((await check('diff-changes', ['a'])).status, 'pass')
+  const missing = await check('diff-changes', [])
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /presents it in data-entity-aliases/u)
+  // Presented, but drawn as an unchanged comparison draws the same card: nothing marks the change.
+  const unmarked = await check('diff-changes', ['a'], false)
+  assert.equal(unmarked.status, 'fail')
+  assert.match(unmarked.details[0], /drawn exactly as an unchanged comparison draws it/u)
+  // The card's emphasis is the change's, not an unchanged item's.
+  assert.notEqual((await check('diff-neutral', ['a'])).status, 'fail')
+  assert.equal((await check('diff-neutral', [])).status, 'fail')
+  // After the step that changes it, highlighting may tint the card that presents it.
+  const highlighted = async aliases => {
+    const {driver, loads} = fakeDriver(['animated'])
+    const load = driver.load.bind(driver)
+    driver.load = async (loaded, options) => ({...(await load(loaded, options)), steps: [0, 0.5, 1]})
+    driver.seek = async (progress, options = {}) => {
+      const {subject: loaded, ...rest} = loads.at(-1)
+      return driver.load(loaded, {...rest, ...options, progress})
+    }
+    driver.measure = async call => (call === 'samples' ? [card(loads.at(-1).highlighting === 1 ? 'tinted' : 'plain', aliases)] : [])
+    const [result] = await runChecks(driver, subject, {checks: ['highlight-scope']})
+    return result
+  }
+  assert.equal((await highlighted(['a'])).status, 'pass')
+  assert.equal((await highlighted([])).status, 'fail')
+})
+
 test('quiet-endpoints reads status from status parts, not from an item’s own name', async () => {
   const route = 'endpoint:POST /Library/Movies/Added'
   const named = {
@@ -185,7 +237,8 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
     },
   }
   const run = async drawn => {
-    const driver = fakeDriver(['side-by-side']).driver
+    // Endpoints are an animated transition's: a held pane is a static comparison, which quiet-endpoints skips.
+    const driver = fakeDriver(['animated']).driver
     driver.measure = async call =>
       call === 'samples'
         ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, ...sample}))
@@ -211,6 +264,20 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
   const loose = await run([{key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed Added', status: []}])
   assert.equal(loose.status, 'fail')
   assert.match(loose.details[0], /shows "Added"/u)
+})
+
+test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
+  const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
+  const run = async units => {
+    const {driver} = fakeDriver(['diff'])
+    const {measure} = driver
+    driver.measure = async call => (call === 'craft' ? {units, tables: [], bands: []} : measure(call))
+    return (await runChecks(driver, subject, {checks: ['touching']}))[0]
+  }
+  assert.equal((await run([unit([])])).status, 'pass')
+  const flush = await run([unit([{box: 'span.pk-chip', side: 'left', gap: 0}])])
+  assert.equal(flush.status, 'fail')
+  assert.match(flush.details[0], /^In the diff, span\.pk-chip in li\.card is 0px from its left edge: inset boxed values inside a card/u)
 })
 
 test('checks run per declared comparison mode', async () => {
@@ -697,6 +764,54 @@ test('centred-pixels fails a box centred off whole pixels, once per kind, naming
   assert.deepEqual(failing.details, [
     'span.pk-icon[data-entity-id="a"] sits 11.5px above and 11.5px below in header.band: centre it on whole pixels, in whole, even room (the kit\'s `pk-label` and even icons) (2 like it)',
   ])
+})
+
+test('text-breaks and kind-lines read every view, counting like findings once', async () => {
+  const loads = []
+  const textDriver = (breaks, cuts) => ({
+    async load(_subject, options) {
+      loads.push(options)
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(textDriver([], []), subject, {checks: ['text-breaks']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  // The diff and phone width, then both ends of the animation.
+  assert.deepEqual(
+    loads.slice(1).map(options => [options.comparisonMode, options.width, options.progress]),
+    [
+      ['diff', undefined, 1],
+      ['diff', 390, 1],
+      ['animated', undefined, 0],
+      ['animated', undefined, 1],
+    ],
+  )
+  const broken = {element: 'g.graph-node[data-entity-id="a"]', text: 'OrderFulfil|lmentService'}
+  const [breaks] = await runChecks(textDriver([broken], []), subject, {checks: ['text-breaks']})
+  assert.equal(breaks.status, 'fail')
+  assert.equal(breaks.details.length, 1)
+  assert.match(
+    breaks.details[0],
+    /^In the diff: g\.graph-node\[data-entity-id="a"\] breaks a line inside a word, at "OrderFulfil\|lmentService".*\(4 like it\)$/u,
+  )
+  const [cuts] = await runChecks(
+    textDriver(
+      [],
+      [
+        {element: 'g.graph-node[data-entity-id="a"]', kind: '…dency', cut: 'start'},
+        {element: 'g.graph-node[data-entity-id="b"]', kind: 'Depend…', cut: 'before-note', note: 'Inferred'},
+      ],
+    ),
+    subject,
+    {checks: ['kind-lines']},
+  )
+  assert.equal(cuts.status, 'fail')
+  assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
+  assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {

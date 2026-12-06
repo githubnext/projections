@@ -15,6 +15,7 @@ export * from './presentation/filter.js'
 export * from './presentation/context.js'
 export * from './presentation/keys.js'
 export * from './presentation/review.js'
+export * from './presentation/presence.js'
 
 /**
  * Marks an element whose text is a code identifier or symbol (a function,
@@ -27,6 +28,27 @@ export * from './presentation/review.js'
 export const identifierAttribute = 'data-projections-identifier'
 /** Spread onto an element (HTML or SVG) to mark it as an identifier: `<span {...identifier}>`. */
 export const identifier = {[identifierAttribute]: ''} as const
+
+/**
+ * Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
+ * order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
+ * check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
+ * `, . _ / - :` or before a capital inside a camelCase name (the kit's `textBreaks` and `wrapText`), or in an ellipsis
+ * where the text is cut. HTML text needs no mark: the check finds its line breaks.
+ */
+export const wrapAttribute = 'data-projections-wrap'
+/** Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`. */
+export const wrapped = (key: string) => ({[wrapAttribute]: key}) as const
+
+/**
+ * Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it
+ * (`kindNoteAttribute`, in the same parent element). The built-in `kind-lines` check fails a kind cut at its start
+ * (`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
+ * kind is cut at its end.
+ */
+export const kindAttribute = 'data-projections-kind'
+/** Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`). */
+export const kindNoteAttribute = 'data-projections-kind-note'
 
 /**
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked

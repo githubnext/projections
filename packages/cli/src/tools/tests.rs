@@ -196,13 +196,29 @@ fn a_sweep_is_summarized_per_projection() {
         );
         cells.push(json!({"projection": "deps", "before": change["before"], "after": change["after"],
             "status": if index == 3 { "changed" } else { "unchanged" }, "changes": if index == 3 { 2 } else { 0 }, "steps": 1, "counts": {"modified": 2}}));
+        cells.push(json!({"projection": "routes", "before": change["before"], "after": change["after"],
+            "status": if index < 3 { "failed" } else { "unchanged" }, "error": "Extractor routes exited with exit status: 1"}));
+        cells.push(json!({"projection": "schema", "before": change["before"], "after": change["after"],
+            "status": "failed", "error": "Extractor schema exited with exit status: 1"}));
     }
     let sweep = json!({"id": "s", "status": "completed", "changes": changes, "cells": cells, "projections": [
         {"projection": "map", "status": "ready"}, {"projection": "deps", "status": "ready"},
+        {"projection": "routes", "status": "ready"}, {"projection": "schema", "status": "ready"},
         {"projection": "flags", "status": "trust", "error": "It runs repository code"}]});
     let outcome = summarize_sweep(&sweep);
     let text = &outcome.text;
-    assert!(text.contains("Swept 4 recent changes with 3 projections"), "{text}");
+    assert!(text.contains("Swept 4 recent changes with 5 projections"), "{text}");
+    // Failures lead, with their counts: never read as quiet or unknown.
+    assert!(
+        text.contains(
+            "- routes: partial, failed 3/4 (first: Extractor routes exited with exit status: 1); changed in 0 of the 1 it ran on;"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("- schema: failed 4/4 (first: Extractor schema exited with exit status: 1); failed on every one"),
+        "{text}"
+    );
     assert!(
         text.contains("- map: changed in 4 of 4 (median 3 changes); most on #4 Change 4 (4: 4 added), #3 Change 3"),
         "{text}"
@@ -221,15 +237,24 @@ fn a_sweep_is_summarized_per_projection() {
         text.contains("Worth a look: deps.\nLikely noise (changed on nearly every change): map."),
         "{text}"
     );
-    // The structural one first, then the noisy one, then the skipped one.
+    // The structural one first, then the partly failed, noisy and failed ones, then the skipped one.
     let projections = &outcome.structured["projections"];
     assert_eq!(projections[0]["projection"], "deps");
     assert_eq!(projections[0]["signal"], "rare");
     assert_eq!(projections[0]["median"], 2);
-    assert_eq!(projections[1]["projection"], "map");
-    assert_eq!(projections[1]["signal"], "noisy");
-    assert_eq!(projections[1]["changed"], 4);
-    assert_eq!(projections[2]["projection"], "flags");
+    assert_eq!(
+        (&projections[1]["projection"], &projections[1]["signal"]),
+        (&json!("routes"), &json!("partial"))
+    );
+    assert_eq!(projections[1]["failed"], 3);
+    assert_eq!(projections[2]["projection"], "map");
+    assert_eq!(projections[2]["signal"], "noisy");
+    assert_eq!(projections[2]["changed"], 4);
+    assert_eq!(
+        (&projections[3]["projection"], &projections[3]["signal"]),
+        (&json!("schema"), &json!("failed"))
+    );
+    assert_eq!(projections[4]["projection"], "flags");
 }
 
 #[test]

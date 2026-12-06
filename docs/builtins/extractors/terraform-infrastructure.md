@@ -53,6 +53,15 @@ the required variables via `execution.environment` (such as `AWS_PROFILE`,
 `ARM_CLIENT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, or `TF_VAR_…`) and increase
 `execution.timeoutMs`.
 
+`projections explore` proposes planning the root configuration's directory
+(`directory`): the one directory whose `.tf` files configure a backend or
+provider, or that holds `.tf` files and variables files. The proposal lists what
+that plan needs: `terraform init` run there when its `.terraform` directory is
+missing, a `-var-file` argument in `planArguments` for variables files Terraform
+doesn't load by itself (any but `terraform.tfvars` and `*.auto.tfvars` in that
+directory), and the credentials to grant. When the repository has several root
+configurations, the proposal asks you to set `directory` instead.
+
 It invokes plan with `-input=false -lock=false` plus any `planArguments` (which
 cannot specify a plan file, directory, or destroy plan), reusing the providers
 and modules already installed in your checkout's `.terraform` directory. It

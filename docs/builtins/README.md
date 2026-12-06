@@ -25,6 +25,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`swift-package-dependencies`](extractors/swift-package-dependencies.md) | Swift package products, targets, target dependencies and package dependencies with Package.resolved versions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`xcode-modules`](extractors/xcode-modules.md) | Xcode targets with their module names, target and package product dependencies, and the modules their Swift sources import. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`nuget-dependencies`](extractors/nuget-dependencies.md) | Resolved NuGet project.assets.json graph. | `graph/v0` | [`dependencies`](renderers/graph.md) |
+| [`python-dependencies`](extractors/python-dependencies.md) | Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`terraform-infrastructure`](extractors/terraform-infrastructure.md) | Terraform resources, modules and references, with each resource's planned action. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`terraform-modules`](extractors/terraform-modules.md) | Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`azure-what-if`](extractors/azure-what-if.md) | Azure resources, containment and references, with each resource's what-if change. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
@@ -42,6 +43,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`prisma-schema`](extractors/prisma-schema.md) | Prisma data model: tables, columns, keys, indexes, relations and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-schema`](extractors/rails-schema.md) | Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-routes`](extractors/rails-routes.md) | Rails config/routes.rb: each route's verb, path, controller action and name. | `api/v0` | [`api`](renderers/api.md) |
+| [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |
 | [`command-output`](extractors/command-output.md) | Captured stdout from named CLI commands. | `graph/v0` | [`text-diff`](renderers/text-diff.md) |

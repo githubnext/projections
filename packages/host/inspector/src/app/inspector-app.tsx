@@ -279,13 +279,15 @@ export function InspectorApp({
     upload,
   })
   const viewer = chrome === 'viewer'
+  const shownBefore = pair.subject?.mode === 'comparison' ? choices.find(choice => choice.key === before)?.document : undefined
+  const shownAfter = choices.find(choice => choice.key === after)?.document
   const notices = viewNotices({
     reported:
       showing === 'artifact' && artifact?.notices?.length !== undefined && artifact.notices.length > 0
         ? artifact.notices
         : (job?.notices ?? []),
-    shownBefore: pair.subject?.mode === 'comparison' ? choices.find(choice => choice.key === before)?.document : undefined,
-    shownAfter: choices.find(choice => choice.key === after)?.document,
+    shownBefore,
+    shownAfter,
     viewer,
   })
   useInspectorHandle({

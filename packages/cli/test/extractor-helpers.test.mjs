@@ -30,8 +30,29 @@ const helpers = {
   ],
 }
 
+/** A case's `files`, written to a fresh directory that becomes its request's `repository.root`. */
+function revision(testCase) {
+  if (!testCase.files) return testCase
+  const root = mkdtempSync(join(tmpdir(), 'projections-subject-'))
+  for (const name of testCase.files) {
+    mkdirSync(join(root, name, '..'), {recursive: true})
+    writeFileSync(join(root, name), '')
+  }
+  const stdin = {...testCase.stdin, repository: {...testCase.stdin.repository, root}}
+  return {...testCase, stdin, root}
+}
+
 /** What a helper did with a case: `{value}`, its output, or `{error}`, its message. */
-function run(helper, testCase) {
+function run(helper, given) {
+  const testCase = revision(given)
+  try {
+    return attempt(helper, testCase)
+  } finally {
+    if (testCase.root) rmSync(testCase.root, {recursive: true, force: true})
+  }
+}
+
+function attempt(helper, testCase) {
   const [program, argv, variables] = helpers[helper](JSON.stringify(testCase))
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
   const outcome = spawnSync(program, argv, {input, encoding: 'utf8', env: {...environment, ...variables}})
@@ -101,6 +122,12 @@ test('files lists a checkout the way Git does and a copy whole', {skip: python ?
     [{mode: 'materialized', root: copy, project: 'packages/app'}, ['package.json']],
     [{mode: 'in-place', root: checkout, scope: ['src', 'a.txt']}, ['a.txt', 'src/b.js']],
     [{mode: 'materialized', root: copy}, ['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']],
+    // Declared build output joins the listing though Git ignores it, within the project and scope.
+    [
+      {mode: 'in-place', root: checkout, buildOutputs: ['debug.log']},
+      ['.gitignore', 'a.txt', 'c.txt', 'debug.log', 'packages/app/package.json', 'src/b.js'],
+    ],
+    [{mode: 'in-place', root: checkout, scope: ['src'], buildOutputs: ['debug.log']}, ['src/b.js']],
   ]
   for (const [repository, files] of listings) {
     for (const helper of Object.keys(helpers)) {

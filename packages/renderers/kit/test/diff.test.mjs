@@ -15,7 +15,11 @@ import {
   fieldChanges,
   fieldLines,
   formatValue,
+  listMembers,
   pluralKind,
+  textBreaks,
+  textSegments,
+  wrapCut,
   wrapText,
   sameValue,
 } from '../dist/index.js'
@@ -84,6 +88,58 @@ test('an extraction is a union of one revision: everything unchanged', () => {
   assert.deepEqual(
     diff.relationships.map(part => [part.key, part.side]),
     [['a->b', 'both']],
+  )
+})
+
+test('a changed list of strings is drawn as the members it gained and lost, not as both lists whole', () => {
+  const before = ['illuminate/http', 'league/flysystem', 'psr/http-client', 'symfony/mime']
+  const after = ['illuminate/http', 'illuminate/image', 'league/flysystem', 'symfony/mime']
+  assert.deepEqual(listMembers(before, after), {added: ['illuminate/image'], removed: ['psr/http-client']})
+  assert.deepEqual(listMembers(['a', 'a'], ['a']), {added: [], removed: ['a']}, 'repeats count')
+  assert.equal(listMembers(['a', 'b'], ['b', 'a']), undefined, 'only the order changed')
+  assert.equal(listMembers(['a', 'b'], ['b', 'a', 'c']), undefined, 'the order changed besides a member added')
+  assert.equal(listMembers(['1'], [1]), undefined, 'a member gained that reads as one lost')
+  assert.equal(listMembers([{a: 1}], [{a: 2}]), undefined, 'a list of objects')
+  const row = {
+    id: 'u',
+    status: 'modified',
+    before: {id: 'u', kind: 'component', label: 'filesystem', data: {suggests: before}},
+    after: {id: 'u', kind: 'component', label: 'filesystem', data: {suggests: after}},
+  }
+  const [line] = fieldLines(row)
+  assert.deepEqual(line.members, {added: ['illuminate/image'], removed: ['psr/http-client']})
+  const card = diffCardText({before: row.before, after: row.after, kind: {text: 'Component'}, fields: [line]})
+  const values = card.lines.filter(item => item.className === 'node-field-value').map(item => item.spans)
+  assert.deepEqual(values, [
+    [
+      {text: '− ', tone: 'arrow'},
+      {text: 'psr/http-client', tone: 'was'},
+    ],
+    [
+      {text: '+ ', tone: 'arrow'},
+      {text: 'illuminate/image', tone: 'now'},
+    ],
+  ])
+  // A long list keeps to the value's lines, and says how many members it leaves to the details.
+  const many = Array.from({length: 12}, (_, index) => `package-${index}`)
+  const long = diffCardText({
+    after: row.after,
+    kind: {text: 'Component'},
+    fields: [{key: 'suggests', before: '[]', after: JSON.stringify(many), members: {added: many, removed: []}}],
+  })
+  const drawn = long.lines.filter(item => item.className === 'node-field-value')
+  assert.equal(drawn.length, 6)
+  assert.deepEqual(drawn.at(-1).spans, [{text: 'and 7 more', tone: 'note'}])
+  // A member too long for the value's lines is left out without hiding the short ones after it.
+  const huge = 'segment.'.repeat(50)
+  const skipped = diffCardText({
+    after: row.after,
+    kind: {text: 'Component'},
+    fields: [{key: 'suggests', before: JSON.stringify([huge]), after: '["short"]', members: {added: ['short'], removed: [huge]}}],
+  })
+  assert.deepEqual(
+    skipped.lines.filter(item => item.className === 'node-field-value').map(item => item.spans.map(span => span.text).join('')),
+    ['+ short', 'and 1 more'],
   )
 })
 
@@ -261,7 +317,7 @@ test('every graph scenario has a readable union: no two cards overlap in its dif
   }
 })
 
-test('long data wraps after its separators and is never cut off', () => {
+test('long data wraps only between words, and a word longer than a line is cut', () => {
   assert.deepEqual(wrapText('aws_cloudwatch_metric_alarm', 22), ['aws_cloudwatch_metric_', 'alarm'])
   assert.deepEqual(wrapText('(known after apply)', 22), ['(known after apply)'])
   assert.deepEqual(wrapText('["shop-prod.c9x1.us-east-1.rds.amazonaws.com"]', 22), [
@@ -269,10 +325,54 @@ test('long data wraps after its separators and is never cut off', () => {
     'east-1.rds.amazonaws.',
     'com"]',
   ])
-  assert.deepEqual(wrapText('abcdefghijklmnop', 6), ['abcdef', 'ghijkl', 'mnop'])
-  for (const text of ['a_b.c/d-e,f:g h', 'x'.repeat(50), 'module.database.aws_db_instance.main']) {
-    assert.equal(wrapText(text, 7).join(''), text, 'joining the lines gives the text back')
+  // Before a capital inside a camelCase name, and after the last capital of an acronym before a word.
+  assert.deepEqual(wrapText('OrderFulfillmentCoordinatorService', 16), ['OrderFulfillment', 'Coordinator', 'Service'])
+  assert.deepEqual(wrapText('HTTPServerFactory', 12), ['HTTPServer', 'Factory'])
+  // `::` and `, ` stay whole at the end of their line.
+  assert.deepEqual(wrapText('Payments::Ledger::Entry', 10), ['Payments::', 'Ledger::', 'Entry'])
+  assert.deepEqual(wrapText('ILogger, IClock, IOptions', 10), ['ILogger, ', 'IClock, ', 'IOptions'])
+  // A word longer than a whole line is cut at the line's end, and the text ends there.
+  assert.deepEqual(wrapText('abcdefghijklmnop', 6), ['abcde…'])
+  assert.deepEqual(wrapText('short supercalifragilistic', 8), ['short ', 'superca…'])
+  assert.ok(wrapCut('abcdefghijklmnop', wrapText('abcdefghijklmnop', 6)))
+  // Linear in the text's length: a long value of many short words wraps at once.
+  const long = Array.from({length: 20000}, (_, index) => `w${index}`).join('.')
+  assert.equal(wrapText(long, 40).join(''), long)
+  for (const text of ['a_b.c/d-e,f:g h', 'module.database.aws_db_instance.main', 'IOrderService']) {
+    const lines = wrapText(text, 10)
+    assert.equal(lines.join(''), text, 'joining the lines gives the text back')
+    assert.ok(!wrapCut(text, lines))
   }
+})
+
+test('a new value whose first word fits a line but not beside the arrow starts under it, whole', () => {
+  const row = {before: {id: 'a', kind: 'service', label: 'api'}, after: {id: 'a', kind: 'service', label: 'api'}}
+  const after = `${'a'.repeat(23)}.Suffix`
+  const card = diffCardText({...row, kind: {text: 'Service'}, fields: [{key: 'k', before: 'old.value', after}]})
+  const values = card.lines.filter(line => line.className === 'node-field-value')
+  assert.deepEqual(
+    values.map(line => line.spans.map(span => span.text).join('')),
+    ['old.value', '→ ', `${'a'.repeat(23)}.`, 'Suffix'],
+  )
+  assert.deepEqual(card.cut, [])
+})
+
+test('a field change shown as excerpts lists both whole values for the tooltip', () => {
+  const row = {before: {id: 'a', kind: 'service', label: 'api'}, after: {id: 'a', kind: 'service', label: 'api'}}
+  const before = `${'prefix.'.repeat(20)}${'a'.repeat(80)}`
+  const after = `${'prefix.'.repeat(20)}${'b'.repeat(80)}`
+  const card = diffCardText({...row, kind: {text: 'Service'}, fields: [{key: 'k', before, after}]})
+  assert.deepEqual(card.cut, [before, after])
+})
+
+test('text breaks after separators and before camelCase capitals, never inside a word', () => {
+  assert.deepEqual(textSegments('orderService.handleRequest'), ['order', 'Service.', 'handle', 'Request'])
+  assert.deepEqual(textSegments('XMLHttpRequest'), ['XML', 'Http', 'Request'])
+  assert.deepEqual(textSegments('a::b'), ['a::', 'b'])
+  assert.deepEqual(textSegments('lowercase'), ['lowercase'])
+  assert.deepEqual(textBreaks('v2Beta'), [2])
+  assert.deepEqual(textSegments('IClock'), ['IClock'])
+  assert.deepEqual(textSegments(''), [])
 })
 
 test('a diff card lays out its text whole and grows to hold it', () => {

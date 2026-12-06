@@ -1,11 +1,12 @@
 // A card's own text: its kind line with the detail at its right, then its label, each cut to fit.
-import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
   cardLabelLines,
   cardTextMetrics,
   cardTextWidth,
+  cutText,
   detailText,
   entityKindLine,
   kindNote,
@@ -18,6 +19,12 @@ import type {Drawing} from './drawing.js'
 
 /** How far a renamed card's old name rises out, and its new one rises in from below, as they crossfade. */
 const relabelRise = 8
+
+/** Fewest characters a kind line keeps beside its detail (see `kindText`), and of a note shown: with less room, the note is left to the tooltip. */
+const minimumKind = 6
+const minimumNote = 4
+/** What comes between a kind line and its note (see `KindLine`). */
+const noteSeparator = ' · '
 
 export interface CardLinesLayout {
   entity: Entity
@@ -67,28 +74,37 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const labelFont = prose ? {} : identifier
   const details = [node.before, node.after].map(side => (side ? props.detail?.(side) : undefined))
   const shownDetails = details.map(text => (text ? detailText(text) : undefined))
-  const detailWidth = Math.max(0, ...shownDetails.map(text => (text ? cardTextWidth(text, 'mono', textScale) : 0)))
+  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind)
+  const fullNote = kindNote(kindOf(entity), entity.confidence === 'inferred')
+  // The kind line never runs into the detail at its right: the detail keeps room for the kind's shortest form, the
+  // kind takes what is left beside it, and the note the rest. The kind is the more important label: when it doesn't
+  // fit, the note goes (to the tooltip) and the kind is cut at its end.
+  const kindAdvance = cardTextWidth('x', kindLine.identifier ? 'mono' : 'prose', textScale)
+  const shortestKind = Math.min(kindLine.text.length, minimumKind) * kindAdvance
+  const room = textRight - kindLeft
+  const detailRoom = Math.floor((room - shortestKind - cardTextMetrics.detailGap) / cardTextWidth('x', 'mono', textScale))
+  const fileDetails = fileNode ? shownDetails : shownDetails.map(text => (text ? cutText(text, Math.max(1, detailRoom)) : undefined))
+  const detailWidth = Math.max(0, ...fileDetails.map(text => (text ? cardTextWidth(text, 'mono', textScale) : 0)))
+  const besideDetail = detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
+  const kindRoom = room - besideDetail
+  const kindShown = kindText(kindLine.text, Math.max(minimumKind, Math.floor(kindRoom / kindAdvance)))
+  const kindWhole = kindShown === kindLine.text
+  const noteRoom =
+    Math.floor((kindRoom - kindLine.text.length * kindAdvance) / cardTextWidth('x', 'prose', textScale)) - noteSeparator.length
+  const note = !kindWhole ? '' : fullNote.length <= noteRoom ? fullNote : noteRoom >= minimumNote ? cutText(fullNote, noteRoom) : ''
   // Text longer than the card holds ends in an ellipsis, and the card's tooltip has it whole. A file has no kind line,
   // so its detail sits at the right of its path, which leaves it room.
   const besideLabel = fileNode && detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
   const labelRoom = Math.floor((textRight - textLeft - besideLabel) / cardTextWidth('x', prose ? 'label' : 'mono', textScale))
-  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind)
-  const note = kindNote(kindOf(entity), entity.confidence === 'inferred')
-  const kindRoom =
-    textRight -
-    kindLeft -
-    (detailWidth ? cardTextMetrics.detailGap + detailWidth : 0) -
-    (note ? cardTextWidth(` · ${note}`, 'prose', textScale) : 0)
-  const kindShown = kindText(
-    kindLine.text,
-    Math.max(6, Math.floor(kindRoom / cardTextWidth('x', kindLine.identifier ? 'mono' : 'prose', textScale))),
-  )
   const lineLimit = fileNode ? 1 : props.labelLines
   const shown = cardLabelLines(entity.label, labelRoom, lineLimit)
   const labels = [node.before, node.after].map(side => (side ? cardLabelLines(side.label, labelRoom, lineLimit) : shown))
   const labelBottom = labelY + (Math.max(...labels.map(lines => lines.length)) - 1) * cardTextMetrics.labelLine
+  const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
+    !card && !fileNode && note !== fullNote ? fullNote : undefined,
+    ...(card ? [] : [...new Set(cutDetails)]),
     !card && shown.join('') !== entity.label ? entity.label : undefined,
   ].filter(Boolean) as string[]
   return {
@@ -105,7 +121,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     labels,
     labelBottom,
     details,
-    shownDetails,
+    shownDetails: fileDetails,
     kindLine,
     kindShown,
     note,
@@ -131,23 +147,23 @@ export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLa
             className={`node-label${fileNode ? ' file-path' : ''}`}
             opacity={index ? node.local : 1 - node.local}
           >
-            <LabelLines lines={labels[index] ?? []} x={textLeft} />
+            <LabelLines lines={labels[index] ?? []} x={textLeft} wrap={`label-${side}`} />
           </text>
         ))
       ) : (
         <text x={textLeft} y={labelY} {...labelFont} className={`node-label pk-diff-text${fileNode ? ' file-path' : ''}`}>
-          <LabelLines lines={shown} x={textLeft} />
+          <LabelLines lines={shown} x={textLeft} wrap="label" />
         </text>
       )}
     </>
   )
 }
 
-/** A label's lines: its text, or a line under the first for each line it wraps onto. */
-function LabelLines({lines, x}: {lines: readonly string[]; x: number}) {
+/** A label's lines: its text, or a line under the first for each line it wraps onto, each marked part of `wrap`. */
+function LabelLines({lines, x, wrap}: {lines: readonly string[]; x: number; wrap: string}) {
   if (lines.length === 1) return lines[0]
   return keyed(lines, line => line).map(([key, line], index) => (
-    <tspan key={key} x={x} dy={index ? cardTextMetrics.labelLine : 0}>
+    <tspan key={key} x={x} dy={index ? cardTextMetrics.labelLine : 0} {...{[wrapAttribute]: wrap}}>
       {line}
     </tspan>
   ))

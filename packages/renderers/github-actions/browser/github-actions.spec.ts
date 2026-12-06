@@ -112,6 +112,30 @@ test('each side-by-side pane draws its own revision', async ({page}) => {
   expect((await layout(after)).cards).toHaveLength(10)
 })
 
+test('a revision without the workflow says the change adds or removes it, not that it declares no jobs', async ({page}) => {
+  const absent = fixture('delivery/absent')
+  const added = await open(page, absent, fixture('delivery/after'), 'before')
+  const before = added.frame.locator('[data-presence]')
+  await expect(before.locator('h3')).toHaveText('Workflow not added yet')
+  await expect(before.locator('p')).toHaveText("delivery.yml doesn't exist at this revision. This change adds it.")
+  await expect(before.locator('code')).toHaveAttribute('title', '.github/workflows/delivery.yml')
+  await expect(added.frame.getByText('No jobs')).toHaveCount(0)
+  // An absent side takes none of the held pane's change marks.
+  await expect(added.frame.locator('[data-change], [data-change-hue]')).toHaveCount(0)
+  const removed = await open(page, fixture('delivery/before'), absent, 'after')
+  const after = removed.frame.locator('[data-presence]')
+  await expect(after.locator('h3')).toHaveText('Workflow removed')
+  await expect(after.locator('p')).toHaveText("delivery.yml doesn't exist at this revision. This change removes it.")
+  await expect(removed.frame.locator('[data-change], [data-change-hue]')).toHaveCount(0)
+  const one = await open(page, absent, absent, 'one')
+  await expect(one.frame.locator('[data-presence] h3')).toHaveText('No workflow at this revision')
+  await expect(one.frame.locator('[data-presence] p')).toHaveText("delivery.yml doesn't exist at this revision.")
+  // The diff draws the workflow arriving: every card, added.
+  const diff = await open(page, absent, fixture('delivery/after'), 'diff')
+  expect((await layout(diff)).cards.length).toBeGreaterThan(0)
+  await expect(diff.frame.locator('[data-presence]')).toHaveCount(0)
+})
+
 test('every card keeps its surface whatever its change, in light and dark', async ({page}) => {
   const states = new Set<string>()
   for (const scheme of ['light', 'dark'] as const) {
@@ -164,26 +188,26 @@ test('a view opens on the job the host asks it to focus', async ({page}) => {
   await page.setViewportSize({width: 420, height: 480})
   const extraction = fixture('pipeline/after')
   const plain = await openRenderer(page, {renderer: 'github-actions', extraction})
-  const lowest = await plain.frame.locator('.gha-node').evaluateAll(nodes =>
+  const last = await plain.frame.locator('.gha-node').evaluateAll(nodes =>
     nodes
       .map(node => ({
         id: node.querySelector('[data-entity-id]')?.getAttribute('data-entity-id') ?? '',
-        top: node.getBoundingClientRect().top,
+        left: node.getBoundingClientRect().left,
       }))
-      .reduce((low, item) => (item.top > low.top ? item : low)),
+      .reduce((far, item) => (item.left > far.left ? item : far)),
   )
   const visible = async (renderer: RendererHandle) =>
     renderer.frame.locator('.gha-scroll').evaluate((scroller, id) => {
       const card = scroller.querySelector(`[data-entity-id="${id}"]`)?.getBoundingClientRect()
       const view = scroller.getBoundingClientRect()
       return card !== undefined && card.bottom > view.top && card.top < view.bottom && card.right > view.left && card.left < view.right
-    }, lowest.id)
-  expect(await visible(plain), `${lowest.id} starts below the opening view`).toBe(false)
-  const focused = await openRenderer(page, {renderer: 'github-actions', extraction, focus: {id: lowest.id}})
-  expect(await visible(focused), `${lowest.id} is in the opening view`).toBe(true)
+    }, last.id)
+  expect(await visible(plain), `${last.id} starts past the opening view`).toBe(false)
+  const focused = await openRenderer(page, {renderer: 'github-actions', extraction, focus: {id: last.id}})
+  expect(await visible(focused), `${last.id} is in the opening view`).toBe(true)
 })
 
-test('a wide workflow’s diff opens on its changed jobs, each layer’s changes first', async ({page}) => {
+test('a wide workflow’s diff opens on its changed jobs, each column’s changes first', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 800})
   const renderer = await open(page, fixture('wide/before'), fixture('wide/after'), 'diff')
   await layout(renderer)
@@ -216,7 +240,7 @@ async function shaft(renderer: RendererHandle, id: string) {
   }
 }
 
-test('a trigger with one arrow sits in line with the job it starts, its arrow straight', async ({page}) => {
+test('a trigger with one arrow sits in line with the job it starts, its arrow straight across', async ({page}) => {
   // The matrix workflow with only its wide build job: the triggers card's single arrow reaches it.
   const extraction = structuredClone(fixture('matrix/after'))
   extraction.entities = extraction.entities.filter(item => item.id !== 'job:analyze')
@@ -226,5 +250,69 @@ test('a trigger with one arrow sits in line with the job it starts, its arrow st
   const renderer = await open(page, extraction, extraction, 'one')
   await layout(renderer)
   const {start, end} = await shaft(renderer, arrow.id)
-  expect(Math.abs(start.x - end.x), `${JSON.stringify({start, end})} runs straight down`).toBeLessThan(0.5)
+  expect(Math.abs(start.y - end.y), `${JSON.stringify({start, end})} runs straight across`).toBeLessThan(0.5)
+  expect(end.x, 'and to the right').toBeGreaterThan(start.x)
+})
+
+/** Each card's stage of the needs: its longest chain of relationships from the trigger. */
+function depths(extraction: Extraction): Map<string, number> {
+  const depth = new Map(extraction.entities.map(item => [item.id, 0]))
+  // As many passes as there are cards reach the end of the longest chain.
+  for (const _ of extraction.entities) {
+    for (const link of extraction.relationships) depth.set(link.to, Math.max(depth.get(link.to) ?? 0, (depth.get(link.from) ?? 0) + 1))
+  }
+  return depth
+}
+
+test('jobs run left to right as github.com draws a run: a column per stage of their needs, every arrow pointing right', async ({page}) => {
+  for (const name of ['many/after', 'pipeline/after']) {
+    const extraction = fixture(name)
+    const renderer = await open(page, extraction, extraction, 'one')
+    const {cards} = await layout(renderer)
+    const depth = depths(extraction)
+    const lefts = new Map<number, number[]>()
+    for (const card of cards) lefts.set(depth.get(card.id) ?? -1, [...(lefts.get(depth.get(card.id) ?? -1) ?? []), card.left])
+    const stages = [...lefts.keys()].toSorted((a, b) => a - b)
+    expect(stages, `${name}: every card has a stage`).not.toContain(-1)
+    for (const [index, stage] of stages.entries()) {
+      const column = lefts.get(stage) ?? []
+      // A column's cards line up on its left, where their arrows arrive.
+      expect(Math.max(...column) - Math.min(...column), `${name}: stage ${stage} is one column`).toBeLessThan(1)
+      const next = lefts.get(stages[index + 1] ?? Number.NaN)
+      if (next) expect(next[0], `${name}: stage ${stage + 1} is right of stage ${stage}`).toBeGreaterThan(Math.max(...column))
+    }
+    for (const link of extraction.relationships) {
+      const {start, end} = await shaft(renderer, link.id)
+      expect(end.x, `${name}: ${link.id} points right`).toBeGreaterThan(start.x)
+    }
+  }
+})
+
+test('a 22-job workflow opens at a readable size, every column in view, and grows down rather than past the right edge', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900})
+  const before = fixture('many/before'),
+    after = fixture('many/after')
+  const renderer = await openRenderer(page, {
+    renderer: 'github-actions',
+    before,
+    after,
+    comparison: await compare(before, after),
+    comparisonMode: 'diff',
+    height: 900,
+  })
+  await layout(renderer)
+  const read = await renderer.frame.locator('.gha-scroll').evaluate(scroller => {
+    const scale = Number(scroller.querySelector<HTMLElement>('.gha-canvas')?.dataset.scale)
+    const sizes = [...scroller.querySelectorAll<HTMLElement>('.gha-node *')]
+      .filter(element => [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''))
+      .map(element => Number.parseFloat(getComputedStyle(element).fontSize))
+    return {
+      smallest: Math.min(...sizes) * scale,
+      across: scroller.scrollWidth - scroller.clientWidth,
+      down: scroller.scrollHeight - scroller.clientHeight,
+    }
+  })
+  expect(read.smallest, 'no text below the 8px floor').toBeGreaterThanOrEqual(7.95)
+  expect(read.across, 'every column fits across').toBeLessThanOrEqual(1)
+  expect(read.down, 'the stacked jobs scroll down').toBeGreaterThan(0)
 })

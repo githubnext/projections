@@ -97,11 +97,12 @@ test("a whole added or removed signature's box is as wide as its text, aligned w
         const pre = view.querySelector<HTMLElement>(`[data-entity-id="${id}"] pre`)
         const column = pre?.parentElement
         if (!pre || !column) throw new Error(`${id} has no signature`)
-        const text = [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
+        // The signature's text, beside its marker: in the kit's `BreakableText`, or bare.
+        const text = pre.querySelector(':scope > .pk-breakable') ?? [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
         const range = document.createRange()
         if (text) range.selectNodeContents(text)
         const box = pre.getBoundingClientRect()
-        const lines = text ? [...range.getClientRects()] : []
+        const lines = text ? [...range.getClientRects()].filter(line => line.width > 0) : []
         return {
           box: {left: box.left, right: box.right},
           column: column.getBoundingClientRect().right,
@@ -174,7 +175,9 @@ test('without highlighting the diff keeps its content and layout and drops only 
   expect((await tints()).backgrounds).toEqual([])
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its own side', async ({page}) => {
+test("side-by-side panes list each revision; with highlighting each marks its own side's changes in their hue, with no sign", async ({
+  page,
+}) => {
   for (const [progress, document] of [
     [0, before],
     [1, after],
@@ -205,9 +208,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   expect(await rows(start.frame.locator('.api-view'))).toEqual([
-    {id: 'hello', status: ['Modified'], lines: ['removed:hello(): string'], runs: []},
+    {id: 'hello', status: ['Modified'], lines: ['modified:hello(): string'], runs: []},
     {id: 'legacy', status: ['Removed'], lines: ['removed:legacy(): void'], runs: []},
-    {id: 'parse', status: ['Modified'], lines: ['removed:parse(text: string): Node'], runs: []},
+    {id: 'parse', status: ['Modified'], lines: ['modified:parse(text: string): Node'], runs: []},
     {id: 'stable', status: [], lines: ['plain:stable(): void'], runs: []},
   ])
   const end = await openRenderer(page, {
@@ -220,7 +223,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   const hello = (await rows(end.frame.locator('.api-view'))).find(row => row.id === 'hello')
-  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['added:hello(name: string): string'], runs: ['mark:name: string']})
+  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['modified:hello(name: string): string'], runs: ['mark:name: string']})
+  // A pane draws no sign in its gutter.
+  await expect(end.frame.locator('.api-line-mark')).toHaveCount(0)
 })
 
 test('selecting a declaration reports it and reflects the host selection', async ({page}) => {

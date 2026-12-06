@@ -35,6 +35,13 @@ one `Extraction` on stdout. Application console output and diagnostics go to
 stderr. Failures exit nonzero; failed builds, failed source generators or
 incomplete Roslyn compilations never produce partial graphs.
 
+A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
+its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,
+`error NU1301: …`, MSBuild's `error : …`), then how many errors, warnings and
+other lines were left out, then its last lines, within the 3 KiB a failure
+shows. A large project's analyzers can write thousands of warnings after its
+first error, which the end of its output alone would show instead.
+
 ## Requirements and trust
 
 Extraction needs only the Projections CLI and the repository's own .NET SDK,

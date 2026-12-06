@@ -4,7 +4,7 @@
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{
-    Context, Descriptor, Trust, database_extraction, execute, input, parse_json, pre_exported_schema, strings,
+    Context, Descriptor, Trust, database_extraction, execute, extraction, input, parse_json, pre_exported_schema, strings,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -56,6 +56,12 @@ pub fn collect(cx: &Context) -> Result<Value> {
         env.get("DJANGO_SETTINGS_MODULE").is_some_and(|s| !s.trim().is_empty()),
         "Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable"
     );
+    // A revision without the settings module (before the project was added) has no
+    // schema. Its file may be anywhere Python could import it from (a `src/`
+    // layout, beside `manage.py`), so only a revision with none anywhere lacks it.
+    if !settings_exist(cx, env["DJANGO_SETTINGS_MODULE"].trim())? {
+        return Ok(extraction("database/v0", vec![], vec![], None));
+    }
     let helper = cx.helper(
         "helpers/python/django_schema.py",
         Path::new(env!("CARGO_MANIFEST_DIR")).join("helper").join("django_schema.py"),
@@ -71,4 +77,40 @@ pub fn collect(cx: &Context) -> Result<Value> {
         true,
     )?;
     database_extraction(parse_json(&output)?)
+}
+
+/// Whether the revision has a file that could be the settings `module`: a
+/// `<module path>.py` or `<module path>/__init__.py` at any depth.
+fn settings_exist(cx: &Context, module: &str) -> Result<bool> {
+    let path = module.replace('.', "/");
+    let patterns = [format!("**/{path}.py"), format!("**/{path}/__init__.py")];
+    cx.subject_matches_any(&patterns.each_ref().map(String::as_str), cx.files()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::testing;
+    use std::fs;
+
+    #[test]
+    fn a_revision_without_the_settings_module_is_absent_and_runs_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().canonicalize().unwrap();
+        let definition = json!({"id": "schema", "extractor": ID, "inputs": {"settings": "shop.settings"}});
+        // The context's tools are missing, so reaching Python would fail.
+        let extraction = testing::extract(&testing::trusted(&root, definition.clone()), collect).unwrap();
+        assert_eq!(extraction["presence"], "absent");
+        assert_eq!(
+            extraction["missingInputs"],
+            json!(["**/shop/settings.py", "**/shop/settings/__init__.py"])
+        );
+        projections_extractor_sdk::normalize_extraction(&extraction).unwrap();
+        // A package of settings in a `src/` layout is there: Python runs.
+        fs::create_dir_all(root.join("src/shop/settings")).unwrap();
+        fs::write(root.join("src/shop/settings/__init__.py"), "").unwrap();
+        let cx = testing::trusted(&root, definition);
+        assert!(settings_exist(&cx, "shop.settings").unwrap());
+        assert!(cx.missing_inputs().is_empty());
+    }
 }

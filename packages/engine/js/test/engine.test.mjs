@@ -24,7 +24,7 @@ const argumentsOf = ({operation, extraction, before, after, comparison, json}) =
     ? [json]
     : operation === 'validate-comparison'
       ? [before, after, comparison]
-      : operation === 'vary' || operation === 'pair'
+      : operation === 'vary' || operation === 'pair' || operation === 'presence'
         ? [before, after]
         : operation === 'review'
           ? [comparison]

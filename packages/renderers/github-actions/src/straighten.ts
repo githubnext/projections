@@ -1,9 +1,9 @@
-// Arrows a card can run straight along: the layered layout balances whole layers, which can leave a card's only arrow
+// Arrows a card can run straight along: the layered layout balances whole columns, which can leave a card's only arrow
 // jogging for no reason.
 import {lineSpline, sampleSpline, type GraphLayout, type LayoutEdge, type Point} from '@githubnext/projections-renderer-kit'
 import type {Size} from './stage.js'
 
-/** The least room kept between a card slid into line and its neighbours in the same row. */
+/** The least room kept between a card slid into line and its neighbours in the same column. */
 const slideClearance = 24
 /** The least room kept between a card slid into line and any other arrow. */
 const routeClearance = 8
@@ -55,8 +55,8 @@ function meets(line: Point[], edge: LayoutEdge, routes: ReadonlyMap<string, Poin
 const inside = (point: Point, box: Box) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom
 
 /**
- * Whether a card can slide to `to` with its arrow drawn as `line`: clear of its row's cards, of every other arrow, and
- * the new arrow clear of every card but its two ends.
+ * Whether a card can slide to `to` with its arrow drawn as `line`: clear of its column's cards, of every other arrow,
+ * and the new arrow clear of every card but its two ends.
  */
 function clear(
   layout: {points: ReadonlyMap<string, Point>; routes: ReadonlyMap<string, Point[]>},
@@ -69,8 +69,8 @@ function clear(
     const size = sizes.get(id)
     if (id === card.id || !size) return false
     const other = boxAt(point, size)
-    const row = other.top < slid.bottom && other.bottom > slid.top
-    return row && other.left < slid.right + slideClearance && other.right > slid.left - slideClearance
+    const column = other.left < slid.right && other.right > slid.left
+    return column && other.top < slid.bottom + slideClearance && other.bottom > slid.top - slideClearance
   })
   if (crowded) return false
   const padded = boxAt(card.to, card.size, routeClearance)
@@ -89,11 +89,11 @@ function clear(
 }
 
 /**
- * The layout with each card that has a single arrow (the triggers card, or a job one other job needs and nothing
- * else) slid sideways into line with the card at that arrow's other end, so the arrow runs straight, wherever the card
- * still clears its neighbours in its row and every other arrow, its new arrow crosses no other card or arrow, and it
- * stays inside the drawing. The layered layout places cards to balance
- * whole layers, which can leave such an arrow jogging for no reason. The layout is shared, so this returns a copy.
+ * The layout, laid out left to right, with each card that has a single arrow (the triggers card, or a job one other
+ * job needs and nothing else) slid up or down into line with the card at that arrow's other end, so the arrow runs
+ * straight across, wherever the card still clears its neighbours in its column and every other arrow, its new arrow
+ * crosses no other card or arrow, and it stays inside the drawing. The layered layout places cards to balance whole
+ * columns, which can leave such an arrow jogging for no reason. The layout is shared, so this returns a copy.
  */
 export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {
   const degree = new Map<string, number>()
@@ -101,30 +101,30 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
   const points = new Map(layout.points)
   const routes = new Map(layout.routes)
   const byId = new Map(edges.map(edge => [edge.id, edge]))
-  // From the top of the drawing down, so a card slid into line is where the cards below it line up with; edges at one
-  // height by ID, so the result doesn't depend on the order the relationships came in.
-  const top = (edge: LayoutEdge) => layout.points.get(edge.from)?.y ?? 0
-  const order = (a: LayoutEdge, b: LayoutEdge) => top(a) - top(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  // From the left of the drawing across, so a card slid into line is where the cards after it line up with; edges
+  // starting in one column by ID, so the result doesn't depend on the order the relationships came in.
+  const left = (edge: LayoutEdge) => layout.points.get(edge.from)?.x ?? 0
+  const order = (a: LayoutEdge, b: LayoutEdge) => left(a) - left(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   for (const edge of edges.toSorted(order)) {
     if (layout.shared.has(edge.id)) continue
     const route = routes.get(edge.id)
     const start = route?.[0],
       end = route?.at(-1)
     if (!start || !end || start === end) continue
-    // Slide whichever end has only this arrow: the start's first, as it is the higher.
+    // Slide whichever end has only this arrow: the start's first, as it comes first.
     const lone = degree.get(edge.from) === 1 ? edge.from : degree.get(edge.to) === 1 ? edge.to : undefined
     if (lone === undefined) continue
-    const shift = lone === edge.from ? end.x - start.x : start.x - end.x
+    const shift = lone === edge.from ? end.y - start.y : start.y - end.y
     if (Math.abs(shift) < 0.5) continue
     const point = points.get(lone),
       size = sizes.get(lone)
     if (!point || !size) continue
-    const to = {x: point.x + shift, y: point.y}
+    const to = {x: point.x, y: point.y + shift}
     const box = boxAt(to, size)
-    if (box.left < 0 || box.right > layout.width) continue
+    if (box.top < 0 || box.bottom > layout.height) continue
     const line = lineSpline(
-      lone === edge.from ? {x: start.x + shift, y: start.y} : start,
-      lone === edge.to ? {x: end.x + shift, y: end.y} : end,
+      lone === edge.from ? {x: start.x, y: start.y + shift} : start,
+      lone === edge.to ? {x: end.x, y: end.y + shift} : end,
     )
     if (!clear({points, routes}, sizes, byId, {id: lone, to, size, edge, line})) continue
     points.set(lone, to)

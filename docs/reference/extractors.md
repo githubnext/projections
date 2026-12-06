@@ -24,6 +24,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
 | [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-dependencies`](#python-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -41,6 +42,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
+| [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -104,7 +106,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `entrypoints` | Source paths or export subpath-to-source map. |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
 | `tsconfig` | tsconfig.json path. |
 | `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
@@ -342,6 +344,31 @@ A definition to start from:
   "id": "nuget-dependencies",
   "renderer": "dependencies",
   "title": "NuGet dependencies"
+}
+```
+
+## `python-dependencies`
+
+**Python dependencies.** Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them. See [its page](../builtins/extractors/python-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `manager` | uv, poetry, pdm or requirements; default from the lockfile present. |
+| `requirements` | Array of requirements files relative to the root; default requirements*.txt and requirements/*.txt. |
+| `root` | Repository-relative project or workspace root; default ".". |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "python-dependencies",
+  "id": "python-dependencies",
+  "renderer": "dependencies",
+  "title": "Python dependencies"
 }
 ```
 
@@ -681,7 +708,7 @@ A definition to start from:
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
 | `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
 
 A definition to start from:
 
@@ -863,6 +890,32 @@ A definition to start from:
   "id": "rails-routes",
   "renderer": "api",
   "title": "Rails routes"
+}
+```
+
+## `openapi-spec`
+
+**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "openapi-spec",
+  "id": "openapi-spec",
+  "inputs": {
+    "document": "openapi.yaml"
+  },
+  "renderer": "api",
+  "title": "OpenAPI"
 }
 ```
 

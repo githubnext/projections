@@ -837,6 +837,25 @@ Each item with a React key: its occurrence among the items with the same `keyOf`
 For lists whose items have no id of their own (text runs, lines, diagnostics): a key stays with its item when others
 are added or removed before it, as an index wouldn't, and no two items share one, whatever their text.
 
+### `kindAttribute`
+
+```ts
+kindAttribute: "data-projections-kind"
+```
+
+Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it
+(`kindNoteAttribute`, in the same parent element). The built-in `kind-lines` check fails a kind cut at its start
+(`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
+kind is cut at its end.
+
+### `kindNoteAttribute`
+
+```ts
+kindNoteAttribute: "data-projections-kind-note"
+```
+
+Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
+
 ### `kindWords`
 
 ```ts
@@ -1284,6 +1303,14 @@ sharedUnit(entities: Iterable<Entity | undefined, any, any>): string | undefined
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
 
+### `sideAbsent`
+
+```ts
+sideAbsent(presence: SubjectPresence, side: "after" | "before" | undefined): false | true
+```
+
+Whether a side's subject is absent: `before` or `after` of a comparison, or (`undefined`) the one extraction's.
+
 ### `snapshotChanges`
 
 ```ts
@@ -1401,6 +1428,33 @@ Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
+
+### `subjectPresence`
+
+```ts
+subjectPresence(__0: { "after": Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">>; "before"?: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">> | undefined }): SubjectPresence
+```
+
+Where what a projection describes exists in one extraction (`after` alone) or across a comparison's two, read by the
+schemas' `extractionPresence` and `presenceChange`, which mirror the engine's: a reported `presence` wins, and only
+an extraction that omits it is inferred, absent when it names missing inputs and has no items. Adds each absent
+side's missing inputs, which a view of that side names.
+
+### `SubjectPresence`
+
+```ts
+interface SubjectPresence
+```
+
+Where a subject exists across what a view shows (`subjectPresence`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after": SidePresence` | The after revision's presence, or the one extraction's. |
+| `before` | `"before"?: SidePresence` | The before revision's presence; undefined for one extraction. |
+| `change` | `"change": PresenceTransition` | How the comparison changes the subject (`presenceChange`), or for one extraction its presence: `added`, `removed`, `absent` on both sides, `present`, or `unknown` when a side neither reports presence nor lets it be inferred. |
+| `inferred` | `"inferred": false \| true` | Whether a side's presence was inferred because its extraction didn't report it. |
+| `missing` | `"missing": { "after": Array<string>; "before"?: Array<string> }` | The declared inputs each absent side lacks, sorted: what doesn't exist at that revision (`after` alone for one extraction). A side that isn't absent lists none. |
 
 ### `SummaryCount`
 
@@ -1715,6 +1769,26 @@ One run of a word diff: text both passages share, or text only one has.
 |---|---|---|
 | `op` | `"op": "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `"text": string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
+
+### `wrapAttribute`
+
+```ts
+wrapAttribute: "data-projections-wrap"
+```
+
+Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
+order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
+check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
+`, . _ / - :` or before a capital inside a camelCase name (the kit's `textBreaks` and `wrapText`), or in an ellipsis
+where the text is cut. HTML text needs no mark: the check finds its line breaks.
+
+### `wrapped`
+
+```ts
+wrapped(key: string): { "data-projections-wrap": string }
+```
+
+Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 
 ## Protocol (`@githubnext/projections-sdk/renderer`)
 
@@ -2419,7 +2493,7 @@ comparison in diff mode opens on its changes when they don't all fit.
 |---|---|---|
 | `fit` | `"fit"?: false \| true` | Fit what is focused into the view even when that draws its smallest text below the opening floor (`openingFloorPx`), which a renderer otherwise keeps to and scrolls the rest: for images that must show it whole. |
 | `id` | `"id"?: string` | The selection ID of one item to open on, centred with what it connects to where they fit. |
-| `on` | `"on"?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); `all`: everything. Ignored when `id` names an item. |
+| `on` | `"on"?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything. Ignored when `id` names an item. |
 
 ### `rendererFragment`
 

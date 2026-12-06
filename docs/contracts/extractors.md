@@ -91,6 +91,15 @@ Submodules and other special Git entries are omitted from examined revisions,
 matching `git archive`, and the runner logs any skipped paths in the saved
 extraction's `limitations`.
 
+`repository.buildOutputs` lists, repository-relative, the files under `root`
+that the definition's
+[`execution.buildOutputs`](../runner/execution.md#build-outputs) matched: build
+output the revision doesn't track, which Git may ignore. It's present only when
+the definition declares some, and never in `git-objects` mode. Treat these files
+as part of the revision: the SDKs' file listings (`Context::files`,
+`request.files()`) include them. An extractor that lists files with
+`git ls-files` itself should add them.
+
 `repository.checkout` points to where the repository's dependencies
 (`node_modules`, a virtual environment) and toolchain configuration are
 installed for the run—for a nested project, inside its `project` directory
@@ -202,6 +211,27 @@ at 64 KiB, with both captured for diagnostics. On overflow, timeout,
 cancellation, missing tools, invalid output, or partial extraction, fail
 explicitly with a nonzero exit status and a clear message on stderr—never
 recover by emitting a valid-looking empty extraction.
+
+## An absent subject
+
+If what the projection describes doesn't exist at the revision, emit an absent
+extraction instead of failing or returning a bare empty one. Examples: a
+workflow the revision predates, or a manifest it removed. An absent extraction
+has `presence: "absent"`, no items, and the missing path in `missingInputs` (see
+[presence](extractions.md#presence)). A pull request that adds the subject then
+compares an absent base with a present head and shows it as added.
+
+The helpers do this for you. Check each anchor of the subject, meaning a path or
+glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
+`request.subjectExists()`/`request.subjectMatches()` in Node, or
+`request.subject_exists()`/`request.subject_matches()` in Python. Each one
+records a missing anchor in `missingInputs`. At the end, the extraction is
+`absent` when no anchor checked exists and `present` otherwise. An extractor
+that finds none of its subject but still returns items fails with a message
+naming the anchors. Check auxiliary inputs, whose absence leaves the subject in
+place, with Rust's `input_exists` instead; they never affect `presence`. An
+extractor that checks no anchor reports no `presence` unless it sets it itself,
+and hosts read an unreported presence as unknown.
 
 ## Built-in extractors
 

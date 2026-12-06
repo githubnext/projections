@@ -22,6 +22,8 @@ export interface LaidBlock {
 export interface ElkInput {
   nodes: readonly LayoutNode[]
   direction: 'DOWN' | 'RIGHT'
+  /** Which layer each card takes (see `GraphLayoutOptions.layering`). */
+  layering: 'balanced' | 'depth'
   /** The coordinate across the layers. */
   across: 'x' | 'y'
   /** Compound boundaries and their children. */
@@ -133,7 +135,8 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
     routedAs.set(edge.id, id)
     blocked.set(edge.id, edge)
   }
-  const stages = options.junctions ? sharedStages(placed) : []
+  // A junction is a node of its own, in a layer of its own: by depth, it would push its targets a stage further.
+  const stages = options.junctions && options.layering !== 'depth' ? sharedStages(placed) : []
   const viaJunction = new Map(stages.flatMap((stage, index) => stage.edges.map(edge => [edge.id, index])))
 
   const ordered = nodes.toSorted((a, b) => byOrder(a.id, b.id))
@@ -172,6 +175,7 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   return {
     nodes,
     direction,
+    layering: options.layering ?? 'balanced',
     across,
     groups,
     member,

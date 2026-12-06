@@ -27,7 +27,7 @@ to have changes interpreted (newly enforced, scope broadened, coverage lost).
 <!-- prettier-ignore -->
 | Input | Meaning |
 | --- | --- |
-| `paths` | Globs selecting YAML files. Default: every `.yaml` and `.yml` file (none when `helm` or `kustomize` is set). A file is parsed only if it mentions `TracingPolicy`; other documents in it (a `ConfigMap`, say) are ignored. Explicit `paths` that match no file fail |
+| `paths` | Globs selecting YAML files. Default: every `.yaml` and `.yml` file (none when `helm` or `kustomize` is set). A file is parsed only if it mentions `TracingPolicy`; other documents in it (a `ConfigMap`, say) are ignored. An explicit glob that matches no file is listed in `missingInputs`; when none matches, the policy set is absent. `paths: []` is an error |
 | `exclude` | Globs to skip |
 | `namespace` | The namespace of `TracingPolicyNamespaced` resources and workloads that name none; otherwise namespaced policies apply to "the namespace the policy is applied to" and workloads to `default` |
 | `renderedManifestsPath` | One file of already rendered manifests (for example `helm template` output that CI wrote) to read instead of everything else |

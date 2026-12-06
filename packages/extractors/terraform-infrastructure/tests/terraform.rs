@@ -9,7 +9,7 @@
 //! (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and are the graph
 //! renderer's Terraform scenario.
 
-use projections_extractor_sdk::testing::{Process, golden};
+use projections_extractor_sdk::testing::{self, Process, golden};
 use projections_extractor_terraform_infrastructure::collect;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -22,7 +22,11 @@ fn fixtures() -> PathBuf {
 fn extract(file: &str) -> Value {
     let root = fixtures();
     let definition = json!({"id":"infrastructure","extractor":"terraform-infrastructure","inputs":{"planJsonPath":file}});
-    let extraction = collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![])).unwrap();
+    let extraction = testing::extract(
+        &Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![]),
+        collect,
+    )
+    .unwrap();
     projections_engine::normalize(&extraction, "").unwrap();
     extraction
 }

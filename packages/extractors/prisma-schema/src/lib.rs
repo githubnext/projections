@@ -47,6 +47,9 @@ const LIMITATIONS: [&str; 5] = [
     "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma.",
 ];
 
+/// The schema files discovered without `inputs.schema` or `inputs.schemas`.
+const DISCOVERED: &str = "**/*.prisma";
+
 /// Repository-relative schema files: each selected path is a file or a schema
 /// folder, whose `.prisma` files (including nested folders) form one schema.
 fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Vec<String>> {
@@ -55,12 +58,12 @@ fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
         Some(Value::String(s)) => vec![s.clone()],
         Some(v) => strings(v, "Prisma schemas")?,
         None => {
+            // A revision without any (before Prisma was adopted) has no schema.
+            if !cx.subject_matches(DISCOVERED, files)? {
+                return Ok(vec![]);
+            }
             let mut discovered: Vec<String> = files.iter().filter(|s| s.ends_with(".prisma")).cloned().collect();
             discovered.sort();
-            ensure!(
-                !discovered.is_empty(),
-                "Prisma requires inputs.schema, inputs.schemas, or repository .prisma files"
-            );
             return Ok(discovered);
         }
     };
@@ -72,7 +75,7 @@ fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
     for selection in selected {
         let trimmed = selection.trim_end_matches('/');
         // A revision without the file or folder (one before it was added) has no schema there.
-        if !cx.input_exists(trimmed)? {
+        if !cx.subject_exists(trimmed)? {
             continue;
         }
         if cx.is_dir(trimmed)? {

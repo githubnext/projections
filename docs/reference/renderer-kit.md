@@ -1528,16 +1528,20 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 | `after` | `"after": unknown` | The field's value in After; `undefined` when that version lacks the `data` field. |
 | `before` | `"before": unknown` | The field's value in Before; `undefined` when that version lacks the `data` field. |
 | `key` | `"key": string` | `label`, `kind`, `confidence` or a `data` field's name. |
+| `source` | `"source": "data" \| "entity"` | Whose field it is: the entity's own (`label`, `kind`, `confidence`) or one of its `data` fields. A `data` field may share an entity field's name (`data.label`), so read `source` with `key` to tell a renamed entity from a changed field. |
 
 ### `fieldChanges`
 
 ```ts
-fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { "fields"?: Array<string> }): Array<FieldChange>
+fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { "data"?: Array<string>; "fields"?: Array<string> }): Array<FieldChange>
 ```
 
 What differs between two versions of an entity: its label, kind and
-confidence, then each `data` field (by name, so the order is stable). Pass
-`fields` to compare only those `data` fields, in that order.
+confidence, then each `data` field (by name, so the order is stable), each
+with its `source`. Pass `fields` to compare only those, in that order: the
+entity's own fields by name, the rest `data` fields. Pass `data` instead to
+compare only those `data` fields, whatever their names, so a `data.label`
+is never read as the entity's label.
 
 ### `FieldLine`
 

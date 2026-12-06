@@ -55,6 +55,25 @@ for (const field of ['dependencies', 'devDependencies'] as const) {
   }
 }
 writeFileSync(join(renderer, 'package.json'), `${JSON.stringify(scaffold, null, 2)}\n`)
+// One more scenario, for these specs only: a `data.label` changes under a title that stays, and a title changes over a
+// `data.label` that stays.
+const scenarios = JSON.parse(readFileSync(join(renderer, 'scenarios.json'), 'utf8')) as {scenarios: unknown[]}
+const labelled = (save: string, store: string, saveData: string, storeData: string) => ({
+  protocolVersion: 0,
+  schema: 'graph/v0',
+  entities: [
+    {id: 'action:save', kind: 'action', label: save, data: {label: saveData}},
+    {id: 'action:store', kind: 'action', label: store, data: {label: storeData}},
+  ],
+  relationships: [{id: 'calls:save->store', kind: 'calls', from: 'action:save', to: 'action:store'}],
+})
+scenarios.scenarios.push({
+  id: 'labels',
+  title: 'A data field named label',
+  before: labelled('Save', 'Store', 'Save file', 'Keep'),
+  after: labelled('Save', 'Persist', 'Save as', 'Keep'),
+})
+writeFileSync(join(renderer, 'scenarios.json'), `${JSON.stringify(scenarios, null, 2)}\n`)
 npm(['install', '--no-audit', '--no-fund'], renderer, registry)
 npm(['run', 'build'], renderer)
 

@@ -89,7 +89,8 @@ impl<'a> Index<'a> {
             }
             Expr::Path(path) if depth < DEPTH => {
                 let (field, at) = self.constant(at, path)?;
-                self.value_at(&at, field.value.as_ref()?, depth + 1)
+                let value = self.value_at(&at, field.value.as_ref()?, depth + 1)?;
+                value.declared(field.ty.as_ref().map(|ty| ty.simple()))
             }
             _ => None,
         }

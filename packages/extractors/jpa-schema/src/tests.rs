@@ -299,7 +299,7 @@ fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
         tables(&jpa(&[("shop/Names.kt", names), ("shop/Order.kt", order)])),
         ["table:/orders"]
     );
-    let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; }";
+    let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; static final long WIDE = 2147483647; }";
     let payment = r#"package billing;
         import static billing.Tables.*;
         import jakarta.persistence.*;
@@ -309,6 +309,7 @@ fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
             @Column(name = "v" + 1 + 2) String version;
             @Column(name = "ratio_" + 1.5) String ratio;
             @Column(name = "w" + (0x80000000 + -1)) String wrapped;
+            @Column(name = "l" + (WIDE + 1)) String widened;
         }"#;
     let extraction = jpa(&[("billing/Tables.java", tables_java), ("billing/Payment.java", payment)]);
     assert_eq!(tables(&extraction), ["table:/payments"]);
@@ -316,6 +317,8 @@ fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
     column(&extraction, "table:/payments", "v12");
     // An `int` sum wraps at 32 bits, as Java's does.
     column(&extraction, "table:/payments", "w2147483647");
+    // A `long` field widens the `int` it holds.
+    column(&extraction, "table:/payments", "l2147483648");
     // A floating-point operand isn't evaluated: the default name stays, and the argument is reported.
     column(&extraction, "table:/payments", "ratio");
     assert_eq!(

@@ -29,6 +29,22 @@ impl Constant {
         }
     }
 
+    /// The value a field of the type named `ty` holds when initialized to `self`: an integer widened to `long` (or
+    /// `ULong`) when the field is one, as assignment widens it; `None` for an integer a floating-point or character
+    /// field holds, which string concatenation writes differently.
+    pub fn declared(self, ty: Option<&str>) -> Option<Constant> {
+        let Constant::Int(value, width) = self else {
+            return Some(self);
+        };
+        let width = match (ty, width) {
+            (Some("long" | "Long"), Width::Int) => Width::Long,
+            (Some("ULong"), Width::UInt) => Width::ULong,
+            (Some("float" | "double" | "Float" | "Double" | "char" | "Char" | "Character"), _) => return None,
+            _ => width,
+        };
+        Some(Constant::Int(value, width))
+    }
+
     /// `self + other`; `None` for a sum this reader doesn't evaluate.
     pub fn plus(self, other: Constant) -> Option<Constant> {
         match (self, other) {
@@ -84,7 +100,9 @@ pub fn integer(literal: &str, kotlin: bool) -> Option<Constant> {
     } else {
         (10, body)
     };
-    if digits.is_empty() || digits.starts_with(['_', '+']) || digits.ends_with('_') {
+    // Kotlin has no octal literals, and rejects a decimal one with a leading zero.
+    let leading_zero = kotlin && radix == 10 && digits.len() > 1 && digits.starts_with('0');
+    if leading_zero || digits.is_empty() || digits.starts_with(['_', '+']) || digits.ends_with('_') {
         return None;
     }
     let magnitude = u64::from_str_radix(&digits.replace('_', ""), radix).ok()?;
@@ -188,8 +206,10 @@ mod tests {
         assert_eq!(kotlin("-0x7FFFFFFFFFFFFFFF"), Some(-i64::MAX));
         assert_eq!(kotlin("0xFFFFFFFFFFFFFFFF"), None);
         assert_eq!(kotlin("2147483648"), Some(2_147_483_648));
-        // Kotlin has no octal literals.
+        // Kotlin has no octal literals, and no decimal ones with a leading zero.
         assert_eq!(kotlin("0"), Some(0));
+        assert_eq!(kotlin("010"), None);
+        assert_eq!(kotlin("09"), None);
         assert_eq!(kotlin("1.5"), None);
     }
 
@@ -206,5 +226,25 @@ mod tests {
         assert_eq!(kotlin("0xFFFFFFFFu").plus(kotlin("1u")), Some(Constant::Int(0, Width::UInt)));
         assert_eq!(kotlin("1u").plus(kotlin("1")), None);
         assert_eq!(integer("-1u", true), None);
+    }
+
+    #[test]
+    fn a_field_widens_the_integer_it_is_initialized_to() {
+        let int = |value| Constant::Int(value, Width::Int);
+        let wide = int(i64::from(i32::MAX)).declared(Some("long")).unwrap();
+        assert_eq!(wide.plus(int(1)), Some(Constant::Int(2_147_483_648, Width::Long)));
+        assert_eq!(int(1).declared(Some("Long")), Some(Constant::Int(1, Width::Long)));
+        assert_eq!(
+            Constant::Int(1, Width::UInt).declared(Some("ULong")),
+            Some(Constant::Int(1, Width::ULong))
+        );
+        assert_eq!(int(1).declared(Some("int")), Some(int(1)));
+        assert_eq!(int(1).declared(None), Some(int(1)));
+        // A Kotlin property's inferred type never narrows a literal past `Int`.
+        let long = Constant::Int(4_294_967_295, Width::Long);
+        assert_eq!(long.clone().declared(Some("Int")), Some(long));
+        assert_eq!(int(1).declared(Some("double")), None);
+        let text = Constant::Str("a".into());
+        assert_eq!(text.clone().declared(Some("String")), Some(text));
     }
 }

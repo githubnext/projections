@@ -604,6 +604,76 @@ fn native_nuget_restores_package_references_and_collects_actual_resolved_assets(
     assert!(!state.to_string().contains(root.to_str().unwrap()));
 }
 
+/// A solution with a Windows-only WPF project restores on every operating system,
+/// beside an ordinary project, rather than failing with NETSDK1100 off Windows.
+#[test]
+fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    let files = [
+        (
+            "Fixture.slnx",
+            "<Solution>\n  <Project Path=\"src/Lib/Lib.csproj\" />\n  <Project Path=\"src/Wpf/Wpf.csproj\" />\n</Solution>\n",
+        ),
+        (
+            "nuget.config",
+            "<configuration><packageSources><clear /><add key=\"proxy\" value=\"https://packagefeedproxy.microsoft.io/nuget/v3/index.json\" /></packageSources><auditSources><clear /></auditSources></configuration>\n",
+        ),
+        (
+            "src/Lib/Lib.csproj",
+            r#"<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.1" /></ItemGroup>
+</Project>
+"#,
+        ),
+        (
+            "src/Wpf/Wpf.csproj",
+            r#"<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.1" />
+    <ProjectReference Include="../Lib/Lib.csproj" />
+  </ItemGroup>
+</Project>
+"#,
+        ),
+    ];
+    for (file, text) in files {
+        let file = root.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let state = collect(root, &ecosystem("nuget-dependencies", json!({})), true).unwrap();
+    let find = |label: &str| {
+        items(&state, "entities")
+            .iter()
+            .find(|node| node["label"] == label)
+            .unwrap_or_else(|| panic!("Missing {label}: {state}"))
+    };
+    assert_eq!(find("Lib")["kind"], "project");
+    assert_eq!(find("Wpf")["kind"], "project");
+    assert_eq!(find("net8.0-windows")["kind"], "target-framework");
+    // The Windows-only project's own references were read, not only the ordinary project's.
+    assert!(
+        items(&state, "entities")
+            .iter()
+            .any(|node| node["label"] == "Microsoft.Extensions.DependencyInjection.Abstractions"
+                && node["data"]["target"] == "net8.0-windows"),
+        "{state}"
+    );
+    let limitations = state["metadata"]["limitations"].as_array().unwrap();
+    assert!(
+        limitations
+            .iter()
+            .all(|limitation| !limitation.as_str().unwrap().starts_with("Skipped")),
+        "{limitations:?}"
+    );
+}
+
 /// The api-compatibility comparator's classification of every change between two
 /// real builds of a small library, with contract facts from the SDK's Roslyn.
 #[test]

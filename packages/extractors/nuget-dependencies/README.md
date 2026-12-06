@@ -12,15 +12,20 @@ renderer's
   without trust. Git-ignored files aren't part of a revision, and one a checkout
   has on disk but Git ignores fails, naming it.
 - If omitted, the extractor requires trust and restores each revision:
-  `dotnet restore <project> -p:RestoreRecursive=false -p:MSBuildProjectExtensionsPath=<private folder>/`
+  `dotnet restore <project> -p:RestoreRecursive=false -p:EnableWindowsTargeting=true -p:MSBuildProjectExtensionsPath=<private folder>/`
   for every `.csproj`, `.fsproj` and `.vbproj` of the revision (or the
   `projects` array), with `dotnet` (default `dotnet`) and the repository's NuGet
   configuration. Each restore writes only its own project's assets, outside the
   checkout; the environment and packages folder follow the
-  [.NET support](../dotnet-support/README.md) rules. A project is skipped when
-  it needs a .NET workload the installation lacks (MAUI, Android or iOS,
-  reported as `NETSDK1147` or `NETSDK1139`) or restores from a package feed that
-  can't be reached or refuses access (`NU1301` or `NU1801`, or a 401, 403 or 407
+  [.NET support](../dotnet-support/README.md) rules. `EnableWindowsTargeting`
+  lets a Windows-only project (a `-windows` target framework, `UseWPF` or
+  `UseWindowsForms`) restore on Linux and macOS too, so its packages are read
+  wherever the extraction runs. A project is skipped when it needs a .NET
+  workload the installation lacks (MAUI, Android or iOS, reported as
+  `NETSDK1147` or `NETSDK1139`), still can't be restored on this operating
+  system because it targets Windows (`NETSDK1100`, when the project overrides
+  `EnableWindowsTargeting`), or restores from a package feed that can't be
+  reached or refuses access (`NU1301` or `NU1801`, or a 401, 403 or 407
   response), such as a sample's private feed. The extraction's limitations name
   it and the error, without any credentials in the feed's URL; the extraction
   fails only when every project is skipped.

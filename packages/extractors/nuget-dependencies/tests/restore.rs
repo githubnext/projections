@@ -186,8 +186,104 @@ fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
     let mobile = Fixture::new("workload-only");
     mobile.put("src/Mobile/Mobile.csproj", "<Project />");
     let error = format!("{:#}", collect(&context(&mobile.0)).unwrap_err());
-    assert!(error.contains("Every project needs a .NET workload"), "{error}");
+    assert!(error.contains("No project could be restored"), "{error}");
     assert!(error.contains("maui-android"), "{error}");
+}
+
+/// A trusted context whose `dotnet restore` refuses `Wpf.csproj` with NETSDK1100, as on Linux and macOS, unless
+/// `-p:EnableWindowsTargeting=true` is passed and `honored`; every project it restores is named after its file.
+fn windows_targeting(root: &Path, honored: bool, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
+    testing::trusted(root, definition(json!({}))).with_tools(move |call| {
+        runs.lock().unwrap().push(call.argv.to_vec());
+        let stdout = match call.argv[1].as_str() {
+            "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+            "restore"
+                if call.argv[2].ends_with("Wpf.csproj")
+                    && !(honored && call.argv.iter().any(|arg| arg == "-p:EnableWindowsTargeting=true")) =>
+            {
+                // As `dotnet restore` reports it, with the SDK's and the checkout's paths around it.
+                anyhow::bail!(
+                    "dotnet exited with exit status: 1: /usr/share/dotnet/sdk/8.0.100/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.FrameworkReferenceResolution.targets(90,5): error NETSDK1100: To build a project targeting Windows on this operating system, set the EnableWindowsTargeting property to true. [{}]",
+                    call.argv[2]
+                )
+            }
+            "restore" => {
+                let output = call
+                    .argv
+                    .iter()
+                    .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                    .unwrap();
+                let name = Path::new(&call.argv[2]).file_stem().unwrap().to_string_lossy().into_owned();
+                let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
+                assets["project"]["restore"]["projectName"] = json!(name);
+                fs::create_dir_all(output)?;
+                fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
+                String::new()
+            }
+            other => panic!("Unexpected dotnet {other}"),
+        };
+        Ok(Output {
+            stdout,
+            stderr: String::new(),
+        })
+    })
+}
+
+/// A solution with an ordinary project and a Windows-only one.
+fn windows_solution(name: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    fixture.put(
+        "Fixture.slnx",
+        "<Solution>\n  <Project Path=\"src/Lib/Lib.csproj\" />\n  <Project Path=\"src/Wpf/Wpf.csproj\" />\n</Solution>\n",
+    );
+    fixture.put(
+        "src/Lib/Lib.csproj",
+        "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>",
+    );
+    fixture.put(
+        "src/Wpf/Wpf.csproj",
+        "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup></Project>",
+    );
+    fixture
+}
+
+#[test]
+fn a_windows_only_project_is_restored_on_any_operating_system() {
+    let fixture = windows_solution("windows");
+    let runs = Arc::default();
+    let extraction = collect(&windows_targeting(&fixture.0, true, Arc::clone(&runs))).unwrap();
+    let labels = labels(&extraction);
+    assert!(labels.contains(&"Lib") && labels.contains(&"Wpf"), "{extraction}");
+    // Nothing was skipped: only the two limitations every restored extraction has.
+    assert_eq!(extraction["metadata"]["limitations"].as_array().unwrap().len(), 2, "{extraction}");
+    let runs = runs.lock().unwrap();
+    let restores: Vec<_> = runs.iter().filter(|argv| argv[1] == "restore").collect();
+    assert_eq!(restores.len(), 2);
+    assert!(
+        restores
+            .iter()
+            .all(|argv| argv.contains(&"-p:EnableWindowsTargeting=true".to_owned())),
+        "{restores:?}"
+    );
+}
+
+#[test]
+fn a_windows_only_project_that_still_cannot_be_restored_is_skipped_with_a_limitation() {
+    // A project that overrides EnableWindowsTargeting (TreatAsLocalProperty) still refuses this operating system.
+    let fixture = windows_solution("windows-refused");
+    let extraction = collect(&windows_targeting(&fixture.0, false, Arc::default())).unwrap();
+    let labels = labels(&extraction);
+    assert!(labels.contains(&"Lib") && !labels.contains(&"Wpf"), "{extraction}");
+    assert_eq!(
+        extraction["metadata"]["limitations"][2],
+        "Skipped src/Wpf/Wpf.csproj (NETSDK1100): it targets Windows, which this operating system can't restore it for even with EnableWindowsTargeting."
+    );
+    // With nothing left to restore, the extraction fails rather than showing an empty graph.
+    let windows = Fixture::new("windows-only");
+    windows.put("src/Wpf/Wpf.csproj", "<Project />");
+    let error = format!("{:#}", collect(&windows_targeting(&windows.0, false, Arc::default())).unwrap_err());
+    assert!(error.contains("No project could be restored"), "{error}");
+    assert!(error.contains("Skipped src/Wpf/Wpf.csproj (NETSDK1100)"), "{error}");
 }
 
 #[test]

@@ -787,6 +787,64 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |file: &str, text: &str| {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    };
+    write("src/main/java/shop/Service.java", "package shop;\nclass Service {}\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let ids = |root: &Path| -> Vec<String> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Java sources alone aren't a mapping.
+    assert!(!ids(root).contains(&"jpa-schema".to_owned()));
+
+    write(
+        "src/main/java/shop/Order.java",
+        "package shop;\nimport jakarta.persistence.*;\n@Entity @Table(name = \"orders\") class Order { @Id Long id; String customerName; }\n",
+    );
+    write("build.gradle", "plugins { id 'org.springframework.boot' version '3.4.0' }\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Map orders"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let jpa = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "jpa-schema")
+        .unwrap()
+        .clone();
+    assert_eq!(jpa["basis"]["count"], 1, "{jpa}");
+    assert_eq!(jpa["basis"]["examples"], json!(["src/main/java/shop/Order.java"]));
+    assert_eq!(jpa["requiresTrust"], false);
+    assert_eq!(jpa["definition"]["inputs"], json!({"naming": "spring-boot"}));
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(vec![jpa["definition"].clone()])
+        .unwrap();
+    let shown = runner.show("jpa-schema", "HEAD", None).unwrap();
+    let mut labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "column")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    labels.sort();
+    assert_eq!(labels, ["customer_name", "id"]);
+}
+
+#[test]
 fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
     let repo = repository(None);
     let root = repo.path();

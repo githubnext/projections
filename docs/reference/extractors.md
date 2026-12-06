@@ -48,6 +48,7 @@ timeout that applies.
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
+| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -944,6 +945,33 @@ A definition to start from:
   "id": "prisma-schema",
   "renderer": "database",
   "title": "Prisma schema"
+}
+```
+
+## `jpa-schema`
+
+**JPA schema.** JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. See [its page](../builtins/extractors/jpa-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Globs of sources to leave out. |
+| `naming` | Physical names: jpa (default) keeps JPA's names; spring-boot converts them to snake_case as Spring Boot does. |
+| `snapshot` | Pre-exported effective schema. |
+| `sources` | Java or Kotlin files, folders or globs to scan; otherwise every .java and .kt file outside test sources. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "jpa-schema",
+  "id": "jpa-schema",
+  "renderer": "database",
+  "title": "JPA schema"
 }
 ```
 

@@ -73,6 +73,7 @@ registry!(
     projections_extractor_django_schema => 180_000,
     projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_jpa_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
@@ -179,6 +180,13 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "prisma-schema" => ["snapshot", "schemas", "schema"]
             .iter()
             .find_map(|name| inputs.get(*name).and_then(paths)),
+        // Globs select files anywhere, so only named files and folders scope the sources.
+        "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
+            inputs
+                .get("sources")
+                .and_then(paths)
+                .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
+        }),
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
         "openapi-spec" => paths(&inputs["document"]),
@@ -236,6 +244,12 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 /// where none does.
 pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Whether a Java or Kotlin source, named by `path`, declares a JPA `@Entity` class, read as `jpa-schema` reads it:
+/// explore proposes `jpa-schema` only where one does, though its detection patterns match every Java and Kotlin file.
+pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
+    projections_extractor_jpa_schema::declares_entity(path, source)
 }
 
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as

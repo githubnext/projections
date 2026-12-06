@@ -1575,6 +1575,7 @@ dependencies = [
  "projections-extractor-github-agentic-workflows",
  "projections-extractor-go-dependencies",
  "projections-extractor-go-public-api",
+ "projections-extractor-jpa-schema",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
@@ -1721,6 +1722,16 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-jpa-schema"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

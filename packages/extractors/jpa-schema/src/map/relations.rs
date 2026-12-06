@@ -4,8 +4,8 @@ use super::expand::{Attr, Item};
 use super::ids::Shape;
 use super::{Mapped, Mapper};
 use crate::index::At;
-use crate::jpa::{self, Family};
-use crate::model::{Column, Foreign, Key, KeyKind, TableKey};
+use crate::jpa;
+use crate::model::{Key, KeyKind, TableKey};
 use crate::syntax::Annotation;
 
 /// One join column: its name, the column it references and its type.
@@ -50,7 +50,7 @@ impl<'a> Mapper<'a> {
     }
 
     /// The `@JoinColumn`s an attribute declares, or an `@AssociationOverride` gives it.
-    fn join_annotations(&self, item: &Item<'a>) -> (Vec<&'a Annotation>, At<'a>) {
+    pub(super) fn join_annotations(&self, item: &Item<'a>) -> (Vec<&'a Annotation>, At<'a>) {
         if let Some(joins) = &item.joins {
             return joins.clone();
         }
@@ -100,8 +100,8 @@ impl<'a> Mapper<'a> {
                 name: self.naming.physical(&name),
                 references,
                 ty: ty.unwrap_or_else(|| "unknown".to_owned()),
-                nullable: jpa::boolean(jpa::arg(annotation, "nullable")),
-                unique: jpa::boolean(jpa::arg(annotation, "unique")) == Some(true),
+                nullable: self.flag(at, Some(annotation), "nullable"),
+                unique: self.flag(at, Some(annotation), "unique") == Some(true),
             });
         }
         joins
@@ -118,73 +118,27 @@ impl<'a> Mapper<'a> {
         self.joins(&annotations, &at, target, &prefix)
     }
 
-    /// The foreign key name a join column's `@ForeignKey` gives.
-    pub(super) fn foreign_key_name(&mut self, annotations: &[&'a Annotation], at: &At<'a>) -> Option<String> {
-        let foreign = jpa::nested(jpa::arg(annotations.first()?, "foreignKey")).into_iter().next();
-        self.text(at, foreign, "name")
-    }
-
-    /// Adds join columns to `table`, with their foreign key to `target`.
-    pub(super) fn foreign_key(
-        &mut self,
-        table: &TableKey,
-        joins: &[Join],
-        target: TableKey,
-        name: Option<String>,
-        attr: &Attr<'a>,
-        nullable: impl Fn(&Join) -> bool,
-    ) {
-        let span = self.span(&attr.at, attr.field.line);
-        let on_delete = self
-            .annotation(&attr.at, &attr.field.annotations, Family::Hibernate, "OnDelete", false)
-            .and_then(|annotation| jpa::constant(jpa::arg(annotation, "action")))
-            .map(str::to_owned);
-        let Some(owner) = self.schema.table_mut(table) else { return };
-        for join in joins {
-            let mut column = Column::new(join.name.clone(), join.ty.clone(), span);
-            column.nullable = nullable(join);
-            owner.add(column);
-            if join.unique {
-                owner.add_key(Key {
-                    kind: KeyKind::Unique,
-                    name: None,
-                    columns: vec![join.name.clone()],
-                    orders: None,
-                    index: false,
-                    span,
-                });
-            }
-        }
-        owner.foreign.push(Foreign {
-            columns: joins.iter().map(|join| join.name.clone()).collect(),
-            target,
-            references: joins.iter().map(|join| join.references.clone()).collect(),
-            name,
-            on_delete,
-            span,
-        });
-    }
-
-    /// A `@ManyToOne` or owning `@OneToOne`: join columns in the entity's table.
-    fn owning(&mut self, mapped: &Mapped<'a>, item: &Item<'a>, one: bool) {
+    /// A `@ManyToOne` or owning `@OneToOne`: join columns in `table` (the entity's, or an
+    /// element collection's for an embeddable element's), whose columns accept null when `nullable`.
+    pub(super) fn owning(&mut self, table: &TableKey, nullable: bool, item: &Item<'a>, one: bool) {
         let attr = &item.attr;
         let Some(target) = self.target(attr) else { return };
         let Some(target_table) = self.entities[target].table.clone() else {
             return;
         };
         let joins = self.item_joins(item, target);
-        let (annotations, at) = self.join_annotations(item);
-        let name = self.foreign_key_name(&annotations, &at);
+        let declared = self.item_foreign_key(item);
         let relationship = self.field_annotation(attr, if one { "OneToOne" } else { "ManyToOne" });
-        let required = item.id || jpa::boolean(relationship.and_then(|r| jpa::arg(r, "optional"))) == Some(false);
-        let forced = mapped.nullable && !item.id;
-        self.foreign_key(&mapped.table, &joins, target_table, name, attr, |join| {
+        let optional = self.flag(&attr.at, relationship, "optional");
+        let required = item.id || optional == Some(false) || self.not_null(attr);
+        let forced = nullable && !item.id;
+        self.foreign_key(table, &joins, target_table, declared, attr, |join| {
             forced || !(required || join.nullable == Some(false))
         });
         if one && !item.id && !joins.is_empty() {
             let span = self.span(&attr.at, attr.field.line);
             let columns = joins.iter().map(|join| join.name.clone()).collect();
-            if let Some(table) = self.schema.table_mut(&mapped.table) {
+            if let Some(table) = self.schema.table_mut(table) {
                 table.add_key(Key {
                     kind: KeyKind::Unique,
                     name: None,
@@ -201,7 +155,7 @@ impl<'a> Mapper<'a> {
     pub(super) fn relations(&mut self, mapped: &Mapped<'a>) {
         for item in &mapped.items {
             match self.shape(&item.attr) {
-                Shape::ToOne { one } => self.owning(mapped, item, one),
+                Shape::ToOne { one } => self.owning(&mapped.table, mapped.nullable, item, one),
                 Shape::OneToMany => self.one_to_many(mapped, item),
                 Shape::ManyToMany => self.many_to_many(mapped, item),
                 Shape::Collection => self.element_collection(mapped, item),

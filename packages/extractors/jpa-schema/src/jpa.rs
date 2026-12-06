@@ -4,6 +4,8 @@
 //! that shape the schema are recognized the same way. An `@Entity` from
 //! anywhere else, such as another data store's, isn't read.
 
+mod types;
+
 use crate::syntax::{Annotation, Expr, Unit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,11 +40,30 @@ pub fn qualified<'a>(unit: &'a Unit, name: &'a str) -> Option<(Family, &'a str)>
         let (package, simple) = import.path.rsplit_once('.')?;
         return Some((family(package)?, simple));
     }
+    // A wildcard import brings in the name only from the package that declares it.
     unit.imports
         .iter()
         .filter(|import| import.wildcard)
-        .find_map(|import| family(&import.path))
+        .filter_map(|import| family(&import.path))
+        .find(|family| types::declares(*family, name))
         .map(|family| (family, name))
+}
+
+/// Whether an annotation is Kotlin's `@Transient` (`kotlin.jvm.Transient`, which
+/// Kotlin imports by default, or an alias of it) on the field, which makes it transient.
+pub fn kotlin_transient(unit: &Unit, annotation: &Annotation) -> bool {
+    if !unit.kotlin || !matches!(annotation.target.as_deref(), None | Some("field")) {
+        return false;
+    }
+    let name = annotation.name.as_str();
+    let explicit = unit
+        .imports
+        .iter()
+        .find(|import| !import.wildcard && import.alias.as_deref().or_else(|| import.path.rsplit('.').next()) == Some(name));
+    match explicit {
+        Some(import) => import.path == "kotlin.jvm.Transient",
+        None => matches!(name, "Transient" | "jvm.Transient" | "kotlin.jvm.Transient"),
+    }
 }
 
 /// Whether an annotation reaches the field JPA reads. Kotlin puts one without a
@@ -84,13 +105,6 @@ pub fn nested(expr: Option<&Expr>) -> Vec<&Annotation> {
 pub fn constant(expr: Option<&Expr>) -> Option<&str> {
     match expr {
         Some(Expr::Path(path)) => path.last().map(String::as_str),
-        _ => None,
-    }
-}
-
-pub fn boolean(expr: Option<&Expr>) -> Option<bool> {
-    match expr {
-        Some(Expr::Bool(value)) => Some(*value),
         _ => None,
     }
 }

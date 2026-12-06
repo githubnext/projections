@@ -91,7 +91,7 @@ impl Parser<'_> {
                 self.type_ref()?;
             } else if self.at('(') || self.at('[') || self.at('{') {
                 self.skip_group()?;
-            } else {
+            } else if !self.skip_type_arguments()? {
                 self.bump();
             }
         }

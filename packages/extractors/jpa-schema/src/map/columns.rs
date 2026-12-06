@@ -69,24 +69,22 @@ impl<'a> Mapper<'a> {
         let logical = self.logical(item);
         let mut column = Column::new(self.naming.physical(&logical), ty.display(), self.span(&attr.at, attr.field.line));
         let kotlin = self.index.unit(attr.at.file).kotlin;
-        let optional = jpa::boolean(self.field_annotation(attr, "Basic").and_then(|b| jpa::arg(b, "optional")));
-        let not_null = self.annotation(
-            &attr.at,
-            &attr.field.annotations,
-            Family::Validation,
-            "NotNull",
-            attr.field.parameter,
-        );
-        let declared = jpa::boolean(annotation.and_then(|a| jpa::arg(a, "nullable")));
-        let required = item.id || primitive(ty, kotlin) || declared == Some(false) || optional == Some(false) || not_null.is_some();
+        let basic = self.field_annotation(attr, "Basic");
+        let optional = self.flag(&attr.at, basic, "optional");
+        let declared = self.flag(&at, annotation, "nullable");
+        let required = item.id || primitive(ty, kotlin) || declared == Some(false) || optional == Some(false) || self.not_null(attr);
         column.nullable = (forced && !item.id) || !required;
         column.precision = self.integer(&at, annotation, "precision").filter(|value| *value > 0);
         column.scale = self.integer(&at, annotation, "scale").filter(|value| *value > 0);
         column.definition = self.text(&at, annotation, "columnDefinition");
         column.lob = self.field_annotation(attr, "Lob").is_some();
-        // A string's length, unless its definition or a large object type replaces it.
-        if string(ty) && column.definition.is_none() && !column.lob {
-            column.length = Some(self.integer(&at, annotation, "length").unwrap_or(255));
+        self.enumerate(item, ty, &mut column);
+        // The length of a string, an enum stored by name or an array, unless a definition or large object type
+        // replaces it; a string's is 255 unless declared.
+        let sized = string(ty) || ty.array > 0 || column.enumerated.as_deref() == Some("STRING");
+        if sized && column.definition.is_none() && !column.lob {
+            let declared = self.integer(&at, annotation, "length");
+            column.length = declared.or(string(ty).then_some(255));
         }
         column.generated = self
             .field_annotation(attr, "GeneratedValue")
@@ -94,8 +92,7 @@ impl<'a> Mapper<'a> {
         column.version = self.field_annotation(attr, "Version").is_some();
         let default = self.annotation(&attr.at, &attr.field.annotations, Family::Hibernate, "ColumnDefault", false);
         column.default = self.text(&attr.at, default, "value");
-        self.enumerate(item, ty, &mut column);
-        let unique = jpa::boolean(annotation.and_then(|a| jpa::arg(a, "unique"))) == Some(true);
+        let unique = self.flag(&at, annotation, "unique") == Some(true);
         (column, unique)
     }
 
@@ -119,8 +116,15 @@ impl<'a> Mapper<'a> {
         name
     }
 
+    /// Whether Bean Validation's `@NotNull` on the field makes an attribute's columns required.
+    pub(super) fn not_null(&self, attr: &super::expand::Attr<'a>) -> bool {
+        let field = attr.field;
+        self.annotation(&attr.at, &field.annotations, Family::Validation, "NotNull", field.parameter)
+            .is_some()
+    }
+
     /// Whether a basic attribute refers to entities without a relationship annotation, which maps no column.
-    fn refers_to_entity(&self, item: &Item<'a>) -> bool {
+    pub(super) fn refers_to_entity(&self, item: &Item<'a>) -> bool {
         let Some(ty) = item.attr.field.ty.as_ref() else { return true };
         let element = ty.args.last().unwrap_or(ty);
         self.index

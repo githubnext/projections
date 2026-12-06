@@ -7,16 +7,18 @@
 mod collections;
 mod columns;
 mod expand;
+mod foreign;
 mod hierarchy;
 mod ids;
 mod keys;
 mod relations;
+mod values;
 
 use crate::index::{At, Index};
 use crate::jpa::{self, Family};
 use crate::model::{Schema, Span, TableKey};
 use crate::naming::Naming;
-use crate::syntax::{Annotation, Expr};
+use crate::syntax::Annotation;
 use expand::Item;
 use hierarchy::Entity;
 use std::collections::{BTreeMap, BTreeSet};
@@ -77,25 +79,6 @@ impl<'a> Mapper<'a> {
         parameter: bool,
     ) -> Option<&'a Annotation> {
         jpa::find(self.index.unit(at.file), annotations, family, simple, parameter)
-    }
-
-    /// The text of an annotation argument written at `at`; a constant name the
-    /// sources don't resolve is recorded, and reads as no value.
-    fn text(&mut self, at: &At<'a>, annotation: Option<&Annotation>, name: &str) -> Option<String> {
-        let expr = jpa::arg(annotation?, name)?;
-        let text = self.index.text(at, expr);
-        if text.is_none() && matches!(expr, Expr::Path(_) | Expr::Concat(_)) {
-            let path = &self.index.sources[at.file].path;
-            let line = annotation.map_or(0, |a| a.line);
-            self.unresolved(format!(
-                "{path}:{line}: the value of {name} isn't a constant declared in the scanned sources"
-            ));
-        }
-        text.filter(|text| !text.is_empty())
-    }
-
-    fn integer(&self, at: &At<'a>, annotation: Option<&Annotation>, name: &str) -> Option<i64> {
-        self.index.integer(at, jpa::arg(annotation?, name)?)
     }
 
     /// Every entity, then how they relate.

@@ -47,18 +47,26 @@ contribute enums and constants.
 
 An annotation is JPA's when it resolves to `javax.persistence` or
 `jakarta.persistence`: written qualified, imported by name (or under a Kotlin
-alias) or by a wildcard import. An `@Entity` of another package, such as another
-data store's, isn't read. Hibernate's `@OnDelete`, `@ColumnDefault` and
-`@Formula`, and Bean Validation's `@NotNull`, are recognized the same way.
+alias) or by a wildcard import, which brings in a name only from the package
+that declares it, whatever order the imports come in. An `@Entity` of another
+package, such as another data store's, isn't read. Hibernate's `@OnDelete`,
+`@ColumnDefault` and `@Formula`, and Bean Validation's `@NotNull`, are
+recognized the same way.
 
 Types, superclasses, enums and constants are resolved among the scanned sources
-as the compilers resolve them: nested types, imports, the file's package and
-wildcard imports. A constant used as an annotation argument
-(`@Table(name = Tables.ORDERS)`) is followed through `static final` fields,
-`const val`s in objects, companion objects and files, and string concatenation.
-What the sources don't declare is listed in `metadata.unresolved` instead of
-being guessed: a relationship whose target isn't a scanned entity maps no
-foreign key.
+as the compilers resolve them: nested types, an explicit import (which decides
+the name even when the sources don't declare what it imports), the file's
+package and wildcard imports. A constant used as an annotation argument
+(`@Table(name = Tables.ORDERS)`) is followed through `static final` fields
+(static imports included), and `const val`s in objects, companion objects and
+files of the package or an import. Its value is evaluated as Java and Kotlin
+evaluate it: integer literals in any radix, and `+` adding integers or, when a
+string takes part, concatenating. What the sources don't declare, and an
+argument this reader can't evaluate (floating-point arithmetic, a method call),
+is listed in `metadata.unresolved` instead of being guessed, and the mapping
+keeps JPA's default: a relationship whose target isn't a scanned entity maps no
+foreign key, and an entity extending a class the sources don't declare is mapped
+without what that class maps.
 
 ## The mapping
 
@@ -69,8 +77,9 @@ applies them:
   entity name (`@Entity(name)`, otherwise the class name), in the namespace of
   `@Table(schema)`, qualified by `catalog`.
 - **Attributes**: fields, Kotlin properties with backing fields and `val` or
-  `var` constructor parameters, except static, `transient`, `const`,
-  `@Transient`, `@Formula` and computed or delegated Kotlin properties.
+  `var` constructor parameters, except static, `transient`, `const`, `@Formula`
+  and computed or delegated Kotlin properties, and those JPA's or Kotlin's
+  `@Transient` marks on the field (not with Kotlin's `@get:`).
   `@MappedSuperclass` attributes are inherited. `@Embedded` and `@Embeddable`
   attributes are flattened, nested ones too, with `@AttributeOverride` and
   `@AssociationOverride` (also on the entity, for inherited attributes).
@@ -82,7 +91,8 @@ applies them:
   `@Column(nullable = false)`, `@Basic(optional = false)` or Bean Validation's
   `@NotNull` on the field. Kotlin's other non-nullable types are nullable
   columns, as Hibernate, which reads the JVM field, maps them. A `String` has a
-  `length` (255 by default) unless `@Lob` or `columnDefinition` replaces it.
+  `length` (255 by default), and an enum stored by name or an array the `length`
+  it declares, unless `@Lob` or `columnDefinition` replaces it.
 - **Identifiers**: `@Id` (several for `@IdClass`), `@EmbeddedId`,
   `@GeneratedValue(strategy)` as `generated`, and derived identities (`@Id` on a
   `@ManyToOne` or `@OneToOne`).
@@ -91,7 +101,9 @@ applies them:
   by `enum-type`. An enum stored through `@Convert` isn't linked.
 - **Relationships**: `@ManyToOne` and owning `@OneToOne` map join columns
   (`@JoinColumn(s)`, otherwise `<attribute>_<referenced key column>` for each
-  key column of the target) with a foreign key; a `@OneToOne` also gets a unique
+  key column of the target) with a foreign key; they are required when the
+  relationship isn't `optional`, a join column isn't `nullable`, or Bean
+  Validation's `@NotNull` is on the field, and a `@OneToOne` also gets a unique
   constraint. `@ManyToMany` and a unidirectional `@OneToMany` without a join
   column map a join table (`@JoinTable`, otherwise
   `<owning table>_<target table>`), whose owner columns are named for the
@@ -101,8 +113,10 @@ applies them:
   puts the foreign key in the target's table. `mappedBy` sides map nothing.
 - **Element collections**: `@ElementCollection` maps a collection table
   (`@CollectionTable`, otherwise `<entity>_<attribute>`) with a foreign key to
-  the owner and the element's column, or an embeddable element's columns; a set
-  of values is keyed by every column.
+  the owner and the element's column, or an embeddable element's columns and the
+  join columns of its `@ManyToOne` and `@OneToOne` attributes; a set of values
+  is keyed by every column. A collection inside an embeddable element isn't
+  mapped, and `metadata.unresolved` says so.
 - **Inheritance**: `@Inheritance` single table (the default) maps a hierarchy to
   the root's table, with subclass columns nullable and a discriminator column
   (`@DiscriminatorColumn`, otherwise `DTYPE`); joined maps each class to its own
@@ -112,8 +126,11 @@ applies them:
 - **Keys and indexes**: primary keys, `@Table(indexes, uniqueConstraints)`, and
   those of `@JoinTable` and `@CollectionTable`; `@Index(columnList)` keeps each
   column's `ASC` or `DESC`, and `@Index(unique = true)` is a `unique` constraint
-  with `index: true`. `@JoinColumn(foreignKey = @ForeignKey(name))` and
-  Hibernate's `@OnDelete` name a foreign key and its delete action.
+  with `index: true`. `@ForeignKey(name)` (on `@JoinColumn`, `@JoinColumns`,
+  `@JoinTable`, `@CollectionTable` and `@PrimaryKeyJoinColumn`) and Hibernate's
+  `@OnDelete` name a foreign key and its delete action;
+  `@ForeignKey(ConstraintMode.NO_CONSTRAINT)` keeps the join columns without a
+  foreign key constraint.
 
 ### Physical names
 
@@ -126,8 +143,12 @@ underscore before an uppercase letter between lowercase letters or digits
 (`orderDate` is `order_date`), and `SpringImplicitNamingStrategy`, which names a
 join table `<owning table>_<attribute>`. Quoted names (`"\"Order\""` or
 ``"`Order`"``) are kept as written either way. `projections explore` proposes
-`spring-boot` for a project that uses Spring Boot, unless its `application`
-configuration sets a physical naming strategy.
+`spring-boot` for a project that uses Spring Boot (by its build or a
+`@SpringBootApplication` class), unless an active key of its `application`
+properties or YAML (`spring.jpa.hibernate.naming.physical-strategy`, in any
+relaxed spelling, or `spring.jpa.properties.hibernate.physical_naming_strategy`)
+sets a strategy other than the snake_case one. It proposes the extractor only
+for sources it discovers (outside test source sets) that declare an entity.
 
 ## What the extraction contains
 
@@ -159,8 +180,11 @@ declare no entity is `absent`.
 - Column types are the declared types; dialect SQL types aren't inferred.
 - Property access (annotations on getters, or Kotlin's `@get:`) isn't read.
 - `@SecondaryTable`, `@OrderColumn`, map keys, `@MapsId`, `@Any`, Hibernate's
-  `@NaturalId` and `@Check`, Bean Validation beyond `@NotNull` and generated
-  constraint names aren't modeled.
+  `@NaturalId` and `@Check`, Bean Validation beyond `@NotNull`, collections
+  inside an embeddable collection element and generated constraint names aren't
+  modeled.
+- Annotation arguments are evaluated only from literals and constants the
+  scanned sources declare, with `+` on strings and integers.
 
 ## Tests
 

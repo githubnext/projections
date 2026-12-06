@@ -40,6 +40,28 @@ impl<'a> Mapper<'a> {
         })
     }
 
+    /// Records a class the scanned sources don't declare that `ty` extends: what it
+    /// maps, such as a mapped superclass's identifier, is missing from the mapping.
+    fn missing_superclass(&mut self, ty: usize) {
+        let declared = &self.index.types[ty];
+        let at = At {
+            file: declared.file,
+            scope: declared.outer.clone(),
+        };
+        let missing = declared
+            .decl
+            .supertypes
+            .iter()
+            .find(|(supertype, constructed)| *constructed && self.index.resolve(&at, &supertype.path).is_none());
+        if let Some((supertype, _)) = missing {
+            let (path, line) = (&self.index.sources[declared.file].path, declared.decl.line);
+            let (name, superclass) = (&declared.decl.name, supertype.display());
+            self.unresolved(format!(
+                "{path}:{line}: {name} extends {superclass}, which the scanned sources don't declare; what it maps isn't read"
+            ));
+        }
+    }
+
     /// The attributes a type declares, after those of the mapped superclasses
     /// above it up to its nearest entity ancestor.
     pub(super) fn own_attributes(&self, ty: usize) -> Vec<Attr<'a>> {
@@ -129,6 +151,9 @@ impl<'a> Mapper<'a> {
                 }
                 seen.push(ancestor);
                 current = self.superclass(ancestor);
+            }
+            if current.is_none() {
+                self.missing_superclass(*seen.last().expect("the entity itself"));
             }
         }
         for entity in 0..self.entities.len() {

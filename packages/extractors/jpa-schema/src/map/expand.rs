@@ -76,8 +76,9 @@ impl<'a> Mapper<'a> {
     fn persistent(&self, attr: &Attr<'a>) -> bool {
         let field = attr.field;
         let skipped = ["static", "transient", "const"].iter().any(|m| field.has_modifier(m))
-            // JPA's `@Transient`, or Kotlin's, which makes the field transient.
-            || field.annotations.iter().any(|a| a.name.rsplit('.').next() == Some("Transient"))
+            // JPA's `@Transient`, or Kotlin's, which makes the field transient; either must reach the field.
+            || self.field_annotation(attr, "Transient").is_some()
+            || field.annotations.iter().any(|a| jpa::kotlin_transient(self.index.unit(attr.at.file), a))
             || self.annotation(&attr.at, &field.annotations, Family::Hibernate, "Formula", false).is_some();
         field.ty.is_some() && !skipped
     }

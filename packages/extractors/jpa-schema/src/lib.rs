@@ -58,18 +58,25 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
-const LIMITATIONS: [&str; 6] = [
+const LIMITATIONS: [&str; 7] = [
     "Read statically from the annotations in the scanned sources, not from a running persistence unit or a live database: orm.xml and other XML mappings, programmatic configuration and schema migrations are not read.",
     "Physical names follow JPA's defaults or Spring Boot's snake_case naming (inputs.naming); a custom PhysicalNamingStrategy or ImplicitNamingStrategy is not applied.",
     "Column types are the declared Java or Kotlin types; dialect-specific SQL types are not inferred, and databaseType is only a declared columnDefinition.",
     "Field access only: mapping annotations on getters (property access) are not read, and a Kotlin @get: target is ignored.",
-    "Not modeled: @SecondaryTable, @OrderColumn and map key columns, @MapsId, @Any, Hibernate @NaturalId and @Check, Bean Validation beyond @NotNull, and generated constraint names.",
+    "Not modeled: @SecondaryTable, @OrderColumn and map key columns, @MapsId, @Any, Hibernate @NaturalId and @Check, Bean Validation beyond @NotNull, collections inside an embeddable collection element, and generated constraint names.",
     "Types, superclasses and constants are resolved only among the scanned sources; what they don't declare is listed in metadata.unresolved.",
+    "Annotation arguments are evaluated from literals and declared constants, with + on strings and integers; an argument evaluated any other way is listed in metadata.unresolved and JPA's default applies.",
 ];
 
 /// Whether `source` may hold a JPA mapping: it names the persistence package.
 fn mentions_persistence(source: &str) -> bool {
     source.contains("javax.persistence") || source.contains("jakarta.persistence")
+}
+
+/// Whether the extractor scans `path` when its inputs don't select sources: a
+/// `.java` or `.kt` file outside test source sets.
+pub fn discovers(path: &str) -> bool {
+    sources::discovered(path)
 }
 
 /// Whether a Java or Kotlin source (by its `path`'s extension) declares a JPA

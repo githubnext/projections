@@ -22,6 +22,11 @@ pub(crate) fn test_source(path: &str) -> bool {
         .any(|part| matches!(part, "test" | "tests" | "testFixtures") || part.ends_with("Test"))
 }
 
+/// Whether discovery scans `path`: a source file outside test source sets.
+pub(crate) fn discovered(path: &str) -> bool {
+    source_file(path) && !test_source(path)
+}
+
 fn glob(selection: &str) -> bool {
     selection.contains(['*', '?'])
 }
@@ -57,7 +62,7 @@ pub fn select(cx: &Context, files: &[String], inputs: &Value) -> Result<Vec<Stri
             if !cx.subject_matches_any(&DISCOVERED, files)? {
                 return Ok(Vec::new());
             }
-            files.iter().filter(|f| source_file(f) && !test_source(f)).cloned().collect()
+            files.iter().filter(|f| discovered(f)).cloned().collect()
         }
         Some(value) => {
             let selections = match value {

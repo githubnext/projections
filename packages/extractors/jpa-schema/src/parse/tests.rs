@@ -170,3 +170,21 @@ fn malformed_declarations_fail_with_their_line() {
     let error = parse("class A {\n  int x;\n", "A.java", false).unwrap_err().to_string();
     assert!(error.contains("unclosed declaration of A"), "{error}");
 }
+
+#[test]
+fn explicit_type_arguments_in_initializers_and_defaults_are_one_unit() {
+    let unit =
+        java("class A { Map<String, String> cache = Collections.<String, String>emptyMap(), other; boolean less = 1 < 2, more = 3 > 2; }");
+    assert_eq!(
+        unit.types[0].fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        ["cache", "other", "less", "more"]
+    );
+    let unit =
+        kotlin("class B(var labels: MutableMap<String, String> = mutableMapOf<String, String>(), val ok: Boolean = 1 < 2, val n: Int = 3)");
+    assert_eq!(
+        unit.types[0].fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        ["labels", "ok", "n"]
+    );
+    let unit = kotlin("@Tag(names = listOf<String>(\"a\", \"b\"), size = 2) class C");
+    assert_eq!(unit.types[0].annotations[0].args.len(), 2);
+}

@@ -246,10 +246,16 @@ pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
 }
 
-/// Whether a Java or Kotlin source, named by `path`, declares a JPA `@Entity` class, read as `jpa-schema` reads it:
-/// explore proposes `jpa-schema` only where one does, though its detection patterns match every Java and Kotlin file.
+/// Whether a Java or Kotlin source, named by `path`, is one `jpa-schema` discovers (outside test source sets) and
+/// declares a JPA `@Entity` class, read as `jpa-schema` reads it: explore proposes `jpa-schema` only where one does,
+/// though its detection patterns match every Java and Kotlin file.
 pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
-    projections_extractor_jpa_schema::declares_entity(path, source)
+    projections_extractor_jpa_schema::discovers(path) && projections_extractor_jpa_schema::declares_entity(path, source)
+}
+
+/// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
+pub fn jpa_discovers(path: &str) -> bool {
+    projections_extractor_jpa_schema::discovers(path)
 }
 
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as

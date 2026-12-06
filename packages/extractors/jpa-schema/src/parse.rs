@@ -6,6 +6,7 @@
 
 mod annotations;
 mod expr;
+mod generics;
 mod java;
 mod kotlin;
 mod types;

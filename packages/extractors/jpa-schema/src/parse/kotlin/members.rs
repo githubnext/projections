@@ -4,19 +4,39 @@ use super::super::Parser;
 use crate::syntax::{Annotation, Expr, Field, Kind, TypeDecl, TypeRef};
 use anyhow::{Result, bail};
 
-/// The type Kotlin infers for a literal initializer: `0L` is a `Long`.
+/// A number literal's type: `0L` is a `Long`, `1.5f` a `Float`.
+fn number_type(text: &str) -> &'static str {
+    if text.ends_with(['L', 'l']) {
+        "Long"
+    } else if !text.starts_with("0x") && text.ends_with(['f', 'F']) {
+        "Float"
+    } else if text.contains('.') || (text.contains(['e', 'E']) && !text.starts_with("0x")) {
+        "Double"
+    } else {
+        "Int"
+    }
+}
+
+/// The type Kotlin infers for a literal initializer: a sum is a `String` when a
+/// string takes part, and otherwise the widest of its numbers.
+fn literal_type(value: &Expr) -> Option<&'static str> {
+    match value {
+        Expr::Str(_) => Some("String"),
+        Expr::Bool(_) => Some("Boolean"),
+        Expr::Num(text) => Some(number_type(text)),
+        Expr::Concat(parts) => {
+            let types = parts.iter().map(literal_type).collect::<Option<Vec<_>>>()?;
+            ["String", "Double", "Float", "Long", "Int"]
+                .into_iter()
+                .find(|ty| types.contains(ty))
+        }
+        _ => None,
+    }
+}
+
 fn inferred(value: &Expr) -> Option<TypeRef> {
-    let name = match value {
-        Expr::Str(_) | Expr::Concat(_) => "String",
-        Expr::Bool(_) => "Boolean",
-        Expr::Num(text) if text.ends_with(['L', 'l']) => "Long",
-        Expr::Num(text) if text.ends_with(['f', 'F']) => "Float",
-        Expr::Num(text) if text.contains('.') || (text.contains(['e', 'E']) && !text.starts_with("0x")) => "Double",
-        Expr::Num(_) => "Int",
-        _ => return None,
-    };
     Some(TypeRef {
-        path: vec![name.to_owned()],
+        path: vec![literal_type(value)?.to_owned()],
         args: Vec::new(),
         array: 0,
         nullable: false,
@@ -93,7 +113,7 @@ impl Parser<'_> {
             }
             if self.at('(') || self.at('[') || self.at('{') {
                 self.skip_group()?;
-            } else {
+            } else if !self.skip_type_arguments()? {
                 self.bump();
             }
         }

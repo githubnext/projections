@@ -236,7 +236,7 @@ fn unresolved_constants_and_targets_are_reported_not_guessed() {
     assert_eq!(
         extraction["metadata"]["unresolved"],
         json!([
-            "Item.java:2: the value of name isn't a constant declared in the scanned sources",
+            "Item.java:2: the value of name isn't a constant this reader evaluates from the scanned sources",
             "Item.java:2: vendor's target Vendor isn't an entity in the scanned sources",
         ])
     );
@@ -269,4 +269,215 @@ fn test_source_sets_are_left_out_of_discovery() {
     assert!(!test_source("src/main/java/clinic/Owner.java"));
     assert!(!test_source("src/main/java/contest/Entry.java"));
     assert!(!test_source("OwnerTest.java"));
+}
+
+/// A column's data by table and name.
+fn column(extraction: &Value, table: &str, name: &str) -> Value {
+    of_kind(extraction, "column")
+        .find(|c| c["data"]["table"] == table && c["label"] == name)
+        .unwrap_or_else(|| panic!("no {table} {name}: {:?}", columns(extraction, table)))["data"]
+        .clone()
+}
+
+#[test]
+fn an_explicit_import_decides_a_name_the_sources_dont_declare() {
+    let order = "package shop;\nimport jakarta.persistence.*;\nimport external.Vendor;\n@Entity class Order { @Id Long id; @ManyToOne Vendor vendor; }";
+    let vendor = "package shop;\nimport jakarta.persistence.*;\n@Entity class Vendor { @Id Long id; }";
+    let extraction = jpa(&[("shop/Order.java", order), ("shop/Vendor.java", vendor)]);
+    assert_eq!(columns(&extraction, "table:/Order"), ["id* Long"]);
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["shop/Order.java:4: vendor's target Vendor isn't an entity in the scanned sources"])
+    );
+}
+
+#[test]
+fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
+    let names = "package shop\nconst val TABLE = \"orders\"\n";
+    let order = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = TABLE) class Order(@Id val id: Long = 0)\n";
+    assert_eq!(
+        tables(&jpa(&[("shop/Names.kt", names), ("shop/Order.kt", order)])),
+        ["table:/orders"]
+    );
+    let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; }";
+    let payment = r#"package billing;
+        import static billing.Tables.*;
+        import jakarta.persistence.*;
+        @Entity @Table(name = PAYMENTS) class Payment {
+            @Id Long id;
+            @Column(name = "code_" + (1 + 2), length = WIDTH + 4) String code;
+            @Column(name = "v" + 1 + 2) String version;
+            @Column(name = "ratio_" + 1.5) String ratio;
+        }"#;
+    let extraction = jpa(&[("billing/Tables.java", tables_java), ("billing/Payment.java", payment)]);
+    assert_eq!(tables(&extraction), ["table:/payments"]);
+    assert_eq!(column(&extraction, "table:/payments", "code_3")["length"], 20);
+    column(&extraction, "table:/payments", "v12");
+    // A floating-point operand isn't evaluated: the default name stays, and the argument is reported.
+    column(&extraction, "table:/payments", "ratio");
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["billing/Payment.java:8: the value of name isn't a constant this reader evaluates from the scanned sources"])
+    );
+}
+
+#[test]
+fn integer_arguments_read_every_radix_and_flags_read_constants() {
+    let source = r#"
+        import jakarta.persistence.*;
+        @Entity class Part {
+            static final boolean REQUIRED = false;
+            static final boolean UNIQUE = true;
+            @Id Long id;
+            @Column(length = 0x100) String hex;
+            @Column(length = 010) String octal;
+            @Column(length = 0b11) String binary;
+            @Column(length = 1_000, nullable = REQUIRED, unique = UNIQUE) String decimal;
+            @ManyToOne(optional = REQUIRED) Part parent;
+        }"#;
+    let extraction = jpa(&[("Part.java", source)]);
+    let lengths: Vec<Value> = ["hex", "octal", "binary", "decimal"]
+        .iter()
+        .map(|name| column(&extraction, "table:/Part", name)["length"].clone())
+        .collect();
+    assert_eq!(lengths, [json!(256), json!(8), json!(3), json!(1000)]);
+    assert_eq!(column(&extraction, "table:/Part", "decimal")["nullable"], false);
+    assert!(constraints(&extraction, "table:/Part").contains(&"unique [\"decimal\"]".to_owned()));
+    assert_eq!(column(&extraction, "table:/Part", "parent_id")["nullable"], false);
+}
+
+#[test]
+fn wildcard_imports_resolve_each_annotation_to_the_package_declaring_it() {
+    let source = r#"
+        import org.hibernate.annotations.*;
+        import jakarta.validation.constraints.*;
+        import jakarta.persistence.*;
+        @Entity class Item {
+            @Id Long id;
+            @NotNull String name;
+            @Formula("price * 2") Long doubled;
+            @ColumnDefault("1") Integer quantity;
+            @NotNull @ManyToOne Item parent;
+        }"#;
+    let extraction = jpa(&[("Item.java", source)]);
+    assert_eq!(
+        columns(&extraction, "table:/Item"),
+        ["id* Long", "name String", "quantity Integer?", "parent_id Long"]
+    );
+    assert_eq!(column(&extraction, "table:/Item", "quantity")["default"], "1");
+}
+
+#[test]
+fn enums_stored_by_name_keep_a_declared_length() {
+    let source = r#"
+        import jakarta.persistence.*;
+        enum Status { OPEN, CLOSED }
+        @Entity class Ticket {
+            @Id Long id;
+            @Enumerated(EnumType.STRING) @Column(length = 12) Status status;
+            @Enumerated(EnumType.STRING) Status previous;
+            @Column(length = 12) Status ordinal;
+        }"#;
+    let extraction = jpa(&[("Ticket.java", source)]);
+    let lengths: Vec<Value> = ["status", "previous", "ordinal"]
+        .iter()
+        .map(|name| column(&extraction, "table:/Ticket", name)["length"].clone())
+        .collect();
+    assert_eq!(lengths, [json!(12), json!(null), json!(null)]);
+}
+
+#[test]
+fn only_transient_annotations_that_reach_the_field_drop_it() {
+    let source = r#"
+        import jakarta.persistence.Entity
+        import jakarta.persistence.Id
+        import jakarta.persistence.Transient as NotStored
+        @Entity class Draft(@Id val id: Long = 0) {
+            @NotStored var cache: String? = null
+            @Transient var scratch: String? = null
+            @get:NotStored var shown: String? = null
+            var count = 1 + 2
+            var label = "a" + 1
+            var ratio = 1 + 2.5
+        }"#;
+    assert_eq!(
+        columns(&jpa(&[("Draft.kt", source)]), "table:/Draft"),
+        ["id* Long", "shown String?", "count Int", "label String?", "ratio Double"]
+    );
+}
+
+#[test]
+fn superclasses_the_sources_dont_declare_are_reported() {
+    let java =
+        "import jakarta.persistence.*;\n@Entity class Order extends AbstractAudited implements java.io.Serializable { @Id Long id; }";
+    let kotlin = "import jakarta.persistence.*\n@Entity class Line : Base(), Comparable<Line> { @Id var id: Long = 0 }";
+    let extraction = jpa(&[("Order.java", java), ("Line.kt", kotlin)]);
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!([
+            "Order.java:2: Order extends AbstractAudited, which the scanned sources don't declare; what it maps isn't read",
+            "Line.kt:2: Line extends Base, which the scanned sources don't declare; what it maps isn't read",
+        ])
+    );
+}
+
+#[test]
+fn foreign_keys_declared_without_a_constraint_keep_only_their_columns() {
+    let source = r#"
+        import jakarta.persistence.*;
+        import java.util.Set;
+        @Entity class Vendor { @Id Long id; }
+        @Entity class Order {
+            @Id Long id;
+            @ManyToOne @JoinColumn(name = "vendor_id", foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT)) Vendor vendor;
+            @ManyToOne @JoinColumn(name = "backup_id", foreignKey = @ForeignKey(name = "fk_backup")) Vendor backup;
+            @ManyToMany @JoinTable(name = "order_vendors", foreignKey = @ForeignKey(value = ConstraintMode.NO_CONSTRAINT),
+                inverseForeignKey = @ForeignKey(name = "fk_vendor")) Set<Vendor> vendors;
+        }"#;
+    let extraction = jpa(&[("Order.java", source)]);
+    assert_eq!(
+        columns(&extraction, "table:/Order"),
+        ["id* Long", "vendor_id Long?", "backup_id Long?"]
+    );
+    let foreign: Vec<(String, Value)> = of_kind(&extraction, "constraint")
+        .filter(|c| c["data"]["type"] == "foreign-key")
+        .map(|c| (c["data"]["columns"].to_string(), c["data"]["databaseName"].clone()))
+        .collect();
+    assert_eq!(
+        foreign,
+        [
+            ("[\"backup_id\"]".to_owned(), json!("fk_backup")),
+            ("[\"vendors_id\"]".to_owned(), json!("fk_vendor"))
+        ]
+    );
+    assert_eq!(columns(&extraction, "table:/order_vendors"), ["Order_id* Long", "vendors_id* Long"]);
+}
+
+#[test]
+fn embeddable_collection_elements_map_their_relationships_and_declared_keys() {
+    let source = r#"
+        import jakarta.persistence.*;
+        import java.util.List;
+        @Embeddable class Line { int quantity; @ManyToOne @JoinColumn(name = "product_ref") Product product; }
+        @Entity class Product { @Id Long id; }
+        @Entity class Cart {
+            @Id Long id;
+            @ElementCollection
+            @CollectionTable(name = "cart_lines", indexes = @Index(name = "ix_lines_product", columnList = "product_ref"))
+            @AssociationOverride(name = "product", joinColumns = @JoinColumn(name = "item_ref"))
+            List<Line> lines;
+        }"#;
+    let extraction = jpa(&[("Cart.java", source)]);
+    assert_eq!(
+        columns(&extraction, "table:/cart_lines"),
+        ["Cart_id Long", "quantity int", "item_ref Long?"]
+    );
+    assert_eq!(
+        constraints(&extraction, "table:/cart_lines"),
+        [
+            "index [\"product_ref\"]",
+            "foreign-key [\"Cart_id\"] -> table:/Cart [\"id\"]",
+            "foreign-key [\"item_ref\"] -> table:/Product [\"id\"]",
+        ]
+    );
 }

@@ -28,8 +28,9 @@ classes. Projections parses the sources itself, so it needs no JDK, no Gradle or
 Maven build, no database, and no `--trust`. It runs quickly and is safe on any
 pull request, including forks. Reformatting sources, editing comments, or
 renaming a field while keeping its `@Column(name)` produces no diff.
-`projections explore` proposes it only when a Java or Kotlin source declares a
-JPA `@Entity`, not for every file the patterns above match.
+`projections explore` proposes it only when a Java or Kotlin source it scans
+(outside test source sets) declares a JPA `@Entity`, not for every file the
+patterns above match.
 
 Keep in mind that this models what your annotations declare, not a live
 database. It never connects, runs migrations, or detects drift against
@@ -57,9 +58,13 @@ production, and it doesn't read `orm.xml` mappings. For EF Core use
 Annotations count only when they come from the persistence package, written
 qualified or imported, so an `@Entity` from another library isn't read.
 Constants used as annotation arguments, such as `@Table(name = Tables.ORDERS)`,
-are followed through `static final` fields and Kotlin `const val`s. Anything the
-scanned sources don't declare, such as a relationship to an entity in another
-module, is listed in the extraction's `metadata.unresolved` rather than guessed.
+are followed through `static final` fields and Kotlin `const val`s, and
+evaluated as Java and Kotlin evaluate them. Anything the scanned sources don't
+declare, such as a relationship to an entity or a superclass in another module,
+and any argument the extractor can't evaluate, is listed in the extraction's
+`metadata.unresolved` rather than guessed. A foreign key declared with
+`@ForeignKey(ConstraintMode.NO_CONSTRAINT)` keeps its join columns but no
+constraint.
 
 Names follow JPA's defaults as Hibernate applies them: an entity's table is
 named for the entity, a column for its attribute, a foreign key column
@@ -67,8 +72,8 @@ named for the entity, a column for its attribute, a foreign key column
 `<owning table>_<target table>`. Set `naming` to `spring-boot` for Spring Boot's
 defaults, which convert every name to snake_case (`orderDate` becomes
 `order_date`) and name join tables `<owning table>_<attribute>`.
-`projections explore` sets it for Spring Boot projects that don't configure a
-naming strategy of their own.
+`projections explore` sets it for Spring Boot projects whose `application`
+configuration doesn't set another physical naming strategy.
 
 Each table becomes a `table`, each mapped column a `column` with `data.type`
 holding the declared Java or Kotlin type (and `databaseType` any declared
@@ -142,9 +147,12 @@ it as a rename instead.
   particular database dialect would use.
 - Annotations on getters (property access) aren't read.
 - `@SecondaryTable`, `@OrderColumn`, map key columns, `@MapsId`, `@Any`,
-  Hibernate's `@NaturalId` and `@Check`, and Bean Validation constraints other
-  than `@NotNull` aren't modeled, and constraint names Hibernate generates
-  aren't predicted.
+  Hibernate's `@NaturalId` and `@Check`, Bean Validation constraints other than
+  `@NotNull`, and collections inside an embeddable collection element aren't
+  modeled, and constraint names Hibernate generates aren't predicted.
+- Annotation arguments are read from literals and the constants your sources
+  declare; one computed any other way is reported in `metadata.unresolved`, and
+  JPA's default applies.
 - Large schemas open at a readable scale (text at least 8 px) and scroll instead
   of shrinking to fit the viewport.
 

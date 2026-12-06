@@ -1,5 +1,9 @@
 //! Constant names in annotation arguments, such as `@Table(name = Tables.OWNERS)`,
-//! resolved to the strings or numbers they hold.
+//! resolved to the values they hold.
+
+mod value;
+
+pub use value::Constant;
 
 use super::{At, Index};
 use crate::syntax::{Expr, Field};
@@ -16,8 +20,17 @@ impl<'a> Index<'a> {
         })
     }
 
-    /// A field named `name` visible at `at`: in an enclosing type (or its companion),
-    /// a Kotlin top-level property of the file, or one a static or Kotlin import names.
+    /// `member` of what an import names: a type's field, or a Kotlin top-level property of a package.
+    fn member(&self, owner: &str, member: &str) -> Option<(&'a Field, At<'a>)> {
+        match self.find(owner) {
+            Some(index) => self.field(index, member),
+            None => self.top_level(owner, member),
+        }
+    }
+
+    /// A field named `name` visible at `at`, as the compilers look: an enclosing type
+    /// (or its companion), a Kotlin top-level property of the file, one an explicit
+    /// (static) import names, one of the file's package, then one of a wildcard import.
     fn visible(&self, at: &At<'a>, name: &str) -> Option<(&'a Field, At<'a>)> {
         for depth in (0..at.scope.len()).rev() {
             let qualified = self.qualified_scope(at, depth);
@@ -35,15 +48,20 @@ impl<'a> Index<'a> {
                 },
             ));
         }
-        let import = unit
+        let explicit = unit
             .imports
             .iter()
-            .find(|import| !import.wildcard && import.alias.as_deref().or_else(|| import.path.rsplit('.').next()) == Some(name))?;
-        let (owner, member) = import.path.rsplit_once('.')?;
-        match self.find(owner) {
-            Some(index) => self.field(index, member),
-            None => self.top_level(owner, member),
+            .find(|import| !import.wildcard && import.alias.as_deref().or_else(|| import.path.rsplit('.').next()) == Some(name));
+        if let Some(import) = explicit {
+            let (owner, member) = import.path.rsplit_once('.')?;
+            return self.member(owner, member);
         }
+        self.top_level(&unit.package, name).or_else(|| {
+            unit.imports
+                .iter()
+                .filter(|import| import.wildcard)
+                .find_map(|import| self.member(&import.path, name))
+        })
     }
 
     /// The field a (possibly qualified) constant name written at `at` refers to.
@@ -55,32 +73,35 @@ impl<'a> Index<'a> {
         }
     }
 
-    fn text_at(&self, at: &At<'a>, expr: &Expr, depth: usize) -> Option<String> {
+    fn value_at(&self, at: &At<'a>, expr: &Expr, depth: usize) -> Option<Constant> {
         match expr {
-            Expr::Str(text) | Expr::Num(text) => Some(text.clone()),
-            Expr::Concat(parts) => parts.iter().map(|part| self.text_at(at, part, depth)).collect(),
+            Expr::Str(text) => Some(Constant::Str(text.clone())),
+            Expr::Num(text) => value::integer(text).map(Constant::Int),
+            Expr::Bool(value) => Some(Constant::Bool(*value)),
+            Expr::Concat(parts) => {
+                let mut values = parts.iter().map(|part| self.value_at(at, part, depth));
+                let first = values.next()??;
+                values.try_fold(first, |sum, value| sum.plus(value?))
+            }
             Expr::Path(path) if depth < DEPTH => {
                 let (field, at) = self.constant(at, path)?;
-                self.text_at(&at, field.value.as_ref()?, depth + 1)
+                self.value_at(&at, field.value.as_ref()?, depth + 1)
             }
             _ => None,
         }
     }
 
-    /// The string a constant expression written at `at` holds, following
-    /// constant names; `None` when it isn't one this reader can evaluate.
-    pub fn text(&self, at: &At<'a>, expr: &Expr) -> Option<String> {
-        self.text_at(at, expr, 0)
+    /// The value a constant expression written at `at` holds, following constant
+    /// names; `None` when it isn't one this reader can evaluate.
+    pub fn value(&self, at: &At<'a>, expr: &Expr) -> Option<Constant> {
+        self.value_at(at, expr, 0)
     }
 
-    /// The integer a constant expression written at `at` holds.
-    pub fn integer(&self, at: &At<'a>, expr: &Expr) -> Option<i64> {
-        let text = match expr {
-            Expr::Num(text) => text.clone(),
-            Expr::Path(_) => self.text(at, expr)?,
-            _ => return None,
-        };
-        let digits: String = text.chars().filter(|c| *c != '_').collect();
-        digits.trim_end_matches(['L', 'l']).parse().ok()
+    /// The string a constant expression written at `at` holds.
+    pub fn text(&self, at: &At<'a>, expr: &Expr) -> Option<String> {
+        match self.value(at, expr)? {
+            Constant::Str(text) => Some(text),
+            _ => None,
+        }
     }
 }

@@ -25,6 +25,8 @@ impl<'a> Mapper<'a> {
             .into_iter()
             .map(|c| c.name)
             .collect();
+        let join = self.type_annotation(ty, "PrimaryKeyJoinColumn");
+        let declared = self.foreign_key_of(&at, join, "foreignKey");
         let Some(table) = self.schema.table_mut(&mapped.table) else {
             return;
         };
@@ -34,14 +36,16 @@ impl<'a> Mapper<'a> {
                 added.nullable = false;
                 table.add(added);
             }
-            table.foreign.push(Foreign {
-                columns: key.iter().map(|column| column.name.clone()).collect(),
-                target,
-                references,
-                name: None,
-                on_delete: None,
-                span,
-            });
+            if !declared.omitted {
+                table.foreign.push(Foreign {
+                    columns: key.iter().map(|column| column.name.clone()).collect(),
+                    target,
+                    references,
+                    name: declared.name,
+                    on_delete: None,
+                    span,
+                });
+            }
         }
         if !key.is_empty() {
             let columns = key.into_iter().map(|column| column.name).collect();
@@ -113,7 +117,7 @@ impl<'a> Mapper<'a> {
         for index in jpa::nested(jpa::arg(annotation, "indexes")) {
             let list = self.text(at, Some(index), "columnList").unwrap_or_default();
             let (columns, orders) = self.column_list(&list);
-            let unique = jpa::boolean(jpa::arg(index, "unique")) == Some(true);
+            let unique = self.flag(at, Some(index), "unique") == Some(true);
             let kind = if unique { KeyKind::Unique } else { KeyKind::Index };
             let name = self.text(at, Some(index), "name");
             keys.push(Key {

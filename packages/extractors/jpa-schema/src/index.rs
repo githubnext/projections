@@ -4,6 +4,8 @@
 
 mod constants;
 
+pub use constants::Constant;
+
 use crate::syntax::{Field, TypeDecl, Unit};
 use std::collections::BTreeMap;
 
@@ -101,11 +103,14 @@ impl<'a> Index<'a> {
             }
         }
         let unit = self.unit(at.file);
-        for import in unit.imports.iter().filter(|import| !import.wildcard) {
-            let local = import.alias.as_deref().or_else(|| import.path.rsplit('.').next());
-            if local == Some(name) {
-                found.push(import.path.clone());
-            }
+        // An explicit import decides the name, whether or not the sources declare what it imports.
+        let explicit = unit
+            .imports
+            .iter()
+            .find(|import| !import.wildcard && import.alias.as_deref().or_else(|| import.path.rsplit('.').next()) == Some(name));
+        if let Some(import) = explicit {
+            found.push(import.path.clone());
+            return found;
         }
         found.push(if unit.package.is_empty() {
             name.to_owned()

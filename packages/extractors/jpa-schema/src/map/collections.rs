@@ -3,6 +3,7 @@
 //! table, and `@ElementCollection` collection tables.
 
 use super::expand::{Attr, Item};
+use super::ids::Shape;
 use super::relations::Join;
 use super::{Mapped, Mapper};
 use crate::jpa;
@@ -67,8 +68,8 @@ impl<'a> Mapper<'a> {
             return;
         };
         let joins = self.item_joins(item, mapped.entity);
-        let name = self.foreign_key_name(&self.field_annotation(attr, "JoinColumn").into_iter().collect::<Vec<_>>(), &attr.at);
-        self.foreign_key(&target_table, &joins, mapped.table.clone(), name, attr, |join| {
+        let declared = self.item_foreign_key(item);
+        self.foreign_key(&target_table, &joins, mapped.table.clone(), declared, attr, |join| {
             join.nullable != Some(false)
         });
     }
@@ -97,8 +98,10 @@ impl<'a> Mapper<'a> {
         let owner_joins = self.joins(&owner_joins, &attr.at, mapped.entity, &prefix);
         let inverse_joins = jpa::nested(annotation.and_then(|a| jpa::arg(a, "inverseJoinColumns")));
         let inverse_joins = self.joins(&inverse_joins, &attr.at, target, &attr.field.name);
-        self.foreign_key(&key, &owner_joins, mapped.table.clone(), None, attr, |_| false);
-        self.foreign_key(&key, &inverse_joins, target_table, None, attr, |_| false);
+        let owner_key = self.foreign_key_of(&attr.at, annotation, "foreignKey");
+        let inverse_key = self.foreign_key_of(&attr.at, annotation, "inverseForeignKey");
+        self.foreign_key(&key, &owner_joins, mapped.table.clone(), owner_key, attr, |_| false);
+        self.foreign_key(&key, &inverse_joins, target_table, inverse_key, attr, |_| false);
         if is_set(attr) {
             let columns = [names(&owner_joins), names(&inverse_joins)].concat();
             self.key(&key, KeyKind::Primary, columns, attr);
@@ -123,7 +126,17 @@ impl<'a> Mapper<'a> {
         self.schema.ensure(&key, Origin::CollectionTable, span);
         let joins = jpa::nested(annotation.and_then(|a| jpa::arg(a, "joinColumns")));
         let joins = self.joins(&joins, &attr.at, mapped.entity, &owner);
-        self.foreign_key(&key, &joins, mapped.table.clone(), None, attr, |_| false);
+        let declared = self.foreign_key_of(&attr.at, annotation, "foreignKey");
+        self.foreign_key(&key, &joins, mapped.table.clone(), declared, attr, |_| false);
+        self.element_columns(&key, item, &joins);
+        self.declared_keys(&key, &attr.at, annotation, span);
+    }
+
+    /// An element collection's element columns in its table `key`: the element's,
+    /// keyed with the join columns for a set, or an embeddable element's, whose
+    /// relationships map join columns there too.
+    fn element_columns(&mut self, key: &TableKey, item: &Item<'a>, joins: &[Join]) {
+        let attr = &item.attr;
         let Some(ty) = attr.field.ty.as_ref() else { return };
         let element = ty.args.last().unwrap_or(ty).clone();
         let embeddable = self
@@ -134,23 +147,39 @@ impl<'a> Mapper<'a> {
             let overrides = self.overrides(&attr.at, &attr.field.annotations, attr.field.parameter);
             let attributes = self.own_attributes(embeddable);
             for inner in self.expand(attributes, &overrides, false, 1) {
-                let inner_ty = inner.attr.field.ty.clone().expect("persistent fields have types");
-                self.add_basic(&key, &inner, &inner_ty, false);
+                self.element_attribute(key, &inner);
             }
             return;
         }
-        let set = is_set(attr);
-        let column = self.add_basic(&key, item, &element, false);
-        if set {
-            if let Some(table) = self.schema.table_mut(&key) {
+        let column = self.add_basic(key, item, &element, false);
+        if is_set(attr) {
+            if let Some(table) = self.schema.table_mut(key) {
                 table
                     .columns
                     .iter_mut()
                     .filter(|c| c.name == column)
                     .for_each(|c| c.nullable = false);
             }
-            self.key(&key, KeyKind::Primary, [names(&joins), vec![column]].concat(), attr);
+            self.key(key, KeyKind::Primary, [names(joins), vec![column]].concat(), attr);
         }
-        self.declared_keys(&key, &attr.at, annotation, span);
+    }
+
+    /// One attribute of an embeddable collection element, in the collection table `key`.
+    fn element_attribute(&mut self, key: &TableKey, inner: &Item<'a>) {
+        match self.shape(&inner.attr) {
+            Shape::Basic if !self.refers_to_entity(inner) => {
+                let ty = inner.attr.field.ty.clone().expect("persistent fields have types");
+                self.add_basic(key, inner, &ty, false);
+            }
+            Shape::ToOne { one } => self.owning(key, false, inner, one),
+            Shape::Basic | Shape::Inverse => {}
+            Shape::OneToMany | Shape::ManyToMany | Shape::Collection => {
+                let (path, line) = (&self.index.sources[inner.attr.at.file].path, inner.attr.field.line);
+                let name = &inner.attr.field.name;
+                self.unresolved(format!(
+                    "{path}:{line}: {name} is a collection inside an element collection's embeddable, which isn't mapped"
+                ));
+            }
+        }
     }
 }

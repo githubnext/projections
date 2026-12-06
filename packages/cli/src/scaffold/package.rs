@@ -138,6 +138,51 @@ pub enum PackageSource {
     },
 }
 
+impl PackageSource {
+    /// What `init` says about where the custom renderer in `package` (its directory, as shown) gets
+    /// `@githubnext/projections-sdk` from, and how to update it; empty when there's nothing to add.
+    pub fn note(&self, package: &str) -> String {
+        match self {
+            PackageSource::Release => format!(
+                "\nThe renderer installs {RENDERER_PACKAGE} from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
+                release_tarball(env!("CARGO_PKG_VERSION"))
+            ),
+            PackageSource::Directory { specifier, vendored: true } => format!(
+                "\nThe renderer installs {RENDERER_PACKAGE} from {specifier}, a copy of the tarball in {RENDERER_PACKAGES_VARIABLE}, so it installs from any clone of this repository, such as in CI: commit it with the renderer.\n"
+            ),
+            PackageSource::Directory { .. } => String::new(),
+            PackageSource::Checkout {
+                tarball,
+                specifier,
+                vendored,
+            } => {
+                let checkout = tarball
+                    .ancestors()
+                    .nth(3)
+                    .map_or_else(String::new, |path| path.display().to_string());
+                let build = format!(
+                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs {RENDERER_PACKAGE} from"
+                );
+                if *vendored {
+                    let copy = specifier.trim_start_matches("file:");
+                    return format!(
+                        "{build} a copy of the tarball packed there, {specifier}, not from npm. The copy installs from any clone of this repository, such as in CI: commit it with the renderer.\nTo update it after a git pull there: run npm run tools -- install --only npm in {checkout}, copy {} over {copy} in {package}, and run npm install ./{copy} there\n",
+                        tarball.display()
+                    );
+                }
+                let unpacked = if tarball.is_file() {
+                    String::new()
+                } else {
+                    format!("It isn't packed yet: run npm run tools -- install --only npm in {checkout} first.\n")
+                };
+                format!(
+                    "{build} the tarball packed there ({specifier}), not from npm.\n{unpacked}To update it after a git pull there: npm run tools -- install --only npm --project {package}\n"
+                )
+            }
+        }
+    }
+}
+
 /// Where a renderer package keeps a copy of a local tarball that lies outside its repository, relative to it.
 pub const VENDOR_DIRECTORY: &str = "vendor";
 

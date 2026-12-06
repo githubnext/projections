@@ -23,8 +23,8 @@ pub use crate::skill::authoring_guide;
 use package::checkout_for;
 pub use package::{
     CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
-    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version,
-    sdk_source, source_checkout, unreleased_sdk, version_mismatch,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    source_checkout, unreleased_sdk, version_mismatch,
 };
 use parts::Draft;
 

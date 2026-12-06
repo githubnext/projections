@@ -23,11 +23,10 @@ fn reported_version() {
     for variable in ["PROJECTIONS_NEXT_VERSION", "GITHUB_REF_TYPE", "GITHUB_REF_NAME"] {
         println!("cargo:rerun-if-env-changed={variable}");
     }
-    // Rebuild when HEAD moves or tags change; only paths that exist, since a missing one reruns every build.
-    let mut watched = vec!["HEAD".to_owned(), "packed-refs".to_owned(), "refs/tags".to_owned()];
-    watched.extend(git(&["symbolic-ref", "-q", "HEAD"]));
-    for name in watched {
-        if let Some(path) = git(&["rev-parse", "--path-format=absolute", "--git-path", &name])
+    // Rebuild when HEAD moves or tags change: Cargo watches a directory recursively, so a commit that writes a loose
+    // branch ref over a packed one counts. Only paths that exist, since a missing one reruns every build.
+    for name in ["HEAD", "packed-refs", "refs/heads", "refs/tags"] {
+        if let Some(path) = git(&["rev-parse", "--path-format=absolute", "--git-path", name])
             && Path::new(&path).exists()
         {
             println!("cargo:rerun-if-changed={path}");

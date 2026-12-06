@@ -30,26 +30,31 @@ gh workflow run schemas-pages.yml --ref main
 ```
 
 Every run builds the site from scratch with
-`node packages/schemas/scripts/site.mjs --out <dir> --live`:
+`node packages/schemas/scripts/site.mjs --out <dir> --releases <file> --live`.
+Runs never overlap, so an older site can't be deployed over a newer one.
 
-1. **Every release tag.** Each tag `vX.Y.Z` or `vX.Y.Z-<prerelease>` publishes
-   the schemas committed at that tag (`packages/schemas/schemas/`) as immutable
-   snapshots at `<name>/v<major>/<release>.json`. Each `<name>/v<major>.json` is
-   that schema from the newest stable release that has it, so prereleases only
-   add snapshots. Other tags, such as the major version tag `v0`, are ignored.
+1. **Every published release.** Each tag `vX.Y.Z` or `vX.Y.Z-<prerelease>` whose
+   GitHub release is published (not a draft) contributes the schemas committed
+   at that tag (`packages/schemas/schemas/`) as immutable snapshots at
+   `<name>/v<major>/<release>.json`. The workflow lists those releases in
+   `--releases`, because a tag is pushed before its release is proved and
+   approved, and might never be. Each `<name>/v<major>.json` is that schema from
+   the newest stable release that has it, so prereleases only add snapshots.
+   Other tags, such as the major version tag `v0`, are ignored.
 2. **Append-only by construction.** Since every file comes from a tag, a rebuild
    never changes a snapshot unless a tag moves. With `--live`, the build also
    reads the live site's `index.json`, which lists every file with its SHA-256,
    and fails if a published snapshot would change or disappear. If the live site
-   has no `index.json`, it compares each snapshot instead. If the host can't be
-   reached at all (before DNS is live, say), it notes that and goes on.
+   has no `index.json`, it compares each snapshot instead. Only if the host's
+   name doesn't resolve at all (before DNS is live) does it note that and go on;
+   any other failure to read the live site stops the build.
 3. **The same checks as a release.** Each tag's schemas pass the checks
    `publication.mjs` runs: every file is draft 2020-12 at its `$id` below the
    host, and every `$ref` resolves within the set. (Whether the files match the
    TypeBox sources was checked by CI when each tag was made.) Then every `$id`
-   and `$ref` in the site must name a file in it. The one exception is a
-   prerelease of a new major version, whose snapshots name IDs that only its
-   stable release publishes; the build notes those.
+   and `$ref` in the site, fragment included, must resolve in the site. The one
+   exception is a prerelease's snapshots, which can name a schema or definition
+   at its ID that only a stable release publishes there; the build notes those.
 4. **Extras.** `index.html` lists each schema and its snapshots, `index.json`
    lists every file, `CNAME` holds the custom domain, and `.nojekyll` turns off
    Jekyll.

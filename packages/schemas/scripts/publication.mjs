@@ -14,14 +14,21 @@ import {fileURLToPath} from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const directory = join(root, 'schemas')
 
-/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`). */
-export function releaseVersion(tag) {
+/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`), if it is one. */
+export function parseReleaseVersion(tag) {
   const version = String(tag).replace(/^.*\//u, '').replace(/^v/u, '')
   // Build metadata (`+…`) is excluded: it isn't part of a release's identity and doesn't belong in a URL.
   if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u.test(version)) {
-    throw new Error(`${tag} is not a release version, such as v0.2.0 or v0.2.0-beta.1`)
+    return undefined
   }
   return {version, prerelease: version.includes('-')}
+}
+
+/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`). */
+export function releaseVersion(tag) {
+  const release = parseReleaseVersion(tag)
+  if (!release) throw new Error(`${tag} is not a release version, such as v0.2.0 or v0.2.0-beta.1`)
+  return release
 }
 
 export function* references(value) {
@@ -34,7 +41,7 @@ export function* references(value) {
   }
 }
 
-function resolvePointer(document, pointer) {
+export function resolvePointer(document, pointer) {
   let value = document
   for (const token of pointer.split('/').slice(1)) {
     const key = decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~')

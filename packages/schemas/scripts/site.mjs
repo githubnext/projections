@@ -1,21 +1,22 @@
 // The schemas host as a static site for GitHub Pages (docs/maintainers/schema-publishing.md), rebuilt from every
 // release tag:
 //
-//   node scripts/site.mjs --out DIR [--repository PATH] [--live]
+//   node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--live]
 //
 // Each release tag, vX.Y.Z or vX.Y.Z-<prerelease>, publishes the schemas committed at that tag
 // (packages/schemas/schemas/) as immutable snapshots, `<name>/v<major>/<release>.json`, and each
 // `<name>/v<major>.json` is that schema from the newest stable release that has it. Other tags, such as the major
-// version tag v0, are ignored. Every file comes from a tag, so a rebuild can't change a published snapshot unless a
-// tag moves; --live checks for that against the live site's index.json, which lists every file it serves with its
-// SHA-256. Each tag's set passes the same checks as publication.mjs, and every `$id` and `$ref` in the site resolves
-// to a file in it. Run `npm run build` first: the schemas' base URL comes from dist.
+// version tag v0, are ignored, and so is any tag missing from --releases, a file with the tag of each published
+// release on a line. Every file comes from a tag, so a rebuild can't change a published snapshot unless a tag moves;
+// --live checks for that against the live site's index.json, which lists every file it serves with its SHA-256. Each
+// tag's set passes the same checks as publication.mjs, and every `$id` and `$ref` in the site resolves in it. Run
+// `npm run build` first: the schemas' base URL comes from dist.
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {existsSync, mkdirSync, readdirSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {references, releaseFiles, releaseVersion, setProblems} from './publication.mjs'
+import {parseReleaseVersion, references, releaseFiles, resolvePointer, setProblems} from './publication.mjs'
 
 const schemasDirectory = 'packages/schemas/schemas/'
 const documentation = 'https://github.com/githubnext/projections/blob/main/docs/contracts.md#versioning-and-publishing'
@@ -52,20 +53,18 @@ export function compareVersions(a, b) {
   return 0
 }
 
+/** A release tag's version, or undefined for any other tag. */
+function releaseTag(tag) {
+  const release = parseReleaseVersion(tag)
+  return release && tag === `v${release.version}` ? {tag, ...release} : undefined
+}
+
 /** The release tags in `repository` (`v0.2.0`, `v0.3.0-beta.1`), oldest version first. */
 export function releaseTags(repository) {
   return git(repository, ['for-each-ref', '--format=%(refname:strip=2)', 'refs/tags/'])
     .toString('utf8')
     .split('\n')
-    .flatMap(tag => {
-      if (!tag.startsWith('v')) return []
-      try {
-        const {version, prerelease} = releaseVersion(tag)
-        return tag === `v${version}` ? [{tag, version, prerelease}] : []
-      } catch {
-        return []
-      }
-    })
+    .flatMap(tag => releaseTag(tag) ?? [])
     .toSorted((a, b) => compareVersions(a.version, b.version))
 }
 
@@ -98,14 +97,27 @@ export function tagSchemas(repository, tag) {
 /**
  * The site for every release tag in `repository`: `files` maps each path below `base` to its bytes, the release it
  * comes from and whether it's a snapshot. `problems` are reasons not to publish it; `notes` are worth reporting.
+ * With `published`, the tags of published releases, any other tag is left out: a tag is pushed before its release is
+ * proved and approved, and may never be.
  */
-export function buildSite(repository, base) {
+export function buildSite(repository, base, {published} = {}) {
   const problems = []
   const notes = []
   const releases = []
   const files = new Map()
   const current = new Map()
-  for (const {tag, version, prerelease} of releaseTags(repository)) {
+  const tags = releaseTags(repository)
+  if (published) {
+    const names = new Set(tags.map(({tag}) => tag))
+    for (const tag of published) {
+      if (releaseTag(tag) && !names.has(tag)) problems.push(`${tag} is a published release, but its tag isn't here`)
+    }
+  }
+  for (const {tag, version, prerelease} of tags) {
+    if (published && !published.has(tag)) {
+      notes.push(`${tag} isn't a published release, so it's left out`)
+      continue
+    }
     const set = tagSchemas(repository, tag)
     if (!set.length) {
       notes.push(`${tag} has no schemas in ${schemasDirectory}, so it publishes nothing`)
@@ -121,24 +133,33 @@ export function buildSite(repository, base) {
   for (const [path, file] of current) files.set(path, file)
   const sorted = new Map([...files].toSorted(([a], [b]) => (a < b ? -1 : 1)))
 
-  for (const [path, file] of sorted) {
-    let schema
-    try {
-      schema = JSON.parse(file.bytes.toString('utf8'))
-    } catch {
-      continue // setProblems has already reported it.
-    }
-    for (const url of new Set([schema?.$id, ...references(schema)])) {
-      if (typeof url !== 'string') continue
-      const document = url.split('#')[0]
-      if (!document.startsWith(base) || files.has(document.slice(base.length))) continue
-      // A prerelease of a new major names IDs that only its stable release publishes.
-      const release = releases.find(({version}) => version === file.release)
-      if (file.snapshot && release?.prerelease) {
-        notes.push(`${path} names ${document}, which isn't published until a stable release has it`)
-      } else {
-        problems.push(`${path} names ${document}, which isn't in the site`)
+  const parsed = new Map()
+  const parse = path => {
+    if (!parsed.has(path)) {
+      try {
+        parsed.set(path, JSON.parse(sorted.get(path).bytes.toString('utf8')))
+      } catch {
+        parsed.set(path, undefined) // setProblems has already reported it.
       }
+    }
+    return parsed.get(path)
+  }
+  const prereleases = new Set(releases.filter(({prerelease}) => prerelease).map(({version}) => version))
+  for (const [path, file] of sorted) {
+    const schema = parse(path)
+    if (!schema || typeof schema !== 'object') continue
+    for (const url of new Set([schema.$id, ...references(schema)])) {
+      if (typeof url !== 'string') continue
+      const [document, fragment = ''] = url.split('#')
+      if (!document.startsWith(base)) continue
+      const target = document.slice(base.length)
+      let missing
+      if (!sorted.has(target)) missing = `${document}, which isn't in the site`
+      else if (fragment && resolvePointer(parse(target), fragment) === undefined) missing = `${url}, which doesn't resolve in the site`
+      if (!missing) continue
+      // A prerelease names schemas and definitions at their IDs that only a stable release publishes there.
+      if (file.snapshot && prereleases.has(file.release)) notes.push(`${path} names ${missing} until a stable release publishes it`)
+      else problems.push(`${path} names ${missing}`)
     }
   }
   return {base, releases, files: sorted, problems, notes}
@@ -156,8 +177,9 @@ export function siteManifest(site) {
 
 /**
  * Why `site` can't replace the live site at its base: a snapshot already published there would change or
- * disappear. Reads the live index.json, or, if the live site has none, each snapshot. When the host can't be
- * reached at all, nothing is published there yet, which is a note rather than a problem.
+ * disappear, or the live site couldn't be read. Reads the live index.json, or, if the live site has none, each
+ * snapshot. Only when the host's name doesn't resolve at all (ENOTFOUND, before its DNS record exists) is nothing
+ * published there yet, which is a note rather than a problem.
  */
 export async function liveProblems(site, fetchUrl = fetch) {
   const problems = []
@@ -166,7 +188,9 @@ export async function liveProblems(site, fetchUrl = fetch) {
   try {
     response = await fetchUrl(new URL('index.json', site.base), {signal: AbortSignal.timeout(30_000)})
   } catch (error) {
-    notes.push(`${site.base} can't be reached (${error.cause?.code ?? error.message}), so no published snapshots were compared`)
+    const reason = error.cause?.code ?? error.message
+    if (reason === 'ENOTFOUND') notes.push(`${site.base} doesn't resolve (ENOTFOUND), so no published snapshots were compared`)
+    else problems.push(`${new URL('index.json', site.base)} couldn't be read: ${reason}`)
     return {problems, notes}
   }
   if (response.ok) {
@@ -278,9 +302,18 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     return index === -1 ? undefined : process.argv[index + 1]
   }
   const out = option('--out')
-  if (!out) throw new Error('usage: node scripts/site.mjs --out DIR [--repository PATH] [--live]')
+  if (!out) throw new Error('usage: node scripts/site.mjs --out DIR [--repository PATH] [--releases FILE] [--live]')
   const {schemaBaseUrl} = await import('../dist/index.js')
-  const site = buildSite(resolve(option('--repository') ?? '.'), schemaBaseUrl)
+  const releases = option('--releases')
+  const published = releases
+    ? new Set(
+        readFileSync(releases, 'utf8')
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean),
+      )
+    : undefined
+  const site = buildSite(resolve(option('--repository') ?? '.'), schemaBaseUrl, {published})
   if (process.argv.includes('--live')) {
     const live = await liveProblems(site)
     site.problems.push(...live.problems)

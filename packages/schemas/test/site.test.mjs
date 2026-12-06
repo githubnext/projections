@@ -50,10 +50,14 @@ const stable = {
   'graph/v0.json': schema('graph/v0.json', {nodes: {$ref: `${base}vocabularies/runtime/v0.json#/$defs/node`}}),
   'vocabularies/runtime/v0.json': {...schema('vocabularies/runtime/v0.json'), $defs: {node: {type: 'string'}}},
 }
+// Adds a definition to the vocabulary, which the graph refers to, and a new major version of the graph.
 const prerelease = {
-  ...stable,
-  'graph/v0.json': schema('graph/v0.json', {nodes: {type: 'array'}, edges: {type: 'array'}}),
+  'graph/v0.json': schema('graph/v0.json', {
+    nodes: {$ref: `${base}vocabularies/runtime/v0.json#/$defs/node`},
+    edges: {$ref: `${base}vocabularies/runtime/v0.json#/$defs/edge`},
+  }),
   'graph/v1.json': schema('graph/v1.json'),
+  'vocabularies/runtime/v0.json': {...schema('vocabularies/runtime/v0.json'), $defs: {node: {type: 'string'}, edge: {type: 'string'}}},
 }
 const bytes = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
 
@@ -70,8 +74,10 @@ test('a release publishes snapshots, and the newest stable release provides each
 
   const site = buildSite(directory, base)
   assert.deepEqual(site.problems, [])
+  // Its snapshots name what only its stable release publishes at their IDs.
   assert.deepEqual(site.notes, [
-    `graph/v1/0.2.0-beta.1.json names ${base}graph/v1.json, which isn't published until a stable release has it`,
+    `graph/v0/0.2.0-beta.1.json names ${base}vocabularies/runtime/v0.json#/$defs/edge, which doesn't resolve in the site until a stable release publishes it`,
+    `graph/v1/0.2.0-beta.1.json names ${base}graph/v1.json, which isn't in the site until a stable release publishes it`,
   ])
   assert.deepEqual(
     [...site.files.keys()],
@@ -98,6 +104,19 @@ test('a release publishes snapshots, and the newest stable release provides each
   assert.match(index, /<code>graph\/v1.json<\/code> <span class="release">no stable release yet<\/span>/u)
   assert.match(index, /<a href="graph\/v0\/0.2.0-beta.1.json">0.2.0-beta.1<\/a>, <a href="graph\/v0\/0.1.0.json">0.1.0<\/a>/u)
   assert.deepEqual(JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')), siteManifest(site))
+
+  // A tag whose release isn't published, still awaiting approval say, is left out.
+  const approved = buildSite(directory, base, {published: new Set(['v0.1.0'])})
+  assert.deepEqual(approved.problems, [])
+  assert.deepEqual(approved.notes, ["v0.2.0-beta.1 isn't a published release, so it's left out"])
+  assert.deepEqual(
+    approved.releases.map(({tag}) => tag),
+    ['v0.1.0'],
+  )
+  assert.ok(!approved.files.has('graph/v0/0.2.0-beta.1.json'))
+  assert.deepEqual(buildSite(directory, base, {published: new Set(['v0.1.0', 'v0.2.0-beta.1', 'v0.3.0'])}).problems, [
+    "v0.3.0 is a published release, but its tag isn't here",
+  ])
 })
 
 test('a stable release replaces each schema at its ID, and an unresolved ID stops the site', () => {
@@ -117,6 +136,21 @@ test('a stable release replaces each schema at its ID, and an unresolved ID stop
     `v0.1.0: graph/v0.json refers to ${base}missing/v0.json, which isn't published`,
     `graph/v0.json names ${base}missing/v0.json, which isn't in the site`,
     `graph/v0/0.1.0.json names ${base}missing/v0.json, which isn't in the site`,
+  ])
+
+  // A stable release can't remove a definition an earlier snapshot refers to at its ID.
+  const removed = repository('removed', [
+    ['v0.1.0', stable],
+    [
+      'v0.2.0',
+      {
+        'graph/v0.json': schema('graph/v0.json'),
+        'vocabularies/runtime/v0.json': schema('vocabularies/runtime/v0.json'),
+      },
+    ],
+  ])
+  assert.deepEqual(buildSite(removed, base).problems, [
+    `graph/v0/0.1.0.json names ${base}vocabularies/runtime/v0.json#/$defs/node, which doesn't resolve in the site`,
   ])
 })
 
@@ -150,10 +184,18 @@ test('a published snapshot can never change or disappear', async () => {
     'graph/v0/0.1.0.json is published with different content; snapshots are immutable',
   ])
 
-  const unreachable = await liveProblems(site, async () => {
-    throw new TypeError('fetch failed', {cause: {code: 'ENOTFOUND'}})
+  // Only a host name that doesn't resolve yet means nothing is published; any other failure stops the site.
+  const failing = code => async () => {
+    throw new TypeError('fetch failed', {cause: {code}})
+  }
+  assert.deepEqual(await liveProblems(site, failing('ENOTFOUND')), {
+    problems: [],
+    notes: [`${base} doesn't resolve (ENOTFOUND), so no published snapshots were compared`],
   })
-  assert.deepEqual(unreachable, {problems: [], notes: [`${base} can't be reached (ENOTFOUND), so no published snapshots were compared`]})
+  assert.deepEqual(await liveProblems(site, failing('ECONNRESET')), {
+    problems: [`${base}index.json couldn't be read: ECONNRESET`],
+    notes: [],
+  })
 })
 
 test('versions sort by precedence', () => {

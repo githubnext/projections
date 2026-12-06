@@ -16,6 +16,12 @@ on:
         type: string
   workflow_dispatch:
 permissions: {}
+# One run builds and deploys at a time, so an older site is never deployed over a newer one. A newer run replaces a
+# waiting one, which loses nothing: each builds from every release. The release's call, which only dispatches, has its
+# own group.
+concurrency:
+  group: ${{ inputs.plan != '' && 'schemas-pages-dispatch' || 'schemas-pages' }}
+  cancel-in-progress: false
 env:
   # Package sources (see CONTRIBUTING.md). The committed .npmrc covers the workspaces; this also covers
   # installs elsewhere, such as test scratch directories and --prefix installs.
@@ -45,9 +51,6 @@ jobs:
     if: inputs.plan == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    concurrency:
-      group: schemas-pages-build
-      cancel-in-progress: false
     permissions:
       contents: read
     steps:
@@ -59,13 +62,18 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-      - name: Build the site from every release tag
+      # Only published releases: a release's tag is pushed before the release is proved and approved, and may never be.
+      - name: Build the site from every published release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
+          gh api --paginate "repos/$REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/releases.txt"
           npm ci --ignore-scripts --no-audit --no-fund --workspace @githubnext/projections-schemas --include-workspace-root
           npm run build --workspace @githubnext/projections-schemas
-          node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --live
+          node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.txt" --live
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: ${{ runner.temp }}/site
@@ -75,9 +83,6 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    concurrency:
-      group: schemas-pages-deploy
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -207,13 +207,14 @@ export function routingContext(input: RoutingInput): RoutingContext {
     ).length
   const {clear, cardsNear} = clearance(cards, box)
   const nextLayer = new Map<string, number>()
-  // Across the layers, what a card's routes span: from its own breadth to each of their targets.
+  // Across the layers, what a card's routes span: from its own breadth to each of their targets' whole breadth, where
+  // their ports may lie (see `assign`).
   const reach = (id: string) => {
     const centre = across(box(id))
     let [low, high] = [centre - breadth(id) / 2, centre + breadth(id) / 2]
     for (const segment of leaving.get(id) ?? []) {
       const target = across(box(segment.to))
-      ;[low, high] = [Math.min(low, target), Math.max(high, target)]
+      ;[low, high] = [Math.min(low, target - breadth(segment.to) / 2), Math.max(high, target + breadth(segment.to) / 2)]
     }
     return [low - routeClearance, high + routeClearance] as const
   }

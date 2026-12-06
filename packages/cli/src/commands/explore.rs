@@ -321,7 +321,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             stop_on_timeouts: true,
         },
         &|row| {
-            lines.row(&row);
+            // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
+            if crate::signals::received_code().is_none() {
+                lines.row(&row);
+            }
             sweep::keep_row(&rows, row);
         },
         &|cell| {
@@ -339,6 +342,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     // Stopped partway by a shutdown request (not a reader that went away, which the lines report), it concludes
     // nothing: no signals, advice or kept results, only the lines already written.
     if crate::signals::received_code().is_some() {
+        // A reader that went away first is told so, as the summary would have.
+        lines.written()?;
         return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
     }
     let swept = swept?;

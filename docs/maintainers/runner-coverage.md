@@ -277,6 +277,13 @@ but missing tools or broken native tests fail explicitly when enabled.
   constraints, nullability, form and body parameters, security schemes and
   requirements, webhooks, shared `operationId`s, a missing document and
   unsupported versions; explore's detection by name or top-level version.
+- `django-migrations`: Static replay of a synthetic three-app project's
+  migrations: dependency order across apps, `apps.py` labels, a squashed
+  migration, renamed models and fields, a swappable user model (configured and
+  Django's own), an automatic many-to-many table, state-only operations, opaque
+  `RunSQL`, `RunPython` and custom field classes, app selection and test-app
+  exclusion, backend column types, absence, duplicate labels, and malformed
+  migrations.
 - `django-schema`: Live Django registry execution, implicit objects, stable
   model moves, constraints, semantic changes, explicit settings precedence, and
   database-access rejection.

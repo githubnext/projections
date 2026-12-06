@@ -1579,6 +1579,7 @@ dependencies = [
  "projections-extractor-cargo-dependencies",
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
+ "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
  "projections-extractor-dotnet-public-api",
@@ -1634,6 +1635,18 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-django-migrations"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

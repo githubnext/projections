@@ -53,10 +53,13 @@ test('a group nested in a selectable group keeps the outer ring whole', async ({
 })
 
 for (const width of [720, 390, 300]) {
-  test(`a card's code title and a changed code value break only between words (${width}px)`, async ({page: target}) => {
+  test(`a card's code title, a changed code value and list items break only between words (${width}px)`, async ({page: target}) => {
     await target.setContent(await chartPage())
     await target.evaluate(shown => globalThis.showChart(shown), width)
     await expect(target.locator('[data-entity-id="resource:webhook"]')).toBeVisible()
     expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
+    // A list's separators stay with the values before them.
+    await expect(target.locator('.pk-value-separator').first()).toBeAttached()
+    expect(await target.evaluate(() => globalThis.loneSeparators())).toEqual([])
   })
 }

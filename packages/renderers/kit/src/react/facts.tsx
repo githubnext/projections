@@ -6,7 +6,8 @@ import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.j
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
-import {BreakableText} from './breakable.js'
+import {breakable} from './breakable.js'
+import {ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
@@ -194,9 +195,8 @@ export function ValueList({
       </Chips>
     )
   }
-  // Code wraps only between its words and separators (`BreakableText`), never inside a word.
-  const text = (content: ReactNode) =>
-    code ? <span {...identifierAttributes}>{typeof content === 'string' ? <BreakableText text={content} /> : content}</span> : content
+  // An item wraps only between its words and separators (`BreakableText`), never inside a word.
+  const text = (content: ReactNode) => (code ? <span {...identifierAttributes}>{breakable(content)}</span> : breakable(content))
   return (
     <ul
       className={className ? `pk-value-list ${className}` : 'pk-value-list'}
@@ -205,7 +205,7 @@ export function ValueList({
       aria-label={label}
       style={emphasisStyle(strength)}
     >
-      {items.map(item => {
+      {items.map((item, index) => {
         const change = paneChange(item.change ?? 'unchanged', pane)
         const id = item.entityId
         const value =
@@ -241,8 +241,9 @@ export function ValueList({
               // Not selectable here, still the item the host's filter and annotations find.
               <span data-entity-id={id}>{value}</span>
             ) : (
-              value
+              <span className="pk-value-text">{value}</span>
             )}
+            <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
           </li>
         )
       })}

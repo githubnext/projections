@@ -4,6 +4,7 @@ import {cardHeight, cardWidth, type LayoutNode} from './model.js'
 import {columnGap, median, nodeSpacing, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {Box} from './unlinked.js'
+import type {LayoutWrap, WrapCells} from './wraps.js'
 
 /** Column lines across the flow: `origin`, then every `pitch`. */
 export interface Grid {
@@ -15,10 +16,11 @@ export interface Grid {
 
 /**
  * The grid a layout's cards snap to (see `snapToGrid`): column lines `columnGap` apart beyond the cards' usual breadth
- * across the flow (rows `nodeSpacing` apart, left to right), from the root's padding. A graph with boundaries keeps ELK's placement, which their padding
- * and nesting shape, as does a left-to-right graph whose cards differ in height.
+ * across the flow (rows `nodeSpacing` apart, left to right), from the root's padding, or `pitch` apart when given (a
+ * reference layout's, see `GraphLayoutOptions.columnPitch`). A graph with boundaries keeps ELK's placement, which their
+ * padding and nesting shape, as does a left-to-right graph whose cards differ in height.
  */
-export function columnGrid(input: ElkInput, boxes: ReadonlyMap<string, Box>): Grid | undefined {
+export function columnGrid(input: ElkInput, boxes: ReadonlyMap<string, Box>, pitch?: number): Grid | undefined {
   const {groups, laid, elkId, nodes, unlinked, direction, blocks} = input
   if (groups.size) return undefined
   const breadth = direction === 'DOWN' ? 'width' : 'height'
@@ -36,6 +38,8 @@ export function columnGrid(input: ElkInput, boxes: ReadonlyMap<string, Box>): Gr
   if (direction === 'RIGHT' && Math.max(...breadths) - Math.min(...breadths) > 0.5) return undefined
   // Top to bottom, columns spread to a route channel apart; left to right, rows keep ELK's spacing.
   const gap = direction === 'DOWN' ? columnGap : nodeSpacing
+  // A reference's pitch: its columns, and its cards' spans, whatever this layout's cards' breadths.
+  if (pitch !== undefined) return {origin: rootPadding, pitch, laid: pitch - gap + nodeSpacing}
   return {origin: rootPadding, pitch: median(breadths) + gap, laid: median(breadths) + nodeSpacing}
 }
 
@@ -79,12 +83,12 @@ export function snapToGrid(
   boxes: Map<string, Box>,
   grid: Grid,
   gap: number,
+  wraps: ReadonlyMap<string, WrapCells> = new Map(),
 ): {courses: Map<string, Point[]>; reaches: Map<string, Point[]>} {
-  const {direction, laid, elkId, stages, elkEdges} = input
+  const {direction, laid, elkId} = input
   const flow = direction === 'DOWN' ? 'y' : 'x',
     across = direction === 'DOWN' ? 'x' : 'y'
-  const depth = direction === 'DOWN' ? 'height' : 'width',
-    breadth = direction === 'DOWN' ? 'width' : 'height'
+  const breadth = direction === 'DOWN' ? 'width' : 'height'
   const cards = laid.map(node => boxes.get(elkId.get(node.id)!)!).toSorted((a, b) => a[flow] - b[flow] || a[across] - b[across])
   const layers: Box[][] = []
   for (const box of cards) {
@@ -92,16 +96,46 @@ export function snapToGrid(
     if (layer && Math.abs(layer[0]![flow] - box[flow]) < 1) layer.push(box)
     else layers.push([box])
   }
+  const column = (box: Box) => (box[across] - grid.origin) / grid.laid
+  // A wrapped layer's cards take their cells: every row from one first column, the reference layout's or where ELK
+  // placed the block's cards.
+  const cells = new Map<Box, number>()
+  for (const {cells: wrapped, start: given} of wraps.values()) {
+    const members = [...wrapped].flatMap(([id, cell]) => {
+      const box = boxes.get(elkId.get(id) ?? '')
+      return box ? [{box, cell}] : []
+    })
+    const start = given ?? Math.max(0, Math.round(median(members.map(({box, cell}) => column(box) - cell.column))))
+    for (const {box, cell} of members) cells.set(box, start + cell.column)
+  }
   for (const layer of layers) {
     layer.sort((a, b) => a[across] - b[across])
     const columns = placeInColumns(
-      layer.map(box => (box[across] - grid.origin) / grid.laid),
+      layer.map(box => cells.get(box) ?? column(box)),
       layer.map(box => columnSpan(grid, box[breadth])),
     )
     layer.forEach((box, index) => {
       box[across] = grid.origin + columns[index]! * grid.pitch
     })
   }
+  return gridCourses(input, boxes, grid, gap)
+}
+
+/**
+ * Junctions moved to the middle of the cards they join, and every ELK edge's course around the cards and its reach
+ * (see `snapToGrid`), for cards on `grid`.
+ */
+export function gridCourses(
+  input: ElkInput,
+  boxes: Map<string, Box>,
+  grid: Grid,
+  gap: number,
+): {courses: Map<string, Point[]>; reaches: Map<string, Point[]>} {
+  const {direction, elkId, stages, elkEdges} = input
+  const flow = direction === 'DOWN' ? 'y' : 'x',
+    across = direction === 'DOWN' ? 'x' : 'y'
+  const depth = direction === 'DOWN' ? 'height' : 'width',
+    breadth = direction === 'DOWN' ? 'width' : 'height'
   const centre = (box: Box) => box[across] + box[breadth] / 2
   for (const [index, stage] of stages.entries()) {
     const junction = boxes.get(`j${index}`)
@@ -172,4 +206,42 @@ export function placeInColumns(wanted: readonly number[], spans: readonly number
     }
   }
   return columns
+}
+
+/**
+ * A step of a transition's wrapped layers moved back to the columns the reference layout had them in (each card
+ * `LayoutWrap.start` plus its cell's column along), so they keep their cells however ELK placed the rest of the step.
+ * Wraps with no reference start stay where they are. Returns whether any moved.
+ */
+export function alignWraps(input: ElkInput, boxes: Map<string, Box>, grid: Grid, wraps: ReadonlyMap<string, WrapCells>): boolean {
+  let moved = false
+  for (const {cells, start} of wraps.values()) {
+    if (start === undefined) continue
+    for (const [id, cell] of cells) {
+      const box = boxes.get(input.elkId.get(id) ?? '')
+      const at = grid.origin + (start + cell.column) * grid.pitch
+      if (!box || Math.abs(box.x - at) < 0.5) continue
+      box.x = at
+      moved = true
+    }
+  }
+  return moved
+}
+
+/** Each wrap's cells and the column its block starts in on `grid`, from where its cards are in `boxes`. */
+export function placedWraps(
+  input: ElkInput,
+  boxes: ReadonlyMap<string, Box>,
+  grid: Grid,
+  wraps: ReadonlyMap<string, WrapCells>,
+): Map<string, LayoutWrap> {
+  const placed = new Map<string, LayoutWrap>()
+  for (const [id, {cells}] of wraps) {
+    const starts = [...cells].flatMap(([card, cell]) => {
+      const box = boxes.get(input.elkId.get(card) ?? '')
+      return box ? [Math.round((box.x - grid.origin) / grid.pitch) - cell.column] : []
+    })
+    if (starts.length) placed.set(id, {cells: new Map(cells), start: Math.max(0, Math.round(median(starts)))})
+  }
+  return placed
 }

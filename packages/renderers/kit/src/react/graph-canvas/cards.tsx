@@ -1,5 +1,5 @@
 // Parts of a drawn card: its kind line, boundary heading, status footer and diff lines.
-import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed, kindAttribute, kindNoteAttribute, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {entityKindLine, kindText, type KindLineText} from '../../card-text.js'
@@ -9,12 +9,18 @@ export function displayed(node: TransitionNode): Entity {
   return node.local < 0.5 ? (node.before ?? node.after!) : (node.after ?? node.before!)
 }
 
+/** Marks a card's kind label and the note after it for the renderer checks (see `kindAttribute`). */
+const kindAttributes = {[kindAttribute]: ''} as const
+const kindNoteAttributes = {[kindNoteAttribute]: ''} as const
+
 /** A card's kind line: the renderer's (a resource type, say) or the entity kind, as it fits, then its note. */
 export function KindLine(props: {kind: KindLineText; text: string; note: string; x: number; y: number}) {
   return (
     <text x={props.x} y={props.y} className="node-kind">
-      <tspan {...(props.kind.identifier ? identifier : {})}>{props.text}</tspan>
-      {props.note ? ` · ${props.note}` : ''}
+      <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
+        {props.text}
+      </tspan>
+      {props.note ? <tspan {...kindNoteAttributes}>{` · ${props.note}`}</tspan> : null}
     </text>
   )
 }
@@ -26,7 +32,7 @@ export function groupHeading(given: KindLineText | undefined, fallback: string, 
   const kind = given ?? fromEntity
   return (
     <>
-      <tspan className="node-kind" {...(kind.identifier ? identifier : {})}>
+      <tspan className="node-kind" {...kindAttributes} {...(kind.identifier ? identifier : {})}>
         {whole ? kind.text : kindText(kind.text)}
       </tspan>{' '}
     </>
@@ -46,14 +52,21 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
           className={`${line.className} pk-diff-text`}
           {...(line.anchor ? {textAnchor: line.anchor} : {})}
           {...(line.identifier ? identifier : {})}
+          {...(line.wrap ? {[wrapAttribute]: line.wrap} : {})}
         >
           {keyed(line.spans, span => `${span.tone ?? ''}:${span.text}`).map(([at, span]) =>
             span.tone ? (
-              <tspan key={at} className={tones[span.tone]}>
+              <tspan
+                key={at}
+                className={tones[span.tone]}
+                {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteAttributes : {})}
+              >
                 {span.text}
               </tspan>
             ) : (
-              <tspan key={at}>{span.text}</tspan>
+              <tspan key={at} {...(line.className === 'node-kind' ? kindAttributes : {})}>
+                {span.text}
+              </tspan>
             ),
           )}
         </text>

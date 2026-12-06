@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 37)
+  assert.equal(allChecks.length, 39)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -764,6 +764,54 @@ test('centred-pixels fails a box centred off whole pixels, once per kind, naming
   assert.deepEqual(failing.details, [
     'span.pk-icon[data-entity-id="a"] sits 11.5px above and 11.5px below in header.band: centre it on whole pixels, in whole, even room (the kit\'s `pk-label` and even icons) (2 like it)',
   ])
+})
+
+test('text-breaks and kind-lines read every view, counting like findings once', async () => {
+  const loads = []
+  const textDriver = (breaks, cuts) => ({
+    async load(_subject, options) {
+      loads.push(options)
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(textDriver([], []), subject, {checks: ['text-breaks']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  // The diff and phone width, then both ends of the animation.
+  assert.deepEqual(
+    loads.slice(1).map(options => [options.comparisonMode, options.width, options.progress]),
+    [
+      ['diff', undefined, 1],
+      ['diff', 390, 1],
+      ['animated', undefined, 0],
+      ['animated', undefined, 1],
+    ],
+  )
+  const broken = {element: 'g.graph-node[data-entity-id="a"]', text: 'OrderFulfil|lmentService'}
+  const [breaks] = await runChecks(textDriver([broken], []), subject, {checks: ['text-breaks']})
+  assert.equal(breaks.status, 'fail')
+  assert.equal(breaks.details.length, 1)
+  assert.match(
+    breaks.details[0],
+    /^In the diff: g\.graph-node\[data-entity-id="a"\] breaks a line inside a word, at "OrderFulfil\|lmentService".*\(4 like it\)$/u,
+  )
+  const [cuts] = await runChecks(
+    textDriver(
+      [],
+      [
+        {element: 'g.graph-node[data-entity-id="a"]', kind: '…dency', cut: 'start'},
+        {element: 'g.graph-node[data-entity-id="b"]', kind: 'Depend…', cut: 'before-note', note: 'Inferred'},
+      ],
+    ),
+    subject,
+    {checks: ['kind-lines']},
+  )
+  assert.equal(cuts.status, 'fail')
+  assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
+  assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {

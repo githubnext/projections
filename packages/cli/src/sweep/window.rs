@@ -28,6 +28,38 @@ pub fn since(text: &str) -> Result<String> {
     Ok(format!("{}.{unit}.ago", &captures[1]))
 }
 
+/// A `--since` window, resolved once to the commit time it starts at, so every command that reads it (a sweep, and
+/// `adopt` after it) means the same changes however much later it runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Window {
+    /// As given: `30d`, `2026-11-01`.
+    pub given: String,
+    /// Where it starts, in Unix seconds: commits from then on are in it.
+    pub start: i64,
+}
+
+impl Window {
+    /// Resolves `given` (a date or a duration back from now, see [`since`]) as Git reads it, now.
+    pub fn resolve(runner: &Runner, root: &Path, given: &str) -> Result<Self> {
+        let date = since(given)?;
+        let parsed = runner.git_text(root, &["rev-parse", &format!("--since={date}")])?;
+        let start = parsed
+            .trim()
+            .strip_prefix("--max-age=")
+            .and_then(|seconds| seconds.parse::<i64>().ok())
+            .with_context(|| format!("Git couldn't read --since {given}"))?;
+        Ok(Self {
+            given: given.trim().to_owned(),
+            start,
+        })
+    }
+
+    /// Where it starts, in words: `2026-11-05T22:58:02Z (--since 30d)`.
+    pub fn describe(&self) -> String {
+        format!("{} (--since {})", crate::runtime::utc(self.start), self.given)
+    }
+}
+
 /// `last` of `changes` (newest first) spaced evenly from the newest to the oldest, all of them when there are no more.
 pub fn spread<T>(changes: Vec<T>, last: usize) -> Vec<T> {
     let last = last.clamp(1, MAX_LAST);
@@ -47,10 +79,10 @@ pub fn spread<T>(changes: Vec<T>, last: usize) -> Vec<T> {
         .collect()
 }
 
-/// The changes a window holds: the first-parent commits since `since`, newest first, merges and squashes alike. Hashes
-/// only, so a window of any size stays small.
-fn window(runner: &Runner, root: &Path, since: &str) -> Result<Vec<String>> {
-    let after = format!("--since={since}");
+/// The changes a window holds: the first-parent commits since it starts, newest first, merges and squashes alike.
+/// Hashes only, so a window of any size stays small.
+fn window(runner: &Runner, root: &Path, since: &Window) -> Result<Vec<String>> {
+    let after = format!("--max-age={}", since.start);
     let text = runner.git_text(root, &["rev-list", "--first-parent", "--parents", after.as_str(), "HEAD"])?;
     Ok(text
         .lines()
@@ -63,29 +95,34 @@ fn window(runner: &Runner, root: &Path, since: &str) -> Result<Vec<String>> {
         .collect())
 }
 
-/// `last` changes spaced evenly across the window since `since`, chosen from their hashes, then read in full.
-pub(super) fn changes(runner: &Runner, root: &Path, last: usize, since: &str) -> Result<Vec<Change>> {
+/// `last` changes spaced evenly across the window `since`, chosen from their hashes, then read in full.
+pub(super) fn changes(runner: &Runner, root: &Path, last: usize, since: &Window) -> Result<Vec<Change>> {
     let commits = window(runner, root, since)?;
-    let picked = spread(commits, last);
-    if picked.is_empty() {
+    read(runner, root, &spread(commits, last))
+}
+
+/// The changes into `commits`, in their order, each compared with its first parent.
+pub(super) fn read(runner: &Runner, root: &Path, commits: &[String]) -> Result<Vec<Change>> {
+    if commits.is_empty() {
         return Ok(vec![]);
     }
     let mut args = vec!["log", "-z", "--no-walk=unsorted", LOG_FORMAT];
-    args.extend(picked.iter().map(String::as_str));
+    args.extend(commits.iter().map(String::as_str));
     Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
 }
 
-/// How many changes a `--since` window holds, for the note that says how sparsely it was swept.
-pub fn window_note(runner: &Runner, root: &Path, since: &str, swept: usize) -> Option<String> {
+/// How many changes a `--since` window holds and where it starts, for the note that says how sparsely it was swept.
+pub fn window_note(runner: &Runner, root: &Path, since: &Window, swept: usize) -> Option<String> {
     let total = window(runner, root, since).ok()?.len();
-    (total > swept).then(|| {
+    let changes = |count: usize| if count == 1 { "change" } else { "changes" };
+    Some(if total > swept {
         format!(
             "Swept {swept} {} spread across the {total} since {}",
-            if swept == 1 { "change" } else { "changes" },
-            since
-                .strip_suffix(".ago")
-                .map_or_else(|| since.to_owned(), |ago| format!("{} ago", ago.replace('.', " ")))
+            changes(swept),
+            since.describe()
         )
+    } else {
+        format!("Swept all {total} {} since {}", changes(total), since.describe())
     })
 }
 

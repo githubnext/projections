@@ -11,12 +11,20 @@ const documentStatuses = new Set(['changed', 'unchanged', 'extracted', 'head-onl
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 export {expectedDigest, isMajorTag, newestInMajor, releaseAsset, releaseTag} from './release.mjs'
+export {artifactRuns, workflowPath} from './runs.mjs'
 
 /**
  * What a workflow event asks the Action to do. Only `pull_request` and `push` are
  * supported: `pull_request_target` would run pull request code with the base repository's secrets.
+ *
+ * A pull request projects the commit the job checked out, `sha` (`GITHUB_SHA`, GitHub's merge commit), unless
+ * `compare` asks for a comparison of its merge base with its head; the caller then adds `mergeBase`.
+ * @param {string | undefined} eventName
+ * @param {any} event
+ * @param {string | undefined} ref
+ * @param {{sha?: string, compare?: boolean}} [options]
  */
-export function eventSubject(eventName, event, ref) {
+export function eventSubject(eventName, event, ref, {sha, compare = false} = {}) {
   if (eventName === 'pull_request') {
     const pull = event?.pull_request
     const base = pull?.base?.sha
@@ -24,7 +32,9 @@ export function eventSubject(eventName, event, ref) {
     if (!Number.isSafeInteger(pull?.number) || pull.number < 1 || !commitSha.test(base ?? '') || !commitSha.test(head ?? '')) {
       throw new Error('The pull_request event has no pull request number, base or head commit')
     }
-    return {kind: 'pull-request', number: pull.number, base, head}
+    if (compare) return {kind: 'pull-request', number: pull.number, base, head}
+    if (!commitSha.test(sha ?? '')) throw new Error('GITHUB_SHA does not name the commit the job checked out')
+    return {kind: 'pull-request', number: pull.number, base, head, revision: sha}
   }
   if (eventName === 'push') {
     const revision = event?.after
@@ -38,22 +48,26 @@ export function eventSubject(eventName, event, ref) {
   )
 }
 
+/** Whether a subject is a pull request's comparison (`compare: true`) rather than one commit's projections. */
+export const isComparison = subject => subject?.kind === 'pull-request' && subject.revision === undefined
+
 /**
  * The CLI arguments for an event, as argv (never a shell string). CI's checkout is the revision, so a commit it
  * has checked out is extracted in place (`--in-place`); `artifacts` are downloaded artifact directories whose
- * verified extractions (the merge base's own CI run) are reused instead of extracting again.
+ * verified extractions (the merge base's own CI run) are reused instead of extracting again, for a comparison only.
  */
 export function cliArguments(subject, {trust, output, artifacts = []}) {
-  const common = [
-    '--json',
-    '--output',
-    output,
-    ...(trust ? ['--trust'] : []),
-    '--in-place',
-    ...artifacts.flatMap(directory => ['--artifact', directory]),
-  ]
-  return subject.kind === 'pull-request'
-    ? ['compare', `${subject.mergeBase}..${subject.head}`, '--all', '--definition', 'base', ...common]
+  const common = ['--json', '--output', output, ...(trust ? ['--trust'] : []), '--in-place']
+  return isComparison(subject)
+    ? [
+        'compare',
+        `${subject.mergeBase}..${subject.head}`,
+        '--all',
+        '--definition',
+        'base',
+        ...common,
+        ...artifacts.flatMap(directory => ['--artifact', directory]),
+      ]
     : ['show', '--all', subject.revision, ...common]
 }
 
@@ -100,7 +114,7 @@ function decodeBatch(value, operation) {
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
 export function splitBatch(parsed, {subject, repository, run, cli, action, trust}) {
-  const operation = subject.kind === 'pull-request' ? 'compare' : 'show'
+  const operation = isComparison(subject) ? 'compare' : 'show'
   const batch = decodeBatch(parsed, operation)
   if (batch.results.length > maxProjections) {
     throw new Error(`At most ${maxProjections} projections fit in one artifact; this run produced ${batch.results.length}`)
@@ -141,16 +155,18 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},
     run: {id: run.id, attempt: run.attempt},
     subject:
-      subject.kind === 'pull-request'
-        ? {
-            kind: 'pull-request',
-            number: subject.number,
-            base: subject.base,
-            head: subject.head,
-            mergeBase: subject.mergeBase,
-            definition: 'base',
-          }
-        : {kind: 'push', ref: subject.ref, revision: subject.revision},
+      subject.kind === 'push'
+        ? {kind: 'push', ref: subject.ref, revision: subject.revision}
+        : isComparison(subject)
+          ? {
+              kind: 'pull-request',
+              number: subject.number,
+              base: subject.base,
+              head: subject.head,
+              mergeBase: subject.mergeBase,
+              definition: 'base',
+            }
+          : {kind: 'pull-request', number: subject.number, base: subject.base, head: subject.head, revision: subject.revision},
     trust: Boolean(trust),
     projections,
   }
@@ -323,9 +339,11 @@ export function summaryMarkdown(manifest, documents, {hostedUrl, artifactName = 
     '### Projections',
     '',
     `${
-      subject.kind === 'pull-request'
+      isComparison(subject)
         ? `Compared ${short(subject.mergeBase)} (merge base) with ${short(subject.head)} for pull request #${subject.number}`
-        : `Extracted ${short(subject.revision)} (${code(subject.ref)})`
+        : subject.kind === 'pull-request'
+          ? `Extracted ${short(subject.revision)} (the merge commit of pull request #${subject.number})`
+          : `Extracted ${short(subject.revision)} (${code(subject.ref)})`
     }: ${tally}.${link ? ` [View them on ${plain(new URL(link).host)}](${link}).` : ''}`,
     ...(details.length
       ? [
@@ -401,7 +419,7 @@ export function snapshotIds(text) {
   return ids
 }
 
-/** A snapshot's file name: `<id>.<theme>.png` for a push, `<id>.<before|after>.<theme>.png` for a pull request. */
+/** A snapshot's file name: `<id>.<theme>.png` for the projected commit, `<id>.<before|after>.<theme>.png` for a comparison. */
 export function snapshotName(id, side, theme) {
   return `${id}.${side ? `${side}.` : ''}${theme}.png`
 }
@@ -420,17 +438,19 @@ export function snapshotNotes(stderr) {
 }
 
 /**
- * What to render for each listed projection: both sides of a pull request's
- * comparison (or the one side a projection exists on), or a push's extraction.
- * Projections that weren't collected, or failed, are skipped with a reason.
+ * What to render for each listed projection. Only a pull request's comparison (`compare: true`) has a base side: both
+ * sides of each comparison, or the one side a projection exists on. Otherwise each extraction of the projected commit
+ * renders once. Projections that weren't collected, or failed, are skipped with a reason.
  */
 export function snapshotPlan(manifest, ids) {
+  const comparison = isComparison(manifest.subject)
   const renders = []
   const skipped = []
   for (const id of ids) {
     const entry = manifest.projections.find(projection => projection.id === id)
     if (!entry) skipped.push({id, reason: 'it is not defined at the examined revisions'})
     else if (entry.status === 'error') skipped.push({id, reason: 'the projection failed'})
+    else if (!comparison) renders.push({id, path: entry.path})
     else if (entry.status === 'changed' || entry.status === 'unchanged') {
       for (const side of ['before', 'after']) renders.push({id, side, path: entry.path, part: side})
     } else if (entry.status === 'head-only') renders.push({id, side: 'after', path: entry.path})
@@ -497,8 +517,8 @@ function picture(light, dark, alt) {
 }
 
 /**
- * The comment's snapshot section: before and after thumbnails where their
- * images were published, else a link to the snapshots artifact.
+ * The comment's snapshot section: before and after thumbnails of a comparison, or one thumbnail of each projection of
+ * the projected commit, where their images were published, else a link to the snapshots artifact.
  */
 /**
  * @param {any} index
@@ -515,37 +535,15 @@ export function snapshotSection(index, {images, artifactUrl} = {}) {
   }
   const lines = ['', '#### Snapshots']
   for (const id of ids) {
-    const cell = side => {
+    const image = (side, alt) => {
       const light = files.find(file => file.id === id && file.side === side && file.theme === 'light')
       const dark = files.find(file => file.id === id && file.side === side && file.theme === 'dark')
-      return light ? picture(url(light.path), dark && url(dark.path), `${id} ${side}`) : '—'
+      return light ? picture(url(light.path), dark && url(dark.path), alt) : '—'
     }
-    lines.push('', `**\`${id}\`**`, '', '| Before | After |', '| :---: | :---: |', `| ${cell('before')} | ${cell('after')} |`)
+    if (files.some(file => file.id === id && file.side)) {
+      lines.push('', `**\`${id}\`**`, '', '| Before | After |', '| :---: | :---: |')
+      lines.push(`| ${image('before', `${id} before`)} | ${image('after', `${id} after`)} |`)
+    } else lines.push('', `**\`${id}\`**`, '', image(undefined, id))
   }
   return lines
-}
-
-/** The workflow file of a run from its `GITHUB_WORKFLOW_REF` (`owner/repo/.github/workflows/ci.yml@refs/heads/main`). */
-export function workflowPath(workflowRef, repository) {
-  const prefix = `${repository}/`
-  if (!workflowRef?.toLowerCase().startsWith(prefix.toLowerCase())) return undefined
-  const file = workflowRef.slice(prefix.length).split('@')[0]
-  return /^\.github\/workflows\/[\w.-]+\.ya?ml$/u.test(file) ? file : undefined
-}
-
-/**
- * The runs whose artifact may hold a commit's extractions, newest first: successful runs from the Actions API's
- * `workflow_runs` for that `head_sha` that are the repository's own runs of `workflow` (this run's workflow file), for
- * a push or a pull request whose head is the repository itself. A fork's pull request runs its own workflow files, so
- * its artifact is never reused.
- */
-export function artifactRuns(response, {repository, workflow}) {
-  const runs = Array.isArray(response?.workflow_runs) ? response.workflow_runs : []
-  const same = name => typeof name === 'string' && name.toLowerCase() === repository.toLowerCase()
-  return runs
-    .filter(run => Number.isSafeInteger(run?.id) && run.id > 0 && (run.conclusion === undefined || run.conclusion === 'success'))
-    .filter(run => ['push', 'pull_request'].includes(run.event) && same(run.repository?.full_name) && same(run.head_repository?.full_name))
-    .filter(run => typeof run.path === 'string' && run.path.split('@')[0] === workflow)
-    .toSorted((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
-    .map(run => run.id)
 }

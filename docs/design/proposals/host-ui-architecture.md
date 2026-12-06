@@ -195,27 +195,41 @@ extraction of this repository, in the form the
 ```yaml
 format: projections.rules
 version: 0
+selectors:
+  entities:
+    workspaces:
+      description: Every workspace but the repository root.
+      kind: package
+      not: {path: '.'}
+    skins:
+      description: Host UI skins.
+      in: workspaces
+      name: '@githubnext/projections-skin-*'
+  relationships:
+    production:
+      description: Dependencies a workspace needs at run time.
+      kind: [dependencies, peerDependencies, optionalDependencies]
 rules:
   - id: skins-depend-only-on-primitives
     description: >-
       A host UI skin implements the primitive contract and theme tokens, and
       depends on no other first-party package.
-    over: relationships
-    where: >-
-      item.kind in ['dependencies', 'peerDependencies', 'optionalDependencies']
-      && item.from.startsWith('workspace:@githubnext/projections-skin-') &&
-      item.to.startsWith('workspace:')
-    must: >-
-      item.to == 'workspace:@githubnext/projections-host-primitives'
     enforcement: required
-    message: >-
-      'skin ' + prose.code(item.from) + ' depends on ' + prose.code(item.to) +
-      '; a skin may depend only on the primitive contract'
+    only:
+      scope:
+        from: skins
+        to: workspaces
+        via: production
+      allow:
+        - to: {name: '@githubnext/projections-host-primitives'}
 ```
 
 The rule judges a single extraction: it holds or fails for one revision,
-whatever that revision is compared with. It is the first rule we intend to
-enforce on Projections itself.
+whatever that revision is compared with. Its `scope` judges only a skin's
+production dependencies on first-party workspaces, so a skin's dependency on its
+own component library is outside it, and each violation names the skin as `from`
+and the forbidden workspace as `to`. It is the first rule we intend to enforce
+on Projections itself.
 
 Until enforcement ships, the existing boundary script holds the line. The layer
 table in `tools/scripts/check-boundaries/layers.mjs` gives each skin one

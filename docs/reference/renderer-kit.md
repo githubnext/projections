@@ -401,8 +401,9 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 ```
 
 A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
-other separators (see `wrapText`) onto at most `max` lines, the last ending in an ellipsis when that isn't enough.
-With `max` 1 (the default) a longer label is cut to one line.
+other separators, or before a capital inside a camelCase name (see `wrapText`), onto at most `max` lines, the last
+ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
+label is cut to one line.
 
 ### `cardTextMetrics`
 
@@ -1057,6 +1058,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 | `className` | `"className": string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
 | `identifier` | `"identifier": false \| true` | Drawn in the monospace font (an identifier or value). |
 | `spans` | `"spans": Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
+| `wrap` | `"wrap"?: string` | Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see the SDK's `wrapAttribute`). |
 | `x` | `"x": number` | Where the line starts, from the card's left side; where it ends when `anchor` is `end`. |
 | `y` | `"y": number` | Text baseline, from the card's top. |
 
@@ -1096,15 +1098,18 @@ Lays out a diff card's text (see `DiffCardText`). Deterministic: the same entiti
 interface DiffCardText
 ```
 
-A graph card's text in diff mode, laid out whole: nothing is cut off with an
-ellipsis. The card is as wide as its longest line needs, up to the widest
-card (`cardWidthRange`); longer names, types, versions and field values wrap
-onto more lines (breaking after `_ . / - , :` first, see `wrapText`) and the
-card grows to hold them; the union layout places the taller cards. Positions
-are in card units from the card's top-left corner.
+A graph card's text in diff mode, laid out whole. The card is as wide as its
+longest line needs, up to the widest card (`cardWidthRange`); longer names,
+types, versions and field values wrap onto more lines (after `_ . / - , :`,
+a space, or before a capital inside a camelCase name; never inside a word,
+see `wrapText`) and the card grows to hold them; the union layout places the
+taller cards. Only a word longer than a whole line is cut, with an ellipsis,
+and the card's tooltip has it whole (`cut`). Positions are in card units from
+the card's top-left corner.
 
 | Member | Signature | Description |
 |---|---|---|
+| `cut` | `"cut": Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
 | `height` | `"height": number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `"lines": Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
 | `width` | `"width": number` | The card's width: what its text needs on one line, within `cardWidthRange`. |
@@ -1842,6 +1847,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 |---|---|---|
 | `alignment` | `"alignment": "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How this layout placed its cards (see `GraphLayoutOptions.alignment`). |
 | `blocks` | `"blocks": Map<string, LayoutBlock>` | Sibling blocks by block ID: many cards that share every relationship, wrapped into a grid of lines in one place in their layer (see `GraphLayoutOptions.blocks`). Their relationships' routes are the block's: one from each source into the block's in face, one from its out face to each target, shared by every card in it. |
+| `columnPitch` | `"columnPitch"?: number` | The space from one column line to the next on the grid a top-to-bottom layout (or a left-to-right one whose cards share one height) snaps its cards to, or undefined for a layout that keeps ELK's placement (see `GraphLayoutOptions.columnPitch`). |
 | `groups` | `"groups": Map<string, Array<string>>` | Compound module boundaries and their direct members. |
 | `height` | `"height": number` | The height of the drawing, everything in it, its padding included. |
 | `junctions` | `"junctions": Array<Point>` | Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). |
@@ -1852,6 +1858,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 | `shared` | `"shared": Set<string>` | Edges routed through a junction. |
 | `sizes` | `"sizes": Map<string, { "height": number; "width": number }>` | Card and boundary sizes, keyed like `points`; a boundary is as large as it needs to enclose its members. |
 | `width` | `"width": number` | The width of the drawing, everything in it, its padding included. |
+| `wraps` | `"wraps": Map<string, LayoutWrap>` | Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`). |
 
 ### `GraphLayoutOptions`
 
@@ -1866,12 +1873,14 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `alignment` | `"alignment"?: "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How to place the cards (see `GraphLayout.alignment`); chosen when absent. A transition passes its union's, so every step places its cards alike, in one ELK run. |
 | `blocks` | `"blocks"?: ReadonlyMap<string, Array<string>>` | The blocks of a reference layout (`GraphLayout.blocks`, by block ID, their cards in order). Without it, a layout wraps every `blockMinimum` or more cards that share all their relationships (the same sources and targets, kinds and bundles) into a block; with it, only cards one of these held, two or more still alike, so a transition's steps keep their union's blocks. |
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
+| `columnPitch` | `"columnPitch"?: number` | The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
 | `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
 | `layering` | `"layering"?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
+| `wraps` | `"wraps"?: ReadonlyMap<string, LayoutWrap>` | The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with `hints`, which keep their rows), so a transition's steps keep their union's. |
 
 ### `GraphTransition`
 
@@ -2063,7 +2072,7 @@ The theme token a definition's kind color paints with (`presentation.kinds.<kind
 kindLineLength: 25
 ```
 
-Most characters of a kind line a boundary's heading shows; longer ones keep their end, the most specific part.
+Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis.
 
 ### `KindLineText`
 
@@ -2077,7 +2086,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 |---|---|---|
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
-| `text` | `"text": string` | The text as drawn; a long one keeps its end, the most specific part (see `kindText`). |
+| `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
 
 ### `kindNote`
 
@@ -2102,7 +2111,8 @@ the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
 kindText(text: string, room?: number): string
 ```
 
-A kind line cut to `room` characters, keeping its end: path-like kinds lose whole leading segments first.
+A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
+read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
 
 ### `LabelPart`
 
@@ -2220,6 +2230,21 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 | `id` | `"id": string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `"kind": string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
 | `width` | `"width"?: number \| undefined` | The card's width, when it is sized to its text (see `graphCardWidth`). |
+
+### `LayoutWrap`
+
+```ts
+interface LayoutWrap extends WrapCells
+```
+
+A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
+block ID), and where the block starts. Each row is a layer of its own, its cards in the layer's order from the
+block's first column.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start": number` | The block's first column, counted from the grid's first (see `GraphLayout.columnPitch`): a card in column `c` of its row starts `start + c` columns along. |
 
 ### `leafChanges`
 
@@ -3849,6 +3874,17 @@ type TableValue = false | null | number | string | true | undefined
 
 A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
 
+### `textBreaks`
+
+```ts
+textBreaks(text: string): Array<number>
+```
+
+Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
+`, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
+camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
+The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+
 ### `textPill`
 
 ```ts
@@ -3857,6 +3893,14 @@ textPill(x: number, baseline: number, advance: number, anchor?: "end" | "start")
 
 The box of a pill (see `pillMetrics`) around one line of text `advance` card units wide, its baseline at `baseline`,
 starting at `x` or, anchored at its `end`, ending there. The pill is a whole number of card units wide.
+
+### `textSegments`
+
+```ts
+textSegments(text: string): Array<string>
+```
+
+`text` split at its break opportunities (`textBreaks`): joined, the segments are `text`. Empty text is no segments.
 
 ### `tidyRoute`
 
@@ -4171,6 +4215,50 @@ withSegments(points: Spline, segments: number): Spline
 
 A chain with exactly `segments` segments drawing the same curve.
 
+### `wrapAcross`
+
+```ts
+wrapAcross: 6
+```
+
+The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
+(`blockMinimum`), and keeps a row of the kit's widest graph cards (`cardWidthRange`), a column gap apart, about 1,600
+units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
+
+### `WrapCell`
+
+```ts
+interface WrapCell
+```
+
+Where a card of a wrapped layer sits in its block: its row (the first is 0) and its column from the block's start.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `"column": number` | Its first column, counted from the block's first column. |
+| `row` | `"row": number` | Its row: 0 for the first, top to bottom. |
+
+### `WrapCells`
+
+```ts
+interface WrapCells
+```
+
+A wrapped layer's cells, before its block has a place on the grid.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start"?: number` | The block's first column on the grid, once it has one (see `LayoutWrap.start`). |
+
+### `wrapCut`
+
+```ts
+wrapCut(text: string, lines: Array<string>): false | true
+```
+
+Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back.
+
 ### `wrappedLabelRoom`
 
 ```ts
@@ -4187,12 +4275,13 @@ name takes a balanced block, not one long line and a short one.
 wrapText(text: string, limit: number): Array<string>
 ```
 
-Data text shown whole on lines of at most `limit` characters: words fill
-each line, and a word longer than a line breaks after the last `_ . / - , :`
-that fits (so `aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_` then
-`metric_alarm`), or, with none, at the limit. Nothing is dropped: joining
-the lines gives the text back (spaces at a break are kept at the end of
-their line). An empty text is one empty line.
+Data text on lines of at most `limit` characters, broken only where `textBreaks` allows: words and identifier
+segments fill each line (`aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_metric_` then `alarm`, and
+`OrderFulfillmentService` `OrderFulfillment` then `Service`), and spaces at a break stay at the end of their line,
+not counted against the limit. A line never breaks inside a word: a segment longer than a whole line is cut there
+with an ellipsis and the text ends, so show the whole text where the reader can find it (a tooltip, the details).
+Otherwise nothing is dropped and joining the lines gives the text back (`wrapCut` says which). An empty text is one
+empty line.
 
 ### `zoomControls`
 
@@ -4244,6 +4333,18 @@ Badge(__0: { "emphasis"?: number; "renamed"?: false | true | undefined; "status"
 
 Change badges, faded by emphasis. At zero emphasis they render nothing, so
 endpoints carry no change decoration and release the badge's footprint.
+
+### `BreakableText`
+
+```ts
+BreakableText(__0: { "text": string }): Element | string
+```
+
+Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
+opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
+(`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
+that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.
 
 ### `CardChangeMarks`
 
@@ -4730,7 +4831,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
-| `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font; a long one keeps its end, the most specific part. `note` follows it in the text font (`aws_db_instance · Replace`). |
+| `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `"labelLines"?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
 | `locale` | `"locale": string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `"model": ComparisonModel<Extraction>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
@@ -4840,8 +4941,9 @@ Identifier(__0: HTMLAttributes<HTMLSpanElement> & { "truncate"?: false | true })
 
 Text that is a code identifier or symbol (see the SDK's `identifier`):
 drawn in the theme's monospace font, about a pixel smaller than its sans
-neighbours so the two line up optically. Pass `truncate` for a name that
-shrinks to an ellipsis on one line; its full text becomes the title.
+neighbours so the two line up optically. Text wraps only between its words
+and separators, never inside a word (`BreakableText`). Pass `truncate` for a
+name that shrinks to an ellipsis on one line; its full text becomes the title.
 
 ### `IdentifierText`
 

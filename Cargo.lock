@@ -1673,6 +1673,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-elixir-support"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+]
+
+[[package]]
 name = "projections-extractor-github-actions-jobs"
 version = "0.3.4"
 dependencies = [
@@ -1772,6 +1779,17 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-phoenix-routes"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-elixir-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

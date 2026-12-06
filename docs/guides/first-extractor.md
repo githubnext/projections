@@ -266,10 +266,15 @@ workspace. To stay accurate in both cases:
 
 - List the revision's files with `request.files()` from the Python or JavaScript
   helpers, or through the Rust SDK's context, rather than recursively walking
-  `root`. They list what Git lists in a checkout and every file in a copy of
-  another commit, which has no `.git`, so `git ls-files` fails there. In another
-  language, check `repository.mode`: walk `root` when it is `materialized`, and
-  run `git ls-files --cached --others --exclude-standard` otherwise.
+  `root`. They list the revision's own files, what Git lists for it, which the
+  runner records before any [prepare step](../runner/environments.md) installs
+  dependencies or generates files beside them, so the list is the same in place,
+  in a workspace and in a copy of another commit (which has no `.git`, so
+  `git ls-files` fails there). What a prepare step left under `root` is still
+  there to read by path, such as `node_modules` for a TypeScript program; to
+  treat a generated file as input, declare it as a
+  [build output](../runner/execution.md#build-outputs). In another language,
+  read the JSON array of paths that `repository.files.file` names.
 - Don't write to `root` except ignored scratch or build files. In a Go
   repository, you can still compile a probe program against the revision's own
   packages: keep the probe in a temporary directory and map it into the module

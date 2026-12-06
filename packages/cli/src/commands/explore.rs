@@ -117,29 +117,9 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut skipped = Vec::new();
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
-        // Unset, the range is the latest sweep's: its --last and its --since.
-        let recorded = sweep::recorded(&runner).filter(|_| args.last.is_none() && args.since.is_none());
-        let (last, since) = match (&recorded, args.last) {
-            (Some((last, since)), _) => {
-                if *last != sweep::DEFAULT_LAST || since.is_some() {
-                    notes.push(format!(
-                        "Bookmarks are from {}, matching the latest sweep; use --last or --since to change it",
-                        since.as_ref().map_or_else(
-                            || format!("the last {last} changes"),
-                            |since| format!("{last} {} since {since}", if *last == 1 { "change" } else { "changes" })
-                        )
-                    ));
-                }
-                (*last, since.clone())
-            }
-            (None, last) => (last.map_or(sweep::DEFAULT_LAST, usize::from), args.since.clone()),
-        };
-        let window = since.as_deref().map(sweep::since).transpose()?;
-        let changes = sweep::changes(&runner, &root, last, window.as_deref())?;
-        notes.extend(match &window {
-            None => sweep::shallow_note(&runner, &root, changes.len(), last),
-            Some(_) => sweep::shallow_window_note(&runner, &root),
-        });
+        // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
+        let (changes, said) = sweep::adopt_changes(&runner, &root, args.last, args.since.as_deref())?;
+        notes.extend(said);
         notes.extend(sweep::history_note(&changes));
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
@@ -168,8 +148,18 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             )?;
             let cells = cells.into_inner().unwrap();
             progress.finish(!cells.is_empty());
+            // What adopt swept itself is kept beside the sweep's results, so running it again (after --dry-run,
+            // say) reuses it.
+            let kept = sweep::Results::new(&swept.digests, &cells);
+            let kept = results.clone().map_or(kept.clone(), |results| results.with(kept));
+            if let Err(error) = sweep::results::keep(&runner, &kept) {
+                eprintln!("projections: warning: {error:#}");
+            }
             // Said on stderr whatever the output, so a person and an agent reading --json both see it.
-            for note in sweep::results::notes(&swept.reuse, results.as_ref()) {
+            for note in sweep::results::notes(&swept.reuse, results.as_ref())
+                .into_iter()
+                .chain(swept.notes.iter().cloned())
+            {
                 eprintln!("projections: note: {note}");
                 if args.json {
                     notes.push(note);
@@ -246,8 +236,13 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         sweep::projections(&runner, &candidates)?
     };
     let last = usize::from(args.last);
-    let window = args.since.as_deref().map(sweep::since).transpose()?;
-    let changes = sweep::changes(&runner, root, last, window.as_deref())?;
+    // Resolved once, here: adopt reads the same window, and these very changes, however much later it runs.
+    let window = args
+        .since
+        .as_deref()
+        .map(|since| sweep::Window::resolve(&runner, root, since))
+        .transpose()?;
+    let changes = sweep::changes(&runner, root, last, window.as_ref())?;
     // A shallow clone's missing history, then how sparsely a window was swept.
     let mut notes: Vec<String> = match &window {
         None => sweep::shallow_note(&runner, root, changes.len(), last),
@@ -267,7 +262,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     notes.extend(sweep::history_note(&changes));
     notes.extend(
         window
-            .as_deref()
+            .as_ref()
             .and_then(|window| sweep::window_note(&runner, root, window, changes.len())),
     );
     // Of each extractor's per-project candidates, those the changes touched most, ranked by Git alone.
@@ -281,7 +276,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    if let Err(error) = sweep::record(&runner, last, args.since.as_deref()) {
+    let head = runner.resolve(root, "HEAD").ok();
+    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes)) {
         eprintln!("projections: warning: {error:#}");
     }
     let cache = sweep::Cache::default();
@@ -319,6 +315,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     progress.finish(!cells.is_empty());
     sweep::warn_timed_out(&rows);
+    for note in &swept.notes {
+        eprintln!("projections: note: {note}");
+    }
+    notes.extend(swept.notes.iter().cloned());
     // For `adopt`, which reuses the cells that still match rather than sweeping them again.
     if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
         eprintln!("projections: warning: {error:#}");

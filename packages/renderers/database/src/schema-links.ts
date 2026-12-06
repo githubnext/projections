@@ -1,4 +1,4 @@
-import {compareIds, isFold} from '@githubnext/projections-renderer-kit'
+import {compareIds, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
 import type {SchemaColumnRole, SchemaLink, SchemaMarker, SchemaState} from './schema.js'
 import {isEnum, names} from './vocabulary.js'
 import type {Cards} from './schema-model.js'
@@ -36,6 +36,8 @@ export function linksOf(state: SchemaState, {nodes, tableSet, tableOf, columnNam
     if (isEnum(nodes.get(edge.to)) && (tableOf.has(edge.from) || tableSet.has(edge.from))) {
       // A column typed by an enum links to the enum's card.
       if (tableOf.has(edge.from)) addLink(edge.id, tableOf.get(edge.from)!, edge.to, edge.from, undefined, 'enum')
+      // A fold of tables types its tables' columns: the link runs from its header.
+      else if (isMassFold(edge.from)) addLink(edge.id, edge.from, edge.to, undefined, undefined, 'enum')
       continue
     }
     if (edge.kind === 'many-to-many') {
@@ -44,7 +46,21 @@ export function linksOf(state: SchemaState, {nodes, tableSet, tableOf, columnNam
     }
     if (edge.kind !== 'foreign-key' && edge.kind !== 'relation') continue
     if (tableOf.has(edge.from) && tableOf.has(edge.to)) addLink(edge.id, tableOf.get(edge.from)!, tableOf.get(edge.to)!, edge.from, edge.to)
-    else if (tableSet.has(edge.from) && tableSet.has(edge.to)) {
+    else if (
+      (isMassFold(edge.from) || isMassFold(edge.to)) &&
+      tableSet.has(edge.from) !== tableSet.has(edge.to) &&
+      (tableOf.has(edge.from) || tableOf.has(edge.to))
+    ) {
+      // A column's foreign key to a card, or a card's to a column: a fold of tables removed (or added) together stands
+      // for its tables' columns, so their foreign keys run from (or to) its header.
+      addLink(
+        edge.id,
+        tableOf.get(edge.from) ?? edge.from,
+        tableOf.get(edge.to) ?? edge.to,
+        tableOf.has(edge.from) ? edge.from : undefined,
+        tableOf.has(edge.to) ? edge.to : undefined,
+      )
+    } else if (tableSet.has(edge.from) && tableSet.has(edge.to)) {
       const local = names(edge.data?.columns)
       const remote = names(edge.data?.principalColumns)
       if (!local.length) addLink(edge.id, edge.from, edge.to)
@@ -73,8 +89,9 @@ export function columnMarkers(
   const markers = new Map<string, SchemaMarker>()
   const ordered = new Map<string, string[]>()
   for (const table of tables) {
-    // Keys first, then the other columns, and last the fold of those the Changes scope leaves out.
-    const rank = (id: string) => (isFold(id) ? 3 : primary.has(id) ? 0 : foreign.has(id) ? 1 : 2)
+    // Keys first, then the other columns, and last the folds: of columns removed (or added) together, and of those the
+    // Changes scope leaves out.
+    const rank = (id: string) => (isFold(id) || isMassFold(id) ? 3 : primary.has(id) ? 0 : foreign.has(id) ? 1 : 2)
     const columns = columnsOf
       .get(table)!
       .toSorted((a, b) => rank(a) - rank(b) || compareIds(nodes.get(a)!.label, nodes.get(b)!.label) || compareIds(a, b))

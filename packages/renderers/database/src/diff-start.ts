@@ -1,5 +1,5 @@
-// Where a schema that opens zoomed starts: a diff on its first change, so a change is in view even when it is far from
-// the top; otherwise on its first table.
+// Where a schema that opens zoomed starts: on the item the host asked it to focus; else a diff on its first change, so a
+// change is in view even when it is far from the top; otherwise on its first table.
 import {contentStart, type ContentBox} from '@githubnext/projections-renderer-kit'
 
 /** Room left above and beside the change a diff opens on, CSS px. */
@@ -32,6 +32,33 @@ export function changesStart(
   return {
     left: Number.parseFloat(style.paddingLeft) + first.x * scale - margin,
     top: Number.parseFloat(style.paddingTop) + first.y * scale - margin,
+  }
+}
+
+/**
+ * Where a schema that opens zoomed starts when the host asks it to open on one item (`RendererFocus.id`; `useMassFolds`
+ * moves a folded item's request onto its fold): that item centred in the view along each axis where it fits there, else
+ * `margin` clear of its start. Read from `drawn` in content units, as `changesStart` is. Nothing when no element draws
+ * the item.
+ */
+export function focusStart(
+  scroller: HTMLElement | null,
+  drawn: HTMLElement | null,
+  id: string,
+  view: {scale: number; width: number; height: number},
+): {left: number; top: number} | undefined {
+  if (!scroller || !drawn || drawn.offsetWidth === 0) return undefined
+  const element = [...drawn.querySelectorAll(`[data-entity-id="${CSS.escape(id)}"]`)].find(each => !each.closest('.database-tags-measure'))
+  if (!element) return undefined
+  const box = drawn.getBoundingClientRect()
+  const unit = box.width / drawn.offsetWidth
+  const rect = element.getBoundingClientRect()
+  const style = getComputedStyle(scroller)
+  const along = (start: number, size: number, room: number) =>
+    size * view.scale + 2 * margin <= room ? (start + size / 2) * view.scale - room / 2 : start * view.scale - margin
+  return {
+    left: Number.parseFloat(style.paddingLeft) + along((rect.left - box.left) / unit, rect.width / unit, view.width),
+    top: Number.parseFloat(style.paddingTop) + along((rect.top - box.top) / unit, rect.height / unit, view.height),
   }
 }
 

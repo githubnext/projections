@@ -345,6 +345,20 @@ test('long data wraps only between words, and a word longer than a line is cut',
   }
 })
 
+test('a line may break before a bracket that opens an argument list, index or generic, keeping names whole', () => {
+  assert.deepEqual(textSegments('categorize(transactions)'), ['categorize', '(transactions)'])
+  assert.deepEqual(textSegments('Dictionary<String, List<Order>>'), ['Dictionary', '<String, ', 'List', '<Order>>'])
+  assert.deepEqual(textSegments('rows[0].total'), ['rows', '[0].', 'total'])
+  // Not where a bracket starts the text or follows a space, and never before a closing bracket.
+  assert.deepEqual(textSegments('(known after apply)'), ['(known ', 'after ', 'apply)'])
+  assert.deepEqual(textSegments('f(a_)'), ['f', '(a_)'])
+  // A line break before a closing bracket still ends its line.
+  assert.deepEqual(textSegments('f(abcdefghijkl,\n)'), ['f', '(abcdefghijkl,\n', ')'])
+  // A member longer than its line wraps at the bracket instead of losing its arguments to an ellipsis.
+  assert.deepEqual(wrapText('categorize(transactions)', 16), ['categorize', '(transactions)'])
+  assert.ok(!wrapCut('categorize(transactions)', wrapText('categorize(transactions)', 16)))
+})
+
 test('a new value whose first word fits a line but not beside the arrow starts under it, whole', () => {
   const row = {before: {id: 'a', kind: 'service', label: 'api'}, after: {id: 'a', kind: 'service', label: 'api'}}
   const after = `${'a'.repeat(23)}.Suffix`

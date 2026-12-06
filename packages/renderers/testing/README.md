@@ -207,7 +207,8 @@ Build the bundle before the tests. The checks:
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
 - `text-breaks`: A line breaks only between words: after a space or one of
-  `, . _ / - :`, or before a capital that starts a word inside a camelCase name
+  `, . _ / - :`, before a `(`, `[` or `<` that opens an argument list, index or
+  generic, or before a capital that starts a word inside a camelCase name
   (`order|Service`). A word longer than its line is cut with an ellipsis
   instead. Read on each pair of lines of a value an SVG drawing wraps itself
   (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML

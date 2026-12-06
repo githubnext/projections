@@ -167,7 +167,8 @@ pub fn renderer_package_version(package: &Path) -> Option<String> {
 }
 
 /// A version without a development build's suffix: `npm run tools -- install`
-/// packs `0.2.0-dev.<commit>` from a checkout whose CLI is `0.2.0`.
+/// packs `0.2.1-dev.<commit>` from a checkout whose CLI is `0.2.0`, and whose
+/// development build reports `0.2.1-dev.<commit>` too (see [`crate::version`]).
 fn released(version: &str) -> &str {
     version.split_once("-dev.").map_or(version, |(release, _)| release)
 }
@@ -177,9 +178,14 @@ fn released(version: &str) -> &str {
 /// release together.
 pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
     let version = renderer_package_version(package)?;
-    (released(&version) != released(VERSION)).then(|| {
+    let sdk = released(&version);
+    // `npm run tools -- install` packs the SDK as the next release's development version, even from a release's
+    // checkout, whose CLI reports the release itself.
+    let packed_here = version.contains("-dev.") && sdk == crate::NEXT_RELEASE;
+    (sdk != VERSION && sdk != released(crate::VERSION) && !packed_here).then(|| {
         format!(
-            "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {VERSION}; they release together, so depend on {} and run npm install there (projections help init)",
+            "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so depend on {} and run npm install there (projections help init)",
+            crate::VERSION,
             release_tarball(VERSION)
         )
     })

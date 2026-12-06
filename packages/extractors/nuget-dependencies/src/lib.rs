@@ -22,6 +22,16 @@ const PROJECT_EXTENSIONS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];
 /// NETSDK1139 a target platform no installed workload provides.
 const MISSING_WORKLOAD: [&str; 2] = ["NETSDK1147", "NETSDK1139"];
 
+/// Lets a Windows-only project (a `net8.0-windows` target, `UseWPF` or `UseWindowsForms`)
+/// restore on Linux and macOS, where the SDK otherwise refuses it with [`WINDOWS_ONLY`].
+/// Only such a project is restored with it: it also makes every project download the
+/// Windows targeting packs, which an offline cache or a private feed may not have.
+const WINDOWS_TARGETING: &str = "-p:EnableWindowsTargeting=true";
+
+/// The .NET SDK error that says a project targets Windows, which this operating
+/// system can't restore without [`WINDOWS_TARGETING`].
+const WINDOWS_ONLY: &str = "NETSDK1100";
+
 /// The NuGet errors that say a package feed couldn't be reached or refused
 /// access: NU1301 (a source's service index can't be loaded) and NU1801 (the
 /// same as a warning, an error under TreatWarningsAsErrors).
@@ -95,10 +105,12 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// its assets to a private folder rather than the project's `obj/`. Each restore
 /// covers only its project (`RestoreRecursive=false`): referenced projects are
 /// restored as projects of their own, and their assets never overwrite another's.
-/// A project that needs a workload this .NET installation lacks, or restores from
-/// a package feed that can't be reached or refuses access (a docs sample's
-/// private feed, say), is skipped and returned as a limitation saying why,
-/// rather than failing every other project's restore.
+/// A Windows-only project the SDK refuses on this operating system is restored
+/// again with [`WINDOWS_TARGETING`]. A project that needs a workload this .NET
+/// installation lacks, restores from a package feed that can't be reached or
+/// refuses access (a docs sample's private feed, say), or is Windows-only and
+/// still can't be restored here, is skipped and returned as a limitation saying
+/// why, rather than failing every other project's restore.
 fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     cx.require_trust()?;
     let projects = match d["inputs"].get("projects") {
@@ -138,15 +150,17 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
         let file = path(root, project, false, false)?;
         dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
-        // Why a restore failed is told from all it said; only then is its report abridged.
-        let restore = dotnet.run_unabridged(
-            cx,
-            root,
-            vec![
+        let arguments = |windows: bool| {
+            let mut arguments = vec![
                 "restore".into(),
                 file.to_string_lossy().into_owned(),
                 "-p:RestoreRecursive=false".into(),
                 projections_extractor_dotnet_support::NO_AUDIT.into(),
+            ];
+            if windows {
+                arguments.push(WINDOWS_TARGETING.into());
+            }
+            arguments.extend([
                 // MSBuild expects the trailing separator.
                 format!("-p:MSBuildProjectExtensionsPath={}{}", output.display(), std::path::MAIN_SEPARATOR),
                 "-nodeReuse:false".into(),
@@ -154,11 +168,22 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
                 "--nologo".into(),
                 "--verbosity".into(),
                 "quiet".into(),
-            ],
-            None,
-        );
+            ]);
+            arguments
+        };
+        // Why a restore failed is told from all it said; only then is its report abridged.
+        let mut restore = dotnet.run_unabridged(cx, root, arguments(false), None);
+        let windows = restore.as_ref().is_err_and(|error| {
+            projections_extractor_dotnet_support::said_in_full(error)
+                .lines()
+                .any(|line| line.contains("error") && line.contains(&format!("{WINDOWS_ONLY}: ")))
+        });
+        if windows {
+            let _ = std::fs::remove_dir_all(&output);
+            restore = dotnet.run_unabridged(cx, root, arguments(true), None);
+        }
         if let Err(error) = &restore
-            && let Some(limitation) = skip(project, error)
+            && let Some(limitation) = skip(project, error).or_else(|| windows.then(|| windows_skip(project, error)))
         {
             skipped.push(limitation);
             continue;
@@ -169,7 +194,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     }
     ensure!(
         !assets.is_empty() || skipped.is_empty(),
-        "Every project needs a .NET workload this installation lacks or a package feed it can't reach, so none could be restored: {}. Install the workloads (dotnet workload restore), grant the restore access to the feeds, or list the projects to restore in inputs.projects",
+        "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, or list the projects to restore in inputs.projects",
         skipped.join(" ")
     );
     Ok((assets, skipped))
@@ -206,6 +231,31 @@ fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
     Some(format!(
         "Skipped {project} ({feed}): a package feed it restores from couldn't be reached or refused access."
     ))
+}
+
+/// The limitation that skips the Windows-only `project` whose restore with
+/// [`WINDOWS_TARGETING`] failed too, naming its first error: still [`WINDOWS_ONLY`]
+/// when the project overrides the property, or what else it failed with, such as
+/// a Windows targeting pack its feeds don't have.
+fn windows_skip(project: &str, error: &anyhow::Error) -> String {
+    let said = projections_extractor_dotnet_support::said_in_full(error);
+    let first = said.lines().find_map(|line| {
+        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
+        let said = message(said.trim_start_matches([':', ' ']));
+        (!said.is_empty()).then_some(said)
+    });
+    match first {
+        // Its message says to set EnableWindowsTargeting, which the restore already did.
+        Some(said) if said.starts_with(WINDOWS_ONLY) => format!(
+            "Skipped {project} ({WINDOWS_ONLY}): it targets Windows, which this operating system can't restore it for even with EnableWindowsTargeting."
+        ),
+        Some(said) => format!(
+            "Skipped {project} ({said}): it targets Windows, and restoring it on this operating system with EnableWindowsTargeting failed."
+        ),
+        None => {
+            format!("Skipped {project}: it targets Windows, and restoring it on this operating system with EnableWindowsTargeting failed.")
+        }
+    }
 }
 
 /// The error with one of `codes` that `line` reports, without the paths MSBuild

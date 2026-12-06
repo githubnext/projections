@@ -1,0 +1,6 @@
+---
+section: behaviour-changes
+---
+
+- **Sweeps no longer judge a change that adds or removes what a projection describes** (#456). `projections explore --sweep` and the Inspector's sweep previously counted a change that added a workflow as an ordinary change of every item, and a change at which the workflow did not exist yet as an unchanged one, so a projection over a newly added file could rank as `quiet` or `noisy`. Each such cell now carries `presence` (`added`, `removed` or `absent`) and is neither judged nor counted in `changed`; a ready projection's row counts them in `presence` (`{added, removed, absent}`), and a projection left with too few judged changes is `unknown`, with a note saying why. Adopted bookmarks rank these changes after every other change, whatever their size. Both fields are declared in the `cli/sweep/v0` schema; scripts that read `changed` or `signal` may see different values for such projections.
+- **`projections check` names an absent subject rather than a missing input** (#456). When what a projection describes does not exist at the checked revision, the failed extraction step now reads "`.github/workflows/ci.yml` doesn't exist at the working tree, so projection `ci` describes nothing there. Fix the projection's inputs, or remove the projection." A missing auxiliary input of a present subject keeps the previous wording.

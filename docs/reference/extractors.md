@@ -144,6 +144,8 @@ A definition to start from:
 | `noDefaultFeatures` | Disable default features. |
 | `package` | Package to document in a workspace. |
 | `rustdocJson` | Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc. |
+| `rustdocflags` | rustdoc flags, such as a --cfg. |
+| `rustflags` | rustc flags for every crate built, such as a --cfg. |
 | `toolchain` | rustup toolchain with rustdoc JSON, such as a pinned nightly. |
 
 A definition to start from:

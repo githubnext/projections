@@ -113,6 +113,27 @@ impl Results {
         }
     }
 
+    /// These results with `newer`'s added: a projection `newer` swept with another definition, or any projection when
+    /// another CLI version swept these, takes `newer`'s results alone; otherwise its cells come first and these fill
+    /// the rest, up to [`super::MAX_LAST`] changes, so results never outgrow what one sweep keeps.
+    pub fn with(mut self, newer: Self) -> Self {
+        if self.cli_version != newer.cli_version {
+            return newer;
+        }
+        for (id, mut kept) in newer.projections {
+            if let Some(mine) = self.projections.remove(&id).filter(|mine| mine.digest == kept.digest) {
+                for (change, cell) in mine.cells {
+                    if kept.cells.len() >= super::MAX_LAST {
+                        break;
+                    }
+                    kept.cells.entry(change).or_insert(cell);
+                }
+            }
+            self.projections.insert(id, kept);
+        }
+        self
+    }
+
     /// The kept cell of `id`, with definition digest `digest`, on `change`, when it can be reused.
     pub fn cell(&self, id: &str, digest: &str, change: &Change) -> Option<&Value> {
         if self.cli_version != cli_version() {
@@ -173,7 +194,7 @@ impl Results {
 
 /// Where this repository's latest sweep results are kept.
 fn path(runner: &Runner) -> Option<std::path::PathBuf> {
-    super::recorded_path(runner).map(|path| path.with_extension("results.json"))
+    super::range::recorded_path(runner).map(|path| path.with_extension("results.json"))
 }
 
 /// Keeps a finished sweep's results for `adopt`, replacing the last sweep's.

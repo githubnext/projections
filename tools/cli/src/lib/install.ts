@@ -15,15 +15,34 @@ export const editors = ['auto', 'code', 'code-insiders', 'none'] as const
 export type Editor = (typeof editors)[number]
 
 /**
- * A development build's version: `<base>-dev.<commit>`, and `.dirty.<UTC timestamp>` for uncommitted changes, so each
- * build is a new version that VS Code and npm reinstall. The base keeps the CLI compatible (same major and minor).
+ * The release a development build of `base` leads to: `next` when given (`PROJECTIONS_NEXT_VERSION`), else the patch
+ * after `base`, or `base`'s own release when it is a prerelease (`0.4.0-rc.1` leads to `0.4.0`). The CLI computes the
+ * same in `packages/cli/src/version.rs`.
+ */
+export function nextVersion(base: string, next = process.env.PROJECTIONS_NEXT_VERSION): string {
+  if (next !== undefined && next !== '') {
+    if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(next)) {
+      throw new Error(`PROJECTIONS_NEXT_VERSION must be MAJOR.MINOR.PATCH, not ${JSON.stringify(next)}`)
+    }
+    return next
+  }
+  const match = /^(\d+)\.(\d+)\.(\d+)([-+].*)?$/u.exec(base)
+  if (!match) throw new Error(`Not a version: ${JSON.stringify(base)}`)
+  const [, major, minor, patch, suffix] = match
+  // Only a prerelease leads to its own release; build metadata (`+…`) doesn't order versions.
+  return `${major}.${minor}.${suffix?.startsWith('-') ? patch : Number(patch) + 1}`
+}
+
+/**
+ * A development build's version: `<next>-dev.<commit>`, the version a CLI built from the same commit reports, and
+ * `.dirty.<UTC timestamp>` for uncommitted changes, so each build is a new version that VS Code and npm reinstall and
+ * that sorts after the release it follows. `<next>` keeps the CLI compatible (same major and minor).
  */
 export function devVersion(base: string, commit: string, dirty: boolean, now = new Date()): string {
-  const release = base.replace(/[-+].*$/u, '')
   // A numeric prerelease identifier can't have a leading zero; an all-digit hash gets git describe's `g` prefix.
   const id = /^\d+$/u.test(commit) ? `g${commit}` : commit
   const stamp = now.toISOString().replaceAll(/\D/gu, '').slice(0, 14)
-  return `${release}-dev.${id}${dirty ? `.dirty.${stamp}` : ''}`
+  return `${nextVersion(base)}-dev.${id}${dirty ? `.dirty.${stamp}` : ''}`
 }
 
 /** vsce's platform target for this machine (Node's platform and architecture names). */

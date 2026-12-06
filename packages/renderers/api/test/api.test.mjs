@@ -107,8 +107,9 @@ test('segments merge two signatures, removals before the additions that replace 
   )
   const huge = signatureSegments('a '.repeat(1000), 'b '.repeat(1000))
   assert.deepEqual(huge, [
-    {text: 'a '.repeat(1000), kind: 'removed'},
-    {text: 'b '.repeat(1000), kind: 'added'},
+    {text: 'a '.repeat(1000).trimEnd(), kind: 'removed'},
+    {text: 'b '.repeat(1000).trimEnd(), kind: 'added'},
+    {text: ' ', kind: 'same'},
   ])
 })
 
@@ -178,6 +179,44 @@ test('a signature of many overloads marks only the overload that changed, matche
   )
 })
 
+test('a long type compared past the token budget marks only the member that changed', () => {
+  const signature = side => fixture(`long-type-${side}`).entities.find(entity => entity.id === 'DeploymentConfig').data.signature
+  const was = signature('before'),
+    now = signature('after')
+  assert.ok(was.length > 2500, 'the fixture is long enough to pass the token budget')
+  const segments = signatureSegments(was, now)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ' | "auto"', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  // Changes far apart, in members at different depths: each is marked in place, the rest stays the same.
+  const twice = now.replace('retentionDays: number', 'retentionDays?: number').replace('name: string; region', 'id: string; region')
+  assert.deepEqual(
+    signatureSegments(was, twice).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'name', kind: 'removed'},
+      {text: 'id', kind: 'added'},
+      {text: ' | "auto"', kind: 'added'},
+      {text: '?', kind: 'added'},
+    ],
+  )
+  // A member of 200,000 tokens, changed at its end, keeps its common start.
+  const words = Array.from({length: 100_000}, (_, index) => `w${index}`).join(' ')
+  assert.deepEqual(
+    signatureSegments(`type Text = "${words}"`, `type Text = "${words} more"`).filter(segment => segment.kind !== 'same'),
+    [{text: ' more', kind: 'added'}],
+  )
+  // A long union that loses one member.
+  const union = Array.from({length: 400}, (_, index) => `"event-${index}"`)
+  assert.deepEqual(
+    signatureSegments(`type Event = ${union.join(' | ')}`, `type Event = ${union.toSpliced(200, 1).join(' | ')}`).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [{text: '| "event-200" ', kind: 'removed'}],
+  )
+})
+
 test('a mostly surviving signature reads inline; a rewritten one splits into removed and added lines', () => {
   assert.equal(signatureLayout(signatureSegments('class Client', 'class Client implements AsyncDisposable')), 'inline')
   assert.equal(
@@ -209,30 +248,30 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.added), 'Added')
   assert.match(
     rows.added,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable">added\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable">added<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.legacy), 'Removed')
   assert.match(
     rows.legacy,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable">legacy\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable">legacy<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
     rows.greet,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><ins data-change-hue="added"><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/ins><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span><span class="pk-breakable">greet<span class="pk-wbr"><\/span>\(<\/span><\/span><ins data-change-hue="added"><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/ins><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span><\/pre>/u,
   )
   assert.match(rows.greet, /Signature changed from “greet\(\): string” to “greet\(name: string\): string”/u)
   // A rewritten signature splits into a removed line above an added one.
   assert.match(
     rows.parse,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier="">.*>parse\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier="">.*>tokenize\(input:<\/span> <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token\[\]<\/span><\/pre>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier="">.*>parse<span class="pk-wbr"><\/span>\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier="">.*>tokenize<span class="pk-wbr"><\/span>\(input: <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token<span class="pk-wbr"><\/span>\[\]<\/span><\/pre>/u,
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.
   assert.ok(rows.stable.endsWith(footer))
   assert.match(
     rows.stable,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable">stable\(\): <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable">stable<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
   )
 })
 
@@ -247,7 +286,7 @@ test('a renamed declaration shows its previous label and its renamed signature',
   )
   assert.match(
     rows.getJson,
-    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<\/span><\/ins>/u,
+    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/ins>/u,
   )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)
@@ -381,7 +420,7 @@ test("side-by-side panes list each revision; with highlighting each marks its si
   // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span><span class="pk-breakable">greet<span class="pk-wbr"><\/span>\(<\/span><\/span><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span>/u,
   )
   assert.match(
     end.greet,

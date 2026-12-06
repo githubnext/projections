@@ -445,6 +445,34 @@ pub fn missing_input_notice(document: &Value) -> Option<String> {
     })
 }
 
+/// The summary line of a comparison that adds or removes what its projection
+/// describes, in the words hosts lead their summary bar with: `Added in this
+/// change: 7 items.` (the side that has it, counted once rather than as that
+/// many added changes), `Removed in this change: 7 items.`, or `Not in either
+/// revision.`. None while it is present on both sides or a side's presence is
+/// unknown ([`projections_engine::presence_change`]: reported presence, or the
+/// legacy inference for an extraction that omits it).
+pub fn presence_summary(document: &Value) -> Option<String> {
+    use projections_engine::Transition;
+    let (before, after) = (&document["before"], &document["after"]);
+    let change = projections_engine::presence_change(&before["extraction"], &after["extraction"])
+        .ok()?
+        .change;
+    let size = |side: &Value| {
+        let items = ["entities", "relationships"]
+            .iter()
+            .map(|collection| side["extraction"][collection].as_array().map_or(0, Vec::len))
+            .sum::<usize>();
+        format!("{items} item{}", if items == 1 { "" } else { "s" })
+    };
+    match change {
+        Transition::Added => Some(format!("Added in this change: {}.", size(after))),
+        Transition::Removed => Some(format!("Removed in this change: {}.", size(before))),
+        Transition::Absent => Some("Not in either revision.".to_owned()),
+        Transition::Present | Transition::Unknown => None,
+    }
+}
+
 /// At most this many notices accompany a comparison.
 pub const MAX_NOTICES: usize = 20;
 

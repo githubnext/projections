@@ -191,6 +191,32 @@
   width: var(--key-width);
   height: 16px;
 }
+/*
+ * Rows or cards removed (or added) together, folded into one (the kit's `useMassFolds`): the row, or the card's header
+ * alone, is a button like the Changes scope's fold, drawn in the change's style rather than on the inset surface. The
+ * card's header is its only part, so it takes the card's bottom corners and draws no rule of its own (transparent, so
+ * its room stays as a table's header has it, its icons centred on whole pixels).
+ */
+.database-table > .database-mass-fold-row {
+  align-items: stretch;
+  padding-block: 0;
+  padding-inline-start: 0;
+}
+.database-mass-fold-row .database-glyph {
+  align-self: center;
+}
+.database-table.database-mass-fold > header {
+  padding-inline-start: 0;
+  border-bottom-color: transparent;
+  border-end-start-radius: var(--pk-group-inner-radius);
+  border-end-end-radius: var(--pk-group-inner-radius);
+}
+.database-mass-fold > header .database-fold-button {
+  align-self: stretch;
+  color: var(--text);
+  font-size: inherit;
+  line-height: 18px;
+}
 .database-key {
   flex: 0 0 var(--key-width);
   font-family: var(--font-mono);

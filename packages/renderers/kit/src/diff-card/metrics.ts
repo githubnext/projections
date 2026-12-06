@@ -7,7 +7,8 @@ import type {StatusPart} from '../emphasis.js'
  * A graph card's text in diff mode, laid out whole. The card is as wide as its
  * longest line needs, up to the widest card (`cardWidthRange`); longer names,
  * types, versions and field values wrap onto more lines (after `_ . / - , :`,
- * a space, or before a capital inside a camelCase name; never inside a word,
+ * a space, or before a capital inside a camelCase name or a bracket opening
+ * arguments, an index or a generic; never inside a word,
  * see `wrapText`) and the card grows to hold them; the union layout places the
  * taller cards. Only a word longer than a whole line is cut, with an ellipsis,
  * and the card's tooltip has it whole (`cut`). Positions are in card units from

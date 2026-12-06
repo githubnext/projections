@@ -110,13 +110,12 @@ export function DependencyGraph(props: RendererProps) {
       expanded: open,
     }
   }
-  // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
-  // this view shows, so it is context, not the package's change (see `KindLineText.context`).
+  // A package with dependents beyond the one its path comes from says how many on its kind line.
   const kindLine = useMemo(
     () => (entity: Entity) => {
       const others = view.otherDependents.get(entity.id)?.length
       return others !== undefined && others !== 0
-        ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`, context: true}
+        ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`}
         : undefined
     },
     [view.otherDependents, locale],

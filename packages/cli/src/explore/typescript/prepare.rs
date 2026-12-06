@@ -12,7 +12,7 @@ use shell::commands;
 
 /// The prepare steps the project's environment file declares, as the working tree has it; none when it has none, or
 /// can't be read.
-pub(super) fn steps(project: &Path) -> Vec<Step> {
+pub(in crate::explore) fn steps(project: &Path) -> Vec<Step> {
     let Some(root) = project
         .ancestors()
         .nth(crate::project::prefix().split('/').filter(|part| !part.is_empty()).count())

@@ -20,7 +20,7 @@ pub struct Output {
 }
 
 /// The most stdout a tool may write: the extraction limit.
-pub const MAX_STDOUT: usize = 8 * 1024 * 1024;
+pub const MAX_STDOUT: usize = 128 * 1024 * 1024;
 /// How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
 pub const MAX_STDERR: usize = 64 * 1024;
 

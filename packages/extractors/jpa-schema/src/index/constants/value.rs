@@ -31,15 +31,19 @@ impl Constant {
 
     /// The value a field of the type named `ty` holds when initialized to `self`: an integer widened to `long` (or
     /// `ULong`) when the field is one, as assignment widens it; `None` for an integer a floating-point or character
-    /// field holds, which string concatenation writes differently.
+    /// field holds, which string concatenation writes differently. A type this reader doesn't know as an integer's,
+    /// such as a Kotlin `typealias` (which it doesn't resolve), widens it too, so a sum never wraps at 32 bits when
+    /// the field might be a `Long`.
     pub fn declared(self, ty: Option<&str>) -> Option<Constant> {
         let Constant::Int(value, width) = self else {
             return Some(self);
         };
         let width = match (ty, width) {
-            (Some("long" | "Long"), Width::Int) => Width::Long,
-            (Some("ULong"), Width::UInt) => Width::ULong,
             (Some("float" | "double" | "Float" | "Double" | "char" | "Char" | "Character"), _) => return None,
+            (None | Some("int" | "Integer" | "Int" | "short" | "Short" | "byte" | "Byte"), _) => width,
+            (Some("UInt" | "UShort" | "UByte"), _) => width,
+            (_, Width::Int) => Width::Long,
+            (_, Width::UInt) => Width::ULong,
             _ => width,
         };
         Some(Constant::Int(value, width))
@@ -244,6 +248,9 @@ mod tests {
         let long = Constant::Int(4_294_967_295, Width::Long);
         assert_eq!(long.clone().declared(Some("Int")), Some(long));
         assert_eq!(int(1).declared(Some("double")), None);
+        // A type it doesn't know, such as a `typealias WideId = Long`, might be a `Long`.
+        assert_eq!(int(1).declared(Some("WideId")), Some(Constant::Int(1, Width::Long)));
+        assert_eq!(int(1).declared(Some("Short")), Some(int(1)));
         let text = Constant::Str("a".into());
         assert_eq!(text.clone().declared(Some("String")), Some(text));
     }

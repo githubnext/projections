@@ -269,6 +269,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     needs::toolchains(root, &mut specific);
+    needs::prepare_trust(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
@@ -392,9 +393,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
         notes.extend(openapi::same_api_note(candidate));
-        if candidate["requiresTrust"] == true {
-            notes.push("runs repository code: --trust".to_owned());
-        }
+        notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(

@@ -56,6 +56,9 @@ pub(super) struct Placement {
     /// Whether installing the commit's Node packages failed, so its
     /// dependencies were borrowed instead: not cached, so a later run installs again.
     pub(super) install_failed: bool,
+    /// The environment's prepare steps that didn't run because they need `--trust`: what they prepare (a build, an
+    /// install) is missing, so the run is approximate, isn't cached, and a failure says so.
+    pub(super) unprepared: Option<String>,
     /// The workspace, locked until the run is recorded.
     pub(super) _lease: Option<crate::workspaces::Lease>,
     /// Temporary directories kept until the run is recorded.
@@ -110,6 +113,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files,
                 install_failed: false,
+                unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
@@ -139,6 +143,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files: None,
                 install_failed: false,
+                unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: Vec::new(),
@@ -194,6 +199,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files,
                 install_failed: false,
+                unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: held,
@@ -259,9 +265,12 @@ impl Runner {
         let files = Some(listing::files_list(&files)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
-        let mut fidelity = "exact";
         let mut prepared = Vec::new();
         let mut install_failed = false;
+        // Declared, but they run repository code, which runs only with --trust.
+        let unprepared = super::unprepared::steps(environment.as_ref(), self.trust);
+        limitations.extend(unprepared.as_deref().map(super::unprepared::limitation));
+        let mut fidelity = if unprepared.is_some() { "approximate" } else { "exact" };
         let checkout = match &environment {
             Some(environment) if !environment.prepare.is_empty() && self.trust => {
                 let keys = self.prepare_keys(examined, environment)?;
@@ -377,6 +386,7 @@ impl Runner {
             build_outputs: Vec::new(),
             files,
             install_failed,
+            unprepared,
             _lease: lease,
             _scratch: scratches,
             _held: held,

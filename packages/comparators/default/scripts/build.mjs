@@ -6,8 +6,9 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 export const artifact = fileURLToPath(new URL('../dist/default-comparator.wasm', import.meta.url))
-// Hosts bound comparator memory to 256 MiB by default; the module declares the same maximum.
-const maximumMemory = 256 * 1024 * 1024
+// Hosts bound comparator memory: 256 MiB by default, and more for a large input, up to 4 GiB, the most a 32-bit
+// module may declare.
+const maximumMemory = 4 * 1024 * 1024 * 1024
 
 const result = spawnSync(
   'cargo',

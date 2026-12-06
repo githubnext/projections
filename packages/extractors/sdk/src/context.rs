@@ -12,10 +12,10 @@ mod subject;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
-/// Room for upstream extractions: up to eight, each within the 8 MiB bound on
-/// an extractor's output.
-pub const MAX_UPSTREAM_BYTES: usize = 8 * 8 * 1024 * 1024;
-/// Diagnostics stay well inside the runner's 64 KiB stderr bound.
+/// Room for upstream extractions: up to eight, together twice the 128 MiB the
+/// largest extractor output may be.
+pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
+/// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 
 /// The revision's own files the runner listed in `listing`: a JSON array of
@@ -200,7 +200,7 @@ impl Context {
         let mut raw = Vec::new();
         let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
         std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
-        ensure!(raw.len() <= limit, "Extractor request exceeds 66 MiB");
+        ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
         let request =
             parse_json(std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?).context("Invalid extractor request")?;
         Self::new(extractor, request)

@@ -293,14 +293,19 @@ fn an_explicit_import_decides_a_name_the_sources_dont_declare() {
 
 #[test]
 fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
-    let names = "package shop\nconst val TABLE = \"orders\"\nconst val NEGATIVE = -0x1F\nconst val UPPER = 0X1E\n";
+    let names = "package shop\nconst val TABLE = \"orders\"\nconst val NEGATIVE = -0x1F\nconst val UPPER = 0X1E\ntypealias WideId = Long\nconst val WIDE: WideId = 2147483647\n";
     let order = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = TABLE) class Order(@Id val id: Long = 0)\n";
     // An inferred hexadecimal `Int`, whatever its sign or prefix's case, is an integer.
     let line = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = \"l\" + NEGATIVE + \"_\" + UPPER) class Line(@Id val id: Long = 0)\n";
-    assert_eq!(
-        tables(&jpa(&[("shop/Names.kt", names), ("shop/Order.kt", order), ("shop/Line.kt", line)])),
-        ["table:/orders", "table:/l-31_30"]
-    );
+    // A `Long` through a `typealias`, which isn't resolved, doesn't wrap at 32 bits.
+    let item = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = \"i\" + (WIDE + 1)) class Item(@Id val id: Long = 0)\n";
+    let files = [
+        ("shop/Names.kt", names),
+        ("shop/Order.kt", order),
+        ("shop/Line.kt", line),
+        ("shop/Item.kt", item),
+    ];
+    assert_eq!(tables(&jpa(&files)), ["table:/orders", "table:/l-31_30", "table:/i2147483648"]);
     let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; static final long WIDE = 2147483647; }";
     let payment = r#"package billing;
         import static billing.Tables.*;

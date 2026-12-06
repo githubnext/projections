@@ -317,7 +317,9 @@ that doesn't apply (no steps, a single extraction) is skipped with a reason.
 ## Rings in pixels
 
 `ringGeometry(frame, id, {focused?})` reads a unit's ring geometry (an HTML
-unit's border box and radii, or an SVG unit's marked edge), and
+unit's border box and radii, or an SVG unit's marked edge: of several marked
+shapes, the one with the largest painted box, stroke included, so a straight
+line outranks its arrowhead), and
 `ringPixelReport(page, frame, geometry, {ring, clear, offset})` compares a
 picture of the item with the ring shown and hidden (for example with the SDK's
 `style[data-projections-rings]` disabled) along lines across every side and

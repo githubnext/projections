@@ -189,6 +189,18 @@ runs:
         # The authoring surface: its files, rules language and CLI (self-authoring-api), and its TypeScript SDK.
         node --test .github/projections/self-authoring-api/
         packages/cli/dist/projections check -p self-authoring-api -p self-authoring-sdk --trust
+    # Structural verification (docs/guides/structural-verification.md): the repository's own rules,
+    # .github/projections/<id>.rules.yaml, judge this revision's extractions. The rule tests of the projections the
+    # self-projection doesn't check run first, then every projection's rules are enforced, as the projection step
+    # enforces them; a required rule's unexcepted violation, or a stale or loose exception, fails the job. It runs in
+    # the merge queue too, which checks the merge of every queued change.
+    - if: runner.os == 'Linux' && contains(inputs.part, 'checks')
+      name: Structural verification
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: |
+        packages/cli/dist/projections check -p workspace-dependencies -p cargo-dependencies --no-render --trust
+        packages/cli/dist/projections enforce --trust
     - if: inputs.reference-docs == 'true'
       shell: bash
       working-directory: ${{ inputs.workspace }}

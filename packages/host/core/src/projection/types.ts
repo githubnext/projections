@@ -14,7 +14,7 @@ import type {
   ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
-import type {PresentationSettings} from '@githubnext/projections-schemas'
+import type {PresentationSettings, Verification} from '@githubnext/projections-schemas'
 import type {RendererFrame} from '../frame.js'
 import type {ComparisonMode, Side} from '../modes.js'
 import type {PaneState} from '../pane.js'
@@ -23,6 +23,7 @@ import type {Row, Variation, ViewSubject} from '../model.js'
 import type {Holds} from '../playback.js'
 import type {ProjectionSelection, ProjectionTarget, TargetAnnotation, TargetResolution} from '../targets/target.js'
 import type {SummaryFigure, SummaryFilter} from '../summary.js'
+import type {RuleViolation, VerificationView} from '../verification.js'
 import type {ScopeCounts, ScopeHidden} from './filtering.js'
 import type {PaintState, Painted} from './paint.js'
 
@@ -102,6 +103,12 @@ export type ProjectionOptions = {
   annotations?: readonly TargetAnnotation[]
   /** Called when a person activates an item's annotation marker, in a renderer or a host view. The item is selected first. */
   onAnnotationActivate?: (activation: AnnotationActivation) => void
+  /**
+   * What enforcing the projection's structural rules found in the extraction shown (a comparison's `after`). Its
+   * violations mark the items their evidence names, beside `annotations`; the summary bar counts them and filters to
+   * them, and the details list the rules each item breaks.
+   */
+  verification?: Verification | undefined
   /**
    * Playback duration at 1× speed, in milliseconds. Defaults to the
    * definition's `presentation.durationMs`, else scales with the step count
@@ -350,6 +357,12 @@ export interface ProjectionController {
   annotationsFor: (rowId: string) => TargetAnnotation[]
   /** Annotations whose targets this subject doesn't present, for example on an item that was removed or renamed since. */
   unplacedAnnotations: readonly TargetAnnotation[]
+  /** The structural verification of the extraction shown (`ProjectionOptions.verification`), read for the host's surfaces. */
+  verification: VerificationView | undefined
+  /** The rows an unexcepted violation names: what the violations filter (`violationsFilter`) keeps. */
+  violatingRows: readonly string[]
+  /** The rule violations of the items a row presents, unexcepted first. */
+  violationsFor: (rowId: string) => RuleViolation[]
   controls: readonly RendererControl[]
   controlValues: Readonly<Record<string, ControlValue>>
   /** The renderer's legend (from the after pane in two-pane modes), for the host to draw once. */

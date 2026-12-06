@@ -118,7 +118,8 @@ a reviewable change exists), `extracted` (the projected commit's saved
 extraction, on a push or a pull request without `compare`), `head-only` and
 `base-only` (a single side's saved extraction), and `error` (no document, with
 bounded diagnostics). Each entry's `sha256` hashes the document file's bytes.
-Artifacts hold at most 60 projections and 8 MiB per document.
+Artifacts hold at most 60 projections and 320 MiB per document: a comparison of
+two extractions at their 128 MiB ceiling, and more.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:

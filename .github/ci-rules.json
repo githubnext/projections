@@ -161,7 +161,7 @@
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
-          "description": "Every change but documentation alone: the static checks, types, lint, the Storybook build and the self-projection",
+          "description": "Every change but documentation alone: the static checks, types, lint, the Storybook build, the self-projection and structural verification",
           "when": {
             "not": "docsOnly"
           },
@@ -307,7 +307,7 @@
       "matrix": [
         {
           "name": "checks",
-          "description": "The static checks (boundaries, file standards, format, icons, the versions gate, TSDoc and the changelog), the build, types and lint, without the self-projection",
+          "description": "The static checks (boundaries, file standards, format, icons, the versions gate, TSDoc and the changelog), the build, types, lint and structural verification, without the self-projection",
           "when": "always",
           "with": {
             "part": "checks"

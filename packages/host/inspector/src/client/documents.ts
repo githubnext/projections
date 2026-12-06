@@ -1,16 +1,10 @@
+import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
 import type {InspectorJob, InspectorRevisionList, InspectorScenarioList} from '../types.js'
 import {record} from './guards.js'
 
-export function assertJob(value: unknown): asserts value is InspectorJob {
-  if (
-    !record(value) ||
-    typeof value.id !== 'string' ||
-    !['running', 'completed', 'failed', 'cancelled'].includes(String(value.status)) ||
-    !Array.isArray(value.outputs) ||
-    !Array.isArray(value.diagnostics)
-  ) {
-    throw new Error('The local runner returned an invalid job response')
-  }
+/** A job, whose documents' envelopes only are checked here: the runner validated them when it made them. */
+export function parseJob(value: unknown): InspectorJob {
+  return decodeRunnerResponse('job', value)
 }
 function extractionDocument(value: unknown): boolean {
   return record(value) && value.format === 'projections.extraction' && record(value.projection) && record(value.extraction)

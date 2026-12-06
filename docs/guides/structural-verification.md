@@ -132,6 +132,24 @@ Every violation names its rule, the offending items and the reason in words:
 The exit status is 0 when every projection passes or only warns, and 1 when any
 fails. `--strict` fails on an inconclusive rule too.
 
+## See it in the viewer
+
+When the Inspector or `projections view` shows one revision of a projection that
+has a rules file at that revision, it enforces the rules on the extraction it
+shows (the working tree's rules for the working tree). Each item a violation
+names gets a marker, muted when an exception accepts every violation on it; the
+summary bar counts the violations ("2 rule violations"), a toggle that shows
+only the items that break a rule, and beside it opens the whole verification:
+violations that belong to no single item, such as a cycle, and rules that
+couldn't judge the extraction, with what they lacked. An item's details list the
+rules it breaks with their messages, and an excepted violation's reason. Stale
+or loose exceptions, and exceptions recorded against another extractor, fail or
+warn the rules though nothing violates them: the summary bar says so ("1
+exception to update") and the panel says what to change. Editing the rules file
+enforces it again on the extractions shown. A rules file that can't be enforced
+never keeps the extraction from showing: a notice says why (in
+`projections view`, that it couldn't be; `projections enforce` says why).
+
 ## Record existing debt
 
 A rule adopted on an existing codebase usually starts with violations. Rather

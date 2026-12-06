@@ -290,9 +290,10 @@ and `presence`.
   different projections; `definition` (with the `differing` top-level fields)
   when their recorded definitions differ outside `presentation` (regardless of
   digests); or `components` when the definitions agree but the digests differ
-  because the declared sources' bytes changed. It is the single implementation
-  of that rule: the CLI calls `projections_engine::pairing`, JavaScript hosts
-  call `engine.pair(before, after)`, and the shared conformance corpus
+  because the bytes of the extractor's or comparator's declared sources changed.
+  It is the single implementation of that rule: the CLI calls
+  `projections_engine::pairing`, JavaScript hosts call
+  `engine.pair(before, after)`, and the shared conformance corpus
   (`packages/schemas/fixtures/conformance.json`) runs it both natively and in
   Wasm. Code outside the engine never compares digests or definitions on its
   own; the `no-restricted-syntax` rules in `tools/scripts/engine-contracts.mjs`

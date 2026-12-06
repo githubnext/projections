@@ -41,7 +41,7 @@
         },
         "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"},
         "definitionDigest": {
-          "description": "`sha256:` digest of the canonical definition and its declared sources.",
+          "description": "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },

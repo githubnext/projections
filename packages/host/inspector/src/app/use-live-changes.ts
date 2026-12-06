@@ -11,8 +11,8 @@ import {sleep} from '../sleep.js'
 type Versions = Record<string, number>
 
 /**
- * The shown pair's sides to extract again: those whose code or working tree changed, and, when HEAD moved (a commit or
- * checkout), its symbolic refs (HEAD, HEAD~1, a branch) too.
+ * The shown pair's sides to extract again: those whose code, rules or working tree changed, and, when HEAD moved (a
+ * commit or checkout), its symbolic refs (HEAD, HEAD~1, a branch) too.
  */
 async function staleRefs(
   api: InspectorApi,
@@ -23,7 +23,7 @@ async function staleRefs(
   setRevisions: Dispatch<SetStateAction<InspectorRevision[]>>,
 ): Promise<string[]> {
   const present = pairRefs.filter(ref => current.rows[current.projection]?.[ref])
-  const refs = present.filter(ref => set.code(current.projection) || (ref === workingTree && set.changed('working-tree')))
+  const refs = present.filter(ref => set.extractAgain(current.projection, ref, current.rows[current.projection]?.[ref]?.definition))
   if (!set.changed('working-tree') || !present.some(symbolic)) return refs
   const before = current.revisions.find(item => item.ref !== workingTree)?.commit
   const list = await api.revisions(signal, 30).catch(() => undefined)

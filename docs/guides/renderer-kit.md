@@ -374,10 +374,10 @@ Building a solid diff mode takes seven steps:
      structurally). With `object`, diffs drill down to changed leaves
      (`leafChanges`: `properties.hardwareProfile.vmSize`,
      `ingress[0].from_port`) instead of printing whole objects twice.
-   - Wrap long values instead of truncating them: `wrapText(text, chars)` breaks
-     after `_ . / - , :` first before falling back to the character limit and
-     never drops characters. `diffCardText` uses it to measure a graph card's
-     width (its longest line or the graph's shared `width`) and height.
+   - Wrap long values instead of truncating them: `wrapText(text, chars)` and,
+     in HTML, `BreakableText` break only between words (`textBreaks`), and cut a
+     word longer than a line with an ellipsis. `diffCardText` uses it to size a
+     graph card (its longest line or the graph's shared `width`, and height).
 6. **Avoid nested change colors.** Color only the innermost changed elements so
    containers displaying internal changes stay neutral. Kit CSS handles this
    automatically (see

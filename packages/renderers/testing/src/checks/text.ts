@@ -1,0 +1,79 @@
+// The checks that text wraps between words, never inside one, and that a card's kind label outranks its note (probe
+// calls `textBreaks` and `kindLines`).
+import type {KindLineCut, StageSubject, WordBreak} from '../types.js'
+import type {CheckDriver} from './catalog.js'
+import {limit, progressModes, type Checks, type Settings} from './support.js'
+
+/**
+ * Where the text checks look: the extraction, or the diff, at full and phone width (HTML text wraps differently at
+ * each), and a progress mode's two ends (cards there fit their text to one size and cut it).
+ */
+function views(driver: CheckDriver, subject: StageSubject, {modes, phoneWidth}: Settings): {where: string; load: () => Promise<unknown>}[] {
+  if (subject.mode === 'extraction') {
+    return [
+      {where: 'The extraction', load: () => driver.load(subject, {progress: 1})},
+      {where: 'The extraction at phone width', load: () => driver.load(subject, {progress: 1, width: phoneWidth})},
+    ]
+  }
+  const found: {where: string; load: () => Promise<unknown>}[] = []
+  if (modes.includes('diff')) {
+    found.push(
+      {where: 'In the diff', load: () => driver.load(subject, {progress: 1, comparisonMode: 'diff'})},
+      {where: 'In the diff at phone width', load: () => driver.load(subject, {progress: 1, comparisonMode: 'diff', width: phoneWidth})},
+    )
+  }
+  const progressMode = modes.find(mode => progressModes.includes(mode))
+  if (progressMode) {
+    for (const progress of [0, 1]) {
+      found.push({where: `At progress ${progress}`, load: () => driver.load(subject, {progress, comparisonMode: progressMode})})
+    }
+  }
+  return found
+}
+
+/** Runs `measure` in each view, one line per finding (`line`), like findings counted once. */
+async function collect<T>(
+  driver: CheckDriver,
+  subject: StageSubject,
+  settings: Settings,
+  measure: () => Promise<readonly T[]>,
+  line: (where: string, item: T) => string,
+): Promise<string[]> {
+  const failures = new Map<string, {line: string; count: number}>()
+  for (const {where, load} of views(driver, subject, settings)) {
+    await load()
+    await driver.measure('settle')
+    for (const item of await measure()) {
+      const text = line(where, item)
+      const key = text.replaceAll(/\[data-entity-id="[^"]*"\]/gu, '').replace(/^[^:]*: /u, '')
+      const seen = failures.get(key)
+      if (seen) seen.count += 1
+      else failures.set(key, {line: text, count: 1})
+    }
+  }
+  const lines = [...failures.values()].map(({line: text, count}) => (count > 1 ? `${text} (${count} like it)` : text))
+  return lines.length > limit ? [...lines.slice(0, limit), `… and ${lines.length - limit} more.`] : lines
+}
+
+export const textChecks: Pick<Checks, 'text-breaks' | 'kind-lines'> = {
+  'text-breaks': (driver, subject, settings) =>
+    collect(
+      driver,
+      subject,
+      settings,
+      () => driver.measure<WordBreak[]>('textBreaks'),
+      (where, {element, text}) =>
+        `${where}: ${element} breaks a line inside a word, at "${text}": break only after a space or one of , . _ / - : or before a capital inside a camelCase name (the kit's \`wrapText\`, or \`BreakableText\` in HTML), and cut a word longer than the line with an ellipsis`,
+    ),
+  'kind-lines': (driver, subject, settings) =>
+    collect(
+      driver,
+      subject,
+      settings,
+      () => driver.measure<KindLineCut[]>('kindLines'),
+      (where, {element, kind, cut, note}) =>
+        cut === 'start'
+          ? `${where}: ${element} cuts its kind at its start ("${kind}"): cut a kind at its end, where it is least read (the kit's \`kindText\`)`
+          : `${where}: ${element} cuts its kind ("${kind}") while its note ("${note ?? ''}") still shows: the kind is the more important label, so drop the note (to the tooltip) before cutting the kind`,
+    ),
+}

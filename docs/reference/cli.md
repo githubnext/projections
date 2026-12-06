@@ -69,6 +69,7 @@ projections explore [OPTIONS]
 | `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
 | `--json` | With --list or --sweep, print JSON. |
+| `--json-lines` | With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line. |
 | `--trust` | With --sweep, let candidates and projections that run repository code run. |
 
 ## `projections adopt`

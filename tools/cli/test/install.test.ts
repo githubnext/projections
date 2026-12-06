@@ -4,6 +4,9 @@ import {selectParts} from '../src/commands/install.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
 import {devVersion, findEditor, nextVersion, pointAtTarball, tarballSpec, vsceTarget, withoutNpmConfig} from '../src/lib/install.ts'
 
+// The next release is the default one unless a test names another, whatever the environment says.
+delete process.env.PROJECTIONS_NEXT_VERSION
+
 test('devVersion: the next release, the commit, and a timestamp only for uncommitted changes', () => {
   const now = new Date('2026-11-10T21:07:44.288Z')
   assert.equal(devVersion('0.3.3', '57230f1', false, now), '0.3.4-dev.57230f1')
@@ -20,6 +23,7 @@ test('nextVersion: the next patch, unless PROJECTIONS_NEXT_VERSION names the rel
   assert.equal(nextVersion('0.3.3+build'), '0.3.4')
   assert.throws(() => nextVersion('0.3.3', '0.4'), /MAJOR\.MINOR\.PATCH/u)
   assert.throws(() => nextVersion('0.3.3', '0.4.0-rc.1'), /MAJOR\.MINOR\.PATCH/u)
+  assert.throws(() => nextVersion('0.3.3', '0.04.0'), /MAJOR\.MINOR\.PATCH/u)
 })
 
 test("vsceTarget: Node's names to vsce's, and none for unsupported platforms", () => {

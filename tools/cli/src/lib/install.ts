@@ -21,7 +21,9 @@ export type Editor = (typeof editors)[number]
  */
 export function nextVersion(base: string, next = process.env.PROJECTIONS_NEXT_VERSION): string {
   if (next !== undefined && next !== '') {
-    if (!/^\d+\.\d+\.\d+$/u.test(next)) throw new Error(`PROJECTIONS_NEXT_VERSION must be MAJOR.MINOR.PATCH, not ${JSON.stringify(next)}`)
+    if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(next)) {
+      throw new Error(`PROJECTIONS_NEXT_VERSION must be MAJOR.MINOR.PATCH, not ${JSON.stringify(next)}`)
+    }
     return next
   }
   const match = /^(\d+)\.(\d+)\.(\d+)([-+].*)?$/u.exec(base)

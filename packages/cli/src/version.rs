@@ -61,7 +61,8 @@ fn release_parts(version: &str) -> Option<[u64; 3]> {
     let parts: Vec<u64> = release
         .split('.')
         .map(|part| {
-            if !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()) {
+            // SemVer numbers have no leading zeros.
+            if !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()) && (part == "0" || !part.starts_with('0')) {
                 part.parse().ok()
             } else {
                 None
@@ -102,6 +103,7 @@ mod tests {
         assert_eq!(reported("0.3.3", Some("57230f1"), &[], Some("0.4.0")).unwrap(), "0.4.0-dev.57230f1");
         assert!(next_version("0.3.3", Some("0.4")).is_err());
         assert!(next_version("0.3.3", Some("0.4.0-rc.1")).is_err());
+        assert!(next_version("0.3.3", Some("0.04.0")).is_err());
     }
 
     #[test]

@@ -70,10 +70,12 @@ function pastItem(text: Measured): {item: Element; amount: number; side: 'top' |
   const box = item.getBoundingClientRect()
   let found: {item: Element; amount: number; side: 'top' | 'bottom'} | undefined
   for (const fragment of text.fragments) {
-    // The part of the line its ancestors show (a DOMRect's sides are getters, so they are read one by one).
+    // The line's ink, from its baseline and its glyphs' reach above and below it, not its font's box, where its
+    // ancestors show it (a DOMRect's sides are getters, so they are read one by one).
+    const baseline = fragment.top + text.baseline * text.scale
     const line = {
-      top: Math.max(fragment.top, shown.top),
-      bottom: Math.min(fragment.bottom, shown.bottom),
+      top: Math.max(baseline - text.ink.ascent * text.scale, shown.top),
+      bottom: Math.min(baseline + text.ink.descent * text.scale, shown.bottom),
       left: Math.max(fragment.left, shown.left),
       right: Math.min(fragment.right, shown.right),
     }

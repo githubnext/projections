@@ -171,3 +171,103 @@ fn an_enum_schema_is_its_values() {
             .any(|relationship| relationship["from"] == "schema:Level" && relationship["to"] == "schema:Level 2")
     );
 }
+
+#[test]
+fn a_constraint_is_named_for_the_member_it_constrains() {
+    let root = json!({"openapi": "3.1.0"});
+    let document = Document::new(&root, "openapi.yaml").unwrap();
+    let details = |schema: serde_json::Value| {
+        document.take_details();
+        type_of(&document, &schema, 1);
+        document.take_details()
+    };
+    // Swapping the patterns of a schema and its `not` is a change, so each is named for where it is.
+    let one = details(json!({"type": "string", "pattern": "^a", "not": {"pattern": "^b"}}));
+    let other = details(json!({"type": "string", "pattern": "^b", "not": {"pattern": "^a"}}));
+    assert_eq!(
+        one,
+        [("not pattern".to_owned(), "^b".to_owned()), ("pattern".to_owned(), "^a".to_owned())]
+    );
+    assert_ne!(one, other);
+    assert_eq!(
+        details(json!({"oneOf": [{"type": "string", "format": "uuid"}, {"type": "string", "format": "uri"}]})),
+        [
+            ("oneOf[0] format".to_owned(), "uuid".to_owned()),
+            ("oneOf[1] format".to_owned(), "uri".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn a_kept_extension_reads_differently_when_its_type_changes() {
+    let root = json!({"openapi": "3.1.0"});
+    let document = Document::new(&root, "openapi.yaml")
+        .unwrap()
+        .with_extensions(vec!["x-*".to_owned()]);
+    let read = |value: serde_json::Value| document.extensions(&json!({"x-flag": value}))[0].1.clone();
+    assert_eq!(read(json!("beta")), "beta");
+    assert_eq!(read(json!(true)), "true");
+    assert_eq!(read(json!("true")), "\"true\"");
+    assert_eq!(read(json!(10)), "10");
+    assert_eq!(read(json!("10")), "\"10\"");
+    assert_eq!(read(json!(["a"])), "[\"a\"]");
+}
+
+#[test]
+fn a_swagger_operation_carries_a_shared_response_or_body_in_its_own_media_types() {
+    let root = json!({
+        "swagger": "2.0",
+        "info": {"title": "Media", "version": "1"},
+        "produces": ["application/json"],
+        "consumes": ["application/json"],
+        "paths": {"/items": {
+            "get": {"operationId": "list", "responses": {"404": {"$ref": "#/responses/NotFound"}}},
+            "put": {
+                "operationId": "replace",
+                "produces": ["application/xml"],
+                "consumes": ["application/xml"],
+                "parameters": [{"$ref": "#/parameters/Item"}],
+                "responses": {"404": {"$ref": "#/responses/NotFound"}},
+            },
+        }},
+        "parameters": {"Item": {"name": "item", "in": "body", "required": true, "schema": {"type": "string"}}},
+        "responses": {"NotFound": {"description": "missing", "schema": {"type": "string"}}},
+    });
+    let (extraction, _) = crate::extract(&root, "swagger.json", &[]).unwrap();
+    let signature = |id: &str| {
+        let entities = extraction["entities"].as_array().unwrap();
+        entities.iter().find(|entity| entity["id"] == id).unwrap()["data"]["signature"].clone()
+    };
+    assert_eq!(signature("operation:list"), json!("list() → 404: NotFound"));
+    assert_eq!(
+        signature("operation:replace"),
+        json!("replace(Item (application/xml)) → 404: NotFound (application/xml)")
+    );
+}
+
+#[test]
+fn a_shared_declaration_that_refers_to_another_reads_as_its_name() {
+    let root = json!({
+        "openapi": "3.0.3",
+        "info": {"title": "Aliases", "version": "1"},
+        "paths": {},
+        "components": {
+            "responses": {
+                "Problem": {"description": "a problem", "content": {"application/json": {"schema": {"type": "string"}}}},
+                "NotFound": {"$ref": "#/components/responses/Problem"},
+            },
+            "parameters": {
+                "limit": {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+                "pageSize": {"$ref": "#/components/parameters/limit"},
+            },
+        },
+    });
+    let (extraction, _) = crate::extract(&root, "openapi.json", &[]).unwrap();
+    let signature = |id: &str| {
+        let entities = extraction["entities"].as_array().unwrap();
+        entities.iter().find(|entity| entity["id"] == id).unwrap()["data"]["signature"].clone()
+    };
+    assert_eq!(signature("response:Problem"), json!("string"));
+    assert_eq!(signature("response:NotFound"), json!("Problem"));
+    assert_eq!(signature("parameter:pageSize"), json!("limit"));
+}

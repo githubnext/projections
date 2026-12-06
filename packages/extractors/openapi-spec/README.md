@@ -24,11 +24,12 @@ signature that reads like a declaration in code.
   API it finds: a file named `openapi` or `swagger` (`.json`, `.yaml`, `.yml`),
   or any JSON or YAML file whose top level declares `openapi: 3.x` or
   `swagger: "2.0"`, outside tests, fixtures, examples, vendored code and
-  scaffolding templates. Documents with the same title and paths (each under its
-  base path) are one API, such as a Swagger 2.0 source and the OpenAPI 3
-  document generated from it: explore proposes the source (Swagger 2.0 first,
-  then one outside generated or build output, then the shorter path) and names
-  the others in `basis.sameApi`.
+  scaffolding templates. Documents with the same title and operations (each
+  method and path, under its base path) are one API, such as a Swagger 2.0
+  source and the OpenAPI 3 document generated from it: explore proposes the
+  source (Swagger 2.0 first, then one outside generated or build output, then
+  the shorter path) and names the others in `basis.sameApi`. A document whose
+  path items are `$ref`s, which explore doesn't follow, is proposed on its own.
 - `inputs.extensions`: the `x-` extensions to keep as attributes, each a name
   (`x-permission`) or a prefix ending in `*` (`x-acme-*`); none by default.
 
@@ -43,9 +44,12 @@ touch the document reuses its extraction.
   schema, so YAML's unquoted `swagger: 2.0` reads as Swagger 2.0).
 - A local `$ref` to a schema or to a shared parameter, request body or response
   is not followed: it reads as its name, `Pet` or `NotFound`, so a change to it
-  shows once, on its own declaration, not on every operation that uses it. Other
-  local `$ref`s (a path item in `#/components/pathItems`, a security scheme, a
-  chain from one shared declaration to another) are followed, up to 16 in a
+  shows once, on its own declaration, not on every operation (or other shared
+  declaration) that uses it. In Swagger 2.0 an operation whose own `produces` or
+  `consumes` differ from the document's writes them after a shared response or
+  body it uses, `404: NotFound (application/xml)`, as the shared one is written
+  with the document's. Other local `$ref`s (a path item in
+  `#/components/pathItems`, a security scheme) are followed, up to 16 in a
   chain.
 - A `$ref` to another file (`common.yaml#/components/schemas/Error`) reads as
   the name it points at and isn't followed; a diagnostic names it, as it does a
@@ -114,10 +118,12 @@ A declaration's `data.attributes` are what its contract says beside its
 signature, each a `name` and a `value`, in order: an operation's `security`, the
 requirements it is under (its own, else the document's), its alternatives joined
 with `|`, each its schemes joined with `+` and `anonymous` for an empty one; the
-`x-` extensions `inputs.extensions` keeps, each its value as text; then its
-types' `format` and `pattern`, marked `quiet` (named for where they are,
-`X-Request-ID format`, `body.file format`), which the api renderer draws muted
-so a changed pattern doesn't outweigh its row.
+`x-` extensions `inputs.extensions` keeps, each its value as text (a string as
+itself unless it would read as another JSON value, `"true"`, which is quoted);
+then its types' `format` and `pattern`, marked `quiet` (named for where they
+are, `X-Request-ID format`, `body.file format`, `oneOf[1] pattern`,
+`not pattern`), which the api renderer draws muted so a changed pattern doesn't
+outweigh its row.
 
 Types are written as type expressions: a reference is the schema's name;
 validation keywords follow the type, `string(maxLength: 36)` (`format` and

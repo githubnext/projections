@@ -178,11 +178,12 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const ordered = diff ? breakingFirst(comparisonRows(model), compatibility) : revisionRows(model, side)
     return breakingOnly ? ordered.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : ordered
   }, [model, diff, side, compatibility, breakingOnly])
-  // What the view presents (the Changes scope's, or every row) and, past the limit, what it draws of it: the changes
-  // first, each with the declarations containing it, then the rest (kit `listCap`), so the limit never cuts a change
-  // while it leaves out anything else.
+  // What the view presents (the Changes scope's, or every row) and, past the limit, what it draws of it: every change,
+  // each with the declarations containing it, however many, then the rest up to the limit (kit `listCap`), so the
+  // limit only ever leaves out declarations that didn't change.
   const presented = useMemo(() => (scope ? all.filter(row => scope.shown.has(row.id)) : all), [scope, all])
-  const drawnIds = useMemo(() => listCap(model, presented, declarationLimit, scope?.changes).include, [model, presented, scope])
+  const cap = useMemo(() => listCap(model, presented, declarationLimit, scope?.changes), [model, presented, scope])
+  const drawnIds = cap.include
   // The Changes scope folds each run of declarations it doesn't show (both panes alike, from the union's IDs), and the
   // limit counts only the declarations it draws.
   const shownScope = useMemo(() => {
@@ -195,7 +196,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const folded = useFolds(shownScope ? all : rows, row => row.id, shownScope)
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
-  const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit), [folded.entries])
+  const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])

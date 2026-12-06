@@ -7,7 +7,8 @@
 //! response shows once, on that response, not on every operation using it.
 
 use crate::document::{Document, Shared};
-use crate::messages::{listed, optional, parameter_text, request_body_text, response_text, swagger_body, text, with_media};
+use crate::media::{listed, with_media};
+use crate::messages::{optional, parameter_text, request_body_text, response_text, swagger_body, text};
 use crate::{attributes, evidence, id_part};
 use serde_json::{Value, json};
 
@@ -18,17 +19,24 @@ pub fn shared(document: &Document, source: &str) -> Vec<Value> {
             continue;
         };
         for (name, declared) in document.root.pointer(pointer).and_then(Value::as_object).into_iter().flatten() {
-            let Some(resolved) = document.resolve(declared) else { continue };
             document.take_details();
-            let signature = match shared {
-                Shared::Parameter => shared_parameter(document, resolved),
-                Shared::RequestBody => request_body_text(document, resolved),
-                Shared::Response => response_text(document, resolved),
+            // One that refers to another of its kind reads as that one's name, so a change to that one shows only there.
+            let (signature, own) = match document.shared_name(declared, shared) {
+                Some(name) => (name, declared),
+                None => {
+                    let Some(resolved) = document.resolve(declared) else { continue };
+                    let signature = match shared {
+                        Shared::Parameter => shared_parameter(document, resolved),
+                        Shared::RequestBody => request_body_text(document, resolved),
+                        Shared::Response => response_text(document, resolved),
+                    };
+                    (signature, resolved)
+                }
             };
             let mut data = json!({"signature": signature});
             attributes::set(
                 &mut data,
-                attributes::attributes(None, document.extensions(resolved), document.take_details()),
+                attributes::attributes(None, document.extensions(own), document.take_details()),
             );
             entities.push(json!({
                 "id": format!("{}:{}", shared.kind(), id_part(name)),

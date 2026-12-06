@@ -592,26 +592,28 @@ test('a classification that is missing or malformed is ignored', () => {
   assert.equal(parsed.counts.breaking, 1)
 })
 
-test('past the limit every kind of change is drawn, in list order: a few added declarations among many modified ones', async () => {
-  // A shared response renamed under 520 operations, and three schemas added: IDs that sort after every operation.
+test('past the limit every change is drawn, however many, and only unchanged declarations are left out', async () => {
+  // A shared response renamed under 520 operations, three schemas added (IDs that sort after every operation) and ten
+  // unchanged ones after them.
   const operations = response =>
     Array.from({length: 520}, (_, index) =>
       declaration(`operation:op${String(index).padStart(3, '0')}`, `op${index}() → 404: ${response}`, 'operation'),
     )
   const schemas = ['A', 'B', 'C'].map(name => declaration(`schema:${name}`, 'object', 'schema'))
-  const model = await comparison(api(operations('Error')), api([...operations('NotFound'), ...schemas]))
+  const unchanged = Array.from({length: 10}, (_, index) => declaration(`type:T${index}`, 'object', 'schema'))
+  const model = await comparison(api([...operations('Error'), ...unchanged]), api([...operations('NotFound'), ...schemas, ...unchanged]))
   for (const options of [{diff: true}, {progress: 1}]) {
     const markup = render(props(model, options))
     const ids = Object.keys(rowsOf(markup))
-    assert.equal(ids.length, 500)
+    assert.equal(ids.length, 523)
     assert.deepEqual(ids.slice(-3), ['schema:A', 'schema:B', 'schema:C'], 'the added schemas are drawn, in ID order')
-    assert.match(markup, /Showing 500 of 523 declarations/u)
+    assert.match(markup, /Showing 523 of 533 declarations/u)
   }
   // Under the Changes scope too.
-  const ids = model.entities.map(row => row.id)
+  const ids = model.entities.filter(row => row.status !== 'unchanged').map(row => row.id)
   const scope = {changes: new Set(ids), context: new Set(), shown: new Set(ids)}
   const scoped = Object.keys(rowsOf(render({...props(model, {diff: true}), scope})))
-  assert.equal(scoped.length, 500)
+  assert.equal(scoped.length, 523)
   assert.ok(scoped.includes('schema:C'))
 })
 
@@ -626,6 +628,13 @@ test('the declaration limit counts what is drawn: declarations outside folds and
   assert.equal(limited.drawn, 3)
   assert.equal(limited.total, 5)
   assert.equal(limitEntries(entries, 10).entries.length, entries.length)
+  // Past the limit, what it keeps (the changes) is still drawn.
+  const kept = limitEntries(entries, 3, id => id === 'e')
+  assert.deepEqual(
+    kept.entries.map(entry => (entry.type === 'item' ? entry.item : `fold ${entry.key}`)),
+    ['a', 'fold b', 'b', 'c', 'e'],
+  )
+  assert.equal(kept.drawn, 4)
 })
 
 test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {

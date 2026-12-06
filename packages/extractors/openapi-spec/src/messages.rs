@@ -2,9 +2,10 @@
 //! its responses, each written as its signature writes them.
 
 use crate::document::{Document, Shared, Specification};
+use crate::media::{listed, media, referenced, with_media};
 use crate::operations::Operation;
-use crate::types::{default, literal, member, quoted, type_of};
-use serde_json::{Map, Value};
+use crate::types::{default, member, quoted, type_of};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// Where parameters sit in a signature: path, then query, header and cookie.
@@ -160,7 +161,7 @@ pub fn body(document: &Document, operation: &Operation, parameters: &Parameters)
             let consumes = listed(document, operation.operation, "consumes");
             if let Some(body) = &parameters.body {
                 if let Some(name) = &body.shared {
-                    return Some(name.clone());
+                    return Some(referenced(document, operation.operation, "consumes", name));
                 }
                 let required = body.parameter.get("required") == Some(&Value::Bool(true));
                 let schema = document.within("body", || swagger_body(document, body.parameter));
@@ -228,7 +229,12 @@ pub fn responses(document: &Document, operation: &Operation) -> Vec<String> {
         .into_iter()
         .map(|(code, response)| {
             if let Some(name) = document.shared_name(response, Shared::Response) {
-                return format!("{code}: {name}");
+                // A response without content is carried in no media type.
+                let carries = document.resolve(response).is_some_and(|resolved| resolved.get("schema").is_some());
+                return match carries {
+                    true => format!("{code}: {}", referenced(document, operation.operation, "produces", &name)),
+                    false => format!("{code}: {name}"),
+                };
             }
             let Some(response) = document.resolve(response) else {
                 return code.clone();
@@ -252,52 +258,4 @@ fn described(document: &Document, response: &Value, produces: &[String]) -> Opti
             .get("schema")
             .map(|schema| with_media(type_of(document, schema, 1), produces)),
     }
-}
-
-/// A `content` map's types: one type for JSON alone, otherwise each type with
-/// the media types that carry it, `Pet (application/json, application/xml)`.
-fn media(document: &Document, content: Option<&Map<String, Value>>) -> String {
-    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
-    let mut entries: Vec<(&String, &Value)> = content.into_iter().flatten().collect();
-    entries.sort_by_key(|(media, _)| *media);
-    for (media, object) in entries {
-        let schema = object
-            .get("schema")
-            .map_or_else(|| "any".to_owned(), |schema| type_of(document, schema, 1));
-        match groups.iter_mut().find(|(existing, _)| *existing == schema) {
-            Some((_, types)) => types.push(media.clone()),
-            None => groups.push((schema, vec![media.clone()])),
-        }
-    }
-    if groups.is_empty() {
-        return "any".to_owned();
-    }
-    groups
-        .into_iter()
-        .map(|(schema, types)| with_media(schema, &types))
-        .collect::<Vec<_>>()
-        .join(" | ")
-}
-
-/// A type and the media types that carry it, which go unsaid when they are only JSON.
-pub fn with_media(schema: String, types: &[String]) -> String {
-    if types.is_empty() || types == ["application/json"] {
-        schema
-    } else {
-        format!("{schema} ({})", types.join(", "))
-    }
-}
-
-/// A Swagger 2.0 operation's `consumes` or `produces`, else the document's, sorted.
-pub fn listed(document: &Document, operation: &Value, key: &str) -> Vec<String> {
-    let list = operation.get(key).or_else(|| document.root.get(key));
-    let mut types: Vec<String> = list
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .map(|item| item.as_str().map_or_else(|| literal(item), str::to_owned))
-        .collect();
-    types.sort();
-    types.dedup();
-    types
 }

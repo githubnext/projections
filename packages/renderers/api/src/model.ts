@@ -199,9 +199,14 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
 
 /**
  * A folded list drawn with at most `limit` declarations: entries in order until the limit, counting a fold's opened run
- * and any declaration outside a fold; then nothing more. Also how many it draws and would draw.
+ * and any declaration outside a fold; then only the declarations `keep` keeps (the changes and what contains them),
+ * however many. Also how many it draws and would draw.
  */
-export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {entries: Folded<T>[]; drawn: number; total: number} {
+export function limitEntries<T>(
+  entries: readonly Folded<T>[],
+  limit: number,
+  keep: (item: T) => boolean = () => false,
+): {entries: Folded<T>[]; drawn: number; total: number} {
   const kept: Folded<T>[] = []
   let drawn = 0,
     total = 0
@@ -211,7 +216,7 @@ export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {
       continue
     }
     total++
-    if (drawn >= limit) continue
+    if (drawn >= limit && !keep(entry.item)) continue
     kept.push(entry)
     drawn++
   }

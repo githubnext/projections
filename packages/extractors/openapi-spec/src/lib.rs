@@ -11,6 +11,7 @@
 
 mod attributes;
 mod document;
+mod media;
 mod messages;
 mod operations;
 mod schemas;

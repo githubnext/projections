@@ -95,8 +95,8 @@ pub(super) fn same_api_note(candidate: &Value) -> Option<String> {
     Some(format!("the same API as {}, not proposed", files.join(", ")))
 }
 
-/// What makes two documents the same API: its title and every operation's path
-/// with the base path its servers (or Swagger's `basePath`) put before it.
+/// What makes two documents the same API: its title and every operation's method
+/// and path, with the base path its servers (or Swagger's `basePath`) put before it.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Api {
     title: String,
@@ -127,14 +127,7 @@ fn api(file: &str, text: &str) -> Option<(Api, Preference)> {
             None => url.to_owned(),
         }
     };
-    let base = base.trim_end_matches('/');
-    let mut paths: Vec<String> = root
-        .get("paths")?
-        .as_object()?
-        .keys()
-        .filter(|key| !key.starts_with("x-"))
-        .map(|key| format!("{base}{key}"))
-        .collect();
+    let mut paths = operations(base.trim_end_matches('/'), root.get("paths")?.as_object()?)?;
     if paths.is_empty() {
         return None;
     }
@@ -144,6 +137,22 @@ fn api(file: &str, text: &str) -> Option<(Api, Preference)> {
         .split('/')
         .any(|segment| matches!(segment, "generated" | "gen" | "dist" | "build" | "out" | "target"));
     Some((Api { title, paths }, (!swagger, generated, file.len(), file.to_owned())))
+}
+
+/// HTTP methods a path item may declare an operation under.
+const METHODS: [&str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+
+/// Every operation a document's paths declare, as its method and its path under `base` (`GET /v1/items`), so documents
+/// with the same paths but other operations on them aren't the same API. None when a path item is a `$ref`, which this
+/// doesn't follow: such a document is proposed on its own rather than taken for another.
+fn operations(base: &str, paths: &serde_json::Map<String, Value>) -> Option<Vec<String>> {
+    let mut operations = Vec::new();
+    for (path, item) in paths.iter().filter(|(path, _)| !path.starts_with("x-")) {
+        let item = item.as_object().filter(|item| !item.contains_key("$ref"))?;
+        let methods = METHODS.iter().filter(|method| item.contains_key(**method));
+        operations.extend(methods.map(|method| format!("{} {base}{path}", method.to_ascii_uppercase())));
+    }
+    Some(operations)
 }
 
 /// Whether the file is named for a document: `openapi.yaml`, `swagger.json`.
@@ -351,32 +360,52 @@ mod tests {
         // A Swagger 2.0 source and the OpenAPI 3 document generated from it: one title, the same paths under one base.
         write(
             "api/swagger.yaml",
-            "swagger: \"2.0\"\ninfo:\n  title: Photos\nbasePath: /v1\npaths:\n  /photos: {}\n  /photos/{id}: {}\n",
+            "swagger: \"2.0\"\ninfo:\n  title: Photos\nbasePath: /v1\npaths:\n  /photos: {get: {}, post: {}}\n  /photos/{id}: {get: {}}\n",
         );
         write(
             "api/generated/openapi.json",
-            r#"{"openapi": "3.0.1", "info": {"title": "Photos"}, "servers": [{"url": "https://photos.example.com/v1/"}], "paths": {"/photos/{id}": {}, "/photos": {}}}"#,
+            r#"{"openapi": "3.0.1", "info": {"title": "Photos"}, "servers": [{"url": "https://photos.example.com/v1/"}], "paths": {"/photos/{id}": {"get": {}}, "/photos": {"post": {}, "get": {}}}}"#,
         );
-        // Another API, and one with the same title but other paths, stay apart.
+        // Another API, one with the same title but other paths, one with the same paths but other operations on them, and
+        // one whose path items it doesn't follow, stay apart.
         write(
             "admin/openapi.yaml",
-            "openapi: 3.1.0\ninfo:\n  title: Admin\npaths:\n  /users: {}\n",
+            "openapi: 3.1.0\ninfo:\n  title: Admin\npaths:\n  /users: {get: {}}\n",
         );
         write(
             "v2/openapi.yaml",
-            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v2\npaths:\n  /photos: {}\n",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v2\npaths:\n  /photos: {get: {}}\n",
+        );
+        write(
+            "write/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v1\npaths:\n  /photos: {put: {}, delete: {}}\n  /photos/{id}: {delete: {}}\n",
+        );
+        write(
+            "shared/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v1\npaths:\n  /photos: {$ref: 'paths.yaml#/photos'}\n  /photos/{id}: {get: {}}\n",
         );
         let files = [
             "admin/openapi.yaml",
             "api/generated/openapi.json",
             "api/swagger.yaml",
+            "shared/openapi.yaml",
             "v2/openapi.yaml",
+            "write/openapi.yaml",
         ]
         .map(str::to_owned);
         let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*", file)).collect();
         let (kept, same) = documents("openapi-spec", root.path(), matched);
         let kept: Vec<&str> = kept.into_iter().map(|(_, file)| file.as_str()).collect();
-        assert_eq!(kept, ["admin/openapi.yaml", "api/swagger.yaml", "v2/openapi.yaml"]);
+        assert_eq!(
+            kept,
+            [
+                "admin/openapi.yaml",
+                "api/swagger.yaml",
+                "shared/openapi.yaml",
+                "v2/openapi.yaml",
+                "write/openapi.yaml"
+            ]
+        );
         let mut candidates = vec![
             serde_json::json!({"basis": {"file": "api/swagger.yaml"}}),
             serde_json::json!({"basis": {"file": "v2/openapi.yaml"}}),

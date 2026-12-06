@@ -203,10 +203,11 @@ fn a_swagger_2_document_reads_as_openapi_does() {
         entity(&swagger, "operation:Items_List")["data"]["attributes"],
         json!([{"name": "security", "value": "basic"}])
     );
-    // An operation's produces overrides the document's; a shared parameter and response read as their names.
+    // An operation's produces overrides the document's; a shared parameter and response read as their names, the
+    // response with the operation's own media types, which aren't the document's.
     assert_eq!(
         signature(&swagger, "operation:Items_Get"),
-        "Items_Get(itemId) → 200: Item (application/json, application/xml), 404: NotFound"
+        "Items_Get(itemId) → 200: Item (application/json, application/xml), 404: NotFound (application/json, application/xml)"
     );
     // The shared ones are declarations of their own, a pattern a quiet attribute apart from the type.
     assert_eq!(signature(&swagger, "parameter:itemId"), "path itemId: string");

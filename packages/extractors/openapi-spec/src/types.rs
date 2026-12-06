@@ -41,7 +41,8 @@ pub fn type_of(document: &Document, schema: &Value, depth: usize) -> String {
     }
     parts.extend(composition(document, object, depth));
     if let Some(not) = object.get("not") {
-        parts.push(format!("not {}", grouped(type_of(document, not, depth))));
+        let not = document.within("not", || type_of(document, not, depth));
+        parts.push(format!("not {}", grouped(not)));
     }
     let text = match parts.len() {
         0 => "any".to_owned(),
@@ -114,7 +115,11 @@ fn members(document: &Document, object: &Map<String, Value>, key: &str, depth: u
     object
         .get(key)
         .and_then(Value::as_array)
-        .map(|items| items.iter().map(|item| type_of(document, item, depth)).collect())
+        .map(|items| {
+            // Each member's details are its own (`oneOf[1] pattern`), so moving a constraint between members is a change.
+            let member = |(index, item)| document.within(&format!("{key}[{index}]"), || type_of(document, item, depth));
+            items.iter().enumerate().map(member).collect()
+        })
         .unwrap_or_default()
 }
 

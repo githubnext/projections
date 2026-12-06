@@ -92,6 +92,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("terraform-modules"),
     );
     copy(&fixtures("azure-what-if").join("base"), &root.join("azure"));
+    copy(&fixtures("aspire-app-model").join("shop/after"), &root.join("aspire"));
     copy(&fixtures("rust-public-api").join("minimal.json"), &root.join("rust/rustdoc.json"));
     copy(
         &fixtures("github-actions-jobs").join("workflow.yml"),
@@ -155,6 +156,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "azure-what-if",
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),
         ),
+        ("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})),
         ("rust-public-api", json!({"rustdocJson": "rust/rustdoc.json"})),
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),

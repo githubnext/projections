@@ -383,19 +383,16 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot state: `ready`, `failed` (with its message) or empty.
+/// The page's snapshot state: `ready`, `failed` (with its message) or empty, which it also is while the page can't say
+/// yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(String, String)> {
-    let result = browser.call(
-        "Runtime.evaluate",
-        json!({
-            "expression": "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
-            "returnByValue": true,
-        }),
-        Some(session),
+    let text = page::probe(
+        browser,
+        session,
+        "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
         deadline,
     )?;
-    let text = result["result"]["value"].as_str().unwrap_or("[\"\",\"\"]");
-    let value: Value = serde_json::from_str(text).unwrap_or(json!(["", ""]));
+    let value: Value = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(json!(["", ""]));
     Ok((
         value[0].as_str().unwrap_or_default().to_owned(),
         value[1].as_str().unwrap_or_default().to_owned(),

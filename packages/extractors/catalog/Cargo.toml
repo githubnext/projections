@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
+projections-extractor-aspire-app-model = { path = "../aspire-app-model" }
 projections-extractor-azure-what-if = { path = "../azure-what-if" }
 projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" }
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }

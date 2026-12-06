@@ -14,6 +14,7 @@ use std::path::Path;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
+mod generated;
 mod group;
 mod imports;
 mod plan;
@@ -125,6 +126,7 @@ fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
             needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
+            needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {
                 proposal,

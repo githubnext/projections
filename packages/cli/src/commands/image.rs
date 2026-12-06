@@ -147,6 +147,19 @@ pub struct Png {
     pub timeout: Option<u64>,
 }
 
+/// The revision whose definition supplies the renderer an image or page draws with, when it isn't the document's own:
+/// the working tree's when the command fell back to its definition, else the one `--definition-revision` names (the
+/// document records only the revisions it extracted), as a commit, since the renderer is read from a commit or the
+/// working tree, not a symbolic ref.
+pub(super) fn renderer_revision(runner: &Runner, named: Option<&str>, working_tree: bool) -> Result<Option<String>> {
+    Ok(match named {
+        _ if working_tree => Some("working-tree".to_owned()),
+        Some("working-tree") => Some("working-tree".to_owned()),
+        Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
+        None => None,
+    })
+}
+
 /// Draws `document` with its renderer into the new PNG `png.png`.
 pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<()> {
     draw_with(png, document, runner, source, None, None, cancel).await

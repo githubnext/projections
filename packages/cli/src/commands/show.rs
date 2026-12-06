@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::image::{Png, draw, draw_with, ready_to_draw};
+use super::image::{Png, draw, draw_with, ready_to_draw, renderer_revision};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
 use crate::{
     artifact, help_text, render,
@@ -234,7 +234,7 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     };
     present(&value, &args.format, text, &notices)?;
     // The image draws with the renderer of the definition that applied.
-    let definition_revision = fallback.map(|_| "working-tree".to_owned());
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), fallback.is_some())?;
     draw_with(
         &args.png,
         value,
@@ -293,13 +293,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         || render::comparison(&compared.document, &compared.notices),
         &compared.notices,
     )?;
-    // The image serves the renderer of a commit (or the working tree), not a symbolic ref.
-    let definition_revision = match args.definition_revision.as_deref() {
-        _ if working_tree_definition => Some("working-tree".to_owned()),
-        Some("working-tree") => Some("working-tree".to_owned()),
-        Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
-        None => None,
-    };
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), working_tree_definition)?;
     draw_with(
         &args.png,
         compared.document,

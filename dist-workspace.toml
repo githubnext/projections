@@ -54,7 +54,7 @@ post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
 release-approval = { actions = "read", attestations = "write", id-token = "write" }
-schemas-pages = { actions = "write", contents = "read", id-token = "write", pages = "write" }
+schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
 move-major-tag = { contents = "read" }

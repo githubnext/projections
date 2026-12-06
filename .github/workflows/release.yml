@@ -381,6 +381,7 @@ jobs:
     permissions:
       "actions": "write"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
       "pages": "write"
 

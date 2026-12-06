@@ -162,7 +162,7 @@ test('a published snapshot can never change or disappear', async () => {
     ]),
     base,
   )
-  site.run = '2'
+  site.run = '2-1'
   const respond = (status, body = '') => new Response(status === 404 ? 'Not found' : body, {status})
   // Serves each index.json in turn, then the last one again, as a cache would until it refreshes.
   const serving = (...manifests) => {
@@ -175,7 +175,7 @@ test('a published snapshot can never change or disappear', async () => {
     return {reads, fetchUrl}
   }
   const live = (fetchUrl, options = {}) =>
-    liveProblems(site, {fetchUrl, deployedRun: '2', attempts: 3, wait: resolve => resolve(), ...options})
+    liveProblems(site, {fetchUrl, deployedRun: '2-1', attempts: 3, wait: resolve => resolve(), ...options})
 
   const current = serving(siteManifest(site))
   assert.deepEqual(await live(current.fetchUrl), {problems: [], notes: []})
@@ -193,12 +193,12 @@ test('a published snapshot can never change or disappear', async () => {
   ])
 
   // A cached index.json from before the latest deployment is read again until it's that deployment's.
-  const stale = {...siteManifest(site), run: '1', files: []}
+  const stale = {...siteManifest(site), run: '1-1', files: []}
   const refreshed = serving(stale, undefined, published)
   assert.equal((await live(refreshed.fetchUrl)).problems.length, 2)
   assert.equal(refreshed.reads.length, 3)
   assert.deepEqual((await live(serving(stale).fetchUrl)).problems, [
-    `${base}index.json is from run 1, not from run 2, which deployed the site`,
+    `${base}index.json is from run attempt 1-1, not from 2-1, which deployed the site`,
   ])
 
   // Without a readable inventory nothing is compared, which only the first deployment may do.
@@ -217,7 +217,7 @@ test('a published snapshot can never change or disappear', async () => {
     notes: ['The first deployment: nothing is published yet to compare'],
   })
   assert.deepEqual(await live(failing('ENOTFOUND'), {bootstrap: true}), {
-    problems: ['run 2 has already deployed the site; bootstrap is only for the first deployment'],
+    problems: ['run attempt 2-1 has already deployed the site; bootstrap is only for the first deployment'],
     notes: [],
   })
 })

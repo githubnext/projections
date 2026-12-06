@@ -9,9 +9,9 @@
 // version tag v0, are ignored, and so is any tag missing from --releases, a file with the tag of each published
 // release on a line. Every file comes from a tag, so a rebuild can't change a published snapshot unless a tag moves;
 // --live checks for that against the live site's index.json, which lists every file it serves with its SHA-256 and
-// the workflow run (--run) that built it. That must be --deployed-run, the run of the latest successful deployment,
-// unless this is the first deployment (--bootstrap). Each tag's set passes the same checks as publication.mjs, and
-// every `$id` and `$ref` in the site resolves in it. Run `npm run build` first: the schemas' base URL comes from dist.
+// the workflow run attempt (--run) that built it. That must be --deployed-run, the run attempt of the latest successful
+// deployment, unless this is the first deployment (--bootstrap). Each tag's set passes the same checks as
+// publication.mjs, and every `$id` and `$ref` in the site resolves in it. Run `npm run build` first: the schemas' base URL comes from dist.
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
@@ -166,7 +166,7 @@ export function buildSite(repository, base, {published} = {}) {
   return {base, releases, files: sorted, problems, notes}
 }
 
-/** The site's index.json: the workflow run that built it, its releases and every file it serves, with SHA-256 digests. */
+/** The site's index.json: the workflow run attempt that built it, its releases and every file it serves, with SHA-256 digests. */
 export function siteManifest(site) {
   return {
     base: site.base,
@@ -180,7 +180,7 @@ export function siteManifest(site) {
 /**
  * Why `site` can't replace the live site at its base: a snapshot already published there would change or
  * disappear, or the live site's inventory can't be trusted. The inventory is the live index.json, which must come
- * from `deployedRun`, the workflow run of the latest successful deployment: the CDN in front of the site caches it
+ * from `deployedRun`, the workflow run attempt (`<run>-<attempt>`) of the latest successful deployment: the CDN in front of the site caches it
  * for up to ten minutes, so an older copy is read again after `delay` milliseconds, `attempts` times in all. Without
  * a deployment there's no inventory, and only `bootstrap`, the first deployment, may go on.
  */
@@ -191,7 +191,7 @@ export async function liveProblems(
   const url = new URL('index.json', site.base)
   if (bootstrap) {
     return deployedRun
-      ? {problems: [`run ${deployedRun} has already deployed the site; bootstrap is only for the first deployment`], notes: []}
+      ? {problems: [`run attempt ${deployedRun} has already deployed the site; bootstrap is only for the first deployment`], notes: []}
       : {problems: [], notes: ['The first deployment: nothing is published yet to compare']}
   }
   if (!deployedRun) {
@@ -213,11 +213,13 @@ export async function liveProblems(
     if (!response.ok && response.status !== 404) return {problems: [`${url} returned ${response.status}`], notes: []}
     published = response.ok ? await response.json() : undefined
     if (String(published?.run) === String(deployedRun)) break
-    console.log(`${url} is ${published ? `from run ${published.run}` : 'missing'}, not run ${deployedRun}'s; reading it again`)
+    console.log(`${url} is ${published ? `from run attempt ${published.run}` : 'missing'}, not ${deployedRun}; reading it again`)
   }
   if (String(published?.run) !== String(deployedRun)) {
     return {
-      problems: [`${url} is ${published ? `from run ${published.run}` : 'missing'}, not from run ${deployedRun}, which deployed the site`],
+      problems: [
+        `${url} is ${published ? `from run attempt ${published.run}` : 'missing'}, not from ${deployedRun}, which deployed the site`,
+      ],
       notes: [],
     }
   }

@@ -48,12 +48,14 @@ and runs never overlap, so an older site can't be deployed over a newer one.
    never changes a snapshot unless a tag moves. With `--live`, the build also
    reads the live site's `index.json`, which lists every file with its SHA-256,
    and fails if a published snapshot would change or disappear. `index.json`
-   names the workflow run that built it (`--run`), which must be the run of the
-   latest successful `github-pages` deployment (`--deployed-run`, found with the
-   Deployments API). The CDN caches `index.json` for up to ten minutes, so the
-   build reads an older copy again every minute, for up to 13 minutes. Without a
-   deployment, or if `index.json` can't be read, the build fails, unless
-   `--bootstrap` says this is the first deployment.
+   names the workflow run and attempt that built it (`--run`), which must be
+   those of the latest successful `github-pages` deployment (`--deployed-run`,
+   found with the Deployments and Jobs APIs). So a deployment always ships its
+   own attempt's build: re-run every job of a failed run, not only the failed
+   ones. The CDN caches `index.json` for up to ten minutes, so the build reads
+   an older copy again every minute, for up to 13 minutes. Without a deployment,
+   or if `index.json` can't be read, the build fails, unless `--bootstrap` says
+   this is the first deployment.
 3. **The same checks as a release.** Each tag's schemas pass the checks
    `publication.mjs` runs: every file is draft 2020-12 at its `$id` below the
    host, and every `$ref` resolves within the set. (Whether the files match the

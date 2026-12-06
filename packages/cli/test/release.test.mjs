@@ -104,7 +104,7 @@ test('the generated workflow pins every action and announces only after every pr
   // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml, and
   // the schemas site dispatches schemas-pages.yml on the default branch, the only one the github-pages environment allows.
   for (const [job, permissions] of [
-    ['custom-schemas-pages', {actions: 'write', contents: 'read', 'id-token': 'write', pages: 'write'}],
+    ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
   ]) {

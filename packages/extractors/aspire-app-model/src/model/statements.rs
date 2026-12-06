@@ -1,0 +1,161 @@
+//! Statements in order: declarations, assignments and expressions, under the conditions and loops that enclose them.
+
+use super::{CONDITIONS, Evaluator, Value, merge};
+use crate::lexer::Token;
+use crate::parse::{self, Item};
+
+impl Evaluator<'_, '_> {
+    /// Reads statements in order; a `return` ends them with its value.
+    pub(super) fn items(&mut self, items: &[Item]) -> Option<Value> {
+        for item in items {
+            match item {
+                Item::Statement(tokens) => {
+                    if parse::method(tokens, None).is_some() {
+                        continue;
+                    }
+                    if let Some(value) = self.statement(tokens) {
+                        return Some(value);
+                    }
+                }
+                Item::Block { head, body } => {
+                    if let Some(method) = parse::method(head, Some(body)) {
+                        // An entry point runs; any other method runs only when called.
+                        if method.name == "Main" && self.frames.is_empty() {
+                            self.items(body);
+                        }
+                        continue;
+                    }
+                    let conditional = head.first().is_some_and(|t| CONDITIONS.iter().any(|word| t.keyword(word)))
+                        || head.iter().any(|t| t.keyword("case") || t.keyword("default"));
+                    // `x = y switch {`, a `using (var x = …)` block and the like read their head too.
+                    if head.first().is_some_and(|t| t.keyword("using")) {
+                        self.statement(head);
+                    }
+                    self.conditional += usize::from(conditional);
+                    let returned = self.items(body);
+                    self.conditional -= usize::from(conditional);
+                    if returned.is_some() && !self.frames.is_empty() {
+                        return returned;
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    pub(super) fn statement(&mut self, tokens: &[Token]) -> Option<Value> {
+        let mut tokens = tokens;
+        let mut conditional = false;
+        loop {
+            let first = tokens.first()?;
+            if ["if", "while", "for", "foreach", "using", "lock", "fixed"]
+                .iter()
+                .any(|word| first.keyword(word))
+                && tokens.get(1).is_some_and(|t| t.is("("))
+            {
+                let close = parse::closing(tokens, 1)?;
+                conditional |= !first.keyword("using") && !first.keyword("lock") && !first.keyword("fixed");
+                tokens = &tokens[close + 1..];
+            } else if first.keyword("else") {
+                conditional = true;
+                tokens = &tokens[1..];
+            } else if first.keyword("case") || (first.keyword("default") && tokens.get(1).is_some_and(|t| t.is(":"))) {
+                // A switch section's label, before its first statement.
+                conditional = true;
+                tokens = &tokens[parse::find(tokens, ":")? + 1..];
+            } else if [
+                "using",
+                "do",
+                "try",
+                "finally",
+                "unsafe",
+                "const",
+                "static",
+                "readonly",
+                "private",
+                "public",
+                "internal",
+                "protected",
+            ]
+            .iter()
+            .any(|word| first.keyword(word))
+            {
+                tokens = &tokens[1..];
+            } else {
+                break;
+            }
+        }
+        self.conditional += usize::from(conditional);
+        let result = self.simple_statement(tokens);
+        self.conditional -= usize::from(conditional);
+        result
+    }
+
+    pub(super) fn simple_statement(&mut self, tokens: &[Token]) -> Option<Value> {
+        let first = tokens.first()?;
+        if first.keyword("return") {
+            let value = self.eval(&parse::expression(&tokens[1..]));
+            let conditional = self.conditional;
+            if let Some(frame) = self.frames.last_mut()
+                && conditional > frame.entry
+            {
+                // One path returns here; the rest of the helper is another, which runs only when this one doesn't.
+                frame.returns.push(value);
+                frame.diverged += 1;
+                self.conditional += 1;
+                return None;
+            }
+            return Some(value);
+        }
+        if ["yield", "throw", "break", "continue", "goto"]
+            .iter()
+            .any(|word| first.keyword(word))
+        {
+            return None;
+        }
+        match parse::find(tokens, "=") {
+            Some(equals) => {
+                let value = self.eval(&parse::expression(&tokens[equals + 1..]));
+                let target = &tokens[..equals];
+                let name = target.last().and_then(Token::ident);
+                let member = target.len() > 1 && (target[target.len() - 2].is(".") || target[target.len() - 2].is("?."));
+                if let Some(name) = name
+                    && !member
+                {
+                    self.bind(name, value);
+                }
+            }
+            None => {
+                self.eval(&parse::expression(tokens));
+            }
+        }
+        None
+    }
+
+    /// Binds `name`; under a condition, to what it held or this, since either path may run.
+    pub(super) fn bind(&mut self, name: &str, value: Value) {
+        let conditional = self.conditional > self.frames.last().map_or(0, |frame| frame.entry);
+        let locals = match self.frames.last_mut() {
+            Some(frame) => &mut frame.locals,
+            None => &mut self.globals,
+        };
+        let value = match locals.get(name) {
+            Some(existing) if conditional && *existing != value => merge(vec![existing.clone(), value]),
+            _ => value,
+        };
+        locals.insert(name.to_owned(), value);
+    }
+
+    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's.
+    pub(super) fn lookup(&self, name: &str) -> Value {
+        for frame in self.frames.iter().rev() {
+            if let Some(value) = frame.locals.get(name) {
+                return value.clone();
+            }
+            if !frame.closure {
+                break;
+            }
+        }
+        self.globals.get(name).cloned().unwrap_or(Value::Unknown)
+    }
+}

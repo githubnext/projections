@@ -12,9 +12,17 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const table = (file, name) => parse(readFileSync(join(root, '.github/projections', file), 'utf8')).tables[name]
 const list = value => (value === undefined ? [] : Array.isArray(value) ? value : [value])
 
-/** A glob as the rules match it: `*` is any characters but `/`. */
+/** A glob as the rules match it: `**` is any characters, `*` any characters but `/`. */
 const pattern = glob =>
-  glob.includes('*') ? new RegExp(`^${glob.replaceAll(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '[^/]*')}$`, 'u') : glob
+  glob.includes('*')
+    ? new RegExp(
+        `^${glob
+          .split('**')
+          .map(part => part.replaceAll(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '[^/]*'))
+          .join('.*')}$`,
+        'u',
+      )
+    : glob
 const matching = (glob, value) => (typeof pattern(glob) === 'string' ? glob === value : pattern(glob).test(value))
 
 /** Every workspace directory, from the root manifest's workspaces (a trailing `/*` lists a directory). */
@@ -54,6 +62,7 @@ function crates() {
 const crateRows = table('cargo-dependencies.rules.yaml', 'crates').rows
 /** The Projections crates each crate may depend on, by crate directory; `dev` also applies to development dependencies. */
 export const crateRules = crates().flatMap(([directory, name]) => {
-  const row = crateRows.find(({key}) => matching(key, name))
-  return row ? [{crates: directory, production: list(row.production).map(pattern), dev: list(row.development).map(pattern)}] : []
+  // A crate without a row may depend on no first-party crate, as the structural rule reports it until it has one.
+  const row = crateRows.find(({key}) => matching(key, name)) ?? {}
+  return [{crates: directory, production: list(row.production).map(pattern), dev: list(row.development).map(pattern)}]
 })

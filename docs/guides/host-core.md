@@ -41,7 +41,8 @@ three groups of fields:
     into one figure. Any renderer facts follow as sent, complete with deltas and
     `description`. `figuresSentence` formats the whole bar into one line, such
     as `12 workspaces +1 −1 · 18 dependencies +2 · 18 major upgrades`, and each
-    row preserves its change's `varied` volatile diffs.
+    row preserves its change's `varied` volatile diffs. `presence`
+    (`viewPresence`) leads the bar when a change adds or removes the subject.
   - `variation` (`{within, beyond, regenerated}`, or `undefined` when nothing
     varied) counts unchanged items with non-generated volatile values within
     tolerance, modified items with volatile values beyond tolerance, and

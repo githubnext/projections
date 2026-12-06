@@ -1,5 +1,6 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {extractionPresence, extractionSize, presenceResult} from './presence.mjs'
 
 export const artifactManifest = 'projections.artifact.json'
 export const commentMarker = '<!-- projections:sticky-comment -->'
@@ -11,6 +12,7 @@ const documentStatuses = new Set(['changed', 'unchanged', 'extracted', 'head-onl
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 export {expectedDigest, isMajorTag, newestInMajor, releaseAsset, releaseTag} from './release.mjs'
+export {extractionPresence, presenceChange} from './presence.mjs'
 export {artifactRuns, workflowPath} from './runs.mjs'
 
 /**
@@ -287,12 +289,10 @@ function projectionDetails(entry, document) {
       }
       if (ids.length > changesShown) lines.push(`   - …and ${ids.length - changesShown} more`)
     }
-    return {result: comparisonCounts(entry.status, comparison), lines}
+    return {result: presenceResult(document) ?? comparisonCounts(entry.status, comparison), lines}
   }
   const extraction = document?.extraction
-  const size = extraction
-    ? `${count(extraction.entities?.length ?? 0, 'entity', 'entities')}, ${count(extraction.relationships?.length ?? 0, 'relationship', 'relationships')}`
-    : 'extracted'
+  const size = !extraction ? 'extracted' : extractionPresence(extraction) === 'absent' ? 'not at this revision' : extractionSize(extraction)
   return {result: size, lines: noticeLines}
 }
 

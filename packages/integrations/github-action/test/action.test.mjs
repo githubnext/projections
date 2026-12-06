@@ -19,6 +19,7 @@ import {
   gitBlobSha,
   isComparison,
   newestInMajor,
+  presenceChange,
   releaseAsset,
   releaseTag,
   repositoryDirectory,
@@ -1410,5 +1411,77 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
     assert.match(result.stdout, /::warning title=Projections snapshots::Could not commit the snapshots .*contents: write/u)
   } finally {
     denied.close()
+  }
+})
+
+test("the summary says a pull request added or removed a projection's subject, not that every item changed", () => {
+  const job = id => ({id, kind: 'job', label: id})
+  const absent = {presence: 'absent', entities: [], relationships: [], missingInputs: ['.github/workflows/ci.yml']}
+  const present = {
+    presence: 'present',
+    entities: [job('build'), job('test')],
+    relationships: [{id: 'r', kind: 'needs', from: 'test', to: 'build'}],
+  }
+  const changes = ['build', 'test'].map(id => ({
+    id,
+    collection: 'entities',
+    before: [],
+    after: [id],
+    status: 'added',
+    correspondence: 'none',
+  }))
+  const manifest = {
+    repository: {owner: 'octo-org', name: 'delivery'},
+    subject: {kind: 'pull-request', number: 7, mergeBase: repeatedSha('c'), head: repeatedSha('b')},
+    run: {id: 10},
+    projections: [
+      {id: 'ci', status: 'changed', path: 'projections/ci.json'},
+      {id: 'old', status: 'changed', path: 'projections/old.json'},
+      {id: 'none', status: 'unchanged', path: 'projections/none.json'},
+      // An extraction whose presence is omitted is inferred, as before: empty with missing inputs is absent.
+      {id: 'legacy', status: 'changed', path: 'projections/legacy.json'},
+      // Reported present wins: empty, with an auxiliary input missing, isn't absent.
+      {id: 'aux', status: 'changed', path: 'projections/aux.json'},
+    ],
+  }
+  const {presence: _presence, ...inferred} = absent
+  const documents = new Map([
+    ['ci', {before: {extraction: absent}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}}],
+    ['old', {before: {extraction: present}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
+    ['none', {before: {extraction: absent}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
+    [
+      'legacy',
+      {before: {extraction: inferred}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}},
+    ],
+    [
+      'aux',
+      {
+        before: {extraction: {...absent, presence: 'present'}},
+        after: {extraction: present},
+        comparison: {changes, steps: [{changes: ['build', 'test']}]},
+      },
+    ],
+  ])
+  const text = summaryMarkdown(manifest, documents)
+  assert.match(text, /\| \x60ci\x60 \| Changed: added in this pull request \(2 entities, 1 relationship\) \|/u)
+  assert.match(text, /\| \x60old\x60 \| Changed: removed in this pull request \(2 entities, 1 relationship\) \|/u)
+  assert.match(text, /\| \x60none\x60 \| Unchanged: not at either revision \|/u)
+  assert.match(text, /\| \x60legacy\x60 \| Changed: added in this pull request \(2 entities, 1 relationship\) \|/u)
+  assert.match(text, /\| \x60aux\x60 \| Changed: 2 changes in 1 step: 2 added \|/u)
+  // Pushes extract one revision: an absent one says so instead of counting nothing.
+  const push = {
+    ...manifest,
+    subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('a')},
+    projections: [{id: 'ci', status: 'extracted', path: 'projections/ci.json'}],
+  }
+  assert.match(summaryMarkdown(push, new Map([['ci', {extraction: absent}]])), /\| \x60ci\x60 \| Extracted: not at this revision \|/u)
+})
+
+test("the Action's presence reading gives the engine's answer on the shared corpus", () => {
+  const corpus = JSON.parse(readFileSync(path.join(root, 'packages/schemas/fixtures/conformance.json'), 'utf8'))
+  const cases = corpus.cases.filter(item => item.request.operation === 'presence' && item.expectedResult)
+  assert.ok(cases.length > 0)
+  for (const {id, request, expectedResult} of cases) {
+    assert.equal(presenceChange(request.before, request.after), expectedResult.change, id)
   }
 })

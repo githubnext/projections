@@ -22,6 +22,7 @@ use std::{
 };
 
 mod lines;
+pub mod presence;
 mod range;
 mod reason;
 pub mod results;
@@ -296,7 +297,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         .iter()
         .filter_map(|change| {
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
-            (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
+            (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
                     "{} ({} change{}, {} step{})",
                     change.label(),
@@ -331,7 +332,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         format!("  {id}: {failed}\n")
     } else {
         format!(
-            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            "  {id}: {failed}changed in {} of {ran}{}{}{}\n",
             changed.len(),
             if changed.is_empty() {
                 String::new()
@@ -343,6 +344,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             } else {
                 format!("; only versions on {}", bumped.join(", "))
             },
+            presence::text(&mine, changes),
         )
     });
     if let Some(note) = signal::note(tally) {

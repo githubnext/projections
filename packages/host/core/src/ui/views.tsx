@@ -2,6 +2,7 @@ import {useState, type ReactNode} from 'react'
 import {type ViewSubject, type Row, describeChange, statusLabel} from '../model.js'
 import {comparisonLead} from '../review.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {viewPresence} from '../presence.js'
 import {figuresSentence, type SummaryFigure} from '../summary.js'
 import type {AnnotationMark} from '@githubnext/projections-renderer-sdk/protocol'
 import {AnnotationMarker} from './annotations.js'
@@ -211,11 +212,9 @@ export function TableView({subject, rows, total = rows.length, selectedId, onSel
 /** The host's built-in text view: a plain-language outline in reading order. */
 export function TextView({subject, rows, progress, selectedId, onSelect, annotations, onAnnotationActivate, summary}: BuiltInViewProps) {
   const marker = (row: Row) => <Marker row={row} annotations={annotations} onAnnotationActivate={onAnnotationActivate} />
-  // The summary bar's sentence, word for word, so the text says what the bar says.
-  const summarized =
-    summary?.length !== undefined && summary.length > 0 ? (
-      <p data-summary-sentence="">Summary: {figuresSentence(summary, subject.mode === 'comparison')}.</p>
-    ) : null
+  // The summary bar's sentence, word for word, so the text says what the bar says: its presence lead too, with no figures.
+  const sentence = summary ? figuresSentence(summary, subject.mode === 'comparison', undefined, viewPresence(subject)) : ''
+  const summarized = sentence ? <p data-summary-sentence="">Summary: {sentence}.</p> : null
   if (subject.mode === 'extraction') {
     const {extraction} = subject
     const relationships = new Map<string, Row[]>()

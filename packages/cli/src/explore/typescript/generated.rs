@@ -71,12 +71,18 @@ pub(super) fn ungenerated(project: &Path, tracked: &[String], directory: &str, m
 fn candidates(path: &str) -> Option<Vec<String>> {
     let name = path.rsplit('/').next().unwrap_or(path);
     if let Some(extension) = CODE.iter().find(|extension| name.ends_with(*extension)) {
-        // An ECMAScript module names its TypeScript source by its output (`./types.js` for `types.ts`).
+        // A module names its source by its output (`./types.js` for `types.ts`): the compiler reads the source, then a
+        // declaration, before the output itself.
         let stem = &path[..path.len() - extension.len()];
+        let declaration = match *extension {
+            ".mjs" | ".mts" => ".d.mts",
+            ".cjs" | ".cts" => ".d.cts",
+            _ => ".d.ts",
+        };
         return Some(
-            std::iter::once(path.to_owned())
-                .chain(tsconfig::with_source_extensions(path))
-                .chain([format!("{stem}.d.ts")])
+            tsconfig::with_source_extensions(path)
+                .into_iter()
+                .chain([format!("{stem}{declaration}"), path.to_owned()])
                 .collect(),
         );
     }
@@ -95,12 +101,14 @@ fn candidates(path: &str) -> Option<Vec<String>> {
             ".mts",
             ".cts",
             ".js",
+            ".jsx",
             ".mjs",
             ".cjs",
             "/index.ts",
             "/index.tsx",
             "/index.d.ts",
             "/index.js",
+            "/index.jsx",
         ]
         .iter()
         .map(|suffix| format!("{path}{suffix}"))
@@ -153,8 +161,14 @@ mod tests {
         assert_eq!(candidates("src/data.json"), None);
         let types = candidates("generated/types").unwrap();
         assert!(types.contains(&"generated/types.ts".to_owned()) && types.contains(&"generated/types/index.d.ts".to_owned()));
+        // The source first, then its declaration, then the output.
         let module = candidates("generated/types.js").unwrap();
-        assert!(module.contains(&"generated/types.ts".to_owned()) && module.contains(&"generated/types.d.ts".to_owned()));
+        assert_eq!(module.first().map(String::as_str), Some("generated/types.ts"));
+        assert_eq!(&module[module.len() - 2..], ["generated/types.d.ts", "generated/types.js"]);
+        let module = candidates("client.mjs").unwrap();
+        assert_eq!(module.first().map(String::as_str), Some("client.mts"));
+        assert!(module.contains(&"client.d.mts".to_owned()));
+        assert!(candidates("src/component").unwrap().contains(&"src/component/index.jsx".to_owned()));
         // A dotted name that isn't an extension is still a module.
         assert!(candidates("src/v1.2-client").unwrap().contains(&"src/v1.2-client.ts".to_owned()));
         assert!(candidates("src/user.model").unwrap().contains(&"src/user.model.ts".to_owned()));

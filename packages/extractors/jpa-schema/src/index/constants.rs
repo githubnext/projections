@@ -76,7 +76,7 @@ impl<'a> Index<'a> {
     fn value_at(&self, at: &At<'a>, expr: &Expr, depth: usize) -> Option<Constant> {
         match expr {
             Expr::Str(text) => Some(Constant::Str(text.clone())),
-            Expr::Num(text) => value::integer(text).map(Constant::Int),
+            Expr::Num(text) => value::integer(text, self.unit(at.file).kotlin).map(Constant::Int),
             Expr::Bool(value) => Some(Constant::Bool(*value)),
             Expr::Template(parts) => {
                 let texts = parts.iter().map(|part| self.value_at(at, part, depth).map(|value| value.display()));

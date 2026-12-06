@@ -74,7 +74,21 @@ async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice(
     assert_eq!(result["status"], "completed", "{result}");
     assert!(result.get("verification").is_none(), "{result}");
 
-    // Rules that can't be enforced never keep the extraction from being shown.
+    // Another projection's extractor made the extraction for `target`: target's rules judge it.
+    fs::write(
+        fixture.root.join("repo/.projections/target.rules.yaml"),
+        RULES.replace("not-the-fixture", "target-rule"),
+    )
+    .unwrap();
+    let job = fixture
+        .job(json!({"projectionId":"example","before":"working-tree","rulesProjectionId":"target"}))
+        .await;
+    let result = fixture.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(result["verification"]["projection"], "target", "{result}");
+    assert_eq!(result["verification"]["results"][0]["rule"], "target-rule");
+
+    // Rules that can't be enforced never keep the extraction from being shown:
+    // diagnostics say why, apart from the job's notices.
     fs::write(&rules, "format: projections.rules\nversion: 0\nrules: [{id: broken}]\n").unwrap();
     let job = fixture.job(json!({"projectionId":"example","before":"working-tree"})).await;
     let result = fixture.finished(job["id"].as_str().unwrap()).await;
@@ -82,8 +96,12 @@ async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice(
     conforms("job", &result);
     assert_eq!(result["extraction"]["format"], "projections.extraction");
     assert!(result.get("verification").is_none(), "{result}");
+    assert_eq!(result["notices"], json!([]), "{result}");
     assert!(
-        result["notices"][0].as_str().unwrap().contains("structural rules weren't enforced"),
+        result["verificationDiagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("example.rules.yaml"),
         "{result}"
     );
     fixture.close().await;

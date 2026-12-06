@@ -6,10 +6,12 @@ import type {Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
 import {
   enforcementWords,
+  verificationPasses,
   verificationSentence,
   verificationStatus,
   violationsFilter,
   violationsText,
+  type ExceptionProblem,
   type RuleViolation,
   type UnjudgedRule,
   type VerificationView,
@@ -84,10 +86,56 @@ function UnjudgedItem({rule}: {rule: UnjudgedRule}) {
   )
 }
 
+/** What to do about an exception that no longer fits the extraction, in words. */
+function ExceptionItem({problem}: {problem: ExceptionProblem}) {
+  const renames = Object.entries(problem.renames ?? {})
+  const what = renames.length
+    ? `The exception at \`${problem.exception}\` names items the extraction declares renamed (${renames.map(([from, to]) => `\`${from}\` → \`${to}\``).join(', ')}): \`projections enforce --record\` moves it, keeping its reason.`
+    : problem.problem === 'stale'
+      ? `The exception at \`${problem.exception}\` matches no violation: the debt it recorded is gone, so remove it (\`projections enforce --record\`).`
+      : `The budget at \`${problem.exception}\` is above the violations it covers: lower it (\`projections enforce --record\`).`
+  return (
+    <li className="pj:flex pj:min-w-0 pj:flex-col pj:gap-0.5" data-rule={problem.rule} data-exception={problem.problem}>
+      <span className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1.5">
+        <code className="pj:break-all pj:font-mono pj:font-medium">{problem.rule}</code>
+        <span className="pj:text-[11px] pj:text-muted-foreground">{problem.problem === 'stale' ? 'Stale' : 'Loose'}</span>
+      </span>
+      <span className="pj:break-words">
+        <Prose>{what}</Prose>
+      </span>
+    </li>
+  )
+}
+
+/** The exceptions to update, and why they weren't judged when recorded against another extractor or identity version. */
+function ExceptionsSection({verification: v}: {verification: VerificationView}) {
+  const id = useId()
+  if (!v.exceptionProblems.length && v.exceptionsOutdated === undefined) return null
+  return (
+    <section aria-labelledby={id} className="pj:flex pj:flex-col pj:gap-1.5" data-exceptions="">
+      <h4 id={id} className={subheading}>
+        Exceptions
+      </h4>
+      {v.exceptionsOutdated !== undefined && (
+        <p className="pj:break-words" data-exceptions-outdated="">
+          <Prose>{v.exceptionsOutdated}</Prose>
+        </p>
+      )}
+      {v.exceptionProblems.length > 0 && (
+        <ul className="pj:flex pj:min-w-0 pj:flex-col pj:gap-2">
+          {keyed(v.exceptionProblems, problem => problem.exception).map(([key, problem]) => (
+            <ExceptionItem key={key} problem={problem} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 /**
  * The verification as a whole: its enforcement and counts in words, the violations that belong to no single item
- * (a cycle through several, a disagreement among them), and the rules that couldn't judge the extraction, with what
- * they lacked.
+ * (a cycle through several, a disagreement among them), the rules that couldn't judge the extraction, with what
+ * they lacked, and the exceptions to update.
  */
 export function VerificationPanel({verification: v}: {verification: VerificationView}) {
   const documentId = useId()
@@ -118,6 +166,7 @@ export function VerificationPanel({verification: v}: {verification: Verification
           </ul>
         </section>
       )}
+      <ExceptionsSection verification={v} />
     </div>
   )
 }
@@ -125,13 +174,14 @@ export function VerificationPanel({verification: v}: {verification: Verification
 /**
  * The verification's figure at the summary bar's end: "2 rule violations", a toggle that shows only the items that
  * break a rule, and beside it a button that opens the whole verification (`VerificationPanel`). Without violating
- * items, that button alone says how the rules stand ("Rules pass", "1 rule inconclusive").
+ * items, that button alone says how the rules stand ("Rules pass", "1 rule inconclusive"), unless the toggle is on:
+ * then it stays, pressed, so the filter can be turned off.
  */
 export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
   const v = p.verification
   if (!v) return null
-  const filterable = p.violatingRows.length > 0
   const pressed = sameSummaryFilter(p.summaryFilter, violationsFilter)
+  const filterable = p.violatingRows.length > 0 || pressed
   const status = verificationStatus(v)
   return (
     <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
@@ -160,7 +210,7 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
               <ListChecks aria-hidden="true" />
             ) : (
               <>
-                {v.violations > 0 || v.unjudged.length > 0 ? <ShieldAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
+                {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
                 <span className="ph-cap">{status}</span>
               </>
             )}
@@ -171,7 +221,7 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
           align="end"
           collisionPadding={8}
           aria-label="Structural rules"
-          className="ph-verification-popover pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:p-1"
+          className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
         >
           <VerificationPanel verification={v} />
         </PopoverContent>

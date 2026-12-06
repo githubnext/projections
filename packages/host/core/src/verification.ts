@@ -32,6 +32,20 @@ export interface UnjudgedRule {
   error?: string
 }
 
+/**
+ * An exception the rules file records that no longer fits the extraction, which fails the rule though nothing violates
+ * it: `stale` (it matches no violation, or names items the extraction declares `renamed`) or `loose` (its budget is
+ * above the violations it covers).
+ */
+export interface ExceptionProblem {
+  rule: string
+  /** The exception's JSON pointer in the rules file. */
+  exception: string
+  problem: 'stale' | 'loose'
+  /** The renames that moved a stale exception's items, old ID to new. */
+  renames?: Readonly<Record<string, string>>
+}
+
 /** A verification document, read for the host's surfaces. */
 export interface VerificationView {
   document: Verification
@@ -44,6 +58,10 @@ export interface VerificationView {
   /** Violations that don't belong to a single item: a cycle through several, a disagreement among them, or none named. */
   documentViolations: readonly RuleViolation[]
   unjudged: readonly UnjudgedRule[]
+  /** Exceptions to update with `projections enforce --record`. */
+  exceptionProblems: readonly ExceptionProblem[]
+  /** Why the exceptions weren't judged, when they were recorded against another extractor or identity version. */
+  exceptionsOutdated?: string
   /** The violations whose evidence names each item, by `itemKey`, unexcepted first. */
   byItem: ReadonlyMap<string, readonly RuleViolation[]>
 }
@@ -68,14 +86,34 @@ function unjudgedText(unjudged: readonly UnjudgedRule[]): string {
   return `${rules(unjudged.length)} ${unjudged.every(rule => rule.outcome === 'inconclusive') ? 'inconclusive' : 'not judged'}`
 }
 
+/** `1 exception to update`, `2 exceptions to update`. */
+function exceptionsText(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? 'exception' : 'exceptions'} to update`
+}
+
+const outdatedText = 'exceptions need re-recording'
+
+/** Whether nothing the verification found keeps its rules from passing. */
+export function verificationPasses(view: VerificationView): boolean {
+  return view.enforcement === 'pass' && view.violations === 0 && view.unjudged.length === 0 && view.exceptionProblems.length === 0
+}
+
+/** Whether exceptions recorded against another extractor or identity version keep the rules from passing. */
+const outdated = (view: VerificationView) => view.exceptionsOutdated !== undefined && view.enforcement !== 'pass'
+
+/** The rules' standing when nothing more particular says it: `Rules pass`, `Rules warn`, `Rules fail`. */
+const standingText = (view: VerificationView) => `Rules ${view.enforcement}`
+
 /**
  * The verification in a few words, for the summary bar where no item breaks a rule: its unexcepted violations, else
- * the rules it couldn't judge, else `Rules pass`.
+ * the rules it couldn't judge, else its exceptions to update, else whether the rules pass.
  */
 export function verificationStatus(view: VerificationView): string {
   if (view.violations > 0) return violationsText(view.violations)
   if (view.unjudged.length > 0) return unjudgedText(view.unjudged)
-  return 'Rules pass'
+  if (view.exceptionProblems.length > 0) return exceptionsText(view.exceptionProblems.length)
+  if (outdated(view)) return 'Exceptions need re-recording'
+  return standingText(view)
 }
 
 /**
@@ -83,15 +121,18 @@ export function verificationStatus(view: VerificationView): string {
  * `Every rule passes, with 1 excepted rule violation.`
  */
 export function verificationSentence(view: VerificationView): string {
-  if (view.violations === 0 && view.unjudged.length === 0) {
+  if (verificationPasses(view)) {
     return `Every rule passes${view.excepted > 0 ? `, with ${exceptedText(view.excepted)}` : ''}.`
   }
   const parts = [
     ...(view.violations > 0 ? [violationsText(view.violations)] : []),
     ...(view.excepted > 0 ? [`${view.excepted.toLocaleString()} excepted`] : []),
     ...(view.unjudged.length > 0 ? [unjudgedText(view.unjudged)] : []),
+    ...(view.exceptionProblems.length > 0 ? [exceptionsText(view.exceptionProblems.length)] : []),
+    ...(outdated(view) ? [outdatedText] : []),
   ]
-  return `${parts.join(', ')}.`
+  const sentence = parts.join(', ') || standingText(view)
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
 }
 
 /** What a document's or a rule's enforcement means, in words. */
@@ -125,6 +166,16 @@ function wholeDocument(result: VerificationResult, violation: VerificationViolat
   return !violation.evidence.entities.length && !violation.evidence.relationships.length
 }
 
+/** A rule's stale and loose exceptions. */
+function ruleExceptionProblems(result: VerificationResult): ExceptionProblem[] {
+  const stale = result.staleExceptions.map((exception): ExceptionProblem => {
+    const renames = result.movedExceptions.find(moved => moved.exception === exception)?.renames
+    return {rule: result.rule, exception, problem: 'stale', ...(renames ? {renames} : {})}
+  })
+  const loose = result.looseExceptions.map((exception): ExceptionProblem => ({rule: result.rule, exception, problem: 'loose'}))
+  return [...stale, ...loose]
+}
+
 const unexceptedFirst = (a: RuleViolation, b: RuleViolation) => Number(a.excepted) - Number(b.excepted)
 
 /** Reads a verification document for the host's surfaces. */
@@ -132,6 +183,7 @@ export function verificationView(document: Verification): VerificationView {
   const byItem = new Map<string, RuleViolation[]>()
   const documentViolations: RuleViolation[] = []
   const unjudged: UnjudgedRule[] = []
+  const exceptionProblems: ExceptionProblem[] = []
   let violations = 0
   let excepted = 0
   for (const result of document.results) {
@@ -145,6 +197,7 @@ export function verificationView(document: Verification): VerificationView {
         ...(result.error ? {error: result.error} : {}),
       })
     }
+    exceptionProblems.push(...ruleExceptionProblems(result))
     for (const violation of result.violations) {
       const shown = ruleViolation(result, violation)
       if (shown.excepted) excepted += 1
@@ -154,7 +207,11 @@ export function verificationView(document: Verification): VerificationView {
         ...shown.evidence.entities.map(id => itemKey('entity', id)),
         ...shown.evidence.relationships.map(id => itemKey('relationship', id)),
       ]
-      for (const key of new Set(keys)) byItem.set(key, [...(byItem.get(key) ?? []), shown])
+      for (const key of new Set(keys)) {
+        const list = byItem.get(key)
+        if (list) list.push(shown)
+        else byItem.set(key, [shown])
+      }
     }
   }
   for (const [key, list] of byItem) byItem.set(key, list.toSorted(unexceptedFirst))
@@ -165,6 +222,14 @@ export function verificationView(document: Verification): VerificationView {
     excepted,
     documentViolations: documentViolations.toSorted(unexceptedFirst),
     unjudged,
+    exceptionProblems,
+    ...(document.exceptions.current
+      ? {}
+      : {
+          exceptionsOutdated:
+            document.exceptions.message ??
+            'The exceptions were recorded against another extractor or identity version: record them again (projections enforce --record).',
+        }),
     byItem,
   }
 }

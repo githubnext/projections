@@ -142,9 +142,13 @@ summary bar counts the violations ("2 rule violations"), a toggle that shows
 only the items that break a rule, and beside it opens the whole verification:
 violations that belong to no single item, such as a cycle, and rules that
 couldn't judge the extraction, with what they lacked. An item's details list the
-rules it breaks with their messages, and an excepted violation's reason. A rules
-file that can't be enforced never keeps the extraction from showing: a notice
-says why.
+rules it breaks with their messages, and an excepted violation's reason. Stale
+or loose exceptions, and exceptions recorded against another extractor, fail or
+warn the rules though nothing violates them: the summary bar says so ("1
+exception to update") and the panel says what to change. Editing the rules file
+enforces it again on the extractions shown. A rules file that can't be enforced
+never keeps the extraction from showing: a notice says why (in
+`projections view`, that it couldn't be; `projections enforce` says why).
 
 ## Record existing debt
 

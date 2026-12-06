@@ -7,7 +7,7 @@ import {Explorer} from '../shell/explorer.js'
 import {useTheme} from '../shell/theme.js'
 import {projectionTrust} from './definitions.js'
 import {explorerSections} from './explorer-sections.js'
-import {shownVerification} from './extraction-state.js'
+import {shownNotices, shownVerification} from './extraction-state.js'
 import {InspectorBody} from './inspector-body.js'
 import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
@@ -286,7 +286,7 @@ export function InspectorApp({
     reported:
       showing === 'artifact' && artifact?.notices?.length !== undefined && artifact.notices.length > 0
         ? artifact.notices
-        : (job?.notices ?? []),
+        : shownNotices(showing, pair.subject, projectionRows, {before, after}, viewer),
     shownBefore,
     shownAfter,
     viewer,

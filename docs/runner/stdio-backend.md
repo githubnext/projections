@@ -140,16 +140,17 @@ service tests validate these responses against it
   differs from `N`, or waits up to 20 seconds for a change. `changes` reports
   what moved since `N`: `definitions`, `working-tree` (files reported by
   `git status` that extractors read), and `extractor:<id>`, `renderer:<id>`,
-  `comparator:<id>`, or `scenarios:<id>` for a definition's declared files
-  (`sources`, extractor command files, comparator file, renderer bundle and dev
-  server record, or renderer `scenarios.json`). `complete` is false if `N` is
-  older than the 64 retained generations. `tree` holds the latest working-tree
-  Git tree hash (matching `provenance.execution.tree`) when available so clients
-  can tell which displayed extractions are stale. Changes are debounced until
-  files are quiet for 120 ms (up to 2 s max) so multi-step editor saves appear
-  as one clean event rather than half-written files; working-tree jobs wait the
-  same way and retry once with a note in `notices` if a failure coincided with
-  edits to definition, extractor, or comparator files.
+  `comparator:<id>`, `rules:<id>` or `scenarios:<id>` for a definition's
+  declared files (`sources`, extractor command files, comparator file, renderer
+  bundle and dev server record, its `<id>.rules.yaml`, or renderer
+  `scenarios.json`). `complete` is false if `N` is older than the 64 retained
+  generations. `tree` holds the latest working-tree Git tree hash (matching
+  `provenance.execution.tree`) when available so clients can tell which
+  displayed extractions are stale. Changes are debounced until files are quiet
+  for 120 ms (up to 2 s max) so multi-step editor saves appear as one clean
+  event rather than half-written files; working-tree jobs wait the same way and
+  retry once with a note in `notices` if a failure coincided with edits to
+  definition, extractor, or comparator files.
 - `GET /api/identity?projection=ID` returns the working tree's current identity
   for projection `ID` without running anything: `{"tree", "definitionDigest"}`.
   A working-tree extraction whose `provenance.execution.tree` and
@@ -254,12 +255,17 @@ service tests validate these responses against it
   active step's entire process tree. The last four runs are retained.
 - `POST /api/jobs` starts either a single extraction
   `{"projectionId", "before"}` (with optional `definitionRevision` so separately
-  extracted revisions share a `definitionDigest`) or a comparison
+  extracted revisions share a `definitionDigest`, and optional
+  `rulesProjectionId`, the projection whose structural rules judge the
+  extraction when another projection's extractor makes it) or a comparison
   `{"projectionId", "before", "after"}` (with optional `definition`: `base` or
   `head`).
 - `GET /api/jobs/:id` and `POST /api/jobs/:id/cancel` poll or cancel a job,
   returning
   `{"id", "status", "outputs", "diagnostics", "notices", "extraction" or "comparison"}`.
+  An extraction whose projection has a rules file in the revision whose
+  definition extracted it also has its `verification`, or, when the rules
+  couldn't be enforced, `verificationDiagnostics` saying why.
 - `GET /api/explore` (repository mode) returns `{"session", "candidates"}`,
   matching `projections explore --list --json` (`session` indicates whether this
   is an explore session).

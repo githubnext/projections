@@ -73,13 +73,14 @@ export {
   resolveSummaryFilter,
   rowViolations,
   verificationAnnotations,
+  verificationPasses,
   verificationSentence,
   verificationStatus,
   verificationView,
   violationsFilter,
   violationsText,
 } from './verification.js'
-export type {RuleViolation, UnjudgedRule, VerificationView} from './verification.js'
+export type {ExceptionProblem, RuleViolation, UnjudgedRule, VerificationView} from './verification.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'

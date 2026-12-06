@@ -251,7 +251,15 @@ export const JobResponseSchema = Type.Object({
   verification: Type.Optional(
     Opaque<Verification>(
       {format: Type.Literal('projections.verification'), version: Type.Literal(0)},
-      "What enforcing the projection's structural rules found in the extraction, when it has a rules file at the revision whose definition extracted it. Absent when it has none, and when the rules couldn't be enforced (a notice says why).",
+      "What enforcing the projection's structural rules found in the extraction, when it has a rules file at the revision whose definition extracted it. Absent when it has none, and when the rules couldn't be enforced (`verificationDiagnostics` says why).",
+    ),
+  ),
+  verificationDiagnostics: Type.Optional(
+    Type.Array(
+      Opaque<Diagnostic>(
+        {message: Type.String()},
+        "Why the projection's structural rules couldn't be enforced: an invalid rules file, say.",
+      ),
     ),
   ),
 })

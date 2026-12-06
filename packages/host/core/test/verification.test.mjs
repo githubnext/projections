@@ -181,3 +181,51 @@ test('the summary bar counts the violations as a filter toggle, and the details 
   assert.doesNotMatch(quiet, /data-violations/u)
   assert.match(quiet, /aria-label="Structural rules: Rules pass"/u)
 })
+
+test('stale and loose exceptions, and exceptions recorded for another extractor, keep the rules from reading as passing', () => {
+  const stale = result('cache-is-labelled', 'must', [], {
+    enforcement: 'fail',
+    staleExceptions: ['/rules/0/exceptions/0', '/rules/0/exceptions/1'],
+    movedExceptions: [{exception: '/rules/0/exceptions/1', renames: {cache: 'store'}}],
+    looseExceptions: ['/rules/0/exceptions/2'],
+  })
+  const failing = verificationView({...verification, enforcement: 'fail', results: [stale]})
+  assert.deepEqual(failing.exceptionProblems, [
+    {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/0', problem: 'stale'},
+    {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/1', problem: 'stale', renames: {cache: 'store'}},
+    {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/2', problem: 'loose'},
+  ])
+  assert.equal(verificationStatus(failing), '3 exceptions to update')
+  assert.equal(verificationSentence(failing), '3 exceptions to update.')
+  const controller = probe({verification: failing.document})
+  const bar = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
+  assert.match(bar, /aria-label="Structural rules: 3 exceptions to update"/u)
+  const panel = renderToStaticMarkup(createElement(VerificationPanel, {verification: failing}))
+  assert.match(panel, /Structural rules: Fails/u)
+  assert.match(panel, /data-exception="stale".*matches no violation/u)
+  assert.match(panel, /declares renamed \(<code[^>]*>cache<\/code> → <code[^>]*>store<\/code>\)/u)
+  assert.match(panel, /data-exception="loose".*is above the violations it covers/u)
+
+  const message = 'The exceptions were recorded against graph 1, and this extraction was made by graph 2.'
+  const outdated = verificationView({
+    ...verification,
+    enforcement: 'warn',
+    exceptions: {current: false, recordedWith: null, extractor: null, message},
+    results: [verification.results[2]],
+  })
+  assert.equal(verificationStatus(outdated), 'Exceptions need re-recording')
+  assert.equal(verificationSentence(outdated), '1 excepted, exceptions need re-recording.')
+  assert.match(renderToStaticMarkup(createElement(VerificationPanel, {verification: outdated})), /data-exceptions-outdated="">.*graph 1/u)
+  // Failing for no reason the document names, the rules still don't read as passing.
+  const bare = verificationView({...verification, enforcement: 'fail', results: []})
+  assert.equal(verificationStatus(bare), 'Rules fail')
+  assert.equal(verificationSentence(bare), 'Rules fail.')
+})
+
+test('the violations toggle stays, pressed, while its filter is on and no item breaks a rule', () => {
+  const clean = {...verification, enforcement: 'pass', results: [verification.results[2]]}
+  const controller = probe({verification: clean, initialSummaryFilter: violationsFilter})
+  assert.deepEqual(controller.violatingRows, [])
+  const bar = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
+  assert.match(bar, /class="[^"]*ph-violations-toggle[^"]*" aria-pressed="true"/u)
+})

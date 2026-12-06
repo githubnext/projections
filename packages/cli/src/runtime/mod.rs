@@ -39,7 +39,7 @@ pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
-pub use verify::{RulesSource, Verify, canonical_inputs, test as test_rules, verify};
+pub use verify::{RulesSource, Verify, canonical_inputs, rules_paths, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,

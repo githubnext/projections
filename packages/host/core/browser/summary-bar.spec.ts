@@ -284,4 +284,11 @@ test('structural rules: violating items are marked and counted as a filter, and 
   await expect(panel).toContainText('Structural rules: Fails')
   await expect(panel).toContainText('Across several items')
   await expect(panel).toContainText('Not declared complete: data.docs')
+  // However long the verification, the panel stays within the viewport and scrolls.
+  const box = await panel.evaluate(element => ({
+    overflow: getComputedStyle(element).overflowY,
+    maxHeight: getComputedStyle(element).maxHeight,
+  }))
+  expect(box.overflow).toBe('auto')
+  expect(box.maxHeight).not.toBe('none')
 })

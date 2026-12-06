@@ -511,7 +511,17 @@
             "version": {"type": "number", "const": 0}
           },
           "additionalProperties": true,
-          "description": "What enforcing the projection's structural rules found in the extraction, when it has a rules file at the revision whose definition extracted it. Absent when it has none, and when the rules couldn't be enforced (a notice says why)."
+          "description": "What enforcing the projection's structural rules found in the extraction, when it has a rules file at the revision whose definition extracted it. Absent when it has none, and when the rules couldn't be enforced (`verificationDiagnostics` says why)."
+        },
+        "verificationDiagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["message"],
+            "properties": {"message": {"type": "string"}},
+            "additionalProperties": true,
+            "description": "Why the projection's structural rules couldn't be enforced: an invalid rules file, say."
+          }
         }
       }
     }

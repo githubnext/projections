@@ -104,6 +104,10 @@ export interface RowState {
   document?: ExtractionDocument
   /** What enforcing the projection's structural rules found in `document`, when it has a rules file. */
   verification?: Verification | undefined
+  /** Why the projection's structural rules couldn't be enforced on `document`. */
+  verificationError?: string | undefined
+  /** What the job that extracted `document` noted, such as that the projection's files changed while it read them. */
+  notices?: readonly string[] | undefined
   /** The definition revision it applied. */
   definition?: string
 }

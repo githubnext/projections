@@ -6,6 +6,7 @@ import {parseComparatorResponse} from '../dist/ui/client/comparator.js'
 import {parseFixtureCatalog} from '../dist/ui/client/fixtures.js'
 import {parseRendererList} from '../dist/ui/client/renderers.js'
 import {InspectorRequestError} from '../dist/ui/transport.js'
+import {mentionsPath} from '../dist/ui/app/page.js'
 import {InspectorApp, artifactChoices} from '../dist/ui/index.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -431,4 +432,49 @@ test('a finished extraction job carries its verification to the row it presents,
   const next = {...row, ...jobOutcome({...job, verification: undefined}, {projection: 'p'}, undefined)}
   assert.equal(next.verification, undefined)
   await assert.rejects(client.job('job-2'), /response to GET \/api\/jobs\/:id is invalid at \/verification\/format/u)
+})
+
+test('each extraction keeps its own notices and why its rules weren’t enforced, which the viewer says without a path', async () => {
+  const {jobOutcome, shownNotices} = await import('../dist/ui/app/extraction-state.js')
+  const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'p', title: 'P', renderer: 'graph'}, extraction: {}}
+  const failed = {
+    id: 'job-1',
+    status: 'completed',
+    outputs: [],
+    diagnostics: [],
+    notices: ['The projection’s files changed while they were read.'],
+    extraction,
+    verificationDiagnostics: [{message: '.projections/p.rules.yaml is invalid'}],
+  }
+  const rows = {
+    'working-tree': {status: 'done', ...jobOutcome(failed, {projection: 'p'}, undefined)},
+    HEAD: {
+      status: 'done',
+      ...jobOutcome({...failed, id: 'job-2', notices: [], verificationDiagnostics: undefined}, {projection: 'p'}, undefined),
+    },
+  }
+  const shown = after => ({before: 'HEAD', after})
+  assert.deepEqual(shownNotices('live', {mode: 'extraction'}, rows, shown('working-tree'), false), [
+    'The projection’s files changed while they were read.',
+    "The projection's structural rules couldn't be enforced: .projections/p.rules.yaml is invalid",
+  ])
+  const viewer = shownNotices('live', {mode: 'extraction'}, rows, shown('working-tree'), true)
+  assert.equal(viewer.length, 2)
+  assert.ok(!mentionsPath(viewer[1]), viewer[1])
+  // Another extraction's job, run later, neither removes nor takes these.
+  assert.deepEqual(shownNotices('live', {mode: 'extraction'}, rows, shown('HEAD'), false), [])
+  assert.deepEqual(shownNotices('live', {mode: 'comparison'}, rows, shown('working-tree'), false), [
+    'The projection’s files changed while they were read.',
+  ])
+  assert.deepEqual(shownNotices('artifact', {mode: 'extraction'}, rows, shown('working-tree'), false), [])
+})
+
+test("a change to a projection's rules makes stale the extractions that read them: the working tree definition's", async () => {
+  const {changeSet} = await import('../dist/ui/app/change-set.js')
+  const set = changeSet({changes: ['rules:p', 'working-tree'], complete: true})
+  assert.equal(set.stale('p', 'HEAD~1', 'working-tree'), true)
+  assert.equal(set.extractAgain('p', 'HEAD~1', 'working-tree'), true)
+  assert.equal(set.stale('p', 'HEAD~1', 'HEAD'), false)
+  assert.equal(set.stale('q', 'HEAD~1', 'working-tree'), false)
+  assert.equal(changeSet({changes: ['working-tree'], complete: true}).stale('p', 'HEAD~1', 'working-tree'), false)
 })

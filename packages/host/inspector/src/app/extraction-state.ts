@@ -44,8 +44,9 @@ export function rememberExtracted(cache: Map<string, RowState>, rows: Record<str
 type Definition = InspectorDefinitionList['definitions'][number]
 
 /**
- * A finished job's row state: done with its extraction, cancelled, or failed with why. Another projection's extractor
- * ran (an override, `runAs`): its extraction is this projection's (`own`).
+ * A finished job's row state: done with its extraction, its verification and its job's notices, cancelled, or failed
+ * with why. Another projection's extractor ran (an override, `runAs`): its extraction is this projection's (`own`), and
+ * the job enforced this projection's rules on it (`rulesProjectionId`).
  */
 export function jobOutcome(
   update: InspectorJob,
@@ -65,8 +66,14 @@ export function jobOutcome(
             },
           }
         : update.extraction
-    // A new extraction replaces the last one's verification, with its own or none.
-    return {status: 'done', document, verification: update.verification}
+    // A new extraction replaces the last one's verification and notices, with its own or none.
+    return {
+      status: 'done',
+      document,
+      verification: update.verification,
+      verificationError: update.verificationDiagnostics?.map(diagnostic => diagnostic.message).join('\n'),
+      notices: update.notices?.length !== undefined && update.notices.length > 0 ? update.notices : undefined,
+    }
   }
   if (update.status === 'cancelled') return {status: 'cancelled'}
   const message =
@@ -74,6 +81,36 @@ export function jobOutcome(
       ? 'The extractor completed without an extraction.'
       : (update.diagnostics[0]?.message ?? 'Extraction failed.')
   return {status: 'failed', error: message}
+}
+
+/**
+ * Why the projection's structural rules couldn't be enforced, as a notice. An agent's page (`viewer`) names no files,
+ * so there it says only that they weren't, and where to find out why.
+ */
+export function rulesNotice(error: string, viewer: boolean): string {
+  return viewer
+    ? "The projection's structural rules couldn't be enforced, so no rule violations are shown: projections enforce says why."
+    : `The projection's structural rules couldn't be enforced: ${error}`
+}
+
+/**
+ * The notices of the extractions shown live (`before` too, in a comparison): what each one's job noted, and, for an
+ * extraction shown alone, why its rules couldn't be enforced. Each stays with its extraction, whichever job ran last.
+ */
+export function shownNotices(
+  showing: 'live' | 'artifact',
+  subject: ViewSubject | undefined,
+  rows: Record<string, RowState>,
+  shown: {before: string | undefined; after: string | undefined},
+  viewer: boolean,
+): string[] {
+  if (showing !== 'live' || !subject) return []
+  const refs = subject.mode === 'comparison' ? [shown.before, shown.after] : [shown.after]
+  return refs.flatMap(ref => {
+    const row = ref ? rows[ref] : undefined
+    const error = subject.mode === 'extraction' ? row?.verificationError : undefined
+    return [...(row?.notices ?? []), ...(error ? [rulesNotice(error, viewer)] : [])]
+  })
 }
 
 /**

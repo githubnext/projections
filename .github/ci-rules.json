@@ -276,9 +276,15 @@
       }
     },
     "release-config": {
-      "description": "The release workflow matches dist-workspace.toml, and dist plans the release: the release configuration dist reads",
+      "description": "The release workflow matches dist-workspace.toml, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",
       "when": {
-        "changes": ["dist-workspace.toml", ".github/release-build-setup.yml", "**/Cargo.toml"]
+        "changes": [
+          "dist-workspace.toml",
+          ".github/release-build-setup.yml",
+          "**/Cargo.toml",
+          "CHANGELOG.md",
+          "tools/scripts/release-notes.mjs"
+        ]
       }
     },
     "coverage": {

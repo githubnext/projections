@@ -1,0 +1,228 @@
+// A release's GitHub notes: the body dist writes to dist-manifest.json (announcement_github_body: `## Release Notes`,
+// the version's CHANGELOG.md section, then dist's install, download and attestation sections), fitted to the 125,000
+// characters GitHub allows a release body. Too long, its Fixes section becomes a link to the tag's CHANGELOG.md; still too
+// long, so do the whole notes. release-approval.yml drafts the release with them, and dist publishes that draft
+// (create-release = false in dist-workspace.toml), so the notes never pass through an environment variable, which Linux
+// limits to 128 KiB (v0.3.5 failed there), and a release never fails at its last step over its notes' length.
+// docs/maintainers/releasing.md#release-notes.
+//
+//   node tools/scripts/release-notes.mjs draft --manifest dist-manifest.json --tag v0.2.0 --out DIR [--changelog CHANGELOG.md]
+//       writes DIR/title and DIR/notes.md, the body fitted to the limit
+//   node tools/scripts/release-notes.mjs check [--manifest plan.json]
+//       fails unless the body fits as it is. Without a manifest, the release this checkout would cut: unless its tag
+//       exists, it plans it with `dist plan --tag` (DIST names dist), as CI's release-config job does for the release
+//       pull request. A tagged version's notes are already released, so it leaves them alone.
+import {spawnSync} from 'node:child_process'
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {join, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {parseArgs} from 'node:util'
+
+/** The most characters GitHub accepts in a release body. tools/cli/src/lib/release-notes.ts checks against it too. */
+export const releaseBodyLimit = 125_000
+
+/** A body's length as GitHub counts it, or more: UTF-16 code units are never fewer than characters. */
+export const bodyLength = text => text.length
+
+const notesHeading = '## Release Notes'
+
+/** Each Markdown heading outside fenced code: its level, text and the offset its line starts at. */
+function headings(markdown) {
+  const found = []
+  let fence
+  let offset = 0
+  for (const line of markdown.split('\n')) {
+    const marker = /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
+    if (fence) {
+      if (marker?.startsWith(fence.charAt(0)) && marker.length >= fence.length && line.trim() === marker) fence = undefined
+    } else if (marker) {
+      fence = marker
+    } else {
+      const heading = /^(#{1,6})[ \t](.*)$/u.exec(line)
+      if (heading) {
+        // Without an optional closing sequence of #s.
+        const text = heading[2].trim()
+        const closing = text.search(/[ \t]#+$/u)
+        found.push({level: heading[1].length, text: closing < 0 ? text : text.slice(0, closing).trimEnd(), offset})
+      }
+    }
+    offset += line.length + 1
+  }
+  return found
+}
+
+/** GitHub's heading anchor: lowercase, punctuation other than `-` and `_` dropped, each space a hyphen. */
+const slug = text =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+    .replaceAll(' ', '-')
+
+/**
+ * The anchor, in CHANGELOG.md as GitHub renders it, of `tag`'s Fixes heading (its version section's, or for a
+ * prerelease without one its base version's), else of that section, else none.
+ */
+export function changelogAnchor(changelog, tag) {
+  const all = headings(changelog)
+  const seen = new Map()
+  const anchors = all.map(heading => {
+    const base = slug(heading.text)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    return count ? `${base}-${count}` : base
+  })
+  const version = tag.replace(/^v/u, '')
+  const candidates = [version, version.replace(/-.*$/u, '')]
+  for (const candidate of candidates) {
+    const start = all.findIndex(heading => heading.level === 2 && heading.text === `v${candidate}`)
+    if (start < 0) continue
+    for (let index = start + 1; index < all.length && all[index].level > 2; index += 1) {
+      if (all[index].level === 3 && all[index].text === 'Fixes') return anchors[index]
+    }
+    return anchors[start]
+  }
+  return ''
+}
+
+/** Where in `body` its `## Release Notes` and their `### Fixes` run, as `[start, end)` offsets. */
+function regions(body) {
+  const all = headings(body)
+  const notes = all.findIndex(heading => heading.level === 2 && heading.text === 'Release Notes')
+  if (notes < 0) return {}
+  const notesEnd = all.slice(notes + 1).find(heading => heading.level <= 2)?.offset ?? body.length
+  const fixes = all.findIndex(
+    (heading, index) => index > notes && heading.offset < notesEnd && heading.level === 3 && heading.text === 'Fixes',
+  )
+  const fixesEnd = fixes < 0 ? undefined : (all.slice(fixes + 1).find(heading => heading.level <= 3)?.offset ?? body.length)
+  return {
+    notes: [all[notes].offset, notesEnd],
+    ...(fixes < 0 ? {} : {fixes: [all[fixes].offset, Math.min(fixesEnd, notesEnd)]}),
+  }
+}
+
+/** The Fixes section's length in `body`, or 0 without one. */
+export function fixesLength(body) {
+  const {fixes} = regions(body)
+  return fixes ? bodyLength(body.slice(fixes[0], fixes[1])) : 0
+}
+
+const splice = (text, [start, end], replacement) => `${text.slice(0, start)}${replacement}${text.slice(end)}`
+
+/**
+ * `body` fitted to `limit`: as it is, else with its Fixes section a link to `changelogUrl`, else with its release notes
+ * that link. `shortened` says which; it throws only if dist's own sections are over the limit.
+ */
+export function fitReleaseBody(body, {changelogUrl, limit = releaseBodyLimit}) {
+  if (bodyLength(body) <= limit) return {body, shortened: undefined}
+  const allows = `the ${limit.toLocaleString('en-US')} characters GitHub allows a release`
+  const {notes, fixes} = regions(body)
+  if (fixes) {
+    const linked = splice(
+      body,
+      fixes,
+      `### Fixes\n\nThis release's fixes are in [CHANGELOG.md](${changelogUrl}): with them, these notes are longer than ${allows}.\n\n`,
+    )
+    if (bodyLength(linked) <= limit) return {body: linked, shortened: 'fixes'}
+  }
+  if (notes) {
+    const linked = splice(
+      body,
+      notes,
+      `${notesHeading}\n\nThis release's notes are in [CHANGELOG.md](${changelogUrl}): they're longer than ${allows}.\n\n`,
+    )
+    if (bodyLength(linked) <= limit) return {body: linked, shortened: 'notes'}
+  }
+  throw new Error(`The release body is ${bodyLength(body).toLocaleString('en-US')} characters without its notes, over ${allows}`)
+}
+
+/** Why `manifest`'s body doesn't fit a GitHub release, and what to shorten, or undefined when it fits. */
+export function checkReleaseBody(manifest, limit = releaseBodyLimit) {
+  const body = manifest.announcement_github_body ?? ''
+  const length = bodyLength(body)
+  if (length <= limit) return undefined
+  const tag = manifest.announcement_tag ?? 'This release'
+  const over = length - limit
+  const fixes = fixesLength(body)
+  const format = number => number.toLocaleString('en-US')
+  const advice =
+    fixes >= over
+      ? `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
+      : fixes
+        ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`
+        : 'trim its sections'
+  return `${tag}'s GitHub release body would be ${format(length)} characters, ${format(over)} over the ${format(limit)} GitHub allows. Shorten its CHANGELOG.md section by at least ${format(over)} characters before tagging: ${advice}. Tagged as it is, the release still publishes, with its Fixes section (or all its notes) replaced by a link to CHANGELOG.md.`
+}
+
+/**
+ * The manifest `dist plan` writes for the release this checkout would cut, or undefined once its tag exists: a tagged
+ * version's notes are released. If the tags can't be listed, it plans anyway, so the check never passes unchecked.
+ */
+function untaggedPlan(root) {
+  const cargo = readFileSync(join(root, 'Cargo.toml'), 'utf8')
+  const version = /^\[workspace\.package\][^[]+?^version\s*=\s*"([^"]+)"/mu.exec(cargo)?.[1]
+  if (!version) throw new Error('Cargo.toml has no [workspace.package] version')
+  const tag = `v${version}`
+  const {GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repository} = process.env
+  const remote = server && repository ? `${server}/${repository}.git` : 'origin'
+  const listed = spawnSync('git', ['ls-remote', '--exit-code', '--tags', remote, `refs/tags/${tag}`], {cwd: root, encoding: 'utf8'})
+  if (listed.status === 0) return {tag}
+  const planned = spawnSync(process.env.DIST || 'dist', ['plan', `--tag=${tag}`, '--output-format=json'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (planned.error || planned.status !== 0) {
+    throw new Error(`dist plan --tag=${tag} failed: ${planned.error?.message ?? planned.stderr.trim()}`)
+  }
+  return {tag, manifest: JSON.parse(planned.stdout)}
+}
+
+// Run as a script, not imported.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const {positionals, values} = parseArgs({
+    allowPositionals: true,
+    options: {manifest: {type: 'string'}, tag: {type: 'string'}, out: {type: 'string'}, changelog: {type: 'string'}},
+  })
+  const [command] = positionals
+  const fail = message => {
+    console.error(message)
+    process.exit(1)
+  }
+  if (!['draft', 'check'].includes(command) || (command === 'draft' && !values.manifest)) {
+    fail('Usage: release-notes.mjs draft --manifest FILE --tag TAG --out DIR [--changelog FILE] | check [--manifest FILE]')
+  }
+  const planned = values.manifest ? undefined : untaggedPlan(fileURLToPath(new URL('../../', import.meta.url)))
+  if (planned && !planned.manifest) {
+    console.log(`${planned.tag} is tagged, so its notes are already released.`)
+    process.exit(0)
+  }
+  const manifest = planned?.manifest ?? JSON.parse(readFileSync(values.manifest, 'utf8'))
+  if (command === 'check') {
+    const problem = checkReleaseBody(manifest)
+    if (problem) fail(`::error file=CHANGELOG.md,title=Release notes too long::${problem}`)
+    console.log(
+      `${manifest.announcement_tag}'s GitHub release body is ${bodyLength(manifest.announcement_github_body ?? '').toLocaleString('en-US')} characters, within the ${releaseBodyLimit.toLocaleString('en-US')} GitHub allows.`,
+    )
+  } else {
+    const {tag, out} = values
+    if (!tag || !out) fail('draft takes --tag and --out')
+    if (manifest.announcement_tag !== tag) fail(`dist-manifest.json announces ${manifest.announcement_tag}, not ${tag}`)
+    const changelog = values.changelog ? readFileSync(values.changelog, 'utf8') : ''
+    const anchor = changelogAnchor(changelog, tag)
+    const server = process.env.GITHUB_SERVER_URL || 'https://github.com'
+    const repository = process.env.GITHUB_REPOSITORY || 'githubnext/projections'
+    const changelogUrl = `${server}/${repository}/blob/${tag}/CHANGELOG.md${anchor ? `#${anchor}` : ''}`
+    const body = manifest.announcement_github_body ?? ''
+    const fitted = fitReleaseBody(body, {changelogUrl})
+    mkdirSync(out, {recursive: true})
+    writeFileSync(join(out, 'title'), manifest.announcement_title ?? tag)
+    writeFileSync(join(out, 'notes.md'), fitted.body)
+    if (fitted.shortened) {
+      const what = fitted.shortened === 'fixes' ? 'its Fixes section' : 'its release notes'
+      console.log(
+        `::warning title=Release notes shortened::${tag}'s notes are ${bodyLength(body).toLocaleString('en-US')} characters, over the ${releaseBodyLimit.toLocaleString('en-US')} GitHub allows a release, so ${what} became a link to ${changelogUrl}.`,
+      )
+    }
+    console.log(`${tag}: ${bodyLength(fitted.body).toLocaleString('en-US')} characters of notes`)
+  }
+}

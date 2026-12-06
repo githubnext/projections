@@ -54,10 +54,21 @@ pub(super) fn sources(value: &Value, normalized: &mut Value, label: &str) -> Res
 
 /// Every repository path whose content belongs to the definition's components
 /// (declared relative to its project; see [`crate::project::check`]).
-/// A custom comparator's comparator file always belongs to it, declared or not, so
-/// the definition digest identifies exactly what explains a comparison.
+/// A custom comparator's comparator file always belongs to it, declared or not.
 pub fn definition_sources(definition: &Value) -> Vec<String> {
-    let mut paths: Vec<String> = ["extractor", "comparator", "renderer"]
+    component_sources(definition, &["extractor", "comparator", "renderer"])
+}
+
+/// The [`definition_sources`] of the components that produce extractions and
+/// comparisons, the extractor and the comparator: what the definition digest
+/// covers, so it identifies exactly what explains a comparison. A renderer
+/// only draws them, so editing its sources never makes extractions incomparable.
+pub fn extraction_sources(definition: &Value) -> Vec<String> {
+    component_sources(definition, &["extractor", "comparator"])
+}
+
+fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
+    let mut paths: Vec<String> = components
         .iter()
         .filter_map(|component| definition[component]["sources"].as_array())
         .flatten()

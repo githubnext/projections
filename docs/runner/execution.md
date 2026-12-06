@@ -195,18 +195,20 @@ because the container image doesn't include the Projections executable.
 Every saved extraction records its definition and `definitionDigest`: the
 SHA-256 of the RFC 8785 canonical definition, followed (for nested projects) by
 its project directory, followed by the repository path and bytes of every file
-under each declared `sources` path across the extractor, comparator, and
-renderer (plus the comparator file itself) from the definition revision in
-sorted order. Two extractions can be compared only if their digests match;
-otherwise the error tells you whether the definition itself or its declared
-component sources differ.
+under each declared `sources` path of the extractor and comparator (plus the
+comparator file itself) from the definition revision in sorted order. The
+renderer's `sources` aren't included: a renderer only draws extractions and
+comparisons, so editing it, even while a comparison runs, never makes them
+incomparable. Two extractions can be compared only if their digests match;
+otherwise the error tells you whether the definition itself or its extractor's
+or comparator's declared sources differ.
 
 If the other revision defines the projection differently, the comparison still
 runs and surfaces a **notice** explaining whether the other revision changed the
-definition, changed its declared component sources, or doesn't define the
-projection, and suggesting `--definition head` (or `base`) to run that
-revision's code. Text output prints notices ahead of the steps, and comparison
-documents include them in `notices`.
+definition, changed its extractor's or comparator's declared sources, or doesn't
+define the projection, and suggesting `--definition head` (or `base`) to run
+that revision's code. Text output prints notices ahead of the steps, and
+comparison documents include them in `notices`.
 
 ### Comparators
 

@@ -247,7 +247,7 @@ impl Runner {
             Ok(other_digest) if other_digest == digest => None,
             _ => Some(format!(
                 "The {other_side} revision changes the component code of projection {shown} (declared sources: {}). {advice}",
-                artifact::definition_sources(definition)
+                artifact::extraction_sources(definition)
                     .iter()
                     .map(|source| code(source))
                     .collect::<Vec<_>>()

@@ -11,6 +11,7 @@
 
 mod attributes;
 mod document;
+mod json;
 mod media;
 mod messages;
 mod operations;
@@ -24,9 +25,7 @@ pub use document::{Document, Shared, Specification};
 
 use anyhow::ensure;
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{
-    Access, Context, Descriptor, Determinism, Trust, extraction, input, parse_json, parse_yaml, strings, without_bom,
-};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction, input, parse_yaml, strings, without_bom};
 use serde_json::{Value, json};
 
 pub const ID: &str = "openapi-spec";
@@ -80,7 +79,7 @@ pub fn parse(path: &str, source: &str) -> Result<Value> {
     let lower = path.to_ascii_lowercase();
     let json = lower.ends_with(".json") || !(lower.ends_with(".yaml") || lower.ends_with(".yml")) && source.trim_start().starts_with('{');
     if json {
-        parse_json(source).with_context(|| format!("{path} isn't valid JSON"))
+        json::parse(source).with_context(|| format!("{path} isn't valid JSON"))
     } else {
         parse_yaml(source, path)
     }

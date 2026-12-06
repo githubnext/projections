@@ -112,7 +112,8 @@ type Preference = (bool, bool, usize, String);
 fn api(file: &str, text: &str) -> Option<(Api, Preference)> {
     let lower = file.to_ascii_lowercase();
     let root = if lower.ends_with(".json") {
-        projections_extractor_sdk::parse_json(text).ok()?
+        // Not the Engine's reader, which refuses integers past JavaScript's safe range, as `int64` bounds are.
+        serde_json::from_str(projections_extractor_sdk::without_bom(text)).ok()?
     } else {
         projections_extractor_sdk::parse_yaml(text, file).ok()?
     };
@@ -364,7 +365,7 @@ mod tests {
         );
         write(
             "api/generated/openapi.json",
-            r#"{"openapi": "3.0.1", "info": {"title": "Photos"}, "servers": [{"url": "https://photos.example.com/v1/"}], "paths": {"/photos/{id}": {"get": {}}, "/photos": {"post": {}, "get": {}}}}"#,
+            r#"{"openapi": "3.0.1", "info": {"title": "Photos"}, "servers": [{"url": "https://photos.example.com/v1/"}], "paths": {"/photos/{id}": {"get": {}}, "/photos": {"post": {}, "get": {}}}, "components": {"schemas": {"Id": {"type": "integer", "maximum": 9223372036854775807}}}}"#,
         );
         // Another API, one with the same title but other paths, one with the same paths but other operations on them, and
         // one whose path items it doesn't follow, stay apart.

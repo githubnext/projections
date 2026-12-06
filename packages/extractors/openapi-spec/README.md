@@ -40,7 +40,10 @@ it is quick and works on every revision. The input is also the projection's
 [scope](../../../docs/runner/execution.md#scopes), so a commit that doesn't
 touch the document reuses its extraction.
 
-- JSON is parsed by the Engine, YAML by the SDK's `parse_yaml` (YAML 1.2's core
+- JSON is parsed with every number as it is written: unlike the Engine's reader,
+  which holds numbers to JavaScript's safe-integer range, it reads an `int64`
+  bound such as `9223372036854775807` exactly, and keeps an integer past 64 bits
+  as its digits. YAML is parsed by the SDK's `parse_yaml` (YAML 1.2's core
   schema, so YAML's unquoted `swagger: 2.0` reads as Swagger 2.0).
 - A local `$ref` to a schema or to a shared parameter, request body or response
   is not followed: it reads as its name, `Pet` or `NotFound`, so a change to it

@@ -271,3 +271,38 @@ fn a_shared_declaration_that_refers_to_another_reads_as_its_name() {
     assert_eq!(signature("response:NotFound"), json!("Problem"));
     assert_eq!(signature("parameter:pageSize"), json!("limit"));
 }
+
+#[test]
+fn integers_past_javascripts_safe_range_are_read_exactly() {
+    let json = r#"{"openapi": "3.0.3", "info": {"title": "Big", "version": "1"}, "paths": {}, "components": {"schemas": {
+        "Id": {"type": "integer", "format": "int64", "minimum": -9223372036854775808, "maximum": 9223372036854775807},
+        "Huge": {"type": "integer", "minimum": 18446744073709551615, "maximum": 123456789012345678901234567890},
+        "Ratio": {"type": "number", "maximum": 1.5e300, "description": "\"9223372036854775807\" in a string stays a string"}
+    }}}"#;
+    let yaml = "openapi: 3.0.3\ninfo: {title: Big, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    Id: {type: integer, format: int64, minimum: -9223372036854775808, maximum: 9223372036854775807}\n";
+    for (path, source) in [("openapi.json", json), ("openapi.yaml", yaml)] {
+        let root = crate::parse(path, source).unwrap();
+        let (extraction, _) = crate::extract(&root, path, &[]).unwrap();
+        let signature = |id: &str| {
+            let entities = extraction["entities"].as_array().unwrap();
+            entities
+                .iter()
+                .find(|entity| entity["id"] == id)
+                .map(|entity| entity["data"]["signature"].clone())
+        };
+        assert_eq!(
+            signature("schema:Id"),
+            Some(json!("integer(minimum: -9223372036854775808, maximum: 9223372036854775807)")),
+            "{path}"
+        );
+        if path.ends_with(".json") {
+            assert_eq!(
+                signature("schema:Huge"),
+                Some(json!(
+                    "integer(minimum: 18446744073709551615, maximum: 123456789012345678901234567890)"
+                ))
+            );
+            assert_eq!(signature("schema:Ratio"), Some(json!("number(maximum: 1.5e+300)")));
+        }
+    }
+}

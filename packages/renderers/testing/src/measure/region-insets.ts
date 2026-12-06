@@ -8,6 +8,13 @@ import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
  */
 export const regionInset = {block: 2, inline: 4}
 
+/** How far an outline's offset may sit short of its width and still count as drawn inside its box: float noise. */
+const offsetSlop = 0.01
+/** How far a line's box may reach past its region's and still count as inside it: a client rect's rounding. */
+const rectSlop = 0.5
+/** How far short of `regionInset` a gap may fall and still pass: half a device pixel's antialiasing at 2x. */
+const insetSlop = 0.25
+
 const transparent = (color: string) => colorAlpha(color) <= 0.01
 
 /** Whether a box paints a surface of its own: a background color or image. */
@@ -42,7 +49,7 @@ function edgeWidths(style: CSSStyleDeclaration): {top: number; bottom: number; l
   // An outline drawn wholly inside its box (offset in by at least its width, as a removed run's dashes are) reaches as
   // far in as its offset.
   const outline =
-    style.outlineStyle !== 'none' && !transparent(style.outlineColor) && px(style.outlineOffset) <= -px(style.outlineWidth) + 0.01
+    style.outlineStyle !== 'none' && !transparent(style.outlineColor) && px(style.outlineOffset) <= -px(style.outlineWidth) + offsetSlop
       ? -px(style.outlineOffset)
       : 0
   const edge = (side: string) => border(side) || spread || outline
@@ -147,7 +154,7 @@ export function flushText(root: Element = document.body): FlushText[] {
     // check's.
     const lines = ownText(region)
       .flatMap(lineBoxes)
-      .filter(line => line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5 && line.left >= box.left - 0.5)
+      .filter(line => line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop)
     if (lineCount(lines) < 2) continue
     // In the region's own CSS px, however a renderer scales its drawing to fit.
     const scale = drawnScale(region)
@@ -157,9 +164,9 @@ export function flushText(root: Element = document.body): FlushText[] {
       left: (Math.min(...lines.map(line => line.left)) - box.left) / scale - edges.left,
     }
     const short: FlushText[] = []
-    if (gaps.top < regionInset.block - 0.25) short.push({element: describe(region), side: 'top', gap: gaps.top})
-    if (gaps.bottom < regionInset.block - 0.25) short.push({element: describe(region), side: 'bottom', gap: gaps.bottom})
-    if (gaps.left < regionInset.inline - 0.25) short.push({element: describe(region), side: 'left', gap: gaps.left})
+    if (gaps.top < regionInset.block - insetSlop) short.push({element: describe(region), side: 'top', gap: gaps.top})
+    if (gaps.bottom < regionInset.block - insetSlop) short.push({element: describe(region), side: 'bottom', gap: gaps.bottom})
+    if (gaps.left < regionInset.inline - insetSlop) short.push({element: describe(region), side: 'left', gap: gaps.left})
     const [least] = short.toSorted((a, b) => a.gap - b.gap)
     if (least) found.push({...least, gap: Math.round(least.gap * 10) / 10})
   }

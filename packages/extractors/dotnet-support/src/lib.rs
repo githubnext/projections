@@ -47,15 +47,15 @@ pub const NO_AUDIT: &str = "-p:NuGetAudit=false";
 /// refuses it with [`WINDOWS_ONLY`]. Only such a project gets it: it also makes a
 /// restore download the Windows targeting packs, which an offline cache or a
 /// private feed may not have.
-pub const WINDOWS_TARGETING: &str = "-p:EnableWindowsTargeting=true";
+const WINDOWS_TARGETING: &str = "-p:EnableWindowsTargeting=true";
 
 /// The .NET SDK error that says a project targets Windows, which this operating
 /// system can't build or restore without [`WINDOWS_TARGETING`].
-pub const WINDOWS_ONLY: &str = "NETSDK1100";
+const WINDOWS_ONLY: &str = "NETSDK1100";
 
 /// Whether the failed `dotnet` command in `error`'s chain refused a Windows-only
 /// project ([`WINDOWS_ONLY`]).
-pub fn windows_only(error: &anyhow::Error) -> bool {
+fn windows_only(error: &anyhow::Error) -> bool {
     said_in_full(error)
         .lines()
         .any(|line| line.contains("error") && line.contains(&format!("{WINDOWS_ONLY}: ")))
@@ -65,7 +65,7 @@ pub fn windows_only(error: &anyhow::Error) -> bool {
 /// with [`WINDOWS_TARGETING`] failed too, naming its first error: still
 /// [`WINDOWS_ONLY`] when the project overrides the property, or what else it
 /// failed with, such as a Windows targeting pack its feeds don't have.
-pub fn windows_skip(project: &str, error: &anyhow::Error) -> String {
+fn windows_skip(project: &str, error: &anyhow::Error) -> String {
     let said = said_in_full(error);
     let first = said.lines().find_map(|line| {
         let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;

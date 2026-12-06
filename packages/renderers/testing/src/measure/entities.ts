@@ -85,17 +85,23 @@ function shown(element: Element): number {
 }
 
 /**
- * The element that names an entity: its first descendant with text of its own outside its status parts and nested
- * entities (a table row's heading, a card's title).
+ * The element that names an entity: the one holding its first run of text outside its status parts and nested entities
+ * (a table row's heading, a card's title), the entity itself when that text is its own.
  */
 function nameOf(element: Element, parts: readonly Element[]): Element | undefined {
-  return [...element.querySelectorAll('*')].find(
-    node =>
-      [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim() !== '') &&
-      node.closest('[data-entity-id]') === element &&
-      !parts.some(part => part.contains(node)),
-  )
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const holder = node.parentElement
+    if (!holder || (node.textContent ?? '').trim() === '') continue
+    if (holder.closest('[data-entity-id]') === element && !parts.some(part => part.contains(holder))) return holder
+  }
+  return undefined
 }
+
+/** A name this much in view shows whole: a hundredth less allows for edges that fall between pixels. */
+const wholeInView = 0.99
+/** A status this little in view shows none of itself: a hundredth allows for an edge pixel's antialiasing. */
+const noneInView = 0.01
 
 /**
  * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past
@@ -104,10 +110,10 @@ function nameOf(element: Element, parts: readonly Element[]): Element | undefine
 function outOfViewStatus(element: Element): string[] {
   const parts = statusParts(element)
   const name = parts.length ? nameOf(element, parts) : undefined
-  if (!name || shown(name) < 0.99) return []
+  if (!name || shown(name) < wholeInView) return []
   return parts.flatMap(part => {
     const text = paintOf(part).text
-    return text !== '' && shown(part) < 0.01 ? [text] : []
+    return text !== '' && shown(part) < noneInView ? [text] : []
   })
 }
 

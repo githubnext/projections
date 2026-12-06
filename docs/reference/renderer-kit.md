@@ -5799,7 +5799,7 @@ ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: stri
 
 A value that changed: the old one struck through in a removed pill, then
 the new one in an added pill, stacked (the default) or on one line with an
-arrow. Assistive technology reads "was …, now …". A missing (or empty) side shows
+arrow. Assistive technology reads "was …, now …". A missing side shows
 only the other pill. `code` marks the values as identifiers (a type, a
 version), in the monospace font. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an

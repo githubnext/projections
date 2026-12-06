@@ -215,13 +215,11 @@
     inset var(--stroke) 0 0 var(--border);
 }
 /* The frozen Change column follows the frame's right corners, as the first column follows its left. */
-.pk .pk-table[data-frozen] > .pk-table-head > .pk-table-status:last-child {
-  border-top-right-radius: var(--projections-radius);
-}
 .pk .pk-table[data-frozen] > .pk-table-row:last-child > .pk-table-status:last-child {
   border-bottom-right-radius: var(--projections-radius);
 }
 .pk .pk-table[data-frozen] > .pk-table-head > .pk-table-status:last-child {
+  border-top-right-radius: var(--projections-radius);
   background: color-mix(in srgb, var(--band) 45%, var(--raised));
   box-shadow:
     inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),

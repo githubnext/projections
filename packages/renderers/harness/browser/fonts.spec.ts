@@ -6,8 +6,8 @@ import {scenarios} from './scenarios.js'
 
 /**
  * The probe behind `code-font`: text in the UI font that holds code (a route, a handler, an expression), and words set
- * in monospace, are found; code in monospace, words in sans, source listings and text only assistive technology hears
- * are not.
+ * in monospace (even split into spans), are found; code in monospace, words in sans, text quoted as written (`pre`,
+ * `pre-wrap`, though not `pre-line`) and text only assistive technology hears are not.
  */
 test('the craft probe finds code set in sans and words set in monospace, and only those', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the check runs in every one.')
@@ -17,6 +17,7 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
   expect(before.fonts).toEqual([])
   await stage.frame.locator('body').evaluate(body => {
     const mono = 'font-family:var(--projections-font-family-mono)'
+    const words = ['Handles', 'the', 'payload', 'for', 'all', 'embeds'].map(word => `<span style="${mono}">${word}</span>`).join(' ')
     const fixture = document.createElement('div')
     fixture.innerHTML = `
       <div class="route" data-projections-unit=""><span>GET </span><span>/api/embeds/{embed}/{options}</span></div>
@@ -27,7 +28,10 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
       <p class="split" data-projections-unit=""><span style="${mono}">src/<span></span>app/<span></span>main.ts</span></p>
       <p class="worded" data-projections-unit="">Runs on <code style="${mono}">ubuntu-latest</code> and 8 run steps, read/write</p>
       <pre class="listing" data-projections-unit="" style="${mono}">Handles the payload for embeds</pre>
-      <p class="heard" data-projections-unit="">Embeds<span style="position:absolute;width:1px;height:1px;overflow:hidden">src/app/main.ts</span></p>`
+      <p class="heard" data-projections-unit="">Embeds<span style="position:absolute;width:1px;height:1px;overflow:hidden">src/app/main.ts</span></p>
+      <p class="quoted" data-projections-unit="">Notes <span style="white-space:pre-wrap">Run with --late-only to hide them.</span></p>
+      <p class="lined" data-projections-unit="" style="white-space:pre-line">See src/app/main.ts</p>
+      <p class="spaced" data-projections-unit="">${words}</p>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px var(--projections-font-family)'
     body.append(fixture)
   })
@@ -37,6 +41,8 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
     {kind: 'code', unit: 'p.handler', text: 'EmbedController@getPayload', shape: 'handler'},
     {kind: 'code', unit: 'p.middleware', text: 'throttle:60,1,embeds', shape: 'expression'},
     {kind: 'prose', unit: 'p.described', text: 'Handles the payload for embeds'},
+    {kind: 'code', unit: 'p.lined', text: 'src/app/main.ts', shape: 'path'},
+    {kind: 'prose', unit: 'p.spaced', text: 'Handles the payload for all embeds'},
   ])
 })
 

@@ -36,14 +36,19 @@ export function chipPrefix(chip: Chip): string {
   return [relation, parent ? 'launched by' : '', parent && match ? `binaries ${match}` : match].filter(Boolean).join(' ')
 }
 
-/** A quoted value from a CRD violation (`"Policy_Mode"`) without its quotes; a bare one (`3`) as it is. */
+/**
+ * A quoted value from a CRD violation (`"Policy_Mode"`) without its quotes; a bare one (`3`) as it is. An empty or
+ * blank string keeps its quotes, so the value still shows.
+ */
 function unquoted(value: string): string {
   if (!value.startsWith('"')) return value
+  let text: string
   try {
-    return String(JSON.parse(value))
+    text = String(JSON.parse(value))
   } catch {
-    return value.slice(1, -1)
+    text = value.slice(1, -1)
   }
+  return text.trim() ? text : value
 }
 
 /**

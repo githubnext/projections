@@ -9,6 +9,8 @@ pub(super) fn program(project: &Path, files: &[String], nested: &[&str]) -> bool
     let sources: Vec<&String> = files
         .iter()
         .filter(|file| file.ends_with(".go") && !file.ends_with("_test.go"))
+        // The Go tool ignores a file whose name starts with `_` or `.`.
+        .filter(|file| !file.rsplit('/').next().is_some_and(|name| name.starts_with(['_', '.'])))
         .filter(|file| !nested.iter().any(|module| file.starts_with(&format!("{module}/"))))
         .collect();
     let package = |file: &String| package(&std::fs::read_to_string(project.join(file)).ok()?);
@@ -25,16 +27,16 @@ pub(super) fn program(project: &Path, files: &[String], nested: &[&str]) -> bool
         .any(|file| package(file).is_some_and(|name| name != "main"))
 }
 
-/// The package a Go source file declares, after any comments; `None` for one the build ignores (`//go:build ignore`,
-/// as a generator's `package main` beside a library has).
+/// The package a Go source file declares, after any comments; `None` for one the build always ignores (a constraint of
+/// `ignore` alone, as a generator's `package main` beside a library has).
 fn package(text: &str) -> Option<String> {
     let mut rest = text;
     loop {
         rest = rest.trim_start();
         if let Some(comment) = rest.strip_prefix("//") {
             let (line, next) = comment.split_once('\n').unwrap_or((comment, ""));
-            let constraint = line.starts_with("go:build") || line.trim_start().starts_with("+build");
-            if constraint && line.split_whitespace().any(|word| word == "ignore") {
+            let constraint = line.strip_prefix("go:build").or_else(|| line.trim_start().strip_prefix("+build"));
+            if constraint.is_some_and(|expression| expression.trim() == "ignore") {
                 return None;
             }
             rest = next;
@@ -74,6 +76,13 @@ mod tests {
         assert!(program(root.path(), &files, &[]));
         let (root, files) = project(&[("cmd/a/main.go", "package main\n"), ("internal/store/store.go", "package store\n")]);
         assert!(program(root.path(), &files, &[]));
+        // Files the Go tool ignores don't count.
+        let (root, files) = project(&[
+            ("lib.go", "package lib\n"),
+            ("_generate.go", "package main\n"),
+            (".x.go", "package main\n"),
+        ]);
+        assert!(!program(root.path(), &files, &[]));
         // A package under cmd/ that isn't a command is importable.
         let (root, files) = project(&[("cmd/a/main.go", "package main\n"), ("cmd/shared/shared.go", "package shared\n")]);
         assert!(!program(root.path(), &files, &[]));
@@ -94,6 +103,9 @@ mod tests {
         assert_eq!(package("//go:build ignore\n\npackage main\n"), None);
         assert_eq!(package("// +build ignore\n\npackage main\n"), None);
         assert_eq!(package("//go:build !ignore\npackage main\n").as_deref(), Some("main"));
+        // A constraint that `ignore` is only one operand of may include the file.
+        assert_eq!(package("//go:build linux || ignore\npackage lib\n").as_deref(), Some("lib"));
+        assert_eq!(package("// +build linux ignore\npackage lib\n").as_deref(), Some("lib"));
         assert_eq!(package("packages main\n"), None);
     }
 }

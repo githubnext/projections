@@ -86,10 +86,8 @@ impl Requirements {
                     requirements.paths.extend(fields(old).into_iter().next());
                     let new = fields(new).into_iter().next().unwrap_or_default();
                     // A local directory, not a module path.
-                    if new.starts_with('.')
-                        && let Ok(directory) = projections_extractor_sdk::repository_path(&new)
-                    {
-                        requirements.directories.push(directory);
+                    if new.starts_with('.') {
+                        requirements.directories.extend(within(&new));
                     }
                 }
                 _ => {}
@@ -105,9 +103,25 @@ impl Requirements {
     }
 }
 
+/// The directory a local replacement `path` names, relative to the root module's and resolved lexically
+/// (`./services/../sdk` is `sdk`); `None` for one outside it.
+fn within(path: &str) -> Option<String> {
+    let mut segments = Vec::new();
+    for segment in path.split(['/', '\\']) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop()?;
+            }
+            segment => segments.push(segment),
+        }
+    }
+    Some(segments.join("/")).filter(|directory| !directory.is_empty())
+}
+
 /// Whether `tags` hold a release of the module at the repository-relative `directory` with module path `path`:
 /// `<directory>/vX.Y.Z`. A major version's module in its own directory (`sdk/v2`, declaring `…/sdk/v2`) is tagged as
-/// the directory above it is (`sdk/v2.0.0`).
+/// the directory above it is, with that major version (`sdk/v2.0.0`).
 pub(super) fn tagged(tags: &[String], directory: &str, path: Option<&str>) -> bool {
     let major = MAJOR
         .find(directory)
@@ -117,9 +131,11 @@ pub(super) fn tagged(tags: &[String], directory: &str, path: Option<&str>) -> bo
         Some(found) => format!("{}/", &directory[..found.start()]),
         None => format!("{directory}/"),
     };
+    let wanted = major.map(|found| found.as_str().trim_start_matches(['/', 'v']));
     tags.iter()
         .filter_map(|tag| tag.strip_prefix(&prefix))
-        .any(|version| VERSION.is_match(version))
+        .filter_map(|version| VERSION.captures(version))
+        .any(|version| wanted.is_none_or(|wanted| &version[1] == wanted))
 }
 
 #[cfg(test)]
@@ -148,6 +164,9 @@ mod tests {
         // A quoted local replacement keeps its spaces; a module replaced by another module names no directory.
         assert!(required.includes(Some("example.com/renamed"), "public sdk"));
         assert!(required.includes(None, "three"));
+        let local = Requirements::read("replace example.com/a => ./services/../sdk\nreplace example.com/b => ../sibling\n");
+        assert!(local.includes(None, "sdk"));
+        assert_eq!(local.directories, ["sdk"]);
         assert!(!required.includes(Some("example.com/fork"), "fork"));
         assert_eq!(
             module_path("// The SDK.\nmodule `example.com/sdk` // comment\n").as_deref(),
@@ -177,6 +196,12 @@ mod tests {
     fn a_major_version_directory_is_tagged_as_the_directory_above_it() {
         let released = tags(&["sdk/v2.0.0"]);
         assert!(tagged(&released, "sdk/v2", Some("example.com/repo/sdk/v2")));
+        // Another major version's releases aren't this module's.
+        assert!(!tagged(
+            &tags(&["sdk/v1.2.3", "sdk/v3.0.0", "sdk/v20.0.0"]),
+            "sdk/v2",
+            Some("example.com/repo/sdk/v2")
+        ));
         assert!(!tagged(&tags(&["sdk/v2/v2.0.0"]), "sdk/v2", Some("example.com/repo/sdk/v2")));
         // Only when the module path ends in that major version: a `v2` directory of another module is its own.
         assert!(!tagged(&released, "sdk/v2", Some("example.com/repo/sdk")));

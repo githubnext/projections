@@ -553,7 +553,9 @@ impl Context {
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"];
+        // The toolchain caches the runner gives every extractor (Projections' own, kept to
+        // a budget) are part of the base too: so far Go's build cache, `GOCACHE`.
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE"];
         for name in base.into_iter().chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());

@@ -63,10 +63,13 @@ folds them into one card:
   dashed for collections, faint when optional, and dashed and muted for services
   resolved at runtime from a scope.
 
-Cards are arranged in layers from the application's roots downward. The view
-opens fitted to the viewport unless that would shrink the smallest text below 8
-px, in which case it opens at 8 px at the top center so you can scroll. At most
-400 cards are drawn.
+Cards are arranged in layers from the application's roots downward. A layer of
+more than twelve cards, such as a container's many registrations nothing else
+injects, wraps into rows of at most six. Arrows leaving a wrapped layer's upper
+rows run down the gaps between the cards below them, where arrows to different
+services can share a run. The view opens fitted to the viewport unless that
+would shrink the smallest text below 8 px, in which case it opens at 8 px at the
+top center so you can scroll. At most 400 cards are drawn.
 
 ## Options
 

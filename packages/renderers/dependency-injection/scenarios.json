@@ -70,6 +70,13 @@
       "title": "Orders: one revision",
       "description": "The composition of a single revision, without a comparison.",
       "extraction": "test/fixtures/orders-after.json"
+    },
+    {
+      "id": "wide",
+      "title": "Seventeen command handlers in one wrapped layer",
+      "description": "Seventeen command handlers, each injecting a shared context, and some a clock or an event publisher, make one layer wider than twelve cards, which wraps into rows of six. A handler arrives and another's lifetime changes from scoped to transient.",
+      "before": "test/fixtures/wide-before.json",
+      "after": "test/fixtures/wide-after.json"
     }
   ]
 }

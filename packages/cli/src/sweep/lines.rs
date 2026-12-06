@@ -3,11 +3,12 @@
 //! leaves those it finished. Each line is written in one call and flushed at
 //! once. A line is complete once its newline is written; killed mid-write, a
 //! long line (over the 4 KiB a pipe takes whole) can be left without one,
-//! which readers discard. The lines: a `start` line with the changes, the
-//! candidates left out (`notSwept`) and the notes; a `cell` line per projection and
-//! change; a `projection` line per candidate once it's finished (at once when
-//! it can't run, else after its last change, with its signal so far); then the
-//! `summary`, the `--json` document.
+//! which readers discard. The lines: a `start` line with the changes, how many
+//! the window held (`window`), the candidates left out (`notSwept`) and the
+//! notes; a `cell` line per projection and change it sampled; a `projection`
+//! line per candidate once it's finished (at once when it can't run or no
+//! change touched its files, else after its last sampled change, with its
+//! signal so far); then the `summary`, the `--json` document.
 
 use super::signal::{self, Tally};
 use anyhow::Result;
@@ -24,7 +25,7 @@ use std::{
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed` (of them, `bots` a bot made),
 /// only moved versions on (`versionOnly`) and `failed` on, and its `presence` counts; and, for a candidate whose extractor's
-/// candidates were capped, how many swept changes `touched` its project.
+/// candidates were capped, how many of the window's changes `touched` its project.
 pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
     if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
@@ -49,6 +50,8 @@ pub struct Lines {
     /// Whether the sweep is streamed: when not, every line is left out.
     streamed: bool,
     changes: usize,
+    /// How many changes the projections sampled theirs from.
+    window: Option<usize>,
     /// How many swept changes touched each capped candidate's project, by ID.
     touched: HashMap<String, usize>,
     /// Candidates whose `projection` line was written, with the status it gave.
@@ -61,12 +64,13 @@ pub struct Lines {
 
 impl Lines {
     /// Lines for a sweep, when `streamed`, starting with the `start` line:
-    /// `start` holds its `changes`, `notSwept` and `notes`. A failed write
+    /// `start` holds its `changes`, `window`, `notSwept` and `notes`. A failed write
     /// cancels the sweep through `cancel`.
     pub fn start(streamed: bool, mut start: Value, touched: HashMap<String, usize>, cancel: Arc<AtomicBool>) -> Self {
         let lines = Self {
             streamed,
             changes: start["changes"].as_array().map_or(0, Vec::len),
+            window: start["window"].as_u64().and_then(|window| usize::try_from(window).ok()),
             touched,
             finished: Mutex::default(),
             error: Mutex::default(),
@@ -97,11 +101,16 @@ impl Lines {
     }
 
     /// A projection's row: a candidate that can't run (it needs --trust, or
-    /// failed to prepare) is finished, and so is one reported again once the
-    /// sweep ends because it stopped on timeouts (`timedOut`).
+    /// failed to prepare) is finished, as is one that sampled no change (none
+    /// touched its files), and one reported again once the sweep ends because
+    /// it stopped on timeouts (`timedOut`).
     pub fn row(&self, row: &Value) {
         if row["status"] != "ready" {
             self.finished(&signalled(row, None, &self.touched));
+        } else if row["sampled"] == 0 {
+            let id = row["projection"].as_str().unwrap_or_default();
+            let tally = signal::tally(id, std::iter::empty(), signal::touch(row, self.window));
+            self.finished(&signalled(row, Some(tally), &self.touched));
         }
     }
 
@@ -114,13 +123,16 @@ impl Lines {
         line["type"] = json!("cell");
         self.write(line);
         let id = cell["projection"].as_str().unwrap_or_default();
+        let Some(row) = rows.iter().find(|row| row["projection"] == id) else {
+            return;
+        };
+        let sampled = row["sampled"].as_u64().map_or(self.changes, |sampled| sampled as usize);
         let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-        if mine.len() < self.changes || mine.iter().any(|cell| cell["skipped"] == true) {
+        if mine.len() < sampled || mine.iter().any(|cell| cell["skipped"] == true) {
             return;
         }
-        if let Some(row) = rows.iter().find(|row| row["projection"] == id) {
-            self.finished(&signalled(row, Some(signal::tally(id, cells)), &self.touched));
-        }
+        let tally = signal::tally(id, cells, signal::touch(row, self.window));
+        self.finished(&signalled(row, Some(tally), &self.touched));
     }
 
     /// Writes a candidate's `projection` line, unless it was written already;

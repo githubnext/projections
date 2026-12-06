@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 40)
+  assert.equal(allChecks.length, 41)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -882,6 +882,36 @@ test('text-breaks and kind-lines read every view, counting like findings once', 
   assert.equal(cuts.status, 'fail')
   assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
   assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
+})
+
+test("subject-icons reads every view, and the probe's subjects are the SDK's", async () => {
+  const {subjectIcons} = await import('../dist/src/measure/subject-icons.js')
+  const {subjectIconNames} = await import('@githubnext/projections-renderer-sdk/protocol')
+  assert.deepEqual(subjectIcons, [...subjectIconNames])
+  const iconDriver = placements => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'subjectIcons' ? placements : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(iconDriver([]), subject, {checks: ['subject-icons']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  const [misplaced] = await runChecks(
+    iconDriver([
+      {element: 'li.pk-entity-card[data-entity-id="a"]', icon: 'job', problem: 'exposed'},
+      {element: 'li.pk-entity-card[data-entity-id="b"]', icon: 'package', problem: 'wordless'},
+      {element: 'tr.row[data-entity-id="c"]', icon: 'table', problem: 'row'},
+    ]),
+    subject,
+    {checks: ['subject-icons']},
+  )
+  assert.equal(misplaced.status, 'fail')
+  assert.match(misplaced.details[0], /shows the job icon to assistive technology: mark it aria-hidden="true"/u)
+  assert.match(misplaced.details[1], /shows the package icon with no word beside it/u)
+  assert.match(misplaced.details[2], /shows the table icon in a row, cell, chip, value or status/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {

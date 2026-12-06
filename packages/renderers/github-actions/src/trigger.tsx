@@ -100,6 +100,7 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
     <EntityCard
       id={row.id}
       kind="Triggers"
+      icon="event"
       label={
         row.before && row.after && before.workflow !== after.workflow ? (
           <Single

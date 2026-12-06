@@ -186,6 +186,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'subjectIcons'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -451,6 +452,19 @@ export interface KindLineCut {
   note?: string
 }
 
+/** A subject icon out of its place (probe call `subjectIcons`). */
+export interface SubjectIconPlacement {
+  /** The entity (or the line) holding the icon, described. */
+  element: string
+  /** The icon's name, a subject in the SDK's `subjectIconNames`. */
+  icon: string
+  /**
+   * What is wrong: `exposed` to assistive technology (it isn't `aria-hidden`), `wordless` (no word on its line), or in
+   * a `row`, cell, chip, value or status rather than before a section's title or a card's kind word.
+   */
+  problem: 'exposed' | 'wordless' | 'row'
+}
+
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
 export interface OffCentreLabel {
   /** The chip, bar or button, described. */
@@ -590,6 +604,7 @@ export type CheckId =
   | 'mixed-treatments'
   | 'text-breaks'
   | 'kind-lines'
+  | 'subject-icons'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

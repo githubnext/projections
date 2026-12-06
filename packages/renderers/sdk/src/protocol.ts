@@ -18,9 +18,11 @@ export {
   iconTokenLength,
   isIconName,
   isIconValue,
+  isSubjectIconName,
+  subjectIconNames,
   svgIconValue,
 } from './icons.js'
-export type {IconName, IconTokenName} from './icons.js'
+export type {IconName, IconTokenName, SubjectIconName} from './icons.js'
 export type {ColorTokenName, FontSizeStep, FontWeightStep, RadiusStep, SpaceStep, ThemeTokenName} from './tokens.js'
 export {
   rendererProtocolVersion,

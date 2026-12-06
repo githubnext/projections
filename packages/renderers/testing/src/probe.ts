@@ -16,6 +16,7 @@ import {
   paneMarks,
   wordBreaks,
   kindLineCuts,
+  subjectIconPlacements,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -89,6 +90,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   paneMarks: () => paneMarks(),
   textBreaks: () => wordBreaks(),
   kindLines: () => kindLineCuts(),
+  subjectIcons: () => subjectIconPlacements(),
 }
 
 declare global {

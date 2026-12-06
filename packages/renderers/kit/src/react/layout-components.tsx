@@ -7,7 +7,7 @@
 import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react'
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {isSubjectIconName, token, type IconName, type SpaceStep, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
@@ -49,10 +49,11 @@ export interface GroupProps {
    */
   titleFont?: 'text' | 'code'
   /**
-   * The subject the group holds, as an icon before its title (`file` for files, `workload` for workloads): muted and
-   * decorative, since the title names it. Give every group of a view one, or none.
+   * The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's
+   * `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the
+   * group holds before reading. Give every group of a view one, or none.
    */
-  icon?: IconName
+  icon?: IconName | undefined
   /** Secondary text after the title, muted: a qualifier such as a source or a kind. */
   meta?: ReactNode
   /**
@@ -188,6 +189,12 @@ export interface EntityCardProps {
   titleFont?: 'text' | 'code'
   /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
   kind?: ReactNode
+  /**
+   * The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so
+   * the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of
+   * it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing.
+   */
+  icon?: SubjectIconName | undefined
   /** One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). */
   subtitle?: ReactNode
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
@@ -231,6 +238,7 @@ export function EntityCard({
   label,
   titleFont = 'text',
   kind,
+  icon,
   subtitle,
   aside,
   identifier,
@@ -286,7 +294,14 @@ export function EntityCard({
       <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
         {/* The first line: the kind, or else the name, with the aside at its end. */}
         <span className="pk-entity-card-top">
-          {has(kind) ? <span className="pk-entity-card-kind pk-type-kind">{kind}</span> : name}
+          {has(kind) ? (
+            <span className="pk-entity-card-kind pk-type-kind">
+              {isSubjectIconName(icon) && <Icon name={icon} className="pk-kind-icon" />}
+              {kind}
+            </span>
+          ) : (
+            name
+          )}
           {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
         </span>
         {has(kind) && name}

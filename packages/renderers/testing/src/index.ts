@@ -18,6 +18,7 @@ export {
   stageSurface,
   styleSystem,
   styleTokens,
+  subjectIconPlacements,
   visibleEntities,
 } from './measure.js'
 export type * from './types.js'

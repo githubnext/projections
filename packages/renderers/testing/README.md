@@ -218,6 +218,12 @@ Build the bundle before the tests. The checks:
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
+- `subject-icons`: A subject icon (a name in the SDK's `subjectIconNames`, such
+  as `package`, `job` or `route`) leads a section's title or a card's kind word:
+  hidden from assistive technology (`aria-hidden="true"`), with its word on the
+  same line, and never in a table row or cell, a fact's value, a relationship
+  row, a list of values, a chip or a change status. Checked where `text-breaks`
+  is.
 - `link-routes`: Every link a renderer routes between cards (marked
   `data-projections-route`, as the kit's graph canvas marks every relationship
   it draws) goes around the cards in its way. When none can, the renderer draws

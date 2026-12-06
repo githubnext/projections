@@ -443,16 +443,27 @@ The shared vocabulary (`iconNames`) covers:
   `settings`, `agent`, `replace`, `redeploy`, `import`, `read`, `blocked`, and
   `varied` (drawn in neutral text color beside a change status when a volatile
   value shifted beyond tolerance).
-- **Section subjects** (shown beside section titles): `host`, `policy`,
-  `workload`, `credential`, `process`, `file`, `network`, `module`, `bytecode`,
-  `namespace`, `application`, and `other`.
+- **Subjects** (`subjectIconNames`: what kind of thing a section holds or a card
+  is, shown before a section's title or a card's kind word, never in its place):
+  `host` (a service, app or server, or the nodes a system runs on), `policy`,
+  `workload` (a container, image or workload), `credential` (a secret, key or
+  token), `process`, `file`, `network`, `module` (a module, library or loadable
+  extension), `bytecode`, `namespace`, `application`, `route` (an HTTP route or
+  endpoint), `command` (a CLI command or script), `package` (a dependency, crate
+  or gem), `table` (a database table), `schema` (a database or store), `event`
+  (an event, message or topic), `job` (a CI job or pipeline step), `symbol` (a
+  function, type or API member), `page` (a UI page or view), `plugin` (a plugin
+  or adapter), `setting` (a config key or flag), and `other`. See
+  [subject icons](renderer-kit-type.md#subject-icons) for where they go.
 - **Projection pipeline parts:** `extractor`, `comparator`, and `renderer`
   (custom Projections marks built around a dot representing an extraction, with
   converging strokes, a split pair of dots, or outgoing strokes).
 
 Each icon is exposed as a theme token `icon-<name>` whose value is a
 percent-encoded SVG data URL (`url("data:image/svg+xml,…")`, up to
-`iconTokenLength` characters, validated with `isIconValue`).
+`iconTokenLength` characters, validated with `isIconValue`). The defaults are
+Lucide glyphs; the subjects follow Primer Octicons' metaphors in Lucide's
+drawing, so a GitHub-styled host can send Octicons in their place.
 
 Change kinds, planned actions, and `breaking` (`badgeIconNames`) are rendered as
 badges—a solid disc with the glyph cut out—while every other icon is an outline

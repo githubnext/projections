@@ -363,28 +363,31 @@ inside its 24-unit box at that size, which the box is pulled left by so the glyp
 ### `CardIconName`
 
 ```ts
-type CardIconName = "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+type CardIconName = "activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap"
 ```
 
-A card icon's name: a Lucide icon name in `cardIconNames`. Validate untrusted input with `isCardIconName`.
+A card icon's name: a subject in the SDK's icon vocabulary (`subjectIconNames`, such as `package` or `job`), drawn
+from the host's icon token, or one of the kit's Lucide icons (`terminal`, `cpu`). Validate untrusted input with
+`isCardIconName`.
 
 ### `cardIconNames`
 
 ```ts
-cardIconNames: Array<"activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap">
+cardIconNames: Array<CardIconName>
 ```
 
-The icons a graph card can show before its kind line (`GraphCanvasProps.icon`), by their Lucide names
-(https://lucide.dev/icons), in name order: a fixed set for the parts of a system (`terminal`, `cpu`, `database`,
-`globe`, `package`, `git-compare`…). A renderer bundles only these; any other name draws nothing.
+The icons a graph card can show before its kind line (`GraphCanvasProps.icon`), in name order: the SDK's subjects
+(`route`, `package`, `job`, `schema`…) and `settings`, drawn as the host draws them, and Lucide icons by their Lucide
+names (https://lucide.dev/icons) for other parts of a system (`terminal`, `cpu`, `globe`, `git-compare`…). A renderer
+bundles only these; any other name draws nothing.
 
 ### `cardIconNode`
 
 ```ts
-cardIconNode(name: "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"): IconNode
+cardIconNode(name: "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"): IconNode
 ```
 
-The SVG elements a card icon draws, in Lucide's 24-unit box, each a tag and its attributes.
+The SVG elements a Lucide card icon draws, in Lucide's 24-unit box, each a tag and its attributes.
 
 ### `cardIconRoom`
 
@@ -1970,7 +1973,7 @@ deprecated`; see `adjectivalKind`); `depends-on` is a dependency. Common prefixe
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -2019,7 +2022,7 @@ face): down into a top face, right into a left face, and so on.
 ### `isCardIconName`
 
 ```ts
-isCardIconName(value: unknown): value is "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+isCardIconName(value: unknown): value is CardIconName
 ```
 
 Whether a value names a card icon (`cardIconNames`).
@@ -2047,6 +2050,14 @@ isKind(change: EntityChange<Entity>, ...kinds: Array<string>): false | true
 ```
 
 Whether either version of the row has one of `kinds`, so a row that changed kind matches both.
+
+### `isLucideCardIconName`
+
+```ts
+isLucideCardIconName(name: CardIconName): name is "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+```
+
+Whether a card icon is one of the kit's Lucide drawings; any other is the icon vocabulary's, its host token.
 
 ### `isMassFold`
 
@@ -2354,6 +2365,14 @@ The members a list gained and lost (see `listMembers`), each as written (`format
 |---|---|---|
 | `added` | `"added": Array<string>` | Members the After list has more of than the Before one. |
 | `removed` | `"removed": Array<string>` | Members the Before list has more of than the After one. |
+
+### `LucideCardIconName`
+
+```ts
+type LucideCardIconName = "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+```
+
+A card icon drawn from Lucide: a name in `cardIconNames` that isn't in the icon vocabulary.
 
 ### `MassFold`
 
@@ -3108,7 +3127,7 @@ trunk. Returns 0 for a run that shares its place with none.
 ### `rowIcons`
 
 ```ts
-rowIcons(row: { "after"?: Entity | undefined; "before"?: Entity | undefined }, icon: undefined | { (entity: Entity): string | undefined }): ["activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap" | undefined, "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "network" | "package" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "search" | "server" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap" | undefined]
+rowIcons(row: { "after"?: Entity | undefined; "before"?: Entity | undefined }, icon: undefined | { (entity: Entity): string | undefined }): ["activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap" | undefined, "activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap" | undefined]
 ```
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
@@ -3539,7 +3558,7 @@ Rendered status draws `statusIcons` instead, always beside the word.
 ### `statusIcons`
 
 ```ts
-statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
 ```
 
 The icon that accompanies each change's word (see `Icon`).
@@ -3565,7 +3584,7 @@ as long as glyph and word say what the color says.
 | Member | Signature | Description |
 |---|---|---|
 | `glyph` | `"glyph": string` | The part as a text glyph, for plain-text contexts (titles, keys); rendered status shows `icon`. |
-| `icon` | `"icon": "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "settings" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
+| `icon` | `"icon": "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
 | `label` | `"label": string` | The word, in sentence case (`Added`, or a domain's own such as `Replace`). |
 | `status` | `"status": ChangeClassification` | The change this part stands for, which chooses its color. |
 
@@ -4773,6 +4792,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `children` | `"children"?: ReactNode` | Relationships and fields, below the name. |
 | `emphasis` | `"emphasis"?: number` | The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `holdsChanges` | `"holdsChanges"?: false \| true` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): the card is drawn neutral (`pk-holds-changes`), so change colors never nest. |
+| `icon` | `"icon"?: "application" \| "bytecode" \| "command" \| "credential" \| "event" \| "file" \| "host" \| "job" \| "module" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "route" \| "schema" \| "setting" \| "symbol" \| "table" \| "workload" \| undefined` | The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing. |
 | `id` | `"id": string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `"identifier"?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
 | `kind` | `"kind"?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
@@ -4947,7 +4967,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `"highlighting": number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
-| `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
+| `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
 | `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `"labelLines"?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
@@ -5018,7 +5038,7 @@ Props of `Group`: only `title` and `children` are required.
 | `className` | `"className"?: string` | The renderer's own class, for styling its body. |
 | `emphasis` | `"emphasis"?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `holdsChanges` | `"holdsChanges"?: false \| true` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): drawn neutral, as `EntityCard`'s. |
-| `icon` | `"icon"?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "settings" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The subject the group holds, as an icon before its title (`file` for files, `workload` for workloads): muted and decorative, since the title names it. Give every group of a view one, or none. |
+| `icon` | `"icon"?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
 | `id` | `"id"?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `"level"?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `"mark"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
@@ -5043,7 +5063,7 @@ value as that side has it, in its change's hue, with no signs and nothing struck
 ### `Icon`
 
 ```ts
-Icon(__0: { "className"?: string; "name": "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
+Icon(__0: { "className"?: string; "name": "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
 ```
 
 An icon from the host's icon vocabulary (the SDK's `iconNames`): a
@@ -5469,7 +5489,7 @@ row's `tspan`s (spacing between them with `dx` is centred with them). Lay its te
 ### `SvgIcon`
 
 ```ts
-SvgIcon(__0: { "className"?: string; "name": "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; "size": number; "x": number; "y": number }): Element
+SvgIcon(__0: { "className"?: string; "name": "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; "size": number; "x": number; "y": number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,

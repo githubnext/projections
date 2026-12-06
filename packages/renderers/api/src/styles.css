@@ -219,12 +219,20 @@ del.api-attribute-change .api-attribute-value,
 /*
  * A signature wraps only between its parameters: each part between break points is one unit that moves to the next
  * line whole, wrapping inside only when it alone is too long. Further lines are indented, so they read as its
- * continuation: a hanging indent, so a signature's width is its first line's, and a part cut with an ellipsis
- * (`pk-unbreakable`, whose most is the signature's width) has the room it is drawn in, not that less the indent.
+ * continuation.
  */
 .api-signature {
-  padding-left: var(--projections-space-5);
-  text-indent: var(--projections-space-4) hanging;
+  padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
+  text-indent: calc(-1 * var(--projections-space-4));
+}
+/*
+ * A signature that is one token too long to break (kit `BreakableText`'s `pk-unbreakable`, cut with an ellipsis) starts
+ * its first line, set back by the indent: it indents nothing of its own, and its most is the line's room there, the
+ * signature's width and the indent, so a token that fits is never cut.
+ */
+.api-signature .pk-unbreakable {
+  max-width: calc(100% + var(--projections-space-4));
+  text-indent: 0;
 }
 .api-part {
   display: inline-block;

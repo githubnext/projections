@@ -8,19 +8,12 @@ import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
 import {separatorInside, ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
+import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
 import {codeValue, ValueFontContext} from './value-font.js'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 
-const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
-
-/** The element a change is set in outside a held pane: struck through (`del`) when it leaves, `ins` when it arrives. */
-const markTags: Partial<Record<ChangeClassification, 'del' | 'ins'>> = {removed: 'del', added: 'ins'}
-
 const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
-
-const emphasisStyle = (emphasis: number | undefined) =>
-  emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
 
 /**
  * A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
@@ -270,37 +263,4 @@ export function ValueList({
   )
 }
 
-/**
- * One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
- * before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
- * Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
- * sign and nothing struck through, whatever `sign` says.
- */
-export function ValueMark({
-  change = 'unchanged',
-  sign = true,
-  emphasis,
-  children,
-}: {
-  change?: ChangeClassification
-  sign?: boolean
-  emphasis?: number
-  children: ReactNode
-}) {
-  const pane = useHeldPane()
-  const shown = paneChange(change, pane)
-  if (shown === 'unchanged') return <>{children}</>
-  // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
-  const Tag = markTags[pane ? 'unchanged' : shown] ?? 'span'
-  return (
-    <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)}>
-      <span className="sr-only">{statusLabels[shown]}: </span>
-      {sign && !pane && signs[shown] && (
-        <span className="pk-value-sign" aria-hidden="true">
-          {signs[shown]}
-        </span>
-      )}
-      {children}
-    </Tag>
-  )
-}
+export {ValueMark}

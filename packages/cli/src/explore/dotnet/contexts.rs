@@ -170,6 +170,10 @@ fn set(read: &Read, project: &str) -> Option<String> {
             let (secrets, option) = match id {
                 SecretsId::Named(id) => (format!("the user secrets {id}"), format!("--id {id}")),
                 SecretsId::Assembly => (format!("{project}'s user secrets"), format!("--project {project}")),
+                SecretsId::OfType(name) => (
+                    format!("the user secrets of the project that declares {name}"),
+                    "--id <its UserSecretsId>".to_owned(),
+                ),
                 SecretsId::Unknown => ("the user secrets it names".to_owned(), "--id <its id>".to_owned()),
             };
             Some(format!(

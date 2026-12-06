@@ -60,8 +60,10 @@ pub(in crate::explore) enum Source {
 pub(in crate::explore) enum SecretsId {
     /// Named in the code (`AddUserSecrets("shop-api")`).
     Named(String),
-    /// An assembly's `UserSecretsId` (`AddUserSecrets<Program>()`), taken to be the factory's project's.
+    /// The factory's project's `UserSecretsId`: an assembly's (`AddUserSecrets<Program>()`) whose type its file declares.
     Assembly,
+    /// The `UserSecretsId` of the assembly of a type the factory's file doesn't declare, which another project may.
+    OfType(String),
     /// An id the code computes (`AddUserSecrets(SecretsId)`).
     Unknown,
 }
@@ -172,14 +174,8 @@ fn read(class: Code, file: Code) -> Option<Read> {
         match MEMBER.find(class.source) {
             Some(member) => {
                 let member = member.as_str().replace(char::is_whitespace, "");
-                let key = section(class, &helpers(class, file)).map(|section| {
-                    // The members under the bound object, which the section's keys name: `settings.Orders?.ConnectionString`
-                    // (or `this.settings…`) bound from `GetSection("App")` is `App:Orders:ConnectionString`.
-                    let path = member.replace('?', "");
-                    let path = path.strip_prefix("this.").or_else(|| path.strip_prefix("base.")).unwrap_or(&path);
-                    let path = path.split_once('.').map_or(path, |(_, path)| path);
-                    format!("{section}:{}", path.replace('.', ":"))
-                });
+                let key =
+                    section(class, &helpers(class, file)).and_then(|(section, target)| bound_key(&section, target.as_deref(), &member));
                 (Some(member), key)
             }
             None => (None, None),
@@ -189,7 +185,7 @@ fn read(class: Code, file: Code) -> Option<Read> {
     };
     Some(Read {
         from,
-        source: source(class, &helpers(class, file), key),
+        source: source(class, file, &helpers(class, file), key),
     })
 }
 
@@ -210,16 +206,25 @@ fn helpers<'a>(class: Code<'a>, file: Code<'a>) -> Vec<Code<'a>> {
 }
 
 /// The configuration section the factory `class` (else the `helpers` it names) binds its settings from, when it binds
-/// one: `GetSection("App").Bind(settings)` or `.Get<Settings>()`.
-fn section(class: Code, helpers: &[Code]) -> Option<String> {
+/// one, and the object it binds it to, if it names one: `GetSection("App").GetSection("Db").Bind(settings.Db)` is
+/// `App:Db` bound to `settings.Db`, `GetSection("App").Get<Settings>()` is `App`.
+fn section(class: Code, helpers: &[Code]) -> Option<(String, Option<String>)> {
     static SECTION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r#"\bGetSection\s*\(\s*@?"([^"]+)"\s*\)\s*\.\s*(?:Bind|Get)\b"#).expect("valid pattern")
+        regex::Regex::new(
+            r#"\bGetSection\s*\(\s*@?"[^"]+"\s*\)\s*\.\s*(?:GetSection\s*\(\s*@?"[^"]+"\s*\)\s*\.\s*)*(?:Bind\s*\(\s*(?:instance\s*:\s*)?([\w.]+)|Get\b)"#,
+        )
+        .expect("valid pattern")
     });
-    let sections = |codes: &[Code]| {
-        let mut sections: Vec<String> = codes
-            .iter()
-            .flat_map(|code| code.calls(&SECTION).map(|captures| captures[1].to_owned()))
+    static NAME: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r#""([^"]+)""#).expect("valid pattern"));
+    let bound = |captures: regex::Captures| {
+        let names: Vec<&str> = NAME
+            .captures_iter(&captures[0])
+            .map(|name| name.get(1).map_or("", |n| n.as_str()))
             .collect();
+        (names.join(":"), captures.get(1).map(|target| target.as_str().to_owned()))
+    };
+    let sections = |codes: &[Code]| {
+        let mut sections: Vec<(String, Option<String>)> = codes.iter().flat_map(|code| code.calls(&SECTION).map(bound)).collect();
         sections.sort();
         sections.dedup();
         sections
@@ -232,10 +237,27 @@ fn section(class: Code, helpers: &[Code]) -> Option<String> {
     (found.len() == 1).then(|| found.remove(0))
 }
 
+/// The configuration key under `section` that a read of `member` names, when `section` is bound to `target` (else to
+/// the object a `Get<T>()` returns): the member's path below the bound object, `settings.Orders?.ConnectionString`
+/// (or `this.settings…`) bound from `App` is `App:Orders:ConnectionString`. The member's first name may be another
+/// name for the bound object's (`settings` for a helper's `Settings`), but the rest of the bound path must be the
+/// member's; otherwise which key it reads isn't known.
+fn bound_key(section: &str, target: Option<&str>, member: &str) -> Option<String> {
+    let names = |path: &str| -> Vec<String> {
+        let path = path.replace('?', "");
+        let path = path.strip_prefix("this.").or_else(|| path.strip_prefix("base.")).unwrap_or(&path);
+        path.split('.').map(str::to_owned).collect()
+    };
+    let member = names(member);
+    let target = target.map_or_else(|| vec![String::new()], names);
+    let below = member.get(target.len()..).filter(|below| !below.is_empty())?;
+    (member[1..target.len()] == target[1..]).then(|| format!("{section}:{}", below.join(":")))
+}
+
 /// What sets the connection string under configuration `key` that the factory `class` reads, by the configuration
 /// sources it adds, else those the `helpers` it names add. The environment wins over user secrets, and both over its
 /// command line.
-fn source(class: Code, helpers: &[Code], key: Option<String>) -> Source {
+fn source(class: Code, file: Code, helpers: &[Code], key: Option<String>) -> Source {
     static ENVIRONMENT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(
             r#"\bAddEnvironmentVariables\s*\(\s*(?:prefix\s*:\s*)?(?:@?"([^"]*)"\s*)?(\))?|\b(?:Host|WebHost)\s*\.\s*(?:CreateDefaultBuilder|CreateApplicationBuilder)\s*\(|\bWebApplication\s*\.\s*CreateBuilder\s*\("#,
@@ -270,18 +292,30 @@ fn source(class: Code, helpers: &[Code], key: Option<String>) -> Source {
         return Source::Environment(prefix.and_then(|prefix| key.map(|key| format!("{prefix}{}", key.replace(':', "__")))));
     }
     if let Some((code, secrets)) = first(scopes, &SECRETS) {
+        static TYPE_OF: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"\btypeof\s*\(\s*([\w.]+)").expect("valid pattern"));
+        // An assembly's id is the factory's project's when the factory's file declares the type it is taken from.
+        let assembly = |name: &str| {
+            let name = name.rsplit('.').next().unwrap_or(name);
+            let declared = regex::Regex::new(&format!(r"\b(?:class|record|struct)\s+{}\b", regex::escape(name)));
+            if declared.is_ok_and(|declared| declared.is_match(file.source)) {
+                SecretsId::Assembly
+            } else {
+                SecretsId::OfType(name.to_owned())
+            }
+        };
         let id = match (secrets.get(2), secrets.get(1)) {
             (Some(id), _) => SecretsId::Named(id.as_str().to_owned()),
-            (None, Some(_)) => SecretsId::Assembly,
+            (None, Some(generic)) => assembly(generic.as_str().trim_matches(['<', '>', ' '])),
             (None, None) => {
-                // `AddUserSecrets(typeof(Program).Assembly)` names an assembly; `AddUserSecrets(SecretsId)` an id the
-                // code computes.
+                // `AddUserSecrets(typeof(Program).Assembly)` names a type's assembly, `GetExecutingAssembly()` the
+                // factory's own; `AddUserSecrets(SecretsId)` an id the code computes.
                 let end = secrets.get(0).map_or(0, |call| call.end());
                 let argument = code.source[end..].split([';', '\n']).next().unwrap_or_default();
-                if argument.contains("Assembly") || argument.contains("typeof") {
-                    SecretsId::Assembly
-                } else {
-                    SecretsId::Unknown
+                match TYPE_OF.captures(argument) {
+                    Some(type_of) => assembly(&type_of[1]),
+                    None if argument.contains("Assembly") => SecretsId::Assembly,
+                    None => SecretsId::Unknown,
                 }
             }
         };
@@ -500,6 +534,39 @@ mod tests {
                 source: Source::Environment(Some("Shop__Postgres__ConnectionString".to_owned())),
             })
         );
+        // A type's assembly that the factory's file doesn't declare may be another project's.
+        assert_eq!(
+            source(".AddUserSecrets<Program>()"),
+            Source::UserSecrets {
+                id: SecretsId::OfType("Program".to_owned()),
+                key: key.clone()
+            }
+        );
+        assert_eq!(
+            source(".AddUserSecrets(typeof(Shop.Api.Program).Assembly)"),
+            Source::UserSecrets {
+                id: SecretsId::OfType("Program".to_owned()),
+                key: key.clone()
+            }
+        );
+        // The key is the member's path below the bound object, under the whole chain of sections; a member that isn't
+        // below it reads a key that isn't known.
+        let bound = |binding: &str| {
+            let code = settings(".AddEnvironmentVariables()").replace("config.GetSection(\"Shop\").Bind(Settings)", binding);
+            match &factories(&code)[..] {
+                [(_, Connection::Read(Read { source, .. }))] => source.clone(),
+                found => panic!("{found:?}"),
+            }
+        };
+        assert_eq!(
+            bound("config.GetSection(\"Shop\").GetSection(\"Inner\").Bind(Settings)"),
+            Source::Environment(Some("Shop__Inner__Postgres__ConnectionString".to_owned()))
+        );
+        assert_eq!(
+            bound("config.GetSection(\"Shop\").Bind(Settings.Postgres)"),
+            Source::Environment(Some("Shop__ConnectionString".to_owned()))
+        );
+        assert_eq!(bound("config.GetSection(\"Shop\").Bind(Settings.Audit)"), Source::Environment(None));
         assert_eq!(source(".AddJsonFile(\"appsettings.json\")"), Source::Unknown);
         // A source named only in a comment isn't added.
         assert_eq!(source("/* .AddEnvironmentVariables() */.AddCommandLine(args)"), Source::Arguments);

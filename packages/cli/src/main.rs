@@ -234,12 +234,20 @@ fn main() -> std::process::ExitCode {
         }
     }
     let runtime = tokio::runtime::Runtime::new().expect("Start the async runtime");
+    // A command a shutdown request stopped exits as the shell reports a process the signal stopped (130, 143).
+    let failed = || projections_cli::signals::received_code().map_or(std::process::ExitCode::FAILURE, std::process::ExitCode::from);
     if let Err(error) = runtime.block_on(run(&directory, cli.command)) {
+        // Stopped by a shutdown request: what it did, and the shell's exit status for the signal.
+        if let Some(interrupted) = error.downcast_ref::<projections_cli::signals::Interrupted>() {
+            let _ = std::io::Write::flush(&mut std::io::stdout());
+            eprintln!("projections: {interrupted}");
+            return std::process::ExitCode::from(interrupted.code);
+        }
         if error.is::<Reported>() {
             if !error.to_string().is_empty() {
                 eprintln!("projections: {error}");
             }
-            return std::process::ExitCode::FAILURE;
+            return failed();
         }
         let report = diagnostics::report(&error);
         if json {
@@ -250,7 +258,7 @@ fn main() -> std::process::ExitCode {
         if let Some(stderr) = report["stderr"].as_str() {
             eprintln!("extractor stderr:\n{}", stderr.trim_end());
         }
-        return std::process::ExitCode::FAILURE;
+        return failed();
     }
     std::process::ExitCode::SUCCESS
 }

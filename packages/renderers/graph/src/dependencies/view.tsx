@@ -6,7 +6,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
-import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
+import {isCollapseCard, isRootEntity, isTransitiveSummary, summaryOwner} from './kinds.js'
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
@@ -150,7 +150,6 @@ export function DependencyGraph(props: RendererProps) {
       focus={focus}
       changedFields={packageFields}
       describeStatus={diff ? bumpStatus : versionStatus}
-      changedFields={rootChanges}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}
@@ -165,10 +164,13 @@ const shortCommit = (value: string) => (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(
 
 /**
  * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated
- * as Git abbreviates it) or a project's toolchain, on its card. A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
+ * as Git abbreviates it), on its card, and what changed about a workspace member or project itself (`rootChanges`). A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
  * it (a resolved URL, an integrity hash) would only repeat it.
  */
 function packageFields(row: EntityChange<Entity>) {
+  // A workspace member or project says what changed about it itself (`rootChanges`).
+  const entity = row.after ?? row.before
+  if (entity && isRootEntity(entity)) return rootChanges(row)
   if (shownVersionOf(row.before) !== shownVersionOf(row.after)) return undefined
   return fieldLines(row, {exclude: ['version', declaredRangeKey]}).map(line => ({
     ...line,

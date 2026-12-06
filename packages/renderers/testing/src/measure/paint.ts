@@ -136,7 +136,9 @@ function read(element: Element, acrossRevisions: boolean): AcrossRevisions & {ca
   const categories: Record<string, string> = {}
   const visit = (node: Element, root: boolean) => {
     const {paint, text} = sink
-    if (!root && node.hasAttribute('data-entity-id')) return
+    // A nested entity is read as its own; what describes the view around the item rather than the item (the SDK's
+    // `contextAttribute`) differs between views of one revision as what they show differs, and isn't read at all.
+    if (!root && ['data-entity-id', 'data-projections-context'].some(name => node.hasAttribute(name))) return
     // Tooltips, metadata and SVG definitions aren't painted themselves.
     if (
       [

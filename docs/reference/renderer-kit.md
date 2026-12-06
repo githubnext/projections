@@ -1037,7 +1037,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
-| `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `kind` | `"kind"?: undefined \| { "context"?: false \| true; "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |
 | `reserve` | `"reserve"?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `"status"?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1109,6 +1109,7 @@ the card's top-left corner.
 
 | Member | Signature | Description |
 |---|---|---|
+| `contextNote` | `"contextNote"?: false \| true` | Whether its kind line's note describes the view around it rather than it (see `KindLineText.context`). |
 | `cut` | `"cut": Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
 | `height` | `"height": number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `"lines": Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
@@ -2084,6 +2085,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't compare across views, and stays out of the card's tooltip. |
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
 | `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |

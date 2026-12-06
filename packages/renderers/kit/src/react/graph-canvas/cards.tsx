@@ -1,5 +1,12 @@
 // Parts of a drawn card: its kind line, boundary heading, status footer and diff lines.
-import {identifier, keyed, kindAttribute, kindNoteAttribute, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  contextAttribute,
+  identifier,
+  keyed,
+  kindAttribute,
+  kindNoteAttribute,
+  wrapAttribute,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {entityKindLine, kindText, type KindLineText} from '../../card-text.js'
@@ -12,6 +19,8 @@ export function displayed(node: TransitionNode): Entity {
 /** Marks a card's kind label and the note after it for the renderer checks (see `kindAttribute`). */
 const kindAttributes = {[kindAttribute]: ''} as const
 const kindNoteAttributes = {[kindNoteAttribute]: ''} as const
+/** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
+const contextNoteAttributes = {...kindNoteAttributes, [contextAttribute]: ''} as const
 
 /** A card's kind line: the renderer's (a resource type, say) or the entity kind, as it fits, then its note. */
 export function KindLine(props: {kind: KindLineText; text: string; note: string; x: number; y: number}) {
@@ -20,7 +29,7 @@ export function KindLine(props: {kind: KindLineText; text: string; note: string;
       <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
         {props.text}
       </tspan>
-      {props.note ? <tspan {...kindNoteAttributes}>{` · ${props.note}`}</tspan> : null}
+      {props.note ? <tspan {...(props.kind.context ? contextNoteAttributes : kindNoteAttributes)}>{` · ${props.note}`}</tspan> : null}
     </text>
   )
 }
@@ -59,7 +68,11 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
               <tspan
                 key={at}
                 className={tones[span.tone]}
-                {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteAttributes : {})}
+                {...(span.tone === 'note' && line.className === 'node-kind'
+                  ? card.contextNote
+                    ? contextNoteAttributes
+                    : kindNoteAttributes
+                  : {})}
               >
                 {span.text}
               </tspan>

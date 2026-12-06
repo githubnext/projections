@@ -25,6 +25,8 @@ export interface DiffCardText {
    * inside (see `wrapText`).
    */
   cut: string[]
+  /** Whether its kind line's note describes the view around it rather than it (see `KindLineText.context`). */
+  contextNote?: boolean
 }
 
 /** One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spans. */
@@ -66,7 +68,7 @@ export interface DiffCardInput {
   /** The entity in the After revision; its kind is drawn, else Before's, and a changed label shows both. */
   after?: Entity | undefined
   /** The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. */
-  kind?: {text: string; identifier?: boolean; note?: string} | undefined
+  kind?: {text: string; identifier?: boolean; note?: string; context?: boolean} | undefined
   /** Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. */
   icon?: boolean | undefined
   /** A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). */

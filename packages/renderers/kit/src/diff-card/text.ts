@@ -123,5 +123,6 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
     width: cardWidth,
     height: Math.max(cardHeight(entity.kind), card.y + m.bottom + cardFooterHeight),
     cut: card.cut,
+    ...(input.kind?.context ? {contextNote: true} : {}),
   }
 }

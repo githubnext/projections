@@ -16,6 +16,12 @@ export interface KindLineText {
    * entity is inferred.
    */
   note?: string
+  /**
+   * The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which
+   * differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't
+   * compare across views, and stays out of the card's tooltip.
+   */
+  context?: boolean
 }
 
 /**

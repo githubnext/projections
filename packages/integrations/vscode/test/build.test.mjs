@@ -220,6 +220,16 @@ test(
       stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.2.4-dev.def5678'}),
       /is projections 1\.2\.4-dev\.abc1234; this extension \(1\.2\.4-dev\.def5678\)/u,
     )
+    // A release's own build ships under a development version only while the extension still accepts it at run time.
+    await writeFile(binary, '#!/bin/sh\necho "projections 1.2.3"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.3.0-dev.abc1234'})
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({...manifest, version: '0.3.3'}))
+    await writeFile(binary, '#!/bin/sh\necho "projections 0.3.3"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '0.3.4-dev.abc1234'})
+    await assert.rejects(
+      stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '0.4.0-dev.abc1234'}),
+      /is projections 0\.3\.3; this extension \(0\.4\.0-dev\.abc1234\)/u,
+    )
     await assert.rejects(stage({root, target: 'beos-x64', binary, out: path.join(root, '.package')}), /Unknown target/u)
     assert.equal(targets['alpine-x64'], 'linux-x64')
     assert.deepEqual(packageManifest({name: 'x', scripts: {}, devDependencies: {}, dependencies: {}}), {name: 'x'})

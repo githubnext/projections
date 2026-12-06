@@ -22,7 +22,9 @@ pub fn next_version(version: &str, next: Option<&str>) -> Result<String, String>
             .ok_or_else(|| format!("PROJECTIONS_NEXT_VERSION must be MAJOR.MINOR.PATCH, not {next:?}"));
     }
     let [major, minor, patch] = release_parts(version).ok_or_else(|| format!("Not a version: {version:?}"))?;
-    Ok(if version.contains(['-', '+']) {
+    // Only a prerelease (`-` before any `+build`) leads to its own release; build metadata doesn't order versions.
+    let prerelease = version.split('+').next().is_some_and(|release| release.contains('-'));
+    Ok(if prerelease {
         format!("{major}.{minor}.{patch}")
     } else {
         format!("{major}.{minor}.{}", patch + 1)
@@ -80,6 +82,12 @@ mod tests {
         assert_eq!(reported("0.3.3", Some("57230f1"), &["v0.3.2"], None).unwrap(), "0.3.4-dev.57230f1");
         assert_eq!(reported("0.4.0-rc.1", Some("a1b2c3d"), &[], None).unwrap(), "0.4.0-dev.a1b2c3d");
         assert_eq!(reported("0.3.3", Some("0123456"), &[], None).unwrap(), "0.3.4-dev.g0123456");
+        // Build metadata isn't a prerelease, so it still leads to the next patch.
+        assert_eq!(reported("0.3.3+build", Some("57230f1"), &[], None).unwrap(), "0.3.4-dev.57230f1");
+        assert_eq!(
+            reported("0.4.0-rc.1+build", Some("a1b2c3d"), &[], None).unwrap(),
+            "0.4.0-dev.a1b2c3d"
+        );
     }
 
     #[test]

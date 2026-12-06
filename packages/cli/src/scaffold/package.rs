@@ -181,7 +181,7 @@ pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
     let sdk = released(&version);
     // `npm run tools -- install` packs the SDK as the next release's development version, even from a release's
     // checkout, whose CLI reports the release itself.
-    let packed_here = version.contains("-dev.") && crate::version::next_version(VERSION, None).is_ok_and(|next| next == sdk);
+    let packed_here = version.contains("-dev.") && sdk == crate::NEXT_RELEASE;
     (sdk != VERSION && sdk != released(crate::VERSION) && !packed_here).then(|| {
         format!(
             "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so depend on {} and run npm install there (projections help init)",

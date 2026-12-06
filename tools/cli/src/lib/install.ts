@@ -27,7 +27,8 @@ export function nextVersion(base: string, next = process.env.PROJECTIONS_NEXT_VE
   const match = /^(\d+)\.(\d+)\.(\d+)([-+].*)?$/u.exec(base)
   if (!match) throw new Error(`Not a version: ${JSON.stringify(base)}`)
   const [, major, minor, patch, suffix] = match
-  return `${major}.${minor}.${suffix === undefined ? Number(patch) + 1 : patch}`
+  // Only a prerelease leads to its own release; build metadata (`+…`) doesn't order versions.
+  return `${major}.${minor}.${suffix?.startsWith('-') ? patch : Number(patch) + 1}`
 }
 
 /**

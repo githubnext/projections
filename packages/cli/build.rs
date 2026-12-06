@@ -43,7 +43,9 @@ fn reported_version() {
     let next = env::var("PROJECTIONS_NEXT_VERSION").ok().filter(|next| !next.is_empty());
     let reported =
         version::reported(env!("CARGO_PKG_VERSION"), commit.as_deref(), &tags, next.as_deref()).unwrap_or_else(|error| panic!("{error}"));
+    let next = version::next_version(env!("CARGO_PKG_VERSION"), next.as_deref()).unwrap_or_else(|error| panic!("{error}"));
     println!("cargo:rustc-env=PROJECTIONS_VERSION={reported}");
+    println!("cargo:rustc-env=PROJECTIONS_NEXT_RELEASE={next}");
 }
 
 fn copy(source: &Path, destination: &Path, names: &mut Vec<String>, prefix: &str) {

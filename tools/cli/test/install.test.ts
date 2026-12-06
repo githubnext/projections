@@ -17,6 +17,7 @@ test('devVersion: the next release, the commit, and a timestamp only for uncommi
 test('nextVersion: the next patch, unless PROJECTIONS_NEXT_VERSION names the release', () => {
   assert.equal(nextVersion('0.3.3'), '0.3.4')
   assert.equal(nextVersion('0.3.3', '0.4.0'), '0.4.0')
+  assert.equal(nextVersion('0.3.3+build'), '0.3.4')
   assert.throws(() => nextVersion('0.3.3', '0.4'), /MAJOR\.MINOR\.PATCH/u)
   assert.throws(() => nextVersion('0.3.3', '0.4.0-rc.1'), /MAJOR\.MINOR\.PATCH/u)
 })

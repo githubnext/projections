@@ -193,6 +193,18 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         }
     }
     let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    // Said once, on stderr whatever the output, when the bookmarks it writes (or would) are ignored.
+    let writes_bookmarks = result["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|file| file["path"] == crate::project::path(crate::project::BOOKMARKS).as_str());
+    if let Some(ignored) = writes_bookmarks.then(|| onboard::bookmarks::ignored(&runner, &root)).flatten() {
+        eprintln!("projections: warning: {ignored}");
+        if args.json {
+            notes.push(ignored);
+        }
+    }
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
     if !skipped.is_empty() {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();

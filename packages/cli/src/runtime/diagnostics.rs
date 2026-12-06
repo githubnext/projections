@@ -90,7 +90,9 @@ fn diagnostic_message(error: &anyhow::Error) -> String {
 }
 
 /// The line of a failed process's stderr that says what went wrong: an
-/// extractor's own report (the SDK writes `Extractor <id>: …` first), the
+/// extractor's own report (the SDK writes `Extractor <id>: …` first; when it
+/// reports a tool that failed, with what the tool said first, and that is a
+/// warning or the like, the tool's last error line instead), the
 /// first `Error:`-style line (Node's `Error: Cannot find module …` after its
 /// source location and excerpt), a Python traceback's last line, or a Rust
 /// panic's message. Locations (`path:line[:column]`, stack frames), source
@@ -133,9 +135,27 @@ pub fn reported(stderr: &str) -> Option<String> {
                 return Some(format!("{context}{last}"));
             }
         }
-        return Some((*first).to_owned());
+        return Some(tool_failure(first, &candidates[1..]).unwrap_or_else(|| (*first).to_owned()));
     }
     Some((*candidates.iter().find(|line| is_error(line)).unwrap_or(first)).to_owned())
+}
+
+/// The SDK's report `first` of a tool that failed (`Extractor <id>: … exited with exit status: 1: ` and the first
+/// line the tool said), naming why: when the tool's first line doesn't (a warning it printed before failing, as
+/// Django's `UserWarning: SECRET_KEY …` before an `ImportError`), the last error line it said after it (`rest`), else
+/// its first and last lines. `None` when `first` reports no tool that failed, or the tool's first line is an error.
+fn tool_failure(first: &str, rest: &[&str]) -> Option<String> {
+    static EXITED: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"exited with (?:exit )?(?:status|code):? -?[0-9]+: ").expect("a valid pattern"));
+    let at = EXITED.find(first)?.end();
+    let (context, said) = first.split_at(at);
+    if is_error(said) {
+        return None;
+    }
+    if let Some(error) = rest.iter().rev().find(|line| is_error(line)) {
+        return Some(format!("{context}{error}"));
+    }
+    rest.last().map(|last| format!("{context}{said} … {last}"))
 }
 
 /// A Rust panic's message: `thread 'main' panicked at src/main.rs:3:5:` then the
@@ -378,6 +398,31 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
         assert_eq!(
             reported(&stderr).unwrap(),
             "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: error: the last line"
+        );
+    }
+
+    #[test]
+    fn a_tool_that_warned_before_failing_is_reported_by_its_error() {
+        let sdk = "Extractor django-schema: Extractor tool python3 failed: python3 exited with exit status: 1: /app/saleor/settings.py:105: UserWarning: SECRET_KEY not configured, using a random temporary key.
+  warnings.warn(
+ImportError: cannot import name 'Foo' from 'saleor.core'
+";
+        assert_eq!(
+            reported(sdk).unwrap(),
+            "Extractor django-schema: Extractor tool python3 failed: python3 exited with exit status: 1: ImportError: cannot import name 'Foo' from 'saleor.core'"
+        );
+        // Without an error line, its first and last lines.
+        let plain = "Extractor x: Extractor tool t failed: t exited with exit status: 2: Loading settings
+Could not reach the database";
+        assert_eq!(
+            reported(plain).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 2: Loading settings … Could not reach the database"
+        );
+        // A tool whose first line is the error keeps it.
+        let first = "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config\nlater: note";
+        assert_eq!(
+            reported(first).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config"
         );
     }
 

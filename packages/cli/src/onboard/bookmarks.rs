@@ -200,3 +200,21 @@ pub(super) fn bookmark_change(root: &Path, highlights: &[Highlight]) -> Result<(
     };
     Ok((change, bookmarked))
 }
+
+/// Why Git ignores the bookmarks file, when it does (an untracked file a `.gitignore` rule matches, such as `.*`): the
+/// rule, what that means and how to fix it. Then the file isn't committed, and `bookmark list`, `bookmark run` and
+/// `view show`, which read the working tree through Git, don't find its bookmarks.
+pub fn ignored(runner: &crate::runtime::Runner, root: &Path) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    // `<source>:<line>:<pattern>\t<path>`; a tracked file isn't ignored, and a `!` pattern is the one that unignores it.
+    let matched = runner.git_text(root, &["check-ignore", "-v", "--", &path]).ok()?;
+    let (rule, _) = matched.split_once('\t')?;
+    let mut parts = rule.splitn(3, ':');
+    let (source, line, pattern) = (parts.next()?, parts.next()?, parts.next()?);
+    (!pattern.starts_with('!')).then(|| {
+        format!(
+            "{source}:{line} (`{pattern}`) ignores {path}, so Git won't commit it and `projections bookmark list`, `bookmark run` and `view show` won't find its bookmarks. \
+             Add `!{path}` to {source}, or commit it with `git add -f {path}`"
+        )
+    })
+}

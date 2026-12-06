@@ -220,6 +220,9 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
+    if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
+        items.push(item("warn", "Bookmarks", ignored));
+    }
     let (status, message) = crate::skill::health::status(&root);
     items.push(item(status, "Agent skill", message));
     let environment = runner.environment_report();

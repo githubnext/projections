@@ -47,12 +47,11 @@ export function DiffView(props: RendererProps) {
           <CardGrid>
             {items.map(item => {
               const emphasis = isChanged(item.row) ? props.emphasis(item.row) : 0
-              const changed = new Map(item.fields.map(field => [field.key, field]))
-              const label = changed.get('label')
+              // The entity's own label, apart from its `data` fields, which may have a field named `label` too.
+              const label = item.fields.find(field => field.source === 'entity' && field.key === 'label')
+              const changed = new Map(item.fields.filter(field => field.source === 'data').map(field => [field.key, field]))
               // The drawn version's fields, and any field only the other version had.
-              const keys = [
-                ...new Set([...Object.keys(item.entity.data ?? {}), ...item.fields.map(field => field.key).filter(key => key !== 'label')]),
-              ].sort()
+              const keys = [...new Set([...Object.keys(item.entity.data ?? {}), ...changed.keys()])].sort()
               const links = outgoing.get(item.id) ?? []
               return (
                 <EntityCard

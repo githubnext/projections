@@ -4,7 +4,7 @@ import type {Entity, Extraction, Relationship} from '../types.js'
 import {extraction} from '../shared.js'
 import {code, evidence, id, inputs, native, slash, sort, type Project} from './model.js'
 import {renderer} from './contracts.js'
-import {describeExport} from './declaration.js'
+import {describeExport, typesOnlyNamespace} from './declaration.js'
 import {apiEntries, type Entry} from './entries.js'
 import {entryModule, entrySource} from './modules.js'
 import {MemberNodes} from './members.js'
@@ -13,18 +13,40 @@ import {resolve} from './symbols.js'
 import type {Unresolved} from './unresolved.js'
 import {untypedModules} from './untyped.js'
 
-/** Every symbol an entry point exports, resolved through aliases: these are spelled by name in signatures. */
-function exportedSymbols(project: Project, entries: Entry[]): Set<ts.Symbol> {
+/**
+ * Every symbol an entry point exports, resolved through aliases: these are spelled by name in signatures. So are the
+ * exported members of an exported namespace of types, by the namespace's name (`API.Left`), which `qualified` gives.
+ */
+function exportedSymbols(project: Project, entries: Entry[]): {exported: Set<ts.Symbol>; qualified: Map<ts.Symbol, string>} {
   const exported = new Set<ts.Symbol>()
+  const qualified = new Map<ts.Symbol, string>()
+  const namespaces: [ts.TypeChecker, ts.Symbol, string][] = []
   for (const entry of entries) {
     const {checker} = entrySource(project, entry)
     const module = entryModule(project, entry)
     for (const symbol of checker.getExportsOfModule(module)) {
       const resolved = resolve(checker, symbol)
-      if (resolved) exported.add(resolved)
+      if (!resolved) continue
+      exported.add(resolved)
+      if (typesOnlyNamespace(resolved)) namespaces.push([checker, resolved, symbol.name])
     }
   }
-  return exported
+  // After the entry points' own exports, which keep their own names. A namespace exported under several names is
+  // named by the first in name order, and so are its members, whatever order the entry points export them in.
+  const byName = <T>(items: T[], name: (item: T) => string): T[] =>
+    items.toSorted((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))
+  namespaces.splice(0, namespaces.length, ...byName(namespaces, ([, , name]) => name))
+  for (let next = namespaces.shift(); next; next = namespaces.shift()) {
+    const [checker, namespace, name] = next
+    for (const member of byName(checker.getExportsOfModule(namespace), item => item.name)) {
+      const resolved = resolve(checker, member)
+      if (!resolved || exported.has(resolved)) continue
+      exported.add(resolved)
+      qualified.set(resolved, `${name}.${member.name}`)
+      if (typesOnlyNamespace(resolved)) namespaces.push([checker, resolved, `${name}.${member.name}`])
+    }
+  }
+  return {exported, qualified}
 }
 
 /**
@@ -144,7 +166,7 @@ function collect(project: Project): {
   const nodes = new Map<string, Entity>()
   const edges: Relationship[] = []
   const surfaces = new Map<string, string>()
-  const exported = exportedSymbols(project, entries)
+  const {exported, qualified} = exportedSymbols(project, entries)
   const reports = wildcardReporters(project, entries)
   const packageOf = packages(project)
   const unresolved = new Map<string, Unresolved>()
@@ -153,7 +175,7 @@ function collect(project: Project): {
     const {checker} = entrySource(project, entry)
     const home = packageOf(entry.file)
     const program = project.programs.find(candidate => candidate.getTypeChecker() === checker)
-    const render = renderer(checker, exported, file => packageOf(file) === home, program && untypedModules(program))
+    const render = renderer(checker, exported, file => packageOf(file) === home, qualified, program && untypedModules(program))
     const members = new MemberNodes(project, checker, render, nodes, edges)
     for (const alias of checker.getExportsOfModule(entryModule(project, entry))) {
       const symbol = resolve(checker, alias)

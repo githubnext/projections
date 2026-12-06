@@ -67,13 +67,41 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. The need stays listed while the types aren't committed,
-since explore can't tell which packages a prepare step builds.
+`compilerOptions.paths`. Once a declared prepare step builds the package, the
+need is met for every revision and explore no longer lists it. A step builds it
+when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
+the package's directory or above it, or for a selection (`--filter`,
+`--workspace`, `--scope`, `--projects`) that names the package or a pattern
+matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
+so the need stays listed.
 
-If Node runs out of memory checking the program, the error reports it. Narrow
-the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
-set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
-`execution.environment`.
+Likewise, when a package's public API imports a file Git doesn't list, such as
+generated code that `.gitignore` leaves out (a Prisma client from
+`prisma generate`), the proposal needs it generated: no revision a sweep or
+comparison reads has it, however long your working tree has. Declare a prepare
+step that generates it; the need names the package's script that does, when it
+has one.
+
+Several packages that all extract are proposed together, as one definition
+listing each package's entry points. A package that needs a build or
+configuration first keeps its own proposal, so it can't fail the extraction of
+the others, and so does each package when their tsconfigs include more than
+1,000 sources between them: a program that large outgrows Node's memory and the
+extraction's time. A pattern export that reaches more than 64 modules (such as
+`"./*": "./src/*"`) isn't expanded either. The proposal lists the package's
+other exports and needs you to name the modules that are its API in
+`inputs.entrypoints`. Modules a pattern reaches that are already another
+export's source are listed once.
+
+Node's heap may grow to three tenths of the machine's memory (on Linux, its
+control group's limit), at most 8 GiB, where that is more than Node's own
+default, so a large program, such as a monorepo's packages read together, has
+room while a sweep's two extractions run at once. If Node still runs out of
+memory checking the program, the error says so. Narrow the tsconfig to the
+package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
+to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`, which then decides the heap.
 
 ## What it reads
 

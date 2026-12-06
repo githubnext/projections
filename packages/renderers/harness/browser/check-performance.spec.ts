@@ -1,6 +1,6 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {devices, expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {allChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
@@ -20,19 +20,24 @@ import {largeScenarios} from './large.js'
  * of the document, so a large schema outran `projections check`'s 120 s. A run that slows back down past its budget
  * fails here.
  *
- * On a workstation the runs take about 71 s (schema), 37 s (architecture) and 40 s (dependencies), where they took
- * 122 s, 67 s and 70 s; the budgets sit between. CI's runners are slower, and get the suite's factor of four.
+ * On a workstation the runs take about 68 s (schema), 38 s (architecture) and 41 s (dependencies), where they took
+ * 122 s, 67 s and 70 s; the budgets sit between. A CI runner, alone, takes about 216 s, 66 s and 76 s: the database
+ * renderer's checks are bound by the CPU, about 3.2 times slower there, the graph's about 1.8 times. CI's budgets sit
+ * the same way, about a third above those, below what the old times would take there (390 s, 120 s and 130 s).
+ *
+ * Timed runs must have the machine to themselves: sharing a four-core runner with three other workers once stretched
+ * the schema's 68 s to 495 s. So they run in a project of their own (`performance`), one at a time, which CI gives a
+ * job of its own: npm run test:browser -- --project=performance.
  */
-test.use({...devices['Desktop Chrome']})
 // One at a time, so the runs don't slow each other down.
 test.describe.configure({mode: 'default'})
 
-const slower = process.env.CI ? 4 : 1
-// Each named for its renderer first, so CI's plan runs it with that renderer's tests (`rendererGrep`).
+// Each named for its renderer first, so CI's plan runs it with that renderer's tests (`rendererGrep`): a workstation's
+// budget, and CI's.
 const budgets = [
-  {renderer: 'database', name: 'schema', budgetMs: 95_000},
-  {renderer: 'graph', name: 'architecture', budgetMs: 50_000},
-  {renderer: 'graph', name: 'dependencies', budgetMs: 55_000},
+  {renderer: 'database', name: 'schema', budgetMs: 95_000, ciMs: 290_000},
+  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, ciMs: 90_000},
+  {renderer: 'graph', name: 'dependencies', budgetMs: 55_000, ciMs: 100_000},
 ]
 
 /**
@@ -52,34 +57,47 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   },
 }
 
-const timed = 'chromium-desktop'
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
-test.beforeAll(async ({browserName: _browser}, info) => {
-  if (info.project.name !== timed) return
+test.beforeAll(async () => {
   scenarios = largeScenarios()
   inspector = await startInspector({cli, fixtures: [scenarios], renderers: inspectorArguments().bundles})
 })
-/** The Inspector serving the large scenarios. */
-function serving(): FixturesInspector {
-  if (!inspector) throw new Error(`The large scenarios are served in ${timed} only`)
-  return inspector
-}
 test.afterAll(async () => {
   await inspector?.close()
   if (scenarios) rmSync(dirname(scenarios), {recursive: true, force: true})
 })
 
-for (const {renderer, name, budgetMs} of budgets) {
-  test(`${renderer}: a large ${name}: the checks finish within ${budgetMs / 1000} s`, async ({page}, info) => {
-    test.skip(info.project.name !== timed, 'Timed once, in desktop Chromium.')
-    test.setTimeout(2 * slower * budgetMs)
+/** Every check on the scenarios `keys`, with how long they took together. */
+async function timedChecks(page: Page, keys: readonly string[]): Promise<{elapsed: number; results: [string, CheckResult[]][]}> {
+  if (!inspector) throw new Error('The large scenarios are not served')
+  const started = Date.now()
+  const results: [string, CheckResult[]][] = []
+  for (const key of keys) results.push([key, await checkScenario(page, inspector, key)])
+  return {elapsed: Date.now() - started, results}
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+
+for (const budget of budgets) {
+  const {renderer, name} = budget
+  const limit = process.env.CI ? budget.ciMs : budget.budgetMs
+  test(`${renderer}: a large ${name}: the checks finish within ${limit / 1000} s`, async ({page}, info) => {
+    test.setTimeout(2 * limit)
     let frames = 0
     page.on('frameattached', () => frames++)
-    const started = Date.now()
-    const results: CheckResult[] = []
-    for (const key of [`large/${name}`, `large/${name}-now`]) {
-      const found = await checkScenario(page, serving(), key)
+    const large = await timedChecks(page, [`large/${name}`, `large/${name}-now`])
+    const slowest = large.results
+      .flatMap(([, found]) => found)
+      .toSorted((a, b) => b.durationMs - a.durationMs)
+      .slice(0, 5)
+      .map(result => `${result.id} ${seconds(result.durationMs)}`)
+      .join(', ')
+    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${process.env.CI ? 'CI' : 'a workstation'}'s budget); ${frames} renderer frames; slowest: ${slowest}`
+    info.annotations.push({type: 'timing', description: timing})
+    // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
+    console.log(timing)
+    for (const [key, found] of large.results) {
       expect(
         found.map(result => result.id),
         `${key}: every check ran`,
@@ -93,16 +111,7 @@ for (const {renderer, name, budgetMs} of budgets) {
         Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
         `${key}: known issues that no longer fail; remove them`,
       ).toEqual([])
-      results.push(...found)
     }
-    const elapsed = Date.now() - started
-    const slowest = results
-      .toSorted((a, b) => b.durationMs - a.durationMs)
-      .slice(0, 5)
-      .map(result => `${result.id} ${(result.durationMs / 1000).toFixed(1)} s`)
-      .join(', ')
-    const timing = `${(elapsed / 1000).toFixed(1)} s, ${frames} renderer frames; slowest: ${slowest}`
-    info.annotations.push({type: 'timing', description: timing})
-    expect(elapsed, `The checks took ${timing}`).toBeLessThan(slower * budgetMs)
+    expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
   })
 }

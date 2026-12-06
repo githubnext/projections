@@ -90,10 +90,17 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
 
 /**
  * Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package,
- * and `untyped` which module specifiers resolved to JavaScript the compiler types as an implicit `any`.
+ * `qualified` names namespace members by their namespace, and `untyped` which module specifiers resolved to JavaScript
+ * the compiler types as an implicit `any`.
  */
-export function renderer(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local?: (file: string) => boolean, untyped?: UntypedModule) {
-  const text = typeText(checker, exported, local, untyped)
+export function renderer(
+  checker: ts.TypeChecker,
+  exported: Set<ts.Symbol>,
+  local?: (file: string) => boolean,
+  qualified?: ReadonlyMap<ts.Symbol, string>,
+  untyped?: UntypedModule,
+) {
+  const text = typeText(checker, exported, local, qualified, untyped)
   return {...text, ...typeFacts(checker, text)}
 }
 

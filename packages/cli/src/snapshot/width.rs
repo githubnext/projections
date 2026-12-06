@@ -44,7 +44,7 @@ const WIDEST_PAGE: u32 = 20_000;
 pub const READABLE: f64 = 0.6;
 
 /// Room, CSS px, a fitted frame leaves on each side of its content's drawn extent: a renderer's padding around it.
-const PADDING: f64 = 40.0;
+pub(super) const PADDING: f64 = 40.0;
 
 /// The widest probe image `measure` captures, in device pixels: dense enough on the widest page that a hairline border
 /// still stands out from the background.
@@ -57,20 +57,20 @@ const DIFFERS: u8 = 24;
 
 /// How many levels a channel of a pixel differs from the background's for `measure` to count it as part of something
 /// drawn at a frame's edge: less than `DIFFERS`, so a card's faint fill and border count too.
-const FAINT: u8 = 2;
+pub(super) const FAINT: u8 = 2;
 
-/// How long a run of pixels that differ from a frame's background (`FAINT`), CSS px, shows content running into the
-/// frame's left or right edge, cut off there: down the edge, as a card cut off there draws, or in from one edge but not
-/// the other, as a line leading off it does (a rule right across the frame meets both). Longer than the dots of a
+/// How long a run of pixels that differ from a frame's background (`FAINT`), CSS px, shows content running into one of
+/// the frame's edges, cut off there: along the edge, as a card cut off there draws, or in from one edge but not the
+/// opposite one, as a line leading off it does (a rule right across the frame meets both). Longer than the dots of a
 /// background pattern, shorter than a card.
-const EDGE_RUN: f64 = 8.0;
+pub(super) const EDGE_RUN: f64 = 8.0;
 
 /// Room, CSS px, `measure` leaves around what the stage draws over the frames, for the shadow and anti-aliasing at its
 /// edges.
 const COVER_MARGIN: f64 = 4.0;
 
 /// The suggestion every warning ends with.
-const NARROW: &str = "--entity ID or --focus changes narrows the view";
+pub(super) const NARROW: &str = "--entity ID or --focus changes narrows the view";
 
 /// The widest image at `scale`: `WIDEST_IMAGE`, and at most `MAX_PIXELS` device pixels.
 pub(super) fn widest(scale: f64) -> u32 {
@@ -129,21 +129,23 @@ fn fitted(options: &Capture) -> String {
 
 /// The renderers' content as a capture of the page draws it (see `measure`).
 #[derive(Clone, Debug, PartialEq)]
-struct Drawn {
+pub(super) struct Drawn {
     /// The renderers' frames on the page (`frames`).
-    frames: Vec<[f64; 4]>,
+    pub frames: Vec<[f64; 4]>,
     /// The content's drawn box in each frame, `[width, height]` in CSS px.
-    boxes: Vec<[f64; 2]>,
+    pub boxes: Vec<[f64; 2]>,
     /// Whether the content in each frame runs into its left or right edge (`EDGE_RUN`).
-    edges: Vec<bool>,
+    pub edges: Vec<bool>,
+    /// Whether the content in each frame runs into its top or bottom edge (`EDGE_RUN`).
+    pub ends: Vec<bool>,
 }
 
 /// The renderers' frames on the page and the content drawn in each (`Drawn`), from a capture of the page: the columns
 /// and rows that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px
 /// wide along its edges for the columns' and rows' far ends, which a card's rounded corners clip, and what the stage
-/// draws over the frames (`covers`). The capture is at most `PROBE_PIXELS` wide; its pixels are read in the page, from
-/// the capture's own bytes.
-fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
+/// draws over the frames (`covers`), and whether it runs into the frame's top or bottom (`height::ends`). The capture is
+/// at most `PROBE_PIXELS` wide; its pixels are read in the page, from the capture's own bytes.
+pub(super) fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
     let frames = frames(browser, session, deadline)?;
     if frames.is_empty() {
         return Ok(None);
@@ -169,6 +171,7 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
              Math.floor((left - {COVER_MARGIN}) * density), Math.floor((top - {COVER_MARGIN}) * density), \
              Math.ceil((left + across + {COVER_MARGIN}) * density), Math.ceil((top + down + {COVER_MARGIN}) * density)]); \
            const covered = (x, y) => covers.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1); \
+           const ends = {ends}; \
            return JSON.stringify({frames}.map(([left, top, across, down]) => {{ \
              const inset = Math.min(16, across / 3, down / 3); \
              const x0 = Math.ceil(left * density) + 1, x1 = Math.floor((left + across) * density) - 2; \
@@ -211,18 +214,20 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
              let crosses = false; \
              for (let y = by0; y <= by1 && !crosses; y++) crosses = line(x0, 1, y) !== line(x1, -1, y); \
              const edge = crosses || Math.max(run(x0), run(x1)) >= {EDGE_RUN} ? 1 : 0; \
+             const end = ends(data, width, density, covered, [x0, x1, y0, y1], [bx0, bx1]); \
              let first = x0; while (first <= x1 && !column(first)) first++; \
-             if (first > x1) return [0, 0, edge]; \
+             if (first > x1) return [0, 0, edge, end]; \
              let last = x1; while (last > first && !column(last)) last--; \
              let high = y0; while (high <= y1 && !row(high)) high++; \
              let low = y1; while (low > high && !row(low)) low--; \
-             return [(last - first + 1) / density, Math.max(0, low - high + 1) / density, edge]; \
+             return [(last - first + 1) / density, Math.max(0, low - high + 1) / density, edge, end]; \
            }})); \
          }})()",
         data = serde_json::to_string(data)?,
         page = options.width,
         frames = serde_json::to_string(&frames)?,
         covers = serde_json::to_string(&covers)?,
+        ends = super::height::ends(),
     );
     let result = browser.call(
         "Runtime.evaluate",
@@ -230,11 +235,12 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
         Some(session),
         deadline,
     )?;
-    let measured: Vec<Option<[f64; 3]>> = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("[]"))
+    let measured: Vec<Option<[f64; 4]>> = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("[]"))
         .context("The snapshot page measured its content wrongly")?;
     Ok(measured.into_iter().collect::<Option<Vec<_>>>().map(|measured| Drawn {
-        boxes: measured.iter().map(|[width, height, _]| [*width, *height]).collect(),
-        edges: measured.iter().map(|[_, _, edge]| *edge > 0.0).collect(),
+        boxes: measured.iter().map(|[width, height, ..]| [*width, *height]).collect(),
+        edges: measured.iter().map(|[_, _, edge, _]| *edge > 0.0).collect(),
+        ends: measured.iter().map(|[.., end]| *end > 0.0).collect(),
         frames,
     }))
 }
@@ -249,7 +255,7 @@ const STEADY_PAUSE: Duration = Duration::from_millis(250);
 /// stays ready while a renderer lays out a resized frame, which on a wide page can leave the frame blank or show the
 /// drawing it had for a while, so the page is measured until two measures in a row agree and every pane drew something
 /// (or, half the tries in, until two agree: a pane may draw nothing).
-fn steady(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
+pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
     // One pixel of the capture, CSS px.
     let pixel = 1.0 / (options.scale * options.zoom);
     let mut last: Option<Drawn> = None;
@@ -258,7 +264,7 @@ fn steady(browser: &mut Browser, session: &str, options: &Capture, deadline: Ins
         if let (Some(now), Some(before)) = (&measured, &last) {
             let drawn = now.boxes.iter().all(|[width, height]| *width > 0.0 && *height > 0.0);
             let agree = now.frames == before.frames
-                && now.edges == before.edges
+                && (&now.edges, &now.ends) == (&before.edges, &before.ends)
                 && now.boxes.len() == before.boxes.len()
                 && now
                     .boxes
@@ -322,6 +328,7 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
         frames,
         boxes: opened,
         edges,
+        ..
     }) = steady(browser, session, options, deadline)?.filter(|drawn| estimate > page || drawn.edges.contains(&true))
     else {
         return Ok(None);

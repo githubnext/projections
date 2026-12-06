@@ -1013,6 +1013,108 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
 }
 
+/// Whether Node and the built TypeScript helper are here, which `typescript-public-api` runs.
+fn typescript_helper() -> bool {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../extractors/typescript-support/dist/extractor.mjs")
+        .is_file()
+        && Command::new("node")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+}
+
+/// A package whose public API imports gitignored generated code (a Prisma client) keeps its own proposal with what it
+/// needs generated, so the grouped proposal of the others extracts at a commit, where the generated code isn't.
+#[test]
+fn a_grouped_typescript_proposal_leaves_out_a_package_that_imports_generated_code() {
+    if !typescript_helper() {
+        eprintln!("skipped: typescript-public-api needs Node.js and the built TypeScript helper (npm run build)");
+        return;
+    }
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write("package.json", r#"{"private": true, "workspaces": ["packages/*"]}"#);
+    write(".gitignore", "node_modules/\npackages/db/generated/\n");
+    for (name, source) in [
+        (
+            "auth",
+            "export function signIn(user: string): boolean {\n  return user.length > 0;\n}\n",
+        ),
+        ("ui", "export function button(label: string): string {\n  return label;\n}\n"),
+    ] {
+        write(
+            &format!("packages/{name}/package.json"),
+            &format!(r#"{{"name": "@acme/{name}", "exports": {{".": "./src/index.ts"}}}}"#),
+        );
+        write(&format!("packages/{name}/tsconfig.json"), "{}");
+        write(&format!("packages/{name}/src/index.ts"), source);
+    }
+    write(
+        "packages/db/package.json",
+        r#"{"name": "@acme/db", "exports": {".": "./index.ts"}, "scripts": {"generate": "prisma generate"}}"#,
+    );
+    write("packages/db/tsconfig.json", "{}");
+    write("packages/db/index.ts", "export type { User } from './generated/types';\n");
+    // Generated in the working tree, as `prisma generate` writes it, and ignored.
+    write("packages/db/generated/types.ts", "export type User = { id: string };\n");
+    // The repository's own TypeScript, installed.
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/typescript");
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&typescript)
+        .arg(root.join("node_modules/typescript"))
+        .status();
+    assert!(copied.is_ok_and(|status| status.success()));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Packages"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap_or_else(|| panic!("{listed}"));
+    let group = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(
+        group["definition"]["inputs"],
+        json!({"tsconfigs": ["packages/auth/tsconfig.json", "packages/ui/tsconfig.json"]})
+    );
+    assert_eq!(group["needs"], json!([]));
+    let db = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api-db")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let message = db["needs"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("which Git doesn't list, generated only in this working tree") && message.contains("its generate script"),
+        "{db}"
+    );
+
+    // The two packages extract at the commit, where the generated code isn't.
+    succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Adopt the packages' API"]);
+    let shown: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["show", "HEAD", "-p", "typescript-public-api", "--trust", "--json"],
+    )))
+    .unwrap();
+    let labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .or_else(|| shown["entities"].as_array())
+        .unwrap_or_else(|| panic!("{shown}"))
+        .iter()
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"signIn") && labels.contains(&"button"), "{labels:?}");
+}
+
 #[test]
 fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     let repo = repository(None);
@@ -2739,6 +2841,38 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
     );
 }
 
+/// A uv.lock locking `starlette` at `version`.
+fn uv_lock(version: &str) -> String {
+    format!(
+        "version = 1\nrevision = 5\nrequires-python = \">=3.10\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = {{ virtual = \".\" }}\ndependencies = [\n    {{ name = \"starlette\" }},\n]\n\n[package.metadata]\nrequires-dist = [{{ name = \"starlette\" }}]\n\n[[package]]\nname = \"starlette\"\nversion = \"{version}\"\nsource = {{ registry = \"https://pypi.org/simple\" }}\n"
+    )
+}
+
+/// A uv.lock bump from one pre-release to another (`0.65b0` to `0.66b1`) only moves a version.
+#[test]
+fn a_python_pre_release_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\ndependencies = [\"starlette\"]\n",
+    )
+    .unwrap();
+    fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+}
+
 /// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
 /// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
 #[test]
@@ -2784,4 +2918,73 @@ fn an_environment_file_alone_leaves_every_candidate_swept() {
         assert!(rows.contains(&(id, "ready")), "{id}: {rows:?}");
     }
     assert!(rows.iter().any(|(id, _)| *id == "workspace-dependencies"), "{rows:?}");
+}
+
+/// A tool that warns before it fails (Django's `UserWarning` about its secret key, then the `ImportError`) is reported
+/// by its error wherever the sweep says why, while its stderr keeps everything it said.
+#[test]
+#[cfg(unix)]
+fn a_failure_after_a_warning_is_reported_by_its_error() {
+    let script = "printf '%s\\n' \
+        'Extractor dj: Extractor tool python3 failed: python3 exited with exit status: 1: /app/settings.py:105: UserWarning: SECRET_KEY not configured, using a random temporary key.' \
+        '  warnings.warn(' \
+        \"ImportError: cannot import name 'Foo' from 'shop.core'\" >&2; exit 1";
+    let repo = scripted_repository(&[("dj", script)], 2, None);
+    let root = repo.path();
+    let error = "ImportError: cannot import name 'Foo' from 'shop.core'";
+    // Every extraction failed, so the sweep exits non-zero, its document on stdout all the same.
+    let output = cli(root, &["explore", "--sweep", "--trust", "--json", "--last", "1", "-p", "dj"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let cell = &swept["cells"][0];
+    assert!(
+        cell["error"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("exited with exit status: 1: {error}")),
+        "{cell}"
+    );
+    assert_eq!(cell["reason"], error, "{cell}");
+    assert!(cell["stderr"].as_str().unwrap().contains("UserWarning: SECRET_KEY"), "{cell}");
+    let output = cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "dj"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains(&format!("  dj: failed 1/1: {error}")), "{text}");
+}
+
+/// A repository whose `.gitignore` ignores dotfiles (`.*`) would ignore the bookmarks adopt writes: adopt and doctor
+/// say so, naming the rule and the fix, until the file is unignored.
+#[test]
+fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::write(root.join(".gitignore"), ".*\n!.gitignore\n!.github/\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Ignore dotfiles"]);
+    let warning = ".gitignore:1 (`.*`) ignores .projections-bookmarks.json, so Git won't commit it";
+    let output = cli(root, &["adopt", "prisma-schema", "--last", "3", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("Add `!.projections-bookmarks.json` to .gitignore, or commit it with `git add -f .projections-bookmarks.json`"),
+        "{stderr}"
+    );
+    assert!(adopted["notes"].to_string().contains(warning), "{adopted}");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    let flagged = |doctor: &Value| {
+        doctor["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["title"] == "Bookmarks" && item["status"] == "warn")
+    };
+    assert!(flagged(&doctor), "{doctor}");
+    // Unignored, nothing is said.
+    fs::write(
+        root.join(".gitignore"),
+        ".*\n!.gitignore\n!.github/\n!.projections-bookmarks.json\n",
+    )
+    .unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    assert!(!flagged(&doctor), "{doctor}");
 }

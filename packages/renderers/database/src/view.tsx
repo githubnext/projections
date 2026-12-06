@@ -19,7 +19,7 @@ import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
 import {DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
-import {Link, LinkHead} from './links-view.js'
+import {Link, LinkHead, linkCrossings} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
 import type {SchemaFrame} from './frame.js'
@@ -121,6 +121,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const provisional = useMemo(() => ({provisional: model}), [model])
   const document = shownDocument ?? provisional
   const [frame, moving] = useFrameMorph(union ? union.frame : transition!(progress), model, document, props.reducedMotion)
+  const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tagSource = union ?? transition!
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size
   // Opens with the whole schema in view, fitted to the stage (never magnified); zoom enlarges it. Every step shares
@@ -210,6 +211,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
                     name={linkName(link)}
                     focusable={frame.links.findIndex(other => other.relationship === link.relationship) === index}
                     diff={diff}
+                    crosses={crossings.get(link.key) ?? []}
                   />
                 ))}
               </svg>

@@ -195,7 +195,7 @@
   gap: var(--projections-space-2);
 }
 /* In a classified comparison, every row's change status is one width, so compatibility lines up in a column. */
-.api-change-status {
+.api-classified-footer > .pk-status-text {
   flex: none;
   width: var(--pk-status-width);
 }

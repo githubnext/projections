@@ -18,13 +18,15 @@ export const EXPANSION_BUDGET = 320
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
  * package declares without exporting has no public name, so it is expanded, unless that would take more than
  * {@link EXPANSION_BUDGET} characters or it recurs inside its own expansion. Anonymous object types are expanded.
- * `local` says whether a source file belongs to the package whose API this is, and `untyped` whether a module
- * specifier resolved to JavaScript the compiler types as an implicit `any`.
+ * `local` says whether a source file belongs to the package whose API this is, `qualified` names the exported
+ * members of namespaces by their namespace (`API.Left`), and `untyped` says whether a module specifier resolved to
+ * JavaScript the compiler types as an implicit `any`.
  */
 export function typeText(
   checker: ts.TypeChecker,
   exported: Set<ts.Symbol>,
   local: (file: string) => boolean = () => true,
+  qualified: ReadonlyMap<ts.Symbol, string> = new Map(),
   untyped?: UntypedModule,
 ) {
   /** Unresolved types met, by name and place. */
@@ -154,7 +156,7 @@ export function typeText(
     // A recurring type's arguments that are recurring too (a type that is its own argument) are spelled by name alone.
     const argument = (item: ts.Type): string =>
       recurring && next.has(item) ? (item.aliasSymbol?.name ?? symbolOf(item)?.name ?? 'recursive') : type(item, next)
-    return `${displayName(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
+    return `${qualified.get(named) ?? displayName(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
   }
   const object = (value: ts.Type, next: Trail): string => {
     const parts = value

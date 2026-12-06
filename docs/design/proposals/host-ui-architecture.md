@@ -227,9 +227,9 @@ rules:
 The rule judges a single extraction: it holds or fails for one revision,
 whatever that revision is compared with. Its `scope` judges only a skin's
 production dependencies on first-party workspaces, so a skin's dependency on its
-own component library is outside it, and each violation names the skin as
-`from` and the forbidden workspace as `to`. It is the first rule we intend to
-enforce on Projections itself.
+own component library is outside it, and each violation names the skin as `from`
+and the forbidden workspace as `to`. It is the first rule we intend to enforce
+on Projections itself.
 
 Until enforcement ships, the existing boundary script holds the line. The layer
 table in `tools/scripts/check-boundaries/layers.mjs` gives each skin one

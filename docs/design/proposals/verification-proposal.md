@@ -550,13 +550,13 @@ A violation is keyed by its rule and by IDs or values from the extraction. The
 keys are named for the role each plays in the rule's body, so a key reads the
 same in a violation, an exception and a rule test:
 
-| Violation                            | Keys                       | Values                                                       |
-| ------------------------------------ | -------------------------- | ------------------------------------------------------------ |
-| `never`, `only`, relationship `must` | `from`, `to`               | the source entity and the target entity                      |
-| a missing row (`missing: violation`) | `from`                     | the entity with no row                                       |
-| `values`                             | `entity`, `field`, `value` | the entity, the rule's field path and the offending value    |
-| entity `must`                        | `entity`                   | the entity                                                   |
-| `no-cycles`                          | `members`                  | the component's member IDs, sorted                           |
+| Violation                            | Keys                       | Values                                                      |
+| ------------------------------------ | -------------------------- | ----------------------------------------------------------- |
+| `never`, `only`, relationship `must` | `from`, `to`               | the source entity and the target entity                     |
+| a missing row (`missing: violation`) | `from`                     | the entity with no row                                      |
+| `values`                             | `entity`, `field`, `value` | the entity, the rule's field path and the offending value   |
+| entity `must`                        | `entity`                   | the entity                                                  |
+| `no-cycles`                          | `members`                  | the component's member IDs, sorted                          |
 | `same-value`                         | `field`, `value`           | the rule's field path and the distinct values found, sorted |
 
 Relationships are keyed by their ends rather than by their own IDs because end
@@ -1526,9 +1526,9 @@ support:
 
 - **Schemas.** `*.rules.yaml` (format `projections.rules`) and
   `*.rules.test.yaml` (format `projections.rule-tests`) are registered under
-  `yamlValidation`, beside `*.comparator.yaml` and `*.comparator.test.yaml`.
-  The rules schema gives each body its own exception keys, so the editor flags
-  a `to` under a `values` rule or an `entity` under a `never` rule as you type.
+  `yamlValidation`, beside `*.comparator.yaml` and `*.comparator.test.yaml`. The
+  rules schema gives each body its own exception keys, so the editor flags a
+  `to` under a `values` rule or an `entity` under a `never` rule as you type.
 - **Language service.** The CEL language service comparator files have today
   (`src/rules-language.ts`, which runs `rules-editor.wasm`, built from the rules
   interpreter's own reader and checker) extends to rules files: completion of

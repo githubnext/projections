@@ -14,7 +14,8 @@ mod values;
 pub use comparison::{
     DEFAULT_COMPARATOR, MAX_NOTICES, compare_extractions, compare_extractions_from, compare_extractions_with, custom_comparator,
     default_comparator, default_comparator_options, default_comparison, load_comparator, notices, pairing_mismatch, presence_summary,
-    run_custom_comparator, run_custom_comparator_with_coverage, set_notices, validate_comparison, validate_comparison_with,
+    rules_interpreter, run_custom_comparator, run_custom_comparator_with_coverage, set_notices, validate_comparison,
+    validate_comparison_with,
 };
 pub use definition::{COMPARATOR_DOCS, definition_sources, scope, validate_definition};
 pub use execution::validate_execution;

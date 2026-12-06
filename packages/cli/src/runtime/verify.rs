@@ -1,0 +1,163 @@
+//! Structural verification: enforcing a projection's rules (`<id>.rules.yaml`,
+//! beside its definition) against its extraction, and running the rules'
+//! tests (`<id>.rules.test.yaml`). The rules interpreter module evaluates
+//! them in the comparator runtime's sandbox; this assembles the verification
+//! document around what it returns.
+
+use anyhow::{Context, Result, bail};
+use projections_comparator_runtime::{Limits, RULES_ENFORCE_EXPORT, RULES_TEST_EXPORT};
+use serde_json::{Map, Value, json};
+
+use super::{Runner, definition_directories, revision::Revision};
+use crate::artifact;
+
+/// Largest rules or rule tests file.
+const MAX_BYTES: usize = 1024 * 1024;
+
+/// A projection's rules file, and its tests when it has them, as read from one revision.
+#[derive(Clone, Debug)]
+pub struct RulesSource {
+    pub path: String,
+    pub text: String,
+    pub tests: Option<(String, String)>,
+}
+
+/// How a verification is run.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Verify {
+    /// An inconclusive rule fails, rather than warns.
+    pub strict: bool,
+    /// Judge the exceptions as if recorded against this extraction's
+    /// extractor, as recording them does.
+    pub recording: bool,
+}
+
+fn candidates(id: &str) -> Vec<String> {
+    definition_directories()
+        .into_iter()
+        .flat_map(|directory| {
+            ["yaml", "yml"]
+                .map(|extension| format!("{directory}/{id}.rules.{extension}"))
+                .into_iter()
+                .chain(["yaml", "yml"].map(|extension| format!("{directory}/{id}.rules.test.{extension}")))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+impl Runner {
+    /// The rules a projection has at `reference`: its `<id>.rules.yaml` beside
+    /// the definition, and `<id>.rules.test.yaml` when it has tests.
+    pub fn rules_source(&self, reference: &str, id: &str) -> Result<Option<RulesSource>> {
+        let paths = candidates(id);
+        let revision = self.capture_paths(reference, Some(&paths))?;
+        self.rules_source_in(&revision, id)
+    }
+
+    pub(super) fn rules_source_in(&self, revision: &Revision, id: &str) -> Result<Option<RulesSource>> {
+        let present: Vec<String> = candidates(id).into_iter().filter(|path| revision.files.contains(path)).collect();
+        let (tests, rules): (Vec<&String>, Vec<&String>) = present.iter().partition(|path| path.contains(".rules.test."));
+        if rules.len() > 1 || tests.len() > 1 {
+            bail!("Projection {id} has more than one rules or rule tests file: keep one of each, as .yaml");
+        }
+        let read = |path: &String| -> Result<String> {
+            if !revision.is_regular(path) {
+                bail!("{path} must be a regular file");
+            }
+            String::from_utf8(self.read_file(revision, path, MAX_BYTES)?).with_context(|| format!("{path} is not UTF-8"))
+        };
+        let Some(path) = rules.first() else {
+            if let Some(tests) = tests.first() {
+                bail!(
+                    "{tests} tests rules that don't exist: write {} beside it",
+                    tests.replace(".rules.test.", ".rules.")
+                );
+            }
+            return Ok(None);
+        };
+        Ok(Some(RulesSource {
+            path: (*path).clone(),
+            text: read(path)?,
+            tests: tests
+                .first()
+                .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests)?)))
+                .transpose()?,
+        }))
+    }
+}
+
+/// Calls one of the interpreter's structural rules entry points.
+fn call(export: &'static str, input: &Value, path: &str) -> Result<Map<String, Value>> {
+    let mut output = artifact::rules_interpreter()?
+        .structural(export, input, &Limits::rules())
+        .map_err(|error| anyhow::anyhow!("{path} couldn't be evaluated ({}): {error}", error.code()))?;
+    if let Some(Value::Array(diagnostics)) = output.remove("diagnostics") {
+        let lines: Vec<String> = diagnostics
+            .iter()
+            .map(|diagnostic| match diagnostic["path"].as_str().unwrap_or_default() {
+                "" => diagnostic["message"].as_str().unwrap_or_default().to_owned(),
+                pointer => format!("{} ({pointer})", diagnostic["message"].as_str().unwrap_or_default()),
+            })
+            .collect();
+        bail!("{path} is invalid:\n  {}", lines.join("\n  "));
+    }
+    Ok(output)
+}
+
+/// Whether an extraction document was made with the definition's own inputs:
+/// extracted by the runner, not supplied.
+pub fn canonical_inputs(document: &Value) -> bool {
+    document["provenance"]["reproducibility"] != "unknown"
+}
+
+/// Enforces a projection's rules against its saved extraction document: the
+/// verification document (`projections.verification`).
+pub fn verify(id: &str, source: &RulesSource, document: &Value, options: Verify) -> Result<Value> {
+    let provenance = &document["provenance"];
+    let extractor = &provenance["extractor"];
+    let mut input = json!({
+        "protocolVersion": 0,
+        "rules": source.text,
+        "extraction": document["extraction"],
+        "canonicalInputs": canonical_inputs(document),
+        "strict": options.strict,
+    });
+    if !options.recording && extractor["version"] != "unversioned" {
+        input["extractor"] = json!({"id": extractor["id"], "version": extractor["version"]});
+    }
+    let mut output = call(RULES_ENFORCE_EXPORT, &input, &source.path)?;
+    let mut evaluated = output
+        .remove("verification")
+        .context("The rules interpreter returned no verification")?;
+    let revision = &provenance["revision"];
+    Ok(json!({
+        "format": "projections.verification",
+        "version": 0,
+        "projection": id,
+        "revision": if revision["kind"] == "commit" { revision["commit"].clone() } else { Value::Null },
+        "extraction": {
+            "digest": document["digest"],
+            "inputs": provenance["definition"].get("inputs").cloned().unwrap_or_else(|| json!({})),
+            "canonicalInputs": input["canonicalInputs"],
+            "completenessDeclared": evaluated["completenessDeclared"].take(),
+        },
+        "rules": {"path": source.path, "digest": evaluated["rulesDigest"].take()},
+        "exceptions": evaluated["exceptions"].take(),
+        "selectors": evaluated["selectors"].take(),
+        "enforcement": evaluated["enforcement"].take(),
+        "results": evaluated["results"].take(),
+    }))
+}
+
+/// Runs a projection's rule tests: a `projections.rule-test-report`.
+pub fn test(source: &RulesSource) -> Result<Option<Value>> {
+    let Some((path, tests)) = &source.tests else {
+        return Ok(None);
+    };
+    let input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests});
+    let mut output = call(RULES_TEST_EXPORT, &input, path)?;
+    output
+        .remove("report")
+        .context("The rules interpreter returned no report")
+        .map(Some)
+}

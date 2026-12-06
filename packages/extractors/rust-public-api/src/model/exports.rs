@@ -5,7 +5,7 @@ use super::builder::Builder;
 use super::rustdoc::{inner, key, public};
 use anyhow::Result;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Rust's namespaces, as bits: one name can name an item in each.
 const TYPES: u8 = 1;
@@ -39,6 +39,17 @@ impl Export<'_> {
     }
 }
 
+/// Whether `Builder::declare` declares an item on its own: what a module can contain.
+fn declarable(item: &Value) -> bool {
+    matches!(
+        inner(item),
+        Some((
+            "module" | "struct" | "union" | "enum" | "trait" | "function" | "constant" | "static" | "type_alias" | "macro" | "proc_macro",
+            _
+        ))
+    )
+}
+
 /// The namespaces an item's name is in: a unit or tuple struct's is its constructor's too.
 fn namespaces(item: &Value) -> u8 {
     match inner(item) {
@@ -55,10 +66,20 @@ impl<'a> Builder<'a> {
         for export in self.exports(module, path, &mut BTreeSet::new())? {
             let name = export.name;
             match export.target {
-                Target::Item { document, id } => self.within(document, |builder| match builder.item(&id) {
-                    Some(item) => builder.declare(&id, item, &name, parent, path),
-                    None => Ok(()),
-                })?,
+                Target::Item { document, id } => {
+                    // Another crate's item when the document differs, re-exported here by name or by a glob.
+                    let crossing = document != self.current;
+                    self.within(document, |builder| -> Result<()> {
+                        let Some(item) = builder.item(&id) else {
+                            return Ok(());
+                        };
+                        builder.declare(&id, item, &name, parent, path)?;
+                        if crossing {
+                            builder.re_exported_from(&id, &format!("rust:{path}::{name}"));
+                        }
+                        Ok(())
+                    })?
+                }
                 Target::ReExport { item, source } => self.re_export(&format!("rust:{path}::{name}"), parent, &name, &source, item),
                 Target::Unexpanded { item, source, name } => {
                     self.re_export(&format!("rust:{path}::*"), parent, "*", &format!("{source}::*"), item);
@@ -69,6 +90,44 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Each item of dependency `document` by the first public path its own
+    /// crate exports it at, breadth first, with each module's exports resolved
+    /// as Rust does (so a glob's item that a module's own name hides isn't
+    /// exported there). Another crate's items are left out, and resolving them
+    /// adds no limitations: they're another crate's own.
+    pub(super) fn origins(&mut self, document: usize) -> Result<BTreeMap<String, String>> {
+        let limitations = self.limitations.clone();
+        let found = self.within(document, |builder| -> Result<BTreeMap<String, String>> {
+            let (root, name) = (
+                builder.documents[document].root.clone(),
+                builder.documents[document].name.to_owned(),
+            );
+            let mut found = BTreeMap::from([(root.clone(), name.clone())]);
+            let mut queue = VecDeque::from([(root, name)]);
+            while let Some((module, path)) = queue.pop_front() {
+                let Some(module) = builder.item(&module) else {
+                    continue;
+                };
+                for export in builder.exports(module, &path, &mut BTreeSet::new())? {
+                    let Target::Item { document: from, id } = export.target else {
+                        continue;
+                    };
+                    if from != document || found.contains_key(&id) {
+                        continue;
+                    }
+                    let full = format!("{path}::{}", export.name);
+                    found.insert(id.clone(), full.clone());
+                    if builder.item(&id).is_some_and(|item| matches!(inner(item), Some(("module", _)))) {
+                        queue.push_back((id, full));
+                    }
+                }
+            }
+            Ok(found)
+        });
+        self.limitations = limitations;
+        found
     }
 
     /// The names a module of the current document exports, as Rust resolves
@@ -212,13 +271,15 @@ impl<'a> Builder<'a> {
     }
 
     /// A named `use`: a local item, an item of a dependency whose rustdoc JSON
-    /// is loaded, or else a re-export of another crate's item.
+    /// is loaded, or else a re-export of another crate's item. An item only
+    /// its parent declares, such as an enum's variant, is a re-export too.
     fn named(&self, item: &'a Value, target: &Value) -> Export<'a> {
         let name = target["name"].as_str().unwrap_or_default().to_owned();
         let target_id = key(&target["id"]).ok();
         if let Some(id) = target_id.as_deref()
             && let Some(target_item) = self.item(id)
             && target_item["crate_id"] == 0
+            && declarable(target_item)
         {
             return Export {
                 name,
@@ -229,11 +290,13 @@ impl<'a> Builder<'a> {
                 },
             };
         }
-        if let Some((document, id)) = target_id.as_deref().and_then(|id| self.external(id).ok()) {
-            let namespaces = self.documents[document].index.get(&id).map_or(TYPES | VALUES | MACROS, namespaces);
+        if let Some((document, id)) = target_id.as_deref().and_then(|id| self.external(id).ok())
+            && let Some(target_item) = self.documents[document].index.get(&id)
+            && declarable(target_item)
+        {
             return Export {
                 name,
-                namespaces,
+                namespaces: namespaces(target_item),
                 target: Target::Item { document, id },
             };
         }

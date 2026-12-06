@@ -121,7 +121,7 @@ test('explore, sweep and adopt print their documents', async () => {
   assert.equal(unknown.projections[0].status, 'failed')
 })
 
-test('check, doctor, prepare and the workspaces print their documents', async () => {
+test('check, doctor, prepare, the workspaces and the caches print their documents', async () => {
   const {root, middle} = await repository()
   const report = conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '--trust'])).stdout)
   assert.ok(report.projections.length > 0)
@@ -137,6 +137,7 @@ test('check, doctor, prepare and the workspaces print their documents', async ()
   const later = due.environment.prepare.find(step => step.id === 'later')
   assert.deepEqual([later.state, later.after, later.last.after], ['stale', 'noop', 'noop'])
   conforms('cli/workspace-clean', await ok(root, ['workspace', 'clean', '--json']))
+  conforms('cli/cache-prune', await ok(root, ['cache', 'prune', '--json']))
   // A custom comparator's tests: their cases, coverage and the snapshot --update writes, and a comparator without tests.
   const projections = path.join(root, '.github', 'projections')
   await cp(priorityOrder, projections, {recursive: true, filter: source => !source.endsWith('README.md')})
@@ -180,6 +181,29 @@ test('list, batches, bookmarks, saved documents, validate, extractors and errors
   const failure = await run(root, ['show', '-p', 'nope', '--json'])
   assert.equal(failure.failed, true)
   conforms('cli/error', failure.stdout)
+  // Structural rules: enforce, the verification show --all carries, and check's rule steps.
+  const rules = `format: projections.rules
+version: 0
+rules:
+  - id: no-containment-cycles
+    description: Directories contain files without cycles.
+    enforcement: required
+    no-cycles: {select: {via: {kind: contains}}}
+  - id: every-file-is-small
+    description: A deliberately failing rule.
+    enforcement: advisory
+    must: {select: {kind: file}, expression: 'false', message: "'too big'"}
+`
+  await writeFile(path.join(root, '.github', 'projections', 'files.rules.yaml'), rules)
+  const enforced = conforms('cli/enforce', await ok(root, ['enforce', '--json']))
+  assert.equal(enforced.projections[0].enforcement, 'warn')
+  const shown = conforms('cli/batch', await ok(root, ['show', '--all', '--json', '--trust']))
+  assert.equal(shown.results.find(result => result.id === 'files').verification.enforcement, 'warn')
+  conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '-p', 'files'])).stdout)
+  await writeFile(path.join(root, '.github', 'projections', 'files.rules.yaml'), 'format: projections.rules\n')
+  conforms('cli/enforce', (await run(root, ['enforce', '--json'])).stdout)
+  conforms('cli/batch', await ok(root, ['show', '--all', '--json', '--trust']))
+  await rm(path.join(root, '.github', 'projections', 'files.rules.yaml'))
   // A projection whose definition file is invalid.
   await writeFile(path.join(root, '.github', 'projections', 'broken.json'), '{"id": "broken"}')
   const listed = conforms('cli/list', (await run(root, ['list', '--json'])).stdout)

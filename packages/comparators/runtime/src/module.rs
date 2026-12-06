@@ -4,7 +4,7 @@ use super::error::ComparatorError;
 use super::limiter::Limiter;
 use super::{
     ALLOC_EXPORT, COMPARE_EXPORT, DEFAULT_MAX_INPUT_BYTES, LISTED_IMPORTS, Limits, MAX_TABLE_ELEMENTS, MEMORY_EXPORT, RULES_COVER_EXPORT,
-    RULES_INSPECT_EXPORT,
+    RULES_ENFORCE_EXPORT, RULES_INSPECT_EXPORT, RULES_TEST_EXPORT,
 };
 use serde_json::{Map, Value};
 use std::fmt;
@@ -248,6 +248,45 @@ impl ComparatorModule {
             )),
         };
         (result, coverage)
+    }
+
+    /// Runs one of the rules interpreter's structural rules entry points
+    /// (`projections_rules_enforce` or `projections_rules_test`) on JSON input,
+    /// in the same sandbox and under the same limits as a comparison. The
+    /// module must be the interpreter itself ([`ComparatorModule::load`]); its
+    /// `{"error"}` becomes [`ComparatorError::Comparator`], and any other
+    /// output object (the result, or the rules file's `{"diagnostics"}`) is
+    /// returned.
+    pub fn structural(&self, export: &'static str, input: &Value, limits: &Limits) -> Result<Map<String, Value>, ComparatorError> {
+        if export != RULES_ENFORCE_EXPORT && export != RULES_TEST_EXPORT {
+            return Err(ComparatorError::MissingExport(export));
+        }
+        if !matches!(self.kind, Kind::WebAssembly) {
+            return Err(ComparatorError::InvalidModule(
+                "structural rules run in the rules interpreter module".into(),
+            ));
+        }
+        check_function(
+            &self.module,
+            export,
+            &[ValType::I32, ValType::I32],
+            &[ValType::I64],
+            "a function (i32, i32) -> (i64)",
+        )?;
+        let bytes = serde_json::to_vec(input).map_err(|error| ComparatorError::InvalidInput(error.to_string()))?;
+        if bytes.len() > limits.max_input_bytes || bytes.len() > i32::MAX as usize {
+            return Err(ComparatorError::InputTooLarge {
+                size: bytes.len(),
+                limit: limits.max_input_bytes.min(i32::MAX as usize),
+            });
+        }
+        let output = self.call(export, &bytes, limits)?;
+        let mut output = parse_object(&output, "output").map_err(ComparatorError::InvalidOutput)?;
+        match output.remove("error") {
+            Some(Value::String(message)) => Err(ComparatorError::Comparator(message)),
+            Some(_) => Err(ComparatorError::InvalidOutput("`error` must be a string".into())),
+            None => Ok(output),
+        }
     }
 
     /// Runs `export` on comparator input: checks the input, gives a rules

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/cache-prune/v0.json",
+  "title": "CLI cache prune",
+  "description": "The toolchain caches `projections cache prune --json` trimmed to their budgets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "caches"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.cache-prune"},
+    "version": {"type": "number", "const": 0},
+    "caches": {
+      "description": "Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "path", "budget", "before", "after", "removed", "busy"],
+        "properties": {
+          "id": {"description": "The cache: `go` for the Go build cache.", "type": "string"},
+          "title": {"type": "string"},
+          "path": {"type": "string"},
+          "budget": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+          "before": {
+            "description": "Its size in bytes before trimming.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "after": {
+            "description": "Its size in bytes after trimming.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "removed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+          "busy": {
+            "description": "Whether another Projections process was extracting with it, so it was left alone.",
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

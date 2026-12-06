@@ -403,6 +403,46 @@ fn definitions_are_pretty_and_keep_an_existing_files_layout() {
 }
 
 #[test]
+fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() {
+    let repository = tempfile::tempdir().unwrap();
+    let options = |extractor: Extractor| Options {
+        root: repository.path().to_path_buf(),
+        id: Some("deps".into()),
+        title: None,
+        extractor: Some(extractor),
+        renderer: None,
+        comparator: false,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: Default::default(),
+    };
+    let path = repository.path().join(".github/projections/deps.json");
+    let definition = || serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap();
+    let declared = r#"{"id": "deps", "title": "Deps", "extractor": "workspace-dependencies", "renderer": "graph""#;
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+
+    // Other presentation settings stay.
+    fs::write(
+        &path,
+        format!(r#"{declared}, "presentation": {{"mode": "diff", "versionAttributes": ["version", "resolved"]}}}}"#),
+    )
+    .unwrap();
+    init(options(Extractor::Command(json!(["node", "x.mjs"])))).unwrap();
+    assert_eq!(definition()["extractor"], json!({"command": ["node", "x.mjs"]}));
+    assert_eq!(definition()["presentation"], json!({"mode": "diff"}));
+
+    // A presentation that held only version attributes goes.
+    fs::write(
+        &path,
+        format!(r#"{declared}, "presentation": {{"versionAttributes": ["version"]}}}}"#),
+    )
+    .unwrap();
+    init(options(Extractor::Starter(Some(Language::Node)))).unwrap();
+    assert!(definition()["extractor"]["command"].is_array());
+    assert!(definition().get("presentation").is_none(), "{}", definition());
+}
+
+#[test]
 fn titles_and_renderer_names_derive_from_ids() {
     assert_eq!(title_for("service-map"), "Service map");
     assert_eq!(title_for("contracts-api"), "Contracts API");

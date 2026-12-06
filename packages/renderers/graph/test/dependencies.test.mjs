@@ -451,6 +451,52 @@ test('Swift package targets and products are roots; the packages they use are di
   assert.ok(view.direct.has('package:swift-log'))
 })
 
+test("a root's indirect requirements aren't direct dependencies: they fold into its summary, which carries their upgrades", async () => {
+  const state = sys => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'project-root', kind: 'project', label: 'example.com/tool', data: {}},
+      {id: 'package:cobra', kind: 'package', label: 'github.com/spf13/cobra', data: {version: 'v1.9.1'}},
+      {id: 'package:pflag', kind: 'package', label: 'github.com/spf13/pflag', data: {version: 'v1.0.6'}},
+      {id: 'package:sys', kind: 'package', label: 'golang.org/x/sys', data: {version: sys}},
+    ],
+    relationships: ['cobra', 'pflag', 'sys'].map(name => ({
+      id: `depends-on:project-root:package:${name}`,
+      kind: 'depends-on',
+      from: 'project-root',
+      to: `package:${name}`,
+      data: name === 'cobra' ? {} : {indirect: true},
+    })),
+  })
+  const one = dependencyView(extractionModel(state('v0.31.0')), [], new Set())
+  assert.deepEqual([...one.direct], ['package:cobra'])
+  assert.deepEqual(ids(one).toSorted(), ['package:cobra', 'project-root', 'transitive:project-root'])
+  assert.equal(viewRow(one, 'transitive:project-root').after.data.count, 2)
+  // An upgraded indirect requirement is transitive churn: the root's summary card presents it and carries the change,
+  // and it isn't counted among the changed direct dependencies.
+  const upgraded = await compare(state('v0.31.0'), state('v0.33.0'))
+  const view = dependencyView(upgraded, scheduleSteps(upgraded), new Set())
+  assert.ok(!ids(view).includes('package:sys'))
+  assert.ok(!view.direct.has('package:sys'))
+  assert.equal(view.folded.get('package:sys'), 'project-root')
+  assert.equal(viewRow(view, 'transitive:project-root').status, 'modified')
+  assert.ok(!dependencyFacts(upgraded).some(fact => fact.id === 'direct'))
+  // One the module starts to require shows on its own, still not as a direct dependency.
+  const added = state('v0.31.0')
+  added.entities.push({id: 'package:term', kind: 'package', label: 'golang.org/x/term', data: {version: 'v0.30.0'}})
+  added.relationships.push({
+    id: 'depends-on:project-root:package:term',
+    kind: 'depends-on',
+    from: 'project-root',
+    to: 'package:term',
+    data: {indirect: true},
+  })
+  const arrived = dependencyView(await compare(state('v0.31.0'), added), [], new Set())
+  assert.ok(ids(arrived).includes('package:term'))
+  assert.ok(!arrived.direct.has('package:term'))
+})
+
 test('version changes read as upgrades and downgrades in icon and word', () => {
   assert.equal(compareVersions('19.1.0', '19.2.0'), 'upgraded')
   assert.equal(compareVersions('^18.3.0', '^17.0.2'), 'downgraded')

@@ -158,6 +158,11 @@ impl Lines {
         }
         document["type"] = json!("summary");
         self.write(document);
+        self.written()
+    }
+
+    /// Fails if any line couldn't be written: the reader went away, so the sweep stopped.
+    pub fn written(&self) -> Result<()> {
         match self.error.lock().unwrap().take() {
             Some(error) => Err(anyhow::Error::from(error).context("Couldn't write the sweep's lines, so it stopped")),
             None => Ok(()),

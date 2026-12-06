@@ -569,6 +569,7 @@ export type {
   CheckStep,
   CliAdopt,
   CliBatch,
+  CliCachePrune,
   CliCheck,
   CliDiagnostic,
   CliDoctor,

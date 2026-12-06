@@ -191,3 +191,24 @@ fn lost_auto_trait_impls_break_and_constant_values_are_undecided() {
     assert_eq!(verdict(&comparison, "rust:c::S: Send").2, "`S` no longer implements `Send`");
     assert_eq!(verdict(&comparison, "rust:c::MAX").1, ["constant-value"]);
 }
+
+#[test]
+fn only_an_attribute_changing_is_compatible() {
+    // An item moved into a sibling crate the facade re-exports it from: only `reexportedFrom` changes.
+    let limiter = |origin: Option<&str>| {
+        let mut limiter = structure("rust:c::Limiter");
+        if let Some(origin) = origin {
+            limiter["data"]["attributes"] = json!([{"name": "reexportedFrom", "value": origin}]);
+        }
+        limiter
+    };
+    let comparison = pair(vec![limiter(None)], vec![limiter(Some("serve::Limiter"))]);
+    let (level, rules, reason) = verdict(&comparison, "rust:c::Limiter");
+    assert_eq!((level.as_str(), rules), ("compatible", vec!["attributes".to_owned()]));
+    assert_eq!(reason, "Only its attributes changed");
+    // The signature's presentation changing alone is still that.
+    let mut shown = structure("rust:c::Limiter");
+    shown["data"]["signature"] = json!("pub struct Limiter;");
+    let comparison = pair(vec![structure("rust:c::Limiter")], vec![shown]);
+    assert_eq!(verdict(&comparison, "rust:c::Limiter").1, ["presentation"]);
+}

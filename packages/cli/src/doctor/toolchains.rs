@@ -24,7 +24,8 @@ const TOOLCHAINS: [Toolchain; 4] = [
         name: "Go",
         programs: &["go"],
         builtins: &["go-public-api"],
-        variables: &["GOPATH", "GOCACHE", "GOMODCACHE"],
+        // Not GOCACHE: the runner gives every extractor Projections' own build cache.
+        variables: &["GOPATH", "GOMODCACHE"],
     },
     Toolchain {
         name: "the JDK",
@@ -62,23 +63,6 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    // Go keeps its build cache where GOCACHE says, else in the user cache directory (LOCALAPPDATA on Windows, under
-    // HOME on macOS, XDG_CACHE_HOME or under HOME elsewhere), and fails without one. Only a granted variable set here
-    // reaches it. The go-public-api built-in gives it a private cache.
-    let locators: &[&str] = if cfg!(windows) {
-        &["GOCACHE", "LOCALAPPDATA"]
-    } else if cfg!(target_os = "macos") {
-        &["GOCACHE", "HOME"]
-    } else {
-        &["GOCACHE", "XDG_CACHE_HOME", "HOME"]
-    };
-    if program == "go" && !locators.iter().any(|name| granted.contains(name) && variable(name).is_some()) {
-        return Some(item(
-            "fail",
-            "Extractor environment",
-            "Go needs a build cache, which it keeps where GOCACHE says or under the home directory, and the extractor gets no such variable with a value here: add \"HOME\", \"USERPROFILE\", \"LOCALAPPDATA\" and \"GOCACHE\" to execution.environment",
-        ));
-    }
     let missing: Vec<&str> = toolchain
         .variables
         .iter()
@@ -240,26 +224,20 @@ mod tests {
     }
 
     #[test]
-    fn go_without_a_build_cache_fails() {
-        let go = |granted: &[&str]| json!({"extractor": {"command": ["go", "run", "extract.go"]}, "execution": {"environment": granted}});
-        let home = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
-        let set = |name: &str| (name == home || name == "USERPROFILE").then(|| "/home/me".to_owned());
-        assert_eq!(toolchain_environment(&go(&[]), set).unwrap()["status"], "fail");
-        assert_eq!(toolchain_environment(&go(&[home]), set), None);
-        // A grant that isn't set here reaches Go as nothing.
-        assert_eq!(toolchain_environment(&go(&["GOCACHE"]), set).unwrap()["status"], "fail");
-        // Nor does a variable Go doesn't read on this platform.
-        let other = if cfg!(windows) { "HOME" } else { "LOCALAPPDATA" };
-        let everything = |_: &str| Some("/home/me".to_owned());
+    fn go_needs_no_build_cache_granted() {
+        // The runner gives every extractor Projections' own build cache, so neither a home directory nor GOCACHE
+        // need be granted for it, and a GOCACHE set here but not granted is no loss.
+        let go = json!({"extractor": {"command": ["go", "run", "extract.go"]}});
+        assert_eq!(toolchain_environment(&go, |_| None), None);
         assert_eq!(
-            toolchain_environment(&go(&[other, "USERPROFILE"]), everything).unwrap()["status"],
-            "fail"
+            toolchain_environment(&go, |name| (name == "GOCACHE").then(|| "/home/me/.cache/go-build".to_owned())),
+            None
         );
-        // macOS keeps the cache under HOME, whatever XDG_CACHE_HOME says.
-        let xdg = toolchain_environment(&go(&["XDG_CACHE_HOME"]), everything).unwrap();
-        assert_eq!(xdg["status"] == "fail", !cfg!(all(unix, not(target_os = "macos"))), "{xdg}");
-        // The built-in gives Go a private cache.
-        assert_eq!(toolchain_environment(&json!({"extractor": "go-public-api"}), |_| None), None);
+        let modules = toolchain_environment(&go, |name| (name == "GOMODCACHE").then(|| "/home/me/go/pkg/mod".to_owned())).unwrap();
+        assert!(
+            modules["message"].as_str().unwrap().starts_with("GOMODCACHE is set here"),
+            "{modules}"
+        );
     }
 
     #[test]

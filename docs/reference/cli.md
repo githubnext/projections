@@ -22,11 +22,14 @@ These apply to every command.
 | [`projections adopt`](#projections-adopt) | Keep explored projections: write their definitions and bookmark their best changes. |
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
+| [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
 | [`projections prepare`](#projections-prepare) | Run the environment's prepare steps: in the working tree, or in the workspace for a commit. |
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
 | [`projections workspace list`](#projections-workspace-list) | The workspaces: strategy, commit, prepared steps and whether one is in use. |
 | [`projections workspace clean`](#projections-workspace-clean) | Remove every workspace no run is using (and its Git worktree registration). |
+| [`projections cache`](#projections-cache) | Trim the caches Projections keeps for the toolchains extractors run. |
+| [`projections cache prune`](#projections-cache-prune) | Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first. |
 | [`projections show`](#projections-show) | Show one revision (the working tree by default) through a projection. |
 | [`projections serve`](#projections-serve) | Serve the VS Code extension over standard input and output (--stdio). |
 | [`projections mcp`](#projections-mcp) | Serve Projections' tools to a coding agent (an MCP server over standard input and output). |
@@ -148,6 +151,35 @@ projections check [OPTIONS]
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
 
+## `projections enforce`
+
+Enforce projections' structural rules on one revision: rules files beside their definitions.
+
+```sh
+projections enforce [OPTIONS] [REVISION]
+```
+
+| Argument | Description |
+|---|---|
+| `<REVISION>` | Revision to extract and judge: a commit, branch, tag or working-tree. Default: working-tree. |
+| `-p, --projection <ID>` | The projections whose rules to enforce. Default: every one the revision defines with a rules file. Repeatable. |
+| `--from <FILE>` | Judge this extractor output (what the extractor writes to stdout) for the one projection instead of extracting; with it, no exception is found stale or loose. |
+| `--strict` | Fail on an inconclusive rule, rather than warn. |
+| `--record` | Rewrite the working tree's rules files from this evaluation: remove stale exceptions, move renamed ones with their reasons, lower loose budgets and record the extractor's identity version. |
+| `--add` | With --record, also add an exact exception, with an empty reason to write, for each violation no entry matches. |
+| `--json` | Print the JSON document instead of text. |
+| `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
+| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
+| `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
+| `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
+| `--no-cache` | Don't read or write the persistent extraction cache. |
+| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
+| `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
+| `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
+
 ## `projections doctor`
 
 Show what this checkout needs to run its projections, running nothing.
@@ -219,6 +251,28 @@ projections workspace clean [OPTIONS]
 | Argument | Description |
 |---|---|
 | `--json` |  |
+
+## `projections cache`
+
+Trim the caches Projections keeps for the toolchains extractors run.
+
+```sh
+projections cache [OPTIONS] <COMMAND>
+```
+
+Its commands: [`projections cache prune`](#projections-cache-prune).
+
+## `projections cache prune`
+
+Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first.
+
+```sh
+projections cache prune [OPTIONS]
+```
+
+| Argument | Description |
+|---|---|
+| `--json` | Print the projections.cache-prune document. |
 
 ## `projections show`
 

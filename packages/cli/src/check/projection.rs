@@ -78,6 +78,12 @@ impl Checker<'_> {
         } else {
             crate::comparator_tests::check_step(&self.root, self.runner, definition, options.update, options.coverage)
         });
+        steps.extend(super::rules::steps(
+            self.runner,
+            &id,
+            extraction.as_ref(),
+            narrowed.then_some(NARROWED),
+        ));
         let (renderer, bundle) = renderer_step(&self.root, definition);
         let renderer_failed = renderer["status"] == "fail";
         steps.push(renderer);

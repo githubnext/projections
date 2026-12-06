@@ -165,9 +165,11 @@ with highlighting off the diff draws plainly in the same boxes.
 
 `fixtures/prisma-shop-{before,after}.json`,
 `fixtures/prisma-partners-{before,after}.json` (a partner program of 14 tables
-retired at once) and `fixtures/django-library-{before,after}.json` are real
-extractions by `prisma-schema` and `django-schema` of the small projects in
-`fixtures/prisma-shop/`, `fixtures/prisma-partners/` and
-`fixtures/django-library/`, regenerated with
+retired at once), `fixtures/django-library-{before,after}.json` and
+`fixtures/django-migrations-{before,after}.json` are real extractions by
+`prisma-schema`, `django-schema` and `django-migrations` of the small projects
+in `fixtures/prisma-shop/`, `fixtures/prisma-partners/`,
+`fixtures/django-library/` and `fixtures/django-migrations/` (a Django app's
+committed migrations), regenerated with
 `node packages/renderers/database/fixtures/make-schemas.mjs --python <python with Django>`.
 `fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.

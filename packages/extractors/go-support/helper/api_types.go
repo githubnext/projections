@@ -14,7 +14,7 @@ func (b *apiBuilder) typeName(object *types.TypeName, id, parent string, qualify
 	if object.IsAlias() {
 		aliased := types.TypeString(types.Unalias(object.Type()), qualify)
 		b.add(id, "type", name, fmt.Sprintf("type %s = %s", name, aliased),
-			contract("alias", "type", map[string]any{"type": typeRef(aliased)}), object.Pos(), parent)
+			contract("alias", "type", map[string]any{"type": typeRef(typeText(types.Unalias(object.Type()), qualify))}), object.Pos(), parent)
 		return
 	}
 	named, ok := object.Type().(*types.Named)
@@ -45,12 +45,12 @@ func (b *apiBuilder) typeName(object *types.TypeName, id, parent string, qualify
 	default:
 		text := types.TypeString(underlying, qualify)
 		native["underlying"] = kindOf(underlying)
-		facts["underlying"] = text
+		facts["underlying"] = typeText(underlying, qualify)
 		if basic, ok := underlying.(*types.Basic); ok && basic.Info()&types.IsNumeric != 0 {
 			native["numeric"] = map[string]any{"family": family(basic), "size32": b.sizes32.Sizeof(basic), "size64": b.sizes64.Sizeof(basic)}
 		}
 		if channel, ok := underlying.(*types.Chan); ok {
-			native["channel"] = map[string]any{"dir": direction(channel.Dir()), "elem": types.TypeString(channel.Elem(), qualify)}
+			native["channel"] = map[string]any{"dir": direction(channel.Dir()), "elem": typeText(channel.Elem(), qualify)}
 		}
 		signature = fmt.Sprintf("type %s%s %s", name, params, text)
 	}
@@ -77,7 +77,7 @@ func (b *apiBuilder) typeName(object *types.TypeName, id, parent string, qualify
 			}
 			signature := method.Type().(*types.Signature)
 			b.add(id+"."+method.Name(), "method", method.Name(), method.Name()+strings.TrimPrefix(types.TypeString(signature, qualify), "func"),
-				contract("method", "method", map[string]any{"type": typeRef(types.TypeString(unnamed(signature), qualify)), "abstract": true}), method.Pos(), id)
+				contract("method", "method", map[string]any{"type": typeRef(typeText(unnamed(signature), qualify)), "abstract": true}), method.Pos(), id)
 		}
 		return
 	}
@@ -100,7 +100,7 @@ func (b *apiBuilder) typeName(object *types.TypeName, id, parent string, qualify
 			prefix = name
 		}
 		b.add(id+"."+method.Name(), "method", method.Name(), fmt.Sprintf("func (%s) %s%s", prefix, method.Name(), strings.TrimPrefix(shown, "func")),
-			contract("method", "method", map[string]any{"type": typeRef(types.TypeString(unnamed(signature), qualify)),
+			contract("method", "method", map[string]any{"type": typeRef(typeText(unnamed(signature), qualify)),
 				"native": map[string]any{"receiver": receiver, "promoted": len(selection.Index()) > 1}}),
 			method.Pos(), id)
 	}
@@ -147,7 +147,7 @@ func (b *apiBuilder) fields(named *types.Named, structure *types.Struct, id stri
 			signature = typ
 		}
 		b.add(id+"."+name, "field", name, signature,
-			contract("field", "field", map[string]any{"type": typeRef(typ),
+			contract("field", "field", map[string]any{"type": typeRef(typeText(field.Type(), qualify)),
 				"native": map[string]any{"embedded": field.Embedded(), "promoted": len(index) > 1}}), field.Pos(), id)
 	}
 }

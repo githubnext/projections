@@ -78,7 +78,7 @@ fn initialize(host: &impl ToolHost, params: &Value) -> Value {
     json!({
         "protocolVersion": version,
         "capabilities": {"tools": {"listChanged": false}},
-        "serverInfo": {"name": "projections", "title": "Projections", "version": env!("CARGO_PKG_VERSION")},
+        "serverInfo": {"name": "projections", "title": "Projections", "version": crate::VERSION},
         "instructions": host.instructions(),
     })
 }

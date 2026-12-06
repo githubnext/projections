@@ -23,19 +23,23 @@ use std::{
 
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed` (of them, `bots` a bot made),
-/// only moved versions on (`versionOnly`) and `failed` on; and, for a candidate whose extractor's
+/// only moved versions on (`versionOnly`) and `failed` on, and its `presence` counts; and, for a candidate whose extractor's
 /// candidates were capped, how many swept changes `touched` its project.
 pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
     if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
         row["touched"] = json!(touched);
     }
+    // A row that failed before any change is `failed`, as one that failed on every change is.
+    if let Some(signal) = super::signal::of_row(&row, tally.as_ref()) {
+        row["signal"] = json!(signal.name());
+    }
     if let Some(tally) = tally {
-        row["signal"] = json!(tally.signal.name());
         row["changed"] = json!(tally.changed);
         row["bots"] = json!(tally.bots);
         row["versionOnly"] = json!(tally.versions);
         row["failed"] = json!(tally.failed);
+        super::presence::annotate(&mut row, &tally);
     }
     row
 }

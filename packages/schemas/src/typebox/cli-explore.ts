@@ -112,7 +112,8 @@ export const SweepProjectionSchema = define(
       error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
       signal: Type.Optional(
         Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
-          description: 'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them.',
+          description:
+            'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
@@ -121,6 +122,21 @@ export const SweepProjectionSchema = define(
         annotated(Count, {description: "Changes where only the versions in its definition's `presentation.versionAttributes` moved."}),
       ),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+      presence: Type.Optional(
+        Closed(
+          {
+            added: annotated(Count, {description: 'Changes that added what it describes.'}),
+            removed: annotated(Count, {description: 'Changes that removed what it describes.'}),
+            absent: annotated(Count, {description: 'Changes at neither of whose revisions what it describes exists.'}),
+          },
+          {
+            description:
+              'For a ready projection, the changes that added or removed what it describes, or lacked it on both sides ' +
+              "(each such cell's `presence`): none of them is judged, counted in `changed` or ranked by its size. " +
+              'Omitted when every change had it on both sides.',
+          },
+        ),
+      ),
       timeouts: Type.Optional(annotated(Count, {description: 'For a `timedOut` projection, the revisions it timed out on.'})),
       skipped: Type.Optional(
         annotated(Count, {description: 'For a `timedOut` projection, the revisions the sweep skipped once it stopped.'}),
@@ -160,6 +176,15 @@ export const SweepCellSchema = define(
         }),
       ),
       bot: Type.Optional(Type.Literal(true, {description: 'A bot made the change, so it counts a quarter as much when ranking.'})),
+      presence: Type.Optional(
+        Type.Enum(['added', 'removed', 'absent'], {
+          description:
+            "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, " +
+            "present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's " +
+            "`presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is " +
+            "unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`.",
+        }),
+      ),
       error: Type.Optional(Type.String()),
       reason: Type.Optional(
         Type.String({

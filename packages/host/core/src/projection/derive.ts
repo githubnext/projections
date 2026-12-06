@@ -7,6 +7,7 @@ import {type ComparisonMode, type Side, twoPaneMode} from '../modes.js'
 import {type Variation, type ViewSubject, subjectRows, subjectVariation} from '../model.js'
 import {type PaneState, loadingPane} from '../pane.js'
 import {endpointHoldMs, holdDuration, stepHoldMs, type Holds} from '../playback.js'
+import {viewPresence} from '../presence.js'
 import {summaryFigures} from '../summary.js'
 import {placeAnnotations} from '../targets/annotations.js'
 import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarget, type TargetAnnotation} from '../targets/target.js'
@@ -202,6 +203,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const marksOf = byValue<AnnotationMark[]>()
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
+  const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
 
@@ -311,6 +313,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       regeneratedOnly: filters.regeneratedOnly,
       variation,
       summary,
+      presence: presenceOf(subject),
       summaryFilter: filters.summaryFilter,
       connector: value('connector'),
       selectable,

@@ -137,7 +137,8 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
     let message = version_mismatch(package, "flags/renderer").unwrap();
     assert!(
         message.contains(&format!(
-            "flags/renderer uses {RENDERER_PACKAGE} 9.1.0-dev.abc1234, but this projections is {VERSION}"
+            "flags/renderer uses {RENDERER_PACKAGE} 9.1.0-dev.abc1234, but this projections is {}",
+            crate::VERSION
         )),
         "{message}"
     );
@@ -146,6 +147,15 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
     fs::write(
         installed.join("package.json"),
         json!({"version": format!("{VERSION}-dev.abc1234")}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(version_mismatch(package, "flags/renderer"), None);
+    // So does a development pack of the next release, as `npm run tools -- install` packs it, whether this build is a
+    // development build or the release's own.
+    let leads_to = crate::NEXT_RELEASE;
+    fs::write(
+        installed.join("package.json"),
+        json!({"version": format!("{leads_to}-dev.abc1234")}).to_string(),
     )
     .unwrap();
     assert_eq!(version_mismatch(package, "flags/renderer"), None);

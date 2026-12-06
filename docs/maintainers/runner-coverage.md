@@ -178,6 +178,11 @@ but missing tools or broken native tests fail explicitly when enabled.
   Cargo workspace resolution.
 - `nuget-dependencies`: Resolved assets v3/v4, framework aliases, RID graphs,
   direct/transitive/project edges, and malformed input rejection.
+- `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: Golden
+  extractions of lockfiles two revisions apart (a Rails application's
+  `Gemfile.lock` as Bundler's own parser reads it, a `go.mod` checked against
+  `go mod edit -json`, a Phoenix application and an umbrella), with upgrades,
+  Git, path and replaced sources, indirect requirements and absent subjects.
 - `go-support` (shared Go helper, no registered extractor yet): Standard-library
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower

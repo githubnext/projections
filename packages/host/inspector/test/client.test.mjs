@@ -259,6 +259,9 @@ test('sweep columns summarize how often a projection changed and order by signal
     weighted: 5,
     versionOnly: 0,
     failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
     median: 2,
     signal: 'noisy',
   })
@@ -295,6 +298,9 @@ test('sweep columns summarize how often a projection changed and order by signal
     weighted: 0,
     versionOnly: 2,
     failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
     median: 0,
     signal: 'quiet',
   })
@@ -319,6 +325,39 @@ test('sweep columns summarize how often a projection changed and order by signal
     hint: 'Changed only on bot updates here',
   })
   assert.equal(columnStats('deps', swept('deps', 13, 0)).signal, 'noisy')
+  // A change that added what it describes shows every item as added, and one without it on either side has nothing to
+  // compare: neither is judged, so a newly added workflow is neither noisy nor quiet, and adds no signal to its change.
+  const appeared = changes.map((after, index) => ({...cell('ci', after, index === 0 ? 40 : 0), presence: index === 0 ? 'added' : 'absent'}))
+  assert.deepEqual(columnStats('ci', appeared), {
+    swept: 5,
+    changed: 0,
+    bots: 0,
+    weighted: 0,
+    versionOnly: 0,
+    failed: 0,
+    added: 1,
+    removed: 0,
+    absent: 4,
+    median: 0,
+    signal: 'unknown',
+  })
+  assert.deepEqual(statsText(columnStats('ci', appeared)), {
+    summary: 'Changed in 0 of 5 changes · added on 1, absent on 4',
+    hint: "What it describes isn't on both sides of most of these changes, so it isn't judged",
+  })
+  assert.equal(signalCounts({cells: appeared, projections: [{projection: 'ci', status: 'ready'}]}).size, 0)
+  const {cellSummary} = await import('../dist/ui/sweep/stats.js')
+  assert.equal(cellSummary(appeared[0]), 'Added in this change')
+  assert.equal(cellSummary({...appeared[0], presence: 'removed'}), 'Removed in this change')
+  assert.equal(cellSummary(appeared[1]), 'Not in either revision')
+  // Nor when a bot made it: presence comes first, so a bot change that added it isn't judged, weighted or counted.
+  const botAppeared = appeared.map(cell => ({...cell, bot: true}))
+  assert.deepEqual((({bots, weighted, added, signal}) => ({bots, weighted, added, signal}))(columnStats('ci', botAppeared)), {
+    bots: 0,
+    weighted: 0,
+    added: 1,
+    signal: 'unknown',
+  })
   // Any failure reads as partial or failed, with its count: never quiet or unknown.
   const twenty = Array.from({length: 20}, (_, index) => `c${index}`)
   const failing = [
@@ -332,6 +371,9 @@ test('sweep columns summarize how often a projection changed and order by signal
     weighted: 0,
     versionOnly: 0,
     failed: 13,
+    added: 0,
+    removed: 0,
+    absent: 0,
     median: 0,
     signal: 'partial',
   })

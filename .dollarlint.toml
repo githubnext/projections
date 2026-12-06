@@ -7,7 +7,8 @@
 exclude = [
   # Third-party formats with no published schema, as the extractor tests read them: Terraform and OpenTofu plans and
   # state, Azure what-if results, Swift symbol graphs and package dumps, `cargo metadata`, rustdoc JSON, NuGet assets,
-  # Rails route tables, and npm and pnpm lockfiles. The extractors that parse them are their check.
+  # Rails route tables, `go mod edit -json` output, and npm and pnpm lockfiles. The extractors that parse them are
+  # their check.
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-plan.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-state.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/aws/*.plan.json",
@@ -19,6 +20,7 @@ exclude = [
   "packages/extractors/rust-public-api/tests/fixtures/minimal.json",
   "packages/extractors/nuget-dependencies/tests/fixtures/nuget/project.assets.json",
   "packages/extractors/rails-routes/tests/fixtures/expected/*.json",
+  "packages/extractors/go-dependencies/tests/fixtures/**/go.mod.json",
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",

@@ -171,6 +171,20 @@ both sides), `present` (present on both sides), or `unknown` when either side
 is. `inferred` is true when either side's presence was inferred. Comparisons
 stay item-level: a subject that's added still shows every item as added.
 
+Consumers read the pair's presence rather than counting those items. Hosts'
+summary bars, the text view's summary and PNG snapshots lead with "Added in this
+change" or "Removed in this change" and count the items of the side that has the
+subject, without `+N` or `−N` changes (see
+[the summary bar](../guides/host-ui.md#the-summary-bar)). The CI job summary and
+pull request comment say "added in this pull request" or "removed in this pull
+request" with that side's size (see [CI](../setup/ci.md#reviewing-the-results)).
+`projections explore --sweep` marks such a change, and one where the subject is
+absent on both sides, with the cell's `presence`, and doesn't judge it (see
+[`explore`](../runner/commands.md)). `projections check` says that the
+projection describes nothing when its subject is absent at the checked revision.
+Each reads the reported `presence` and falls back to the inference only for an
+extraction that omits it.
+
 Built-in extractors write `presence` on every extraction, both values, so their
 digests changed once when they started. A built-in that describes the whole
 repository (`code-statistics`, `repository-map`, `terraform-modules`,

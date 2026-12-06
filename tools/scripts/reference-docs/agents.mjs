@@ -118,6 +118,7 @@ ${await agentBody('docs/setup/install.md')}`,
           'A change Renovate, Dependabot or a release bot made is marked `bot` and counts a quarter as much in the ranking (the sweep says how many there were). ' +
           'Only projections whose definitions list their version attributes in `presentation.versionAttributes`, which explore fills in for the built-in dependency and GitHub Actions projections, can be `versionOnly`, ' +
           'a lockfile update that only moved transitive packages included; in any other projection a version that changed counts. Neither changes what a projection extracts, compares or draws. ' +
+          "A change that added or removed what a projection describes (a cell's `presence`, such as a new workflow) shows every item as added or removed, so it isn't judged, whoever made it: report it as added or removed, not as its item count. " +
           'Recommend projections that show something characteristic of this codebase (the picture a long-time maintainer would recognize as theirs), not just the ones that change least. Don’t add `repository-map` or `code-statistics`, which explore no longer proposes: they only show what Projections can draw, not this codebase. ' +
           'To look at one yourself, draw it: `projections compare <before>..<after> -p <id> --png FILE` (a new file outside the repository).',
         'Ask the person which projections to keep. Never adopt or change CI on your own; a request to set projections up for them is their go-ahead to adopt the few the sweep shows are worth having, so you can show them. Say which you adopted and why.',
@@ -164,10 +165,11 @@ ${demoteHeadings(authoring.trim())}
         'Read every workflow in `.github/workflows/`: its triggers, default branch, runners, matrices, permissions, path filters, and each job’s setup, install and build steps. If one already runs `githubnext/projections`, say so and stop.',
         'Decide where the step belongs, as “Where it goes” below explains. The default is a step in the job that already sets up the toolchains and installs the dependencies (in a repository with one build, test and lint workflow, that job), after its install, build and test steps, so nothing is installed twice and the step can read what they produced.',
         'Propose a workflow of its own only when no job sets up what the extractors need, every projection only reads files, or the job can’t take the step.',
-        'Adapt the step to that job: change its checkout to `fetch-depth: 0` and `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.',
+        'Adapt the step to that job: change its checkout to `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.',
+        'Leave `compare` off: the step projects only the commit the job checked out. Add `compare: true` (with `fetch-depth: 0` on the checkout) and `comment: true` only when the person asks for pull request comparisons or comments.',
         'Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.',
-        'Show the person the diff and why you chose that place over the alternatives, including what it costs (a full-history checkout, a step before or after the tests) and what a pull request installs (below). Write it only once they agree; never change CI on your own.',
-        'Commit only if they ask. After the change is merged, the default branch’s next push run produces the artifact that pull requests reuse for their merge base.',
+        'Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests and, with `compare`, a full-history checkout) and what it projects (below). Write it only once they agree; never change CI on your own.',
+        'Commit only if they ask. After the change is merged, the default branch’s next push run produces its artifact, which comparing pull requests (`compare: true`) reuse for their merge base.',
       ],
     )}
 ${await agentBody('docs/setup/ci.md')}`,

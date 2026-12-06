@@ -13,6 +13,9 @@ pub struct Swept {
     pub digests: Vec<(String, String)>,
     /// What each ready projection reused, when there were results to reuse.
     pub reuse: Vec<Reuse>,
+    /// What the sweep says once about the revisions it extracted: which couldn't install their own Node packages,
+    /// and why.
+    pub notes: Vec<String>,
 }
 
 /// Which cells a sweep still needs: per prepared projection, whether each change needs sweeping (its cell wasn't

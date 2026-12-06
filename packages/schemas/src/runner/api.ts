@@ -56,10 +56,16 @@ export const SweepCellSchema = Type.Object({
   versionOnly: Type.Optional(
     Type.Boolean({
       description:
-        'Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump).',
+        'Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump). Never set on a cell with `presence`.',
     }),
   ),
   bot: Type.Optional(Type.Boolean({description: "The change is a bot's: it counts a quarter as much when ranking."})),
+  presence: Type.Optional(
+    Type.Enum(['added', 'removed', 'absent'], {
+      description:
+        "What the change did to what the projection describes, when it isn't there throughout (`added`, `removed`, or `absent` at both revisions): such a cell isn't judged.",
+    }),
+  ),
 })
 
 /** A history sweep. */

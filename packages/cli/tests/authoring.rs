@@ -279,7 +279,7 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let expected = format!(
         ".github/projections/flags/renderer uses @githubnext/projections-sdk 9.9.9, but this projections is {}",
-        env!("CARGO_PKG_VERSION")
+        projections_cli::VERSION
     );
 
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
@@ -809,6 +809,38 @@ fn explore_proposes_go_public_api_for_a_module_below_the_root() {
 }
 
 #[test]
+fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        ("go.mod", "module example.com/server\n\ngo 1.24\n"),
+        ("main.go", "package main\n\nfunc main() {}\n"),
+        ("sdk/go.mod", "module example.com/server/sdk\n\ngo 1.24\n"),
+        ("sdk/sdk.go", "package sdk\n"),
+        ("tools/go.mod", "module example.com/server/tools\n\ngo 1.24\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let go = |root: &Path| -> Vec<String> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == "go-public-api")
+            .map(|item| item["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Nothing requires the modules below the root, and they have no tags.
+    assert_eq!(go(root), ["go-public-api"]);
+    git(root, &["tag", "sdk/v0.4.0"]);
+    assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
+}
+
+#[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);
     let root = repo.path();
@@ -1219,7 +1251,7 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
-        notes.contains("Bookmarks are from the last 1 changes, matching the latest sweep"),
+        notes.contains("Bookmarks are from the 1 change the latest sweep swept (--last 1)"),
         "{notes}"
     );
     assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
@@ -1474,16 +1506,17 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     );
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert_eq!(swept["changes"].as_array().unwrap().len(), 1, "{swept}");
-    assert_eq!(
-        swept["notes"],
-        json!(["Swept 1 change spread across the 2 since 1 days ago"]),
+    let note = swept["notes"][0].as_str().unwrap();
+    assert!(
+        note.starts_with("Swept 1 change spread across the 2 since 20") && note.ends_with("Z (--since 1d)"),
         "{swept}"
     );
     // Adopt looks across the same window.
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
-        notes.contains("Bookmarks are from 1 change since 1d, matching the latest sweep"),
+        notes.contains("Bookmarks are from the 1 change the latest sweep swept, since 20")
+            && notes.contains("(--since 1d, resolved when it swept)"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
@@ -2352,4 +2385,160 @@ fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
     assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
     assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
     assert_eq!(swept["botChanges"], 1);
+}
+
+#[test]
+fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
+    let repo = repository(None);
+    let root = repo.path();
+    // Two root configurations: which to plan is the user's to choose.
+    fs::create_dir_all(root.join("infra")).unwrap();
+    fs::write(root.join("infra/providers.tf"), "provider \"aws\" {\n  region = \"us-east-1\"\n}\n").unwrap();
+    fs::create_dir_all(root.join("prod")).unwrap();
+    fs::write(root.join("prod/backend.tf"), "terraform {\n  backend \"s3\" {}\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    succeed(cli(root, &["adopt", "terraform-infrastructure", "--bookmarks", "0"]));
+    let need = "several root configurations (infra, prod): set inputs.directory";
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    assert!(listed.to_string().contains(need), "explore says it: {listed}");
+
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let found = items
+        .iter()
+        .find(|item| item["title"] == "Needs configuration")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(found["status"], "warn");
+    assert!(found["message"].as_str().unwrap().contains(need), "{found}");
+    let text = String::from_utf8(cli(root, &["doctor", "-p", "terraform-infrastructure"]).stdout).unwrap();
+    assert!(!text.contains("Nothing is missing."), "{text}");
+
+    // Once it says which to plan, it no longer reads as proposed, and doctor says nothing of it.
+    let file = root.join(".github/projections/terraform-infrastructure.json");
+    let mut definition: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    definition["inputs"]["directory"] = json!("infra");
+    fs::write(&file, definition.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
+    assert!(!doctor.to_string().contains(need), "{doctor}");
+}
+
+#[test]
+fn a_sweep_row_that_failed_before_any_change_has_the_failed_signal() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/broken.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
+    let swept: Value =
+        serde_json::from_slice(&cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema", "-p", "broken"]).stdout).unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
+    assert_eq!(
+        (&broken["status"], &broken["signal"]),
+        (&json!("failed"), &json!("failed")),
+        "{broken}"
+    );
+    let text = String::from_utf8(cli(root, &["explore", "--sweep", "-p", "prisma-schema", "-p", "broken"]).stdout).unwrap();
+    assert!(text.contains("Failed before sweeping any change: broken."), "{text}");
+}
+
+/// Commits a change to the prisma schema in `root`, dated `seconds` since the Unix epoch.
+fn commit_at(root: &Path, seconds: u64, model: &str) {
+    let schema = root.join("prisma/schema.prisma");
+    let mut text = if schema.exists() {
+        fs::read_to_string(&schema).unwrap()
+    } else {
+        String::new()
+    };
+    text.push_str(&format!("model {model} {{\n  id Int @id\n}}\n"));
+    fs::create_dir_all(schema.parent().unwrap()).unwrap();
+    fs::write(&schema, text).unwrap();
+    git(root, &["add", "-A"]);
+    let date = format!("@{seconds} +0000");
+    let output = Command::new("git")
+        .args([
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+        ])
+        .arg(format!("Add {model}"))
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_DATE", &date)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on() {
+    let repo = repository(None);
+    let root = repo.path();
+    let cache = tempfile::tempdir().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let month = 30 * 24 * 60 * 60;
+    commit_at(root, now - month - 3600, "Start");
+    // The oldest change in the window leaves it seconds after the sweep: a window resolved again would hold one fewer
+    // change, and spread its picks differently.
+    commit_at(root, now - month + 20, "Leaving");
+    for (index, model) in ["B", "C", "D", "E", "F"].iter().enumerate() {
+        commit_at(root, now - 3600 * (5 - index as u64), model);
+    }
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    let swept: Value = serde_json::from_str(&succeed(run(&[
+        "explore",
+        "--sweep",
+        "--json",
+        "--since",
+        "30d",
+        "--last",
+        "3",
+        "-p",
+        "prisma-schema",
+    ])))
+    .unwrap();
+    // The window says where it starts, as resolved.
+    let window = swept["notes"].to_string();
+    assert!(window.contains("Swept 3 changes spread across the 6 since 20"), "{window}");
+    assert!(window.contains("Z (--since 30d)"), "{window}");
+    std::thread::sleep(std::time::Duration::from_secs(
+        (now + 22).saturating_sub(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+        ),
+    ));
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
+    // Twice: a dry run changes nothing a later adopt reuses.
+    for _ in 0..2 {
+        let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+        let notes = adopted["notes"].to_string();
+        assert!(notes.contains(reused), "{notes}");
+        assert!(
+            notes.contains("Bookmarks are from the 3 changes the latest sweep swept, since 20")
+                && notes.contains("(--since 30d, resolved when it swept)"),
+            "{notes}"
+        );
+    }
 }

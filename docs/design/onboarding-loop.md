@@ -114,7 +114,9 @@ adopted instead.
   member added or removed is not. In a projection without the field, such as a
   custom one whose items carry release versions, versions are what it shows and
   always count. Neither rule changes an extraction, a comparison or a picture,
-  only the ranking.
+  only the ranking. Both apply only to judged changes: one that added or removed
+  what a projection describes, or lacked it on both sides (its `presence`),
+  isn't judged at all, so it is neither weighted as a bot's nor `versionOnly`.
 - **One definition.** Every revision is extracted with the working tree's
   definition (matching `compare --definition-revision working-tree`), so a sweep
   evaluates the projection you are tuning rather than whatever older definition

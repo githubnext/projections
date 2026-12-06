@@ -23,14 +23,22 @@ changes from them; see
 }
 ```
 
-| Input                                          | Meaning                                                                          |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| `manifestPath`                                 | `Cargo.toml` to document; default `Cargo.toml`                                   |
-| `package`                                      | The package, in a workspace                                                      |
-| `toolchain`                                    | The rustup toolchain, passed as `RUSTUP_TOOLCHAIN`: a nightly, preferably pinned |
-| `features`, `allFeatures`, `noDefaultFeatures` | Cargo feature selection                                                          |
-| `cargoPath`                                    | Cargo executable; default `cargo`                                                |
-| `rustdocJson`                                  | A rustdoc JSON file generated elsewhere; nothing is run, and no trust is needed  |
+| Input                                          | Meaning                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `manifestPath`                                 | `Cargo.toml` to document; default `Cargo.toml`                                                                                                               |
+| `package`                                      | The package, in a workspace                                                                                                                                  |
+| `toolchain`                                    | The rustup toolchain, passed as `RUSTUP_TOOLCHAIN`: a nightly, preferably pinned                                                                             |
+| `features`, `allFeatures`, `noDefaultFeatures` | Cargo feature selection                                                                                                                                      |
+| `rustflags`, `rustdocflags`                    | Flags for rustc (every crate built) and rustdoc, such as `["--cfg", "tokio_unstable"]`, passed as `CARGO_ENCODED_RUSTFLAGS` and `CARGO_ENCODED_RUSTDOCFLAGS` |
+| `cargoPath`                                    | Cargo executable; default `cargo`                                                                                                                            |
+| `rustdocJson`                                  | A rustdoc JSON file generated elsewhere; nothing is run, and no trust is needed                                                                              |
+
+`projections explore` proposes a crate with the configuration docs.rs documents
+it with: a `[package.metadata.docs.rs]` table's `features`, `all-features` and
+`no-default-features`, and the `--cfg` flags of its `rustc-args` and
+`rustdoc-args` as `rustflags` and `rustdocflags`, the latter after the
+`--cfg docsrs` docs.rs always passes. Nothing else is enabled (never every
+feature on its own), and a crate without the table keeps its default features.
 
 A revision without the manifest (or `rustdocJson`), or without a `Cargo.toml`
 that declares `package`, has an empty API, so a change that adds or removes the

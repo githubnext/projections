@@ -83,14 +83,17 @@ scrubbing between two lists would just pop rows in and out.
   removed runs and underline added runs inline, and heavily rewritten signatures
   split into a removed line above an added line. A signature of overloads
   (separated by `;` or line breaks) is compared overload by overload, each
-  matched to its most similar, so a change to one of many marks only that one.
-  Relabelled declarations strike through the old label before the new one, and
-  changed qualified names show `old → new`. When two declarations share a name
-  in either revision, both revisions show the declaration's ID so it doesn't
-  look like a rename. Under its signature, a modified declaration lists other
-  changed `data` fields with the old value struck through before the new one.
-  Fields like `description` always appear; `contract` facts (such as
-  `contract.attributes`) appear when the signature itself didn't change.
+  matched to its most similar, so a change to one of many marks only that one. A
+  long signature, such as a type of many properties, is compared member by
+  member (its properties, parameters and union members), so a change to one
+  property marks only that property. Relabelled declarations strike through the
+  old label before the new one, and changed qualified names show `old → new`.
+  When two declarations share a name in either revision, both revisions show the
+  declaration's ID so it doesn't look like a rename. Under its signature, a
+  modified declaration lists other changed `data` fields with the old value
+  struck through before the new one. Fields like `description` always appear;
+  `contract` facts (such as `contract.attributes`) appear when the signature
+  itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting
@@ -167,8 +170,9 @@ their added runs inline.
 - At most 500 declarations are shown (changed rows first in Diff mode). Use
   **Breaking only** to focus a classified comparison, or check the host's table
   for the full list.
-- Very long signatures are diffed as whole lines (one removed, one added) rather
-  than inline run by run.
+- A changed run of members too long to compare token by token keeps the text it
+  starts and ends with, and the rest between is marked as one removal and one
+  addition.
 
 ## Related
 

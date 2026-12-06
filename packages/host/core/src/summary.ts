@@ -4,11 +4,13 @@ import {
   summaryDeltas,
   summaryItems,
   summarySentence,
+  type SubjectPresence,
   type SummaryCount,
   type SummaryDelta,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFactTone, SummaryItem, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from './model.js'
+import {presenceFigures, presenceSentence} from './presence.js'
 
 /** An extraction kind a summary figure counts; without `collection`, the kind in both. */
 export interface SummaryKind {
@@ -60,7 +62,8 @@ const matchesKind = (counted: SummaryCount, kind: SummaryKind) =>
 /**
  * The summary bar's figures for a subject: the renderer's `items` (its words, order and kinds) when it sent any, else
  * every kind in the host's words (`humanizeKind`). Counts are always the host's own (`summaryCounts`), whatever the
- * renderer reported. Figures with the same noun are one figure, so a renderer may name several kinds alike.
+ * renderer reported. Figures with the same noun are one figure, so a renderer may name several kinds alike. A
+ * comparison that adds or removes what the projection describes counts it once (`presenceFigures`).
  */
 export function summaryFigures(subject: ViewSubject, items?: readonly SummaryItem[]): SummaryFigure[] {
   const counts = summaryCounts(subject)
@@ -96,7 +99,7 @@ export function summaryFigures(subject: ViewSubject, items?: readonly SummaryIte
       for (const delta of summaryDeltas) figure[delta] += counted[delta] ?? 0
     }
   }
-  return [...figures.values()]
+  return presenceFigures(subject, [...figures.values()])
 }
 
 /** Whether a row is one of a filter's items. */
@@ -153,13 +156,20 @@ export const summaryFactTitle = (figure: SummaryFigure, pressed?: boolean): stri
 
 /**
  * The figures as the summary bar's one sentence (`12 workspaces +1 −1 · 18 dependencies +2 · 1 newly enforced`), for
- * text and labels: counts and facts alike, each with its changes in a comparison.
+ * text and labels: counts and facts alike, each with its changes in a comparison. With `presence`, where the subject is
+ * leads it when it isn't present throughout (`Added in this change · 7 jobs`).
  */
-export function figuresSentence(figures: readonly SummaryFigure[], comparing: boolean, locale?: string): string {
-  return summarySentence(
+export function figuresSentence(
+  figures: readonly SummaryFigure[],
+  comparing: boolean,
+  locale?: string,
+  presence?: SubjectPresence,
+): string {
+  const sentence = summarySentence(
     figures.map(figure => (comparing ? figure : {noun: figure.noun, count: figure.count})),
     locale,
   )
+  return presenceSentence(sentence, presence)
 }
 
 /**

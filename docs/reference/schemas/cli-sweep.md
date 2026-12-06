@@ -51,11 +51,15 @@ One projection of the sweep, and its tally over the swept changes.
 | `status` | [`projectionStatus`](#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |
-| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. |
+| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `bots` | integer |  | Of the changes it changed on, those a bot made. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only the versions in its definition's `presentation.versionAttributes` moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |
+| `presence` | object |  | For a ready projection, the changes that added or removed what it describes, or lacked it on both sides (each such cell's `presence`): none of them is judged, counted in `changed` or ranked by its size. Omitted when every change had it on both sides. |
+| `presence.added` | integer | Yes | Changes that added what it describes. At least 0. At most 9007199254740991. |
+| `presence.removed` | integer | Yes | Changes that removed what it describes. At least 0. At most 9007199254740991. |
+| `presence.absent` | integer | Yes | Changes at neither of whose revisions what it describes exists. At least 0. At most 9007199254740991. |
 | `timeouts` | integer |  | For a `timedOut` projection, the revisions it timed out on. At least 0. At most 9007199254740991. |
 | `skipped` | integer |  | For a `timedOut` projection, the revisions the sweep skipped once it stopped. At least 0. At most 9007199254740991. |
 | `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files. At least 0. At most 9007199254740991. |
@@ -82,6 +86,7 @@ One projection on one change: its comparison counts, or why it failed.
 | `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages). |
 | `bot` | `true` |  | A bot made the change, so it counts a quarter as much when ranking. |
+| `presence` | `"added"` or `"removed"` or `"absent"` |  | What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's `presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`. |
 | `error` | string |  |  |
 | `reason` | string |  | Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit. |
 | `stderr` | string |  | The end of a failed extractor's stderr. |

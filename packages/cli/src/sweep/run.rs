@@ -26,10 +26,11 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?,
-/// stderr?, skipped?, versionOnly?, bot?}`, `stderr` being the end of a failed extractor's stderr, `reason` why it
-/// failed, chosen from all of it, `versionOnly` marking a change that only moved versions ([`super::versions`]) and
-/// `bot` one a bot made ([`super::bots`]). A cell
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
+/// error?, reason?, stderr?, skipped?, versionOnly?, bot?}`, `presence` saying whether the change added or removed what
+/// the projection describes, or it is absent on both sides ([`super::presence::of`]), `stderr` being the end of a failed
+/// extractor's stderr, `reason` why it failed, chosen from all of it, `versionOnly` marking a change that only moved
+/// versions ([`super::versions`]) and `bot` one a bot made ([`super::bots`]). A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
 /// that need them. With `stop_on_timeouts`, a projection that timed out on
 /// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
@@ -44,7 +45,11 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .map(|(id, definition)| (id.clone(), digest(definition)))
         .collect();
     let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
-    let swept = Swept { digests, reuse };
+    let mut swept = Swept {
+        digests,
+        reuse,
+        notes: Vec::new(),
+    };
     // With no projection prepared, none needs a change.
     let changes = plan.changes(&request.changes);
     if changes.is_empty() {
@@ -80,6 +85,8 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     })
     .context("The sweep failed")?;
     sweep.timeouts.report(&sweep.prepared, on_row);
+    // Said once for the whole sweep, however many revisions couldn't install their packages.
+    swept.notes = crate::runtime::install_notices(&runner.take_install_failures());
     Ok(swept)
 }
 
@@ -286,7 +293,9 @@ impl Sweep<'_> {
             Ok(comparison) => {
                 let versions = version_only(&attributes(&definition.definition), &comparison, &before, &after);
                 let mut cell = compared(base, comparison);
-                if versions {
+                super::presence::mark(&mut cell.value, &before, &after);
+                // A change that adds or removes what it describes isn't judged at all, so it is never only versions.
+                if versions && !super::presence::outside(&cell.value) {
                     cell.value["versionOnly"] = json!(true);
                 }
                 cell

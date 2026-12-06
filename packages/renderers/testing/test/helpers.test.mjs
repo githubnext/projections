@@ -110,6 +110,26 @@ const subject = {
   },
 }
 
+test('checks share a presentation they only read, and load it again once one acts on it', async () => {
+  const diffLoads = loads => loads.filter(load => load.comparisonMode === 'diff' && !load.width)
+  const separately = []
+  for (const id of ['diff-changes', 'diff-neutral', 'diff-clipping']) {
+    const {driver} = fakeDriver(['diff'])
+    separately.push(...(await runChecks(driver, subject, {checks: [id]})))
+  }
+  const shared = fakeDriver(['diff'])
+  const together = await runChecks(shared.driver, subject, {checks: ['diff-changes', 'diff-neutral', 'diff-clipping']})
+  const findings = results => results.map(({durationMs: _, ...result}) => result)
+  assert.deepEqual(findings(together), findings(separately))
+  // The comparison's diff and the unchanged diffs of each revision are loaded once by diff-changes; diff-neutral reads
+  // its samples of two of them, and diff-clipping loads the comparison's diff again only to measure what isn't kept.
+  assert.equal(diffLoads(shared.loads).length, 4)
+  // A selection acts on the presentation: the next check that asks for it loads it anew.
+  const acted = fakeDriver(['diff'], {drawn: ['a']})
+  await runChecks(acted.driver, subject, {checks: ['affordances', 'identifiers']})
+  assert.equal(diffLoads(acted.loads).length, 2)
+})
+
 test('stable-layout compares two diffs once each frame has the height its renderer asked for', async () => {
   // A new frame paints first at 320 px, then the host applies the renderer's 1217 px; a fitted drawing re-centres.
   let height = 1217

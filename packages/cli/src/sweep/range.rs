@@ -1,10 +1,11 @@
 //! The range a sweep covered, remembered for `adopt`: how many changes, the `--since` window as the sweep resolved it,
-//! and the very changes it swept back from its `HEAD`.
+//! and the very changes each projection sampled back from its `HEAD`.
 
-use super::{Change, MAX_LAST, Window, window};
+use super::{Change, MAX_LAST, Window, sample, window};
 use crate::runtime::Runner;
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
@@ -14,7 +15,8 @@ pub(super) fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 }
 
 /// The range a sweep covered, remembered so `adopt` looks for bookmarks across the same changes: how many, the
-/// `--since` window as it was resolved when the sweep ran, the `HEAD` it swept back from, and the changes themselves.
+/// `--since` window as it was resolved when the sweep ran, the `HEAD` it swept back from, and the changes themselves,
+/// with each projection's own sample of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
     pub last: usize,
@@ -22,22 +24,35 @@ pub struct Range {
     pub head: Option<String>,
     /// Each change's commit, in order.
     pub commits: Vec<String>,
+    /// The commits each projection sampled, by its ID.
+    pub samples: BTreeMap<String, Vec<String>>,
+    /// The project (its directory in the repository) whose projections those are: the record is the repository's.
+    pub project: String,
 }
 
 impl Range {
-    /// The range a sweep of `changes` into `head` covered.
-    pub fn new(last: usize, since: Option<Window>, head: Option<String>, changes: &[Change]) -> Self {
+    /// The range a sweep of `changes` into `head` covered, each projection sampling its changes as `sampling` says.
+    pub fn new(last: usize, since: Option<Window>, head: Option<String>, changes: &[Change], sampling: Option<&sample::Sampling>) -> Self {
         Self {
             last,
             since,
             head,
             commits: changes.iter().map(|change| change.after.clone()).collect(),
+            samples: sampling.map_or_else(BTreeMap::new, |sampling| {
+                sampling
+                    .samples
+                    .iter()
+                    .map(|(id, sample)| (id.clone(), sample.commits.clone()))
+                    .collect()
+            }),
+            project: crate::project::prefix().to_owned(),
         }
     }
 
     fn json(&self) -> Value {
         json!({"last": self.last, "since": self.since.as_ref().map(|window| &window.given),
-            "start": self.since.as_ref().map(|window| window.start), "head": self.head, "commits": self.commits})
+            "start": self.since.as_ref().map(|window| window.start), "head": self.head, "commits": self.commits,
+            "samples": self.samples, "project": self.project})
     }
 
     pub(super) fn from_json(value: &Value) -> Option<Self> {
@@ -56,27 +71,37 @@ impl Range {
             }),
             _ => None,
         };
-        let commits: Vec<String> = value["commits"]
-            .as_array()
+        let hashes = |value: &Value, most: usize| -> Vec<String> {
+            value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|commit| commit.len() >= 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                .map(str::to_owned)
+                .take(most)
+                .collect()
+        };
+        let samples = value["samples"]
+            .as_object()
             .into_iter()
             .flatten()
-            .filter_map(Value::as_str)
-            .filter(|commit| commit.len() >= 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()))
-            .map(str::to_owned)
-            .take(MAX_LAST)
+            .map(|(id, commits)| (id.clone(), hashes(commits, MAX_LAST)))
             .collect();
         Some(Self {
             last,
             since,
             head: value["head"].as_str().map(str::to_owned),
-            commits,
+            commits: hashes(&value["commits"], sample::MAX_POOL),
+            samples,
+            project: value["project"].as_str().unwrap_or_default().to_owned(),
         })
     }
 
-    /// The changes `adopt` looks for bookmarks in: the very changes the sweep swept while `HEAD` is the one it swept
-    /// back from; after `HEAD` moved, the latest of the same range, from the window as the sweep resolved it. And
-    /// which of the two it is, in words, whether they are the very changes swept, and the window they are from.
-    pub fn changes(&self, runner: &Runner, root: &Path) -> Result<(Vec<Change>, String, bool, Option<Window>)> {
+    /// Which changes `adopt` looks for bookmarks in, given this range: while `HEAD` is the one it swept back from, the
+    /// very changes the sweep swept (`exact`); after `HEAD` moved, the latest of the same range, from the window as the
+    /// sweep resolved it. Which of the two it is, in words, whether they are the very changes swept, and the window.
+    pub fn describe(&self, runner: &Runner, root: &Path) -> Result<(String, bool, Option<Window>)> {
         let window = match &self.since {
             Some(window) if window.start == i64::MIN => Some(Window::resolve(runner, root, &window.given)?),
             other => other.clone(),
@@ -84,19 +109,16 @@ impl Range {
         let head = runner.resolve(root, "HEAD").ok();
         let plural = |count: usize| if count == 1 { "change" } else { "changes" };
         if !self.commits.is_empty() && head.is_some() && head == self.head {
-            let changes = window::read(runner, root, &self.commits)?;
-            if changes.len() == self.commits.len() {
-                let range = match &window {
-                    Some(window) => format!(
-                        ", since {} (--since {}, resolved when it swept)",
-                        crate::runtime::utc(window.start),
-                        window.given
-                    ),
-                    None => format!(" (--last {})", self.last),
-                };
-                let which = format!("the {} {} the latest sweep swept{range}", changes.len(), plural(changes.len()));
-                return Ok((changes, which, true, window));
-            }
+            let range = match &window {
+                Some(window) => format!(
+                    ", since {} (--since {}, resolved when it swept)",
+                    crate::runtime::utc(window.start),
+                    window.given
+                ),
+                None => format!(" (--last {})", self.last),
+            };
+            let count = self.commits.len();
+            return Ok((format!("the {count} {} the latest sweep swept{range}", plural(count)), true, window));
         }
         let range = match &window {
             Some(window) => format!(
@@ -108,13 +130,12 @@ impl Range {
             ),
             None => format!("the last {} {}, as the latest sweep swept", self.last, plural(self.last)),
         };
-        let changes = super::changes(runner, root, self.last, window.as_ref())?;
         let moved = if self.head.is_some() && head != self.head {
             " (HEAD moved since that sweep, so these are its latest changes now)"
         } else {
             ""
         };
-        Ok((changes, format!("{range}{moved}"), false, window))
+        Ok((format!("{range}{moved}"), false, window))
     }
 }
 
@@ -174,54 +195,93 @@ pub(super) fn asks_for(
 
 /// The changes `adopt` looks for bookmarks in, and what it says about them.
 pub struct Adopting {
+    /// Every change some projection samples, newest first.
     pub changes: Vec<Change>,
     /// Which changes they are, and when a shallow clone's history stops short.
     pub notes: Vec<String>,
-    /// The changes, in words: `the last 20 changes`, or with a window `the 20 changes sampled from the 1975 since
+    /// Each projection's sample of them.
+    pub sampling: sample::Sampling,
+    /// The changes they were sampled from, in words: `the last 20 changes`, or with a window `the 1975 changes since
     /// 2026-11-06T00:00:00Z (--since 30d)`.
-    pub span: String,
+    pub pool: String,
 }
 
-/// The changes `adopt` looks for bookmarks in, given its `--last` and `--since`: unset, or the same as the latest
-/// sweep's while `HEAD` hasn't moved, that sweep's range ([`Range::changes`]); else the last `last` (20 by default),
-/// spread across `since` resolved now.
-pub fn adopt_changes(runner: &Runner, root: &Path, last: Option<u16>, since: Option<&str>) -> Result<Adopting> {
+impl Adopting {
+    /// The changes `id` sampled, in words ([`sample::Sampling::span`]).
+    pub fn span(&self, id: &str) -> String {
+        self.sampling.span(id, &self.pool)
+    }
+}
+
+/// The changes `adopt` looks for bookmarks in for `ids`, given its `--last` and `--since`: unset, or the same as the
+/// latest sweep's while `HEAD` hasn't moved, each projection's sample of that sweep's range ([`Range::describe`]),
+/// the one it swept when it was swept; else each one's sample of the last `last` (20 by default), or of `since`
+/// resolved now ([`sample::touching`]). `candidates` and `definitions` say what each projection reads.
+pub fn adopt_changes(
+    runner: &Runner,
+    root: &Path,
+    last: Option<u16>,
+    since: Option<&str>,
+    ids: &[String],
+    candidates: &[Value],
+    definitions: &[Value],
+) -> Result<Adopting> {
     let mut notes = Vec::new();
     let head = runner.resolve(root, "HEAD").ok();
     let chosen = last.is_some() || since.is_some();
     let resolve = |given: &str| Window::resolve(runner, root, given).ok().map(|window| window.start);
     let recorded = recorded(runner).filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
-    let (last, window, changes) = match &recorded {
+    let (last, window, swept) = match &recorded {
         Some(range) => {
-            let (changes, which, exact, window) = range.changes(runner, root)?;
+            let (which, exact, window) = range.describe(runner, root)?;
             if chosen {
                 notes.push(format!("Bookmarks are from {which}"));
             } else if range.last != super::DEFAULT_LAST || range.since.is_some() || !exact {
                 notes.push(format!("Bookmarks are from {which}; use --last or --since to choose others"));
             }
-            (range.last, window, changes)
+            // Samples recorded for another project's projections aren't these, however their IDs match.
+            (
+                range.last,
+                window,
+                (exact && range.project == crate::project::prefix()).then_some(&range.samples),
+            )
         }
         None => {
             let last = last.map_or(super::DEFAULT_LAST, usize::from);
             let window = since.map(|since| Window::resolve(runner, root, since)).transpose()?;
-            let changes = super::changes(runner, root, last, window.as_ref())?;
-            if let Some(window) = &window {
-                notes.push(format!("Bookmarks are from {} changes since {}", changes.len(), window.describe()));
-            }
-            (last, window, changes)
+            (last, window, None)
         }
     };
+    let pool = sample::pool(runner, root, last, window.as_ref())?;
+    let touched = sample::touching(&pool, ids, candidates, definitions);
+    let mut sampling = sample::Sampling::new(&pool, &touched, last);
+    // The very changes the sweep sampled for each projection it swept.
+    for (id, commits) in swept.into_iter().flatten() {
+        if let Some(sample) = sampling.samples.get_mut(id) {
+            sample.commits.clone_from(commits);
+        }
+    }
+    let mut commits = sampling.commits(&pool);
+    for commit in sampling.samples.values().flat_map(|sample| &sample.commits) {
+        if !commits.contains(commit) {
+            commits.push(commit.clone());
+        }
+    }
+    let changes = window::read(runner, root, &commits)?;
+    if recorded.is_none()
+        && let Some(window) = &window
+    {
+        notes.push(format!("Bookmarks are from {} changes since {}", changes.len(), window.describe()));
+    }
     notes.extend(match window {
-        None => super::shallow_note(runner, root, changes.len(), last),
+        None => super::shallow_note(runner, root, pool.commits.len(), last),
         Some(_) => super::shallow_window_note(runner, root),
     });
-    let span = match &window {
-        Some(window) => window::span(runner, root, window, changes.len()),
-        None => format!(
-            "the last {} {}",
-            changes.len(),
-            if changes.len() == 1 { "change" } else { "changes" }
-        ),
-    };
-    Ok(Adopting { changes, notes, span })
+    let pool = sample::describe(&pool, window.as_ref());
+    Ok(Adopting {
+        changes,
+        notes,
+        sampling,
+        pool,
+    })
 }

@@ -438,8 +438,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   # WebKit on macOS, the platform Safari runs on: the renderer harness's desktop WebKit project, which runs on Linux
-  # WebKit in `browser`. Its tests take 10 to 30 minutes on a macOS runner, whose speed varies, after a 15-minute
-  # build: two shards keep each job well inside its limit. Like `browser`, it leaves the other renderers' tests out for a
+  # WebKit in `browser`. Its tests take 20 to 70 minutes on a macOS runner, whose speed varies, after a 15-minute
+  # build: three shards keep each job inside its limit (two reached it). Like `browser`, it leaves the other renderers' tests out for a
   # change to renderers alone.
   browser-macos:
     needs: changes

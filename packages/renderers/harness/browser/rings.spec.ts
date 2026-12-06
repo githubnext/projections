@@ -116,21 +116,20 @@ test('the rings check measures a finite animation at its end, and leaves an infi
     part.style.cssText =
       'display: inline-block; margin-left: 8px; padding: 0 4px; outline: 1px solid; outline-offset: -1px; animation: recolour 3s linear forwards'
     part.textContent = 'part'
-    document.querySelector('[data-entity-id="plain"]')!.append(part)
+    document.querySelector('[data-entity-id="plain"]')?.append(part)
     const spinner = document.createElement('i')
     spinner.id = 'spinner'
     spinner.style.cssText = 'display: inline-block; width: 8px; height: 8px; background: #888; animation: spin 1s linear infinite'
     document.body.append(spinner)
   })
   expect(await check(page, 'plain')).toEqual([])
-  expect(
-    await page.evaluate(() =>
-      document
-        .querySelector('#spinner')!
-        .getAnimations()
-        .map(animation => animation.playState),
-    ),
-  ).toEqual(['running'])
+  const spinning = await page.evaluate(() =>
+    document
+      .querySelector('#spinner')
+      ?.getAnimations()
+      .map(animation => animation.playState),
+  )
+  expect(spinning).toEqual(['running'])
 })
 
 test('a ring is styling on the item: it moves, scales and scrolls with it in the same frame', async ({page}) => {

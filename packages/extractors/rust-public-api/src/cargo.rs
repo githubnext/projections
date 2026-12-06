@@ -1,5 +1,6 @@
 //! Running Cargo: `cargo rustdoc` for the documented crate, then `cargo
-//! metadata` and `cargo rustdoc` again for each crate its glob re-exports read from.
+//! metadata` and `cargo rustdoc` again for each crate its glob re-exports read
+//! from, and each workspace crate its named re-exports do.
 
 use crate::{MAX_RUSTDOC_BYTES, model};
 use anyhow::{Context as _, Result};
@@ -9,8 +10,8 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
-/// The most other crates documented to expand glob re-exports of them, which
-/// can chain from crate to crate.
+/// The most other crates documented to expand re-exports of them, which can
+/// chain from crate to crate.
 const MAX_DEPENDENCIES: usize = 8;
 
 /// How each `cargo` command of an extraction runs: the same Cargo, manifest,
@@ -89,12 +90,28 @@ pub(crate) fn read_rustdoc(document: &Path) -> Result<Value> {
 }
 
 /// The rustdoc JSON of each crate the document's glob re-exports read from,
-/// and of the crates theirs do, found with `cargo metadata`; the crates that
-/// can't be documented are limitations.
-pub(crate) fn dependencies(cargo: &Cargo, document: &Value) -> Result<(Vec<Dependency>, BTreeSet<String>)> {
+/// and of each crate of the workspace its named re-exports do, and so on for
+/// theirs, found with `cargo metadata`; the crates that can't be documented are
+/// limitations. `workspace` is the workspace's `cargo metadata --no-deps`:
+/// only a named re-export of one of its members' libraries needs the
+/// dependency graph.
+pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -> Result<(Vec<Dependency>, BTreeSet<String>)> {
     let (mut dependencies, mut limitations) = (Vec::<Dependency>::new(), BTreeSet::new());
-    let globbed = model::glob_crates(document);
-    if globbed.is_empty() {
+    let libraries: BTreeSet<String> = workspace["packages"].as_array().into_iter().flatten().filter_map(library).collect();
+    let wanted = |document: &Value| {
+        let globbed = model::glob_crates(document);
+        let named: BTreeSet<String> = model::named_crates(document)
+            .into_iter()
+            .filter(|name| libraries.contains(name) && !globbed.contains(name))
+            .collect();
+        globbed
+            .into_iter()
+            .map(|name| (name, true))
+            .chain(named.into_iter().map(|name| (name, false)))
+            .collect::<Vec<_>>()
+    };
+    let first = wanted(document);
+    if first.is_empty() {
         return Ok((dependencies, limitations));
     }
     let mut argv = vec![
@@ -107,7 +124,7 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value) -> Result<(Vec<Depen
     ];
     argv.extend(cargo.selection(true));
     let Some(metadata) = cargo.run(argv).ok().and_then(|stdout| parse_json(&stdout).ok()) else {
-        for name in globbed {
+        for (name, _) in first {
             limitations.insert(format!("crate `{name}` was not documented: `cargo metadata` failed"));
         }
         return Ok((dependencies, limitations));
@@ -120,10 +137,11 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value) -> Result<(Vec<Depen
         .filter_map(Value::as_str)
         .collect();
     let root = documented(cargo, &metadata, packages, &members, document);
-    // The documents to read: which document names which crate, and that document's package.
-    let mut queue: VecDeque<(usize, Option<&str>, String)> = globbed.into_iter().map(|name| (0, root, name)).collect();
+    // The documents to read: which document names which crate, that document's package, and
+    // whether by a glob re-export; a named one only reads a workspace member's.
+    let mut queue: VecDeque<(usize, Option<&str>, String, bool)> = first.into_iter().map(|(name, glob)| (0, root, name, glob)).collect();
     let (mut seen, mut loaded) = (BTreeSet::new(), BTreeMap::<&str, usize>::new());
-    while let Some((from, package, name)) = queue.pop_front() {
+    while let Some((from, package, name, glob)) = queue.pop_front() {
         if !seen.insert((from, name.clone())) {
             continue;
         }
@@ -139,13 +157,17 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value) -> Result<(Vec<Depen
             }
         };
         let id = package["id"].as_str().unwrap_or_default();
+        // A registry crate's named re-exports stay `re-export` entities.
+        if !glob && !members.contains(id) {
+            continue;
+        }
         if let Some(&document) = loaded.get(id) {
             dependencies[document - 1].names.push((from, name));
             continue;
         }
         if dependencies.len() == MAX_DEPENDENCIES {
             limitations.insert(format!(
-                "crate `{name}` was not documented: at most {MAX_DEPENDENCIES} crates are documented to expand glob re-exports"
+                "crate `{name}` was not documented: at most {MAX_DEPENDENCIES} crates are documented to expand re-exports"
             ));
             continue;
         }
@@ -180,7 +202,7 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value) -> Result<(Vec<Depen
             Ok(document) => {
                 let number = dependencies.len() + 1;
                 loaded.insert(id, number);
-                queue.extend(model::glob_crates(&document).into_iter().map(|next| (number, Some(id), next)));
+                queue.extend(wanted(&document).into_iter().map(|(next, glob)| (number, Some(id), next, glob)));
                 dependencies.push(Dependency {
                     document,
                     names: vec![(from, name)],

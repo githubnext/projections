@@ -5,15 +5,68 @@ use super::rustdoc::{inner, key, public};
 use anyhow::Result;
 use projections_extractor_sdk::relationship;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-/// One crate's rustdoc JSON: the documented crate's, or a dependency's whose glob re-exports it expands.
+/// One crate's rustdoc JSON: the documented crate's, or a dependency's whose re-exports it expands.
 pub(super) struct Document<'a> {
     pub(super) name: &'a str,
     pub(super) root: String,
     pub(super) index: &'a Map<String, Value>,
     pub(super) paths: Option<&'a Map<String, Value>>,
     pub(super) external_crates: Option<&'a Map<String, Value>>,
+    /// A dependency's items by the first public path its own crate exports them at, such as
+    /// `inner::Limiter` for a `Limiter` in a private module, which `reexportedFrom` names.
+    pub(super) origins: BTreeMap<String, String>,
+}
+
+impl Document<'_> {
+    /// Each item's first public path in this crate, breadth first in source
+    /// order: its own public modules, named re-exports and glob re-exports of
+    /// its own modules. Another crate's items are left out.
+    pub(super) fn public_paths(&self) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::from([(self.root.clone(), self.name.to_owned())]);
+        let (mut queue, mut visited) = (VecDeque::from([(self.root.clone(), self.name.to_owned())]), BTreeSet::new());
+        while let Some((module, path)) = queue.pop_front() {
+            if !visited.insert(module.clone()) {
+                continue;
+            }
+            let Some(("module", value)) = self.index.get(&module).and_then(inner) else {
+                continue;
+            };
+            for child in value["items"].as_array().into_iter().flatten() {
+                let Some((id, item)) = key(child).ok().and_then(|id| self.index.get(&id).map(|item| (id, item))) else {
+                    continue;
+                };
+                if !public(item) {
+                    continue;
+                }
+                let (id, name, target) = match inner(item) {
+                    Some(("use", target)) => {
+                        let Some((id, target_item)) = key(&target["id"])
+                            .ok()
+                            .and_then(|id| self.index.get(&id).map(|found| (id, found)))
+                            .filter(|(_, found)| found["crate_id"] == 0)
+                        else {
+                            continue;
+                        };
+                        if target["is_glob"] == true {
+                            queue.push_back((id, path.clone()));
+                            continue;
+                        }
+                        (id, target["name"].as_str(), target_item)
+                    }
+                    _ => (id, item["name"].as_str(), item),
+                };
+                let Some(name) = name else { continue };
+                let full = format!("{path}::{name}");
+                found.entry(id.clone()).or_insert_with(|| full.clone());
+                if matches!(inner(target), Some(("module", _))) {
+                    queue.push_back((id, full));
+                }
+            }
+        }
+        found
+    }
 }
 
 pub(super) struct Builder<'a> {
@@ -154,6 +207,23 @@ impl<'a> Builder<'a> {
             entity["evidence"] = evidence;
         }
         self.entities.insert(id.to_owned(), entity);
+    }
+
+    /// Records on entity `id`, emitted for item `item_id` of the current document as another
+    /// crate's module re-exports it, the path its own crate exports it at.
+    pub(super) fn re_exported_from(&mut self, item_id: &str, id: &str) {
+        if self.emitted.get(&self.scoped(item_id)).map(String::as_str) != Some(id) {
+            return;
+        }
+        let document = &self.documents[self.current];
+        let origin = document.origins.get(item_id).cloned().or_else(|| {
+            let path = document.paths?.get(item_id)?["path"].as_array()?;
+            let path: Vec<&str> = path.iter().map(Value::as_str).collect::<Option<_>>()?;
+            Some(path.join("::"))
+        });
+        if let (Some(origin), Some(entity)) = (origin, self.entities.get_mut(id)) {
+            entity["data"]["attributes"] = json!([{"name": "reexportedFrom", "value": origin}]);
+        }
     }
 
     pub(super) fn contains(&mut self, parent: &str, child: &str) {

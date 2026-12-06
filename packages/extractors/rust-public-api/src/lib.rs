@@ -3,7 +3,8 @@
 //! Runs the project's own `cargo rustdoc` with a nightly toolchain (rustdoc
 //! JSON is unstable) and converts the documented public items into `api/v0`
 //! declarations with the contract facts the Cargo SemVer reference's rules
-//! inspect. A glob re-export of another crate (`pub use other::*`) is expanded
+//! inspect. A glob re-export of another crate (`pub use other::*`), and a named
+//! one of another crate in the workspace (`pub use sibling::Item`), is expanded
 //! from that crate's own rustdoc JSON, as rustdoc's HTML shows it. A
 //! pre-generated rustdoc JSON file can be imported instead.
 
@@ -122,8 +123,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     Ok(extraction)
 }
 
-/// A crate's rustdoc JSON, the JSON of the crates its glob re-exports read
-/// from, what couldn't be documented, and the directory (relative to the root)
+/// A crate's rustdoc JSON, the JSON of the crates its re-exports read from
+/// that are expanded, what couldn't be documented, and the directory (relative to the root)
 /// rustdoc's span paths are relative to.
 struct Documentation {
     document: Value,
@@ -159,7 +160,8 @@ fn package_name(manifest: &str) -> Option<String> {
 }
 
 /// Runs `cargo rustdoc` for the package's library and reads its JSON output,
-/// then that of each crate its glob re-exports read from. The base is the
+/// then that of each crate its glob re-exports, or named re-exports of a
+/// workspace crate, read from. The base is the
 /// workspace root's directory relative to the root: Cargo runs rustdoc there,
 /// so its span paths are relative to it, even when `manifestPath` is a
 /// member's manifest.
@@ -255,7 +257,7 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
     let base = within(root, Path::new(workspace))
         .or_else(|| Path::new(manifest_input).parent().map(slashed).filter(|parent| !parent.is_empty()))
         .unwrap_or_else(|| ".".into());
-    let (dependencies, limitations) = dependencies(&cargo, &document)?;
+    let (dependencies, limitations) = dependencies(&cargo, &document, &metadata)?;
     Ok(Documentation {
         document,
         dependencies,
@@ -518,6 +520,100 @@ mod tests {
         );
         // Cargo refuses features for a package outside the workspace, and unifies them itself.
         assert!(!runs.lock().unwrap()[3].0.iter().any(|arg| arg.contains("feature")));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A trusted context for a facade whose rustdoc JSON is `facade`, in a workspace with the member `facade-serve`
+    /// and the registry crate `http`, which must never be documented.
+    fn named_workspace(root: &Path, facade: Value, runs: Arc<Mutex<Vec<Run>>>) -> Context {
+        fs::write(root.join("Cargo.toml"), "[package]\nname = \"facade\"\n").unwrap();
+        let workspace = root.to_path_buf();
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "facade"}});
+        testing::trusted(root, definition).with_tools(move |call| {
+            let argv = call.argv.to_vec();
+            runs.lock().unwrap().push((argv.clone(), call.environment.clone()));
+            let output = |stdout: String| Output { stdout, stderr: String::new() };
+            let (facade_id, serve, http) = (
+                "path+file:///w/facade#0.1.0",
+                "path+file:///w/serve#facade-serve@0.1.0",
+                "registry+https://github.com/rust-lang/crates.io-index#http@1.0.0",
+            );
+            let package = |id: &str, name: &str, version: &str| {
+                json!({"id": id, "name": name, "version": version, "targets": [{"name": name.replace('-', "_"), "kind": ["lib"]}]})
+            };
+            if argv[1] == "metadata" {
+                let mut packages = vec![package(facade_id, "facade", "0.1.0"), package(serve, "facade-serve", "0.1.0")];
+                if !argv.contains(&"--no-deps".to_owned()) {
+                    packages.push(package(http, "http", "1.0.0"));
+                }
+                return Ok(output(
+                    json!({
+                        "packages": packages,
+                        "workspace_members": [facade_id, serve],
+                        "workspace_root": workspace,
+                        "resolve": {"root": null, "nodes": [
+                            {"id": facade_id, "deps": [{"name": "serve", "pkg": serve}, {"name": "http", "pkg": http}], "features": []},
+                            {"id": serve, "deps": [], "features": []},
+                            {"id": http, "deps": [], "features": []}
+                        ]}
+                    })
+                    .to_string(),
+                ));
+            }
+            let package = argv.iter().position(|arg| arg == "--package").map_or("facade", |at| argv[at + 1].as_str());
+            let (file, document) = match package {
+                "facade" => ("facade.json", facade.clone()),
+                "facade-serve@0.1.0" => ("facade_serve.json", model::glob_fixture::serve()),
+                other => bail!("`{other}` is not a workspace crate, and must not be documented"),
+            };
+            let target = Path::new(&argv[argv.iter().position(|arg| arg == "--target-dir").unwrap() + 1]).join("doc");
+            fs::create_dir_all(&target)?;
+            fs::write(target.join(file), document.to_string())?;
+            Ok(output(String::new()))
+        })
+    }
+
+    #[test]
+    fn named_re_exports_document_workspace_crates_and_leave_registry_crates_opaque() {
+        let root = scratch_root();
+        let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
+        let extraction = collect(&named_workspace(&root, model::glob_fixture::named_facade(), Arc::clone(&runs))).unwrap();
+        let kind = |id: &str| {
+            extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entity| entity["id"] == id)
+                .map(|entity| entity["kind"].clone())
+        };
+        assert_eq!(kind("rust:facade::Limiter"), Some(json!("struct")));
+        assert_eq!(kind("rust:facade::Status"), Some(json!("re-export")));
+        assert!(extraction["metadata"].get("limitations").is_none());
+        {
+            let runs = runs.lock().unwrap();
+            let packages: Vec<Option<&str>> = runs
+                .iter()
+                .map(|(argv, _)| argv.windows(2).find(|pair| pair[0] == "--package").map(|pair| pair[1].as_str()))
+                .collect();
+            assert_eq!(packages, [Some("facade"), None, None, Some("facade-serve@0.1.0")]);
+            // A member documented alone gets the features the workspace resolves for it.
+            assert!(runs[3].0.contains(&"--no-default-features".to_owned()));
+        }
+
+        // Re-exporting only a registry crate's items by name needs no dependency graph.
+        let mut facade = model::glob_fixture::named_facade();
+        facade["index"]["0"]["inner"]["module"]["items"] = json!([2]);
+        facade["index"].as_object_mut().unwrap().remove("1");
+        runs.lock().unwrap().clear();
+        let extraction = collect(&named_workspace(&root, facade, Arc::clone(&runs))).unwrap();
+        assert!(
+            extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entity| entity["id"] == "rust:facade::Status")
+        );
+        assert_eq!(runs.lock().unwrap().len(), 2);
         fs::remove_dir_all(root).unwrap();
     }
 

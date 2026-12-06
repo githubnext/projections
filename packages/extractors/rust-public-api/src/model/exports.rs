@@ -55,10 +55,20 @@ impl<'a> Builder<'a> {
         for export in self.exports(module, path, &mut BTreeSet::new())? {
             let name = export.name;
             match export.target {
-                Target::Item { document, id } => self.within(document, |builder| match builder.item(&id) {
-                    Some(item) => builder.declare(&id, item, &name, parent, path),
-                    None => Ok(()),
-                })?,
+                Target::Item { document, id } => {
+                    // Another crate's item when the document differs, re-exported here by name or by a glob.
+                    let crossing = document != self.current;
+                    self.within(document, |builder| -> Result<()> {
+                        let Some(item) = builder.item(&id) else {
+                            return Ok(());
+                        };
+                        builder.declare(&id, item, &name, parent, path)?;
+                        if crossing {
+                            builder.re_exported_from(&id, &format!("rust:{path}::{name}"));
+                        }
+                        Ok(())
+                    })?
+                }
                 Target::ReExport { item, source } => self.re_export(&format!("rust:{path}::{name}"), parent, &name, &source, item),
                 Target::Unexpanded { item, source, name } => {
                     self.re_export(&format!("rust:{path}::*"), parent, "*", &format!("{source}::*"), item);

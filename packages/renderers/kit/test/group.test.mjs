@@ -12,11 +12,11 @@ const html = (props, children = createElement('table', {className: 'body'})) => 
 
 test('a group is a titled panel: a heading inside its header band labels the section, then its body', () => {
   const markup = html({title: 'Policies'})
-  const [, labelled] = markup.match(/^<section class="pk-group" aria-labelledby="([^"]+)">/u)
+  const [, labelled] = markup.match(/^<section class="pk-group" aria-labelledby="([^"]+)" data-projections-surface="group">/u)
   assert.match(
     markup,
     new RegExp(
-      `<header class="pk-group-header"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label pk-truncate" title="Policies">Policies</span></h2></header><table class="body"></table></section>$`,
+      `<header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label pk-truncate" title="Policies">Policies</span></h2></header><table class="body"></table></section>$`,
     ),
   )
   // No status, actions, meta or entity without their props.
@@ -49,20 +49,20 @@ test('meta follows the title, and actions and the reserved status cell close the
   })
   assert.match(
     markup,
-    /<\/span><span class="pk-group-meta pk-label">3 hooks<\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer=""><\/span><\/header>/u,
+    /<\/span><span class="pk-group-meta pk-label">3 hooks<\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span><\/header>/u,
   )
 })
 
 test('in a comparison the status states the change in proportion to emphasis, and a removed group is marked', () => {
   const removed = {status: 'removed'}
   const shown = html({title: 'legacy', change: removed, emphasis: 1, mark: removed})
-  assert.match(shown, /^<section class="pk-group" aria-labelledby="[^"]+" data-change="removed">/u)
+  assert.match(shown, /^<section class="pk-group" aria-labelledby="[^"]+" data-projections-surface="group" data-change="removed">/u)
   // The title is diff text, which the kit strikes through in a removed group.
   assert.match(shown, /class="pk-group-label pk-label pk-truncate pk-diff-text"/u)
   assert.equal(plain(shown.match(/<span class="pk-change-status pk-group-status".*?<\/header>/u)[0]), 'Removed')
   // At zero emphasis the cell stays reserved and empty, and nothing else changes.
   const quiet = html({title: 'legacy', change: removed, emphasis: 0, mark: removed})
-  assert.match(quiet, /<span class="pk-change-status pk-group-status" data-change-footer=""><\/span>/u)
+  assert.match(quiet, /<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span>/u)
   // An unchanged group carries no mark.
   assert.doesNotMatch(html({title: 'help', change: {status: 'unchanged'}, mark: {status: 'unchanged'}}), /data-change=|pk-diff-text/u)
   // The kit's React styles with the base styles and their partials (`styles/*.css`) inlined where they're imported.
@@ -78,7 +78,7 @@ test('in a comparison the status states the change in proportion to emphasis, an
 test('a group that presents an item is its unit, and its title is the button that selects it', () => {
   const element = createElement(Group, {title: 'parcel --version', titleFont: 'code', id: 'version', selected: true, onSelect: noop}, null)
   const markup = renderToStaticMarkup(element)
-  assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-entity-id="version">/u)
+  assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-entity-id="version" data-projections-surface="group">/u)
   assert.match(
     markup,
     /<button type="button" class="pk-group-label pk-label pk-truncate" data-projections-identifier="" title="parcel --version" aria-pressed="true">parcel --version<\/button>/u,

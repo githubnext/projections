@@ -12,6 +12,7 @@ consumers might break.
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
 <!-- end generated: facts -->
@@ -48,10 +49,11 @@ program, or the tsconfig also includes tests or scripts that may not compile on
 their own, the proposal sets `inputs.entrypoints` to each subpath's source: the
 file the tsconfig builds the entry point from, the one `typesVersions` maps it
 to, or the same path under `src/`. If a subpath has several sources or a pattern
-export matches nothing, it reports that entry points are needed instead.
-`execution.timeoutMs` is two minutes plus a tenth of a second per included
-source, up to five minutes. Proposals also note when TypeScript isn't installed
-or when the repository uses TypeScript 7's native compiler without
+export matches nothing, it reports that entry points are needed instead. The
+extractor defaults to three minutes; a proposal whose tsconfig includes more
+than 600 sources sets `execution.timeoutMs` to two minutes plus a tenth of a
+second per source, up to five minutes. Proposals also note when TypeScript isn't
+installed or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
 When a package's sources import another package of the repository whose types
@@ -61,13 +63,32 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. The need stays listed while the types aren't committed,
-since explore can't tell which packages a prepare step builds.
+`compilerOptions.paths`. Once a declared prepare step builds the package, the
+need is met for every revision and explore no longer lists it. A step builds it
+when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
+the package's directory or above it, or for a selection (`--filter`,
+`--workspace`, `--scope`, `--projects`) that names the package or a pattern
+matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
+so the need stays listed.
 
-If Node runs out of memory checking the program, the error reports it. Narrow
-the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
-set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
-`execution.environment`.
+Several packages that all extract are proposed together, as one definition
+listing each package's entry points, unless their tsconfigs include more than
+1,000 sources between them: a program that large outgrows Node's memory and the
+extraction's time, so each package keeps its own proposal. A pattern export that
+reaches more than 64 modules (such as `"./*": "./src/*"`) isn't expanded either.
+The proposal lists the package's other exports and needs you to name the modules
+that are its API in `inputs.entrypoints`. Modules a pattern reaches that are
+already another export's source are listed once.
+
+Node's heap may grow to three tenths of the machine's memory (on Linux, its
+control group's limit), at most 8 GiB, where that is more than Node's own
+default, so a large program, such as a monorepo's packages read together, has
+room while a sweep's two extractions run at once. If Node still runs out of
+memory checking the program, the error says so. Narrow the tsconfig to the
+package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
+to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`, which then decides the heap.
 
 ## What it reads
 
@@ -251,9 +272,6 @@ for the complete rule list.
 
 ```json
 {
-  "execution": {
-    "timeoutMs": 120000
-  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

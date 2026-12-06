@@ -647,6 +647,165 @@
       }
     },
     {
+      "id": "index-order",
+      "title": "An index turns descending",
+      "description": "Rails' index order (order: {created_at: :desc}) as the database renderer draws it: a descending column says so, and an index whose order changes says how.",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": [
+          {"id": "table:accounts", "kind": "table", "label": "accounts"},
+          {"id": "column:accounts.id", "kind": "column", "label": "id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "table:events", "kind": "table", "label": "events"},
+          {"id": "column:events.id", "kind": "column", "label": "id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "column:events.account_id", "kind": "column", "label": "account_id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "column:events.name", "kind": "column", "label": "name", "data": {"type": "string", "nullable": false}},
+          {"id": "column:events.created_at", "kind": "column", "label": "created_at", "data": {"type": "datetime", "nullable": false}},
+          {
+            "id": "index:index_events_on_created_at",
+            "kind": "index",
+            "label": "index_events_on_created_at",
+            "data": {"columns": ["created_at"]}
+          },
+          {
+            "id": "index:index_events_on_account_id_and_created_at",
+            "kind": "index",
+            "label": "index_events_on_account_id_and_created_at",
+            "data": {"columns": ["account_id", "created_at"], "order": {"created_at": "desc"}}
+          },
+          {"id": "index:index_events_on_name", "kind": "index", "label": "index_events_on_name", "data": {"columns": ["name"]}}
+        ],
+        "relationships": [
+          {"id": "contains:accounts.id", "kind": "contains", "from": "table:accounts", "to": "column:accounts.id"},
+          {"id": "contains:events.id", "kind": "contains", "from": "table:events", "to": "column:events.id"},
+          {"id": "contains:events.account_id", "kind": "contains", "from": "table:events", "to": "column:events.account_id"},
+          {"id": "contains:events.name", "kind": "contains", "from": "table:events", "to": "column:events.name"},
+          {"id": "contains:events.created_at", "kind": "contains", "from": "table:events", "to": "column:events.created_at"},
+          {
+            "id": "index:index:index_events_on_created_at",
+            "kind": "index",
+            "from": "table:events",
+            "to": "index:index_events_on_created_at"
+          },
+          {
+            "id": "index-column:index_events_on_created_at.created_at",
+            "kind": "index-column",
+            "from": "index:index_events_on_created_at",
+            "to": "column:events.created_at"
+          },
+          {
+            "id": "index:index:index_events_on_account_id_and_created_at",
+            "kind": "index",
+            "from": "table:events",
+            "to": "index:index_events_on_account_id_and_created_at"
+          },
+          {
+            "id": "index-column:index_events_on_account_id_and_created_at.account_id",
+            "kind": "index-column",
+            "from": "index:index_events_on_account_id_and_created_at",
+            "to": "column:events.account_id"
+          },
+          {
+            "id": "index-column:index_events_on_account_id_and_created_at.created_at",
+            "kind": "index-column",
+            "from": "index:index_events_on_account_id_and_created_at",
+            "to": "column:events.created_at"
+          },
+          {"id": "index:index:index_events_on_name", "kind": "index", "from": "table:events", "to": "index:index_events_on_name"},
+          {
+            "id": "index-column:index_events_on_name.name",
+            "kind": "index-column",
+            "from": "index:index_events_on_name",
+            "to": "column:events.name"
+          },
+          {
+            "id": "relation:fk_events_accounts",
+            "kind": "relation",
+            "from": "table:events",
+            "to": "table:accounts",
+            "data": {"columns": ["account_id"], "principalColumns": ["id"], "name": "fk_events_accounts"}
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": [
+          {"id": "table:accounts", "kind": "table", "label": "accounts"},
+          {"id": "column:accounts.id", "kind": "column", "label": "id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "table:events", "kind": "table", "label": "events"},
+          {"id": "column:events.id", "kind": "column", "label": "id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "column:events.account_id", "kind": "column", "label": "account_id", "data": {"type": "bigint", "nullable": false}},
+          {"id": "column:events.name", "kind": "column", "label": "name", "data": {"type": "string", "nullable": false}},
+          {"id": "column:events.created_at", "kind": "column", "label": "created_at", "data": {"type": "datetime", "nullable": false}},
+          {
+            "id": "index:index_events_on_created_at",
+            "kind": "index",
+            "label": "index_events_on_created_at",
+            "data": {"columns": ["created_at"], "order": {"created_at": "desc"}}
+          },
+          {
+            "id": "index:index_events_on_account_id_and_created_at",
+            "kind": "index",
+            "label": "index_events_on_account_id_and_created_at",
+            "data": {"columns": ["account_id", "created_at"], "order": {"created_at": "desc"}}
+          },
+          {"id": "index:index_events_on_name", "kind": "index", "label": "index_events_on_name", "data": {"columns": ["name"]}}
+        ],
+        "relationships": [
+          {"id": "contains:accounts.id", "kind": "contains", "from": "table:accounts", "to": "column:accounts.id"},
+          {"id": "contains:events.id", "kind": "contains", "from": "table:events", "to": "column:events.id"},
+          {"id": "contains:events.account_id", "kind": "contains", "from": "table:events", "to": "column:events.account_id"},
+          {"id": "contains:events.name", "kind": "contains", "from": "table:events", "to": "column:events.name"},
+          {"id": "contains:events.created_at", "kind": "contains", "from": "table:events", "to": "column:events.created_at"},
+          {
+            "id": "index:index:index_events_on_created_at",
+            "kind": "index",
+            "from": "table:events",
+            "to": "index:index_events_on_created_at"
+          },
+          {
+            "id": "index-column:index_events_on_created_at.created_at",
+            "kind": "index-column",
+            "from": "index:index_events_on_created_at",
+            "to": "column:events.created_at"
+          },
+          {
+            "id": "index:index:index_events_on_account_id_and_created_at",
+            "kind": "index",
+            "from": "table:events",
+            "to": "index:index_events_on_account_id_and_created_at"
+          },
+          {
+            "id": "index-column:index_events_on_account_id_and_created_at.account_id",
+            "kind": "index-column",
+            "from": "index:index_events_on_account_id_and_created_at",
+            "to": "column:events.account_id"
+          },
+          {
+            "id": "index-column:index_events_on_account_id_and_created_at.created_at",
+            "kind": "index-column",
+            "from": "index:index_events_on_account_id_and_created_at",
+            "to": "column:events.created_at"
+          },
+          {"id": "index:index:index_events_on_name", "kind": "index", "from": "table:events", "to": "index:index_events_on_name"},
+          {
+            "id": "index-column:index_events_on_name.name",
+            "kind": "index-column",
+            "from": "index:index_events_on_name",
+            "to": "column:events.name"
+          },
+          {
+            "id": "relation:fk_events_accounts",
+            "kind": "relation",
+            "from": "table:events",
+            "to": "table:accounts",
+            "data": {"columns": ["account_id"], "principalColumns": ["id"], "name": "fk_events_accounts"}
+          }
+        ]
+      }
+    },
+    {
       "id": "invoicing",
       "title": "Invoicing schema",
       "description": "One revision: ranked cards from principal to dependent tables, foreign keys between key rows, and keys and indexes as tags.",

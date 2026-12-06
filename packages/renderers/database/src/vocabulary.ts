@@ -26,6 +26,38 @@ export function keyColumnNames(entity: Entity): string[] {
     : []
 }
 
+/**
+ * A column's sort direction in a key or index, as each extractor declares it: Rails' `order` (one direction for every
+ * column, or one per column by name), Prisma's `sortOrder` on each of its `fields`, or Django's `orders` (one per
+ * column, in order). Ascending is every database's default, so it is left unsaid.
+ */
+function sortDirection(data: NonNullable<Entity['data']>, name: string, index: number): string | undefined {
+  const {order, orders, fields} = data
+  const field = Array.isArray(fields)
+    ? fields.find(item => typeof item === 'object' && item !== null && !Array.isArray(item) && item.name === name)
+    : undefined
+  const declared =
+    typeof order === 'string'
+      ? order
+      : typeof order === 'object' && order !== null && !Array.isArray(order)
+        ? order[name]
+        : Array.isArray(orders)
+          ? orders[index]
+          : typeof field === 'object' && field !== null && !Array.isArray(field)
+            ? field.sortOrder
+            : undefined
+  const direction = typeof declared === 'string' ? declared.trim().toLowerCase() : ''
+  return direction && direction !== 'asc' ? direction : undefined
+}
+
+/** The columns a key or index declares, each with its sort direction when it isn't ascending: `created_at desc`. */
+export function keyColumnsShown(entity: Entity): string[] {
+  return keyColumnNames(entity).map((name, index) => {
+    const direction = entity.data ? sortDirection(entity.data, name, index) : undefined
+    return direction ? `${name} ${direction}` : name
+  })
+}
+
 /** Kinds other extractors name differently: EF Core's `unique-key` and `check-constraint`. */
 const keyAliases: Record<string, string> = {'unique-key': 'unique', 'check-constraint': 'check'}
 

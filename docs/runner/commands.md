@@ -148,9 +148,9 @@ projections validate /tmp/services.extraction.json
   `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
   depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
-  `DIR` (for instance, one built from a Git submodule), while a development
-  build from a clone (`npm run tools -- install`) uses a `file:` reference to
-  `dist/dogfood/githubnext-projections-sdk.tgz`.
+  `DIR` (for instance, one built from a Git submodule) and a development build
+  from a clone from its `dist/dogfood/`, by a relative `file:` path (a tarball
+  outside the repository is copied into the package's `vendor/` first).
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to
@@ -402,7 +402,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
-| `--width N`, `--height N` | fitted, `800` | Viewport dimensions in CSS pixels (64–4096). Without `--width`, a card fits content that 1280 would cut off (see below). A given `--width` is kept, with a warning if it cuts the content off. The card hugs the content's height: without `--height` it grows to fit (up to 4096 CSS pixels), with a note if it still doesn't; `--height` caps it. |
+| `--width N`, `--height N` | fitted, `800` | Viewport dimensions in CSS pixels (64–4096). Without `--width`, a card fits content that 1280 would cut off (see below). A given `--width` is kept, with a warning if it cuts the content off. The card hugs the content's height: without `--height` it grows to fit (up to 4096 CSS pixels), with a note or warning if it still doesn't; `--height` caps it. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |

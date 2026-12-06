@@ -13,6 +13,7 @@ package dependencies changed or upgraded.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.xcodeproj/project.pbxproj`
 
 <!-- end generated: facts -->

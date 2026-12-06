@@ -87,6 +87,13 @@ export const trustText = {
   'when-executing-tools': 'When it runs ecosystem tools or repository code (`when-executing-tools`)',
 }
 
+/** A built-in extractor's default timeout, as the catalog declares it: `3 minutes (180000 ms)`. */
+export function timeoutText(milliseconds) {
+  const seconds = Math.ceil(milliseconds / 1000)
+  const words = seconds % 60 === 0 ? `${seconds / 60} minute${seconds === 60 ? '' : 's'}` : `${seconds} seconds`
+  return `${words} (\`execution.timeoutMs\` ${milliseconds})`
+}
+
 /** The built renderers in packages/renderers/*, by directory name: each one's package.json and built renderer.json. */
 export async function builtRenderers() {
   const found = []

@@ -32,5 +32,6 @@ No other properties are allowed.
 | `inputs` | map of string | Yes | Its inputs, each with what it means. |
 | `template` | [Projection definition](definition.md) | Yes | The definition `projections init --extractor` writes. |
 | `detects` | array of string | Yes | The file patterns that mean it may apply. |
+| `timeoutMs` | integer | Yes | How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`. At least 1. At most 300000. |
 
 No other properties are allowed.

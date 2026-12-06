@@ -14,17 +14,24 @@ import {fileURLToPath} from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const directory = join(root, 'schemas')
 
-/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`). */
-export function releaseVersion(tag) {
+/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`), if it is one. */
+export function parseReleaseVersion(tag) {
   const version = String(tag).replace(/^.*\//u, '').replace(/^v/u, '')
   // Build metadata (`+…`) is excluded: it isn't part of a release's identity and doesn't belong in a URL.
   if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u.test(version)) {
-    throw new Error(`${tag} is not a release version, such as v0.2.0 or v0.2.0-beta.1`)
+    return undefined
   }
   return {version, prerelease: version.includes('-')}
 }
 
-function* references(value) {
+/** A release version from a release tag (`v0.2.0`, `projections-cli/v0.2.0`) or version (`0.2.0-beta.1`). */
+export function releaseVersion(tag) {
+  const release = parseReleaseVersion(tag)
+  if (!release) throw new Error(`${tag} is not a release version, such as v0.2.0 or v0.2.0-beta.1`)
+  return release
+}
+
+export function* references(value) {
   if (Array.isArray(value)) for (const item of value) yield* references(item)
   else if (value && typeof value === 'object') {
     for (const [key, item] of Object.entries(value)) {
@@ -34,7 +41,7 @@ function* references(value) {
   }
 }
 
-function resolvePointer(document, pointer) {
+export function resolvePointer(document, pointer) {
   let value = document
   for (const token of pointer.split('/').slice(1)) {
     const key = decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~')
@@ -45,34 +52,36 @@ function resolvePointer(document, pointer) {
 }
 
 /**
- * The committed schemas as a publishable set, or the reasons they aren't one: every file is at its `$id` below
- * the schemas host, every `$ref` resolves within the set through the host, and the set is exactly what the
- * TypeBox sources emit, including every domain schema and vocabulary.
+ * Why a set of schema files (`{path, bytes}`, paths relative to the schemas directory) isn't publishable at
+ * `base`: a file isn't JSON, isn't draft 2020-12 or isn't at its `$id` below `base`, or a `$ref` doesn't resolve
+ * within the set through `base`.
  */
-export async function publication() {
-  const {domainSchemas, schemaBaseUrl, vocabularyNames} = await import('../dist/index.js')
-  const {emit, schemaDocuments} = await import('../dist/typebox/index.js')
+export function setProblems(set, base) {
   const problems = []
-  const paths = readdirSync(directory, {recursive: true})
-    .map(path => path.replaceAll('\\', '/'))
-    .filter(path => path.endsWith('.json'))
-    .toSorted()
-  const files = paths.map(path => {
-    const bytes = readFileSync(join(directory, path))
-    return {path, bytes, schema: JSON.parse(bytes.toString('utf8'))}
-  })
+  const files = []
+  for (const {path, bytes} of set) {
+    let schema
+    try {
+      schema = JSON.parse(Buffer.from(bytes).toString('utf8'))
+    } catch (error) {
+      problems.push(`${path} is not JSON: ${error.message}`)
+      continue
+    }
+    if (schema && typeof schema === 'object' && !Array.isArray(schema)) files.push({path, schema})
+    else problems.push(`${path} is not a JSON object`)
+  }
   const byId = new Map(files.map(file => [file.schema.$id, file]))
 
   for (const {path, schema} of files) {
     if (!/^(?:[a-z0-9][a-z0-9-]*\/){1,2}v\d+\.json$/u.test(path)) problems.push(`${path} is not at <name>/v<major>.json`)
     if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema') problems.push(`${path} is not draft 2020-12`)
-    if (schema.$id !== `${schemaBaseUrl}${path}`) problems.push(`${path} has the $id ${schema.$id}, not ${schemaBaseUrl}${path}`)
+    if (schema.$id !== `${base}${path}`) problems.push(`${path} has the $id ${schema.$id}, not ${base}${path}`)
     for (const reference of references(schema)) {
       const [document, fragment = ''] = reference.split('#')
       let target = schema
       if (document) {
-        if (!document.startsWith(schemaBaseUrl)) {
-          problems.push(`${path} refers to ${reference}, outside ${schemaBaseUrl}`)
+        if (!document.startsWith(base)) {
+          problems.push(`${path} refers to ${reference}, outside ${base}`)
           continue
         }
         target = byId.get(document)?.schema
@@ -84,6 +93,22 @@ export async function publication() {
       if (fragment && resolvePointer(target, fragment) === undefined) problems.push(`${path} refers to ${reference}, which doesn't resolve`)
     }
   }
+  return problems
+}
+
+/**
+ * The committed schemas as a publishable set, or the reasons they aren't one: the set passes `setProblems` at the
+ * schemas host, and is exactly what the TypeBox sources emit, including every domain schema and vocabulary.
+ */
+export async function publication() {
+  const {domainSchemas, schemaBaseUrl, vocabularyNames} = await import('../dist/index.js')
+  const {emit, schemaDocuments} = await import('../dist/typebox/index.js')
+  const paths = readdirSync(directory, {recursive: true})
+    .map(path => path.replaceAll('\\', '/'))
+    .filter(path => path.endsWith('.json'))
+    .toSorted()
+  const files = paths.map(path => ({path, bytes: readFileSync(join(directory, path))}))
+  const problems = setProblems(files, schemaBaseUrl)
 
   const emitted = new Set(emit(schemaDocuments).map(({path}) => path))
   for (const path of emitted) if (!paths.includes(path)) problems.push(`${path} is missing; run npm run generate`)
@@ -92,7 +117,7 @@ export async function publication() {
     if (!paths.includes(`${name}.json`)) problems.push(`${name}.json, a domain schema or vocabulary, is missing`)
   }
 
-  return {base: schemaBaseUrl, files: files.map(({path, bytes}) => ({path, bytes})), problems}
+  return {base: schemaBaseUrl, files, problems}
 }
 
 /** The files a release publishes, relative to the schemas host: its snapshots, and its majors unless a prerelease. */

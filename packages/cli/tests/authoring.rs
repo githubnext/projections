@@ -264,6 +264,91 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
 }
 
 #[test]
+fn a_renderer_scaffolded_from_a_pack_directory_installs_from_any_clone() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let version = env!("CARGO_PKG_VERSION");
+    let file = format!("githubnext-projections-sdk-{version}.tgz");
+    let init = |id: &str, packages: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["init", id, "--extractor", "workspace-dependencies", "--renderer", "custom"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_RENDERER_PACKAGES", packages)
+            .output()
+            .unwrap();
+        succeed(output)
+    };
+    // A pack directory outside the repository, such as a cache: the renderer package holds a copy.
+    let packs = tempfile::tempdir().unwrap();
+    fs::write(packs.path().join(&file), b"packed").unwrap();
+    let report = init("flags", packs.path());
+    let specifier = format!("file:vendor/{file}");
+    assert!(
+        report.contains(&format!("installs @githubnext/projections-sdk from {specifier}")),
+        "{report}"
+    );
+    let manifest = read(root, ".github/projections/flags/renderer/package.json");
+    assert_eq!(manifest["dependencies"]["@githubnext/projections-sdk"], json!(specifier));
+    assert_eq!(manifest["overrides"]["@githubnext/projections-sdk"], json!(specifier));
+    let copy = format!(".github/projections/flags/renderer/vendor/{file}");
+    assert_eq!(fs::read(root.join(&copy)).unwrap(), b"packed");
+    // It's committed, even in a repository that ignores vendor/ or tarballs.
+    fs::write(root.join(".gitignore"), "vendor/\n*.tgz\n").unwrap();
+    let ignored = Command::new("git")
+        .args(["check-ignore", "-q", "--no-index", &copy])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .status()
+        .unwrap();
+    assert_eq!(ignored.code(), Some(1), "{copy} is ignored");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+
+    // One the repository holds is referred to where it is.
+    fs::create_dir_all(root.join("vendor/packs")).unwrap();
+    fs::write(root.join("vendor/packs").join(&file), b"packed").unwrap();
+    init("inner", &root.join("vendor/packs"));
+    let manifest = read(root, ".github/projections/inner/renderer/package.json");
+    assert_eq!(
+        manifest["dependencies"]["@githubnext/projections-sdk"],
+        json!(format!("file:../../../../vendor/packs/{file}"))
+    );
+    assert!(!root.join(".github/projections/inner/renderer/vendor").exists());
+
+    // doctor and check say a file: path only this machine has won't install elsewhere.
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    let absolute = format!("file:{}", packs.path().join(&file).display().to_string().replace('\\', "/"));
+    manifest["dependencies"]["@githubnext/projections-sdk"] = json!(absolute);
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!(absolute);
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let warning = items
+        .iter()
+        .find(|item| item["title"] == "Renderer package")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(warning["status"], "warn");
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+    let check: Value = serde_json::from_slice(&cli(root, &["check", "-p", "flags", "--no-render", "--json"]).stdout).unwrap();
+    let steps = check["projections"][0]["steps"].as_array().unwrap();
+    let warning = steps
+        .iter()
+        .find(|step| step["id"] == "renderer-package")
+        .unwrap_or_else(|| panic!("{steps:?}"));
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+}
+
+#[test]
 fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -309,6 +394,92 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
     let items = doctor["projections"][0]["items"].as_array().unwrap();
     assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+
+    // A renderer still on the package's former name is told the rename and its fix.
+    let current = manifest["dependencies"]["@githubnext/projections-sdk"].take();
+    manifest["dependencies"]
+        .as_object_mut()
+        .unwrap()
+        .remove("@githubnext/projections-sdk");
+    manifest["dependencies"]["@githubnext/projections"] = current;
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let warning = items
+        .iter()
+        .find(|item| item["title"] == "Renderer package")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    let message = warning["message"].as_str().unwrap();
+    assert!(
+        message.contains("depends on @githubnext/projections, which was renamed @githubnext/projections-sdk"),
+        "{warning}"
+    );
+    assert!(
+        message.contains("npm pkg delete \"dependencies.@githubnext/projections\""),
+        "{warning}"
+    );
+}
+
+#[test]
+fn a_development_build_outside_its_checkout_says_it_has_no_renderer_sdk_before_scaffolding_one() {
+    // The build, copied out of the checkout it was built in, as one copied onto another machine is.
+    let elsewhere = tempfile::tempdir().unwrap();
+    let projections = elsewhere
+        .path()
+        .join(Path::new(env!("CARGO_BIN_EXE_projections")).file_name().unwrap());
+    fs::copy(env!("CARGO_BIN_EXE_projections"), &projections).unwrap();
+    let version = String::from_utf8(Command::new(&projections).arg("--version").output().unwrap().stdout).unwrap();
+    if !version.contains("-dev.") {
+        // A build of a release's commit is the release, whose SDK the release has.
+        return;
+    }
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let run = |args: &[&str], packages: Option<&Path>| {
+        let mut command = Command::new(&projections);
+        command
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_RENDERER_PACKAGES");
+        if let Some(packages) = packages {
+            command.env("PROJECTIONS_RENDERER_PACKAGES", packages);
+        }
+        command.output().unwrap()
+    };
+    let init = ["init", "flags", "--extractor", "workspace-dependencies", "--renderer", "custom"];
+
+    let refused = run(&init, None);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("development build"), "{stderr}");
+    assert!(stderr.contains("npm pack --workspace packages/sdk"), "{stderr}");
+    assert!(stderr.contains("PROJECTIONS_RENDERER_PACKAGES"), "{stderr}");
+    assert!(!root.join(".github/projections/flags").exists(), "nothing is written");
+
+    // With a pack of the SDK, it scaffolds the renderer from it; doctor then says nothing of it, and without the pack
+    // says what init did.
+    let packs = tempfile::tempdir().unwrap();
+    let tarball = format!("githubnext-projections-sdk-{}.tgz", env!("CARGO_PKG_VERSION"));
+    fs::write(packs.path().join(&tarball), "").unwrap();
+    succeed(run(&init, Some(packs.path())));
+    let doctor = |packages| -> Value { serde_json::from_slice(&run(&["doctor", "--json", "-p", "flags"], packages).stdout).unwrap() };
+    let sdk = |report: &Value| {
+        report["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["title"] == "Renderer SDK")
+            .cloned()
+    };
+    assert_eq!(sdk(&doctor(Some(packs.path()))), None);
+    let warned = sdk(&doctor(None)).expect("a renderer SDK item");
+    assert_eq!(warned["status"], "warn");
+    assert!(
+        warned["message"].as_str().unwrap().contains("npm pack --workspace packages/sdk"),
+        "{warned}"
+    );
 }
 
 #[cfg(unix)]
@@ -753,12 +924,14 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .unwrap();
     let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]);
     assert_eq!(go["definition"]["execution"]["environment"], grants);
-    // Type-checking with a cold build cache outlasts the default 30 s.
-    assert_eq!(go["definition"]["execution"]["timeoutMs"], 120000);
+    // Type-checking with a cold build cache outlasts the static 30 s: the extractor's own default gives it longer, and
+    // explore shows it without writing it into the definition.
+    assert!(go["definition"]["execution"]["timeoutMs"].is_null(), "{go}");
+    assert_eq!(go["timeoutMs"], 240000);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
     assert_eq!(written["execution"]["environment"], grants);
-    assert_eq!(written["execution"]["timeoutMs"], 120000);
+    assert!(written["execution"]["timeoutMs"].is_null(), "{written}");
 
     // Initializing an existing definition with it keeps the definition's own execution settings.
     fs::write(
@@ -838,6 +1011,37 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     assert_eq!(go(root), ["go-public-api"]);
     git(root, &["tag", "sdk/v0.4.0"]);
     assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
+}
+
+#[test]
+fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        ("go.mod", "module example.com/cli\n\ngo 1.24\n"),
+        ("main.go", "package main\n\nfunc main() {}\n"),
+        ("script/mock/go.mod", "module example.com/cli/script/mock\n\ngo 1.24\n"),
+        ("tools/lint/go.mod", "module example.com/cli/tools/lint\n\ngo 1.24\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    // Nothing requires the modules below the root and they have no tags: one proposal each, for the root module, which
+    // reads the root go.mod alone.
+    for extractor in ["go-public-api", "go-dependencies"] {
+        let found: Vec<&Value> = listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == extractor)
+            .collect();
+        assert_eq!(found.len(), 1, "{extractor}: {found:?}");
+        assert_eq!(found[0]["basis"]["count"], 1, "{extractor}: {}", found[0]["basis"]);
+        assert_eq!(found[0]["basis"]["examples"], json!(["go.mod"]), "{extractor}");
+    }
 }
 
 #[test]
@@ -1254,16 +1458,18 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         notes.contains("Bookmarks are from the 1 change the latest sweep swept (--last 1)"),
         "{notes}"
     );
-    assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
+    assert!(notes.contains("showed no change in the last 1 change,"), "{notes}");
     assert!(
         notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
         "{notes}"
     );
-    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does.
+    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
+    // only the changes it sweeps.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
+    let progress: Vec<&str> = stderr.lines().filter(|line| line.starts_with("Swept ")).collect();
+    assert_eq!(progress, ["Swept 1 of 1 change"], "{stderr}");
     let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
     assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
     assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
@@ -1289,6 +1495,8 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
+    // Nothing was swept, so no progress is reported: the note says what was reused, once.
+    assert!(!stderr.contains("Swept "), "{stderr}");
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
     // The reused results bookmark what a sweep would: #7, which changed the schema.
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
@@ -1517,6 +1725,12 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     assert!(
         notes.contains("Bookmarks are from the 1 change the latest sweep swept, since 20")
             && notes.contains("(--since 1d, resolved when it swept)"),
+        "{notes}"
+    );
+    // The change it showed nothing on was sampled from the window, and said so, not as the last one.
+    assert!(
+        notes.contains("prisma-schema showed no change in the 1 change sampled from the 2 since 20")
+            && notes.contains("Z (--since 1d), so nothing was bookmarked"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
@@ -2248,6 +2462,73 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     assert_eq!(moved, 2, "{messages:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("infra")).unwrap();
+    fs::write(root.join("infra/providers.tf"), "provider \"aws\" {\n  region = \"us-east-1\"\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    succeed(cli(root, &["adopt", "terraform-infrastructure", "--bookmarks", "0"]));
+    // Only git on PATH.
+    let bin = tempfile::tempdir().unwrap();
+    let found = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    std::os::unix::fs::symlink(found.trim(), bin.path().join("git")).unwrap();
+    let run = |args: &[&str]| -> (Value, String) {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PATH", bin.path())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        (serde_json::from_str(&text).unwrap_or(Value::Null), text)
+    };
+    let missing = "terraform isn't on PATH, and terraform-infrastructure runs it: install Terraform";
+
+    let (doctor, _) = run(&["doctor", "--json", "-p", "terraform-infrastructure"]);
+    assert_eq!(doctor["ok"], false, "{doctor}");
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let said: Vec<&Value> = items
+        .iter()
+        .filter(|item| item["message"].as_str().is_some_and(|message| message.contains(missing)))
+        .collect();
+    assert_eq!(said.len(), 1, "said once: {items:?}");
+    assert_eq!(said[0]["status"], "fail");
+    assert_eq!(said[0]["title"], "Extractor tools");
+    let (_, text) = run(&["doctor", "-p", "terraform-infrastructure"]);
+    assert!(text.contains("Something this checkout needs is missing"), "{text}");
+
+    let (listed, _) = run(&["explore", "--list", "--json"]);
+    let proposal = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "terraform-infrastructure")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(proposal["definition"]["inputs"]["directory"], "infra", "{proposal}");
+    let needs = proposal["needs"].as_array().unwrap();
+    assert!(
+        needs
+            .iter()
+            .any(|need| need["kind"] == "install" && need["message"].as_str().unwrap().contains(missing)),
+        "{needs:?}"
+    );
+
+    // With a terraform on PATH, neither says it.
+    let terraform = bin.path().join("terraform");
+    fs::write(&terraform, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&terraform, fs::Permissions::from_mode(0o755)).unwrap();
+    let (doctor, _) = run(&["doctor", "--json", "-p", "terraform-infrastructure"]);
+    assert!(!doctor.to_string().contains("terraform isn't on PATH"), "{doctor}");
+    let (listed, _) = run(&["explore", "--list", "--json"]);
+    assert!(!listed.to_string().contains("terraform isn't on PATH"), "{listed}");
+}
+
 #[test]
 fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     let repo = repository(None);
@@ -2391,15 +2672,217 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         ),
     ));
     let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
-    // Twice: a dry run changes nothing a later adopt reuses.
-    for _ in 0..2 {
-        let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    // Twice: a dry run changes nothing a later adopt reuses. The sweep's own --since, however it is written, means
+    // the same changes: resolved again, the window would hold 5 changes and spread 3 differently.
+    for since in [None, None, Some("30d"), Some("30 days")] {
+        let mut args = vec!["adopt", "prisma-schema", "--dry-run", "--json"];
+        args.extend(since.map(|since| ["--since", since]).into_iter().flatten());
+        let output = run(&args);
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
         let notes = adopted["notes"].to_string();
-        assert!(notes.contains(reused), "{notes}");
+        assert!(notes.contains(reused), "{since:?}: {notes}");
         assert!(
             notes.contains("Bookmarks are from the 3 changes the latest sweep swept, since 20")
                 && notes.contains("(--since 30d, resolved when it swept)"),
-            "{notes}"
+            "{since:?}: {notes}"
         );
+        // Nothing was swept, so there is no progress to report.
+        assert!(!stderr.contains("Swept "), "{since:?}: {stderr}");
     }
+    // Another window is resolved now: its 5 changes, the 3 the sweep didn't cover swept.
+    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("Bookmarks are from 5 changes since 20"), "{notes}");
+    assert!(notes.contains("on 2 of 5 changes, and swept the other 3"), "{notes}");
+    // So is the sweep's own once HEAD has moved.
+    commit_at(root, now, "G");
+    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("Bookmarks are from 6 changes since 20"), "{notes}");
+}
+
+/// A Gemfile.lock locking Rails on `ruby`.
+fn gemfile_lock(ruby: &str) -> String {
+    format!(
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    rails (7.1.3)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rails\n\nRUBY VERSION\n   ruby {ruby}\n\nBUNDLED WITH\n   2.5.16\n"
+    )
+}
+
+/// A change to Bundler's Ruby, patchlevel and all, only moves a version: the sweep doesn't count it, and adopt doesn't
+/// bookmark it.
+#[test]
+fn a_ruby_patchlevel_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\ngem \"rails\"\n").unwrap();
+    fs::write(root.join("Gemfile.lock"), gemfile_lock("3.4.4p34")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("Gemfile.lock"), gemfile_lock("3.4.13p195")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Upgrade Ruby (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "bundler-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "bundler-dependencies", "--dry-run", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+    assert!(
+        adopted["notes"].to_string().contains(
+            "bundler-dependencies only moved versions in the last 1 changes (a dependency or action bump), so nothing was bookmarked"
+        ),
+        "{adopted}"
+    );
+}
+
+/// A uv.lock locking `starlette` at `version`.
+fn uv_lock(version: &str) -> String {
+    format!(
+        "version = 1\nrevision = 5\nrequires-python = \">=3.10\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = {{ virtual = \".\" }}\ndependencies = [\n    {{ name = \"starlette\" }},\n]\n\n[package.metadata]\nrequires-dist = [{{ name = \"starlette\" }}]\n\n[[package]]\nname = \"starlette\"\nversion = \"{version}\"\nsource = {{ registry = \"https://pypi.org/simple\" }}\n"
+    )
+}
+
+/// A uv.lock bump from one pre-release to another (`0.65b0` to `0.66b1`) only moves a version.
+#[test]
+fn a_python_pre_release_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\ndependencies = [\"starlette\"]\n",
+    )
+    .unwrap();
+    fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+}
+
+/// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
+/// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
+#[test]
+fn an_environment_file_alone_leaves_every_candidate_swept() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!("{{\"name\": \"app\", \"version\": \"1.0.0\", \"dependencies\": {{\"left-pad\": \"{version}\"}}}}\n"),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/environment.json"),
+        "{\"format\": \"projections.environment\", \"version\": 0, \"prepare\": []}\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    write("1.1.0");
+    git(root, &["commit", "--quiet", "-am", "Bump left-pad (#1)"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    assert!(candidates.iter().all(|candidate| candidate["adopted"].is_null()), "{listed}");
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1"]))).unwrap();
+    let rows: Vec<(&str, &str)> = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["projection"].as_str().unwrap(), row["status"].as_str().unwrap()))
+        .collect();
+    for candidate in candidates {
+        let id = candidate["id"].as_str().unwrap();
+        assert!(rows.contains(&(id, "ready")), "{id}: {rows:?}");
+    }
+    assert!(rows.iter().any(|(id, _)| *id == "workspace-dependencies"), "{rows:?}");
+}
+
+/// A tool that warns before it fails (Django's `UserWarning` about its secret key, then the `ImportError`) is reported
+/// by its error wherever the sweep says why, while its stderr keeps everything it said.
+#[test]
+#[cfg(unix)]
+fn a_failure_after_a_warning_is_reported_by_its_error() {
+    let script = "printf '%s\\n' \
+        'Extractor dj: Extractor tool python3 failed: python3 exited with exit status: 1: /app/settings.py:105: UserWarning: SECRET_KEY not configured, using a random temporary key.' \
+        '  warnings.warn(' \
+        \"ImportError: cannot import name 'Foo' from 'shop.core'\" >&2; exit 1";
+    let repo = scripted_repository(&[("dj", script)], 2, None);
+    let root = repo.path();
+    let error = "ImportError: cannot import name 'Foo' from 'shop.core'";
+    // Every extraction failed, so the sweep exits non-zero, its document on stdout all the same.
+    let output = cli(root, &["explore", "--sweep", "--trust", "--json", "--last", "1", "-p", "dj"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let cell = &swept["cells"][0];
+    assert!(
+        cell["error"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("exited with exit status: 1: {error}")),
+        "{cell}"
+    );
+    assert_eq!(cell["reason"], error, "{cell}");
+    assert!(cell["stderr"].as_str().unwrap().contains("UserWarning: SECRET_KEY"), "{cell}");
+    let output = cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "dj"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains(&format!("  dj: failed 1/1: {error}")), "{text}");
+}
+
+/// A repository whose `.gitignore` ignores dotfiles (`.*`) would ignore the bookmarks adopt writes: adopt and doctor
+/// say so, naming the rule and the fix, until the file is unignored.
+#[test]
+fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::write(root.join(".gitignore"), ".*\n!.gitignore\n!.github/\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Ignore dotfiles"]);
+    let warning = ".gitignore:1 (`.*`) ignores .projections-bookmarks.json, so Git won't commit it";
+    let output = cli(root, &["adopt", "prisma-schema", "--last", "3", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("Add `!.projections-bookmarks.json` to .gitignore, or commit it with `git add -f .projections-bookmarks.json`"),
+        "{stderr}"
+    );
+    assert!(adopted["notes"].to_string().contains(warning), "{adopted}");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    let flagged = |doctor: &Value| {
+        doctor["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["title"] == "Bookmarks" && item["status"] == "warn")
+    };
+    assert!(flagged(&doctor), "{doctor}");
+    // Unignored, nothing is said.
+    fs::write(
+        root.join(".gitignore"),
+        ".*\n!.gitignore\n!.github/\n!.projections-bookmarks.json\n",
+    )
+    .unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
+    assert!(!flagged(&doctor), "{doctor}");
 }

@@ -12,6 +12,7 @@ request, it shows what changed in the surface your module's callers depend on.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `Package.swift`
 
 <!-- end generated: facts -->
@@ -74,9 +75,9 @@ Mac running Swift 6.4:
 | Three modules, `swift-collections` and `swift-argument-parser` | 13–20 s, plus about 2 s to resolve from SwiftPM's cache (5 s the first time, from the network) | 1.5 s | 4 s |
 | A macro target on `swift-syntax` 600 | 30 s, plus 8 s to resolve from the network | 1.6 s | — |
 
-Built-in extractors default to a 30-second `execution.timeoutMs` (up to a
-300-second maximum). Small packages fit within a cold build, while larger ones
-benefit from warm builds and caching:
+`swift-public-api` defaults to five minutes, the longest `execution.timeoutMs`
+allows. Small packages fit well within a cold build, while larger ones benefit
+from warm builds and caching:
 
 - **Reuse build artifacts with `scratchPath`.** By default, each run builds in a
   temporary directory that is deleted afterward, so every run starts cold.

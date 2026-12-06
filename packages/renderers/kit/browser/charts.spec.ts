@@ -90,3 +90,12 @@ test('the text-breaks probe finds a list separator alone on a line, and a long w
     .evaluateAll(texts => texts.filter(text => text.scrollWidth > text.clientWidth + 0.5).map(text => text.textContent))
   expect(cut).toEqual([])
 })
+
+for (const width of [720, 390]) {
+  test(`a group's long meta is never clipped (${width}px)`, async ({page: target}) => {
+    await target.setContent(await chartPage())
+    await target.evaluate(shown => globalThis.showChart(shown), width)
+    await expect(target.locator('.pk-group-meta').first()).toBeVisible()
+    expect(await target.evaluate(() => globalThis.clipping())).toEqual([])
+  })
+}

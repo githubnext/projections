@@ -7,7 +7,7 @@ import {ValueChange, ValueText} from './diff-components.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
-import {ValueSeparator} from './value-separator.js'
+import {separatorInside, ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
@@ -196,7 +196,8 @@ export function ValueList({
     )
   }
   // An item wraps only between its words and separators (`BreakableText`), never inside a word.
-  const text = (content: ReactNode) => (code ? <span {...identifierAttributes}>{breakable(content)}</span> : breakable(content))
+  const text = (content: ReactNode, suffix?: ReactNode) =>
+    code ? <span {...identifierAttributes}>{breakable(content, suffix)}</span> : breakable(content, suffix)
   return (
     <ul
       className={className ? `pk-value-list ${className}` : 'pk-value-list'}
@@ -208,6 +209,8 @@ export function ValueList({
       {items.map((item, index) => {
         const change = paneChange(item.change ?? 'unchanged', pane)
         const id = item.entityId
+        const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
+        const inline = separatorInside(change, own(item), Boolean(id !== undefined && onSelect && selectable))
         const value =
           change === 'modified' && item.was !== undefined && !pane ? (
             // Said in words, as a marked item is: the status, then what it was and is.
@@ -216,7 +219,7 @@ export function ValueList({
               <ValueText before={text(item.was)} after={text(item.label)} />
             </>
           ) : change === 'unchanged' ? (
-            text(own(item))
+            text(own(item), inline ? separated : undefined)
           ) : (
             <ValueMark change={change} sign={sign}>
               {text(own(item))}
@@ -243,7 +246,7 @@ export function ValueList({
             ) : (
               <span className="pk-value-text">{value}</span>
             )}
-            <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
+            {!inline && separated}
           </li>
         )
       })}

@@ -45,17 +45,16 @@
 .pk .pk-value-item {
   /*
    * Each item stays whole where it fits, so a line breaks between items rather than inside one. Its value wraps
-   * between its words where it is wider than the line, and its separator follows it on the value's last line, never on
-   * a line of its own: the value gives way to it, so a word too long for the line (`BreakableText`) is cut short just
-   * enough to leave it room, and one that fits is never cut.
+   * between its words where it is wider than the line, and its separator stays on the value's last line: after it
+   * with no break between them, or, after a word set whole (`BreakableText`), inside that word's box, which a word
+   * too long for the line cuts short to leave the separator room.
    */
-  display: inline-flex;
-  align-items: last baseline;
+  display: inline-block;
   max-width: 100%;
-  vertical-align: baseline;
+  white-space: nowrap;
 }
 .pk .pk-value-item > :not(.pk-value-separator) {
-  min-width: 0;
+  white-space: normal;
 }
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
@@ -63,7 +62,6 @@
 .pk .pk-value-separator {
   flex: none;
   color: var(--muted);
-  white-space: pre;
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-2);

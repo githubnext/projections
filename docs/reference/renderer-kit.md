@@ -4417,7 +4417,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { "next"?: string | undefined; "text": string }): Element | string
+BreakableText(__0: { "next"?: string | undefined; "suffix"?: ReactNode; "text": string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -4426,7 +4426,7 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs.
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment.
 
 ### `CardChangeMarks`
 

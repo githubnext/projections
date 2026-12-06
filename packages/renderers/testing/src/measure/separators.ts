@@ -9,7 +9,8 @@ import {describe, visible} from './paint.js'
 export function loneSeparators(root: Element, textNodes: (element: Element) => Text[]): WordBreak[] {
   const range = document.createRange()
   return [...root.querySelectorAll('.pk-value-separator')].flatMap(mark => {
-    const item = mark.parentElement
+    // Its item: the list item it ends, or, drawn inside a word set whole, the one that word is in.
+    const item = mark.closest('.pk-value-item') ?? mark.parentElement
     if (!item || !visible(mark)) return []
     // Text that is drawn: a hidden part (`display: none`) has no box to end the value on.
     const shown = textNodes(item).filter(

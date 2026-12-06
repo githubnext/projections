@@ -159,6 +159,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * A change in the meta is one line, its old and new values side by side on the text's baseline, cut at the band's end:
+ * stacked, or aligned to the line's top, its glyphs would fall below the band's one line.
+ */
+.pk .pk-group-meta .pk-value-change {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  vertical-align: baseline;
+}
 .pk .pk-group-actions {
   display: flex;
   flex: none;

@@ -7,15 +7,18 @@ import {createRoot} from 'react-dom/client'
 import {connectRings} from '@githubnext/projections-renderer-sdk/rings'
 import {ringFailures, ringNeutral} from '../../testing/src/measure/rings.js'
 import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
+import {clippedContent} from '../../testing/src/measure/overflow.js'
 import {CardGrid, ContentView, EntityCard, Field, Fields, Group} from '../src/react/layout-components.js'
 import {ValueList} from '../src/react/facts.js'
 import {ValueChange} from '../src/react/diff-components.js'
+import {BreakableText} from '../src/react/breakable.js'
 import '../react.css'
 
 declare global {
   var showChart: (width: number) => void
   var ring: (id: string | null, state: 'hover' | 'selected') => Promise<string[]>
   var textBreaks: () => ReturnType<typeof wordBreaks>
+  var clipping: () => string[]
   var loneSeparators: () => string[]
   var offSegments: () => string[]
 }
@@ -77,11 +80,22 @@ globalThis.showChart = width => {
             id: 'chart:alerts',
             title: 'alerts',
             titleFont: 'code',
+            // Its package as its meta, as an API renderer names a service's.
+            meta: h(BreakableText, {text: 'google.golang.org/grpc/gateway/examples/internal/proto/examplepb'}),
+            change: {status: 'modified'},
+            emphasis: 1,
             onSelect: select,
             children: h(Group, {
               id: 'component:alerts/tests',
               title: 'tests',
               titleFont: 'code',
+              // Its package as its meta, changed, as an API renderer names a service's.
+              meta: h(ValueChange, {
+                variant: 'text',
+                layout: 'inline',
+                before: 'grpc.gateway.examples.internal.proto.examplepb',
+                after: 'google.golang.org/grpc/gateway/examples/internal/proto/examplepb',
+              }),
               level: 3,
               onSelect: select,
               children: h(CardGrid, {
@@ -127,6 +141,7 @@ globalThis.ring = async (id, state) => {
 }
 
 globalThis.textBreaks = () => wordBreaks()
+globalThis.clipping = () => clippedContent()
 
 // Each segment set whole (`pk-unbreakable`) whose text sits off the baseline of the text before it, or that misses the
 // strike or underline drawn through the text around it.
@@ -163,10 +178,12 @@ globalThis.offSegments = () =>
 globalThis.loneSeparators = () =>
   [...document.querySelectorAll('.pk-value-separator')].flatMap(separator => {
     // The value's last drawn character, as a range measures it: a wrapped value's box spans all its lines.
-    const value = separator.previousElementSibling
-    const walker = value ? document.createTreeWalker(value, NodeFilter.SHOW_TEXT) : undefined
+    const item = separator.closest('.pk-value-item')
+    const walker = item ? document.createTreeWalker(item, NodeFilter.SHOW_TEXT) : undefined
     let text: Text | undefined
-    for (let node = walker?.nextNode(); node; node = walker?.nextNode()) if (node instanceof Text && node.data.trim() !== '') text = node
+    for (let node = walker?.nextNode(); node; node = walker?.nextNode()) {
+      if (node instanceof Text && node.data.trim() !== '' && !separator.contains(node)) text = node
+    }
     if (!text) return []
     const range = document.createRange()
     const end = text.data.trimEnd().length

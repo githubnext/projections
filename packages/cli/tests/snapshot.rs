@@ -266,6 +266,126 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
     assert_eq!(fs::read(file("first.png")).unwrap(), first);
 }
 
+/// Where two PNGs of the same size differ: how many pixels, the first one and the largest difference in any channel.
+fn pixel_difference(first: &[u8], second: &[u8]) -> String {
+    let (width, height, channels, a) = pixels(first);
+    let (other_width, other_height, other_channels, b) = pixels(second);
+    if (width, height, channels) != (other_width, other_height, other_channels) {
+        return format!("{width}x{height}x{channels} and {other_width}x{other_height}x{other_channels}");
+    }
+    let differing: Vec<(usize, u8)> = a
+        .chunks(channels)
+        .zip(b.chunks(channels))
+        .enumerate()
+        .filter(|(_, (x, y))| x != y)
+        .map(|(index, (x, y))| (index, x.iter().zip(y).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0)))
+        .collect();
+    match differing.first() {
+        None => "the same pixels, encoded differently".to_owned(),
+        Some(&(index, _)) => format!(
+            "{} of {width}x{height} pixels, the first at ({}, {}), by at most {} levels",
+            differing.len(),
+            index as u32 % width,
+            index as u32 / width,
+            differing.iter().map(|(_, delta)| *delta).max().unwrap_or(0)
+        ),
+    }
+}
+
+/// Every built-in renderer's default PNG of the same comparison (its default mode, as `compare --png` draws it with no
+/// other options) is the same, byte for byte, from two runs: the first comparison of each renderer package's
+/// `scenarios.json` that names a built-in renderer and needs no custom comparator.
+#[test]
+fn every_built_in_renderer_draws_the_same_png_bytes_twice() {
+    let Some(browser) = prerequisites("built-in renderer snapshot determinism") else {
+        return;
+    };
+    let renderers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../renderers");
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "--quiet", "--template="]);
+    fs::create_dir_all(repo.path().join(".projections")).unwrap();
+    let mut packages: Vec<_> = fs::read_dir(&renderers)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("scenarios.json").is_file())
+        .collect();
+    packages.sort();
+    let mut cases = Vec::new();
+    for package in &packages {
+        let document: serde_json::Value = serde_json::from_slice(&fs::read(package.join("scenarios.json")).unwrap()).unwrap();
+        let scenarios = document["scenarios"].as_array().unwrap();
+        let Some(scenario) = scenarios
+            .iter()
+            .find(|scenario| !scenario["before"].is_null() && !scenario["after"].is_null() && scenario["comparator"].is_null())
+        else {
+            continue;
+        };
+        let Some(renderer) = scenario["renderer"].as_str().or(document["renderer"].as_str()).map(str::to_owned) else {
+            continue;
+        };
+        let id = format!("{}-{}", renderer, scenario["id"].as_str().unwrap());
+        // An extraction is a path from the package, or written inline.
+        let extraction = |side: &str| -> PathBuf {
+            match &scenario[side] {
+                serde_json::Value::String(path) => package.join(path),
+                inline => {
+                    let path = repo.path().join(format!("{id}-{side}.json"));
+                    fs::write(&path, serde_json::to_vec(inline).unwrap()).unwrap();
+                    path
+                }
+            }
+        };
+        let (before, after) = (extraction("before"), extraction("after"));
+        fs::write(
+            repo.path().join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "renderer": renderer, "extractor": {"command": ["node", "-e", ""]}})).unwrap(),
+        )
+        .unwrap();
+        cases.push((id, before, after));
+    }
+    assert!(
+        cases.iter().any(|(id, ..)| id.starts_with("api-")),
+        "the api renderer has a comparison scenario"
+    );
+    git(repo.path(), &["add", "--all"]);
+    git(repo.path(), &["commit", "--quiet", "-m", "definitions"]);
+    let output = tempfile::tempdir().unwrap();
+    let mut differing = Vec::new();
+    for (id, before, after) in &cases {
+        let runs: Vec<Vec<u8>> = ["first", "second"]
+            .iter()
+            .map(|run| {
+                let png = output.path().join(format!("{id}-{run}.png"));
+                let (before, after, png) = (before.to_string_lossy(), after.to_string_lossy(), png.to_string_lossy());
+                succeeded(&cli(
+                    repo.path(),
+                    &browser,
+                    &[
+                        "compare",
+                        "-p",
+                        id,
+                        "--before-extraction",
+                        &before,
+                        "--after-extraction",
+                        &after,
+                        "--png",
+                        &png,
+                    ],
+                ));
+                fs::read(&*png).unwrap()
+            })
+            .collect();
+        if runs[0] != runs[1] {
+            differing.push(format!("{id}: {}", pixel_difference(&runs[0], &runs[1])));
+        }
+    }
+    assert!(
+        differing.is_empty(),
+        "two snapshots of the same comparison differ in their bytes:\n{}",
+        differing.join("\n")
+    );
+}
+
 /// Waiting for a launch slot, while other processes start their browsers, doesn't spend the render's --timeout.
 #[test]
 fn waiting_for_a_launch_slot_leaves_the_render_its_whole_timeout() {

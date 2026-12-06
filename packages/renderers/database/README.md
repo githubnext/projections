@@ -110,16 +110,17 @@ version, removed ones in their Before version where they were; an enum card
 holds the values of both), so nothing overlaps. Changes are marked in place with
 the kit's change marks, and change colours never nest: only the innermost
 changed elements are coloured. Added rows are green, removed ones red with their
-names struck through, modified ones amber, and links take their change's colour
-(a removed one dashed). A card that holds changed rows, an added or removed
-table included, stays neutral, with no fill and a neutral border (dashed when
-the table is removed); its status badge keeps its change's colour. A changed
-column or key takes a row slot under it per change, in words from its data:
-`Type changed` (its old type struck through under the new one), `Made required`
-or `Made optional` (its `nullable` going from `true` to `false` or back),
-`Renamed` (its old name struck through), `Columns changed`, or the names of its
-other changed fields. Rows keep their status glyph, with the word for assistive
-technology.
+names struck through, modified ones amber unless they hold a coloured value
+change (which marks the change instead, leaving the row neutral), and links take
+their change's colour (a removed one dashed). A card that holds changed rows, an
+added or removed table included, stays neutral, with no fill and a neutral
+border (dashed when the table is removed); its status badge keeps its change's
+colour. A changed column or key takes a row slot under it per change, in words
+from its data: `Type changed` (its old type struck through under the new one),
+`Made required` or `Made optional` (its `nullable` going from `true` to `false`
+or back), `Renamed` (its old name struck through), `Columns changed`, or the
+names of its other changed fields. Rows keep their status glyph, with the word
+for assistive technology.
 
 The host's summary bar, along the bottom of every view, counts the schema in its
 own words: tables, columns, primary keys, foreign keys (`foreign-key` and

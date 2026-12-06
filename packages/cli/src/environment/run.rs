@@ -73,9 +73,28 @@ impl Records {
     fn record(&self, id: &str, record: Value) -> Result<()> {
         let mut records = self.load();
         records["steps"][id] = record;
+        self.save(&records)
+    }
+
+    /// Marks the recorded runs of `later` steps as due again after `earlier`, which is about to run and may undo what
+    /// they did: until each runs again, it isn't current, even when this preparation stops before reaching it.
+    fn due_after(&self, later: &[&str], earlier: &str) -> Result<()> {
+        let mut records = self.load();
+        let mut marked = false;
+        for id in later {
+            let record = &mut records["steps"][*id];
+            if record.is_object() && record["after"].is_null() {
+                record["after"] = json!(earlier);
+                marked = true;
+            }
+        }
+        if marked { self.save(&records) } else { Ok(()) }
+    }
+
+    fn save(&self, records: &Value) -> Result<()> {
         crate::cache::private_directory(&self.directory)?;
         let staged = self.directory.join(".prepare.json.staging");
-        fs::write(&staged, crate::json_text::pretty(&records)?)?;
+        fs::write(&staged, crate::json_text::pretty(records)?)?;
         fs::rename(&staged, self.file())?;
         Ok(())
     }
@@ -148,10 +167,16 @@ pub fn checkout_keys(runner: &Runner, root: &Path, environment: &Environment) ->
     keys(environment, &files, &|matched| blobs(runner, root, matched))
 }
 
+/// Whether a step's `last` recorded run is current for its `key`: it succeeded with that key, and no earlier step has
+/// run since, which may have undone it ([`Records::due_after`]).
+pub fn current(last: &Value, key: &str) -> bool {
+    last["status"] == "succeeded" && last["key"] == key && last["after"].is_null()
+}
+
 /// Each step's state, given its current key hashes: `current` (its last run
 /// succeeded with the same key), `stale` (it ran with another key, or an
-/// earlier step is due, which `after` names: what that step writes may undo
-/// what this one did), `failed` or `never`, with its key and last run.
+/// earlier step ran since or is due, which `after` names: what that step writes
+/// may undo what this one did), `failed` or `never`, with its key and last run.
 pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, records: &Records) -> Result<Vec<Value>> {
     let recorded = records.load();
     let mut due: Option<&str> = None;
@@ -165,13 +190,16 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
                 "never"
             } else if last["status"] != "succeeded" {
                 "failed"
-            } else if last["key"] == key.as_str() {
+            } else if current(last, key) {
                 "current"
             } else {
                 "stale"
             };
             let mut value = json!({"id": step.id, "run": step.run, "directory": step.directory,
                 "key": key, "state": state});
+            if last["key"] == key.as_str() && last["after"].is_string() {
+                value["after"] = last["after"].clone();
+            }
             if let (Some(earlier), "current") = (due, state) {
                 value["state"] = json!("stale");
                 value["after"] = json!(earlier);
@@ -225,14 +253,24 @@ pub fn prepare(
         runner.check_cancelled()?;
         let key = &keys[&step.id];
         let last = &recorded["steps"][&step.id];
-        if !options.force && ran.is_none() && last["status"] == "succeeded" && last["key"] == key.as_str() {
+        if !options.force && ran.is_none() && current(last, key) {
             progress(json!({"step": step.id, "event": "skip", "reason": "its key files are unchanged"}));
             outcomes.push(json!({"id": step.id, "key": key, "status": "current"}));
             continue;
         }
-        // Due only because an earlier step ran: the start says so.
-        let after = ran.filter(|_| last["status"] == "succeeded" && last["key"] == key.as_str());
+        // Due only because an earlier step ran, now or in a preparation that stopped before this step: the start says so.
+        let after = (last["status"] == "succeeded" && last["key"] == key.as_str())
+            .then(|| ran.or(last["after"].as_str()))
+            .flatten();
         ran = ran.or(Some(step.id.as_str()));
+        let later: Vec<&str> = environment
+            .prepare
+            .iter()
+            .skip_while(|other| other.id != step.id)
+            .skip(1)
+            .map(|other| other.id.as_str())
+            .collect();
+        records.due_after(&later, &step.id)?;
         let cwd = root.join(&step.directory);
         ensure!(
             cwd.is_dir(),

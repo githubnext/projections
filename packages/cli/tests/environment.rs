@@ -208,11 +208,25 @@ fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
     assert_eq!(doctor["prepare"][0]["state"], "stale");
     assert_eq!(doctor["prepare"][1]["state"], "stale");
     assert_eq!(doctor["prepare"][1]["after"], "install");
-    runner.prepare_environment(None, &options).unwrap();
+    // A preparation that stops after `install` (here, one that selects only it; cancelled, it would stop the same
+    // way) leaves `amend` due: the next one runs it, though nothing has changed since.
+    let only = environment::Options {
+        force: false,
+        steps: vec!["install".into()],
+    };
+    runner.prepare_environment(None, &only).unwrap();
+    assert_eq!(fs::read_to_string(repository.path().join("deps/installed")).unwrap(), "three");
+    let doctor = runner.environment_report().unwrap();
+    assert_eq!(doctor["prepare"][0]["state"], "current");
+    assert_eq!(doctor["prepare"][1]["state"], "stale");
+    assert_eq!(doctor["prepare"][1]["after"], "install");
+    let report = runner.prepare_environment(None, &options).unwrap();
+    assert_eq!(statuses(&report), ["current", "succeeded"]);
     assert_eq!(
         fs::read_to_string(repository.path().join("deps/installed")).unwrap(),
         "three amended\n"
     );
+    assert_eq!(runner.environment_report().unwrap()["prepare"][1]["state"], "current");
 }
 
 #[test]

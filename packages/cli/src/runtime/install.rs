@@ -76,8 +76,8 @@ impl Install {
 
     /// The first package manager a step runs that isn't on `path` (the search path installs run with): what is
     /// missing and how to get it, said the same way wherever it is missing.
-    /// Only a step that will run needs its package manager: one whose last run in `records` succeeded with its key in
-    /// `keys` is skipped, so isn't looked at.
+    /// Only a step that will run needs its package manager: the first due one (whose last run in `records` isn't
+    /// current for its key in `keys`) and every step after it, which runs after it.
     pub(super) fn unavailable(
         &self,
         path: Option<&std::ffi::OsStr>,
@@ -85,15 +85,12 @@ impl Install {
         records: &crate::environment::Records,
     ) -> Option<String> {
         let recorded = records.load();
-        let due = |step: &Step| {
-            let last = &recorded["steps"][&step.id];
-            !(last["status"] == "succeeded" && last["key"] == keys[&step.id].as_str())
-        };
+        let due = |step: &Step| !crate::environment::current(&recorded["steps"][&step.id], &keys[&step.id]);
         self.environment
             .prepare
             .iter()
             .zip(&self.declared)
-            .filter(|(step, _)| due(step))
+            .skip_while(|(step, _)| !due(step))
             .find(|(step, _)| path.is_none_or(|path| super::which_in(&step.run[0], path).is_none()))
             .map(|(step, declared)| {
                 let program = Path::new(&step.run[0])
@@ -432,6 +429,46 @@ mod tests {
         let found = install(&files, definition, &["apps/web[1]/package-lock.json"]).unwrap();
         let listed = ["apps/web[1]/package-lock.json".to_owned(), "apps/web1/package-lock.json".to_owned()];
         assert_eq!(found.environment.prepare[0].matches(&listed).unwrap(), [&listed[0]]);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn every_step_from_the_first_due_one_needs_its_package_manager() {
+        let step = |id: &str, program: &str| crate::environment::Step {
+            id: id.to_owned(),
+            run: vec![program.to_owned(), "install".to_owned()],
+            key: vec![format!("{id}/lockfile")],
+            directory: id.to_owned(),
+            environment: Vec::new(),
+            timeout_ms: TIMEOUT_MS,
+        };
+        let install = Install {
+            environment: Environment {
+                path: ".github/projections/environment.json".to_owned(),
+                prepare: vec![step("npm", "npm"), step("yarn", "yarn")],
+                toolchain: Vec::new(),
+                strategy: None,
+                devcontainer: None,
+            },
+            lockfiles: vec!["npm/package-lock.json".to_owned(), "yarn/yarn.lock".to_owned()],
+            declared: vec![None, None],
+            differing: Vec::new(),
+        };
+        let keys = std::collections::BTreeMap::from([("npm".to_owned(), "new".to_owned()), ("yarn".to_owned(), "same".to_owned())]);
+        let state = tempfile::tempdir().unwrap();
+        std::fs::write(
+            state.path().join("prepare.json"),
+            json!({"steps": {"npm": {"status": "succeeded", "key": "old"}, "yarn": {"status": "succeeded", "key": "same"}}}).to_string(),
+        )
+        .unwrap();
+        let records = crate::environment::Records::new(state.path().to_path_buf());
+        let bin = tempfile::tempdir().unwrap();
+        std::fs::write(bin.path().join("npm"), "").unwrap();
+        // `yarn` is current, but runs after `npm`, which is due: it needs yarn, which isn't there.
+        let missing = install.unavailable(Some(bin.path().as_os_str()), &keys, &records).unwrap();
+        assert!(missing.contains("yarn"), "{missing}");
+        std::fs::write(bin.path().join("yarn"), "").unwrap();
+        assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &keys, &records), None);
     }
 
     #[test]

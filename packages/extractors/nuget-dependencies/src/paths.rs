@@ -1,7 +1,21 @@
 //! Projects identified by their paths: several can share a restore project name
 //! (the same `AssemblyName` or file name in different directories).
 
+use anyhow::Result;
+use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// `relative`, a path in the project examined that `..` may leave (but not the repository), however it is spelled
+/// (`./src/App/App.csproj`, `src//App/App.csproj`): as one spelling, relative to the project.
+pub(crate) fn normalized(cx: &Context, relative: &str) -> Result<String> {
+    let repository = cx.repository_path(relative)?;
+    let project: Vec<&str> = cx.project().split('/').filter(|part| !part.is_empty()).collect();
+    let parts: Vec<&str> = repository.split('/').filter(|part| !part.is_empty()).collect();
+    let common = project.iter().zip(&parts).take_while(|(a, b)| a == b).count();
+    let mut result = vec![".."; project.len() - common];
+    result.extend(&parts[common..]);
+    Ok(result.join("/"))
+}
 
 /// The longest end of the absolute `recorded` project path, from any machine and
 /// either separator, that is one of `files`.

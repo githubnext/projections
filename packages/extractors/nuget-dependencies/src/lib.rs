@@ -2,11 +2,10 @@
 //! restored for it with the repository's own `dotnet`.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use paths::{joined, labels, located};
+use paths::{joined, labels, located, normalized};
 use projections_extractor_dotnet_support::Dotnet;
 use projections_extractor_sdk::{
-    Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, repository_path, strings, text,
-    unique_relationships,
+    Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, strings, text, unique_relationships,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,6 +19,9 @@ struct Project {
     /// The project file's path, relative to the project Projections examines: what identifies it, since several
     /// projects can share a name (the same `AssemblyName` or file name in different directories).
     path: String,
+    /// The project file its project references are relative to: its path, unless several imported assets files
+    /// are that project's, which are then identified by theirs.
+    file: String,
     /// Where the assets came from, for errors: the assets file read, or the project restored.
     source: String,
     assets: Value,
@@ -95,7 +97,7 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
     let mut read: Vec<(String, Value, Option<String>)> = vec![];
     let mut files: Option<BTreeSet<&str>> = None;
     for filename in declared {
-        let filename = repository_path(&filename)?;
+        let filename = normalized(cx, &filename)?;
         if read.iter().any(|(other, ..)| *other == filename) {
             continue;
         }
@@ -123,12 +125,16 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
     }
     // Whichever order they are listed in, assets files of one project are each told apart by where they are.
     let shared = |path: &String| read.iter().filter(|(.., other)| other.as_ref() == Some(path)).count() > 1;
-    let paths: Vec<Option<String>> = read.iter().map(|(.., path)| path.clone().filter(|path| !shared(path))).collect();
+    let unique: Vec<bool> = read
+        .iter()
+        .map(|(.., path)| path.as_ref().is_some_and(|path| !shared(path)))
+        .collect();
     Ok(read
         .into_iter()
-        .zip(paths)
-        .map(|((source, assets, _), path)| Project {
-            path: path.unwrap_or_else(|| source.clone()),
+        .zip(unique)
+        .map(|((source, assets, file), unique)| Project {
+            path: if unique { file.clone() } else { None }.unwrap_or_else(|| source.clone()),
+            file: file.unwrap_or_else(|| source.clone()),
             source,
             assets,
         })
@@ -165,7 +171,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
             ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
             for project in declared {
                 // The project's identity, however it is spelled (`./src/App/App.csproj`).
-                let project = repository_path(&project)?;
+                let project = normalized(cx, &project)?;
                 if !present.contains(&project) && cx.subject_exists(&project)? {
                     present.push(project);
                 }
@@ -252,6 +258,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
         }
         assets.push(Project {
             path: project.clone(),
+            file: project.clone(),
             source: project.clone(),
             assets: model,
         });
@@ -398,7 +405,16 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
     for (name, path) in names.iter().zip(&paths) {
         by_name.entry(name.to_lowercase()).or_default().push(path);
     }
-    for ((Project { path, assets: model, .. }, name), label) in projects.iter().zip(&names).zip(&labels) {
+    for (
+        (
+            Project {
+                path, file, assets: model, ..
+            },
+            name,
+        ),
+        label,
+    ) in projects.iter().zip(&names).zip(&labels)
+    {
         let project = &model["project"];
         let project_id = key(&["nuget-project", path]);
         nodes.push(json!({"id":project_id,"kind":"project","label":label,"data":{"name":name,"path":path},"confidence":"authoritative"}));
@@ -450,7 +466,7 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
                     let referenced = lib["msbuildProject"]
                         .as_str()
                         .or_else(|| lib["path"].as_str())
-                        .and_then(|relative| joined(path, relative))
+                        .and_then(|relative| joined(file, relative))
                         .and_then(|referenced| by_path.get(referenced.as_str()).cloned())
                         .or_else(|| match by_name.get(&package_name.to_lowercase()).map(Vec::as_slice) {
                             Some([only]) => Some(by_path[only].clone()),

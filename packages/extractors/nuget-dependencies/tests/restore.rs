@@ -631,3 +631,65 @@ fn a_target_framework_depends_directly_on_the_projects_it_references() {
     };
     assert_eq!(direct, [edge("net8.0"), edge("net8.0/linux-x64")], "{extraction}");
 }
+
+#[test]
+fn assets_files_of_one_project_resolve_its_references_from_where_it_is() {
+    let fixture = Fixture::new("duplicate-references");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    let mut listed = vec![];
+    for (directory, name, assets_path) in [
+        ("src/Domain", "Domain", "src/Domain/obj/project.assets.json"),
+        ("test/Domain", "Domain", "test/Domain/obj/project.assets.json"),
+        ("src/Web", "Web", "src/Web/obj/project.assets.json"),
+        ("src/Web", "Web", "artifacts/Web/project.assets.json"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+        fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+        fixture.put(assets_path, &assets.to_string());
+        listed.push(assets_path);
+    }
+    let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+    let key = projections_extractor_sdk::key;
+    // Both of Web's assets files reference the Domain beside Web, not the one under test/.
+    let mut references: Vec<(String, String)> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["kind"] == "references-project")
+        .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+        .filter(|(from, _)| from.contains("Web"))
+        .collect();
+    references.sort();
+    let domain = key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    let from = |identity: &str, target: &str| key(&["nuget-library", identity, target, "domain"]);
+    let mut expected = vec![];
+    for identity in ["src/Web/obj/project.assets.json", "artifacts/Web/project.assets.json"] {
+        for target in ["net8.0", "net8.0/linux-x64"] {
+            expected.push((from(identity, target), domain.clone()));
+        }
+    }
+    expected.sort();
+    assert_eq!(references, expected, "{extraction}");
+}
+
+#[test]
+fn a_nested_project_imports_assets_beside_it() {
+    let fixture = Fixture::new("nested-import");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    fixture.put("src/Shared/obj/project.assets.json", &fs::read_to_string(ASSETS).unwrap());
+    let mut request = testing::request(
+        &fixture.0,
+        definition(json!({"assetsPaths": ["../Shared/./obj/project.assets.json"]})),
+        false,
+    );
+    request["repository"]["project"] = json!("src/App");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let id = projections_extractor_sdk::key(&["nuget-project", "../Shared/obj/project.assets.json"]);
+    assert!(
+        extraction["entities"].as_array().unwrap().iter().any(|entity| entity["id"] == id),
+        "{extraction}"
+    );
+}

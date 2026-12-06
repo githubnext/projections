@@ -6,15 +6,12 @@ use serde_json::{Map, Value, json};
 
 /// The `rust-public-api` inputs for the docs.rs configuration in manifest `text`: its `features`, `all-features` and
 /// `no-default-features`, and the `--cfg` flags of its `rustc-args` (`rustflags`) and `rustdoc-args`
-/// (`rustdocflags`). Other arguments (an HTML header, a theme) change only how docs.rs draws the documentation. Empty
-/// without the table, or for a manifest that isn't TOML, which Cargo can't read either.
+/// (`rustdocflags`), after the `--cfg docsrs` docs.rs always gives rustdoc. Other arguments (an HTML header, a theme)
+/// change only how docs.rs draws the documentation. Empty without the table, or for a manifest that isn't TOML, which
+/// Cargo can't read either.
 pub(super) fn inputs(text: &str) -> Map<String, Value> {
     let mut inputs = Map::new();
-    let Some(table) = text.parse::<toml::Table>().ok().and_then(|manifest| {
-        ["package", "metadata", "docs", "rs"]
-            .iter()
-            .try_fold(toml::Value::Table(manifest), |value, key| value.get(key).cloned())
-    }) else {
+    let Some(table) = table(text) else {
         return inputs;
     };
     let features = strings(&table, "features");
@@ -26,13 +23,31 @@ pub(super) fn inputs(text: &str) -> Map<String, Value> {
             inputs.insert(input.into(), json!(true));
         }
     }
-    for (key, input) in [("rustc-args", "rustflags"), ("rustdoc-args", "rustdocflags")] {
-        let flags = cfgs(&strings(&table, key));
-        if !flags.is_empty() {
-            inputs.insert(input.into(), json!(flags));
+    let rustflags = cfgs(&strings(&table, "rustc-args"));
+    if !rustflags.is_empty() {
+        inputs.insert("rustflags".into(), json!(rustflags));
+    }
+    let mut rustdocflags = vec!["docsrs".to_owned()];
+    for cfg in cfgs(&strings(&table, "rustdoc-args")).chunks(2).filter_map(|pair| pair.get(1)) {
+        if !rustdocflags.contains(cfg) {
+            rustdocflags.push(cfg.clone());
         }
     }
+    let rustdocflags: Vec<&str> = rustdocflags.iter().flat_map(|cfg| ["--cfg", cfg.as_str()]).collect();
+    inputs.insert("rustdocflags".into(), json!(rustdocflags));
     inputs
+}
+
+/// The manifest's `[package.metadata.docs.rs]`, else its `[package.metadata."docs.rs"]`, as docs.rs reads them.
+fn table(text: &str) -> Option<toml::Value> {
+    let manifest = toml::Value::Table(text.parse::<toml::Table>().ok()?);
+    let metadata = manifest.get("package")?.get("metadata")?;
+    metadata
+        .get("docs")
+        .and_then(|docs| docs.get("rs"))
+        .or_else(|| metadata.get("docs.rs"))
+        .filter(|table| table.is_table())
+        .cloned()
 }
 
 /// The strings of the array at `key` of `table`.
@@ -93,16 +108,27 @@ all-features = true
             })
         );
         // Dotted and quoted keys name the same table, and strings are decoded; `all-features` is followed only when
-        // the crate asks for it.
+        // the crate asks for it. docs.rs gives rustdoc `--cfg docsrs` whatever the table says.
+        let docsrs = json!(["--cfg", "docsrs"]);
         let dotted = "[package.metadata]\ndocs.rs.all-features = true\ndocs.rs.rustdoc-args = [\"--theme\", \"x.css\"]\n";
-        assert_eq!(Value::Object(inputs(dotted)), json!({"allFeatures": true}));
+        assert_eq!(Value::Object(inputs(dotted)), json!({"allFeatures": true, "rustdocflags": docsrs}));
         let quoted = "[package.metadata.\"docs\".'rs']\nrustc-args = [\"--cfg\", \"acme\\u005funstable\"]\n";
-        assert_eq!(Value::Object(inputs(quoted)), json!({"rustflags": ["--cfg", "acme_unstable"]}));
-        // A key with a dot in it is another table.
-        assert!(inputs("[package.metadata.\"docs.rs\"]\nall-features = true\n").is_empty());
-        // A crate without the table, or whose table sets nothing it documents with, keeps the defaults.
+        assert_eq!(
+            Value::Object(inputs(quoted)),
+            json!({"rustflags": ["--cfg", "acme_unstable"], "rustdocflags": docsrs})
+        );
+        // docs.rs also reads a table whose key is `docs.rs`, when there is no `docs.rs` table.
+        let dotted_key = "[package.metadata.\"docs.rs\"]\nfeatures = [\"full\"]\n";
+        assert_eq!(
+            Value::Object(inputs(dotted_key)),
+            json!({"features": ["full"], "rustdocflags": docsrs})
+        );
+        // A table that sets nothing else still documents as docs.rs does.
+        let targets = "[package.metadata.docs.rs]\ntargets = [\"x86_64-unknown-linux-gnu\"]\nall-features = false\n";
+        assert_eq!(Value::Object(inputs(targets)), json!({"rustdocflags": docsrs}));
+        // A crate without the table keeps the defaults.
         assert!(inputs("[package]\nname = \"plain\"\n").is_empty());
-        assert!(inputs("[package.metadata.docs.rs]\ntargets = [\"x86_64-unknown-linux-gnu\"]\nall-features = false\n").is_empty());
+        assert!(inputs("[package.metadata.docs]\nrs = 1\n").is_empty());
         assert!(inputs("[package.metadata.docs.rs\nall-features = true\n").is_empty());
     }
 }

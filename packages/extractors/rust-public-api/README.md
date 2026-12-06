@@ -36,9 +36,9 @@ changes from them; see
 `projections explore` proposes a crate with the configuration docs.rs documents
 it with: a `[package.metadata.docs.rs]` table's `features`, `all-features` and
 `no-default-features`, and the `--cfg` flags of its `rustc-args` and
-`rustdoc-args` as `rustflags` and `rustdocflags`. Nothing else is enabled (never
-every feature on its own), and a crate without the table keeps its default
-features.
+`rustdoc-args` as `rustflags` and `rustdocflags`, the latter after the
+`--cfg docsrs` docs.rs always passes. Nothing else is enabled (never every
+feature on its own), and a crate without the table keeps its default features.
 
 A revision without the manifest (or `rustdocJson`), or without a `Cargo.toml`
 that declares `package`, has an empty API, so a change that adds or removes the

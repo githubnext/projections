@@ -347,7 +347,7 @@ mod tests {
         document_as_docs_rs(&mut definition, EXTRACTOR, root.path());
         assert_eq!(
             definition["inputs"],
-            json!({"toolchain": "nightly", "allFeatures": true, "rustflags": ["--cfg", "acme_unstable"]})
+            json!({"toolchain": "nightly", "allFeatures": true, "rustflags": ["--cfg", "acme_unstable"], "rustdocflags": ["--cfg", "docsrs"]})
         );
         // Without the table, or for another extractor, nothing changes.
         let mut other = template.clone();

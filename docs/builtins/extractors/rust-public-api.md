@@ -30,10 +30,13 @@ Each proposal documents its crate the way docs.rs does. When the crate's
 `Cargo.toml` has a `[package.metadata.docs.rs]` table, explore copies its
 `features`, `all-features` and `no-default-features` into the inputs of the same
 names, and the `--cfg` flags of its `rustc-args` and `rustdoc-args` (such as
-`--cfg tokio_unstable` or `--cfg docsrs`) into `rustflags` and `rustdocflags`.
-It follows the table exactly and never enables every feature on its own, because
-some crates have features that can't be enabled together. A crate without the
-table is proposed with its default features.
+`--cfg tokio_unstable`) into `rustflags` and `rustdocflags`. Like docs.rs,
+`rustdocflags` always starts with `--cfg docsrs`, so items gated on `docsrs` are
+documented. (docs.rs also reads the table when it's quoted as
+`[package.metadata."docs.rs"]`, and so does explore.) It follows the table
+exactly and never enables every feature on its own, because some crates have
+features that can't be enabled together. A crate without the table is proposed
+with its default features.
 
 ## When to use it
 

@@ -41,9 +41,8 @@ function unpathed(body: HTMLElement, expected: readonly Link[]): string[] {
   const failures: string[] = []
   const shown = (element: Element) => {
     let opacity = 1
-    for (let node: Element | null = element; node; node = node.parentElement) {
-      opacity *= Number(node.getAttribute('opacity') ?? 1) * Number(getComputedStyle(node).opacity)
-    }
+    // An SVG element's opacity attribute is a presentation attribute: its computed opacity already holds it.
+    for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
     return opacity
   }
   const cards = new Map<string, DOMRect>()
@@ -64,7 +63,12 @@ function unpathed(body: HTMLElement, expected: readonly Link[]): string[] {
       block ? body.querySelector(`[data-graph-block="${CSS.escape(block)}"] .graph-block-tray`)?.getBoundingClientRect() : cards.get(card)
     const source = end(from, link.getAttribute('data-from-block')),
       target = end(to, link.getAttribute('data-to-block'))
-    if (!path || !matrix || !source || !target) continue
+    // A relationship whose cards aren't drawn isn't measured; one whose cards are has a line to measure.
+    if (!source || !target) continue
+    if (!path || !matrix) {
+      failures.push(`${id}: drawn between ${from} and ${to} with no line`)
+      continue
+    }
     const length = path.getTotalLength()
     const samples = Array.from({length: Math.ceil(length / 2) + 1}, (_, index) =>
       path.getPointAtLength(Math.min(length, index * 2)).matrixTransform(matrix),

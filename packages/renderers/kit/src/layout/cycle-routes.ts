@@ -9,7 +9,8 @@ import {routeSelfLoops} from './self-loops.js'
  */
 export function routeCycles(input: CycleRouting): {across: number; along: number} {
   const frame = cycleFrame(input.direction)
-  const back = routeBackEdges(input, frame)
+  // Self-loops first, so back edges' lanes and runs keep clear of them as of every other route.
   const loops = routeSelfLoops(input, frame)
+  const back = routeBackEdges(input, frame)
   return {across: Math.max(back.across, loops.across), along: back.along}
 }

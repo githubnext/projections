@@ -1472,3 +1472,79 @@ test('a back edge goes round the layers into its target from after it, and a sel
     }
   }
 })
+
+test('back edges and self-loops keep clear of cards, of each other, and off one another ports, when crowded', async () => {
+  const edge = (from, to, bundle) => ({
+    id: `${from}>${to}${bundle ? `:${bundle}` : ''}`,
+    from,
+    to,
+    kind: 'calls',
+    ...(bundle ? {bundle} : {}),
+  })
+  const distance = (a, b) => Math.min(...sampleSpline(a, 2).flatMap(p => sampleSpline(b, 2).map(q => Math.hypot(p.x - q.x, p.y - q.y))))
+  const cases = [
+    {
+      what: 'a back edge whose source has a taller card toward the lanes',
+      nodes: [
+        {id: 'a', kind: 'service'},
+        {id: 's', kind: 'service'},
+        {id: 't', kind: 'service', height: 260},
+      ],
+      edges: [edge('a', 's'), edge('a', 't'), edge('s', 'a')],
+    },
+    {
+      what: 'a loop on the middle card of a cycle in one column',
+      nodes: ['a', 'b', 'c'].map(id => ({id, kind: 'service'})),
+      edges: [edge('a', 'b'), edge('b', 'c'), edge('c', 'a'), edge('b', 'b')],
+    },
+    {
+      what: 'a card with two loops beside a card with no relationships, left to right',
+      orientation: 'horizontal',
+      nodes: [
+        {id: 'l', kind: 'service'},
+        {id: 'i', kind: 'service'},
+      ],
+      edges: [edge('l', 'l'), edge('l', 'l', 'added')],
+    },
+    {
+      what: 'a card with five loops beside another on the grid',
+      nodes: ['r', 'p', 'q'].map(id => ({id, kind: 'service'})),
+      edges: [edge('r', 'p'), edge('r', 'q'), ...['', 'added', 'removed', 'renamed', 'moved'].map(bundle => edge('p', 'p', bundle))],
+    },
+    {
+      what: 'four back edges drawn differently from one card, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 'w1', 'w2', 'w3', 'w4', 'u'].map(id => ({id, kind: 'service'})),
+      edges: [
+        edge('r', 'w1'),
+        edge('w1', 'w2'),
+        edge('w2', 'w3'),
+        edge('w3', 'w4'),
+        edge('w4', 'u'),
+        edge('u', 'w1'),
+        edge('u', 'w2', 'added'),
+        edge('u', 'w3', 'removed'),
+        edge('u', 'w4', 'renamed'),
+      ],
+    },
+  ]
+  const problems = []
+  for (const {what, nodes, edges, orientation = 'vertical'} of cases) {
+    const layout = await layoutGraph(nodes, edges, {orientation})
+    if (layout.routes.size !== edges.length) problems.push(`${what}: ${layout.routes.size} routes for ${edges.length} relationships`)
+    problems.push(...layoutIssues(layout, edges, orientation).map(issue => `${what}: ${issue}`))
+    // Routes drawn differently leave from ports of their own (see `LayoutEdge.bundle`), and none meets a self-loop.
+    for (const [index, a] of edges.entries()) {
+      for (const b of edges.slice(index + 1)) {
+        const [p, q] = [layout.routes.get(a.id), layout.routes.get(b.id)]
+        if (a.from === b.from && (a.bundle ?? '') !== (b.bundle ?? '') && Math.hypot(p[0].x - q[0].x, p[0].y - q[0].y) < 6) {
+          problems.push(`${what}: ${a.id} and ${b.id} leave from one port`)
+        }
+        const loops = [a, b].filter(link => link.from === link.to).length
+        const apart = loops === 2 ? a.from === b.from : loops === 1 && a.from !== b.from && a.to !== b.to
+        if (apart && distance(p, q) <= 2) problems.push(`${what}: ${a.id} and ${b.id} meet`)
+      }
+    }
+  }
+  assert.deepEqual(problems, [])
+})

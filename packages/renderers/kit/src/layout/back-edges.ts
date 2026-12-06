@@ -7,6 +7,7 @@ import {joinSplines, lineSpline, sampleSpline, type Spline} from '../splines.js'
 import {compareIds, type LayoutEdge} from './model.js'
 import {edgeNodeSpacing} from './placement.js'
 import {cyclePorts, type Centred, type CycleRouting, type Frame, type Span} from './cycle-frame.js'
+import {leavePorts} from './back-edge-ports.js'
 
 /** How far a back edge's run lies past the face it leaves: a forward route's tail stub and full turn. */
 const leaveDepth = routeTail + routeRadius
@@ -45,32 +46,48 @@ function obstacles(input: CycleRouting, frame: Frame): Obstacles {
   return {cards, walls, courses}
 }
 
-/** Whether a run at `along`, across from `c0` to `c1`, keeps clear of cards (but `own`) and off every course. */
-function clearRun(found: Obstacles, frame: Frame, along: number, c0: number, c1: number, own: ReadonlySet<string>): boolean {
+/** The cards (but `own`) a run at `along`, across from `c0` to `c1`, would pass too close to. */
+function blocking(found: Obstacles, along: number, c0: number, c1: number, own: ReadonlySet<string>): Span[] {
   const [low, high] = c0 < c1 ? [c0, c1] : [c1, c0]
-  const near = (a0: number, a1: number) => along > a0 - runClearance && along < a1 + runClearance
-  if (
-    found.cards.some(
-      ([id, card]) => !own.has(id) && near(card.a0, card.a1) && high > card.c0 - runClearance && low < card.c1 + runClearance,
+  return found.cards
+    .filter(
+      ([id, card]) =>
+        !own.has(id) &&
+        along > card.a0 - runClearance &&
+        along < card.a1 + runClearance &&
+        high > card.c0 - runClearance &&
+        low < card.c1 + runClearance,
     )
-  ) {
-    return false
-  }
-  // A course crossing the run meets it at a point; one beside it for more than a few samples runs along it.
+    .map(([, card]) => card)
+}
+
+/** Whether a run at `along`, across from `c0` to `c1`, runs along another route's course for more than a crossing. */
+function onCourse(found: Obstacles, frame: Frame, along: number, c0: number, c1: number): boolean {
+  const [low, high] = c0 < c1 ? [c0, c1] : [c1, c0]
   for (const course of found.courses.values()) {
     let beside = 0
     for (const point of course) {
       if (Math.abs(frame.along(point) - along) < laneSpacing / 2 && frame.across(point) > low && frame.across(point) < high) beside++
     }
-    if (beside > 3) return false
+    if (beside > 3) return true
   }
-  return true
+  return false
 }
 
-/** The first run at or past `from` (further along) clear of cards and courses; failing that, `from`. */
-function runAfter(found: Obstacles, frame: Frame, from: number, c0: number, c1: number, own: ReadonlySet<string>): number {
-  for (let along = from; along <= from + 3 * routeRadius; along += 2) if (clearRun(found, frame, along, c0, c1, own)) return along
-  return from
+/**
+ * The first run at or past `from` (further along) clear of cards and off other routes' courses. A run a card blocks
+ * moves past that card, `depth` beyond it as past the face it leaves, so a taller card toward the lanes is passed
+ * beneath, never through; one on another route's course moves on a step at a time.
+ */
+function runPast(found: Obstacles, frame: Frame, from: number, depth: number, c0: number, c1: number, own: ReadonlySet<string>): number {
+  let along = from
+  for (let tries = 0; tries < 64; tries++) {
+    const blockers = blocking(found, along, c0, c1, own)
+    if (blockers.length) along = Math.max(...blockers.map(card => card.a1)) + depth
+    else if (onCourse(found, frame, along, c0, c1)) along += 2
+    else return along
+  }
+  return along
 }
 
 /** The lane between runs at `high` and `low`: past every card, boundary, route and lane alongside, with room to turn. */
@@ -94,19 +111,6 @@ interface Lane {
   a1: number
 }
 
-/** Out ports already on each card's out face, by bundle, as offsets across from its middle. */
-function outPorts(input: CycleRouting, frame: Frame): Map<string, Map<string, number>> {
-  const ports = new Map<string, Map<string, number>>()
-  for (const edge of input.placed) {
-    const port = input.ports.get(edge.id)
-    if (!port || !input.boxes.has(edge.from)) continue
-    const list = ports.get(edge.from) ?? new Map<string, number>()
-    if (!list.has(edge.bundle ?? '')) list.set(edge.bundle ?? '', frame.across(port.from))
-    ports.set(edge.from, list)
-  }
-  return ports
-}
-
 /**
  * Routes each back edge: it leaves its source's out face as the source's other relationships of its bundle do, runs
  * through the gap after the source's layer to a lane beside every card the layers between hold, back along it, and
@@ -119,7 +123,7 @@ export function routeBackEdges(input: CycleRouting, frame: Frame): {across: numb
   const {routes, ports} = input
   const {at, across, span, breadth} = frame
   const found = obstacles(input, frame)
-  const leaving = outPorts(input, frame)
+  const leaving = leavePorts(input, frame)
   const entering = new Map<string, number>()
   const runs = new Map<string, number>()
   const lanes: Lane[] = []
@@ -128,26 +132,22 @@ export function routeBackEdges(input: CycleRouting, frame: Frame): {across: numb
   const far = Math.max(...found.walls.map(wall => wall.c1)) + edgeNodeSpacing
   for (const {edge, sourceBox, targetBox} of byReach(input.back, input, frame)) {
     const own = new Set([edge.from, edge.to])
-    // It leaves from the port its source's relationships of its bundle leave from, or one past them toward the lanes.
-    const bundles = leaving.get(edge.from) ?? new Map<string, number>()
-    const taken = [...bundles.values()]
-    const limit = (box: Centred) => breadth(box) / 2 - portInset
-    const leave = bundles.get(edge.bundle ?? '') ?? (taken.length ? Math.min(limit(sourceBox), Math.max(...taken) + portSpacing) : 0)
-    bundles.set(edge.bundle ?? '', leave)
-    leaving.set(edge.from, bundles)
+    // It leaves from the port its source's relationships of its bundle leave from (see `leavePorts`).
+    const leave = leaving.get(edge.from)?.get(edge.bundle ?? '') ?? 0
     // It enters from the lanes' end of the out face, inside its corner and a port apart from other back edges, clear of
     // the ports the target's own relationships leave from wherever those are, so it keeps its course while they come
     // and go.
     const into = entering.get(edge.to) ?? 0
     entering.set(edge.to, into + 1)
-    const enter = Math.max(-limit(targetBox), limit(targetBox) - into * portSpacing)
+    const limit = breadth(targetBox) / 2 - portInset
+    const enter = Math.max(-limit, limit - into * portSpacing)
     const start = {a: span(sourceBox).a1, c: across(sourceBox) + leave},
       end = {a: span(targetBox).a1, c: across(targetBox) + enter}
     // Back edges leaving one card drawn alike share their run, as one trunk, and part at their lanes.
     const trunk = `${edge.from}\u0000${edge.bundle ?? ''}`
-    const low = runs.get(trunk) ?? runAfter(found, frame, start.a + leaveDepth, start.c, far, own)
+    const low = runs.get(trunk) ?? runPast(found, frame, start.a + leaveDepth, leaveDepth, start.c, far, own)
     runs.set(trunk, low)
-    const high = runAfter(found, frame, end.a + enterDepth, end.c, far, own)
+    const high = runPast(found, frame, end.a + enterDepth, enterDepth, end.c, far, own)
     const lane = laneBeside(found, frame, high, low, Math.max(start.c, end.c) + 2 * routeRadius, lanes)
     lanes.push({lane, a0: high, a1: low})
     const lead = at(end.a + arrowHeadReach, end.c)

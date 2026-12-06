@@ -63,16 +63,17 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             },
           ]
         }
-        // A card with self-loops is laid out broader by the room they take (see `loopRooms`); `layOut` gives it back.
-        const room = 2 * (loopRoom.get(node.id) ?? 0)
-        const width = (node.width ?? cardWidth) + (direction === 'DOWN' ? room : 0),
-          height = (node.height ?? cardHeight(node.kind)) + (direction === 'DOWN' ? 0 : room)
+        // A card with self-loops is laid out broader on the side they arc on, by the room they take (see `loopRooms`), its
+        // ports and hinted place where the card itself is; `layOut` gives the room back.
+        const room = loopRoom.get(node.id) ?? 0
+        const width = node.width ?? cardWidth,
+          height = node.height ?? cardHeight(node.kind)
         return [
           node.id,
           {
             id,
-            width,
-            height,
+            width: width + (direction === 'DOWN' ? room : 0),
+            height: height + (direction === 'DOWN' ? 0 : room),
             ...cardPorts(direction, ports, id, width, height),
             // Interactive layering reads where a card is, by its corner, in either direction.
             ...(order.has(node.id) && !groups.size ? {x: order.get(node.id)!.x - width / 2, y: order.get(node.id)!.y - height / 2} : {}),

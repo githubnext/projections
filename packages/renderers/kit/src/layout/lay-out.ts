@@ -56,13 +56,6 @@ export async function layOut(
     }
   }
   visit(result)
-  // Cards laid out broader for their self-loops take their own breadth back, in the middle of the room.
-  for (const [id, room] of loopRooms(input)) {
-    const box = boxes.get(elkId.get(id) ?? '')
-    if (!box) continue
-    if (direction === 'DOWN') Object.assign(box, {x: box.x + room, width: box.width - 2 * room})
-    else Object.assign(box, {y: box.y + room, height: box.height - 2 * room})
-  }
   for (const [id, elk] of elkId) {
     const box = boxes.get(elk)
     if (!box || ![box.x, box.y, box.width, box.height].every(Number.isFinite)) {
@@ -113,6 +106,14 @@ export async function layOut(
     else height += shift
   }
   const placedUnlinked = unlinked.size ? placeUnlinked(input, boxes, trunks ?? polylines, {width, height}, grid) : undefined
+  // Cards laid out broader for their self-loops (see `loopRooms`) take their own breadth back, now that every card,
+  // those with no relationships too, is placed clear of the room.
+  for (const [id, room] of loopRooms(input)) {
+    const box = boxes.get(elkId.get(id) ?? '')
+    if (!box) continue
+    if (direction === 'DOWN') box.width -= room
+    else box.height -= room
+  }
   if (placedUnlinked) ({width, height} = placedUnlinked)
   const {inBlocks, laidBlocks} = placeBlocks(input, boxes, arrangements)
   const points = new Map<string, Point>(),

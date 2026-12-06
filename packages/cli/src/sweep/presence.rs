@@ -18,6 +18,13 @@ pub fn of(before: &Value, after: &Value) -> Option<&'static str> {
     matches!(change, Transition::Added | Transition::Removed | Transition::Absent).then(|| change.name())
 }
 
+/// Sets a cell's `presence` ([`of`]), when its change isn't one with what the projection describes on both sides.
+pub fn mark(cell: &mut Value, before: &Value, after: &Value) {
+    if let Some(presence) = of(before, after) {
+        cell["presence"] = json!(presence);
+    }
+}
+
 /// Whether a cell's change added or removed what the projection describes, or it is absent on both sides (its
 /// `presence`): such a change isn't one in what it shows, so it isn't judged, counted as changed or ranked as large.
 pub fn outside(cell: &Value) -> bool {

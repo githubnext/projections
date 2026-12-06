@@ -284,9 +284,7 @@ impl Sweep<'_> {
                 if versions {
                     cell.value["versionOnly"] = json!(true);
                 }
-                if let Some(presence) = super::presence::of(&before, &after) {
-                    cell.value["presence"] = json!(presence);
-                }
+                super::presence::mark(&mut cell.value, &before, &after);
                 cell
             }
             Err(error) => failed(base, json!({"error": format!("{error:#}")})),

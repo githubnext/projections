@@ -124,8 +124,13 @@ boundaries. Boundary containment edges are left out of the summary bar, as are
 modules, packages or AppHosts when every one of them renders as a boundary. A
 boundary's label, and the kind line of a module, package or AppHost card or of
 the summary card that stands for one, leads with a small muted icon for what it
-is (a puzzle piece for a module, a box for a package, a server for an AppHost),
-unless the **Icon** control names another from the card's data.
+is (a puzzle piece for a module, a box for a package, a server for an AppHost).
+In an Aspire app model each resource's kind line does too: a server for a
+project or external service, a window for an executable, a container, a cylinder
+for a database, database server, cache or storage, a radio tower for a broker,
+queue, topic or subscription, and a gear for a parameter or connection string (a
+key for a secret parameter). A card's data can name another through the **Icon**
+control.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking

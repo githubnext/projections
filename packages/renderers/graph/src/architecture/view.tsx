@@ -24,6 +24,35 @@ const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
 const boundaryIcons: Readonly<Record<string, SubjectIconName>> = {module: 'module', package: 'package', 'app-host': 'host'}
 const boundaryIcon = (kind: string): SubjectIconName | undefined => (Object.hasOwn(boundaryIcons, kind) ? boundaryIcons[kind] : undefined)
 
+/**
+ * The subject of each resource kind of an Aspire app model (`aspire-app-model`, whose kinds name what each `Add*` call
+ * adds): a project or external service is a service, an executable a program, a container a workload, a database,
+ * database server, cache or storage a store, a broker, queue, topic or subscription a channel of messages, and a
+ * parameter or connection string a setting (a secret parameter a credential). An environment or other resource draws
+ * none. Only a document with an AppHost is an Aspire app model: another extraction's `project` may be code, not a
+ * service.
+ */
+const aspireIcons: Readonly<Record<string, SubjectIconName>> = {
+  project: 'host',
+  'external-service': 'host',
+  executable: 'application',
+  container: 'workload',
+  database: 'schema',
+  'database-server': 'schema',
+  cache: 'schema',
+  storage: 'schema',
+  broker: 'event',
+  queue: 'event',
+  topic: 'event',
+  subscription: 'event',
+  parameter: 'setting',
+  'connection-string': 'setting',
+}
+function aspireIcon(entity: Entity): SubjectIconName | undefined {
+  if (entity.kind === 'parameter' && entity.data?.secret === true) return 'credential'
+  return Object.hasOwn(aspireIcons, entity.kind) ? aspireIcons[entity.kind] : undefined
+}
+
 /** For an architecture large enough to collapse its unchanged boundaries, whether to show them all. */
 const componentsControls = defineControls([
   {
@@ -100,16 +129,18 @@ export function ArchitectureRenderer(props: RendererProps) {
     },
     [view.cards, view.model, model, locale],
   )
-  // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one.
+  // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one;
+  // so do an Aspire app model's resources.
+  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
   const kindIcon = useMemo(
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
-      if (!card) return boundaryIcon(entity.kind)
+      if (!card) return boundaryIcon(entity.kind) ?? (aspire ? aspireIcon(entity) : undefined)
       if (card.rest && !card.open) return undefined
       const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
       return boundaryIcon((boundary?.after ?? boundary?.before)?.kind ?? 'module')
     },
-    [view.cards, view.model, model],
+    [view.cards, view.model, model, aspire],
   )
   const syntheticAction = (entity: Entity) => {
     const card = view.cards.get(entity.id)

@@ -84,6 +84,8 @@ pub struct Browser {
     next_id: Arc<AtomicU64>,
     hook: Arc<Mutex<Option<EventHook>>>,
     stderr: Arc<Mutex<Vec<u8>>>,
+    /// Whether the browser's standard error has closed, all of it read.
+    stderr_closed: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
     pub(super) launched: Launched,
     stopped: bool,
@@ -154,8 +156,10 @@ impl Browser {
             return Err(error);
         }
         let stderr = Arc::new(Mutex::new(Vec::new()));
+        let stderr_closed = Arc::new(AtomicBool::new(false));
         if let Some(mut pipe) = child.stderr.take() {
             let tail = stderr.clone();
+            let closed = stderr_closed.clone();
             thread::spawn(move || {
                 let mut buffer = [0; 4096];
                 while let Ok(count) = pipe.read(&mut buffer) {
@@ -167,6 +171,7 @@ impl Browser {
                     let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
                     tail.drain(..excess);
                 }
+                closed.store(true, Ordering::SeqCst);
             });
         }
         let (sender, messages) = mpsc::channel();
@@ -178,6 +183,7 @@ impl Browser {
             next_id: Arc::new(AtomicU64::new(1)),
             hook: Arc::default(),
             stderr,
+            stderr_closed,
             cancel: options.cancel.clone(),
             launched: Launched::of(options),
             stopped: false,
@@ -216,7 +222,23 @@ impl Browser {
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
-            if matches!(self.child.try_wait(), Ok(Some(_))) {
+            if self.cancel.load(Ordering::SeqCst) {
+                return Err(error);
+            }
+            // The connection closes as the browser exits, a moment before its exit status can be read.
+            let wait = if Instant::now() < deadline {
+                Duration::from_secs(1)
+            } else {
+                Duration::ZERO
+            };
+            if let Some(status) = self.exit_status(wait) {
+                self.drain_stderr();
+                bail!(
+                    "The browser exited ({status}) before it answered on its DevTools connection{}",
+                    self.diagnostics()
+                );
+            }
+            if Instant::now() < deadline {
                 return Err(error);
             }
             return Err(error.context(format!(
@@ -225,6 +247,27 @@ impl Browser {
             )));
         }
         Ok(())
+    }
+
+    /// The browser's exit status, once it exits within `wait`.
+    fn exit_status(&mut self, wait: Duration) -> Option<std::process::ExitStatus> {
+        let until = Instant::now() + wait;
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => return Some(status),
+                Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(20)),
+                _ => return None,
+            }
+        }
+    }
+
+    /// Waits briefly for the rest of an exited browser's standard error, which
+    /// a process it started may hold open.
+    fn drain_stderr(&self) {
+        let until = Instant::now() + Duration::from_millis(500);
+        while !self.stderr_closed.load(Ordering::SeqCst) && Instant::now() < until {
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// Whether the browser, its connection having failed, was ended by a signal

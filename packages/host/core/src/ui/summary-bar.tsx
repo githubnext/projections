@@ -253,8 +253,12 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
 function PresenceLead({change, text, separated}: {change: string; text: string; separated: boolean}) {
   const tone = change === 'added' ? deltaTone.added : change === 'removed' ? deltaTone.removed : undefined
   return (
-    <span data-summary-fixed="" data-summary-presence={change} className="pj:flex pj:shrink-0 pj:items-center">
-      <span className={cn('ph-cap pj:inline-flex pj:h-5 pj:items-center pj:px-1 pj:whitespace-nowrap', tone)}>{text}</span>
+    // Narrower than its words, it cuts them with an ellipsis (its tooltip says them whole), so it never pushes the bar
+    // wider than its room; it clips only across, as `ScopeHiddenFigure` does, keeping `ph-cap`'s descenders.
+    <span data-summary-fixed="" data-summary-presence={change} className="pj:flex pj:min-w-0 pj:items-center">
+      <span className={cn('ph-cap pj:min-w-0 pj:overflow-x-clip pj:px-1 pj:text-ellipsis pj:whitespace-nowrap', tone)} title={text}>
+        {text}
+      </span>
       {separated && <Separator />}
     </span>
   )
@@ -328,9 +332,10 @@ export function SummaryBar({
       {/* With the trailing spacer, centres the figures and their "…" in the bar (the toggles stay at its end); it gives
           way first where the end needs more room. */}
       <span aria-hidden="true" className="ph-summary-lead pj:min-w-0 pj:flex-1" />
-      <span className="ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1 pj:in-data-tight:shrink-0">
+      {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
+      <span className={cn('ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1', !lead && 'pj:in-data-tight:shrink-0')}>
         {lead && <PresenceLead change={p.presence.change} text={lead} separated={figures.length > 0} />}
-        <ul className="ph-summary-figures pj:flex pj:min-w-0 pj:items-center" aria-label={sentence}>
+        <ul className="ph-summary-figures pj:flex pj:min-w-0 pj:items-center pj:overflow-x-clip" aria-label={sentence}>
           {figures.slice(0, shown).map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
           ))}

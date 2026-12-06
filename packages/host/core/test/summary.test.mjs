@@ -272,7 +272,7 @@ test('a comparison that adds or removes what the projection describes says so on
     'Added in this change · 2 workspaces · 1 external package · 1 dependency · 1 dev dependency',
   )
   const html = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
-  assert.match(html, /data-summary-presence="added"[^>]*><span class="[^"]*pj:text-added[^"]*">Added in this change</u)
+  assert.match(html, /data-summary-presence="added"[^>]*><span class="[^"]*pj:text-added[^"]*"[^>]*>Added in this change</u)
   assert.doesNotMatch(html, /data-summary-delta=/u)
   // Removed: the before side's totals.
   const removed = added.map(item => ({...item, status: 'removed', before: item.after, after: []}))

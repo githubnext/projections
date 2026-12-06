@@ -2403,3 +2403,40 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         );
     }
 }
+
+/// A Gemfile.lock locking Rails on `ruby`.
+fn gemfile_lock(ruby: &str) -> String {
+    format!(
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    rails (7.1.3)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rails\n\nRUBY VERSION\n   ruby {ruby}\n\nBUNDLED WITH\n   2.5.16\n"
+    )
+}
+
+/// A change to Bundler's Ruby, patchlevel and all, only moves a version: the sweep doesn't count it, and adopt doesn't
+/// bookmark it.
+#[test]
+fn a_ruby_patchlevel_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\ngem \"rails\"\n").unwrap();
+    fs::write(root.join("Gemfile.lock"), gemfile_lock("3.4.4p34")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("Gemfile.lock"), gemfile_lock("3.4.13p195")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Upgrade Ruby (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "bundler-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "bundler-dependencies", "--dry-run", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+    assert!(
+        adopted["notes"].to_string().contains(
+            "bundler-dependencies only moved versions in the last 1 changes (a dependency or action bump), so nothing was bookmarked"
+        ),
+        "{adopted}"
+    );
+}

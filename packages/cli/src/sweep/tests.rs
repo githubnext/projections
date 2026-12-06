@@ -661,6 +661,24 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     let mut renamed = document("v5", "1.2.3");
     renamed["extraction"]["entities"][0]["label"] = json!("compile");
     assert!(!super::run::version_only(&modified(&["job:build"]), &before, &renamed));
+    // Ruby's patchlevel and Go's toolchain are versions too; a name next to a version is not.
+    let root = |data: serde_json::Value| json!({"extraction": {"entities": [{"id": "root", "kind": "project", "data": data}]}});
+    let project = modified(&["root"]);
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"ruby": "3.4.4p34"})),
+        &root(json!({"ruby": "3.4.13p195"}))
+    ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24.2"})),
+        &root(json!({"toolchain": "go1.25.0"}))
+    ));
+    assert!(!super::run::version_only(
+        &project,
+        &root(json!({"name": "argo1.2"})),
+        &root(json!({"name": "algo1.2"}))
+    ));
     let added =
         json!({"comparison": {"changes": [{"collection": "entities", "id": "job:test", "status": "added", "after": ["job:test"]}]}});
     assert!(!super::run::version_only(&added, &before, &before));

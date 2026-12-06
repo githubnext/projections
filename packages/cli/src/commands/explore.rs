@@ -181,6 +181,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                         changes.len(),
                         sweep::failure_reason(mine[0])
                     ));
+                } else if found.found.is_empty() && mine.iter().any(|cell| cell["versionOnly"] == true) {
+                    notes.push(format!(
+                        "{id} only moved versions in the last {} changes (a dependency or action bump), so nothing was bookmarked",
+                        changes.len()
+                    ));
                 } else if found.found.is_empty() {
                     notes.push(format!(
                         "{id} showed no change in the last {} changes, so nothing was bookmarked",

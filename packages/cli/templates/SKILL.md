@@ -457,9 +457,16 @@ Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
 `overlay.json` containing absolute paths:
 `{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
 
+**If the extractor only reads the revision's files**, as the starters
+`projections init` writes do, keep `"access": "files"` in its `extractor`: other
+commits are then a quick copy, and none of the environment's prepare steps run
+for it, so another projection's install or build can neither slow it down nor
+fail it.
+
 **If the extractor needs installed dependencies** (it runs `tsc`, a build, the
-project's own code), add `.github/projections/environment.json` so a workspace
-for another commit installs that commit's own, as CI would:
+project's own code), leave `access` out and add
+`.github/projections/environment.json` so a workspace for another commit
+installs that commit's own, as CI would:
 
 ```json
 {"format": "projections.environment", "version": 0,
@@ -474,8 +481,11 @@ own packages when its JavaScript lockfile differs: with `--trust`, the runner
 installs them with scripts disabled (`npm ci --ignore-scripts` or the package
 manager's equivalent), and a failed install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
-scripts or a build. `projections prepare --trust` runs the steps in the working
-tree; `projections doctor` shows what is prepared.
+scripts or a build. When the environment declares steps other projections
+need, name the ones this one does in `execution.prepare` (`["install"]`), and
+only those run before it. `projections prepare --trust` runs the steps in the
+working tree; `projections doctor` shows what is prepared and which steps each
+projection runs.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",

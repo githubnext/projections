@@ -366,6 +366,30 @@ test('a nested declaration is named as code spells it, not by its encoded ID', a
   assert.equal(html.match(/class="semantic-id"/gu).length, 1)
 })
 
+test('a long list is compact: a nested declaration is named by its qualified name on one line', async () => {
+  const schema = count => ({
+    ...api([
+      {...declaration('Pet', 'object', 'schema'), label: 'Pet'},
+      ...Array.from({length: count}, (_, index) => ({
+        ...declaration(`Pet field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ]),
+    relationships: Array.from({length: count}, (_, index) => ({id: `c${index}`, kind: 'contains', from: 'Pet', to: `Pet field${index}`})),
+  })
+  // Thirty rows are a short list: each nested name is its label, with its qualified name under it.
+  const short = render(props(await comparison(schema(29), schema(29)), {diff: true}))
+  assert.doesNotMatch(short, /data-density/u)
+  assert.match(rowsOf(short)['Pet field3'], /title="field3"[^>]*>field3<\/button><\/span><code class="semantic-id"/u)
+  // Past them, rows are compact, and a nested name is its qualified name alone.
+  const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
+  assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
+  assert.match(rowsOf(long)['Pet field3'], /title="Pet\.field3"[^>]*>Pet\.field3<\/button><\/span><\/div>/u)
+  assert.doesNotMatch(long, /class="semantic-id"/u)
+  // An extraction's list is compact alike.
+  assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
+})
+
 test('a label that spells its container path is not prefixed with it again', () => {
   const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
   const names = qualifiedNames({

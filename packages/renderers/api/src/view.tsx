@@ -15,7 +15,7 @@ import {
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
-import {comparisonNames, comparisonRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
+import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -71,6 +71,7 @@ function Declaration({
   compatibility,
   diff,
   names,
+  compact,
   children,
 }: {
   row: EntityChange<Entity>
@@ -84,6 +85,8 @@ function Declaration({
   diff: boolean
   /** Qualified names of each revision's declarations, by ID. */
   names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
+  /** In a compact list a nested declaration is named by its qualified name alone, on one line. */
+  compact: boolean
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
@@ -91,6 +94,9 @@ function Declaration({
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
   const nameOf = (item: Entity) => names.after.get(item.id) ?? names.before.get(item.id) ?? item.id
+  const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
+  // Its qualified name in place of its label, when it names the declaration in both revisions alike.
+  const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
   return (
     <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
       <div className="api-declaration-name">
@@ -108,17 +114,14 @@ function Declaration({
             type="button"
             className="entity-link pk-truncate"
             {...identifier}
-            title={entity.label}
+            title={qualified ?? entity.label}
             {...selectControl(selected)}
             onClick={() => onSelect(row.id)}
           >
-            {entity.label}
+            {qualified ?? entity.label}
           </button>
         </span>
-        <Identity
-          ids={previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]}
-          labels={shown.map(item => item.label)}
-        />
+        {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
       <div className="api-declaration-signature">
         {children}
@@ -207,6 +210,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
   const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const compact = entries.filter(entry => entry.type === 'item').length > compactRows
   return (
     <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style}>
       <div className="api-panel pk-frame" data-projections-content="">
@@ -223,7 +227,11 @@ export function ApiView(props: RendererProps<typeof accepts>) {
           )
         ) : (
           // Without a classification, a comparison's status is a column beside the signature, not a line under it.
-          <div className="api-declarations" {...(comparing && !compatibility ? {'data-status-column': ''} : {})}>
+          <div
+            className="api-declarations"
+            {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
+            {...(compact ? {'data-density': 'compact'} : {})}
+          >
             {entries.map(entry => {
               if (entry.type === 'fold') {
                 return (
@@ -237,7 +245,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                 )
               }
               const row = entry.item
-              const common = {row, comparing, selected: selectedId === row.id, onSelect, compatibility, diff, names}
+              const common = {row, comparing, selected: selectedId === row.id, onSelect, compatibility, diff, names, compact}
               if (diff) {
                 return (
                   <Declaration

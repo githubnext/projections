@@ -6,6 +6,13 @@ import type {Side} from './signature.js'
 
 export const declarationLimit = 500
 
+/**
+ * Above this many rows drawn, a list is compact: a nested declaration is named by its qualified name on one line rather
+ * than its label with its qualified name under it, and rows are closer, so a long list of operations or properties
+ * stays readable at a glance.
+ */
+export const compactRows = 30
+
 /** Declarations one revision exports, in its own ID order, so each side lists exactly what its extraction alone would. */
 export function revisionRows(model: ComparisonModel, side: Side): EntityChange<Entity>[] {
   return model.entities.filter(row => row[side]).toSorted((a, b) => compareIds(a[side]!.id, b[side]!.id))

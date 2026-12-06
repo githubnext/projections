@@ -49,6 +49,13 @@
   border-bottom: var(--projections-border-width) solid var(--border);
 }
 /*
+ * A long list (more rows than `compactRows`) is compact: a nested declaration's name is one line (its qualified name),
+ * and rows are closer together, so hundreds of operations or properties stay scannable.
+ */
+.api-declarations[data-density='compact'] > .api-declaration {
+  padding-block: var(--projections-space-1);
+}
+/*
  * In an unclassified comparison the change status is a column after the signature, as wide as the longest status
  * (`--pk-status-width`) on every row, so a row is no taller than its name and signature and status never moves it.
  */

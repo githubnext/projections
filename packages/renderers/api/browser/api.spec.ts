@@ -247,6 +247,41 @@ test('an extraction lists declarations with no change decoration', async ({page}
   expect(await overflow(view)).toBeLessThanOrEqual(0)
 })
 
+/** A schema of `count` properties, each a row it contains. */
+const schemaOf = (count: number) =>
+  extraction(
+    'api/v0',
+    [
+      {...declaration('Pet', 'object', 'schema'), label: 'Pet'},
+      ...Array.from({length: count}, (_, index) => ({
+        ...declaration(`Pet field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ],
+    Array.from({length: count}, (_, index) => ({
+      id: `c${index}`,
+      kind: 'contains',
+      from: 'Pet',
+      to: `Pet field${index}`,
+      confidence: 'authoritative' as const,
+    })),
+  )
+
+test('a long list draws each nested row on one line, closer together', async ({page}) => {
+  const height = async (count: number) => {
+    const renderer = await openRenderer(page, {renderer: 'api', extraction: schemaOf(count)})
+    const row = renderer.frame.locator('[data-entity-id="Pet field3"]')
+    await expect(row).toBeVisible()
+    const box = await row.boundingBox()
+    if (!box) throw new Error('the row has no box')
+    return box.height
+  }
+  const short = await height(5)
+  const long = await height(40)
+  // A short list's nested row has its qualified name on a second line; a long list's names it on one.
+  expect(long).toBeLessThan(short * 0.75)
+})
+
 const renamedBefore = extraction('api/v0', [
   declaration('ClientOptions.retries', 'retries?: number', 'property'),
   declaration('fetchJson', 'export function fetchJson<T>(url: string): Promise<T>'),

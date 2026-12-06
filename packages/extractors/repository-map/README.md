@@ -13,8 +13,9 @@ revision's blob (a symlink's is its target path), so the same revision always
 maps the same way. With `inputs.lines: true` each text file also records `lines`
 (binary files, with a NUL byte in their first 8,000 bytes as Git decides, record
 none). Symlinks are represented without being followed, and directories carry no
-size; renderers aggregate it. The state is limited to 10,000 entities; narrow
-larger repositories with globs rather than relying on truncation.
+size; renderers aggregate it. The state is limited to the definition's entity
+limit, `execution.maxEntities` (50,000 by default); narrow larger repositories
+with globs rather than relying on truncation.
 
 Reading the file list executes nothing and does not require `--trust`.
 `projections explore` does not propose it; adopt it with

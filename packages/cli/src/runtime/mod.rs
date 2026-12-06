@@ -17,12 +17,15 @@ mod freshness;
 mod identity;
 mod install;
 mod install_report;
+pub mod limits;
 mod listing;
+mod output;
 mod own_files;
 mod placement;
 mod portable;
-mod process;
+pub(crate) mod process;
 mod revision;
+pub mod sizes;
 mod temporary;
 mod upstream;
 
@@ -460,7 +463,20 @@ impl Runner {
         }
     }
 
+    /// Records what a process wrote, for a job's report: its stderr, and the
+    /// start of its stdout, which for an extractor is the extraction, as large
+    /// as its definition allows, and kept in the document anyway.
     pub fn record_output(&self, reference: &str, stdout: &str, stderr: &str) {
+        const KEPT: usize = 1024 * 1024;
+        let stdout = if stdout.len() > KEPT {
+            let mut end = KEPT;
+            while !stdout.is_char_boundary(end) {
+                end -= 1;
+            }
+            format!("{}\n[truncated]\n", &stdout[..end])
+        } else {
+            stdout.to_owned()
+        };
         self.outputs
             .lock()
             .expect("output lock")

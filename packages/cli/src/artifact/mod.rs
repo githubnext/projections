@@ -19,7 +19,7 @@ pub use comparison::{
 pub use definition::{COMPARATOR_DOCS, definition_sources, scope, validate_definition};
 pub use execution::validate_execution;
 pub use extraction::{extractor_id, validate_extraction};
-pub use io::{MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, read_artifact, read_document};
+pub use io::{MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, MAX_RESPONSE_BYTES, base64, byte_sha256, read_artifact, read_document};
 pub use missing::{
     missing_input_clauses, missing_input_notice, missing_input_notices, missing_input_sentences, missing_inputs, revision_name,
     subject_absent,

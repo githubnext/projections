@@ -103,8 +103,10 @@ for domain vocabularies:
 
 The Engine strictly rejects invalid Unicode, duplicate JSON object keys,
 nonfinite numbers, and integers outside the JavaScript safe-integer range,
-without normalizing Unicode text. Extractions are bounded to 10,000 entities,
-50,000 relationships, 50 JSON nesting levels, and 8 MiB. Unsupported versions
+without normalizing Unicode text. Extractions are bounded to 250,000 entities,
+500,000 relationships, 50 JSON nesting levels, and 128 MiB; the runner holds
+each to its definition's limits, 50,000 entities and 64 MiB by default (see
+[extraction size](../runner/execution.md#extraction-size)). Unsupported versions
 and unknown fields are rejected outright rather than silently dropped—any custom
 extension belongs in explicit `data` or `metadata` objects.
 

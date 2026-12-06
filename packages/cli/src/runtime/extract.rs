@@ -247,6 +247,14 @@ impl Runner {
             .then(|| self.node_module())
             .flatten();
         let timeout = timeout_ms(definition);
+        // Stdout is the extraction, bounded by the definition; stderr is never a
+        // failure, its end kept and the rest written to this run's log.
+        let log = super::limits::extraction_log(self, definition);
+        let bounds = super::process::Bounds {
+            stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
+            drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
+            log: log.as_deref(),
+        };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
                 engine,
@@ -262,8 +270,10 @@ impl Runner {
                     selected: &names,
                     python: python.as_deref(),
                     node: node.as_deref(),
+                    bounds,
                 },
             )
+            .map_err(|error| super::limits::output_advice(definition, error))
             .map_err(|error| self.timeout_advice(definition, error))?
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
@@ -281,17 +291,29 @@ impl Runner {
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
-            self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
-                .map_err(|error| self.timeout_advice(definition, error))
-                .map_err(|error| start_advice(definition, error))
-                .map_err(|error| super::temporary::disk_advice(error, &parent))?
+            self.run_bounded(
+                argv,
+                &directory,
+                Some(&serde_json::to_string(&request)?),
+                timeout,
+                &environment,
+                &bounds,
+            )
+            .map_err(|error| super::limits::output_advice(definition, error))
+            .map_err(|error| self.timeout_advice(definition, error))
+            .map_err(|error| start_advice(definition, error))
+            .map_err(|error| super::temporary::disk_advice(error, &parent))?
         };
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
             &output.stderr,
         );
-        engine("decode", json!({"json":output.stdout}))
+        let bytes = output.stdout.len() as u64;
+        let extraction = super::limits::decode(definition, output.stdout)?;
+        let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
+        super::sizes::record(self, definition, bytes, entities);
+        Ok(extraction)
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's
@@ -311,8 +333,8 @@ impl Runner {
     /// extractor writes to stdout), as the working tree's definition of `id`
     /// would make it, without running the extractor.
     pub fn supplied(&self, id: &str, path: &Path) -> Result<Value> {
-        // The extractor protocol's stdout limit.
-        let bytes = artifact::read_artifact(path, 8 * 1024 * 1024)?;
+        // The most any extractor may write to stdout.
+        let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
         let extraction = engine("decode", json!({"json": text}))?;
         self.supplied_documents(id, vec![(extraction, path.to_path_buf())])?.remove(0)
@@ -330,7 +352,7 @@ impl Runner {
         let Err(error) = saved else {
             return saved;
         };
-        let bytes = artifact::read_artifact(path, 64 * 1024 * 1024)?;
+        let bytes = artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES)?;
         let value = artifact::parse(std::str::from_utf8(&bytes).with_context(|| format!("{} is not UTF-8", path.display()))?)?;
         let edited = value["format"] == "projections.extraction" && format!("{error:#}").contains("Extraction digest mismatch");
         if !edited {

@@ -226,6 +226,8 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
             "determinism",
             "scope",
             "buildOutputs",
+            "maxOutputBytes",
+            "maxEntities",
         ],
         "execution",
     )?;
@@ -246,6 +248,16 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
                 name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'),
                 "Invalid environment allowlist name"
             );
+        }
+    }
+    let limits = [
+        ("maxOutputBytes", crate::runtime::limits::MAX_OUTPUT_BYTES),
+        ("maxEntities", crate::runtime::limits::MAX_ENTITIES),
+    ];
+    for (name, ceiling) in limits {
+        if let Some(value) = execution.get(name) {
+            let value = safe_positive_integer(value, ceiling as f64, &format!("execution.{name}"))?;
+            normalized[name] = json!(value as u64);
         }
     }
     if let Some(network) = execution.get("network") {

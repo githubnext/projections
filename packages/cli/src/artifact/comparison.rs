@@ -88,7 +88,7 @@ pub fn default_comparison(before: &Value, after: &Value, options: &Value) -> Res
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {}, "options": options});
     let comparison = default_module()?
-        .compare(&input, &Limits::default())
+        .compare_scaled(&input, &Limits::default())
         .map_err(|error| anyhow::anyhow!("Default comparator failed ({}): {error}", error.code()))?;
     projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -123,7 +123,7 @@ fn run_comparator_file(path: &str, file: &str, rules: &[u8], before: &Value, aft
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {"protocolVersion": 0, "changes": [], "steps": []}, "options": options});
     let comparison = loaded
-        .compare(&input, &Limits::rules())
+        .compare_scaled(&input, &Limits::rules())
         .map_err(|error| anyhow::anyhow!("Comparator {file} failed ({}): {error}", error.code()))?;
     let comparison = projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(

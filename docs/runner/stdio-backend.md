@@ -65,7 +65,7 @@ concurrently and replies may arrive out of order, so match responses by `id`.
   the UI (such as the renderer workbench), never a document or renderer bundle.
   `body` (`POST` only) holds the JSON request payload. In the response, `body`
   is parsed JSON for JSON responses, `{"base64"}` for binary responses (like a
-  sweep thumbnail PNG or Wasm), and plain text otherwise; responses over 64 MiB
+  sweep thumbnail PNG or Wasm), and plain text otherwise; responses over 336 MiB
   fail.
 - `tools/list` returns `{"tools": [...]}` listing the
   [agent tools](agent-tools.md), each shaped as

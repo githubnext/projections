@@ -207,6 +207,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(found);
             continue;
         }
+        let matched = go::root_only(id, &matched);
         let mut basis = json!({
             "pattern": pattern,
             "count": matched.len(),

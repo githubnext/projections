@@ -841,6 +841,37 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
 }
 
 #[test]
+fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        ("go.mod", "module example.com/cli\n\ngo 1.24\n"),
+        ("main.go", "package main\n\nfunc main() {}\n"),
+        ("script/mock/go.mod", "module example.com/cli/script/mock\n\ngo 1.24\n"),
+        ("tools/lint/go.mod", "module example.com/cli/tools/lint\n\ngo 1.24\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    // Nothing requires the modules below the root and they have no tags: one proposal each, for the root module, which
+    // reads the root go.mod alone.
+    for extractor in ["go-public-api", "go-dependencies"] {
+        let found: Vec<&Value> = listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == extractor)
+            .collect();
+        assert_eq!(found.len(), 1, "{extractor}: {found:?}");
+        assert_eq!(found[0]["basis"]["count"], 1, "{extractor}: {}", found[0]["basis"]);
+        assert_eq!(found[0]["basis"]["examples"], json!(["go.mod"]), "{extractor}");
+    }
+}
+
+#[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);
     let root = repo.path();

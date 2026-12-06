@@ -556,6 +556,16 @@ fn response_headers_are_attributes_so_adding_one_is_a_change() {
         entity(&head, "response:Busy")["data"]["attributes"],
         json!([{"name": "header Retry-After", "value": "string"}])
     );
+    // A header in another file, which isn't read, is still a header: by the name its reference points at.
+    let mut external = document(false, false, "integer");
+    external["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+        json!({"X-Correlation-Id": {"$ref": "common.yaml#/components/headers/CorrelationId"}});
+    let (_, head, comparison) = compare_documents(&document(false, false, "integer"), &external, &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Correlation-Id", "value": "CorrelationId"}])
+    );
     // A description alone is documentation, which changes nothing.
     let mut described = document(true, true, "string");
     described["paths"]["/page"]["get"]["responses"]["200"]["headers"]["X-Total"]["description"] = json!("the total");

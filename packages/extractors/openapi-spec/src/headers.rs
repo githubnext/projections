@@ -37,11 +37,14 @@ pub fn of_response(document: &Document, response: &Value, prefix: &str) -> Vec<(
     declared.sort_by_key(|(name, _)| (name.to_ascii_lowercase(), (*name).clone()));
     declared
         .into_iter()
-        .filter_map(|(name, header)| {
-            let header = document.resolve(header)?;
+        .map(|(name, header)| {
             let label = format!("{prefix}header {name}");
-            let value = document.within(&label, || text(document, header));
-            Some((label, value))
+            // One that can't be read (another file's) is the name its reference points at, as a schema's is.
+            let value = match document.resolve(header) {
+                Some(header) => document.within(&label, || text(document, header)),
+                None => document.schema_name(header.get("$ref").and_then(Value::as_str).unwrap_or_default()),
+            };
+            (label, value)
         })
         .collect()
 }

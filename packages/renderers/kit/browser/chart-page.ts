@@ -32,7 +32,11 @@ const jsonFields = [
   'createdAt',
   'captain_pending_conversation?',
 ]
-const labels = ['pneumonoultramicroscopicsilicovolcanoconiosis', 'triage']
+const labels = [
+  'pneumonoultramicroscopicsilicovolcanoconiosis',
+  'needs triage from the team that owns the alert before anyone acks it',
+  'triage',
+]
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
@@ -158,7 +162,17 @@ globalThis.offSegments = () =>
 // Each list separator drawn on a line of its own, apart from the last line of the value before it.
 globalThis.loneSeparators = () =>
   [...document.querySelectorAll('.pk-value-separator')].flatMap(separator => {
-    const last = [...(separator.previousElementSibling?.getClientRects() ?? [])].at(-1)
+    // The value's last drawn character, as a range measures it: a wrapped value's box spans all its lines.
+    const value = separator.previousElementSibling
+    const walker = value ? document.createTreeWalker(value, NodeFilter.SHOW_TEXT) : undefined
+    let text: Text | undefined
+    for (let node = walker?.nextNode(); node; node = walker?.nextNode()) if (node instanceof Text && node.data.trim() !== '') text = node
+    if (!text) return []
+    const range = document.createRange()
+    const end = text.data.trimEnd().length
+    range.setStart(text, end - 1)
+    range.setEnd(text, end)
+    const last = range.getBoundingClientRect()
     const own = separator.getBoundingClientRect()
-    return last && own.top > last.top + last.height / 2 ? [separator.parentElement?.textContent ?? ''] : []
+    return own.top > last.top + last.height / 2 ? [separator.parentElement?.textContent ?? ''] : []
   })

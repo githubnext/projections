@@ -11,7 +11,10 @@ export function loneSeparators(root: Element, textNodes: (element: Element) => T
   return [...root.querySelectorAll('.pk-value-separator')].flatMap(mark => {
     const item = mark.parentElement
     if (!item || !visible(mark)) return []
-    const shown = textNodes(item).filter(node => !mark.contains(node) && node.data.trim() !== '')
+    // Text that is drawn: a hidden part (`display: none`) has no box to end the value on.
+    const shown = textNodes(item).filter(
+      node => !mark.contains(node) && node.data.trim() !== '' && node.parentElement !== null && visible(node.parentElement),
+    )
     const last = shown.at(-1)
     if (!last) return []
     const end = last.data.trimEnd().length

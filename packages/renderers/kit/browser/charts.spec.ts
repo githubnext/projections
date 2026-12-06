@@ -76,11 +76,14 @@ test('the text-breaks probe finds a list separator alone on a line, and a long w
     fixture.innerHTML = `
       <ul class="pk-value-list" data-separator="dot"><li class="pk-value-item" style="display:block"><span>References</span><br><span class="pk-value-separator"> ·</span></li><li class="pk-value-item">x</li></ul>
       <ul class="pk-value-list" data-separator="comma"><li class="pk-value-item" style="display:block"><span>fn(args)</span><br><span class="pk-value-separator">,</span></li><li class="pk-value-item">y</li></ul>
+      <ul class="pk-value-list hidden-end" data-separator="comma"><li class="pk-value-item"><span>value<span hidden>details</span></span><span class="pk-value-separator">,</span></li><li class="pk-value-item">w</li></ul>
       <ul class="pk-value-list fits" data-separator="comma"><li class="pk-value-item"><span class="pk-value-text"><span class="pk-breakable"><span class="pk-unbreakable"><span class="pk-unbreakable-text">abcdefghijkl</span></span></span></span><span class="pk-value-separator" aria-hidden="true">,</span></li><li class="pk-value-item">z</li></ul>`
     root.prepend(fixture)
   })
   const found = (await target.evaluate(() => globalThis.textBreaks())).map(item => item.text)
   expect(found).toEqual(expect.arrayContaining([expect.stringContaining('References| ·'), expect.stringContaining('fn(args)|,')]))
+  // A separator beside a value whose last text is hidden is where it should be.
+  expect(found.filter(text => text.includes('details') || text.includes('value|'))).toEqual([])
   // A word of twelve letters or more, set whole, isn't cut where its item has room for it and its separator.
   const cut = await target
     .locator('.fits .pk-unbreakable-text')

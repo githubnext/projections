@@ -184,6 +184,14 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
         .unwrap(),
     )
     .unwrap();
+    // The same, declaring the file as a build output.
+    fs::write(
+        path.join(".projections/built.json"),
+        serde_json::to_vec(&json!({"id":"built","renderer":"dependencies","extractor":"cargo-dependencies",
+            "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"buildOutputs":["cargo-metadata.json"]}}))
+        .unwrap(),
+    )
+    .unwrap();
     fs::write(
         path.join(".projections/environment.json"),
         serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
@@ -217,11 +225,22 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
     );
     let error = format!("{:#}", runner(false).show("cargo", &placeholder, None).unwrap_err());
     assert!(error.contains(skipped) && error.contains("Rerun with --trust"), "{error}");
+    let error = format!("{:#}", runner(false).show("built", &absent, None).unwrap_err());
+    assert!(error.contains(skipped) && error.contains("Build outputs unavailable"), "{error}");
     // Trusted, it runs and the extraction is exact.
     let document = runner(true).show("cargo", &placeholder, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
     assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 2);
+    // A result cached before the step was declared (here, by the working tree's definitions, which don't declare it
+    // yet) isn't reused once it is: this run skips the step.
+    let environment = fs::read(path.join(".projections/environment.json")).unwrap();
+    fs::remove_file(path.join(".projections/environment.json")).unwrap();
+    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    fs::write(path.join(".projections/environment.json"), environment).unwrap();
+    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate");
 }
 
 #[test]

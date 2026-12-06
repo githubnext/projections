@@ -2,7 +2,7 @@
 
 use crate::environment::Environment;
 
-use super::placement::Placement;
+use super::{Runner, placement::Placement, revision::Revision};
 
 /// The declared prepare steps that don't run, since this run isn't trusted, named: `the prepare step build in …`.
 /// None when it is trusted or the environment declares none.
@@ -28,6 +28,20 @@ pub(super) fn explain(unprepared: Option<&str>, error: anyhow::Error) -> anyhow:
             "{steps} didn't run, since prepare steps run repository code, which needs --trust, and the extraction failed without what they prepare. Rerun with --trust"
         )),
         None => error,
+    }
+}
+
+impl Runner {
+    /// Whether this run reads past its environment's prepare steps: an untrusted toolchain extraction whose
+    /// definition's environment (`program`'s) declares any. Its result is never read from the cache, which may hold
+    /// one made with them, or before they were declared.
+    pub(super) fn skips_preparation(&self, program: &Revision, files_only: bool) -> anyhow::Result<bool> {
+        if self.trust || files_only {
+            return Ok(false);
+        }
+        Ok(self
+            .environment_of(program)?
+            .is_some_and(|environment| !environment.prepare.is_empty()))
     }
 }
 

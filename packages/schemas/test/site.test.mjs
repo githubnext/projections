@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname, join} from 'node:path'
+import {after, test} from 'node:test'
+import {buildSite, compareVersions, liveProblems, releaseTags, siteManifest, writeSite} from '../scripts/site.mjs'
+
+const base = 'https://schemas.example.test/'
+const scratch = mkdtempSync(join(tmpdir(), 'projections-site-'))
+after(() => rmSync(scratch, {recursive: true, force: true}))
+
+function git(directory, ...args) {
+  const result = spawnSync(
+    'git',
+    ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', ...args],
+    {cwd: directory, encoding: 'utf8'},
+  )
+  assert.equal(result.status, 0, result.stderr)
+}
+
+const schema = (path, properties = {}) => ({
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: `${base}${path}`,
+  type: 'object',
+  properties,
+})
+
+/** A repository whose tags commit `schemas` (path → schema) to packages/schemas/schemas/, in order. */
+function repository(name, releases) {
+  const directory = join(scratch, name)
+  mkdirSync(directory)
+  git(directory, 'init', '--quiet')
+  for (const [tag, schemas] of releases) {
+    rmSync(join(directory, 'packages'), {recursive: true, force: true})
+    for (const [path, value] of Object.entries(schemas)) {
+      const file = join(directory, 'packages/schemas/schemas', path)
+      mkdirSync(dirname(file), {recursive: true})
+      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
+    }
+    git(directory, 'add', '--all')
+    git(directory, 'commit', '--quiet', '--allow-empty', '-m', tag)
+    git(directory, 'tag', '-a', '-m', tag, tag)
+  }
+  return directory
+}
+
+const stable = {
+  'graph/v0.json': schema('graph/v0.json', {nodes: {$ref: `${base}vocabularies/runtime/v0.json#/$defs/node`}}),
+  'vocabularies/runtime/v0.json': {...schema('vocabularies/runtime/v0.json'), $defs: {node: {type: 'string'}}},
+}
+const prerelease = {
+  ...stable,
+  'graph/v0.json': schema('graph/v0.json', {nodes: {type: 'array'}, edges: {type: 'array'}}),
+  'graph/v1.json': schema('graph/v1.json'),
+}
+const bytes = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
+
+test('a release publishes snapshots, and the newest stable release provides each schema at its ID', () => {
+  const directory = repository('releases', [
+    ['v0.1.0', stable],
+    ['v0.2.0-beta.1', prerelease],
+  ])
+  git(directory, 'tag', 'v0') // A major version tag, not a release.
+  assert.deepEqual(
+    releaseTags(directory).map(({tag}) => tag),
+    ['v0.1.0', 'v0.2.0-beta.1'],
+  )
+
+  const site = buildSite(directory, base)
+  assert.deepEqual(site.problems, [])
+  assert.deepEqual(site.notes, [
+    `graph/v1/0.2.0-beta.1.json names ${base}graph/v1.json, which isn't published until a stable release has it`,
+  ])
+  assert.deepEqual(
+    [...site.files.keys()],
+    [
+      'graph/v0.json',
+      'graph/v0/0.1.0.json',
+      'graph/v0/0.2.0-beta.1.json',
+      'graph/v1/0.2.0-beta.1.json',
+      'vocabularies/runtime/v0.json',
+      'vocabularies/runtime/v0/0.1.0.json',
+      'vocabularies/runtime/v0/0.2.0-beta.1.json',
+    ],
+  )
+  assert.deepEqual(site.files.get('graph/v0.json'), {bytes: bytes(stable['graph/v0.json']), release: '0.1.0', snapshot: false})
+  assert.deepEqual(site.files.get('graph/v0/0.2.0-beta.1.json').bytes, bytes(prerelease['graph/v0.json']))
+
+  const out = join(scratch, 'site')
+  writeSite(site, out)
+  assert.equal(readFileSync(join(out, 'CNAME'), 'utf8'), 'schemas.example.test\n')
+  assert.equal(readFileSync(join(out, '.nojekyll'), 'utf8'), '')
+  assert.deepEqual(readFileSync(join(out, 'graph/v0/0.1.0.json')), bytes(stable['graph/v0.json']))
+  const index = readFileSync(join(out, 'index.html'), 'utf8')
+  assert.match(index, /<a href="graph\/v0.json"><code>graph\/v0.json<\/code><\/a> <span class="release">0.1.0<\/span>/u)
+  assert.match(index, /<code>graph\/v1.json<\/code> <span class="release">no stable release yet<\/span>/u)
+  assert.match(index, /<a href="graph\/v0\/0.2.0-beta.1.json">0.2.0-beta.1<\/a>, <a href="graph\/v0\/0.1.0.json">0.1.0<\/a>/u)
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')), siteManifest(site))
+})
+
+test('a stable release replaces each schema at its ID, and an unresolved ID stops the site', () => {
+  const directory = repository('stable', [
+    ['v0.1.0', stable],
+    ['v0.2.0-beta.1', prerelease],
+    ['v0.2.0', prerelease],
+  ])
+  const site = buildSite(directory, base)
+  assert.deepEqual(site.problems, [])
+  assert.deepEqual(site.notes, [])
+  assert.equal(site.files.get('graph/v0.json').release, '0.2.0')
+  assert.ok(site.files.has('graph/v1.json'))
+
+  const broken = repository('broken', [['v0.1.0', {'graph/v0.json': schema('graph/v0.json', {nodes: {$ref: `${base}missing/v0.json`}})}]])
+  assert.deepEqual(buildSite(broken, base).problems, [
+    `v0.1.0: graph/v0.json refers to ${base}missing/v0.json, which isn't published`,
+    `graph/v0.json names ${base}missing/v0.json, which isn't in the site`,
+    `graph/v0/0.1.0.json names ${base}missing/v0.json, which isn't in the site`,
+  ])
+})
+
+test('a published snapshot can never change or disappear', async () => {
+  const site = buildSite(
+    repository('live', [
+      ['v0.1.0', stable],
+      ['v0.2.0-beta.1', prerelease],
+    ]),
+    base,
+  )
+  const respond = (status, body = '') => new Response(status === 404 ? 'Not found' : body, {status})
+  const serving = manifest => async url => (String(url) === `${base}index.json` ? respond(200, JSON.stringify(manifest)) : respond(404))
+
+  assert.deepEqual(await liveProblems(site, serving(siteManifest(site))), {problems: [], notes: []})
+
+  const published = siteManifest(site)
+  const changed = published.files.find(({path}) => path === 'graph/v0/0.1.0.json')
+  changed.sha256 = createHash('sha256').update('something else').digest('hex')
+  published.files.push({path: 'graph/v0/0.0.9.json', release: '0.0.9', snapshot: true, sha256: changed.sha256})
+  // Schemas at their IDs change with stable releases.
+  published.files.find(({path}) => path === 'graph/v0.json').sha256 = changed.sha256
+  assert.deepEqual((await liveProblems(site, serving(published))).problems, [
+    'graph/v0/0.1.0.json is published with different content; snapshots are immutable',
+    "graph/v0/0.0.9.json is published, but this site doesn't have it; snapshots are never removed",
+  ])
+
+  // Without index.json, each snapshot is compared.
+  const bySnapshot = async url => (String(url) === `${base}graph/v0/0.1.0.json` ? respond(200, 'something else') : respond(404))
+  assert.deepEqual((await liveProblems(site, bySnapshot)).problems, [
+    'graph/v0/0.1.0.json is published with different content; snapshots are immutable',
+  ])
+
+  const unreachable = await liveProblems(site, async () => {
+    throw new TypeError('fetch failed', {cause: {code: 'ENOTFOUND'}})
+  })
+  assert.deepEqual(unreachable, {problems: [], notes: [`${base} can't be reached (ENOTFOUND), so no published snapshots were compared`]})
+})
+
+test('versions sort by precedence', () => {
+  const versions = ['1.0.0', '0.10.0', '0.2.0', '1.0.0-beta.11', '1.0.0-beta.2', '1.0.0-alpha', '1.0.0-alpha.1', '1.0.0-rc.1']
+  assert.deepEqual(versions.toSorted(compareVersions), [
+    '0.2.0',
+    '0.10.0',
+    '1.0.0-alpha',
+    '1.0.0-alpha.1',
+    '1.0.0-beta.2',
+    '1.0.0-beta.11',
+    '1.0.0-rc.1',
+    '1.0.0',
+  ])
+})

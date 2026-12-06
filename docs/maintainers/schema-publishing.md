@@ -1,12 +1,94 @@
 # Schema publishing
 
 This guide explains how the JSON Schemas are published to
-`https://schemas.projections.githubnext.com/` and what infrastructure needs to
-be provisioned before the first release goes out. See
+`https://schemas.projections.githubnext.com/`. See
 [Versioning and publishing](../contracts.md#versioning-and-publishing) for the
 URL structure and compatibility policy.
 
-## How a release publishes
+There are two ways to host them, with the same URLs:
+
+- **GitHub Pages**, the current host. `.github/workflows/schemas-pages.yml`
+  rebuilds the whole site from the release tags and deploys it.
+- **Azure Blob Storage behind Front Door**, a future option.
+  `.github/workflows/publish-schemas.yml` uploads each release's files to a
+  storage account. It does nothing until its repository variables are set.
+  Moving to it is a DNS change: point the name at Front Door instead of GitHub
+  Pages.
+
+## GitHub Pages
+
+### How a release publishes
+
+`schemas-pages.yml` is a dist post-announce job (listed under
+`post-announce-jobs` in `dist-workspace.toml`). Once a release is announced, it
+starts itself on the default branch with `workflow_dispatch`, because the
+`github-pages` environment only deploys from there. That run builds the site and
+deploys it. To rebuild and deploy by hand, run it from the Actions tab or with:
+
+```sh
+gh workflow run schemas-pages.yml --ref main
+```
+
+Every run builds the site from scratch with
+`node packages/schemas/scripts/site.mjs --out <dir> --live`:
+
+1. **Every release tag.** Each tag `vX.Y.Z` or `vX.Y.Z-<prerelease>` publishes
+   the schemas committed at that tag (`packages/schemas/schemas/`) as immutable
+   snapshots at `<name>/v<major>/<release>.json`. Each `<name>/v<major>.json` is
+   that schema from the newest stable release that has it, so prereleases only
+   add snapshots. Other tags, such as the major version tag `v0`, are ignored.
+2. **Append-only by construction.** Since every file comes from a tag, a rebuild
+   never changes a snapshot unless a tag moves. With `--live`, the build also
+   reads the live site's `index.json`, which lists every file with its SHA-256,
+   and fails if a published snapshot would change or disappear. If the live site
+   has no `index.json`, it compares each snapshot instead. If the host can't be
+   reached at all (before DNS is live, say), it notes that and goes on.
+3. **The same checks as a release.** Each tag's schemas pass the checks
+   `publication.mjs` runs: every file is draft 2020-12 at its `$id` below the
+   host, and every `$ref` resolves within the set. (Whether the files match the
+   TypeBox sources was checked by CI when each tag was made.) Then every `$id`
+   and `$ref` in the site must name a file in it. The one exception is a
+   prerelease of a new major version, whose snapshots name IDs that only its
+   stable release publishes; the build notes those.
+4. **Extras.** `index.html` lists each schema and its snapshots, `index.json`
+   lists every file, `CNAME` holds the custom domain, and `.nojekyll` turns off
+   Jekyll.
+
+To see the site a run would deploy, build the schemas package and run the script
+yourself (it needs every release tag, so `git fetch --tags` first):
+
+```sh
+npm run build --workspace @githubnext/projections-schemas
+node packages/schemas/scripts/site.mjs --out /tmp/schemas-site --live
+```
+
+### Setup
+
+- **Pages.** Under Settings → Pages, the source is **GitHub Actions** and the
+  custom domain is `schemas.projections.githubnext.com`. Turn on **Enforce
+  HTTPS** once GitHub has issued the certificate.
+- **DNS.** A `CNAME schemas.projections.githubnext.com` record points to
+  `githubnext.github.io`. Verifying the domain for the organization stops any
+  other repository from claiming it.
+- **Environment.** The `github-pages` environment allows deployments from the
+  default branch only, which is why the release dispatches the workflow there
+  instead of deploying from its tag.
+
+### Verify
+
+```sh
+curl -sI -H 'Origin: https://vscode.dev' https://schemas.projections.githubnext.com/extraction/v0.json
+```
+
+You should see status `200`, `content-type: application/json`,
+`access-control-allow-origin: *` and `cache-control: max-age=600`. GitHub Pages
+sets those headers for every file, so a snapshot such as
+`…/extraction/v0/0.2.0.json` has the same ten-minute cache, and validators and
+editors accept `application/json` for schemas.
+
+## Azure Blob Storage and Front Door
+
+### How a release publishes
 
 `.github/workflows/publish-schemas.yml` runs as a dist post-announce job (listed
 under `post-announce-jobs` in `dist-workspace.toml`), right after the release
@@ -33,9 +115,9 @@ The workflow runs three steps:
 The workflow never deletes blobs. Until the repository variables below are
 configured, it simply logs a notice and exits cleanly.
 
-## Provision
+### Provision
 
-### Azure
+#### Azure
 
 1. **Storage account.** Create a StorageV2 account (`Standard_LRS` is plenty)
    with
@@ -66,14 +148,14 @@ configured, it simply logs a notice and exits cleanly.
    the storage account (or scoped to its `$web` container). No secrets are
    stored; the workflow authenticates via OpenID Connect.
 
-### DNS
+#### DNS
 
 - Add a `CNAME schemas.projections.githubnext.com` record pointing to the Front
   Door endpoint host (`<endpoint>-<hash>.z01.azurefd.net`).
 - Add the `TXT _dnsauth.schemas.projections.githubnext.com` record that Front
   Door provides to validate domain ownership.
 
-### GitHub
+#### GitHub
 
 1. Create an environment named `schemas` and restrict its deployments to release
    tags (selected tags such as `v*`) so only releases can publish.
@@ -88,7 +170,7 @@ configured, it simply logs a notice and exits cleanly.
    | `SCHEMAS_STORAGE_ACCOUNT`       | The storage account name                   |
    | `SCHEMAS_STORAGE_CONTAINER`     | Optional: the container, `$web` by default |
 
-## Verify
+### Verify
 
 Once provisioning is done, trigger **Publish schemas** with the latest release
 tag, then check the live response headers:
@@ -101,3 +183,11 @@ You should see status `200`, `content-type: application/schema+json`,
 `access-control-allow-origin: *`, and `cache-control: public, max-age=300`.
 Checking a versioned snapshot such as `…/extraction/v0/0.2.0.json` should return
 `cache-control: public, max-age=31536000, immutable`.
+
+### Moving from GitHub Pages
+
+Provision everything above, then run **Publish schemas** for every release tag,
+oldest first, so the storage account holds the same files as the site. Compare a
+few files with the live site, then point the `CNAME` record at Front Door and
+remove the custom domain from the GitHub Pages settings. Finally, remove
+`schemas-pages` from `post-announce-jobs` in `dist-workspace.toml`.

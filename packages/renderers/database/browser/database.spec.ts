@@ -1,5 +1,5 @@
 import {expect, test, type FrameLocator} from '@playwright/test'
-import {openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
+import {extraction as schemaExtraction, openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
 import {readFileSync} from 'node:fs'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {after, before, indexes} from '../test/fixtures.mjs'
@@ -718,3 +718,29 @@ for (const name of ['prisma-shop', 'django-library']) {
     })
   }
 }
+
+test("a wrapped header's subject icon sits on its first line: the name's, or the first of a rename's pills", async ({page}) => {
+  const long = 'billing_subscription_invoice_line_item_adjustment_history_archive_entries_v2'
+  const table = (label: string) =>
+    schemaExtraction(
+      'database/v0',
+      [
+        {id: 'table:a', kind: 'table', label},
+        {id: 'column:a/id', kind: 'column', label: 'id', data: {type: 'Int'}},
+      ],
+      [{id: 'contains:a/id', kind: 'contains', from: 'table:a', to: 'column:a/id'}],
+    )
+  for (const earlier of [table(long), table('subscriptions')]) {
+    const renderer = await openRenderer(page, {renderer: 'database', before: earlier, after: table(long), progress: 1, width: 360})
+    const header = renderer.frame.locator('.database-table > header').first()
+    await expect(header).toHaveClass(/wrapped/u)
+    const {icon, first} = await header.evaluate(element => {
+      const middle = (box: DOMRect | undefined) => (box ? box.top + box.height / 2 : Number.NaN)
+      return {
+        icon: middle(element.querySelector('.database-header-icon')?.getBoundingClientRect()),
+        first: middle(element.querySelector('.pk-change-pill, .database-line')?.getBoundingClientRect()),
+      }
+    })
+    expect(Math.abs(icon - first)).toBeLessThanOrEqual(1)
+  }
+})

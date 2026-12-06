@@ -118,9 +118,16 @@
   font-size: var(--projections-font-size);
   color: var(--muted);
 }
-/* A wrapped name's icon stays on its first line. */
+/*
+ * A wrapped name's icon stays on its first line, centred on its capitals: a label's first line centres them in its
+ * line height (`pk-label`), so the icon is set down by half of what that height leaves it.
+ */
 .database-table header.wrapped .entity-link {
   align-items: flex-start;
+}
+.pk .database-table header.wrapped .database-header-icon {
+  align-self: flex-start;
+  margin-block-start: calc((1lh - 1em) / 2);
 }
 /* The names, types and keys and a pill's value are trimmed to their capitals (`pk-label`), which needs a block. */
 .database-name,

@@ -494,7 +494,16 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     assert!(message.contains("--definition-revision working-tree"), "{message}");
     assert!(!message.contains("--definition head"), "{message}");
     let range = format!("{a}..{b}");
-    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    // By default, compare falls back to the working tree's definition, as bookmarks do, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let note = "Neither revision defines projection late, so both were extracted with the working tree's definition.";
+    assert_eq!(stdout.matches(note).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--json"]);
+    assert!(ok, "{stderr}");
+    assert_eq!(first_document(&stdout)["notices"][0], note, "{stdout}");
+    // Naming a side insists on it.
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--definition", "base"]);
     assert!(
         !ok && stderr.contains("not defined at the base or the head revision")
             && stderr.contains("--definition-revision working-tree")
@@ -507,6 +516,14 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
         &["compare", &range, "-p", "late", "--definition-revision", "working-tree", "--json"],
     );
     assert!(ok, "{stderr}");
+
+    // Once a compared revision defines it, that definition applies, as in CI: no fallback.
+    let c = commit(repo);
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &format!("{b}..{c}"), "-p", "late"]);
+    assert!(
+        !ok && stderr.contains("not defined at the base revision") && stderr.contains("--definition head"),
+        "{stderr}"
+    );
 }
 
 #[test]

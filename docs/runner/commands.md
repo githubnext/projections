@@ -224,8 +224,9 @@ projections validate /tmp/services.extraction.json
   revision's definition and component code apply to both sides with
   `--definition base|head`, or pick another revision with
   `--definition-revision REV` (such as `working-tree` to test uncommitted
-  projection code against real history). To compare saved extractions without
-  running extractors, pass
+  projection code against real history). When neither revision defines the
+  projection (as right after `adopt`), the working tree's definition applies,
+  with a note. To compare saved extractions without running extractors, pass
   `--before-extraction FILE --after-extraction FILE [--comparator FILE]`. Add
   `--png FILE` to render an image too.
 - `list` prints the validated definitions at `--revision` (working tree by

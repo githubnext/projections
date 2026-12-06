@@ -18,12 +18,15 @@ use lockfile::Resolution;
 
 pub(super) use range::{Fit, Version};
 
-/// Reads a file (project-relative): its text, if it has one.
+/// Reads a file: its text, if it has one.
 type Read<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
 
-/// Reads files (project-relative) as the last commit has them, each once.
+/// Reads files as the last commit has them, each once.
 pub(crate) struct Committed<'a> {
+    /// Reads a file by its repository-relative path.
     read: Read<'a>,
+    /// The project's directory in the repository (`crate::project::prefix`), `""` at its root.
+    prefix: String,
     /// Every path read so far, found or not.
     read_already: RefCell<BTreeMap<String, Option<Rc<str>>>>,
 }
@@ -53,30 +56,38 @@ fn join(directory: &str, name: &str) -> String {
 }
 
 impl<'a> Committed<'a> {
-    fn new(read: Read<'a>) -> Self {
+    fn new(read: Read<'a>, prefix: &str) -> Self {
         Self {
             read,
+            prefix: prefix.to_owned(),
             read_already: RefCell::default(),
         }
     }
 
     /// The last commit (`HEAD`) of the repository at `root`; nothing before the first commit.
     pub(crate) fn head(runner: &'a Runner, root: &'a Path) -> Self {
-        Self::new(Box::new(move |path| {
-            let path = join(crate::project::prefix(), path);
-            let bytes = runner.git(root, &["show", &format!("HEAD:{path}")], None, 64 * 1024 * 1024).ok()?;
-            String::from_utf8(bytes).ok()
-        }))
+        Self::new(
+            Box::new(move |path| {
+                let bytes = runner.git(root, &["show", &format!("HEAD:{path}")], None, 64 * 1024 * 1024).ok()?;
+                String::from_utf8(bytes).ok()
+            }),
+            crate::project::prefix(),
+        )
     }
 
     /// The files of the project at `project` as they are on disk, as though everything were committed.
     #[cfg(test)]
     pub(crate) fn working_tree(project: &'a Path) -> Self {
-        Self::new(Box::new(move |path| std::fs::read_to_string(project.join(path)).ok()))
+        Self::new(Box::new(move |path| std::fs::read_to_string(project.join(path)).ok()), "")
     }
 
     /// The text of `path` (project-relative), as the last commit has it.
     pub(super) fn text(&self, path: &str) -> Option<Rc<str>> {
+        self.repository_text(&join(&self.prefix, path))
+    }
+
+    /// The text of `path` (repository-relative), as the last commit has it.
+    fn repository_text(&self, path: &str) -> Option<Rc<str>> {
         if let Some(found) = self.read_already.borrow().get(path) {
             return found.clone();
         }
@@ -85,7 +96,8 @@ impl<'a> Committed<'a> {
         found
     }
 
-    /// The nearest directory from `directory` up that holds one of `names`, and which: the first of them there.
+    /// The nearest directory from `directory` (project-relative) up to the project's that holds one of `names`, and
+    /// which: the first of them there.
     fn nearest(&self, directory: &str, names: &[&str]) -> Option<(String, String)> {
         ancestors(directory).into_iter().find_map(|ancestor| {
             names
@@ -211,9 +223,9 @@ pub(super) struct Install {
 /// The versions a dependency installs.
 enum Versions {
     /// The version its lockfile locks.
-    Locked(Version),
+    Locked(range::Point),
     /// The versions its declared range allows.
-    Range(Vec<(Version, Version)>),
+    Range(Vec<(range::Point, range::Point)>),
     /// Something, but not which version (a link, a path, a tag).
     Unknown,
     /// Nothing: the lockfile that governs it has no entry for it.
@@ -229,7 +241,7 @@ impl Install {
     /// How the versions it may install compare with those from `low` up to before `high`: none when that can't be told.
     pub(super) fn fit(&self, low: Version, high: Version) -> Option<Fit> {
         match &self.versions {
-            Versions::Locked(version) => range::fit(&[(*version, range::next(*version))], low, high),
+            Versions::Locked(version) => range::fit(&[range::at(*version)], low, high),
             Versions::Range(allowed) => range::fit(allowed, low, high),
             Versions::Unknown | Versions::Missing => None,
         }

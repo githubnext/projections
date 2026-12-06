@@ -119,13 +119,39 @@ fn an_install_is_what_the_governing_lockfile_locks_else_the_declared_range() {
 #[test]
 fn each_file_is_read_once() {
     let reads = std::cell::Cell::new(0);
-    let committed = Committed::new(Box::new(|path| {
-        reads.set(reads.get() + 1);
-        (path == "package.json").then(|| r#"{"devDependencies": {"typescript": "^5.9.3"}}"#.to_owned())
-    }));
+    let committed = Committed::new(
+        Box::new(|path| {
+            reads.set(reads.get() + 1);
+            (path == "package.json").then(|| r#"{"devDependencies": {"typescript": "^5.9.3"}}"#.to_owned())
+        }),
+        "",
+    );
     for _ in 0..3 {
         assert!(committed.declared("packages/a/src", "typescript").is_some());
     }
     // packages/a/src, packages/a, packages and the root's package.json, each once.
     assert_eq!(reads.get(), 4);
+}
+
+#[test]
+fn a_nested_project_reads_the_lockfile_at_the_repository_root() {
+    // A project at packages/app, whose packages the repository's root lockfile locks.
+    let repository = project(&[
+        (
+            "package-lock.json",
+            r#"{"lockfileVersion": 3, "packages": {
+            "node_modules/typescript": {"version": "5.9.3"},
+            "packages/app/node_modules/typescript": {"version": "7.0.1"}
+        }}"#,
+        ),
+        ("packages/app/package.json", r#"{"devDependencies": {"typescript": ">=5.4 <8"}}"#),
+    ]);
+    let root = repository.path().to_owned();
+    let committed = Committed::new(Box::new(move |path| std::fs::read_to_string(root.join(path)).ok()), "packages/app");
+    let install = committed.install("", "typescript").unwrap();
+    assert_eq!(
+        (install.source.as_str(), install.fit([5, 0, 0], [7, 0, 0])),
+        ("package-lock.json", Some(Fit::Above))
+    );
+    assert_eq!(committed.declared("", "typescript").unwrap().manifest, "package.json");
 }

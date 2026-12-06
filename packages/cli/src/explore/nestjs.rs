@@ -120,19 +120,24 @@ fn core(project: &Path, files: &[String], entry: &str, committed: &Committed) ->
     let older = |(major, minor): (u32, u32)| major < MINIMUM_NEST[0] || (major == MINIMUM_NEST[0] && minor < MINIMUM_NEST[1]);
     let here = core_here(project, directory, older);
     let minimum = [u64::from(MINIMUM_NEST[0]), u64::from(MINIMUM_NEST[1]), 0];
-    let Some(install) = committed
-        .install(directory, "@nestjs/core")
-        .filter(|install| install.package == "@nestjs/core" && install.fit(minimum, [u64::MAX; 3]) == Some(Fit::Below))
-    else {
+    let Some(install) = committed.install(directory, "@nestjs/core") else {
         return here;
     };
-    let note = match here {
-        None => format!("upgraded only in this working tree: {EVERY_REVISION}"),
+    let only_here = |what: &str| match &here {
+        None => format!("{what} only in this working tree: {EVERY_REVISION}"),
         Some(_) => EVERY_REVISION.to_owned(),
     };
+    if !install.installed() {
+        return Some(json!({"kind": "install", "message": format!(
+            "the application's own @nestjs/core isn't in {}: add it ({})",
+            install.source, only_here("installed"))}));
+    }
+    if install.package != "@nestjs/core" || install.fit(minimum, [u64::MAX; 3]) != Some(Fit::Below) {
+        return here;
+    }
     Some(json!({"kind": "install", "message": format!(
-        "the application's @nestjs/core is {} in {}, older than {}.{}, which has the preview mode the extractor reads: upgrade it ({note})",
-        install.written, install.source, MINIMUM_NEST[0], MINIMUM_NEST[1])}))
+        "the application's @nestjs/core is {} in {}, older than {}.{}, which has the preview mode the extractor reads: upgrade it ({})",
+        install.written, install.source, MINIMUM_NEST[0], MINIMUM_NEST[1], only_here("upgraded"))}))
 }
 
 /// Why the `@nestjs/core` installed for `directory` in the working tree can't run the extractor: none is installed, or
@@ -255,6 +260,28 @@ mod tests {
             [json!({"kind": "install", "message": format!(
                 "the application's @nestjs/core is ^8.4.7 in server/package.json, older than 9.3, which has the preview mode the extractor reads: upgrade it (upgraded only in this working tree: {})",
                 super::super::committed::EVERY_REVISION)})]
+        );
+        // Installed only in the working tree, while the last commit's lockfile has none, every revision lacks it.
+        std::fs::write(
+            commit.path().join("server/pnpm-lock.yaml"),
+            "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies: {}\n",
+        )
+        .unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &files,
+            &matched,
+            &Committed::working_tree(commit.path()),
+        )
+        .unwrap();
+        let messages: Vec<&str> = needs.iter().map(|need| need["message"].as_str().unwrap()).collect();
+        assert!(
+            messages.iter().any(|message| message.starts_with(
+                "the application's own @nestjs/core isn't in server/pnpm-lock.yaml: add it (installed only in this working tree: "
+            )),
+            "{messages:?}"
         );
         // A NestJS too old for preview mode is a need.
         write(

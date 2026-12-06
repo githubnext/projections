@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 use super::{json_text, package};
-use crate::explore::committed::{Committed, Declared, EVERY_REVISION};
+use crate::explore::committed::{Committed, EVERY_REVISION, Fit, Install};
 
 /// The packages of TypeScript 7's native compiler, which has no compiler API.
 const NATIVE: [&str; 2] = ["@typescript/native-preview", "@typescript/native"];
@@ -27,22 +27,20 @@ pub(in crate::explore) fn installed(project: &Path, directory: &str, committed: 
     Some(need)
 }
 
-/// [`installed_here`]'s need, judged by the versions the last commit's manifests declare for `directory` rather than
-/// what `node_modules` holds: none where they declare neither TypeScript nor its native compiler, or name no version.
+/// [`installed_here`]'s need, judged by what each revision installs for `directory` as the last commit has it
+/// ([`Committed::install`]): none where its manifests declare neither TypeScript nor its native compiler, or where
+/// neither their ranges nor a lockfile tell which version installs.
 fn committed_need(project: &Path, directory: &str, committed: &Committed) -> Option<Value> {
-    let native = |declared: &Declared| declared.alias().is_some_and(|name| NATIVE.contains(&name));
-    let works = |declared: &Declared| !native(declared) && declared.version().is_none_or(|(major, _)| (5..=6).contains(&major));
-    let typescript = committed.declared(directory, "typescript");
+    let (low, high) = ([5, 0, 0], [7, 0, 0]);
+    let native = |install: &Install| NATIVE.contains(&install.package.as_str());
     let api = committed
-        .declared(directory, "@typescript/typescript6")
-        .is_some_and(|declared| works(&declared));
-    match &typescript {
-        Some(declared) if works(declared) => None,
-        Some(declared) if !native(declared) && declared.version().is_some_and(|(major, _)| major < 5) => {
-            Some(json!({"kind": "install", "message": format!(
-                "the repository's TypeScript is {} in {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
-                declared.range, declared.manifest)}))
-        }
+        .install(directory, "@typescript/typescript6", low, high)
+        .is_some_and(|install| !native(&install) && matches!(install.fit, Some(Fit::Within) | None));
+    match committed.install(directory, "typescript", low, high) {
+        Some(install) if !native(&install) && matches!(install.fit, Some(Fit::Within) | None) => None,
+        Some(install) if !native(&install) && install.fit == Some(Fit::Below) => Some(json!({"kind": "install", "message": format!(
+            "the repository's TypeScript is {} in {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
+            install.declared.range, install.declared.manifest)})),
         _ if api => None,
         Some(_) => Some(native_need(project, directory)),
         None if NATIVE.iter().any(|name| committed.declared(directory, name).is_some()) => Some(native_need(project, directory)),

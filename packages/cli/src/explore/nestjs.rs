@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::committed::{Committed, EVERY_REVISION};
+use super::committed::{Committed, EVERY_REVISION, Fit};
 use std::path::Path;
 
 pub(super) const EXTRACTOR: &str = "nestjs-di";
@@ -119,12 +119,14 @@ fn core(project: &Path, files: &[String], entry: &str, committed: &Committed) ->
     };
     let older = |(major, minor): (u32, u32)| major < MINIMUM_NEST[0] || (major == MINIMUM_NEST[0] && minor < MINIMUM_NEST[1]);
     let here = core_here(project, directory, older);
-    let declared = committed
-        .declared(directory, "@nestjs/core")
-        .filter(|declared| declared.alias().is_none());
-    let Some(declared) = declared.filter(|declared| declared.version().is_some_and(older)) else {
+    let minimum = [u64::from(MINIMUM_NEST[0]), u64::from(MINIMUM_NEST[1]), 0];
+    let Some(install) = committed
+        .install(directory, "@nestjs/core", minimum, [u64::MAX; 3])
+        .filter(|install| install.package == "@nestjs/core" && install.fit == Some(Fit::Below))
+    else {
         return here;
     };
+    let declared = install.declared;
     let note = match here {
         None => format!("upgraded only in this working tree: {EVERY_REVISION}"),
         Some(_) => EVERY_REVISION.to_owned(),

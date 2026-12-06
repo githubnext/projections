@@ -46,9 +46,9 @@ for each project (assets format versions 3 and 4), from one of two sources:
   packages are read on Linux and macOS too. A project that can't be restored
   where the extraction runs—one needing a .NET workload that isn't installed, a
   Windows-only project that overrides `EnableWindowsTargeting`, or one whose
-  package feed is unreachable or refuses access—is skipped, and the
-  extraction's limitations name it and why. The extraction fails only when no
-  project could be restored.
+  package feed is unreachable or refuses access—is skipped, and the extraction's
+  limitations name it and why. The extraction fails only when no project could
+  be restored.
 - **Imported from the revision**: reads the paths listed in `assetsPaths`
   without requiring `--trust`. Only tracked files in each revision are
   read—never Git-ignored files. Since `obj/` is usually ignored, this mode is

@@ -35,7 +35,20 @@ function lines(found: {key: string; line: string}[]): string[] {
   return out.length > limit ? [...out.slice(0, limit), `… and ${out.length - limit} more.`] : out
 }
 
-export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status-bands' | 'chip-density' | 'mixed-treatments'> = {
+/** What each kind of code `code-font` finds is, in the words of its message. */
+const shapeNames = {
+  path: 'a path',
+  handler: 'a handler or package reference',
+  flag: 'a flag',
+  identifier: 'an identifier',
+  expression: 'an expression',
+  version: 'a version',
+} as const
+
+export const craftChecks: Pick<
+  Checks,
+  'touching' | 'repeated-headers' | 'status-bands' | 'chip-density' | 'mixed-treatments' | 'code-font'
+> = {
   async touching(driver, subject, settings) {
     const found: {key: string; line: string}[] = []
     for (const {where, report} of await reports(driver, subject, settings, true)) {
@@ -110,6 +123,26 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
             line: `${where}, a line of ${unit.unit} ("${line}") is emphasized ${treatments.length} ways (${treatments.join(', ')}): give a line one emphasis, and keep color for changes, focus and categories`,
           })
         }
+      }
+    }
+    return lines(found)
+  },
+
+  async 'code-font'(driver, subject, settings) {
+    const found: {key: string; line: string}[] = []
+    for (const {where, report} of await reports(driver, subject, settings, false)) {
+      for (const {kind, unit, text, shape} of report.fonts) {
+        found.push(
+          kind === 'code'
+            ? {
+                key: `${where}|code|${unitName(unit)}|${shape}`,
+                line: `${where}, "${text}" in ${unit} is code (${shapeNames[shape ?? 'identifier']}) set in the UI font: set what a person would type or search for in monospace (the kit's \`Code\`, \`Identifier\` or \`Text variant="code"\`, or a component's \`font="code"\`)`,
+              }
+            : {
+                key: `${where}|prose|${unitName(unit)}`,
+                line: `${where}, "${text}" in ${unit} is words set in the monospace font: keep labels, prose, counts and descriptions in the UI font, and monospace for code`,
+              },
+        )
       }
     }
     return lines(found)

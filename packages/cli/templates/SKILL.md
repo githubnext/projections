@@ -634,7 +634,8 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes),
+`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
+`font="code"` on a value that is code),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -832,7 +833,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier` so they use the monospace font.
+  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
+  the monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -876,7 +878,33 @@ tokens, but they can't tell whether it reads well:
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
-  steps") stay in the sans font, even beside code.
+  steps") stay in the sans font, even beside code. Plain `Text` and the kit's
+  value components are sans unless told otherwise, so say so where a value is
+  code: `font="code"` on `ValueChange`, `ValueList`, `RelationshipItem`, `Fact`
+  and `Tag`, `valueFont="code"` on `Facts`, `titleFont` and `subtitleFont` on
+  `EntityCard`, and `Code` (or `Text variant="code"`) for code inside words.
+  `Fields` sets raw data keys and values as code already.
+
+  ```tsx
+  <EntityCard
+    id={id}
+    label="Embed payload"
+    subtitle="GET /api/embeds/{embed}"
+    subtitleFont="code"
+    selected={selected}
+    onSelect={onSelect}
+  >
+    <Facts>
+      <Fact label="Handler" font="code">EmbedController@getPayload</Fact>
+      <Fact label="Middleware">
+        <ValueList label="Middleware" font="code" items={[{key: 'throttle', label: 'throttle:60,1,embeds'}]} />
+      </Fact>
+      <Fact label="Cache">
+        <ValueChange variant="text" before="5 minutes" after="1 hour" />
+      </Fact>
+    </Facts>
+  </EntityCard>
+  ```
 - **Chips are rare.** Use chips or pills for a few distinct items to pick out
   or select, such as tools, services or tags (about five in a card at most).
   Show values, settings and versions as key-value text, and lists as
@@ -917,7 +945,7 @@ width and in dark mode, and check:
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands` and `unchecked-surfaces` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands` and `unchecked-surfaces` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

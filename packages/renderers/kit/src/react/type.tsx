@@ -8,6 +8,14 @@ import {typeRoleClass, type TypeRole} from '../type-roles.js'
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 /**
+ * The font a piece of text is set in: `text`, the UI font, for words (labels, prose, counts, descriptions); `code`, the
+ * monospace font, for what a person would type or search for (identifiers, paths, versions, expressions, commands),
+ * marked as an identifier. Components that draw a value take it as `font` (or `titleFont`, `labelFont`, `valueFont`,
+ * `subtitleFont` for one of several parts); none switches font by what its text looks like.
+ */
+export type TextFont = 'text' | 'code'
+
+/**
  * Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, `label`, `value`, `code`, `meta`,
  * `figure`; see `TypeRole`), which carries its size, weight, font and tone; `size` and `weight` are for the rare text
  * no role fits, and override the role's. `muted` and `subtle` are for secondary text. The kit's tones (`Tone`) say how
@@ -77,11 +85,23 @@ export function Slot({children, title}: {children: ReactNode; title?: string}) {
  * A quiet categorical label (a lifetime, a kind, a mode): a recessed fill with no edge, in the `label` role. Unlike a
  * `Chip` it isn't selectable and carries no change of its own; use it for a word that classifies the item around it.
  */
-export function Tag({children, code = false, title}: {children: ReactNode; code?: boolean; title?: string}) {
+export function Tag({
+  children,
+  font,
+  code = false,
+  title,
+}: {
+  children: ReactNode
+  /** `text` (the default) for a word; `code` for a code name (a lifetime such as `scoped`), in the monospace font. */
+  font?: TextFont
+  /** The older spelling of `font="code"`, kept for renderers written before `font`. */
+  code?: boolean
+  title?: string
+}) {
   return (
     <span className="pk-tag" title={title}>
       {/* A flex item, so its text is trimmed to its capitals in the font it is drawn in. */}
-      <span className="pk-label" {...(code ? identifierAttributes : {})}>
+      <span className="pk-label" {...((font ?? (code ? 'code' : 'text')) === 'code' ? identifierAttributes : {})}>
         {children}
       </span>
     </span>

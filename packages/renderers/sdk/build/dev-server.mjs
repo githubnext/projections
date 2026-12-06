@@ -28,3 +28,38 @@ export function resolveFile(root, file) {
   const exists = existsSync(path)
   return {path: (exists ? realpathSync(path) : path).replaceAll('\\', '/'), exists}
 }
+
+/** The PostCSS configuration files postcss-load-config, which Vite uses, finds in a directory. */
+const postcssConfigs = [
+  'postcss.config.js',
+  'postcss.config.cjs',
+  'postcss.config.mjs',
+  'postcss.config.ts',
+  'postcss.config.cts',
+  'postcss.config.mts',
+  '.postcssrc',
+  '.postcssrc.json',
+  '.postcssrc.yaml',
+  '.postcssrc.yml',
+  '.postcssrc.js',
+  '.postcssrc.cjs',
+  '.postcssrc.mjs',
+  '.postcssrc.ts',
+  '.postcssrc.cts',
+  '.postcssrc.mts',
+]
+
+/** Whether `directory` itself configures PostCSS: one of its configuration files, or a `postcss` field in its package.json. */
+export function hasOwnPostcssConfig(directory) {
+  if (postcssConfigs.some(name => existsSync(join(directory, name)))) return true
+  try {
+    return JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).postcss !== undefined
+  } catch {
+    return false
+  }
+}
+
+/** `directory` resolved from the working directory, as Vite resolves its root. */
+export function resolveDirectory(directory) {
+  return resolve(directory ?? '.')
+}

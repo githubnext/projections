@@ -53,7 +53,13 @@ test('a renderer config takes a view or an entry, and capabilities only for a vi
   assert.equal(config.build.rollupOptions.input, rendererEntryId)
   assert.deepEqual(
     config.plugins.map(plugin => plugin.name),
-    ['projections-renderer-style-lint', 'projections-renderer-entry', 'projections-renderer-bundle', 'projections-renderer-dev-server'],
+    [
+      'projections-renderer-own-config',
+      'projections-renderer-style-lint',
+      'projections-renderer-entry',
+      'projections-renderer-bundle',
+      'projections-renderer-dev-server',
+    ],
   )
   const server = rendererDevServerPlugin({...base, view: 'src/view.tsx'}).config()
   assert.deepEqual(server.optimizeDeps.entries, ['src/view.tsx'])
@@ -170,6 +176,33 @@ test('a view builds into the bundle with renderer.json from the same config', as
   } finally {
     delete globalThis.mounted
     rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a renderer inside a repository builds with its own PostCSS configuration, never the repository's", async () => {
+  // The repository's root configures PostCSS with a plugin it installs and the renderer doesn't, as Tailwind is.
+  const repository = stubRenderer({
+    'postcss.config.cjs': "module.exports = {plugins: {'projections-missing-postcss-plugin': {}}}\n",
+    'package.json': '{"postcss": {"plugins": {"projections-missing-postcss-plugin": {}}}}\n',
+  })
+  const root = join(repository, '.github/projections/flags/renderer')
+  mkdirSync(join(root, 'src'), {recursive: true})
+  writeFileSync(join(root, 'src/view.js'), 'export default function View() { return "view" }\n')
+  const kit = join(repository, 'kit').replaceAll('\\', '/')
+  const options = {view: 'src/view.js', name: 'flags', title: 'Flags', kit}
+  try {
+    await build({...rendererConfig(options), root, configFile: false, logLevel: 'silent'})
+    assert.match(readFileSync(join(root, 'dist/index.html'), 'utf8'), /\.pk\s*\{\s*display:\s*block/u)
+    // Its own configuration still applies.
+    writeFileSync(
+      join(root, 'postcss.config.cjs'),
+      "module.exports = {plugins: [{postcssPlugin: 'own', Declaration: {display: declaration => { declaration.value = 'flex' }}}]}\n",
+    )
+    await build({...rendererConfig(options), root, configFile: false, logLevel: 'silent'})
+    assert.match(readFileSync(join(root, 'dist/index.html'), 'utf8'), /\.pk\s*\{\s*display:\s*flex/u)
+  } finally {
+    delete globalThis.mounted
+    rmSync(repository, {recursive: true, force: true})
   }
 })
 

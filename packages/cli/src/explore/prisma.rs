@@ -1,8 +1,8 @@
 //! `prisma-schema` proposals name the schema they read. Without `inputs.schema` the extractor merges every `.prisma`
 //! file in the repository into one schema, so a monorepo with another, independent schema (an example app's, its own
-//! `datasource`) fails on every revision. Each proposal reads one schema: a folder a `package.json` names
-//! (`"prisma": {"schema": …}`), else a folder of `.prisma` files around one that declares a `datasource`, else that
-//! file alone. Several independent schemas are each proposed on their own.
+//! `datasource`) fails on every revision. Each proposal reads one schema: a path a `package.json` names
+//! (`"prisma": {"schema": …}`), else each file that declares a `datasource` with the `.prisma` files nearest it (in its
+//! folder or below, unless another datasource is nearer). Several independent schemas are each proposed on their own.
 
 use serde_json::{Value, json};
 use std::path::Path;
@@ -11,16 +11,32 @@ use super::{candidate, slug};
 
 pub(super) const EXTRACTOR: &str = "prisma-schema";
 
-/// One schema: the file or folder `inputs.schema` names, and the detected `.prisma` files it holds.
+/// One schema: the detected `.prisma` files it holds, and its own folder when it is all of that folder's files.
 #[derive(Debug, PartialEq)]
 struct Schema {
-    path: String,
+    /// What the proposal names: a file, a folder, or (`None`) its files one by one.
+    path: Option<String>,
     files: Vec<String>,
 }
 
-/// The proposals for the detected `.prisma` files `matched` (pattern, file), one per schema; `None` for another
-/// extractor, or when no file declares a datasource and no `package.json` names a schema (the extractor's own
-/// proposal then reads them all, as before).
+impl Schema {
+    /// The `inputs` that read it, and only it.
+    fn inputs(&self) -> Value {
+        match &self.path {
+            Some(path) => json!({"schema": path}),
+            None => json!({"schemas": self.files}),
+        }
+    }
+
+    /// The path naming it: its own, else its first file's folder.
+    fn shown(&self) -> &str {
+        self.path.as_deref().unwrap_or_else(|| directory(&self.files[0]))
+    }
+}
+
+/// The proposals for the detected `.prisma` files `matched` (pattern, file; project-relative, as `files` are), one per
+/// schema; `None` for another extractor, or when no file declares a datasource and no `package.json` names a schema
+/// (the extractor's own proposal then reads them all, as before).
 pub(super) fn candidates(
     descriptor: &Value,
     root: &Path,
@@ -31,9 +47,10 @@ pub(super) fn candidates(
     if descriptor["id"] != EXTRACTOR {
         return None;
     }
+    let project = crate::project::directory(root);
     let detected: Vec<&String> = matched.iter().map(|(_, file)| *file).collect();
-    let schemas = schemas(&detected, &named(root, files), |file| {
-        std::fs::read_to_string(root.join(file)).is_ok_and(|source| declares_datasource(&source))
+    let schemas = schemas(&detected, &named(&project, files), |file| {
+        std::fs::read_to_string(project.join(file)).is_ok_and(|source| declares_datasource(&source))
     });
     if schemas.is_empty() {
         return None;
@@ -41,43 +58,51 @@ pub(super) fn candidates(
     let pattern = matched.first().map_or("**/*.prisma", |(pattern, _)| *pattern);
     let several = schemas.len() > 1;
     let mut seen = std::collections::BTreeSet::new();
-    let names: Vec<&str> = schemas.iter().map(|schema| name(directory(&schema.path))).collect();
+    let names: Vec<&str> = schemas.iter().map(|schema| name(directory(schema.shown()))).collect();
     Some(
         schemas
             .iter()
             .map(|schema| {
                 // A folder name two schemas share is no name for either: those take their parent's too.
-                let shared = names.iter().filter(|other| **other == name(directory(&schema.path))).count() > 1;
+                let shared = names.iter().filter(|other| **other == name(directory(schema.shown()))).count() > 1;
                 let id = if several {
-                    id(&schema.path, shared, &mut seen)
+                    id(schema.shown(), shared, &mut seen)
                 } else {
                     EXTRACTOR.to_owned()
                 };
                 let mut definition = descriptor["template"].clone();
                 definition["id"] = json!(id);
                 if several {
-                    definition["title"] = json!(format!("{}: {}", descriptor["title"].as_str().unwrap_or(EXTRACTOR), schema.path));
+                    definition["title"] = json!(format!("{}: {}", descriptor["title"].as_str().unwrap_or(EXTRACTOR), schema.shown()));
                 }
-                definition["inputs"] = json!({"schema": schema.path});
-                let adopted = authored
-                    .iter()
-                    .find(|item| {
-                        item["id"] == id.as_str()
-                            || (item["extractor"] == EXTRACTOR
-                                && (item["inputs"]["schema"] == schema.path.as_str()
-                                    || (!several && item["inputs"].get("schema").is_none())))
-                    })
-                    .and_then(|item| item["id"].as_str());
+                definition["inputs"] = schema.inputs();
+                let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
                 let basis = json!({
                     "pattern": pattern,
                     "count": schema.files.len(),
                     "examples": schema.files.iter().take(super::EXAMPLES).collect::<Vec<_>>(),
                     "file": schema.files[0],
                 });
-                candidate(descriptor, &id, basis, adopted, definition)
+                candidate(descriptor, &id, basis, adopted.as_str(), definition)
             })
             .collect(),
     )
+}
+
+/// What a definition reads, as `prisma-schema` selects it: `inputs.schemas`, else `inputs.schema`, as sorted paths;
+/// null when it reads every `.prisma` file.
+pub(super) fn target(inputs: &Value) -> Value {
+    let selected = match (inputs.get("schemas"), inputs.get("schema")) {
+        (Some(Value::Array(several)), _) => several.iter().filter_map(Value::as_str).collect::<Vec<_>>(),
+        (Some(Value::String(one)), _) | (None, Some(Value::String(one))) => vec![one.as_str()],
+        _ => return Value::Null,
+    };
+    let mut selected: Vec<String> = selected
+        .iter()
+        .map(|path| path.trim_start_matches("./").trim_end_matches('/').to_owned())
+        .collect();
+    selected.sort();
+    json!(selected)
 }
 
 /// The folder a schema path is: itself, or a schema file's.
@@ -112,75 +137,99 @@ fn id(path: &str, shared: bool, seen: &mut std::collections::BTreeSet<String>) -
         .unwrap_or_default()
 }
 
-/// The schema paths `package.json` files name (`"prisma": {"schema": "…"}`), repository-relative.
-fn named(root: &Path, files: &[String]) -> Vec<String> {
+/// The schema paths `package.json` files name (`"prisma": {"schema": "…"}`), project-relative: relative to the
+/// manifest, which may lead up out of its folder, though not out of the project.
+fn named(project: &Path, files: &[String]) -> Vec<String> {
     files
         .iter()
         .filter(|file| *file == "package.json" || file.ends_with("/package.json"))
         .filter_map(|manifest| {
-            let text = std::fs::read_to_string(root.join(manifest)).ok()?;
-            let value: Value = serde_json::from_str(&text).ok()?;
+            let text = std::fs::read_to_string(project.join(manifest)).ok()?;
+            let value: Value = serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok()?;
             let schema = value["prisma"]["schema"].as_str()?;
-            let directory = manifest.strip_suffix("package.json")?;
-            projections_extractor_sdk::repository_path(&format!("{directory}{schema}")).ok()
+            let directory = manifest.strip_suffix("package.json")?.trim_end_matches('/');
+            projections_extractor_sdk::project_path(directory, schema)
+                .ok()
+                .filter(|path| !path.is_empty())
         })
         .collect()
 }
 
 /// The schemas among `detected` `.prisma` files: each path a manifest names, then each file declaring a datasource
-/// (with the other files of its folder when it has more), each file in one schema at most.
+/// with the files nearest it: those in its folder or below whose nearest datasource it is. A repository with one
+/// datasource keeps every other file with it, as the extractor read them all before. A schema of every file of its
+/// folder (with no other schema's file inside) is named by the folder; one of a single file by the file; any other by
+/// its files.
 fn schemas(detected: &[&String], named: &[String], declares: impl Fn(&str) -> bool) -> Vec<Schema> {
-    let under = |file: &str, folder: &str| file.starts_with(&format!("{folder}/"));
+    let under = |file: &str, folder: &str| folder.is_empty() || file.starts_with(&format!("{folder}/"));
     let mut found: Vec<Schema> = Vec::new();
-    let claimed = |found: &[Schema], file: &str| found.iter().any(|schema| schema.files.iter().any(|other| other == file));
+    let mut claimed: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for path in named {
-        let path = path.trim_end_matches('/');
-        let files: Vec<String> = detected
+        let files: Vec<&String> = detected
             .iter()
+            .copied()
             .filter(|file| file.as_str() == path || under(file, path))
-            .map(|file| (*file).clone())
             .collect();
-        if !files.is_empty() && !files.iter().any(|file| claimed(&found, file)) {
-            found.push(Schema {
-                path: path.to_owned(),
-                files,
-            });
-        }
-    }
-    for file in detected.iter().filter(|file| declares(file)) {
-        if claimed(&found, file) {
+        if files.is_empty() || files.iter().any(|file| claimed.contains(file.as_str())) {
             continue;
         }
-        let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
-        // Its folder's other files, unless another schema's datasource is there too.
-        let neighbours: Vec<String> = detected
-            .iter()
-            .filter(|other| (folder.is_empty() || under(other, folder)) && !claimed(&found, other))
-            .map(|other| (*other).clone())
-            .collect();
-        let shared = neighbours.iter().any(|other| other != *file && declares(other));
-        if folder.is_empty() || shared || neighbours.len() == 1 {
-            found.push(Schema {
-                path: (*file).clone(),
-                files: vec![(*file).clone()],
-            });
-        } else {
-            found.push(Schema {
-                path: folder.to_owned(),
-                files: neighbours,
-            });
-        }
+        claimed.extend(files.iter().map(|file| file.as_str()));
+        let mut files: Vec<String> = files.into_iter().cloned().collect();
+        files.sort();
+        found.push(Schema {
+            path: Some(path.clone()),
+            files,
+        });
     }
-    found.sort_by(|a, b| a.path.cmp(&b.path));
+    let rest: Vec<&String> = detected.iter().copied().filter(|file| !claimed.contains(file.as_str())).collect();
+    let datasources: Vec<&String> = rest.iter().copied().filter(|file| declares(file)).collect();
+    // A file's datasource: the one whose folder holds it most nearly; the only one, when the repository has one.
+    let owner = |file: &str| -> Option<&String> {
+        if datasources.len() == 1 {
+            return datasources.first().copied();
+        }
+        datasources
+            .iter()
+            .copied()
+            .filter(|datasource| under(file, directory(datasource)))
+            .max_by_key(|datasource| directory(datasource).len())
+    };
+    for datasource in &datasources {
+        let mut files: Vec<String> = rest
+            .iter()
+            .filter(|file| *file == datasource || (!datasources.contains(file) && owner(file) == Some(*datasource)))
+            .map(|file| (*file).clone())
+            .collect();
+        files.sort();
+        let folder = directory(datasource);
+        // Its folder names it only when the folder holds just its files: no other schema's, which reading the folder
+        // would merge in again.
+        let whole = !folder.is_empty()
+            && files.iter().all(|file| under(file, folder))
+            && detected.iter().filter(|file| under(file, folder)).count() == files.len();
+        let path = match files.len() {
+            1 => Some((*datasource).clone()),
+            _ if whole => Some(folder.to_owned()),
+            _ => None,
+        };
+        found.push(Schema { path, files });
+    }
+    found.sort_by(|a, b| a.shown().cmp(b.shown()));
     found
 }
 
-/// Whether Prisma schema source declares a `datasource` block (`datasource db {`), outside comments.
+/// Whether Prisma schema source declares a `datasource` block (`datasource db {`), outside comments: not a model's
+/// field named `datasource`.
 fn declares_datasource(source: &str) -> bool {
     source.lines().any(|line| {
-        let line = line.split("//").next().unwrap_or_default().trim_start();
-        line.strip_prefix("datasource")
-            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+        let line = line.split("//").next().unwrap_or_default().trim();
+        let mut words = line.split_whitespace();
+        words.next() == Some("datasource")
+            && words.next().is_some_and(|name| {
+                let name = name.trim_end_matches('{');
+                !name.is_empty() && name.chars().all(|character| character.is_ascii_alphanumeric() || character == '_')
+            })
+            && line.ends_with('{')
     })
 }
 
@@ -217,16 +266,87 @@ mod tests {
         candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap_or_default()
     }
 
+    /// Each proposal's ID and what it reads: its `inputs.schema`, or its `inputs.schemas` joined with commas.
     fn read(candidates: &[Value]) -> Vec<(String, String)> {
         candidates
             .iter()
             .map(|candidate| {
-                (
-                    candidate["id"].as_str().unwrap().to_owned(),
-                    candidate["definition"]["inputs"]["schema"].as_str().unwrap().to_owned(),
-                )
+                let inputs = &candidate["definition"]["inputs"];
+                let read = inputs["schema"].as_str().map_or_else(
+                    || {
+                        inputs["schemas"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|file| file.as_str().unwrap())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    },
+                    str::to_owned,
+                );
+                (candidate["id"].as_str().unwrap().to_owned(), read)
             })
             .collect()
+    }
+
+    const MODEL: &str = "model User {\n  id Int @id\n}\n";
+
+    #[test]
+    fn a_folder_names_a_schema_only_when_it_holds_no_other() {
+        // An example's schema inside the main one's folder: the main one is named by its files, so neither merges in.
+        let found = propose(&[
+            ("db/schema.prisma", DATASOURCE),
+            ("db/models.prisma", MODEL),
+            ("db/example/schema.prisma", DATASOURCE),
+        ]);
+        assert_eq!(
+            read(&found),
+            [
+                ("prisma-schema-db".to_owned(), "db/models.prisma,db/schema.prisma".to_owned()),
+                ("prisma-schema-example".to_owned(), "db/example/schema.prisma".to_owned()),
+            ]
+        );
+        // At the root, its companions stay with it.
+        let found = propose(&[("base.prisma", DATASOURCE), ("models.prisma", MODEL)]);
+        assert_eq!(read(&found), [("prisma-schema".to_owned(), "base.prisma,models.prisma".to_owned())]);
+        // A model's field named datasource is no second schema.
+        let found = propose(&[
+            ("prisma/base.prisma", DATASOURCE),
+            ("prisma/models.prisma", "model Job {\n  id Int @id\n  datasource String\n}\n"),
+        ]);
+        assert_eq!(read(&found), [("prisma-schema".to_owned(), "prisma".to_owned())]);
+    }
+
+    #[test]
+    fn a_manifest_may_name_a_schema_above_its_folder() {
+        let found = propose(&[
+            ("packages/app/package.json", r#"{"prisma": {"schema": "../../database"}}"#),
+            ("database/config/base.prisma", DATASOURCE),
+            ("database/models/user.prisma", MODEL),
+        ]);
+        assert_eq!(read(&found), [("prisma-schema".to_owned(), "database".to_owned())]);
+    }
+
+    #[test]
+    fn adopting_one_schema_leaves_the_others_proposed() {
+        let files = [
+            ("packages/prisma/schema.prisma", DATASOURCE),
+            ("apps/example/prisma/schema.prisma", DATASOURCE),
+        ];
+        let root = tempfile::tempdir().unwrap();
+        for (path, contents) in files {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, contents).unwrap();
+        }
+        let listed: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
+        let matched: Vec<(&str, &String)> = listed.iter().map(|file| ("**/*.prisma", file)).collect();
+        let data = json!({"id": "data", "extractor": EXTRACTOR, "inputs": {"schemas": ["./packages/prisma/schema.prisma"]}});
+        let found = candidates(&descriptor(), root.path(), &listed, &matched, &[&data]).unwrap();
+        let adopted: Vec<&Value> = found.iter().map(|candidate| &candidate["adopted"]).collect();
+        assert_eq!(adopted, [&Value::Null, &json!("data")]);
+        assert_eq!(target(&json!({})), Value::Null);
+        assert_eq!(target(&json!({"schema": "a/", "schemas": ["./b", "a"]})), json!(["a", "b"]));
     }
 
     #[test]

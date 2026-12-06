@@ -72,14 +72,23 @@ the package's directory or above it, or for a selection (`--filter`,
 matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
 so the need stays listed.
 
+Likewise, when a package's public API imports a file Git doesn't list, such as
+generated code that `.gitignore` leaves out (a Prisma client from
+`prisma generate`), the proposal needs it generated: no revision a sweep or
+comparison reads has it, however long your working tree has. Declare a prepare
+step that generates it; the need names the package's script that does, when it
+has one.
+
 Several packages that all extract are proposed together, as one definition
-listing each package's entry points, unless their tsconfigs include more than
+listing each package's entry points. A package that needs a build or
+configuration first keeps its own proposal, so it can't fail the extraction of
+the others, and so does each package when their tsconfigs include more than
 1,000 sources between them: a program that large outgrows Node's memory and the
-extraction's time, so each package keeps its own proposal. A pattern export that
-reaches more than 64 modules (such as `"./*": "./src/*"`) isn't expanded either.
-The proposal lists the package's other exports and needs you to name the modules
-that are its API in `inputs.entrypoints`. Modules a pattern reaches that are
-already another export's source are listed once.
+extraction's time. A pattern export that reaches more than 64 modules (such as
+`"./*": "./src/*"`) isn't expanded either. The proposal lists the package's
+other exports and needs you to name the modules that are its API in
+`inputs.entrypoints`. Modules a pattern reaches that are already another
+export's source are listed once.
 
 Node's heap may grow to three tenths of the machine's memory (on Linux, its
 control group's limit), at most 8 GiB, where that is more than Node's own

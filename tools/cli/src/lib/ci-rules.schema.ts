@@ -105,7 +105,15 @@ const Suite = Type.Object(
     ),
     narrow: Type.Optional(
       Type.Object(
-        {description: Description, group: Name},
+        {
+          description: Description,
+          group: Name,
+          projects: Type.Optional(
+            Type.Record(Type.String({minLength: 1}), Type.Array(Name, {minItems: 1}), {
+              description: 'Projects that test only these members: a narrowed run leaves one out unless it keeps one of them',
+            }),
+          ),
+        },
         {
           ...Strict,
           description: "When the suite runs only because of changes to some of the group's members (not all), leave the others' tests out",

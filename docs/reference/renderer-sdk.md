@@ -3258,6 +3258,20 @@ The entry module `rendererConfig` generates for the view module at `path` (absol
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
 
+### `rendererOwnConfigPlugin`
+
+```ts
+rendererOwnConfigPlugin(): Plugin<any>
+```
+
+Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
+draws, and Vite looks for a PostCSS configuration from its root up to the file system's: without this it would load
+the repository's (Tailwind's, say), whose plugins the renderer doesn't install, and fail. PostCSS is configured from
+the renderer's root alone (its own configuration, else none), and `.env` files are read from there, unless the
+renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
+the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
+the build sets its target and transforms with esbuild.
+
 ### `rendererStyleLintPlugin`
 
 ```ts

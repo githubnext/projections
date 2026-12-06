@@ -55,7 +55,7 @@ pub(super) fn prepare(definition: &mut Value, id: &str, root: &Path, files: &[St
     needs.extend(super::typescript::installed(&project, start));
     if let Some(entry) = &entry {
         let package = package(files, entry);
-        needs.extend(native_module(&project, package, entry));
+        needs.extend(native_module(&project, package));
         needs.extend(core(&project, package));
     }
     Some(needs)
@@ -72,27 +72,22 @@ fn package<'a>(files: &[String], entry: &'a str) -> &'a str {
     }
 }
 
-/// Why the application, bootstrapped from `entry` in the package at `directory`, runs as native ES modules, which the
-/// extractor doesn't support: it loads applications as CommonJS, and ES-module-only code then fails to load.
-fn native_module(project: &Path, directory: &str, entry: &str) -> Option<Value> {
-    let reason = if entry.ends_with(".mts") {
-        format!("{entry} is an .mts file")
+/// Why the application in the package at `directory` runs as native ES modules, which the extractor doesn't support: it
+/// loads applications as CommonJS, and ES-module-only code then fails to load. The bootstrap file is only read, never
+/// loaded, so an `.mts` one says nothing about the modules that are.
+fn native_module(project: &Path, directory: &str) -> Option<Value> {
+    let manifest = if directory.is_empty() {
+        "package.json".to_owned()
     } else {
-        let manifest = if directory.is_empty() {
-            "package.json".to_owned()
-        } else {
-            format!("{directory}/package.json")
-        };
-        let text = std::fs::read_to_string(project.join(&manifest)).ok()?;
-        let parsed: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-        if parsed["type"] != "module" {
-            return None;
-        }
-        format!("{manifest} sets \"type\": \"module\"")
+        format!("{directory}/package.json")
     };
-    Some(json!({"kind": "configuration", "message": format!(
-        "the application runs as native ES modules ({reason}), which nestjs-di doesn't support: it loads applications as CommonJS, so code only an ES module accepts (import.meta, top-level await) fails to load (see {}docs/builtins/extractors/nestjs-di.md#limitations). Build it as CommonJS, or export its graph and set inputs.snapshot",
-        crate::docs::DOCS_BASE)}))
+    let text = std::fs::read_to_string(project.join(&manifest)).ok()?;
+    let parsed: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    (parsed["type"] == "module").then(|| {
+        json!({"kind": "configuration", "message": format!(
+            "the application runs as native ES modules ({manifest} sets \"type\": \"module\"), which nestjs-di doesn't support: it loads applications as CommonJS, so code only an ES module accepts (import.meta, top-level await) fails to load (see {}docs/builtins/extractors/nestjs-di.md#limitations). Build it as CommonJS, or export its graph and set inputs.snapshot",
+            crate::docs::DOCS_BASE)})
+    })
 }
 
 /// The source files in the directories of the `matched` modules or above them that call `NestFactory`, as the
@@ -276,31 +271,12 @@ mod tests {
         let message = needs[0]["message"].as_str().unwrap();
         assert!(message.contains(r#"server/package.json sets "type": "module""#), "{message}");
         assert!(message.contains("docs/builtins/extractors/nestjs-di.md#limitations"), "{message}");
-        // An `.mts` bootstrap file runs as an ES module whatever its package says.
-        write("server/package.json", r#"{"name": "server"}"#);
+        // A package that doesn't set it has no such need.
+        write("server/package.json", r#"{"name": "server", "type": "commonjs"}"#);
         assert!(
             prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched)
                 .unwrap()
                 .is_empty()
-        );
-        write("server/src/main.mts", "NestFactory.create(AppModule)");
-        let files: Vec<String> = [
-            "package.json",
-            "server/package.json",
-            "server/src/main.mts",
-            "server/src/app.module.ts",
-        ]
-        .map(str::to_owned)
-        .into();
-        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[3])];
-        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
-        assert!(
-            needs[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("server/src/main.mts is an .mts file"),
-            "{needs:?}"
         );
     }
 }

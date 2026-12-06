@@ -304,6 +304,11 @@ export class AppModule {}
   assert.match(result.stderr, /exports is not defined in ES module scope/u)
   assert.match(result.stderr, /package\.json sets "type": "module", so Node runs it as a native ES module/u)
   assert.match(result.stderr, /docs\/builtins\/extractors\/nestjs-di\.md#limitations/u)
+  // A failure that isn't about ES modules, in the same package, keeps its own message.
+  await writeFile(path.join(root, 'src/app.module.ts'), `import '@acme/missing';\nexport class AppModule {}\n`)
+  const missing = await runHelper('nestjs-di', request(root), await checkout())
+  assert.match(missing.stderr, /Cannot load the root module src\/app\.module\.ts: Cannot find module '@acme\/missing'/u)
+  assert.doesNotMatch(missing.stderr, /native ES module/u)
 })
 
 test('a bootstrap file is required when none is conventional', async t => {

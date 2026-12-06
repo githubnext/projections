@@ -87,9 +87,10 @@ modules and `framework` otherwise.
   `@nestjs/core` 9.3 or newer (preview mode and the serialized graph), installed
   in the repository checkout. Projections bundles neither.
 - CommonJS output: an application that only runs as native ECMAScript modules (a
-  `package.json` with `"type": "module"`, or `.mts` sources) is not supported.
-  Explore proposes it with a `configuration` need naming the limitation, and
-  extraction fails saying so.
+  `package.json` with `"type": "module"`, or an `.mts` root module) is not
+  supported. Explore proposes an application whose package sets
+  `"type": "module"` with a `configuration` need naming the limitation, and when
+  ES-module-only code fails to load, extraction says so.
 
 ## Limitations
 

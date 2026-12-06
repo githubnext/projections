@@ -143,13 +143,14 @@ zoom controls.
   class name, falling back to file path only when two classes share the same
   name.
 - Applications that run as native ES modules (a `package.json` with
-  `"type": "module"`, or `.mts` sources) are not supported. The extractor loads
-  applications as CommonJS, so code that only an ES module accepts
+  `"type": "module"`, or an `.mts` root module) are not supported. The extractor
+  loads applications as CommonJS, so code that only an ES module accepts
   (`import.meta`, top-level `await`) makes Node fail with "exports is not
-  defined in ES module scope". `projections explore` still proposes such
-  applications, with a need naming this limitation, and the extraction error
-  says so. Build the application as CommonJS, or export its graph and load it
-  with `snapshot`.
+  defined in ES module scope", and the extraction error then says that native ES
+  modules are not supported. `projections explore` still proposes an application
+  whose package sets `"type": "module"`, with a need naming this limitation.
+  Build the application as CommonJS, or export its graph and load it with
+  `snapshot`.
 - Yarn Plug'n'Play is not supported (use `nodeLinker: node-modules` with Yarn).
 - Nest's preview mode omits a few edge-case injections (such as property
   injection inside a request-scoped subtree); the extractor fills those in using

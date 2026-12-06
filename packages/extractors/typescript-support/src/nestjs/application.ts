@@ -50,6 +50,16 @@ function moduleFormat(root: string, file: string): Format {
     : {kind: 'commonjs'}
 }
 
+/** Whether loading failed because Node ran code as a native ES module, not for an unrelated reason such as a missing package. */
+function esModuleFailure(error: unknown): boolean {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined
+  return (
+    code === 'ERR_REQUIRE_ESM' ||
+    code === 'ERR_REQUIRE_ASYNC_MODULE' ||
+    /is not defined in ES module scope|Cannot use import statement outside a module/u.test(describe(error))
+  )
+}
+
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
 export async function composeApplication({root, core, moduleFile, moduleName, entry, include}: Application): Promise<Extraction> {
   const load = createRequire(path.join(core.directory, 'package.json'))
@@ -60,7 +70,7 @@ export async function composeApplication({root, core, moduleFile, moduleName, en
   } catch (error) {
     const relative = slash(path.relative(root, moduleFile))
     const format = moduleFormat(root, moduleFile)
-    if (format.kind === 'module') {
+    if (format.kind === 'module' && esModuleFailure(error)) {
       throw new Error(
         `nestjs-di cannot load ${relative}: ${format.reason}, so Node runs it as a native ES module, and nestjs-di loads applications only as CommonJS (${describe(error)}). ` +
           `Applications that run as native ES modules are not supported; see ${LIMITATIONS}`,

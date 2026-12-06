@@ -6,7 +6,7 @@ import type {ArrowBox, Point} from '../edge-arrows.js'
 import {sBend} from '../routes/s-bend.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
 import {contains, outward} from './boxes.js'
-import {boxEdgeTurn, corridorRoute, fitTrack, type EdgeTurn} from './corridor.js'
+import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {flowingRoute} from './flowing.js'
 import {routeAroundCards} from './grid.js'
 import {finishArrow, roundedRoute} from './paths.js'
@@ -29,8 +29,10 @@ const overlapSpacing = 2
  * @param style - `curved` (the default) for flowing routes, `orthogonal` for straight runs with rounded corners.
  * @param ports - Where on the source and target boxes the arrow leaves and arrives, instead of the nearest sides.
  * @param outset - How far outside the target's box the head's tip stops.
- * @returns The path `d` (from `start` to the head's `base`), the endpoints with `end` at the head's tip, and the
- *   S turns a downward route takes, for `routeTracks`.
+ * @param tracks - Where a downward arrow's S runs sit off their bands' middles (see `routeBoxEdge`).
+ * @param lane - Where a drafted arrow's run down a corridor sits off its middle (see `routeBoxEdge`).
+ * @returns The path `d` (from `start` to the head's `base`), the endpoints with `end` at the head's tip, the
+ *   S turns a downward route takes, for `routeTracks`, and its run down a corridor, for `corridorLanes`.
  * @throws `NoRouteError` when no route around the cards can be found (see `routeBoxEdge`, which returns that case),
  *   and `RangeError` for boxes that can't be joined at all, such as ones with non-finite coordinates.
  */
@@ -42,8 +44,9 @@ export function boxEdge(
   ports: {start?: Point; end?: Point} = {},
   outset = cardBorderOutset(),
   tracks: readonly number[] = [],
+  lane = 0,
 ): BoxEdge {
-  const routed = routeBoxEdge(from, target, obstacles, style, ports, outset, tracks)
+  const routed = routeBoxEdge(from, target, obstacles, style, ports, outset, tracks, lane)
   if ('blocked' in routed) throw new NoRouteError(routed)
   return routed
 }
@@ -60,6 +63,8 @@ export interface BoxEdge {
   end: Point
   /** The S turns a downward route takes, for `routeTracks`. */
   turns?: EdgeTurn[]
+  /** A drafted route's run down a corridor between cards, for `corridorLanes`. */
+  corridor?: CorridorRun
 }
 
 /**
@@ -106,6 +111,11 @@ export function routeBoxEdge(
    * one per S it turns on (`turns` of the result), in order from its source.
    */
   tracks: readonly number[] = [],
+  /**
+   * Where a drafted arrow's run down a corridor between cards sits off the corridor's middle, when runs share it (see
+   * `corridorLanes`); kept inside the corridor.
+   */
+  lane = 0,
 ): BoxEdge | BlockedBoxEdge {
   for (const box of [from, target, ...obstacles]) {
     if (![box.x, box.y, box.width, box.height].every(Number.isFinite) || box.width < 0 || box.height < 0) {
@@ -196,7 +206,7 @@ export function routeBoxEdge(
   if (!intersects && style === 'curved') return direct
   // Down past a card in the way: drafted like a graph route around cards, through the corridor between columns.
   if (s && style === 'curved') {
-    const corridor = corridorRoute(start, end, obstacles, cards, edgeArrowHeadLength, [tracks[0] ?? 0, tracks[1] ?? 0], outset)
+    const corridor = corridorRoute(start, end, obstacles, cards, edgeArrowHeadLength, [tracks[0] ?? 0, tracks[1] ?? 0], outset, lane)
     if (corridor) return corridor
   }
   const sourceContacts = [

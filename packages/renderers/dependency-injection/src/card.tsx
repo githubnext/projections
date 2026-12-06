@@ -1,6 +1,7 @@
 import {useMemo, type CSSProperties, type KeyboardEvent} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {
+  corridorLanes,
   routeBoxEdge,
   cardBorderOutset,
   routeRadius,
@@ -191,7 +192,7 @@ export function routeLinks(
       downward(link)
         ? {start: startOf(link), end: {x: arrival.get(link.key)!, y: link.to.y - outset}}
         : ({} as {start?: Point; end?: Point})
-    const route = (link: DiLinkFrame, tracks: readonly number[] = []) => {
+    const route = (link: DiLinkFrame, tracks: readonly number[] = [], lane = 0) => {
       const from = cards.get(link.fromId)!,
         to = cards.get(link.toId)!
       const ports = portsOf(link)
@@ -205,11 +206,18 @@ export function routeLinks(
         ports,
         outset,
         tracks,
+        lane,
       )
       return 'blocked' in routed ? {...routed.least, crossing: routed.crossed.map(index => others[index]![0])} : routed
     }
-    // Every S the arrows turn on, then again with the runs that share a gap on separate tracks (see the kit's `routeTracks`).
-    const first = links.map(link => ({link, turns: route(link).turns ?? []}))
+    // Every run down a corridor, on lanes of their own where they share one (see the kit's `corridorLanes`); then every S
+    // the arrows turn on, then again with the runs that share a gap on separate tracks (see the kit's `routeTracks`).
+    const plain = links.map(link => route(link))
+    const lanes = new Map(corridorLanes(plain.map(routed => routed.corridor)).map((lane, index) => [links[index]!.key, lane]))
+    const first = links.map((link, index) => ({
+      link,
+      turns: ((lanes.get(link.key) ?? 0) === 0 ? plain[index]! : route(link, [], lanes.get(link.key))).turns ?? [],
+    }))
     const turns = first.flatMap(({link, turns: linkTurns}) => linkTurns.map((turn, index) => ({...turn, key: link.key, index})))
     const tracks = new Map<string, number[]>()
     routeTracks(turns).forEach((track, index) => {
@@ -217,12 +225,12 @@ export function routeLinks(
       tracks.set(turn.key, [...(tracks.get(turn.key) ?? [])])
       tracks.get(turn.key)![turn.index] = track
     })
-    return {route, turns, tracks}
+    return {route, turns, tracks, lanes}
   }
   // A card whose arrows its row's gap can't hold on tracks of their own (a run held short of its track) keeps one trunk.
   const fromOf = new Map(links.map(link => [link.key, link.fromId]))
   const first = laidOut(departure)
-  let {route, tracks} = first
+  let {route, tracks, lanes} = first
   const {turns} = first
   const cramped = new Set(
     turns.flatMap(turn => {
@@ -231,8 +239,8 @@ export function routeLinks(
       return departure.has(turn.key) && Math.abs(track) > slack + 0.01 ? [fromOf.get(turn.key)] : []
     }),
   )
-  if (cramped.size) ({route, tracks} = laidOut(new Map([...departure].filter(([key]) => !cramped.has(fromOf.get(key))))))
-  return new Map(links.map(link => [link.key, route(link, tracks.get(link.key) ?? [])] as const))
+  if (cramped.size) ({route, tracks, lanes} = laidOut(new Map([...departure].filter(([key]) => !cramped.has(fromOf.get(key))))))
+  return new Map(links.map(link => [link.key, route(link, tracks.get(link.key) ?? [], lanes.get(link.key) ?? 0)] as const))
 }
 
 /** Each link's origin dot, for the kit's `EdgeOrigins`: where its route starts, in its line's color as drawn now. */

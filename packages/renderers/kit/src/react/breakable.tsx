@@ -36,7 +36,7 @@ const endsInBreak = /[_./\-,:\s]$/u
 
 /**
  * Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
- * opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+ * opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name or a bracket opening arguments, an index or a generic (`textSegments`), and nowhere inside a
  * word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
  * (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
  * that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.

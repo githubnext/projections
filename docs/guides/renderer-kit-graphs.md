@@ -18,10 +18,11 @@ For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
 versions, and values wrap with `wrapText` and the card expands to hold them.
 Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name, never inside a word. Only
-a word longer than a whole line is cut with an ellipsis, and the card's tooltip
-has it whole. If a value exceeds six lines, the card notes that the full value
-is in the detail panel.
+a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
+opens an argument list, index or generic, never inside a word. Only a word
+longer than a whole line is cut with an ellipsis, and the card's tooltip has it
+whole. If a value exceeds six lines, the card notes that the full value is in
+the detail panel.
 
 Several props tailor how cards look and behave:
 

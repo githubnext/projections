@@ -44,13 +44,16 @@ const sides = ['left', 'right'] as const
 /** How far a box's side is from its container's, inward. */
 const inward = (box: DOMRect, outer: DOMRect, side: Side) => (side === 'left' ? box.left - outer.left : outer.right - box.right)
 
-/** Whether a row draws its container's edge along a side: itself, or a shown cell at that side its full height. */
+/**
+ * Whether a row draws its container's edge along a side: itself, or a shown cell at that side its full height (less
+ * the row's top and bottom lines, and a rounding's fraction).
+ */
 function rowDraws(row: Element, side: Side): boolean {
   if (drawsSide(getComputedStyle(row), side)) return true
   const box = row.getBoundingClientRect()
   return [...row.children].some(cell => {
     const at = cell.getBoundingClientRect()
-    return Math.abs(inward(at, box, side)) <= 1 && at.height >= box.height - 2 && visible(cell) && drawsSide(getComputedStyle(cell), side)
+    return Math.abs(inward(at, box, side)) <= 1 && at.height >= box.height - 2.5 && visible(cell) && drawsSide(getComputedStyle(cell), side)
   })
 }
 

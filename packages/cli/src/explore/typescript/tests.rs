@@ -579,9 +579,57 @@ fn a_pattern_export_of_every_module_is_capped_and_never_spells_a_fixed_export_ag
         needs[0]["message"]
             .as_str()
             .unwrap()
-            .contains("reaches 83 modules, more than the 64 entry points"),
+            .contains("reaches 80 modules, more than the 64 entry points"),
         "{needs:?}"
     );
+    let package = |manifest: &str, entry: &str, directories: &[&str], each: usize| {
+        let mut written: Vec<(String, String)> = vec![
+            ("package.json".to_owned(), manifest.to_owned()),
+            ("tsconfig.json".to_owned(), "{}".to_owned()),
+            ("index.ts".to_owned(), entry.to_owned()),
+            ("cjs.ts".to_owned(), "export const board = 1;".to_owned()),
+        ];
+        for directory in directories {
+            written.extend((0..each).map(|index| (format!("{directory}/m{index}.ts"), format!("export const m{index} = {index};"))));
+        }
+        let files: Vec<(&str, &str)> = written.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+        let (root, listed) = repository(&files);
+        proposals(root.path(), &listed)
+    };
+    let messages = |found: &[Value]| -> Vec<String> {
+        found[0]["needs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|need| need["message"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Conditions reaching different modules reach all of them together.
+    let found = package(
+        r#"{"name": "@acme/board", "exports": {".": "./index.ts", "./*": {"browser": "./browser/*.ts", "node": "./node/*.ts"}}}"#,
+        "export const board = 1;",
+        &["browser", "node"],
+        40,
+    );
+    let needs = messages(&found);
+    assert!(needs.len() == 1 && needs[0].contains("reaches 80 modules"), "{needs:?}");
+    // A placeholder `.` beside a capped pattern is still a package with an API, which the need asks to name.
+    let found = package(
+        r#"{"name": "@acme/board", "exports": {".": "./index.ts", "./*": "./lib/*.ts"}}"#,
+        "export {};",
+        &["lib"],
+        70,
+    );
+    assert!(messages(&found)[0].contains("reaches 70 modules"), "{found:?}");
+    // Named entry points can't name an export with several sources either.
+    let found = package(
+        r#"{"name": "@acme/board", "exports": {".": {"import": "./index.ts", "require": "./cjs.ts"}, "./*": "./lib/*.ts"}}"#,
+        "export const board = 1;",
+        &["lib"],
+        70,
+    );
+    let needs = messages(&found);
+    assert!(needs.iter().any(|need| need.contains("has several sources")), "{needs:?}");
 }
 
 #[test]

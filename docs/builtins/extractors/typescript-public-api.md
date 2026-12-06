@@ -63,10 +63,14 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. Once a declared prepare step builds the package (a
-build, `tsc` or compile command run from its directory, or from above it without
-a workspace filter or with one that names it), the need is met for every
-revision and explore no longer lists it.
+`compilerOptions.paths`. Once a declared prepare step builds the package, the
+need is met for every revision and explore no longer lists it. A step builds it
+when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
+the package's directory or above it, or for a selection (`--filter`,
+`--workspace`, `--scope`, `--projects`) that names the package or a pattern
+matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
+so the need stays listed.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points, unless their tsconfigs include more than

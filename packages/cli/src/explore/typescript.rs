@@ -17,6 +17,7 @@ mod entries;
 mod group;
 mod imports;
 mod plan;
+mod prepare;
 pub(super) mod tsconfig;
 mod versions;
 

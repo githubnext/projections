@@ -141,21 +141,39 @@ pub fn reported(stderr: &str) -> Option<String> {
 }
 
 /// The SDK's report `first` of a tool that failed (`Extractor <id>: … exited with exit status: 1: ` and the first
-/// line the tool said), naming why: when the tool's first line doesn't (a warning it printed before failing, as
-/// Django's `UserWarning: SECRET_KEY …` before an `ImportError`), the last error line it said after it (`rest`), else
-/// its first and last lines. `None` when `first` reports no tool that failed, or the tool's first line is an error.
+/// line the tool said, if it said anything on it), naming why: when the tool's first line doesn't (a warning it
+/// printed before failing, as Django's `UserWarning: SECRET_KEY …` before an `ImportError`), the last error line it
+/// said after it (`rest`), else its first and last lines. `None` when `first` reports no tool that failed, or the
+/// tool's first line is an error.
 fn tool_failure(first: &str, rest: &[&str]) -> Option<String> {
-    static EXITED: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"exited with (?:exit )?(?:status|code):? -?[0-9]+: ").expect("a valid pattern"));
+    static EXITED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"exited with (?:exit )?(?:status|code):? -?[0-9]+:(?: |$)").expect("a valid pattern")
+    });
     let at = EXITED.find(first)?.end();
-    let (context, said) = first.split_at(at);
-    if is_error(said) {
+    let (context, said) = (first[..at].trim_end(), first[at..].trim());
+    let names = |line: &str| is_error(line) || error_line(line);
+    if names(said) {
         return None;
     }
-    if let Some(error) = rest.iter().rev().find(|line| is_error(line)) {
-        return Some(format!("{context}{error}"));
+    if let Some(error) = rest.iter().rev().find(|line| names(line)) {
+        return Some(format!("{context} {error}"));
     }
-    rest.last().map(|last| format!("{context}{said} … {last}"))
+    let last = rest.last()?;
+    Some(if said.is_empty() {
+        format!("{context} {last}")
+    } else {
+        format!("{context} {said} … {last}")
+    })
+}
+
+/// An error line: `error: …`, a compiler's or MSBuild's `error CS0246: …` (after a location, as in
+/// `App.csproj : error NETSDK1147: …`), `Error: …`, `System.IO.IOException: …`, `error[E0425]: …` or `fatal: …`.
+pub fn error_line(line: &str) -> bool {
+    static ERROR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?:^|[\s:)])error(?:\s+[A-Z]+[0-9]+)?\s?:|^error\[|^(?:Uncaught\s+)?[\w.$]*(?:Error|Exception):|^fatal:")
+            .expect("a valid pattern")
+    });
+    ERROR.is_match(line)
 }
 
 /// A Rust panic's message: `thread 'main' panicked at src/main.rs:3:5:` then the
@@ -417,6 +435,20 @@ Could not reach the database";
         assert_eq!(
             reported(plain).unwrap(),
             "Extractor x: Extractor tool t failed: t exited with exit status: 2: Loading settings … Could not reach the database"
+        );
+        // A compiler's error between a warning and the tool's last words, and a first line the tool left blank.
+        let build =
+            "Extractor x: Extractor tool dotnet failed: dotnet exited with exit status: 1: warning NU1903: Package has a vulnerability
+/src/App.csproj : error NU1301: Unable to load the service index
+Build FAILED.";
+        assert_eq!(
+            reported(build).unwrap(),
+            "Extractor x: Extractor tool dotnet failed: dotnet exited with exit status: 1: /src/App.csproj : error NU1301: Unable to load the service index"
+        );
+        let blank = "Extractor x: Extractor tool t failed: t exited with exit status: 1:   \nError: missing config";
+        assert_eq!(
+            reported(blank).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config"
         );
         // A tool whose first line is the error keeps it.
         let first = "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config\nlater: note";

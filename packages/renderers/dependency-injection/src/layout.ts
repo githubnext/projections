@@ -31,6 +31,11 @@ export interface DiPosition {
   y: number
   /** The row the unit sits in, from the top: its layer's, or one of the rows a wide layer wraps into. */
   depth: number
+  /**
+   * Whether its layer wraps into rows. Arrows leaving such a layer's upper rows run down the gaps between the cards of
+   * the rows below, where arrows to other units can share a run (see the renderer's docs).
+   */
+  wrapped: boolean
 }
 
 /**
@@ -121,14 +126,11 @@ export function layoutDiModel(model: DiModel, height: number = diMetrics.height)
   let row = 0
   for (const layer of layers) {
     const rows = layer.length > wrapLayer ? wrapRows(layer.map(() => 1)).map(cells => cells.flatMap(cell => layer[cell] ?? [])) : [layer]
+    const wrapped = rows.length > 1
     for (const cells of rows) {
-      cells.forEach((id, position) => {
-        positions.set(id, {
-          x: (position - (cells.length - 1) / 2) * step,
-          y: row * (height + diMetrics.rowGap),
-          depth: row,
-        })
-      })
+      for (const [position, id] of cells.entries()) {
+        positions.set(id, {x: (position - (cells.length - 1) / 2) * step, y: row * (height + diMetrics.rowGap), depth: row, wrapped})
+      }
       row++
     }
   }

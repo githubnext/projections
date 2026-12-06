@@ -816,6 +816,14 @@ opens on empty canvas above it. Neither edge cuts a box the view reaches, as non
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
 the view's edge, on the host's column.
 
+### `contextLength`
+
+```ts
+contextLength(kind: KindLineText | undefined): number
+```
+
+How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`).
+
 ### `ContextPaths`
 
 ```ts
@@ -1081,6 +1089,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `"text": string` | The text, verbatim. |
 | `tone` | `"tone"?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -1109,7 +1118,6 @@ the card's top-left corner.
 
 | Member | Signature | Description |
 |---|---|---|
-| `contextNote` | `"contextNote"?: false \| true` | Whether its kind line's note describes the view around it rather than it (see `KindLineText.context`). |
 | `cut` | `"cut": Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
 | `height` | `"height": number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `"lines": Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
@@ -2494,6 +2502,15 @@ class NoRouteError extends Error
 | `prepareStackTrace` | `static "prepareStackTrace"(err: Error, stackTraces: Array<CallSite>): any` |  |
 | `stack` | `"stack"?: string` |  |
 | `stackTraceLimit` | `static "stackTraceLimit": number` |  |
+
+### `noteParts`
+
+```ts
+noteParts(shown: string, context: number): Array<{ "context": false | true; "text": string }>
+```
+
+A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
 ### `numericValue`
 

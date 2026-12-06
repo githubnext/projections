@@ -49,9 +49,17 @@ export const PRICES = {
     'webkit-desktop': 18.8,
     'chromium-mobile': 20.2,
     'webkit-mobile': 19.6,
+    // The timed checks alone: the job's build, and about three minutes of tests.
+    performance: 13,
   } as Record<string, number>,
   /** A harness job narrowed to some renderers, by project. */
-  narrowed: {'chromium-desktop': 15.7, 'webkit-desktop': 16.4, 'chromium-mobile': 15.1, 'webkit-mobile': 19} as Record<string, number>,
+  narrowed: {
+    'chromium-desktop': 15.7,
+    'webkit-desktop': 16.4,
+    'chromium-mobile': 15.1,
+    'webkit-mobile': 19,
+    performance: 13,
+  } as Record<string, number>,
   macos: {full: 27.1, narrowed: 18.6},
   rest: {
     setup: 12.4,

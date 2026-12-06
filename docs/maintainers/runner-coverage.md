@@ -247,6 +247,13 @@ but missing tools or broken native tests fail explicitly when enabled.
   6.19.3 schema-engine output: multi-file schemas and folders, mapped and native
   types, defaults, indexes, keys, relations, views, composite types, semantic
   changes, and malformed schemas.
+- `jpa-schema`: Static parsing of synthetic Java (`jakarta.persistence` and
+  `javax.persistence`) and Kotlin entities: mapped superclasses, embeddables
+  with overrides, enums, every relationship kind with default and declared join
+  columns and join tables, element collections, composite and derived
+  identifiers, single-table, joined and table-per-class inheritance, constants
+  as annotation arguments, JPA and Spring Boot physical naming, sources without
+  entities, and malformed sources.
 - `rails-schema`: Static `db/schema.rb` parsing of Rails 7.1 PostgreSQL and
   Rails 6 MySQL dumps: implicit, typed, and composite primary keys, sized,
   array, virtual, and enum columns, lambda defaults, expression/partial/fulltext

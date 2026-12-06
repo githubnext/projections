@@ -43,6 +43,7 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("django-schema", json!({"settings": "shop.settings"}), "absent"),
         ("code-statistics", json!({}), "present"),
         ("prisma-schema", json!({}), "absent"),
+        ("jpa-schema", json!({}), "absent"),
         ("rails-schema", json!({}), "absent"),
         ("rails-routes", json!({}), "absent"),
         ("renderer-scenarios", json!({}), "present"),

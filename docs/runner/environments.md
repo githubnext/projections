@@ -41,10 +41,13 @@ as a projection definition—see the
 Before running a toolchain extractor in a workspace, Projections runs each
 prepare step in order whenever its key hash—computed from its argv, directory,
 variable names, and each matched file's path and Git blob—differs from the last
-successful run in that workspace. Each run is recorded with its key, timestamp,
-duration, and log (up to the first 4 MiB). If a step fails, the extraction stops
-immediately with an error naming the step, its log path, and the tail of the
-log.
+successful run in that workspace. Once a step runs, every step after it runs
+too, whatever its own key: what the earlier step wrote may undo what a later one
+did, as a fresh install undoes a later step that adds a package to it. `doctor`
+reports such a step as stale, naming the earlier step. Each run is recorded with
+its key, timestamp, duration, and log (up to the first 4 MiB). If a step fails,
+the extraction stops immediately with an error naming the step, its log path,
+and the tail of the log.
 
 What prepare steps install or generate stays on disk for the extractor to read
 by path, but it isn't part of the revision: the runner lists the revision's own

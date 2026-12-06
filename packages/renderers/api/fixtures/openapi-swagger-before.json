@@ -1,0 +1,1198 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:write)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "items.write"
+          }
+        ],
+        "method": "POST",
+        "operationId": "Items_Create",
+        "path": "/items",
+        "signature": "Items_Create(body: Item) → 201: Item, 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Items_Create",
+      "kind": "operation",
+      "label": "POST /items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "items.write"
+          }
+        ],
+        "method": "DELETE",
+        "operationId": "Items_Delete",
+        "path": "/items/{id}",
+        "signature": "Items_Delete(id) → 204, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Items_Delete",
+      "kind": "operation",
+      "label": "DELETE /items/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "items.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Items_Get",
+        "path": "/items/{id}",
+        "signature": "Items_Get(id) → 200: Item, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Items_Get",
+      "kind": "operation",
+      "label": "GET /items/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "items.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Items_List",
+        "path": "/items",
+        "signature": "Items_List(page) → 200: Item[], 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Items_List",
+      "kind": "operation",
+      "label": "GET /items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:write)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "orders.write"
+          }
+        ],
+        "method": "POST",
+        "operationId": "Orders_Create",
+        "path": "/orders",
+        "signature": "Orders_Create(body: Order) → 201: Order, 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Orders_Create",
+      "kind": "operation",
+      "label": "POST /orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "orders.write"
+          }
+        ],
+        "method": "DELETE",
+        "operationId": "Orders_Delete",
+        "path": "/orders/{id}",
+        "signature": "Orders_Delete(id) → 204, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Orders_Delete",
+      "kind": "operation",
+      "label": "DELETE /orders/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "orders.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Orders_Get",
+        "path": "/orders/{id}",
+        "signature": "Orders_Get(id) → 200: Order, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Orders_Get",
+      "kind": "operation",
+      "label": "GET /orders/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "orders.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Orders_List",
+        "path": "/orders",
+        "signature": "Orders_List(page) → 200: Order[], 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Orders_List",
+      "kind": "operation",
+      "label": "GET /orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:write)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "shipments.write"
+          }
+        ],
+        "method": "POST",
+        "operationId": "Shipments_Create",
+        "path": "/shipments",
+        "signature": "Shipments_Create(body: Shipment) → 201: Shipment, 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Shipments_Create",
+      "kind": "operation",
+      "label": "POST /shipments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "shipments.write"
+          }
+        ],
+        "method": "DELETE",
+        "operationId": "Shipments_Delete",
+        "path": "/shipments/{id}",
+        "signature": "Shipments_Delete(id) → 204, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Shipments_Delete",
+      "kind": "operation",
+      "label": "DELETE /shipments/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "shipments.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Shipments_Get",
+        "path": "/shipments/{id}",
+        "signature": "Shipments_Get(id) → 200: Shipment, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Shipments_Get",
+      "kind": "operation",
+      "label": "GET /shipments/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "shipments.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Shipments_List",
+        "path": "/shipments",
+        "signature": "Shipments_List(page) → 200: Shipment[], 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Shipments_List",
+      "kind": "operation",
+      "label": "GET /shipments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:write)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "suppliers.write"
+          }
+        ],
+        "method": "POST",
+        "operationId": "Suppliers_Create",
+        "path": "/suppliers",
+        "signature": "Suppliers_Create(body: Supplier) → 201: Supplier, 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Suppliers_Create",
+      "kind": "operation",
+      "label": "POST /suppliers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "suppliers.write"
+          }
+        ],
+        "method": "DELETE",
+        "operationId": "Suppliers_Delete",
+        "path": "/suppliers/{id}",
+        "signature": "Suppliers_Delete(id) → 204, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Suppliers_Delete",
+      "kind": "operation",
+      "label": "DELETE /suppliers/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "suppliers.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Suppliers_Get",
+        "path": "/suppliers/{id}",
+        "signature": "Suppliers_Get(id) → 200: Supplier, 404: NotFound, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Suppliers_Get",
+      "kind": "operation",
+      "label": "GET /suppliers/{id}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:read)"
+          },
+          {
+            "name": "x-acme-permission",
+            "value": "suppliers.read"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Suppliers_List",
+        "path": "/suppliers",
+        "signature": "Suppliers_List(page) → 200: Supplier[], 401: Unauthorized, default: Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "operation:Suppliers_List",
+      "kind": "operation",
+      "label": "GET /suppliers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "pattern",
+            "quiet": true,
+            "value": "^[A-Z]{3}-[0-9]+$"
+          }
+        ],
+        "signature": "path id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "parameter:id",
+      "kind": "parameter",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "int32"
+          }
+        ],
+        "signature": "query page?: integer(minimum: 1) = 1"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "parameter:page",
+      "kind": "parameter",
+      "label": "page"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "response:NotFound",
+      "kind": "response",
+      "label": "NotFound"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "response:Problem",
+      "kind": "response",
+      "label": "Problem"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "response:Unauthorized",
+      "kind": "response",
+      "label": "Unauthorized"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Item",
+      "kind": "schema",
+      "label": "Item"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Item id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name?: string(maxLength: 200)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Item name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Item status",
+      "kind": "property",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "date-time"
+          }
+        ],
+        "signature": "updated?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Item updated",
+      "kind": "property",
+      "label": "updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Order",
+      "kind": "schema",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Order id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name?: string(maxLength: 200)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Order name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Order status",
+      "kind": "property",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "date-time"
+          }
+        ],
+        "signature": "updated?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Order updated",
+      "kind": "property",
+      "label": "updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Problem",
+      "kind": "schema",
+      "label": "Problem"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "code?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Problem code",
+      "kind": "property",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "message?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Problem message",
+      "kind": "property",
+      "label": "message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Shipment",
+      "kind": "schema",
+      "label": "Shipment"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Shipment id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name?: string(maxLength: 200)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Shipment name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Shipment status",
+      "kind": "property",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "date-time"
+          }
+        ],
+        "signature": "updated?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Shipment updated",
+      "kind": "property",
+      "label": "updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "enum(string)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status",
+      "kind": "schema",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"active\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"active\"",
+      "kind": "value",
+      "label": "active"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"archived\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"archived\"",
+      "kind": "value",
+      "label": "archived"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"draft\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"draft\"",
+      "kind": "value",
+      "label": "draft"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"paused\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"paused\"",
+      "kind": "value",
+      "label": "paused"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Supplier",
+      "kind": "schema",
+      "label": "Supplier"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Supplier id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name?: string(maxLength: 200)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Supplier name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Supplier status",
+      "kind": "property",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "date-time"
+          }
+        ],
+        "signature": "updated?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Supplier updated",
+      "kind": "property",
+      "label": "updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "oauth2 accessCode(inventory:audit, inventory:read, inventory:write)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "security:oauth",
+      "kind": "security-scheme",
+      "label": "oauth"
+    }
+  ],
+  "metadata": {
+    "document": "swagger.yaml",
+    "limitations": [
+      "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
+      "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
+      "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
+      "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline."
+    ],
+    "specification": "Swagger",
+    "specificationVersion": "2.0",
+    "title": "Inventory",
+    "version": "2.0"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20id",
+      "kind": "contains",
+      "to": "schema:Item id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20name",
+      "kind": "contains",
+      "to": "schema:Item name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20status",
+      "kind": "contains",
+      "to": "schema:Item status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20updated",
+      "kind": "contains",
+      "to": "schema:Item updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Order",
+      "id": "contains:schema%3AOrder:schema%3AOrder%20id",
+      "kind": "contains",
+      "to": "schema:Order id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Order",
+      "id": "contains:schema%3AOrder:schema%3AOrder%20name",
+      "kind": "contains",
+      "to": "schema:Order name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Order",
+      "id": "contains:schema%3AOrder:schema%3AOrder%20status",
+      "kind": "contains",
+      "to": "schema:Order status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Order",
+      "id": "contains:schema%3AOrder:schema%3AOrder%20updated",
+      "kind": "contains",
+      "to": "schema:Order updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Problem",
+      "id": "contains:schema%3AProblem:schema%3AProblem%20code",
+      "kind": "contains",
+      "to": "schema:Problem code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Problem",
+      "id": "contains:schema%3AProblem:schema%3AProblem%20message",
+      "kind": "contains",
+      "to": "schema:Problem message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Shipment",
+      "id": "contains:schema%3AShipment:schema%3AShipment%20id",
+      "kind": "contains",
+      "to": "schema:Shipment id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Shipment",
+      "id": "contains:schema%3AShipment:schema%3AShipment%20name",
+      "kind": "contains",
+      "to": "schema:Shipment name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Shipment",
+      "id": "contains:schema%3AShipment:schema%3AShipment%20status",
+      "kind": "contains",
+      "to": "schema:Shipment status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Shipment",
+      "id": "contains:schema%3AShipment:schema%3AShipment%20updated",
+      "kind": "contains",
+      "to": "schema:Shipment updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22active%22",
+      "kind": "contains",
+      "to": "schema:Status \"active\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22archived%22",
+      "kind": "contains",
+      "to": "schema:Status \"archived\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22draft%22",
+      "kind": "contains",
+      "to": "schema:Status \"draft\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22paused%22",
+      "kind": "contains",
+      "to": "schema:Status \"paused\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Supplier",
+      "id": "contains:schema%3ASupplier:schema%3ASupplier%20id",
+      "kind": "contains",
+      "to": "schema:Supplier id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Supplier",
+      "id": "contains:schema%3ASupplier:schema%3ASupplier%20name",
+      "kind": "contains",
+      "to": "schema:Supplier name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Supplier",
+      "id": "contains:schema%3ASupplier:schema%3ASupplier%20status",
+      "kind": "contains",
+      "to": "schema:Supplier status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Supplier",
+      "id": "contains:schema%3ASupplier:schema%3ASupplier%20updated",
+      "kind": "contains",
+      "to": "schema:Supplier updated"
+    }
+  ],
+  "schema": "api/v0"
+}

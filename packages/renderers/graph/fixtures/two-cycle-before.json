@@ -1,0 +1,24 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "namespace:http",
+      "kind": "namespace",
+      "label": "http"
+    },
+    {
+      "id": "module:http.matcher",
+      "kind": "module",
+      "label": "http.matcher"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "registers:http->http.matcher",
+      "kind": "registers",
+      "from": "namespace:http",
+      "to": "module:http.matcher"
+    }
+  ]
+}

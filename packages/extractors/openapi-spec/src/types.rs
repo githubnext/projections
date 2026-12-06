@@ -1,8 +1,10 @@
-//! Schemas written as type expressions: `Pet` for a reference, `string($uuid)`,
+//! Schemas written as type expressions: `Pet` for a reference, `string(maxLength: 36)`,
 //! `Pet[]`, `"available" | "sold"`, `{ id: integer, tag?: string }`.
 //!
 //! A referenced schema reads as its name rather than its contents, so a change
-//! to a shared schema shows once, on that schema, and not on every use.
+//! to a shared schema shows once, on that schema, and not on every use. A
+//! type's `format` and `pattern` are details apart from it (`Document::detail`),
+//! so a changed pattern doesn't rewrite the signature it is in.
 
 use crate::document::Document;
 pub use crate::text::{constraints, grouped};
@@ -14,7 +16,7 @@ const DEPTH: usize = 3;
 
 /// A JSON value as a literal: `"sold"`, `3`, `null`.
 pub fn literal(value: &Value) -> String {
-    serde_json::to_string(value).unwrap_or_default()
+    crate::json::text(value)
 }
 
 /// The type expression of `schema`, with inline objects written out up to `depth`.
@@ -28,6 +30,7 @@ pub fn type_of(document: &Document, schema: &Value, depth: usize) -> String {
     if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
         return document.schema_name(reference);
     }
+    details(document, object);
     let mut parts = Vec::new();
     if let Some(value) = object.get("const") {
         parts.push(literal(value));
@@ -38,7 +41,8 @@ pub fn type_of(document: &Document, schema: &Value, depth: usize) -> String {
     }
     parts.extend(composition(document, object, depth));
     if let Some(not) = object.get("not") {
-        parts.push(format!("not {}", grouped(type_of(document, not, depth))));
+        let not = document.within("not", || type_of(document, not, depth));
+        parts.push(format!("not {}", grouped(not)));
     }
     let text = match parts.len() {
         0 => "any".to_owned(),
@@ -49,6 +53,15 @@ pub fn type_of(document: &Document, schema: &Value, depth: usize) -> String {
         format!("{} | null", grouped_intersection(text))
     } else {
         text
+    }
+}
+
+/// Records a schema's `format` and `pattern` as details of the type being written.
+pub fn details(document: &Document, object: &Map<String, Value>) {
+    for key in ["format", "pattern"] {
+        if let Some(value) = object.get(key).and_then(Value::as_str) {
+            document.detail(key, value.to_owned());
+        }
     }
 }
 
@@ -102,7 +115,11 @@ fn members(document: &Document, object: &Map<String, Value>, key: &str, depth: u
     object
         .get(key)
         .and_then(Value::as_array)
-        .map(|items| items.iter().map(|item| type_of(document, item, depth)).collect())
+        .map(|items| {
+            // Each member's details are its own (`oneOf[1] pattern`), so moving a constraint between members is a change.
+            let member = |(index, item)| document.within(&format!("{key}[{index}]"), || type_of(document, item, depth));
+            items.iter().enumerate().map(member).collect()
+        })
         .unwrap_or_default()
 }
 
@@ -168,7 +185,11 @@ fn inline_object(document: &Document, object: &Map<String, Value>, depth: usize)
     sorted.sort_by_key(|(name, _)| *name);
     let mut members: Vec<String> = sorted
         .into_iter()
-        .map(|(name, schema)| member(document, name, schema, required.contains(&name.as_str()), depth + 1))
+        .map(|(name, schema)| {
+            document.within(name, || {
+                member(document, name, schema, required.contains(&name.as_str()), depth + 1)
+            })
+        })
         .collect();
     if let Some(schema) = additional.filter(|value| value.is_object()) {
         members.push(format!("[key: string]: {}", type_of(document, schema, depth + 1)));

@@ -25,6 +25,10 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       'A package\'s "+N dependents" note counts the dependents whose edges aren\'t drawn, and an added edge is drawn: Oban arrives depending on ecto_sql, jason and postgrex, so at After their notes count one fewer than After alone, where those edges are unchanged and undrawn. Cards also share one width from both revisions, so LiveView (0.20.17 Before, 1.0.1 After) wraps its note at a different point.',
   },
+  'github-actions/fanout': {
+    'opens-fitted':
+      "At phone width the view opens at the text floor on the top left corner of the cards it opens on (the kit's `contentStart`): of a diff's changes, the removed jobs at the top of the column and the trigger that links to them, at the far left; and at either side, of every card. A fan-out wider than the view puts that corner in the empty space above the trigger, so the diff opens with none of its changes in view and side by side opens scrolled away from its first card.",
+  },
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',

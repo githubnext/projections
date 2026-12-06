@@ -25,9 +25,22 @@ impl Context {
     /// when any exists. Check auxiliary inputs, whose absence leaves the
     /// subject in place, with [`Context::input_exists`].
     pub fn subject_exists(&self, relative: &str) -> Result<bool> {
-        let exists = self.input_exists(relative)?;
-        self.anchor(relative, exists);
+        let exists = self.exists(relative)?;
+        self.subject_found(relative, exists);
         Ok(exists)
+    }
+
+    /// Records `anchor`, an anchor of the subject the extractor checked itself
+    /// (with matching rules neither [`Context::subject_exists`] nor
+    /// [`Context::subject_matches`] has, such as Node's subpath patterns), as
+    /// they record theirs: as a missing input when it doesn't `exist`, and toward
+    /// the extraction's `presence` ([`Context::finish`]). Check that `anchor` is
+    /// one the extractor may read first, as they do.
+    pub fn subject_found(&self, anchor: &str, exists: bool) {
+        if !exists {
+            self.missing_input(anchor);
+        }
+        self.anchor(anchor, exists);
     }
 
     /// [`Context::subject_exists`] for a glob anchor (in the grammar of
@@ -38,10 +51,7 @@ impl Context {
         ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
-        if !matches {
-            self.missing_input(pattern);
-        }
-        self.anchor(pattern, matches);
+        self.subject_found(pattern, matches);
         Ok(matches)
     }
 

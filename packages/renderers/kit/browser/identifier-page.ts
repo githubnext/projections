@@ -1,6 +1,6 @@
 // The identifier page's script (identifiers.spec.ts bundles it): flag names drawn with the kit's `Identifier` in a
-// narrow card's relationship rows, as a renderer lists a command's flags: alone on their line, beside a note, and as an
-// item of an `Inline` or a `Stack`.
+// narrow card's relationship rows, as a renderer lists a command's flags: alone on their line, beside a note, leading a
+// relationship (`kind → target`), and as an item of an `Inline` or a `Stack`.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -20,6 +20,8 @@ const meta = (text: string, as: 'span' | 'div' = 'span') => h(Text, {variant: 'm
 const layouts = {
   alone: (name: string) => h(Identifier, {children: name}),
   noted: (name: string) => h('span', null, h(Identifier, {children: name}), ' ', meta('string')),
+  // As the scaffolded renderer draws a relationship: its kind, an arrow, then where it leads.
+  related: (name: string) => h('span', null, h(Identifier, {children: name}), ' → :core:notifications'),
   inline: (name: string) =>
     h(Inline, {
       gap: 1,

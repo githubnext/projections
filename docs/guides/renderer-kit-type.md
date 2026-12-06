@@ -17,7 +17,7 @@ instead of a raw size:
 |---|---|---|
 | `title` | Card name | Body size, semibold |
 | `heading` | Section inside a card or group header band | One step smaller, semibold |
-| `kind` | Category word above a title ("Job", "Service") | Smallest step, muted |
+| `kind` | Category word above a title ("Job", "Service") | Smallest step, medium, muted |
 | `label` | Key beside a value ("Runs on") | Muted, matching the value's size |
 | `value` | Body text | Matches surrounding text |
 | `code` | Identifier, path, version, or expression | Monospace, one pixel smaller |

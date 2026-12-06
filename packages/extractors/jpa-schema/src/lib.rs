@@ -88,9 +88,10 @@ pub fn declares_entity(path: &str, source: &str) -> bool {
     let Ok(unit) = parse::parse(source, path, path.ends_with(".kt")) else {
         return false;
     };
-    let mut pending: Vec<&syntax::TypeDecl> = unit.types.iter().collect();
-    while let Some(decl) = pending.pop() {
-        let local = |name: &str| jpa::declared_in(&unit, name);
+    // Each declaration with the types enclosing it, whose names its annotations see.
+    let mut pending: Vec<(&syntax::TypeDecl, Vec<&syntax::TypeDecl>)> = unit.types.iter().map(|decl| (decl, Vec::new())).collect();
+    while let Some((decl, outer)) = pending.pop() {
+        let local = |name: &str| jpa::in_scope(&unit, &outer, name);
         let names = jpa::Names {
             unit: &unit,
             local: &local,
@@ -98,7 +99,9 @@ pub fn declares_entity(path: &str, source: &str) -> bool {
         if jpa::find(names, &decl.annotations, jpa::Family::Persistence, "Entity", false).is_some() {
             return true;
         }
-        pending.extend(&decl.nested);
+        let mut scope = outer.clone();
+        scope.push(decl);
+        pending.extend(decl.nested.iter().map(|nested| (nested, scope.clone())));
     }
     false
 }

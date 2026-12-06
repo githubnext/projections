@@ -86,7 +86,7 @@ impl<'a> Mapper<'a> {
     /// The `@AttributeOverride`s and `@AssociationOverride`s among `annotations`.
     pub(super) fn overrides(&mut self, at: &At<'a>, annotations: &'a [Annotation], parameter: bool) -> Overrides<'a> {
         let index = self.index;
-        let local = |name: &str| index.local(at.file, name);
+        let local = |name: &str| index.local(at, name);
         let names = jpa::Names {
             unit: index.unit(at.file),
             local: &local,

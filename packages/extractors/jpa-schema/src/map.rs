@@ -71,7 +71,12 @@ impl<'a> Mapper<'a> {
     /// A JPA annotation of a type declaration.
     fn type_annotation(&self, ty: usize, simple: &str) -> Option<&'a Annotation> {
         let declared = &self.index.types[ty];
-        let local = |name: &str| self.index.local(declared.file, name);
+        // A type's annotations are written in the scope enclosing it, not inside it.
+        let at = At {
+            file: declared.file,
+            scope: declared.outer.clone(),
+        };
+        let local = |name: &str| self.index.local(&at, name);
         jpa::find(
             self.names(declared.file, &local),
             &declared.decl.annotations,
@@ -90,7 +95,7 @@ impl<'a> Mapper<'a> {
         simple: &str,
         parameter: bool,
     ) -> Option<&'a Annotation> {
-        let local = |name: &str| self.index.local(at.file, name);
+        let local = |name: &str| self.index.local(at, name);
         jpa::find(self.names(at.file, &local), annotations, family, simple, parameter)
     }
 

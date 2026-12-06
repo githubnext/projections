@@ -27,16 +27,15 @@ fn family(package: &str) -> Option<Family> {
     PACKAGES.iter().find(|(name, _)| *name == package).map(|(_, family)| *family)
 }
 
-/// Whether `unit` declares a type named `name`, at any depth.
-pub fn declared_in(unit: &Unit, name: &str) -> bool {
-    let mut pending: Vec<&TypeDecl> = unit.types.iter().collect();
-    while let Some(decl) = pending.pop() {
-        if decl.name == name {
-            return true;
-        }
-        pending.extend(&decl.nested);
-    }
-    false
+/// Whether a type named `name` of `unit` is in scope within `scope`, the types
+/// enclosing what is written there (outermost first): one of them, a member type
+/// of one, or a top-level type of the file. A type nested in another, unrelated
+/// type isn't.
+pub fn in_scope(unit: &Unit, scope: &[&TypeDecl], name: &str) -> bool {
+    scope
+        .iter()
+        .any(|decl| decl.name == name || decl.nested.iter().any(|nested| nested.name == name))
+        || unit.types.iter().any(|decl| decl.name == name)
 }
 
 /// Whether a simple name is a type the compilers find before wildcard imports:

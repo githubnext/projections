@@ -48,11 +48,12 @@ contribute enums and constants.
 An annotation is JPA's when it resolves to `javax.persistence` or
 `jakarta.persistence`: written qualified, imported by name (or under a Kotlin
 alias) or by a wildcard import, which brings in a name only from the package
-that declares it, whatever order the imports come in, and only when no type of
-the file or its package (among the scanned sources) takes the name first. An
-`@Entity` of another package, such as another data store's, isn't read.
-Hibernate's `@OnDelete`, `@ColumnDefault` and `@Formula`, and Bean Validation's
-`@NotNull`, are recognized the same way.
+that declares it, whatever order the imports come in, and only when no type in
+scope takes the name first: an enclosing type, a member type of one, or a type
+of the file or its package among the scanned sources. An `@Entity` of another
+package, such as another data store's, isn't read. Hibernate's `@OnDelete`,
+`@ColumnDefault` and `@Formula`, and Bean Validation's `@NotNull`, are
+recognized the same way.
 
 Types, superclasses, enums and constants are resolved among the scanned sources
 as the compilers resolve them: nested types, an explicit import (which decides

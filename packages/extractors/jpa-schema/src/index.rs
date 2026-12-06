@@ -144,16 +144,17 @@ impl<'a> Index<'a> {
         })
     }
 
-    /// Whether a simple type name written in `file` is taken by a type its file or package declares,
-    /// before any wildcard import: those come first as the compilers resolve names.
-    pub fn local(&self, file: usize, name: &str) -> bool {
-        let unit = self.unit(file);
+    /// Whether a simple type name written at `at` is taken by a type in scope there (an
+    /// enclosing type, a member type of one, or a type of the file or its package)
+    /// before any wildcard import, as the compilers resolve names.
+    pub fn local(&self, at: &At<'a>, name: &str) -> bool {
+        let unit = self.unit(at.file);
         let qualified = if unit.package.is_empty() {
             name.to_owned()
         } else {
             format!("{}.{name}", unit.package)
         };
-        crate::jpa::declared_in(unit, name) || self.find(&qualified).is_some()
+        crate::jpa::in_scope(unit, &at.scope, name) || self.find(&qualified).is_some()
     }
 
     /// A field of a declared type or its companion object, with where it is written.

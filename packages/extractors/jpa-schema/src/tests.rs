@@ -513,6 +513,13 @@ fn local_annotation_types_take_names_before_wildcard_imports() {
     let note = "package shop;\nimport jakarta.persistence.*;\n@Entity class Note { @Id Long id; }";
     assert!(tables(&jpa(&[("shop/Entity.java", annotation), ("shop/Note.java", note)])).is_empty());
     assert_eq!(tables(&jpa(&[("shop/Note.java", note)])), ["table:/Note"]);
+    // A type nested in an unrelated class isn't in scope, and takes nothing; one in an enclosing class is.
+    let unrelated = "import jakarta.persistence.*;\n@Entity class Order { @Id Long id; }\nclass Helpers { @interface Entity {} }";
+    assert_eq!(tables(&jpa(&[("Order.java", unrelated)])), ["table:/Order"]);
+    assert!(declares_entity("Order.java", unrelated));
+    let enclosing = "import jakarta.persistence.*;\nclass Outer { @interface Entity {} @Entity static class Inner { @Id Long id; } }";
+    assert!(tables(&jpa(&[("Outer.java", enclosing)])).is_empty());
+    assert!(!declares_entity("Outer.java", enclosing));
 }
 
 #[test]

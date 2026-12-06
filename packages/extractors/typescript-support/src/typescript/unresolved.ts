@@ -37,6 +37,17 @@ function written(node: ts.TypeNode, source: ts.SourceFile): string {
   return node.getText(source)
 }
 
+/**
+ * Whether an identifier names something declared, through any import alias: a namespace that declares types alone
+ * (`BaseJSX` in `BaseJSX.IntrinsicElements`) has no value, so its type is the checker's error type, yet it resolves.
+ */
+function resolves(checker: ts.TypeChecker, identifier: ts.Identifier): boolean {
+  const symbol = checker.getSymbolAtLocation(identifier)
+  if (!symbol) return false
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+  return (target.declarations?.length ?? 0) > 0
+}
+
 /** Whether a node is a class member the API leaves out: `private`, or named `#private`. */
 function hidden(node: ts.Node): boolean {
   if (!ts.isClassElement(node)) return false
@@ -64,7 +75,13 @@ export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved
       ts.forEachChild(child, part => (part === child.body ? undefined : visit(part)))
     } else if (reference && unresolvedType(checker.getTypeFromTypeNode(child))) {
       at(child, written(child, source))
-    } else if (!reference && ts.isIdentifier(child) && !naming(child) && unresolvedType(checker.getTypeAtLocation(child))) {
+    } else if (
+      !reference &&
+      ts.isIdentifier(child) &&
+      !naming(child) &&
+      !resolves(checker, child) &&
+      unresolvedType(checker.getTypeAtLocation(child))
+    ) {
       at(child, child.text)
     } else {
       ts.forEachChild(child, visit)

@@ -82,8 +82,11 @@ Execution settings control caching and what files an extractor depends on:
   revision is extracted in place, even when Git ignores them, and are otherwise
   unavailable. See [build outputs](../runner/execution.md#build-outputs).
 - `execution.prepare` names the environment's prepare steps the extractor needs
-  before it reads another revision, by ID; `[]` runs none. Omitted, every step
-  runs. See
+  before it reads another revision, by ID; `[]` runs none of them, though the
+  runner still installs a commit's Node packages for an extractor that reads
+  them (see
+  [Node packages](../runner/environments.md#node-packages-a-commit-installs-itself)).
+  Omitted, every step runs. See
   [which projections run them](../runner/environments.md#which-projections-run-prepare-steps).
 
 A definition directory can also contain `environment.json`, the repository's

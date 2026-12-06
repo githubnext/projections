@@ -150,8 +150,12 @@ revision in a workspace, which only an extractor that reads a checkout does:
   declare it.
 - Any other extractor runs every step, unless its definition's
   `execution.prepare` names the ones it needs (`["install", "build"]`), in the
-  environment's order, or none (`[]`). A named step that a revision's
-  environment doesn't declare is passed over.
+  environment's order, or none of them (`[]`). A named step that a revision's
+  environment doesn't declare is passed over. A projection that runs none of the
+  declared steps still gets the runner's own install of a commit's
+  [Node packages](#node-packages-a-commit-installs-itself) when it reads them;
+  `extractor.access: "files"`, or selecting steps that install them, avoids that
+  install.
 - A built-in a custom extractor builds on (`extractor.upstream`) that reads a
   checkout runs the steps the definition's `execution.prepare` names, all of
   them by default, even when the command itself declares `access: files`.
@@ -170,12 +174,15 @@ them all.
 Extractors that read the project's installed Node packages are the exception:
 the built-in `typescript-public-api` and `nestjs-di`, which use the project's
 own TypeScript compiler and the types it resolves, and custom extractors run by
-`node`, `npx`, `tsx`, `ts-node`, `bun` or `bunx`. When the repository declares
-no prepare steps and you pass `--trust`, Projections looks at the JavaScript
+`node`, `npx`, `tsx`, `ts-node`, `bun` or `bunx`. When the projection runs no
+prepare steps and you pass `--trust`, Projections looks at the JavaScript
 lockfiles that govern such an extraction: for the project's directory and each
 file or directory its `inputs` name, the nearest `bun.lock`, `bun.lockb`,
 `pnpm-lock.yaml`, `yarn.lock`, `package-lock.json` or `npm-shrinkwrap.json` at
-or above it.
+or above it. A projection runs no prepare steps when the environment declares
+none, or its definition selects none (`execution.prepare: []`, or names only
+steps a revision doesn't declare); a custom extractor that declares
+`extractor.access: "files"` gets no install either.
 
 - If they all match your working tree's, the commit borrows your installation,
   as above, with no install and no cost.

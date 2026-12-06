@@ -283,7 +283,7 @@ export const DefinitionSchema = define(
               maxItems: 50,
               uniqueItems: true,
               description:
-                "The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none. Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over.",
+                "The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over.",
             }),
           ),
         }),

@@ -712,8 +712,9 @@ fn workflow(runner: usize, steps: u32) -> serde_json::Value {
 
 /// The cards a GitHub Actions image draws for its trigger and jobs, by the fill they share (the commonest colour a
 /// little off the stage's background): each one's fill box, `[left, right, top, bottom]` in pixels, and whether the
-/// card is whole across: just beyond its fill on both sides its border, then the stage's background, which a card cut
-/// off at the image's edge, or at a pane's, lacks.
+/// card is whole across: just beyond its fill on both sides its border, which ends above the card, then the stage's
+/// background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
+/// panes meets the rule, which runs on above it.
 fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
     let (width, height, channels, bytes) = pixels(png);
     let at = |x: u32, y: u32| {
@@ -730,11 +731,10 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
     ranked.sort_by_key(|(colour, count)| (std::cmp::Reverse(*count), *colour));
     let background = ranked[0].0;
     let off = |colour: [u8; 3]| colour.iter().zip(background).map(|(a, b)| a.abs_diff(b)).max().unwrap();
-    let faint = |colour: [u8; 3]| (3..=24).contains(&off(colour));
     let fill = ranked
         .iter()
         .map(|(colour, _)| *colour)
-        .find(|colour| faint(*colour))
+        .find(|colour| (3..=24).contains(&off(*colour)))
         .expect("no card fill");
     let mut seen = vec![false; (width * height) as usize];
     let mut found = vec![];
@@ -763,10 +763,11 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
         let side = |edge: u32, step: i64| {
             let beyond = |distance: i64| {
                 let x = i64::from(edge) + step * distance;
-                (0..i64::from(width)).contains(&x).then(|| at(x as u32, row))
+                (0..i64::from(width)).contains(&x).then_some(x as u32)
             };
-            (1..=3).any(|distance| beyond(distance).is_some_and(|colour| colour != fill && faint(colour)))
-                && (1..=6).any(|distance| beyond(distance) == Some(background))
+            let border = (1..=3).filter_map(beyond).find(|x| ![fill, background].contains(&at(*x, row)));
+            border.is_some_and(|x| bounds[2] >= 4 && at(x, bounds[2] - 4) == background)
+                && (1..=6).filter_map(beyond).any(|x| at(x, row) == background)
         };
         found.push((bounds, side(bounds[0], -1) && side(bounds[1], 1)));
     }

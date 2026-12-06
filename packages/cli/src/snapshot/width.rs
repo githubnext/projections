@@ -57,8 +57,10 @@ const DIFFERS: u8 = 24;
 /// drawn at a frame's edge: less than `DIFFERS`, so a card's faint fill and border count too.
 const FAINT: u8 = 2;
 
-/// How long a run of pixels down a frame's left or right edge, CSS px, that differ from its background (`FAINT`) shows
-/// content running into that edge, cut off there: longer than the dots of a background pattern, shorter than a card.
+/// How long a run of pixels that differ from a frame's background (`FAINT`), CSS px, shows content running into the
+/// frame's left or right edge, cut off there: down the edge, as a card cut off there draws, or in from one edge but not
+/// the other, as a line leading off it does (a rule right across the frame meets both). Longer than the dots of a
+/// background pattern, shorter than a card.
 const EDGE_RUN: f64 = 8.0;
 
 /// Room, CSS px, `measure` leaves around what the stage draws over the frames, for the shadow and anti-aliasing at its
@@ -196,7 +198,17 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
                for (let y = by0; y <= by1; y++) {{ length = faint(x, y) ? length + 1 : 0; longest = Math.max(longest, length); }} \
                return longest / density; \
              }}; \
-             const edge = Math.max(run(x0), run(x1)) >= {EDGE_RUN} ? 1 : 0; \
+             const reach = Math.ceil({EDGE_RUN} * density); \
+             const line = (from, step, y) => {{ \
+               for (let x = from, length = 0; x >= x0 && x <= x1; x += step) {{ \
+                 if (!faint(x, y)) return false; \
+                 if (++length >= reach) return true; \
+               }} \
+               return false; \
+             }}; \
+             let crosses = false; \
+             for (let y = by0; y <= by1 && !crosses; y++) crosses = line(x0, 1, y) !== line(x1, -1, y); \
+             const edge = crosses || Math.max(run(x0), run(x1)) >= {EDGE_RUN} ? 1 : 0; \
              let first = x0; while (first <= x1 && !column(first)) first++; \
              if (first > x1) return [0, 0, edge]; \
              let last = x1; while (last > first && !column(last)) last--; \

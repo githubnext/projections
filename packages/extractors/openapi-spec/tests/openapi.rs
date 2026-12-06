@@ -148,7 +148,9 @@ fn an_openapi_3_document_is_its_operations_schemas_and_security_schemes() {
     assert!(base["entities"].as_array().unwrap().iter().all(|e| e["id"] != "schema:Dog id"));
     // oneOf, with its discriminator.
     assert_eq!(signature(&base, "schema:AnyPet"), "Cat | Dog discriminated by petType");
-    assert_eq!(signature(&base, "schema:Status"), "\"available\" | \"pending\" | \"sold\"");
+    // An enum is its values, each a row it contains.
+    assert_eq!(signature(&base, "schema:Status"), "enum(string)");
+    assert_eq!(signature(&base, "schema:Status \"pending\""), "\"pending\"");
     assert_eq!(signature(&base, "security:petstore_auth"), "oauth2 implicit(read:pets, write:pets)");
 
     // Documentation isn't extracted, so it can't make a change.
@@ -466,6 +468,7 @@ fn a_swagger_release_reads_as_its_few_changes() {
             "added schema:ProblemDetails detail",
             "added schema:ProblemDetails title",
             "added schema:ProblemDetails type",
+            "added schema:Status \"recalled\"",
             "added schema:Warehouse",
             "added schema:Warehouse id",
             "added schema:Warehouse region",
@@ -473,16 +476,18 @@ fn a_swagger_release_reads_as_its_few_changes() {
             "modified operation:Suppliers_Create",
             "modified parameter:id",
             "modified response:Problem",
-            "modified schema:Status",
         ]
     );
     assert_eq!(
         signature(&head, "operation:Items_Get"),
         "Items_Get(id) → 200: Item, 404: NotFound, default: Problem"
     );
+    // An enum's values are its members, so a value added to it is an added row, and the enum itself is unchanged.
+    assert_eq!(signature(&head, "schema:Status"), "enum(string)");
+    let recalled = entity(&head, "schema:Status \"recalled\"");
     assert_eq!(
-        signature(&head, "schema:Status"),
-        "\"draft\" | \"active\" | \"paused\" | \"archived\" | \"recalled\""
+        (&recalled["kind"], &recalled["label"], &recalled["data"]["signature"]),
+        (&json!("value"), &json!("recalled"), &json!("\"recalled\""))
     );
     assert_eq!(
         entity(&head, "operation:Suppliers_Create")["data"]["attributes"],

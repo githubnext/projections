@@ -56,9 +56,11 @@ listPets(query limit?: integer(minimum: 1, maximum: 100) = 20) → 200: Pet[], d
 Each named schema (`components.schemas`, or Swagger's `definitions`) is a row
 too. An object schema contains a row for each of its properties
 (`readonly id: integer`, `tag?: string`) and says which schemas it extends
-through `allOf`; other schemas are their type, such as
-`"available" | "pending" | "sold"` or `Cat | Dog discriminated by petType`.
-Security schemes are rows such as `oauth2 implicit(read:pets, write:pets)`.
+through `allOf`. An enum schema reads `enum(string)` and contains a row for each
+of its values (`"available"`, `"pending"`), so a value added to an enum of
+dozens is a row of its own. Other schemas are their type, such as `Pet[]` or
+`Cat | Dog discriminated by petType`. Security schemes are rows such as
+`oauth2 implicit(read:pets, write:pets)`.
 
 Shared parameters, request bodies and responses (`components.parameters`,
 `components.requestBodies` and `components.responses`, or Swagger's top-level
@@ -98,8 +100,9 @@ their properties, then security schemes.
   underlined in place.
 - **Modified shared parameters, request bodies and responses**, once each,
   rather than on every operation that uses them.
-- **Modified schemas and properties**: a property retyped or made required, an
-  enum gaining a value, a schema extending another.
+- **Modified schemas and properties**: a property retyped or made required, a
+  schema extending another.
+- **Added or removed enum values**, each its own row under its enum.
 
 Operations are identified by their `operationId`, so moving one to a new path
 shows as a modification rather than a removal and an addition. Because schemas

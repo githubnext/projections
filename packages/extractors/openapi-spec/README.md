@@ -6,10 +6,11 @@ description: An OpenAPI 3.x or Swagger 2.0 document's operations, schemas, share
 
 `openapi-spec` describes the HTTP API a committed OpenAPI 3.x or Swagger 2.0
 document declares, JSON or YAML: one `operation` per operation, one `schema` per
-named schema with a `property` for each property it declares, one `parameter`,
-`request-body` or `response` per shared one, and one `security-scheme` per
-security scheme. The [`api`](../../renderers/api/README.md) renderer lists them,
-each with a signature that reads like a declaration in code.
+named schema with a `property` for each property it declares (or a `value` for
+each value an enum allows), one `parameter`, `request-body` or `response` per
+shared one, and one `security-scheme` per security scheme. The
+[`api`](../../renderers/api/README.md) renderer lists them, each with a
+signature that reads like a declaration in code.
 
 ```json
 {
@@ -83,14 +84,22 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
 - `schema`: identified by its name, `schema:Pet`. An object schema with
   properties reads `object`, with its constraints, what additional properties it
   allows and the schemas it extends, those its `allOf` references
-  (`object extends Pet`), and contains its properties. Any other schema is its
-  type expression: `"available" | "pending" | "sold"`, `Cat | Dog`, `Pet[]`. A
-  discriminator is written after it: `discriminated by petType`.
+  (`object extends Pet`), and contains its properties. An enum schema (one with
+  `enum` and no properties) reads `enum` and the type of its values,
+  `enum(string)` or `enum(string | null)`, and contains its values. Any other
+  schema is its type expression: `Cat | Dog`, `Pet[]`. A discriminator is
+  written after it: `discriminated by petType`.
 - `property`: identified by its schema's ID, a space and its name,
   `schema:Pet id`, so a schema's properties follow it. Its signature is a
   member, `readonly id: integer`, `tag?: string`, `indoor?: boolean = true`. The
   properties of an `allOf`'s inline members are the schema's own; a referenced
   member's are that schema's.
+- `value`: a value an enum schema allows, identified by its schema's ID, a space
+  and the value as JSON, `schema:Status "sold"`, so an enum's values follow it,
+  each once in the order the enum lists them. Its label is the value (a string
+  unquoted) and its signature the value as JSON, `"sold"`. A value added to or
+  removed from an enum is an added or removed row, and the enum itself is
+  unchanged.
 - `parameter`, `request-body` and `response`: a shared one
   (`components.parameters`, `components.requestBodies`, `components.responses`,
   or Swagger's top-level `parameters` and `responses`), identified by its kind
@@ -112,10 +121,10 @@ so a changed pattern doesn't outweigh its row.
 
 Types are written as type expressions: a reference is the schema's name;
 validation keywords follow the type, `string(maxLength: 36)` (`format` and
-`pattern` are quiet attributes); an array is its item type and `[]`; an enum or
-`const` its literals joined with `|`; `oneOf` a union, `allOf` an intersection
-(`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a `null` type
-or alternative add `| null`; an inline object is its members,
+`pattern` are quiet attributes); an array is its item type and `[]`; an inline
+enum or `const` its literals joined with `|`; `oneOf` a union, `allOf` an
+intersection (`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a
+`null` type or alternative add `| null`; an inline object is its members,
 `{ id: integer, tag?: string }` (`{…}` beyond three levels), and a map
 `{[key: string]: Pet}`.
 

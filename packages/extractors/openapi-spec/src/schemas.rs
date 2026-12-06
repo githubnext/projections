@@ -1,9 +1,10 @@
 //! The document's named schemas (`components.schemas`, or Swagger's
-//! `definitions`), each a `schema` entity, and the properties an object schema
-//! declares, each a `property` entity it `contains`.
+//! `definitions`), each a `schema` entity, the properties an object schema
+//! declares, each a `property` entity it `contains`, and the values an enum
+//! schema allows, each a `value` entity it `contains`.
 
 use crate::document::{Document, Specification};
-use crate::types::{self, member, type_of};
+use crate::types::{self, literal, member, type_of};
 use crate::{attributes, evidence, id_part};
 use projections_extractor_sdk::relationship;
 use serde_json::{Map, Value, json};
@@ -31,8 +32,9 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
     for (name, schema) in named.and_then(Value::as_object).into_iter().flatten() {
         let id = schema_id(name);
         let (properties, required) = own_properties(schema);
+        let declares_properties = !properties.is_empty();
         document.take_details();
-        let mut data = json!({"signature": signature(document, schema, !properties.is_empty())});
+        let mut data = json!({"signature": signature(document, schema, declares_properties)});
         attributes::set(
             &mut data,
             attributes::attributes(None, document.extensions(schema), document.take_details()),
@@ -56,8 +58,33 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             }));
             relationships.push(relationship("contains", &id, &property_id));
         }
+        if !declares_properties {
+            for value in values(schema) {
+                let value_id = format!("{id} {}", id_part(&literal(value)));
+                entities.push(json!({
+                    "id": value_id, "kind": "value", "label": value.as_str().map_or_else(|| literal(value), str::to_owned),
+                    "confidence": "authoritative",
+                    "data": {"signature": literal(value)},
+                    "evidence": evidence(source),
+                }));
+                relationships.push(relationship("contains", &id, &value_id));
+            }
+        }
     }
     (entities, relationships)
+}
+
+/// The values a named enum schema allows, each once, in the order it lists them: its members, so a value added to a
+/// long enum is a row of its own rather than one more alternative in a long union.
+fn values(schema: &Value) -> Vec<&Value> {
+    let mut seen = BTreeSet::new();
+    schema
+        .get("enum")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|value| seen.insert(literal(value)))
+        .collect()
 }
 
 /// The properties a schema declares itself, by name, and those it requires:
@@ -84,8 +111,9 @@ fn own_properties(schema: &Value) -> (BTreeMap<&str, &Value>, BTreeSet<&str>) {
 /// A named schema's signature. An object lists its properties as their own
 /// entities, so it reads `object`, with its constraints, what additional
 /// properties it allows and the schemas it extends (those its `allOf`
-/// references); any other schema is its type expression: `"available" | "sold"`,
-/// `Pet[]`, `Cat | Dog discriminated by petType`.
+/// references); an enum lists its values, so it reads `enum` and the type of its
+/// values, `enum(string)`; any other schema is its type expression: `Pet[]`,
+/// `Cat | Dog discriminated by petType`.
 fn signature(document: &Document, schema: &Value, declares_properties: bool) -> String {
     let Some(object) = schema.as_object() else {
         return type_of(document, schema, 0);
@@ -96,6 +124,13 @@ fn signature(document: &Document, schema: &Value, declares_properties: bool) -> 
     }
     if declares_properties {
         text.push_str(&object_signature(document, object));
+    } else if object.get("enum").is_some_and(Value::is_array) {
+        let mut rest = object.clone();
+        rest.remove("enum");
+        match type_of(document, &Value::Object(rest), 0).as_str() {
+            "any" => text.push_str("enum"),
+            base => text.push_str(&format!("enum({base})")),
+        }
     } else {
         text.push_str(&type_of(document, schema, 0));
     }

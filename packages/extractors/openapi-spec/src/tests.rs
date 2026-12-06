@@ -1,4 +1,5 @@
 use crate::document::{Document, Specification};
+use crate::schemas::schemas;
 use crate::types::type_of;
 use serde_json::json;
 
@@ -121,4 +122,52 @@ fn schemas_read_as_type_expressions() {
     // Deep inline objects are elided.
     let deep = json!({"properties": {"a": {"properties": {"b": {"properties": {"c": {"type": "string"}}}}}}});
     assert_eq!(read(deep), "{ a?: { b?: {…} } }");
+}
+
+#[test]
+fn an_enum_schema_is_its_values() {
+    let root = json!({
+        "openapi": "3.1.0",
+        "components": {"schemas": {
+            "Level": {"type": "integer", "enum": [1, 2, 3]},
+            "Mode": {"enum": ["on", "off", null], "deprecated": true},
+            "Size": {"type": "string", "nullable": true, "enum": ["s", "m"]},
+            "Pet": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["cat", "dog"]}}},
+        }},
+    });
+    let document = Document::new(&root, "openapi.yaml").unwrap();
+    let (entities, relationships) = schemas(&document, "openapi.yaml");
+    let rows: Vec<String> = entities
+        .iter()
+        .map(|entity| {
+            format!(
+                "{} {} {} {}",
+                entity["kind"], entity["id"], entity["label"], entity["data"]["signature"]
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            r#""schema" "schema:Level" "Level" "enum(integer)""#,
+            r#""value" "schema:Level 1" "1" "1""#,
+            r#""value" "schema:Level 2" "2" "2""#,
+            r#""value" "schema:Level 3" "3" "3""#,
+            r#""schema" "schema:Mode" "Mode" "deprecated enum""#,
+            r#""value" "schema:Mode \"on\"" "on" "\"on\"""#,
+            r#""value" "schema:Mode \"off\"" "off" "\"off\"""#,
+            r#""value" "schema:Mode null" "null" "null""#,
+            r#""schema" "schema:Pet" "Pet" "object""#,
+            // An inline enum stays its property's type.
+            r#""property" "schema:Pet kind" "kind" "kind?: \"cat\" | \"dog\"""#,
+            r#""schema" "schema:Size" "Size" "enum(string | null)""#,
+            r#""value" "schema:Size \"s\"" "s" "\"s\"""#,
+            r#""value" "schema:Size \"m\"" "m" "\"m\"""#,
+        ]
+    );
+    assert!(
+        relationships
+            .iter()
+            .any(|relationship| relationship["from"] == "schema:Level" && relationship["to"] == "schema:Level 2")
+    );
 }

@@ -831,7 +831,7 @@
     {
       "confidence": "authoritative",
       "data": {
-        "signature": "\"draft\" | \"active\" | \"paused\" | \"archived\""
+        "signature": "enum(string)"
       },
       "evidence": [
         {
@@ -842,6 +842,66 @@
       "id": "schema:Status",
       "kind": "schema",
       "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"active\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"active\"",
+      "kind": "value",
+      "label": "active"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"archived\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"archived\"",
+      "kind": "value",
+      "label": "archived"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"draft\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"draft\"",
+      "kind": "value",
+      "label": "draft"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"paused\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "swagger.yaml"
+        }
+      ],
+      "id": "schema:Status \"paused\"",
+      "kind": "value",
+      "label": "paused"
     },
     {
       "confidence": "authoritative",
@@ -1068,6 +1128,38 @@
       "id": "contains:schema%3AShipment:schema%3AShipment%20updated",
       "kind": "contains",
       "to": "schema:Shipment updated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22active%22",
+      "kind": "contains",
+      "to": "schema:Status \"active\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22archived%22",
+      "kind": "contains",
+      "to": "schema:Status \"archived\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22draft%22",
+      "kind": "contains",
+      "to": "schema:Status \"draft\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22paused%22",
+      "kind": "contains",
+      "to": "schema:Status \"paused\""
     },
     {
       "confidence": "authoritative",

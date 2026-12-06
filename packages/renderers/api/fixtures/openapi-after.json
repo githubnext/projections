@@ -461,7 +461,7 @@
     {
       "confidence": "authoritative",
       "data": {
-        "signature": "\"available\" | \"pending\" | \"sold\""
+        "signature": "enum(string)"
       },
       "evidence": [
         {
@@ -472,6 +472,51 @@
       "id": "schema:Status",
       "kind": "schema",
       "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"available\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"available\"",
+      "kind": "value",
+      "label": "available"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"pending\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"pending\"",
+      "kind": "value",
+      "label": "pending"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"sold\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status \"sold\"",
+      "kind": "value",
+      "label": "sold"
     },
     {
       "confidence": "authoritative",
@@ -607,6 +652,30 @@
       "id": "contains:schema%3APet:schema%3APet%20tag",
       "kind": "contains",
       "to": "schema:Pet tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22available%22",
+      "kind": "contains",
+      "to": "schema:Status \"available\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22pending%22",
+      "kind": "contains",
+      "to": "schema:Status \"pending\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22sold%22",
+      "kind": "contains",
+      "to": "schema:Status \"sold\""
     }
   ],
   "schema": "api/v0"

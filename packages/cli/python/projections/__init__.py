@@ -75,16 +75,22 @@ class Request(dict):
     def files(self):
         """The project's files in the examined revision, project-relative, `/`-separated and in byte order.
 
-        Only those in `repository.scope` when it declares one. In a checkout (the working tree in place, or a
-        workspace) they are what Git lists, tracked files and untracked ones it doesn't ignore, so installed
-        dependencies and build output are left out; in a copy (`materialized`, which has no `.git`) they are every
-        file under `root`. Either way they include the build output the definition declares
-        (`repository.buildOutputs`), even where Git ignores it. List the revision's files with this rather than walking
-        `root` or running `git ls-files` yourself, which fails in a copy.
+        Only those in `repository.scope` when it declares one. They are the revision's own files, what Git lists for it
+        (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output
+        the definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before
+        any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed
+        dependencies and generated files are never among them, though they stay on disk to read by path. List the
+        revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
         """
         # Listed from the repository's root, so a revision from before a nested project existed has no files in it.
         root = self.repository_root
-        names = _walk(root) if self.repository.get("mode") == "materialized" else _listed(root)
+        listing = (self.repository.get("files") or {}).get("file")
+        if listing:
+            names = _listed_before(listing)
+        elif self.repository.get("mode") == "materialized":
+            names = _walk(root)
+        else:
+            names = _listed(root)
         names = [*names, *(self.repository.get("buildOutputs") or [])]
         scope = self.repository.get("scope")
         prefix = f"{self.project}/" if self.project else ""
@@ -161,6 +167,15 @@ class Request(dict):
     def trusted(self):
         """Whether the run is trusted (`--trust`)."""
         return (self.get("capabilities") or {}).get("trusted") is True
+
+
+def _listed_before(file):
+    """The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths."""
+    with open(file, encoding="utf-8") as listing:
+        names = json.load(listing)
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise RuntimeError(f"The revision's file list {file} is not an array of paths")
+    return names
 
 
 def _walk(directory, prefix=""):

@@ -1659,9 +1659,6 @@
     }
   },
   "packages/renderers/database/browser/diff-start.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }

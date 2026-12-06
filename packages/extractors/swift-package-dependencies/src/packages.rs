@@ -54,7 +54,7 @@ pub(crate) fn read(cx: &Context, root: &str, mode: &Mode) -> Result<Vec<Package>
                 dump::read(&cx.read_json(file)?).with_context(|| format!("{file} isn't dump-package output"))?,
                 "imported",
             ),
-            Mode::DumpPackage { swift } => (dumped(cx, &dir, swift)?, "dump-package"),
+            Mode::DumpPackage { swift } => (dumped(cx, root, &dir, swift)?, "dump-package"),
             _ => (statically(cx, &dir)?, "static"),
         };
         for dependency in &manifest.dependencies {
@@ -82,12 +82,25 @@ fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
     })
 }
 
-/// SwiftPM's own evaluation of the manifest in `dir`, which compiles and runs it.
-fn dumped(cx: &Context, dir: &str, swift: &str) -> Result<Manifest> {
+/// SwiftPM's own evaluation of the manifest in `dir`, which compiles and runs it. A relative `swift` (`./bin/swift`)
+/// is from the root package's directory `top`, wherever a local package's manifest is dumped.
+fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifest> {
     cx.require_trust()?;
     let root = cx.root();
     let package = path(root, if dir.is_empty() { "." } else { dir }, false, false)?;
     let scratch = Scratch::temporary("swiftpm")?;
+    let resolved;
+    // A rooted path (`/opt/swift/bin/swift`, which isn't absolute on Windows) is left as it is.
+    let swift = if swift.contains(['/', '\\']) && !std::path::Path::new(swift).has_root() {
+        resolved = root
+            .join(if top.is_empty() { "." } else { top })
+            .join(swift)
+            .to_string_lossy()
+            .into_owned();
+        resolved.as_str()
+    } else {
+        swift
+    };
     let argv = [swift, "package", "--package-path"]
         .map(str::to_owned)
         .into_iter()

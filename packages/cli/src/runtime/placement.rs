@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
-    Runner, effective_scope,
+    Runner, effective_scope, listing,
     revision::{Revision, Storage, named_paths, unwritable_limitation},
     short,
 };
@@ -49,6 +49,10 @@ pub(super) struct Placement {
     pub(super) prepared: Vec<Value>,
     /// The build outputs the extractor is given: `{path, sha256}`.
     pub(super) build_outputs: Vec<Value>,
+    /// The examined revision's own files, listed before any prepare step ran:
+    /// the file `repository.files` names. `None` in `git-objects` mode, where
+    /// the tree is the list.
+    pub(super) files: Option<tempfile::NamedTempFile>,
     /// Whether installing the commit's Node packages failed, so its
     /// dependencies were borrowed instead: not cached, so a later run installs again.
     pub(super) install_failed: bool,
@@ -89,6 +93,7 @@ impl Runner {
             let cwd = definition
                 .as_ref()
                 .map_or_else(|| root.clone(), |revision| revision.root().to_path_buf());
+            let files = Some(listing::files_list(&copy.files)?);
             return Ok(Placement {
                 mode: "materialized",
                 root: Some(root),
@@ -103,6 +108,7 @@ impl Runner {
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files,
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -131,6 +137,7 @@ impl Runner {
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files: None,
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -170,6 +177,7 @@ impl Runner {
                     "Extracted in place (--in-place) in a checkout of this commit whose tracked files are unmodified; untracked and ignored files, such as build output, were present."
                 }
             };
+            let files = Some(listing::files_list(&listing::on_disk(&repository, examined))?);
             return Ok(Placement {
                 mode: "in-place",
                 root: Some(repository.clone()),
@@ -184,6 +192,7 @@ impl Runner {
                 check: Some(check),
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files,
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -203,7 +212,7 @@ impl Runner {
         let scope = effective_scope(definition);
         let mut limitations = Vec::new();
         let mut scratches = Vec::new();
-        let (mode, source, strategy, root, records, lease) = match choice.strategy {
+        let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
             crate::workspaces::Strategy::None => bail!(
                 "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). Extract it in place (check it out), reuse CI's extraction (--ci or --artifact DIR), or choose a strategy with --workspace worktree",
                 short(commit),
@@ -213,6 +222,7 @@ impl Runner {
                 let holds_program = (examined.repository == program.repository).then_some(definition);
                 let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
                 let root = copy.root().to_path_buf();
+                let files = copy.files.clone();
                 held.push(copy);
                 limitations.push(examined.materialized_limitation().to_owned());
                 // A fresh copy's prepare runs are recorded beside it, so they always run.
@@ -223,7 +233,7 @@ impl Runner {
                     Err(_) => crate::environment::Records::new(scratch.path().to_path_buf()),
                 };
                 scratches.push(scratch);
-                ("materialized", "local-materialized", "fresh", root, records, None)
+                ("materialized", "local-materialized", "fresh", root, records, None, files)
             }
             strategy => {
                 let lease = crate::workspaces::lease(self, commit, strategy, scope.as_deref())?;
@@ -232,6 +242,7 @@ impl Runner {
                     "Extracted in a {} workspace Projections owns, checked out at this commit; ignored files from earlier uses (prepared dependencies, build caches) remain.",
                     lease.strategy.as_str()
                 ));
+                let files = listing::on_disk(&lease.root, examined);
                 (
                     "workspace",
                     "local-workspace",
@@ -239,9 +250,13 @@ impl Runner {
                     lease.root.clone(),
                     lease.records.clone(),
                     Some(lease),
+                    files,
                 )
             }
         };
+        // The revision's own files, listed before any prepare step writes
+        // dependencies or generated files beside them.
+        let files = Some(listing::files_list(&files)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
         let mut fidelity = "exact";
@@ -360,6 +375,7 @@ impl Runner {
             check: None,
             prepared,
             build_outputs: Vec::new(),
+            files,
             install_failed,
             _lease: lease,
             _scratch: scratches,

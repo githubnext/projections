@@ -11,6 +11,7 @@ which files and folders were added, removed, grew, or shrank.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`file-packing`](../renderers/file-packing.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Never suggested by `projections explore`: add it yourself
 
 <!-- end generated: facts -->

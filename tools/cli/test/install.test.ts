@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {selectParts} from '../src/commands/install.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
-import {devVersion, findEditor, nextVersion, pointAtTarball, tarballSpec, vsceTarget, withoutNpmConfig} from '../src/lib/install.ts'
+import {
+  devVersion,
+  findEditor,
+  formerPackage,
+  nextVersion,
+  pointAtTarball,
+  tarballSpec,
+  vsceTarget,
+  withoutNpmConfig,
+} from '../src/lib/install.ts'
 
 // The next release is the default one unless a test names another, whatever the environment says.
 delete process.env.PROJECTIONS_NEXT_VERSION
@@ -70,6 +79,42 @@ test('pointAtTarball: sets the dependency where it is, and removes only a confli
     overrides: {'@githubnext/projections-sdk': 'file:../work/p.tgz'},
   }
   assert.deepEqual(pointAtTarball(saved, 'file:/work/p.tgz', '/site').changes, [])
+})
+
+test('formerPackage: a project still on the former SDK name gets the rename and the one-line fix', () => {
+  const spec = 'file:../../dist/dogfood/githubnext-projections.tgz'
+  assert.equal(formerPackage({dependencies: {'@githubnext/projections-sdk': spec}}, 'renderer'), undefined)
+  for (const field of ['dependencies', 'devDependencies'] as const) {
+    const found = formerPackage({[field]: {'@githubnext/projections': spec}}, 'renderer')
+    assert.match(
+      found?.message ?? '',
+      /renderer[\\/]package\.json depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u,
+    )
+    assert.ok(found?.hint.includes(`npm pkg delete "${field}.@githubnext/projections" --prefix renderer,`), found?.hint)
+    assert.match(found?.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\/ in the renderer's imports/u)
+  }
+  // Every entry goes, an override's too, and a path with a space is quoted.
+  const scaffolded = formerPackage(
+    {dependencies: {'@githubnext/projections': spec}, overrides: {'@githubnext/projections': spec}},
+    '/work/my renderer',
+    'linux',
+  )
+  assert.ok(
+    scaffolded?.hint.includes(
+      `npm pkg delete "dependencies.@githubnext/projections" "overrides.@githubnext/projections" --prefix '/work/my renderer',`,
+    ),
+    scaffolded?.hint,
+  )
+  const windows = formerPackage({dependencies: {'@githubnext/projections': spec}}, 'C:\\work\\my renderer', 'win32')
+  assert.ok(windows?.hint.includes(`--prefix "C:\\work\\my renderer",`), windows?.hint)
+  assert.ok(
+    formerPackage({dependencies: {'@githubnext/projections': spec}}, 'C:\\work\\renderer', 'win32')?.hint.includes(
+      '--prefix C:\\work\\renderer,',
+    ),
+  )
+  // A backslash in a POSIX path is quoted, not left for the shell to take as an escape.
+  const escaped = formerPackage({dependencies: {'@githubnext/projections': spec}}, '/work/my\\renderer', 'linux')
+  assert.ok(escaped?.hint.includes(`--prefix '/work/my\\renderer',`), escaped?.hint)
 })
 
 test("withoutNpmConfig: the project's npm doesn't inherit this workspace's npm run configuration", () => {

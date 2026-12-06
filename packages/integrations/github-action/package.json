@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-action",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@githubnext/projections-cli": "0.3.3",
-    "@githubnext/projections-schemas": "0.3.3",
+    "@githubnext/projections-cli": "0.3.4",
+    "@githubnext/projections-schemas": "0.3.4",
     "ajv": "^8.17.1",
     "yaml": "^2.8.0"
   }

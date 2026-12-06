@@ -25,6 +25,7 @@ import {
   EXTENSION_ID,
   findEditor,
   firstOnPath,
+  formerPackage,
   fromInvocation,
   onPathList,
   PACKAGE,
@@ -155,6 +156,10 @@ export async function installReport(root: string, options: InstallOptions, progr
   if (project && !existsSync(join(project, 'package.json'))) {
     throw new UsageError(`${project} has no package.json`, `--project names the renderer package that depends on ${PACKAGE}`)
   }
+  // A renderer still on the SDK's former name would have npm install it too, from a tarball that no longer exists.
+  const projectManifest = project === undefined ? undefined : readJson<Parameters<typeof formerPackage>[0]>(project, 'package.json')
+  const former = project === undefined || projectManifest === undefined ? undefined : formerPackage(projectManifest, project)
+  if (former !== undefined) throw new UsageError(former.message, former.hint)
   if (project && !selected.includes('npm') && !existsSync(join(root, TARBALL)) && !options.dryRun) {
     throw new UsageError(`--project needs ${TARBALL}, which isn't packed yet`, 'Include npm in --only')
   }

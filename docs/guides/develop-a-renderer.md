@@ -290,12 +290,14 @@ what broke and where), or skipped:
   even.
 - **Lines break between words** — A line of text breaks only after a space or
   one of `, . _ / - :`, or before a capital that starts a word inside a
-  camelCase name (`order|Service`), never inside a word; a word longer than its
-  line is cut with an ellipsis, and the tooltip or details have it whole. SVG
-  text you wrap yourself: lay it out with the kit's `wrapText` and mark each
-  line of one value with the same `wrapped(key)` (`data-projections-wrap`), as
-  the kit's cards do. HTML identifiers: put them in the kit's `Identifier` or
-  `BreakableText`, which adds a break opportunity where a line may break.
+  camelCase name (`order|Service`) or a bracket that opens an argument list,
+  index or generic (`categorize|(transactions)`), never inside a word or
+  bracket; a word longer than its line is cut with an ellipsis, and the tooltip
+  or details have it whole. SVG text you wrap yourself: lay it out with the
+  kit's `wrapText` and mark each line of one value with the same `wrapped(key)`
+  (`data-projections-wrap`), as the kit's cards do. HTML identifiers: put them
+  in the kit's `Identifier` or `BreakableText`, which adds a break opportunity
+  where a line may break.
 - **Kind labels cut at their end, after their note** — A card's kind label
   (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
   the note gives way first, and a kind still too long is cut at its end, never

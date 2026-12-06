@@ -23,7 +23,7 @@ use std::{
 
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed`, only moved versions on
-/// (`versionOnly`) and `failed` on; and, for a candidate whose extractor's
+/// (`versionOnly`) and `failed` on, and its `presence` counts; and, for a candidate whose extractor's
 /// candidates were capped, how many swept changes `touched` its project.
 pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
@@ -38,6 +38,7 @@ pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, us
         row["changed"] = json!(tally.changed);
         row["versionOnly"] = json!(tally.versions);
         row["failed"] = json!(tally.failed);
+        super::presence::annotate(&mut row, &tally);
     }
     row
 }

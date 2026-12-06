@@ -47,6 +47,15 @@ function listed(directory: string): string[] {
   })
 }
 
+/** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
+function listedBefore(file: string): string[] {
+  const names: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) {
+    throw new TypeError(`The revision's file list ${file} is not an array of paths`)
+  }
+  return names
+}
+
 /**
  * The extractor request: the protocol's JSON object, with accessors. `request.repository.root` and the rest of the
  * protocol still work; `JSON.stringify(request)` writes the request as it came.
@@ -118,16 +127,19 @@ export class Request {
 
   /**
    * The project's files in the examined revision: project-relative, `/`-separated and in byte order, only those in
-   * `repository.scope` when it declares one. In a checkout (the working tree in place, or a workspace) they are what
-   * Git lists, tracked files and untracked ones it doesn't ignore, so installed dependencies and build output are left
-   * out; in a copy (`materialized`, which has no `.git`) they are every file under `root`. Either way they include the
-   * build output the definition declares (`repository.buildOutputs`), even where Git ignores it. List the revision's
-   * files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
+   * `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's
+   * tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the
+   * definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any
+   * prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies
+   * and generated files are never among them, though they stay on disk to read by path. List the revision's files
+   * with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
    */
   files(): string[] {
     // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
     const root = this.repositoryRoot
-    const names = [...(this.repository.mode === 'materialized' ? walk(root) : listed(root)), ...(this.repository.buildOutputs ?? [])]
+    const listing = this.repository.files?.file
+    const own = listing ? listedBefore(listing) : this.repository.mode === 'materialized' ? walk(root) : listed(root)
+    const names = [...own, ...(this.repository.buildOutputs ?? [])]
     const scope = this.repository.scope
     const prefix = this.project ? `${this.project}/` : ''
     const inScope = (path: string): boolean => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))

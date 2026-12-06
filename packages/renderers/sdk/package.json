@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-renderer-sdk",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -60,7 +60,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@githubnext/projections-schemas": "0.3.3",
+    "@githubnext/projections-schemas": "0.3.4",
     "lucide": "^1.64.0"
   },
   "peerDependencies": {

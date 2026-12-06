@@ -43,7 +43,9 @@ export function diffStates(model: ComparisonModel): DiffStates {
     after = edges('after')
   const same = (a: Edge, b: Edge) => a.kind === b.kind && a.from === b.from && a.to === b.to && sameValue(a.data, b.data)
   // After's relationships first, so a column or key that moved belongs to its new table; then Before's that differ.
-  const union = [...after, ...before.filter(old => !after.some(next => next.id === old.id && same(old, next)))]
+  const afterById = new Map<string, Edge[]>()
+  for (const next of after) afterById.set(next.id, [...(afterById.get(next.id) ?? []), next])
+  const union = [...after, ...before.filter(old => !afterById.get(old.id)?.some(next => same(old, next)))]
   const entities = (pick: (row: EntityChange<Entity>) => Entity | undefined) =>
     new Map(model.entities.flatMap(row => (pick(row) ? [[row.id, pick(row)!] as const] : [])))
   return {

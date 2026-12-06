@@ -18,6 +18,24 @@ pub const MAX_UPSTREAM_BYTES: usize = 8 * 8 * 1024 * 1024;
 /// Diagnostics stay well inside the runner's 64 KiB stderr bound.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 
+/// The revision's own files the runner listed in `listing`: a JSON array of
+/// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
+fn listed_files(listing: &Path) -> Result<Vec<String>> {
+    let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
+        .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
+    let mut files: Vec<String> =
+        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
+    for file in &files {
+        ensure!(
+            !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),
+            "The revision's file list names {file}, which isn't a normalized repository-relative path"
+        );
+    }
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
+
 /// One tool run: what [`Context::run`] hands to the tool runner.
 pub struct Invocation<'a> {
     pub argv: &'a [String],
@@ -57,6 +75,9 @@ pub struct Context {
     scope: Option<Vec<String>>,
     /// Build output on disk the revision's files include, repository-relative.
     build_outputs: Vec<String>,
+    /// The file listing the revision's own files, which the runner wrote
+    /// before any prepare step ran (`repository.files`).
+    listing: Option<PathBuf>,
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
@@ -141,6 +162,18 @@ impl Context {
                     .collect::<Result<Vec<_>>>()?
             }
         };
+        let listing = match request["repository"]["files"].get("file") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                ensure!(
+                    reader.root().is_some(),
+                    "repository.files lists files on disk, so a git-objects request can't have it"
+                );
+                let file = value.as_str().context("repository.files.file must be a string")?;
+                ensure!(Path::new(file).is_absolute(), "repository.files.file must be an absolute path");
+                Some(PathBuf::from(file))
+            }
+        };
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -149,6 +182,7 @@ impl Context {
             project_root,
             scope,
             build_outputs,
+            listing,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
@@ -296,11 +330,15 @@ impl Context {
         self.scope.as_deref()
     }
 
-    /// The project's files, as project-relative POSIX paths in byte order:
-    /// everything materialized under it, what Git lists in a checkout (tracked
-    /// and untracked, not ignored), or the Git tree's blobs; only those in the
-    /// scope when one is declared. Files outside the project aren't listed, but
-    /// a scope that includes them lets them be read with `..` paths.
+    /// The project's files, as project-relative POSIX paths in byte order: the
+    /// revision's own files, what Git lists for it (a commit's tree; in the
+    /// working tree, tracked files and untracked ones it doesn't ignore), with
+    /// the build outputs the definition declares; only those in the scope when
+    /// one is declared. The runner lists them before any prepare step runs
+    /// (`repository.files`), so they are the same in every workspace mode, and
+    /// installed dependencies and generated files are never among them, though
+    /// they stay on disk to read by path. Files outside the project aren't
+    /// listed, but a scope that includes them lets them be read with `..` paths.
     pub fn files(&self) -> Result<&[String]> {
         if let Some(files) = self.files.get() {
             return Ok(files);
@@ -322,7 +360,10 @@ impl Context {
         if let Some(files) = self.repository_files.get() {
             return Ok(files);
         }
-        let mut files = self.reader.list()?;
+        let mut files = match &self.listing {
+            Some(listing) => listed_files(listing)?,
+            None => self.reader.list()?,
+        };
         if !self.build_outputs.is_empty() {
             files.extend(self.build_outputs.iter().cloned());
             files.sort();

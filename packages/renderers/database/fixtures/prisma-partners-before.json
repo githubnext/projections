@@ -1,0 +1,6661 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Bounty",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBounty/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Bounty",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBounty/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Bounty",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBounty/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Bounty",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBounty/rewardAmount",
+      "kind": "column",
+      "label": "rewardAmount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/BountySubmission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBountySubmission/bountyId",
+      "kind": "column",
+      "label": "bountyId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/BountySubmission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBountySubmission/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/BountySubmission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBountySubmission/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/BountySubmission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FBountySubmission/url",
+      "kind": "column",
+      "label": "url"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Campaign",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 148
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCampaign/body",
+      "kind": "column",
+      "label": "body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Campaign",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCampaign/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Campaign",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCampaign/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Campaign",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 147
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCampaign/subject",
+      "kind": "column",
+      "label": "subject"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Commission",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/amount",
+      "kind": "column",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Commission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Commission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Commission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/payoutId",
+      "kind": "column",
+      "label": "payoutId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Commission",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Commission",
+        "type": "enum:CommissionStatus",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCommission/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Discount",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 139
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FDiscount/amount",
+      "kind": "column",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Discount",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 140
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FDiscount/couponId",
+      "kind": "column",
+      "label": "couponId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Discount",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FDiscount/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Discount",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 138
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FDiscount/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/FraudAlert",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 164
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FFraudAlert/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/FraudAlert",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 166
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FFraudAlert/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/FraudAlert",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 165
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FFraudAlert/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/FraudAlert",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 167
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FFraudAlert/reason",
+      "kind": "column",
+      "label": "reason"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Message",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 153
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FMessage/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Message",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 155
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FMessage/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Message",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 154
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FMessage/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Message",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 156
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FMessage/senderUserId",
+      "kind": "column",
+      "label": "senderUserId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Message",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 157
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FMessage/text",
+      "kind": "column",
+      "label": "text"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Partner",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartner/country",
+      "kind": "column",
+      "label": "country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Partner",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartner/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Partner",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartner/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Partner",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartner/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/PartnerInvite",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartnerInvite/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/PartnerInvite",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartnerInvite/expiresAt",
+      "kind": "column",
+      "label": "expiresAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/PartnerInvite",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartnerInvite/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/PartnerInvite",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 81
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPartnerInvite/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payout",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayout/amount",
+      "kind": "column",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payout",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayout/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payout",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayout/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payout",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayout/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payout",
+        "type": "enum:PayoutStatus",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayout/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Program",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgram/domain",
+      "kind": "column",
+      "label": "domain"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Program",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgram/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Program",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgram/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Program",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgram/workspaceId",
+      "kind": "column",
+      "label": "workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramApplication",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramApplication/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramApplication",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramApplication/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramApplication",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramApplication/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/ProgramApplication",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramApplication/website",
+      "kind": "column",
+      "label": "website"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramEnrollment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramEnrollment/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramEnrollment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramEnrollment/partnerId",
+      "kind": "column",
+      "label": "partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramEnrollment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramEnrollment/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/ProgramEnrollment",
+        "type": "enum:CommissionStatus",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProgramEnrollment/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Reward",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 132
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FReward/amount",
+      "kind": "column",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Reward",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 131
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FReward/event",
+      "kind": "column",
+      "label": "event"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Reward",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FReward/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Reward",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 130
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FReward/programId",
+      "kind": "column",
+      "label": "programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/User",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FUser/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/User",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FUser/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/User",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FUser/workspaceId",
+      "kind": "column",
+      "label": "workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "now"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Workspace",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FWorkspace/createdAt",
+      "kind": "column",
+      "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Workspace",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FWorkspace/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Workspace",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FWorkspace/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": false,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Workspace",
+        "type": "Boolean",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FWorkspace/partnersEnabled",
+      "kind": "column",
+      "label": "partnersEnabled"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Workspace",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FWorkspace/slug",
+      "kind": "column",
+      "label": "slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Bounty",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 115
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FBounty/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Bounty",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FBounty/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "bountyId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/BountySubmission",
+        "target": "table:/Bounty",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22bountyId%22%5D/table%3A%2FBounty",
+      "kind": "constraint",
+      "label": "foreign-key (bountyId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/BountySubmission",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/BountySubmission",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FBountySubmission/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Campaign",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCampaign/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Campaign",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCampaign/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Commission",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCommission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "payoutId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Commission",
+        "target": "table:/Payout",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCommission/foreign-key/%5B%22payoutId%22%5D/table%3A%2FPayout",
+      "kind": "constraint",
+      "label": "foreign-key (payoutId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Commission",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCommission/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Commission",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCommission/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Discount",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FDiscount/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Discount",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FDiscount/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/FraudAlert",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 169
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/FraudAlert",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/FraudAlert",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 164
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FFraudAlert/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Message",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 159
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FMessage/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Message",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 158
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FMessage/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "senderUserId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Message",
+        "target": "table:/User",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 160
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FMessage/foreign-key/%5B%22senderUserId%22%5D/table%3A%2FUser",
+      "kind": "constraint",
+      "label": "foreign-key (senderUserId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Message",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 153
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FMessage/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Partner",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPartner/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "email"
+          }
+        ],
+        "table": "table:/Partner",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPartner/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/PartnerInvite",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPartnerInvite/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/PartnerInvite",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPartnerInvite/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Payout",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayout/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Payout",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayout/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Payout",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayout/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "workspaceId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Program",
+        "target": "table:/Workspace",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgram/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "kind": "constraint",
+      "label": "foreign-key (workspaceId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Program",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgram/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/ProgramApplication",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgramApplication/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/ProgramApplication",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgramApplication/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "partnerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/ProgramEnrollment",
+        "target": "table:/Partner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "kind": "constraint",
+      "label": "foreign-key (partnerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/ProgramEnrollment",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/ProgramEnrollment",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProgramEnrollment/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "programId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Reward",
+        "target": "table:/Program",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FReward/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "kind": "constraint",
+      "label": "foreign-key (programId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Reward",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FReward/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "workspaceId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/User",
+        "target": "table:/Workspace",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FUser/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "kind": "constraint",
+      "label": "foreign-key (workspaceId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/User",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FUser/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "email"
+          }
+        ],
+        "table": "table:/User",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FUser/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Workspace",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FWorkspace/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "slug"
+          }
+        ],
+        "table": "table:/Workspace",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FWorkspace/unique/%5B%22slug%22%5D",
+      "kind": "constraint",
+      "label": "unique (slug)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "pending",
+          "processed",
+          "paid"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 172
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "enum:CommissionStatus",
+      "kind": "enum",
+      "label": "CommissionStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "pending",
+          "sent",
+          "failed"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 178
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "enum:PayoutStatus",
+      "kind": "enum",
+      "label": "PayoutStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Bounty",
+      "kind": "table",
+      "label": "Bounty"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/BountySubmission",
+      "kind": "table",
+      "label": "BountySubmission"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Campaign",
+      "kind": "table",
+      "label": "Campaign"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Commission",
+      "kind": "table",
+      "label": "Commission"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 136
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Discount",
+      "kind": "table",
+      "label": "Discount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 163
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/FraudAlert",
+      "kind": "table",
+      "label": "FraudAlert"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 152
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Message",
+      "kind": "table",
+      "label": "Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Partner",
+      "kind": "table",
+      "label": "Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/PartnerInvite",
+      "kind": "table",
+      "label": "PartnerInvite"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Payout",
+      "kind": "table",
+      "label": "Payout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Program",
+      "kind": "table",
+      "label": "Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/ProgramApplication",
+      "kind": "table",
+      "label": "ProgramApplication"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/ProgramEnrollment",
+      "kind": "table",
+      "label": "ProgramEnrollment"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 128
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Reward",
+      "kind": "table",
+      "label": "Reward"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/User",
+      "kind": "table",
+      "label": "User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "id": "table:/Workspace",
+      "kind": "table",
+      "label": "Workspace"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "prisma/schema.prisma"
+    ]
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 115
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBounty/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FBounty%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FBounty%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FBounty/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBounty/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FBounty%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FBounty%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FBounty/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22bountyId%22%5D/table%3A%2FBounty",
+      "id": "constrains:constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522bountyId%2522%255D%2Ftable%253A%252FBounty/column%3Atable%253A%252FBountySubmission%2FbountyId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FBountySubmission/bountyId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FBountySubmission%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FBountySubmission/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBountySubmission/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FBountySubmission%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FBountySubmission%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FBountySubmission/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCampaign/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FCampaign%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FCampaign%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCampaign/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCampaign/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FCampaign%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FCampaign%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCampaign/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FCommission%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCommission/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22payoutId%22%5D/table%3A%2FPayout",
+      "id": "constrains:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522payoutId%2522%255D%2Ftable%253A%252FPayout/column%3Atable%253A%252FCommission%2FpayoutId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCommission/payoutId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FCommission%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCommission/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FCommission%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FCommission%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCommission/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FDiscount/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FDiscount%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FDiscount%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FDiscount/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FDiscount/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FDiscount%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FDiscount%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FDiscount/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 169
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FFraudAlert%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FFraudAlert/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FFraudAlert%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FFraudAlert/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 164
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FFraudAlert/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FFraudAlert%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FFraudAlert%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FFraudAlert/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 159
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FMessage%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FMessage/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 158
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FMessage%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FMessage/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 160
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22senderUserId%22%5D/table%3A%2FUser",
+      "id": "constrains:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522senderUserId%2522%255D%2Ftable%253A%252FUser/column%3Atable%253A%252FMessage%2FsenderUserId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FMessage/senderUserId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 153
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FMessage%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FMessage%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FMessage/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPartner/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPartner%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FPartner%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPartner/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPartner%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253A%252FPartner%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPartner/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPartnerInvite/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FPartnerInvite%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FPartnerInvite%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPartnerInvite/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPartnerInvite/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPartnerInvite%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FPartnerInvite%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPartnerInvite/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayout/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FPayout%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayout/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayout/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FPayout%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayout/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayout/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPayout%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FPayout%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayout/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgram/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "id": "constrains:constraint%3Atable%253A%252FProgram%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/column%3Atable%253A%252FProgram%2FworkspaceId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgram/workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgram/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProgram%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FProgram%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramApplication/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FProgramApplication%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FProgramApplication%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgramApplication/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramApplication/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProgramApplication%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FProgramApplication%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgramApplication/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "constrains:constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/column%3Atable%253A%252FProgramEnrollment%2FpartnerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgramEnrollment/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FProgramEnrollment%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgramEnrollment/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramEnrollment/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProgramEnrollment%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FProgramEnrollment%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProgramEnrollment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FReward/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "constrains:constraint%3Atable%253A%252FReward%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/column%3Atable%253A%252FReward%2FprogramId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FReward/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FReward/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FReward%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FReward%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FReward/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FUser/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "id": "constrains:constraint%3Atable%253A%252FUser%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/column%3Atable%253A%252FUser%2FworkspaceId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUser/workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FUser/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FUser%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FUser%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUser/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FUser/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FUser%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253A%252FUser%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUser/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FWorkspace/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FWorkspace%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FWorkspace%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FWorkspace/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FWorkspace/unique/%5B%22slug%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FWorkspace%2Funique%2F%255B%2522slug%2522%255D/column%3Atable%253A%252FWorkspace%2Fslug/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FWorkspace/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/column%3Atable%253A%252FBounty%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBounty/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/column%3Atable%253A%252FBounty%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBounty/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/column%3Atable%253A%252FBounty%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBounty/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/column%3Atable%253A%252FBounty%2FrewardAmount/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBounty/rewardAmount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 115
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/constraint%3Atable%253A%252FBounty%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FBounty/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Bounty",
+      "id": "contains:table%3A%2FBounty/constraint%3Atable%253A%252FBounty%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FBounty/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/column%3Atable%253A%252FBountySubmission%2FbountyId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBountySubmission/bountyId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/column%3Atable%253A%252FBountySubmission%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBountySubmission/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/column%3Atable%253A%252FBountySubmission%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBountySubmission/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/column%3Atable%253A%252FBountySubmission%2Furl/",
+      "kind": "contains",
+      "to": "column:table%3A%2FBountySubmission/url"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522bountyId%2522%255D%2Ftable%253A%252FBounty/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22bountyId%22%5D/table%3A%2FBounty"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/BountySubmission",
+      "id": "contains:table%3A%2FBountySubmission/constraint%3Atable%253A%252FBountySubmission%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FBountySubmission/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 148
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/column%3Atable%253A%252FCampaign%2Fbody/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCampaign/body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/column%3Atable%253A%252FCampaign%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCampaign/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/column%3Atable%253A%252FCampaign%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCampaign/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 147
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/column%3Atable%253A%252FCampaign%2Fsubject/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCampaign/subject"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/constraint%3Atable%253A%252FCampaign%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCampaign/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Campaign",
+      "id": "contains:table%3A%2FCampaign/constraint%3Atable%253A%252FCampaign%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCampaign/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2Famount/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2FpayoutId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/payoutId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/column%3Atable%253A%252FCommission%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCommission/status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCommission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522payoutId%2522%255D%2Ftable%253A%252FPayout/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCommission/foreign-key/%5B%22payoutId%22%5D/table%3A%2FPayout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCommission/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Commission",
+      "id": "contains:table%3A%2FCommission/constraint%3Atable%253A%252FCommission%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCommission/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 139
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/column%3Atable%253A%252FDiscount%2Famount/",
+      "kind": "contains",
+      "to": "column:table%3A%2FDiscount/amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 140
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/column%3Atable%253A%252FDiscount%2FcouponId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FDiscount/couponId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/column%3Atable%253A%252FDiscount%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FDiscount/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 138
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/column%3Atable%253A%252FDiscount%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FDiscount/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/constraint%3Atable%253A%252FDiscount%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FDiscount/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Discount",
+      "id": "contains:table%3A%2FDiscount/constraint%3Atable%253A%252FDiscount%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FDiscount/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 164
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/column%3Atable%253A%252FFraudAlert%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FFraudAlert/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 166
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/column%3Atable%253A%252FFraudAlert%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FFraudAlert/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 165
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/column%3Atable%253A%252FFraudAlert%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FFraudAlert/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 167
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/column%3Atable%253A%252FFraudAlert%2Freason/",
+      "kind": "contains",
+      "to": "column:table%3A%2FFraudAlert/reason"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 169
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 164
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/FraudAlert",
+      "id": "contains:table%3A%2FFraudAlert/constraint%3Atable%253A%252FFraudAlert%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FFraudAlert/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 153
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/column%3Atable%253A%252FMessage%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FMessage/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 155
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/column%3Atable%253A%252FMessage%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FMessage/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 154
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/column%3Atable%253A%252FMessage%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FMessage/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 156
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/column%3Atable%253A%252FMessage%2FsenderUserId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FMessage/senderUserId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 157
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/column%3Atable%253A%252FMessage%2Ftext/",
+      "kind": "contains",
+      "to": "column:table%3A%2FMessage/text"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 159
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FMessage/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 158
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FMessage/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 160
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522senderUserId%2522%255D%2Ftable%253A%252FUser/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FMessage/foreign-key/%5B%22senderUserId%22%5D/table%3A%2FUser"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 153
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Message",
+      "id": "contains:table%3A%2FMessage/constraint%3Atable%253A%252FMessage%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FMessage/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/column%3Atable%253A%252FPartner%2Fcountry/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartner/country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/column%3Atable%253A%252FPartner%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartner/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/column%3Atable%253A%252FPartner%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/column%3Atable%253A%252FPartner%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartner/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/constraint%3Atable%253A%252FPartner%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPartner/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Partner",
+      "id": "contains:table%3A%2FPartner/constraint%3Atable%253A%252FPartner%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPartner/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/column%3Atable%253A%252FPartnerInvite%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartnerInvite/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/column%3Atable%253A%252FPartnerInvite%2FexpiresAt/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartnerInvite/expiresAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/column%3Atable%253A%252FPartnerInvite%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartnerInvite/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 81
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/column%3Atable%253A%252FPartnerInvite%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPartnerInvite/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/constraint%3Atable%253A%252FPartnerInvite%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPartnerInvite/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/PartnerInvite",
+      "id": "contains:table%3A%2FPartnerInvite/constraint%3Atable%253A%252FPartnerInvite%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPartnerInvite/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/column%3Atable%253A%252FPayout%2Famount/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayout/amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/column%3Atable%253A%252FPayout%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayout/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/column%3Atable%253A%252FPayout%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayout/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/column%3Atable%253A%252FPayout%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayout/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/column%3Atable%253A%252FPayout%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayout/status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayout/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayout/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Payout",
+      "id": "contains:table%3A%2FPayout/constraint%3Atable%253A%252FPayout%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayout/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/column%3Atable%253A%252FProgram%2Fdomain/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgram/domain"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/column%3Atable%253A%252FProgram%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/column%3Atable%253A%252FProgram%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgram/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/column%3Atable%253A%252FProgram%2FworkspaceId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgram/workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/constraint%3Atable%253A%252FProgram%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgram/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Program",
+      "id": "contains:table%3A%2FProgram/constraint%3Atable%253A%252FProgram%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgram/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/column%3Atable%253A%252FProgramApplication%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramApplication/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/column%3Atable%253A%252FProgramApplication%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramApplication/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/column%3Atable%253A%252FProgramApplication%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramApplication/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/column%3Atable%253A%252FProgramApplication%2Fwebsite/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramApplication/website"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/constraint%3Atable%253A%252FProgramApplication%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgramApplication/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramApplication",
+      "id": "contains:table%3A%2FProgramApplication/constraint%3Atable%253A%252FProgramApplication%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgramApplication/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/column%3Atable%253A%252FProgramEnrollment%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramEnrollment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/column%3Atable%253A%252FProgramEnrollment%2FpartnerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramEnrollment/partnerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/column%3Atable%253A%252FProgramEnrollment%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramEnrollment/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/column%3Atable%253A%252FProgramEnrollment%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProgramEnrollment/status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/ProgramEnrollment",
+      "id": "contains:table%3A%2FProgramEnrollment/constraint%3Atable%253A%252FProgramEnrollment%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProgramEnrollment/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 132
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/column%3Atable%253A%252FReward%2Famount/",
+      "kind": "contains",
+      "to": "column:table%3A%2FReward/amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 131
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/column%3Atable%253A%252FReward%2Fevent/",
+      "kind": "contains",
+      "to": "column:table%3A%2FReward/event"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/column%3Atable%253A%252FReward%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FReward/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 130
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/column%3Atable%253A%252FReward%2FprogramId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FReward/programId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/constraint%3Atable%253A%252FReward%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FReward/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Reward",
+      "id": "contains:table%3A%2FReward/constraint%3Atable%253A%252FReward%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FReward/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/column%3Atable%253A%252FUser%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUser/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/column%3Atable%253A%252FUser%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUser/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/column%3Atable%253A%252FUser%2FworkspaceId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUser/workspaceId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/constraint%3Atable%253A%252FUser%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUser/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/constraint%3Atable%253A%252FUser%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUser/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/User",
+      "id": "contains:table%3A%2FUser/constraint%3Atable%253A%252FUser%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUser/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/column%3Atable%253A%252FWorkspace%2FcreatedAt/",
+      "kind": "contains",
+      "to": "column:table%3A%2FWorkspace/createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/column%3Atable%253A%252FWorkspace%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FWorkspace/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/column%3Atable%253A%252FWorkspace%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2FWorkspace/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/column%3Atable%253A%252FWorkspace%2FpartnersEnabled/",
+      "kind": "contains",
+      "to": "column:table%3A%2FWorkspace/partnersEnabled"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/column%3Atable%253A%252FWorkspace%2Fslug/",
+      "kind": "contains",
+      "to": "column:table%3A%2FWorkspace/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/constraint%3Atable%253A%252FWorkspace%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FWorkspace/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "table:/Workspace",
+      "id": "contains:table%3A%2FWorkspace/constraint%3Atable%253A%252FWorkspace%2Funique%2F%255B%2522slug%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FWorkspace/unique/%5B%22slug%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FCommission/status",
+      "id": "enum-type:column%3Atable%253A%252FCommission%2Fstatus/enum%3ACommissionStatus/",
+      "kind": "enum-type",
+      "to": "enum:CommissionStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPayout/status",
+      "id": "enum-type:column%3Atable%253A%252FPayout%2Fstatus/enum%3APayoutStatus/",
+      "kind": "enum-type",
+      "to": "enum:PayoutStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProgramEnrollment/status",
+      "id": "enum-type:column%3Atable%253A%252FProgramEnrollment%2Fstatus/enum%3ACommissionStatus/",
+      "kind": "enum-type",
+      "to": "enum:CommissionStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 115
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FBounty/programId",
+      "id": "foreign-key:column%3Atable%253A%252FBounty%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FBounty%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FBountySubmission/bountyId",
+      "id": "foreign-key:column%3Atable%253A%252FBountySubmission%2FbountyId/column%3Atable%253A%252FBounty%2Fid/constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522bountyId%2522%255D%2Ftable%253A%252FBounty",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FBounty/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FBountySubmission/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FBountySubmission%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FCampaign/programId",
+      "id": "foreign-key:column%3Atable%253A%252FCampaign%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FCampaign%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FCommission/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FCommission%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FCommission/payoutId",
+      "id": "foreign-key:column%3Atable%253A%252FCommission%2FpayoutId/column%3Atable%253A%252FPayout%2Fid/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522payoutId%2522%255D%2Ftable%253A%252FPayout",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPayout/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FCommission/programId",
+      "id": "foreign-key:column%3Atable%253A%252FCommission%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FDiscount/programId",
+      "id": "foreign-key:column%3Atable%253A%252FDiscount%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FDiscount%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 169
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FFraudAlert/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FFraudAlert%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FFraudAlert/programId",
+      "id": "foreign-key:column%3Atable%253A%252FFraudAlert%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 159
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FMessage/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FMessage%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 158
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FMessage/programId",
+      "id": "foreign-key:column%3Atable%253A%252FMessage%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 160
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FMessage/senderUserId",
+      "id": "foreign-key:column%3Atable%253A%252FMessage%2FsenderUserId/column%3Atable%253A%252FUser%2Fid/constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522senderUserId%2522%255D%2Ftable%253A%252FUser",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FUser/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPartnerInvite/programId",
+      "id": "foreign-key:column%3Atable%253A%252FPartnerInvite%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FPartnerInvite%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPayout/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FPayout%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPayout/programId",
+      "id": "foreign-key:column%3Atable%253A%252FPayout%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProgram/workspaceId",
+      "id": "foreign-key:column%3Atable%253A%252FProgram%2FworkspaceId/column%3Atable%253A%252FWorkspace%2Fid/constraint%3Atable%253A%252FProgram%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FWorkspace/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProgramApplication/programId",
+      "id": "foreign-key:column%3Atable%253A%252FProgramApplication%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FProgramApplication%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProgramEnrollment/partnerId",
+      "id": "foreign-key:column%3Atable%253A%252FProgramEnrollment%2FpartnerId/column%3Atable%253A%252FPartner%2Fid/constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FPartner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProgramEnrollment/programId",
+      "id": "foreign-key:column%3Atable%253A%252FProgramEnrollment%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FReward/programId",
+      "id": "foreign-key:column%3Atable%253A%252FReward%2FprogramId/column%3Atable%253A%252FProgram%2Fid/constraint%3Atable%253A%252FReward%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FProgram/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FUser/workspaceId",
+      "id": "foreign-key:column%3Atable%253A%252FUser%2FworkspaceId/column%3Atable%253A%252FWorkspace%2Fid/constraint%3Atable%253A%252FUser%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FWorkspace/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 115
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBounty/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FBounty%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22bountyId%22%5D/table%3A%2FBounty",
+      "id": "references:constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522bountyId%2522%255D%2Ftable%253A%252FBounty/table%3A%2FBounty/",
+      "kind": "references",
+      "to": "table:/Bounty"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FBountySubmission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FBountySubmission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCampaign/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FCampaign%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22payoutId%22%5D/table%3A%2FPayout",
+      "id": "references:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522payoutId%2522%255D%2Ftable%253A%252FPayout/table%3A%2FPayout/",
+      "kind": "references",
+      "to": "table:/Payout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCommission/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FCommission%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FDiscount/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FDiscount%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 169
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FFraudAlert/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FFraudAlert%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 159
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 158
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 160
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FMessage/foreign-key/%5B%22senderUserId%22%5D/table%3A%2FUser",
+      "id": "references:constraint%3Atable%253A%252FMessage%2Fforeign-key%2F%255B%2522senderUserId%2522%255D%2Ftable%253A%252FUser/table%3A%2FUser/",
+      "kind": "references",
+      "to": "table:/User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPartnerInvite/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FPartnerInvite%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayout/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayout/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FPayout%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgram/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "id": "references:constraint%3Atable%253A%252FProgram%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/table%3A%2FWorkspace/",
+      "kind": "references",
+      "to": "table:/Workspace"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramApplication/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FProgramApplication%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22partnerId%22%5D/table%3A%2FPartner",
+      "id": "references:constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522partnerId%2522%255D%2Ftable%253A%252FPartner/table%3A%2FPartner/",
+      "kind": "references",
+      "to": "table:/Partner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProgramEnrollment/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FProgramEnrollment%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FReward/foreign-key/%5B%22programId%22%5D/table%3A%2FProgram",
+      "id": "references:constraint%3Atable%253A%252FReward%2Fforeign-key%2F%255B%2522programId%2522%255D%2Ftable%253A%252FProgram/table%3A%2FProgram/",
+      "kind": "references",
+      "to": "table:/Program"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "prisma/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FUser/foreign-key/%5B%22workspaceId%22%5D/table%3A%2FWorkspace",
+      "id": "references:constraint%3Atable%253A%252FUser%2Fforeign-key%2F%255B%2522workspaceId%2522%255D%2Ftable%253A%252FWorkspace/table%3A%2FWorkspace/",
+      "kind": "references",
+      "to": "table:/Workspace"
+    }
+  ],
+  "schema": "database/v0"
+}

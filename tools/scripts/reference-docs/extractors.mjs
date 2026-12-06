@@ -1,5 +1,5 @@
 // The built-in extractors reference, from the CLI's extractor catalog.
-import {code, header, json, outDir, projections, run, sentence, table, to, trustText} from './shared.mjs'
+import {code, header, json, outDir, projections, run, sentence, table, timeoutText, to, trustText} from './shared.mjs'
 
 export async function extractors() {
   const bin = projections()
@@ -16,6 +16,11 @@ it was removed) isn't an error: the extractor describes that revision without it
 \`missingInputs\`, so a comparison shows its contents as added or removed, with a notice (see
 [Output](${to('docs/runner/commands.md')}#output)). One that exists but can't be parsed still fails, and so does
 \`projections check\`.
+
+Each extractor declares how long it may run when its definition sets no \`execution.timeoutMs\`: 30 seconds for one
+that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
+\`execution.timeoutMs\` (at most 300000) overrides it, and \`projections doctor\` and \`projections explore\` show the
+timeout that applies.
 
 ${table(
   ['Extractor', 'Schema', 'Default renderer', 'Needs `--trust`'],
@@ -36,6 +41,7 @@ ${entries
 - Schema: ${code(entry.schema)}
 - Default renderer: ${code(entry.renderer)}
 - Needs \`--trust\`: ${trustText[entry.trust] ?? code(entry.trust)}
+- Default timeout: ${timeoutText(entry.timeoutMs)}
 
 ${
   Object.keys(entry.inputs ?? {}).length

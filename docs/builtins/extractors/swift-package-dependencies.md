@@ -13,6 +13,7 @@ removed, or rewired, and which package versions moved.
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `Package.swift`
 
 <!-- end generated: facts -->

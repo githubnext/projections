@@ -42,6 +42,17 @@ other lines were left out, then its last lines, within the 3 KiB a failure
 shows. A large project's analyzers can write thousands of warnings after its
 first error, which the end of its output alone would show instead.
 
+For `dotnet-public-api`, a Windows-only project (a `-windows` target framework,
+`UseWPF` or `UseWindowsForms`) that the SDK refuses to build off Windows
+(`NETSDK1100`) is built again with `-p:EnableWindowsTargeting=true`, so its
+public API is read on Linux and macOS too. Only that project gets the property,
+since it makes a restore download the Windows targeting packs, which an offline
+cache or private feed may lack. If that build fails too (the project overrides
+the property, or its feeds lack the targeting packs), the extraction is empty
+with a limitation naming the project and the first error. `dotnet-di` and
+`efcore-schema` keep the SDK's error: they read an application by loading it,
+and the Windows desktop runtime it needs doesn't run off Windows.
+
 ## Requirements and trust
 
 Extraction needs only the Projections CLI and the repository's own .NET SDK,

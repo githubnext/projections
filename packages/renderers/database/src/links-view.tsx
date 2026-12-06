@@ -5,6 +5,7 @@ import {
   describeChange,
   edgePaint,
   isChanged,
+  isMassFold,
   routeMark,
   type RouteObstacle,
 } from '@githubnext/projections-renderer-kit'
@@ -80,7 +81,8 @@ export function Link({
     <g
       opacity={link.opacity}
       data-link-key={link.key}
-      data-entity-id={link.relationship}
+      // A fold's link stands for relationships its card presents: drawn, and opening the fold, but no item of the host's.
+      {...(isMassFold(link.relationship) ? {} : {'data-entity-id': link.relationship})}
       data-from={link.dependent}
       data-to={link.principal}
       data-sides={link.sides.join('/')}

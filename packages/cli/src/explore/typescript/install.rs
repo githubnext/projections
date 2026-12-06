@@ -101,8 +101,69 @@ fn add_command(project: &Path, directory: &str, package: &str) -> String {
 }
 
 /// The command that installs the dependencies of `directory` (project-relative) with the package manager the
-/// repository uses: the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
+/// repository uses: for a workspace member, its workspace root's ([`workspace_root`]: a member's own stale lockfile
+/// isn't what installs it); otherwise the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
 pub(in crate::explore) fn install_command(project: &Path, directory: &str) -> &'static str {
+    let root = workspace_root(project, directory).unwrap_or(directory);
+    if root != directory
+        && let Some(command) = Some(nearest_install(project, root)).filter(|command| *command != "npm install")
+    {
+        return command;
+    }
+    nearest_install(project, directory)
+}
+
+/// The ancestor of `directory` (project-relative, `""` for the project) whose `package.json` (`workspaces`) or
+/// `pnpm-workspace.yaml` lists it as a workspace member; the outermost one when several do.
+fn workspace_root<'a>(project: &Path, directory: &'a str) -> Option<&'a str> {
+    let ancestors: Vec<&str> = std::iter::successors(Some(directory), |path| {
+        (!path.is_empty()).then(|| path.rsplit_once('/').map_or("", |(parent, _)| parent))
+    })
+    .skip(1)
+    .collect();
+    ancestors.into_iter().rev().find(|ancestor| {
+        let member = directory.strip_prefix(*ancestor).unwrap_or(directory).trim_start_matches('/');
+        let patterns = workspace_patterns(&project.join(ancestor));
+        let matches = |pattern: &str| {
+            crate::explore::glob(pattern.trim_start_matches("./").trim_end_matches('/')).is_ok_and(|glob| glob.is_match(member))
+        };
+        patterns.iter().any(|pattern| !pattern.starts_with('!') && matches(pattern))
+            && !patterns.iter().any(|pattern| pattern.strip_prefix('!').is_some_and(matches))
+    })
+}
+
+/// The workspace patterns of the project in `directory`: its `package.json`'s `workspaces` (a list, or
+/// `{packages: […]}`), and its `pnpm-workspace.yaml`'s `packages`.
+fn workspace_patterns(directory: &Path) -> Vec<String> {
+    let manifest: Option<Value> = json_text(&directory.join("package.json")).and_then(|text| serde_json::from_str(&text).ok());
+    let mut patterns: Vec<String> = manifest
+        .iter()
+        .flat_map(|manifest| {
+            let workspaces = &manifest["workspaces"];
+            workspaces
+                .as_array()
+                .or_else(|| workspaces["packages"].as_array())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .filter_map(|pattern| pattern.as_str().map(str::to_owned))
+        .collect();
+    if let Ok(text) = std::fs::read_to_string(directory.join("pnpm-workspace.yaml")) {
+        // Its `packages:` list, one `- pattern` per line.
+        let mut listing = false;
+        for line in text.lines() {
+            if !line.starts_with([' ', '\t', '-']) {
+                listing = line.trim_end() == "packages:";
+            } else if listing && let Some(item) = line.trim().strip_prefix('-') {
+                patterns.push(item.trim().trim_matches(['\'', '"']).to_owned());
+            }
+        }
+    }
+    patterns
+}
+
+/// The install command the nearest lockfile to `directory` names, else the nearest `packageManager` field, else npm's.
+fn nearest_install(project: &Path, directory: &str) -> &'static str {
     const LOCKFILES: [(&str, &str); 6] = [
         ("bun.lock", "bun install"),
         ("bun.lockb", "bun install"),

@@ -116,6 +116,26 @@ fn candidates(path: &str) -> Option<Vec<String>> {
     )
 }
 
+/// Commands that run a task in every workspace of a monorepo, so a root script of them reaches each package.
+const ACROSS_WORKSPACES: [&str; 7] = [
+    "turbo ",
+    "nx ",
+    "lerna ",
+    "workspaces foreach",
+    "pnpm -r",
+    "--recursive",
+    "--workspaces",
+];
+
+/// Whether `command` may write `path`: unless it sends its output with `>` to some other file.
+fn writes_only(command: &str, path: &str) -> bool {
+    let Some((_, target)) = command.rsplit_once('>') else {
+        return true;
+    };
+    let target = target.split_whitespace().next().unwrap_or_default().trim_start_matches("./");
+    target.is_empty() || target.starts_with('&') || path.ends_with(target) || target.ends_with(path.rsplit('/').next().unwrap_or(path))
+}
+
 /// The need of a package whose `file` imports `path`, which Git doesn't list; `local` when the working tree has it.
 fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &str, local: bool) -> Value {
     let root: Option<Value> = std::fs::read_to_string(project.join("package.json"))
@@ -123,19 +143,30 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
         .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok());
     let generates = |name: &str, command: &str| {
         let words = |text: &str| text.contains("generate") || text.contains("codegen");
-        words(name) || words(command)
+        (words(name) || words(command)) && writes_only(command, path)
     };
-    let script = [Some(manifest), root.as_ref()]
+    // The package's own scripts, then the root's that plausibly reach the package: by naming it, or by running a task
+    // in every workspace. A root script about something else (writing an example .env from a secrets manager) isn't
+    // the package's step.
+    let package_name = manifest["name"].as_str().unwrap_or_default();
+    let reaches = |command: &str| {
+        (!directory.is_empty() && command.contains(directory))
+            || (!package_name.is_empty() && command.contains(package_name))
+            || ACROSS_WORKSPACES.iter().any(|runner| command.contains(runner))
+    };
+    let scripts = |manifest: Option<&Value>, own: bool| -> Vec<(String, String, bool)> {
+        manifest
+            .and_then(|manifest| manifest["scripts"].as_object())
+            .into_iter()
+            .flat_map(|scripts| scripts.iter())
+            .filter_map(|(name, command)| command.as_str().map(|command| (name.clone(), command.to_owned(), own)))
+            .collect()
+    };
+    let script = scripts(Some(manifest), true)
         .into_iter()
-        .flatten()
-        .filter_map(|manifest| manifest["scripts"].as_object())
-        .flat_map(|scripts| scripts.iter())
-        .find_map(|(name, command)| {
-            command
-                .as_str()
-                .filter(|command| generates(name, command))
-                .map(|command| (name, command))
-        });
+        .chain(scripts(root.as_ref().filter(|_| !directory.is_empty()), false))
+        .find(|(name, command, own)| generates(name, command) && (*own || reaches(command)))
+        .map(|(name, command, _)| (name, command));
     let step = match script {
         Some((name, command)) => format!(" (its {name} script, `{command}`)"),
         None => String::new(),
@@ -172,5 +203,44 @@ mod tests {
         // A dotted name that isn't an extension is still a module.
         assert!(candidates("src/v1.2-client").unwrap().contains(&"src/v1.2-client.ts".to_owned()));
         assert!(candidates("src/user.model").unwrap().contains(&"src/user.model.ts".to_owned()));
+    }
+
+    #[test]
+    fn only_a_script_that_may_write_the_code_is_its_step() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("package.json"),
+            r#"{"workspaces": ["packages/*"], "scripts": {"i-gen-env": "infisical secrets generate-example-env --tags=app > .env.app.example"}}"#,
+        )
+        .unwrap();
+        let message = |manifest: Value| {
+            need(
+                project.path(),
+                "packages/db",
+                &manifest,
+                "packages/db/generated/types",
+                "packages/db/index.ts",
+                true,
+            )["message"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        // A root script writing some other file is no step of the package's.
+        let unrelated = message(json!({"name": "@acme/db"}));
+        assert!(unrelated.contains("needs a prepare step that generates it in "), "{unrelated}");
+        // The package's own is, and so is the root's that names the package or runs in every workspace.
+        assert!(message(json!({"scripts": {"generate": "prisma generate"}})).contains("(its generate script, `prisma generate`)"));
+        std::fs::write(
+            project.path().join("package.json"),
+            r#"{"scripts": {"codegen": "turbo run codegen", "env:generate": "node env.js > .env"}}"#,
+        )
+        .unwrap();
+        assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script, `turbo run codegen`)"));
+        assert!(writes_only(
+            "graphql-codegen > src/generated/types.ts",
+            "packages/x/src/generated/types.ts"
+        ));
+        assert!(writes_only("tsc 2>&1", "a/b"));
     }
 }

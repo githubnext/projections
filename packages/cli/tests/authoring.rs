@@ -1024,6 +1024,61 @@ fn typescript_helper() -> bool {
             .is_ok_and(|output| output.status.success())
 }
 
+/// Code a package's API imports from its own committed test fixtures is listed by Git, so it needs nothing generated;
+/// and a root script that writes something else isn't proposed as a generated file's prepare step.
+#[test]
+fn explore_reads_committed_fixtures_as_listed_and_proposes_only_a_plausible_generator() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "package.json",
+        r#"{"private": true, "workspaces": ["packages/*"], "scripts": {"i-gen-env": "infisical secrets generate-example-env --tags=app > .env.app.example"}}"#,
+    );
+    write(".gitignore", "node_modules/\npackages/db/generated/\n");
+    write(
+        "packages/testing/package.json",
+        r#"{"name": "@acme/testing", "exports": {".": "./src/index.ts"}}"#,
+    );
+    write("packages/testing/tsconfig.json", "{}");
+    write("packages/testing/src/index.ts", "export * from './lib/scenario/test';\n");
+    write(
+        "packages/testing/src/lib/scenario/test.ts",
+        "export { booking } from '../fixtures/fixtures';\n",
+    );
+    write("packages/testing/src/lib/fixtures/fixtures.ts", "export const booking = 1;\n");
+    write(
+        "packages/db/package.json",
+        r#"{"name": "@acme/db", "exports": {".": "./index.ts"}}"#,
+    );
+    write("packages/db/tsconfig.json", "{}");
+    write("packages/db/index.ts", "export type { User } from './generated/types';\n");
+    write("packages/db/generated/types.ts", "export type User = { id: string };\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Packages"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap_or_else(|| panic!("{listed}"));
+    let needs: Vec<&str> = candidates
+        .iter()
+        .flat_map(|candidate| candidate["needs"].as_array().into_iter().flatten())
+        .filter_map(|need| need["message"].as_str())
+        .collect();
+    assert!(!needs.iter().any(|need| need.contains("fixtures")), "{needs:#?}");
+    let db = needs
+        .iter()
+        .find(|need| need.contains("packages/db/generated/types"))
+        .unwrap_or_else(|| panic!("{needs:#?}"));
+    assert!(
+        db.contains("generated only in this working tree") && !db.contains("i-gen-env"),
+        "{db}"
+    );
+}
+
 /// A package whose public API imports gitignored generated code (a Prisma client) keeps its own proposal with what it
 /// needs generated, so the grouped proposal of the others extracts at a commit, where the generated code isn't.
 #[test]

@@ -809,3 +809,37 @@ fn the_install_hint_names_the_repository_package_manager() {
     assert_eq!(install_command(project, "packages/sdk"), "npm ci");
     assert_eq!(install_command(project, ""), "bun install");
 }
+
+#[test]
+fn a_workspace_member_installs_with_its_workspace_root_package_manager() {
+    // A Yarn workspace, one of whose members still has a bun.lockb from before it joined.
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path();
+    for member in ["packages/embeds/embed-core", "packages/embeds/embed-react", "tools/script"] {
+        std::fs::create_dir_all(project.join(member)).unwrap();
+    }
+    std::fs::write(
+        project.join("package.json"),
+        r#"{"packageManager": "yarn@4.12.0", "workspaces": ["packages/*", "packages/embeds/*", "!packages/embeds/legacy"]}"#,
+    )
+    .unwrap();
+    std::fs::write(project.join("packages/embeds/embed-core/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    assert_eq!(install_command(project, "packages/embeds/embed-react"), "yarn install");
+    // The root's lockfile, when it has one, as for any member.
+    std::fs::write(project.join("yarn.lock"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    // Outside the workspaces (or excluded from them), a project's own lockfile still decides.
+    std::fs::write(project.join("tools/script/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "tools/script"), "bun install");
+    std::fs::create_dir_all(project.join("packages/embeds/legacy")).unwrap();
+    std::fs::write(project.join("packages/embeds/legacy/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/legacy"), "bun install");
+    // pnpm lists them in pnpm-workspace.yaml.
+    let pnpm = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(pnpm.path().join("apps/web")).unwrap();
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages:\n  - 'apps/*'\n").unwrap();
+    std::fs::write(pnpm.path().join("pnpm-lock.yaml"), "").unwrap();
+    std::fs::write(pnpm.path().join("apps/web/package-lock.json"), "{}").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+}

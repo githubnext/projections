@@ -1,7 +1,7 @@
 // Subject icons that are exposed to assistive technology, that stand without their word, or that sit in a row (probe
 // call `subjectIcons`).
 import type {SubjectIconPlacement} from '../types.js'
-import {describe, visible} from './paint.js'
+import {describe, visible, visuallyHidden} from './paint.js'
 
 /**
  * The SDK's `subjectIconNames`, spelled out: the probe imports nothing from the SDK (a test holds the two lists equal).
@@ -34,14 +34,15 @@ export const subjectIcons: readonly string[] = [
 ]
 
 /**
- * Where a subject icon never goes: a row or cell of a table, grid or list of facts, a relationship row, a list of
- * values, a chip or a change status. A subject leads a section's title or a card's kind word, nothing else.
+ * Where a subject icon never goes: a row or cell of a table or grid, a fact's label or value, a relationship row, a
+ * list of values, a chip or a change status (HTML or SVG). A subject leads a section's title or a card's kind word, nothing else.
  */
 const rows = [
   'tr',
   'td',
   'th',
   'dd',
+  '.pk-fact > dt',
   '[role="row"]',
   '[role="cell"]',
   '[role="gridcell"]',
@@ -50,6 +51,7 @@ const rows = [
   '.pk-relationship',
   '.pk-value-list',
   '.pk-status-text',
+  '[data-change-status]',
   '[data-projections-surface="chip"]',
   '[data-projections-surface="status"]',
 ].join(', ')
@@ -57,9 +59,11 @@ const rows = [
 /** How many ancestors up an icon's word may be: past a wrapper that holds only the icon, to the line it leads. */
 const wordReach = 3
 
-/** A text node's boxes: its own lines in HTML, its element's box in SVG. */
+/** A text node's boxes, if it is painted: its own lines in HTML, its element's box in SVG. */
 function textBoxes(text: Text): DOMRect[] {
-  if (text.parentElement instanceof SVGElement) return [text.parentElement.getBoundingClientRect()]
+  const parent = text.parentElement
+  if (!parent || !visible(parent) || visuallyHidden(parent, getComputedStyle(parent))) return []
+  if (parent instanceof SVGElement) return [parent.getBoundingClientRect()]
   const range = document.createRange()
   range.selectNodeContents(text)
   return [...range.getClientRects()]

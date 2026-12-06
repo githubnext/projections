@@ -72,11 +72,17 @@ function currentAssets(directory: string): string {
   return assets
 }
 
-/** This worker's copy of the assets, made by its first snapshot: projects that skip every snapshot make none. */
+/**
+ * This worker's copy of the assets, made by its first snapshot: projects that skip every snapshot make none. Tests run
+ * fully parallel, so `afterAll` can run between this file's tests in one worker: it removes the copy, and the next
+ * snapshot makes another.
+ */
 let workspace: string | undefined, assets: string | undefined
 const workerAssets = () => (assets ??= currentAssets((workspace = mkdtempSync(join(tmpdir(), 'projections-harness-assets-')))))
 test.afterAll(() => {
   if (workspace) rmSync(workspace, {recursive: true, force: true})
+  workspace = undefined
+  assets = undefined
 })
 
 test('every built-in renderer has a comparison scenario to snapshot', () => {

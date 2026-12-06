@@ -226,8 +226,8 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of 300 seconds). Stdout is capped at 8 MiB and stderr
-at 64 KiB, with both captured for diagnostics. On overflow, timeout,
+seconds (up to a maximum of an hour, 3600000 ms). Stdout is capped at 8 MiB and
+stderr at 64 KiB, with both captured for diagnostics. On overflow, timeout,
 cancellation, missing tools, invalid output, or partial extraction, fail
 explicitly with a nonzero exit status and a clear message on stderr—never
 recover by emitting a valid-looking empty extraction.

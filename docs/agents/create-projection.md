@@ -616,7 +616,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 8 MiB of
+- Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 8 MiB of
   stdout, 10000 entities. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 

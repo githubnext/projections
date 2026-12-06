@@ -18,7 +18,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
 | `execution` | object |  |  |
-| `execution.timeoutMs` | integer |  | At least 1. At most 300000. |
+| `execution.timeoutMs` | integer |  | At least 1. At most 3600000. |
 | `execution.environment` | array of string |  | Items are unique. |
 | `execution.network` | boolean |  |  |
 | `execution.reproducibility` | [`reproducibility`](#reproducibility) |  |  |

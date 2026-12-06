@@ -1,7 +1,7 @@
 import Type from 'typebox'
 import {kindColors} from '../constants.js'
 import {Data} from './extraction.js'
-import {Closed, define, Dictionary} from './support.js'
+import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
 const document = 'definition'
 
@@ -232,7 +232,7 @@ export const DefinitionSchema = define(
       correspondence: Type.Optional(Dictionary(Type.Array(NonEmpty, {minItems: 1, uniqueItems: true}), {propertyNames: {minLength: 1}})),
       execution: Type.Optional(
         Closed({
-          timeoutMs: Type.Optional(Type.Integer({minimum: 1, maximum: 300_000})),
+          timeoutMs: Type.Optional(Type.Integer({minimum: 1, maximum: MaxTimeoutMs})),
           environment: Type.Optional(Type.Array(Type.String({pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}), {uniqueItems: true})),
           network: Type.Optional(Type.Boolean()),
           reproducibility: Type.Optional(ReproducibilityLevel),

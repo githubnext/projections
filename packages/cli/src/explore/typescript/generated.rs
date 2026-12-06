@@ -116,7 +116,8 @@ fn candidates(path: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Commands that run a task in every workspace of a monorepo, so a root script of them reaches each package.
+/// Commands that run a task in every workspace of a monorepo, so a root script of them reaches each package unless
+/// it selects some ([`SELECTORS`]).
 const ACROSS_WORKSPACES: [&str; 7] = [
     "turbo ",
     "nx ",
@@ -127,13 +128,43 @@ const ACROSS_WORKSPACES: [&str; 7] = [
     "--workspaces",
 ];
 
-/// Whether `command` may write `path`: unless it sends its output with `>` to some other file.
+/// What makes a task runner run in some workspaces only: then the script reaches a package only by naming it.
+const SELECTORS: [&str; 8] = [
+    "--filter",
+    " -F ",
+    "--scope",
+    "--projects",
+    "--include",
+    "--exclude",
+    "--ignore",
+    "nx run ",
+];
+
+/// The files `command` sends its standard output to with `>` or `>>` (not `2>`, nor a duplication like `>&2`).
+fn redirects(command: &str) -> Vec<&str> {
+    let mut targets = Vec::new();
+    let mut rest = command;
+    while let Some(index) = rest.find('>') {
+        let before = rest[..index].chars().last();
+        let mut after = &rest[index + 1..];
+        after = after.strip_prefix('>').unwrap_or(after);
+        let target = after.split_whitespace().next().unwrap_or_default();
+        let stderr = before.is_some_and(|character| character.is_ascii_digit() && character != '1');
+        if !stderr && !target.is_empty() && !target.starts_with('&') {
+            targets.push(target.trim_start_matches("./"));
+        }
+        rest = after;
+    }
+    targets
+}
+
+/// Whether `command` may write `path` (an import, resolved as the compiler resolves it): unless it sends its output
+/// to some other file.
 fn writes_only(command: &str, path: &str) -> bool {
-    let Some((_, target)) = command.rsplit_once('>') else {
-        return true;
-    };
-    let target = target.split_whitespace().next().unwrap_or_default().trim_start_matches("./");
-    target.is_empty() || target.starts_with('&') || path.ends_with(target) || target.ends_with(path.rsplit('/').next().unwrap_or(path))
+    let files = candidates(path).unwrap_or_else(|| vec![path.to_owned()]);
+    redirects(command)
+        .iter()
+        .all(|target| files.iter().chain([&path.to_owned()]).any(|file| file.ends_with(target)))
 }
 
 /// The need of a package whose `file` imports `path`, which Git doesn't list; `local` when the working tree has it.
@@ -152,7 +183,8 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
     let reaches = |command: &str| {
         (!directory.is_empty() && command.contains(directory))
             || (!package_name.is_empty() && command.contains(package_name))
-            || ACROSS_WORKSPACES.iter().any(|runner| command.contains(runner))
+            || (ACROSS_WORKSPACES.iter().any(|runner| command.contains(runner))
+                && !SELECTORS.iter().any(|selector| command.contains(selector)))
     };
     let scripts = |manifest: Option<&Value>, own: bool| -> Vec<(String, String, bool)> {
         manifest
@@ -242,5 +274,27 @@ mod tests {
             "packages/x/src/generated/types.ts"
         ));
         assert!(writes_only("tsc 2>&1", "a/b"));
+        // An extensionless import, resolved as the compiler does.
+        assert!(writes_only("graphql-codegen > generated/types.ts", "packages/x/generated/types"));
+        assert!(writes_only("tsc 2> errors.log", "a/b"));
+        // Duplicating standard error doesn't hide where the output goes.
+        assert!(!writes_only(
+            "node generate-env.js > .env.example 2>&1",
+            "packages/x/generated/types"
+        ));
+        assert!(!writes_only("node generate-env.js >> .env.example", "packages/x/generated/types"));
+        // A task runner limited to other workspaces doesn't reach this one.
+        std::fs::write(
+            project.path().join("package.json"),
+            r#"{"scripts": {"codegen": "turbo run codegen --filter=@acme/ui"}}"#,
+        )
+        .unwrap();
+        assert!(!message(json!({"name": "@acme/db"})).contains("codegen script"));
+        std::fs::write(
+            project.path().join("package.json"),
+            r#"{"scripts": {"codegen": "turbo run codegen --filter=@acme/db"}}"#,
+        )
+        .unwrap();
+        assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script"));
     }
 }

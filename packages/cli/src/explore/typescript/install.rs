@@ -104,13 +104,10 @@ fn add_command(project: &Path, directory: &str, package: &str) -> String {
 /// repository uses: for a workspace member, its workspace root's ([`workspace_root`]: a member's own stale lockfile
 /// isn't what installs it); otherwise the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
 pub(in crate::explore) fn install_command(project: &Path, directory: &str) -> &'static str {
-    let root = workspace_root(project, directory).unwrap_or(directory);
-    if root != directory
-        && let Some(command) = Some(nearest_install(project, root)).filter(|command| *command != "npm install")
-    {
-        return command;
-    }
-    nearest_install(project, directory)
+    workspace_root(project, directory)
+        .and_then(|root| nearest_install(project, root))
+        .or_else(|| nearest_install(project, directory))
+        .unwrap_or("npm install")
 }
 
 /// The ancestor of `directory` (project-relative, `""` for the project) whose `package.json` (`workspaces`) or
@@ -124,9 +121,7 @@ fn workspace_root<'a>(project: &Path, directory: &'a str) -> Option<&'a str> {
     ancestors.into_iter().rev().find(|ancestor| {
         let member = directory.strip_prefix(*ancestor).unwrap_or(directory).trim_start_matches('/');
         let patterns = workspace_patterns(&project.join(ancestor));
-        let matches = |pattern: &str| {
-            crate::explore::glob(pattern.trim_start_matches("./").trim_end_matches('/')).is_ok_and(|glob| glob.is_match(member))
-        };
+        let matches = |pattern: &str| workspace_glob(pattern).is_some_and(|glob| glob.is_match(member));
         patterns.iter().any(|pattern| !pattern.starts_with('!') && matches(pattern))
             && !patterns.iter().any(|pattern| pattern.strip_prefix('!').is_some_and(matches))
     })
@@ -148,22 +143,76 @@ fn workspace_patterns(directory: &Path) -> Vec<String> {
         })
         .filter_map(|pattern| pattern.as_str().map(str::to_owned))
         .collect();
-    if let Ok(text) = std::fs::read_to_string(directory.join("pnpm-workspace.yaml")) {
-        // Its `packages:` list, one `- pattern` per line.
-        let mut listing = false;
-        for line in text.lines() {
-            if !line.starts_with([' ', '\t', '-']) {
-                listing = line.trim_end() == "packages:";
-            } else if listing && let Some(item) = line.trim().strip_prefix('-') {
-                patterns.push(item.trim().trim_matches(['\'', '"']).to_owned());
-            }
-        }
+    if let Ok(text) = std::fs::read_to_string(directory.join("pnpm-workspace.yaml"))
+        && let Ok(workspace) = projections_rules_yaml::parse(&text)
+    {
+        patterns.extend(
+            workspace.value["packages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|pattern| pattern.as_str().map(str::to_owned)),
+        );
     }
     patterns
 }
 
-/// The install command the nearest lockfile to `directory` names, else the nearest `packageManager` field, else npm's.
-fn nearest_install(project: &Path, directory: &str) -> &'static str {
+/// A workspace pattern (`packages/*`, `apps/**`, `packages/{core,ui}`, `tools/[ab]*`) as a regular expression over
+/// member directories; `None` for one that isn't a valid pattern.
+fn workspace_glob(pattern: &str) -> Option<regex::Regex> {
+    let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
+    let mut expression = String::from("^");
+    let mut characters = pattern.chars().peekable();
+    let mut braces = 0;
+    while let Some(character) = characters.next() {
+        match character {
+            '*' if characters.peek() == Some(&'*') => {
+                characters.next();
+                expression.push_str(".*");
+            }
+            '*' => expression.push_str("[^/]*"),
+            '?' => expression.push_str("[^/]"),
+            '{' => {
+                braces += 1;
+                expression.push_str("(?:");
+            }
+            '}' if braces > 0 => {
+                braces -= 1;
+                expression.push(')');
+            }
+            ',' if braces > 0 => expression.push('|'),
+            '[' => {
+                // A class, as written, `!` negating it.
+                let mut class = String::from("[");
+                if characters.peek() == Some(&'!') {
+                    characters.next();
+                    class.push('^');
+                }
+                for inner in characters.by_ref() {
+                    if inner == ']' {
+                        break;
+                    }
+                    if inner == '\\' || inner == '[' {
+                        class.push('\\');
+                    }
+                    class.push(inner);
+                }
+                class.push(']');
+                expression.push_str(&class);
+            }
+            other => expression.push_str(&regex::escape(&other.to_string())),
+        }
+    }
+    expression.push('$');
+    if braces != 0 {
+        return None;
+    }
+    regex::Regex::new(&expression).ok()
+}
+
+/// The install command the nearest lockfile to `directory` names, else the nearest `packageManager` field; `None` when
+/// neither says.
+fn nearest_install(project: &Path, directory: &str) -> Option<&'static str> {
     const LOCKFILES: [(&str, &str); 6] = [
         ("bun.lock", "bun install"),
         ("bun.lockb", "bun install"),
@@ -191,7 +240,7 @@ fn nearest_install(project: &Path, directory: &str) -> &'static str {
                 .map(|(_, command)| command)
         })
     };
-    locked.or_else(declared).unwrap_or("npm install")
+    locked.or_else(declared)
 }
 
 #[cfg(test)]

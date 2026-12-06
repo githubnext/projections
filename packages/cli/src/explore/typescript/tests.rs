@@ -838,8 +838,23 @@ fn a_workspace_member_installs_with_its_workspace_root_package_manager() {
     // pnpm lists them in pnpm-workspace.yaml.
     let pnpm = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(pnpm.path().join("apps/web")).unwrap();
-    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages:\n  - 'apps/*'\n").unwrap();
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages:\n  - 'apps/*' # applications\n").unwrap();
     std::fs::write(pnpm.path().join("pnpm-lock.yaml"), "").unwrap();
     std::fs::write(pnpm.path().join("apps/web/package-lock.json"), "{}").unwrap();
     assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages: ['apps/*']\n").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    // An npm workspace that says so with packageManager alone; braces and classes in its patterns.
+    let npm = tempfile::tempdir().unwrap();
+    for member in ["packages/core", "tools/a1"] {
+        std::fs::create_dir_all(npm.path().join(member)).unwrap();
+        std::fs::write(npm.path().join(member).join("bun.lockb"), "").unwrap();
+    }
+    std::fs::write(
+        npm.path().join("package.json"),
+        r#"{"packageManager": "npm@10.9.0", "workspaces": ["packages/{core,ui}", "tools/[ab]*"]}"#,
+    )
+    .unwrap();
+    assert_eq!(install_command(npm.path(), "packages/core"), "npm install");
+    assert_eq!(install_command(npm.path(), "tools/a1"), "npm install");
 }

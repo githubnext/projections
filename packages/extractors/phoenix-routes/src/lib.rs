@@ -80,7 +80,8 @@ fn ignored(path: &str) -> bool {
 }
 
 /// What a router's IDs are prefixed with: its application's directory (`apps/shop_web` for
-/// `apps/shop_web/lib/shop_web/router.ex`, nothing at the root), and its file's name when it isn't `router.ex`.
+/// `apps/shop_web/lib/shop_web/router.ex`, nothing at the root), and its file's name when it isn't `router.ex`. When
+/// several routers read share one, each is prefixed with its module too.
 pub fn application(path: &str) -> String {
     let (directory, file) = path.rsplit_once('/').unwrap_or(("", path));
     let root = match directory.rfind("/lib/") {
@@ -130,18 +131,33 @@ pub fn read(path: &str, source: &str) -> Result<Vec<Router>> {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let (files, definition) = (cx.files()?, cx.definition());
-    let mut entities = Vec::new();
     let mut read_routers = Vec::new();
-    let mut unresolved = 0;
     for path in router_files(cx, files, definition)? {
         let source = cx.read_source(&path)?;
-        let app = application(&path);
         for router in read(&path, &source)? {
-            unresolved += router.unresolved.len();
-            entities.extend(build::entities(&app, &router));
-            read_routers.push(json!({"router": path, "module": router.module}));
+            read_routers.push((application(&path), path.clone(), router));
         }
     }
+    // Routers that share an application (two in one `lib`, or two modules in one file) are told apart by module.
+    let mut shared: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for (app, ..) in &read_routers {
+        *shared.entry(app.as_str()).or_default() += 1;
+    }
+    let mut entities = Vec::new();
+    let mut unresolved = 0;
+    for (app, _, router) in &read_routers {
+        let prefix = match (shared[app.as_str()], app.is_empty()) {
+            (1, _) => app.clone(),
+            (_, true) => router.module.clone(),
+            (_, false) => format!("{app}/{}", router.module),
+        };
+        unresolved += router.unresolved.len();
+        entities.extend(build::entities(&prefix, router));
+    }
+    let read_routers: Vec<Value> = read_routers
+        .iter()
+        .map(|(_, path, router)| json!({"router": path, "module": router.module}))
+        .collect();
     if unresolved > 0 {
         cx.diagnose(&format!(
             "{unresolved} routing declarations weren't expanded; they are listed as unresolved entities"

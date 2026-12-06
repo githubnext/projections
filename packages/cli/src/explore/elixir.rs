@@ -22,18 +22,24 @@ pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &
 }
 
 /// Whether Elixir `text` defines a Phoenix router: `use Phoenix.Router`, or the `use MyAppWeb, :router` Phoenix
-/// generates.
+/// generates, with or without parentheses.
 fn phoenix_router(text: &str) -> bool {
-    text.lines()
-        .map(str::trim_start)
-        .any(|line| line.starts_with("use Phoenix.Router") || (line.starts_with("use ") && line.trim_end().ends_with(", :router")))
+    static PATTERN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    PATTERN
+        .get_or_init(|| {
+            regex::Regex::new(r"(?m)^[ \t]*use[ \t]*\(?[ \t]*(?:Phoenix\.Router\b|[A-Z][\w.]*[ \t]*,[ \t]*:router\b)")
+                .expect("valid pattern")
+        })
+        .is_match(text)
 }
 
-/// Whether Elixir `text` declares an Ecto schema: a `schema "table" do` or an `embedded_schema do`.
+/// Whether Elixir `text` declares an Ecto schema: `schema "table"` (`schema(` with the table on the next line too)
+/// or `embedded_schema`.
 fn ecto_schema(text: &str) -> bool {
-    text.lines()
-        .map(str::trim_start)
-        .any(|line| line.starts_with("schema \"") || line.starts_with("schema(\"") || line.starts_with("embedded_schema"))
+    static PATTERN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    PATTERN
+        .get_or_init(|| regex::Regex::new(r#"(?m)^[ \t]*(?:schema\s*(?:\(\s*)?"|embedded_schema\b)"#).expect("valid pattern"))
+        .is_match(text)
 }
 
 #[cfg(test)]
@@ -46,8 +52,12 @@ mod tests {
         assert!(phoenix_router("defmodule ShopWeb.Router do\n  use ShopWeb, :router\n"));
         assert!(phoenix_router("defmodule Api.Router do\n  use Phoenix.Router\n"));
         assert!(!phoenix_router("defmodule ShopWeb.Router do\n  use Plug.Router\n"));
+        assert!(phoenix_router("  use(Phoenix.Router)\n"));
+        assert!(phoenix_router("  use ShopWeb, :router # routing macros\n"));
+        assert!(!phoenix_router("  # use ShopWeb, :router\n"));
         assert!(ecto_schema("  schema \"customers\" do\n"));
         assert!(ecto_schema("  embedded_schema do\n"));
+        assert!(ecto_schema("  schema(\n    \"customers\"\n  ) do\n"));
         assert!(!ecto_schema("  @moduledoc \"Builds a schema for the API\"\n"));
 
         let root = tempfile::tempdir().unwrap();

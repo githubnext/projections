@@ -257,6 +257,50 @@ fn a_revision_without_schemas_is_absent_and_migrations_can_be_left_out() {
     assert_eq!(ids(&only, "table"), ["table:/products"]);
 }
 
+#[test]
+fn foreign_keys_follow_source_columns_and_paths_keep_shared_defaults() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("lib/shop")).unwrap();
+    fs::write(
+        root.path().join("lib/shop/models.ex"),
+        r#"defmodule Shop.Customer do
+  use Ecto.Schema
+  schema("customers") do
+    field :code, :string, source: :customer_code
+  end
+end
+
+defmodule Shop.Order do
+  use Ecto.Schema
+  schema(
+    "orders"
+  ) do
+    belongs_to :customer, Shop.Customer, source: :customer_uuid
+    belongs_to :buyer, Shop.Customer, foreign_key: :buyer_code, define_field: false, references: :code
+    field :buyer_code, :string, source: :buyer_ref
+  end
+end
+"#,
+    )
+    .unwrap();
+    let extraction = extract(root.path(), json!({}));
+    let keys = relationships(&extraction, "foreign-key");
+    assert_eq!(
+        keys,
+        [
+            ("column:table%3A%2Forders/buyer_ref", "column:table%3A%2Fcustomers/customer_code"),
+            ("column:table%3A%2Forders/customer_uuid", "column:table%3A%2Fcustomers/id"),
+        ]
+    );
+    // Narrowed to orders, the shared `use Storefront.Schema` still gives binary IDs; `./` and `paths: []` are handled.
+    let orders = extract(&fixtures().join("storefront/v2"), json!({"paths": ["./lib/storefront/orders"]}));
+    assert_eq!(entity(&orders, "column:table%3A%2Forders/id")["data"]["type"], ":binary_id");
+    let files = repository_files(root.path()).unwrap();
+    let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {"paths": []}});
+    let error = testing::extract(&testing::context(root.path(), definition).with_files(files), collect).unwrap_err();
+    assert!(error.to_string().contains("at least one"), "{error}");
+}
+
 /// The `database` renderer's scenario fixtures are these revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_database_renderer_scenario_is_this_extractor_s_output() {

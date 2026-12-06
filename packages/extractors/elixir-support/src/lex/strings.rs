@@ -6,6 +6,48 @@ use super::{Lexer, Tok, closing};
 use anyhow::Result;
 
 impl Lexer<'_> {
+    /// The character an escape stands for, after its `\\` and `escaped`: Elixir's single-letter escapes, `\\xHH`,
+    /// `\\uHHHH` and `\\u{H...}`; any other character stands for itself.
+    pub(super) fn escape(&mut self, escaped: char, line: usize) -> Result<char> {
+        let hex = |lexer: &mut Self, digits: &str| {
+            u32::from_str_radix(digits, 16)
+                .ok()
+                .and_then(char::from_u32)
+                .ok_or_else(|| lexer.error(line, &format!("invalid escape \\{escaped}{digits}")))
+        };
+        Ok(match escaped {
+            'n' => '\n',
+            't' => '\t',
+            'r' => '\r',
+            '0' => '\0',
+            'a' => '\u{7}',
+            'b' => '\u{8}',
+            'd' => '\u{7f}',
+            'e' => '\u{1b}',
+            'f' => '\u{c}',
+            's' => ' ',
+            'v' => '\u{b}',
+            'x' => {
+                let digits: String = self.rest().chars().take(2).take_while(char::is_ascii_hexdigit).collect();
+                self.at += digits.len();
+                hex(self, &digits)?
+            }
+            'u' if self.peek() == Some('{') => {
+                let digits: String = self.rest()[1..].chars().take_while(char::is_ascii_hexdigit).collect();
+                if self.rest()[1 + digits.len()..].starts_with('}') {
+                    self.at += digits.len() + 2;
+                }
+                hex(self, &digits)?
+            }
+            'u' => {
+                let digits: String = self.rest().chars().take(4).take_while(char::is_ascii_hexdigit).collect();
+                self.at += digits.len();
+                hex(self, &digits)?
+            }
+            other => other,
+        })
+    }
+
     /// Skips an interpolation's `#{...}`, the cursor after its `#{`, with the strings and braces inside it.
     pub(super) fn interpolation(&mut self, line: usize) -> Result<()> {
         let mut depth = 1;
@@ -49,13 +91,9 @@ impl Lexer<'_> {
                     value.push(escaped);
                     continue;
                 }
-                match escaped {
-                    'n' => value.push('\n'),
-                    't' => value.push('\t'),
-                    'r' => value.push('\r'),
-                    '0' => value.push('\0'),
-                    '\n' => {}
-                    other => value.push(other),
+                if escaped != '\n' {
+                    let decoded = self.escape(escaped, line)?;
+                    value.push(decoded);
                 }
                 continue;
             }
@@ -123,9 +161,10 @@ impl Lexer<'_> {
                         match self.bump() {
                             // A line continuation: the next line may close the heredoc.
                             Some('\n') => break,
-                            Some('n') => current.push('\n'),
-                            Some('t') => current.push('\t'),
-                            Some(other) => current.push(other),
+                            Some(escaped) => {
+                                let decoded = self.escape(escaped, line)?;
+                                current.push(decoded);
+                            }
                             None => return Err(self.error(line, "unterminated heredoc")),
                         }
                     }

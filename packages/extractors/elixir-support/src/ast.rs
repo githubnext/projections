@@ -193,51 +193,94 @@ impl Expr {
     }
 }
 
-/// `text` on one line, its runs of whitespace collapsed and its comments removed outside strings.
+/// The closing delimiter of a sigil opened with `open`.
+fn sigil_close(open: char) -> Option<char> {
+    Some(match open {
+        '(' => ')',
+        '[' => ']',
+        '{' => '}',
+        '<' => '>',
+        '"' | '\'' | '|' | '/' => open,
+        _ => return None,
+    })
+}
+
+/// `text` on one line: runs of whitespace collapsed and comments removed outside strings, charlists and sigils,
+/// which are kept as written.
 pub fn compact(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
-    let mut quote = None;
-    let mut escaped = false;
     let mut space = false;
-    let mut comment = false;
-    let mut previous = ' ';
-    for c in text.chars() {
-        let before = std::mem::replace(&mut previous, c);
-        if comment {
-            if c == '\n' {
-                comment = false;
-                space = true;
-            }
-            continue;
+    let mut index = 0;
+    // Copies a literal from `index` through its closing `close` (a heredoc's three), escapes included.
+    let literal = |out: &mut String, index: &mut usize, close: char| {
+        let triple = chars.get(*index..*index + 3) == Some(&[close, close, close][..]) && matches!(close, '"' | '\'');
+        let opening = if triple { 3 } else { 1 };
+        for c in &chars[*index..*index + opening] {
+            out.push(*c);
         }
-        if let Some(q) = quote {
-            out.push(c);
-            if escaped {
-                escaped = false;
-            } else if c == '\\' {
-                escaped = true;
-            } else if c == q {
-                quote = None;
+        *index += opening;
+        while *index < chars.len() {
+            let c = chars[*index];
+            if c == '\\' && *index + 1 < chars.len() {
+                out.push(c);
+                out.push(chars[*index + 1]);
+                *index += 2;
+                continue;
             }
-            continue;
+            if triple {
+                if chars.get(*index..*index + 3) == Some(&[close, close, close][..]) {
+                    out.extend([close, close, close]);
+                    *index += 3;
+                    return;
+                }
+            } else if c == close {
+                out.push(c);
+                *index += 1;
+                return;
+            }
+            out.push(if c == '\n' && !triple { ' ' } else { c });
+            *index += 1;
         }
+    };
+    while index < chars.len() {
+        let c = chars[index];
+        let previous = index.checked_sub(1).map(|i| chars[i]);
         if c.is_whitespace() {
             space = true;
+            index += 1;
             continue;
         }
-        // A comment starts at a `#` after whitespace; elsewhere (`~s(#fff)`, `?#`) it is text.
-        if c == '#' && before.is_whitespace() {
-            comment = true;
+        // A comment starts at a `#` after whitespace, and runs to the end of its line.
+        if c == '#' && previous.is_none_or(char::is_whitespace) {
+            while index < chars.len() && chars[index] != '\n' {
+                index += 1;
+            }
             continue;
         }
         if space && !out.is_empty() && !matches!(c, ')' | ']' | '}' | ',') && !out.ends_with(['(', '[', '{']) {
             out.push(' ');
         }
         space = false;
-        if c == '"' {
-            quote = Some(c);
+        // `?"` and `?'` are characters, not the start of a string.
+        if (c == '"' || c == '\'') && previous != Some('?') {
+            literal(&mut out, &mut index, c);
+            continue;
+        }
+        if c == '~' && chars.get(index + 1).is_some_and(char::is_ascii_alphabetic) {
+            let mut end = index + 1;
+            while chars.get(end).is_some_and(char::is_ascii_alphabetic) {
+                end += 1;
+            }
+            if let Some(close) = chars.get(end).copied().and_then(sigil_close) {
+                out.extend(&chars[index..end]);
+                index = end;
+                literal(&mut out, &mut index, close);
+                continue;
+            }
         }
         out.push(c);
+        index += 1;
     }
     out
 }
@@ -250,5 +293,10 @@ mod tests {
         assert_eq!(super::compact("foo(\"a  b\",\n  1)"), "foo(\"a  b\", 1)");
         assert_eq!(super::compact("[:a, # first\n :b, \"#{x}\"]"), "[:a, :b, \"#{x}\"]");
         assert_eq!(super::compact("default: ~s(#fff)"), "default: ~s(#fff)");
+        assert_eq!(
+            super::compact("default: ~s(order #42), x: 'a #b'"),
+            "default: ~s(order #42), x: 'a #b'"
+        );
+        assert_eq!(super::compact("[?\", # quote\n :a]"), "[?\", :a]");
     }
 }

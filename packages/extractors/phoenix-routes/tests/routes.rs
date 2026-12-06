@@ -254,6 +254,56 @@ fn discovered_or_declared_routers_are_the_subject_and_a_revision_without_them_is
     assert!(error.to_string().contains("defines no Phoenix router"), "{error}");
 }
 
+#[test]
+fn computed_plugs_resource_scopes_forward_options_and_shared_applications() {
+    let source = r#"
+defmodule ShopWeb.Router do
+  use ShopWeb, :router
+
+  scope "/", ShopWeb do
+    get "/health", @controller, :show
+    forward "/jobs", JobPlug, [], private: %{feature: :jobs}
+
+    resources "/users", UserController, only: [:show], alias: false, private: %{area: :users} do
+      get "/avatar", AvatarController, :show
+    end
+  end
+end
+
+defmodule ShopWeb.AdminRouter do
+  use Phoenix.Router
+  get "/health", ShopWeb.HealthController, :show
+end
+"#;
+    let routers = read("lib/shop_web/router.ex", source).unwrap();
+    let shop = &routers[0];
+    assert_eq!(shop.unresolved[0].reason, "the plug is computed");
+    let rows: Vec<String> = shop.routes.iter().map(projections_extractor_phoenix_routes::signature).collect();
+    assert_eq!(
+        rows,
+        [
+            "forward ShopWeb.JobPlug, [] private: %{feature: :jobs}",
+            "ShopWeb.UserController :show private: %{area: :users}",
+            // A resource's `alias: false` resets its nested routes' alias; its private options reach them.
+            "AvatarController :show private: %{area: :users}",
+        ]
+    );
+    // Two routers in one application are told apart by module, so their IDs never collide.
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("lib/shop_web")).unwrap();
+    fs::write(root.path().join("lib/shop_web/router.ex"), source).unwrap();
+    let extraction = extract(root.path(), json!({}));
+    normalize_extraction(&extraction).unwrap();
+    let ids: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert!(ids.contains(&"route:ShopWeb.Router:/users/:user_id/avatar GET"), "{ids:?}");
+    assert!(ids.contains(&"route:ShopWeb.AdminRouter:/health GET"), "{ids:?}");
+}
+
 /// The `api` renderer's scenario fixtures are these revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_api_renderer_scenario_is_this_extractor_s_output() {

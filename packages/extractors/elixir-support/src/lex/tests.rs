@@ -64,4 +64,12 @@ fn reads_keys_atoms_sigils_and_heredocs() {
             modifiers: String::new()
         }
     );
+    assert_eq!(
+        toks("\"/\\u0061\\x62\\u{63}\\s\"")[0],
+        Tok::Str {
+            value: "/abc ".into(),
+            interpolated: false
+        }
+    );
+    assert_eq!(toks("~~~x")[0], Tok::Op("~~~".into()));
 }

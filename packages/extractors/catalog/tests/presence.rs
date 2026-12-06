@@ -142,6 +142,7 @@ fn an_empty_selection_is_an_error_rather_than_an_unreported_presence() {
         ("nuget-dependencies", json!({"projects": []})),
         ("rails-routes", json!({"routes": []})),
         ("phoenix-routes", json!({"router": []})),
+        ("ecto-schema", json!({"paths": []})),
         ("xcode-modules", json!({"projects": []})),
         ("tetragon-policies", json!({"paths": []})),
         ("github-agentic-workflows", json!({"paths": []})),

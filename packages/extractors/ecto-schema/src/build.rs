@@ -62,6 +62,16 @@ impl Table<'_> {
         self.schema.columns.iter().any(|c| c.name == column)
     }
 
+    /// The column a field is stored in: its `source:`, else its own name.
+    fn column_of(&self, field: &str) -> String {
+        self.schema
+            .columns
+            .iter()
+            .find(|c| c.field.as_deref() == Some(field))
+            .or_else(|| self.schema.columns.iter().find(|c| c.field.is_none() && c.name == field))
+            .map_or_else(|| field.to_owned(), |c| c.name.clone())
+    }
+
     fn column_id(&self, column: &str) -> String {
         id("column", &[&self.id, column])
     }
@@ -192,6 +202,9 @@ fn foreign_key(
     association: &str,
     line: usize,
 ) {
+    // Associations name fields; constraints name the columns they're stored in.
+    let column = &from.column_of(column);
+    let reference = &to.map_or_else(|| reference.to_owned(), |to| to.column_of(reference));
     let columns = [column.to_owned()];
     let target_id = to.map(|to| to.id.clone());
     let discriminator = format!("{}/{}", stable(&json!(columns)), target_id.as_deref().unwrap_or(target));
@@ -304,7 +317,7 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
                 .unwrap_or_else(|| to.map_or_else(|| "id".to_owned(), |t| t.key()));
             let name = format!("belongs_to :{}", association.name);
             foreign_key(&mut builder, table, column, to, target, &reference, &name, association.line);
-            keyed.insert((table.id.clone(), column.clone()));
+            keyed.insert((table.id.clone(), table.column_of(column)));
         }
     }
     let mut pairs: BTreeSet<(String, String, String)> = BTreeSet::new();
@@ -320,7 +333,7 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
                         .foreign_key
                         .clone()
                         .unwrap_or_else(|| format!("{}_id", underscore(&table.schema.module)));
-                    if target.has(&column) && keyed.insert((target.id.clone(), column.clone())) {
+                    if target.has(&target.column_of(&column)) && keyed.insert((target.id.clone(), target.column_of(&column))) {
                         let reference = association.references.clone().unwrap_or_else(|| table.key());
                         let name = format!("{}.{} :{}", table.schema.module, association.kind.name(), association.name);
                         foreign_key(

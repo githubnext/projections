@@ -15,7 +15,7 @@ mod read;
 pub use migrations::{Index, Migrations, default_index_name};
 pub use read::{Association, AssociationKind, Column, Defaults, PrimaryKey, Schema, schemas, underscore, using_defaults};
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use projections_extractor_elixir_support::parse;
 use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, strings};
 use serde_json::{Value, json};
@@ -89,16 +89,19 @@ fn migration(path: &str) -> bool {
 }
 
 fn under(path: &str, directory: &str) -> bool {
-    let directory = directory.trim_end_matches('/');
+    let directory = directory.trim_start_matches("./").trim_end_matches('/');
     directory.is_empty() || directory == "." || path == directory || path.starts_with(&format!("{directory}/"))
 }
 
-/// Whether source text may declare a schema, or configure schemas from a `__using__` macro.
+/// A line starting a schema: `schema "table"`, `schema(` (its table possibly on the next line) or `embedded_schema`.
+fn schema_start() -> &'static regex::Regex {
+    static PATTERN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    PATTERN.get_or_init(|| regex::Regex::new(r#"(?m)^[ \t]*(?:schema\s*(?:\(\s*)?"|embedded_schema\b)"#).expect("valid pattern"))
+}
+
+/// Whether source text may declare a schema.
 fn declares_schema(text: &str) -> bool {
-    text.lines().any(|line| {
-        let line = line.trim_start();
-        line.starts_with("schema \"") || line.starts_with("schema(\"") || line.starts_with("embedded_schema")
-    })
+    schema_start().is_match(text)
 }
 
 fn configures_schemas(text: &str) -> bool {
@@ -125,18 +128,21 @@ pub fn collect(cx: &Context) -> Result<Value> {
         Some(Value::String(path)) => Some(vec![path.clone()]),
         Some(value) => Some(strings(value, "inputs.paths")?),
     };
-    let candidates: Vec<&String> = files
-        .iter()
-        .filter(|f| match &selected {
-            Some(paths) => f.ends_with(".ex") && paths.iter().any(|p| under(f, p)),
-            None => in_lib(f) && !ignored(f),
-        })
-        .collect();
+    ensure!(
+        selected.as_ref().is_none_or(|paths| !paths.is_empty()),
+        "inputs.paths must name at least one directory or file"
+    );
+    let chosen = |f: &str| match &selected {
+        Some(paths) => f.ends_with(".ex") && paths.iter().any(|p| under(f, p)),
+        None => in_lib(f) && !ignored(f),
+    };
+    // Schemas come from the selected files; the `__using__` macros that configure them may be anywhere in `lib`.
+    let candidates: Vec<&String> = files.iter().filter(|f| chosen(f) || (in_lib(f) && !ignored(f))).collect();
     let mut sources = vec![];
     let mut skipped: Vec<(String, usize, String)> = vec![];
     for path in candidates {
         let text = cx.read_source(path)?;
-        let (schema, configuring) = (declares_schema(&text), configures_schemas(&text));
+        let (schema, configuring) = (chosen(path) && declares_schema(&text), configures_schemas(&text));
         if !schema && !configuring {
             continue;
         }
@@ -244,5 +250,7 @@ mod tests {
         assert!(!migration("priv/repo/seeds.exs"));
         assert!(declares_schema("  schema \"customers\" do\n"));
         assert!(!declares_schema("  # the schema \"x\" in docs\n"));
+        assert!(declares_schema("  schema(\n    \"customers\"\n  ) do\n"));
+        assert!(declares_schema("  schema  \"customers\" do\n"));
     }
 }

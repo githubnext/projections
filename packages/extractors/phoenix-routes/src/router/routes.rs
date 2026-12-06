@@ -17,12 +17,14 @@ impl Evaluator<'_> {
         Ok(format!("/{}", joined.join("/")))
     }
 
-    /// A plug or controller module joined with its scope's alias, as written when it isn't an alias.
-    pub(super) fn module(&self, expr: &Expr, scope: &Scope, alias: bool) -> String {
-        match expr.alias() {
-            Some(module) if alias && !scope.alias.is_empty() => format!("{}.{module}", scope.alias.join(".")),
-            Some(module) => module.to_owned(),
-            None => expr.compact(),
+    /// A plug or controller module joined with its scope's alias (an Erlang module's atom as written), or `None`
+    /// when it is computed (`@controller`, a variable).
+    pub(super) fn module(&self, expr: &Expr, scope: &Scope, alias: bool) -> Option<String> {
+        match (expr.alias(), expr.atom()) {
+            (Some(module), _) if alias && !scope.alias.is_empty() => Some(format!("{}.{module}", scope.alias.join("."))),
+            (Some(module), _) => Some(module.to_owned()),
+            (None, Some(_)) => Some(expr.compact()),
+            (None, None) => None,
         }
     }
 
@@ -106,7 +108,9 @@ impl Evaluator<'_> {
             Err(reason) => return self.unresolved(statement, reason, scope),
         };
         let alias = keyword_value(&pairs, "alias").and_then(Expr::bool) != Some(false);
-        let module = self.module(plug, scope, alias);
+        let Some(module) = self.module(plug, scope, alias) else {
+            return self.unresolved(statement, "the plug is computed", scope);
+        };
         let name = self.helper(scope, keyword_value(&pairs, "as"));
         let options = self.options(scope, &pairs);
         self.push(
@@ -137,7 +141,9 @@ impl Evaluator<'_> {
             Ok(path) => path,
             Err(reason) => return self.unresolved(statement, reason, scope),
         };
-        let module = self.module(view, scope, true);
+        let Some(module) = self.module(view, scope, true) else {
+            return self.unresolved(statement, "the LiveView is computed", scope);
+        };
         let name = self.helper(scope, keyword_value(&pairs, "as"));
         let options = self.options(scope, &pairs);
         self.push(statement, Target::Live, "GET", path, module, action, name, options, scope);
@@ -163,12 +169,16 @@ impl Evaluator<'_> {
                 if !self.positional_options(positional.get(3), &mut router_options) {
                     return self.unresolved(statement, "the forward's options are computed", scope);
                 }
+                // With the plug's options given positionally, trailing keywords are the router's options.
+                router_options.extend(pairs.iter().copied());
                 Some(options.compact())
             }
             None if !pairs.is_empty() => Some(keywords(&pairs)),
             None => None,
         };
-        let module = self.module(plug, scope, true);
+        let Some(module) = self.module(plug, scope, true) else {
+            return self.unresolved(statement, "the plug is computed", scope);
+        };
         let name = self.helper(scope, keyword_value(&router_options, "as"));
         let options = self.options(scope, &router_options);
         self.push(statement, Target::Forward, "ANY", path, module, plug_options, name, options, scope);

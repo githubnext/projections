@@ -35,7 +35,9 @@ impl Evaluator<'_> {
             },
             (None, None) => supported,
         };
-        let module = self.module(controller, scope, true);
+        let Some(module) = self.module(controller, scope, true) else {
+            return self.unresolved(statement, "the controller is computed", scope);
+        };
         let helper = self.helper(scope, keyword_value(&pairs, "as"));
         let route_pairs: Vec<(&str, &Expr)> = pairs
             .iter()
@@ -89,9 +91,15 @@ impl Evaluator<'_> {
                 inner.path.push(format!(":{name}_{param}"));
             }
             inner.r#as.push(text("as").unwrap_or(name));
-            if let Some(alias) = keyword_value(&pairs, "alias").and_then(Expr::alias) {
-                inner.alias.push(alias.to_owned());
+            // The member scope takes the resource's `alias:` (`false` resets it) and its private and assigns.
+            match keyword_value(&pairs, "alias") {
+                Some(alias) if alias.bool() == Some(false) => inner.alias.clear(),
+                Some(alias) => inner.alias.extend(alias.alias().map(str::to_owned)),
+                None => {}
             }
+            inner
+                .options
+                .extend(route_pairs.iter().map(|(key, value)| format!("{key}: {}", value.compact())));
             self.body(&block.body, &mut inner);
         }
     }

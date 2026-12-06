@@ -6,6 +6,7 @@ import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.j
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
+import {BreakableText} from './breakable.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
@@ -193,7 +194,9 @@ export function ValueList({
       </Chips>
     )
   }
-  const text = (content: ReactNode) => (code ? <span {...identifierAttributes}>{content}</span> : content)
+  // Code wraps only between its words and separators (`BreakableText`), never inside a word.
+  const text = (content: ReactNode) =>
+    code ? <span {...identifierAttributes}>{typeof content === 'string' ? <BreakableText text={content} /> : content}</span> : content
   return (
     <ul
       className={className ? `pk-value-list ${className}` : 'pk-value-list'}

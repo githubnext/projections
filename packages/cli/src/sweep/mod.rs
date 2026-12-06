@@ -21,6 +21,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+mod lines;
 mod reason;
 pub mod results;
 mod reuse;
@@ -30,6 +31,7 @@ mod timeouts;
 mod titles;
 mod window;
 
+pub use lines::{Lines, signalled};
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 

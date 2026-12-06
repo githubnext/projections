@@ -1,7 +1,8 @@
 //! Running a sweep: each projection's working-tree definition prepared once,
 //! a bounded pool of workers extracting every revision the changes name into
-//! the shared cache, and each change's cells reported as soon as both of its
-//! revisions are done.
+//! the shared cache, and each projection's cell on a change reported as soon
+//! as that projection has both of the change's revisions, whatever the other
+//! projections are still doing.
 
 use super::{
     Cache, Cell, Change, Request,
@@ -132,10 +133,10 @@ struct Sweep<'a> {
     failures: Mutex<HashMap<(String, String), Value>>,
     /// Each projection's timeouts, skipping the rest of one that keeps timing out.
     timeouts: Timeouts,
-    /// Revisions every projection has finished.
-    done: Mutex<BTreeSet<String>>,
-    /// Changes whose cells were reported, by index.
-    emitted: Mutex<BTreeSet<usize>>,
+    /// Revisions each projection has finished, by its index in `prepared`.
+    done: Mutex<BTreeSet<(usize, String)>>,
+    /// Cells reported, by projection index and change index.
+    emitted: Mutex<BTreeSet<(usize, usize)>>,
     /// The next revision a worker takes.
     next: AtomicUsize,
     on_cell: &'a (dyn Fn(Cell) + Sync),
@@ -151,7 +152,7 @@ impl Sweep<'_> {
     }
 
     /// Takes revisions until none are left (or the sweep is cancelled),
-    /// extracting each and reporting the changes it completes.
+    /// extracting each and reporting the cells it completes.
     fn work(&self) -> Result<()> {
         loop {
             if self.cancelled() {
@@ -161,55 +162,57 @@ impl Sweep<'_> {
             let Some(commit) = self.commits.get(index) else {
                 return Ok(());
             };
-            if !self.extract(index, commit) {
-                return Ok(());
-            }
-            self.emit(commit);
+            self.extract(index, commit);
         }
     }
 
     /// Extracts `commit`, the `index`th revision, for every projection that
     /// needs it and the cache lacks it for, recording failures and skipping
-    /// projections that stopped on timeouts. False when the sweep was cancelled meanwhile.
-    fn extract(&self, index: usize, commit: &str) -> bool {
-        let missing: Vec<&(String, Prepared)> = self
-            .prepared
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| self.plan.needs(*index, self.changes, commit))
-            .map(|(_, prepared)| prepared)
-            .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
-            .filter(|(id, _)| !self.skipped(id, commit))
-            .collect();
+    /// projections that stopped on timeouts, and finishes each projection's
+    /// revision as soon as it's done. Stops when the sweep is cancelled.
+    fn extract(&self, index: usize, commit: &str) {
+        let (cached, missing): (Vec<usize>, Vec<usize>) = (0..self.prepared.len())
+            .filter(|&projection| self.plan.needs(projection, self.changes, commit))
+            .partition(|&projection| self.cache.get(&self.key(&self.prepared[projection].1, commit)).is_some());
+        let (skipped, missing): (Vec<usize>, Vec<usize>) = missing
+            .into_iter()
+            .partition(|&projection| self.skipped(&self.prepared[projection].0, commit));
+        for projection in cached.into_iter().chain(skipped) {
+            self.finish(projection, commit);
+        }
         if missing.is_empty() {
-            return true;
+            return;
         }
         // A fresh runner per revision: its own revision state, and its recorded output freed after.
         let local = self.runner.detached();
         let captured = match local.captured(commit) {
             Ok(captured) => captured,
             Err(error) => {
-                for (id, _) in missing {
-                    self.fail(id, commit, json!({"error": format!("{error:#}")}));
+                for projection in missing {
+                    self.fail(&self.prepared[projection].0, commit, json!({"error": format!("{error:#}")}));
+                    self.finish(projection, commit);
                 }
-                return true;
+                return;
             }
         };
         // A projection can stop on timeouts while this revision is extracted for the ones before it.
-        for (id, definition) in missing.into_iter().filter(|(id, _)| !self.skipped(id, commit)) {
+        for projection in missing {
             if self.cancelled() {
-                return false;
+                return;
             }
-            match local.detached().extract_captured(&captured, definition) {
-                Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
-                Err(error) => {
-                    let failure = failure(&error);
-                    self.timeouts.failed(id, index, &error, &failure);
-                    self.fail(id, commit, failure);
+            let (id, definition) = &self.prepared[projection];
+            if !self.skipped(id, commit) {
+                match local.detached().extract_captured(&captured, definition) {
+                    Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
+                    Err(error) => {
+                        let failure = failure(&error);
+                        self.timeouts.failed(id, index, &error, &failure);
+                        self.fail(id, commit, failure);
+                    }
                 }
             }
+            self.finish(projection, commit);
         }
-        true
     }
 
     /// Whether `id` stopped on timeouts, recording `commit` as skipped for it if so.
@@ -234,30 +237,29 @@ impl Sweep<'_> {
             .ok_or_else(|| json!({"error": "Not extracted"}))
     }
 
-    /// Marks `commit` done and reports the cells of every change it
-    /// completes, each change once.
-    fn emit(&self, commit: &str) {
-        let finished = {
+    /// Marks `commit` done for the projection at `index` and reports its cell
+    /// on every change that completes, each once.
+    fn finish(&self, index: usize, commit: &str) {
+        let complete: Vec<&Change> = {
             let mut done = self.done.lock().unwrap();
-            done.insert(commit.to_owned());
-            done.clone()
-        };
-        for (index, change) in self.changes.iter().enumerate() {
-            if !(finished.contains(&change.before) && finished.contains(&change.after)) {
-                continue;
-            }
-            if !self.emitted.lock().unwrap().insert(index) {
-                continue;
-            }
-            for (id, definition) in self
-                .prepared
+            done.insert((index, commit.to_owned()));
+            let mut emitted = self.emitted.lock().unwrap();
+            self.changes
                 .iter()
                 .enumerate()
-                .filter(|(projection, _)| self.plan.cell(*projection, index))
-                .map(|(_, prepared)| prepared)
-            {
-                (self.on_cell)(self.cell(id, definition, change));
-            }
+                .filter(|(_, change)| change.before == commit || change.after == commit)
+                .filter(|(_, change)| {
+                    [&change.before, &change.after]
+                        .into_iter()
+                        .all(|side| done.contains(&(index, side.clone())))
+                })
+                .filter(|(position, _)| self.plan.cell(index, *position) && emitted.insert((index, *position)))
+                .map(|(_, change)| change)
+                .collect()
+        };
+        let (id, definition) = &self.prepared[index];
+        for change in complete {
+            (self.on_cell)(self.cell(id, definition, change));
         }
     }
 

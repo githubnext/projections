@@ -235,16 +235,21 @@ impl Mapper<'_> {
             return;
         }
         let mut constraints = frame.constraints.clone();
+        let mut own_constraints = frame.own.clone();
         let mut defaults = frame.defaults.clone();
         if let Some(value) = options.get("constraints") {
             constraints.extend(entries(value));
+            own_constraints.extend(entries(value));
         }
         if let Some(value) = options.get("defaults") {
             defaults.extend(entries(value));
         }
         for (key, value) in &options.without(MATCH_OPTIONS).0 {
             match value.kind {
-                Kind::Regex(_) => constraints.push(pair_text(key, value)),
+                Kind::Regex(_) => {
+                    constraints.push(pair_text(key, value));
+                    own_constraints.push(pair_text(key, value));
+                }
                 _ => defaults.push(pair_text(key, value)),
             }
         }
@@ -260,11 +265,13 @@ impl Mapper<'_> {
             endpoint,
             name,
             constraints,
+            own_constraints,
             defaults,
             conditions: frame.conditions.clone(),
             mount: false,
             source: self.source.clone(),
             line: expr.line,
+            scope: frame.scope.clone(),
         });
     }
 

@@ -271,8 +271,10 @@ adopt.
    `.github/workflows/`; the default is a step in the job that already
    installs the dependencies and builds (a single build, test and lint
    workflow's job, say), after those steps, so nothing installs twice, with
-   that job's checkout changed to `fetch-depth: 0` and
-   `persist-credentials: false`. A workflow of its own is the fallback.
+   that job's checkout changed to `persist-credentials: false`. A workflow
+   of its own is the fallback. The step projects only the commit the job
+   checked out; comparing pull requests (`compare: true`, with
+   `fetch-depth: 0`) is opt-in.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.

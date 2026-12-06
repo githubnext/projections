@@ -59,6 +59,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("whatIfJsonPath").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("whatIfJsonPath").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "azPath",
+        "az",
+        "install the Azure CLI (https://learn.microsoft.com/cli/azure/install-azure-cli)",
+    )]
+}
+
 /// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
 pub const VOCABULARY: &str = "infrastructure/v0";
 

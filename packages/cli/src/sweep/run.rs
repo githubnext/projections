@@ -25,8 +25,9 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?, skipped?}`,
-/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?, error?, reason?, stderr?, skipped?}`,
+/// `presence` saying whether the change added or removed what the projection describes, or it is absent on both sides
+/// ([`super::presence::of`]), `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
 /// that need them. With `stop_on_timeouts`, a projection that timed out on
 /// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
@@ -289,6 +290,7 @@ impl Sweep<'_> {
                 if versions {
                     cell.value["versionOnly"] = json!(true);
                 }
+                super::presence::mark(&mut cell.value, &before, &after);
                 cell
             }
             Err(error) => failed(base, json!({"error": format!("{error:#}")})),
@@ -332,6 +334,7 @@ fn compared(mut value: Value, comparison: Value) -> Cell {
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
+        reused: false,
     }
 }
 
@@ -373,8 +376,12 @@ pub(super) fn version_only(comparison: &Value, before: &Value, after: &Value) ->
 /// An item with every version-like string masked and its evidence left out.
 fn masked(item: &Value) -> Value {
     static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text.
-        regex::Regex::new(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b")
+        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text. A
+        // version may carry Ruby's patchlevel (`3.4.4p34`) or name Go's toolchain, a prerelease's too (`go1.24.2`,
+        // `go1.24rc1`).
+        regex::Regex::new(
+            r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\b(?:go)?v?\d+(?:\.\d+)+(?:p\d+|rc\d+|beta\d+)?(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b",
+        )
             .expect("a valid pattern")
     });
     match item {
@@ -402,7 +409,11 @@ fn failed(mut value: Value, failure: Value) -> Cell {
             value[field] = failure[field].clone();
         }
     }
-    Cell { value, comparison: None }
+    Cell {
+        value,
+        comparison: None,
+        reused: false,
+    }
 }
 
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.

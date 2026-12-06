@@ -32,6 +32,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("snapshot").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "python",
+        "python3",
+        "install Python 3 (https://www.python.org/downloads/) with the project's Django",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, d) = (cx.root(), cx.definition());
     if d["inputs"].get("snapshot").is_some() {

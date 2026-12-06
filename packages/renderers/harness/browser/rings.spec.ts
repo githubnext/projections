@@ -103,6 +103,35 @@ test('the rings check passes well-formed items and names the fix for ill-formed 
   }
 })
 
+test('the rings check measures a finite animation at its end, and leaves an infinite one running', async ({page}) => {
+  await open(page, 'approach=sdk')
+  await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = `@keyframes recolour { from { outline-color: #cf222e } to { outline-color: #888 } }
+      @keyframes spin { to { transform: rotate(1turn) } }`
+    document.head.append(style)
+    // A part with an outline of its own, recoloured for longer than the probe once waited for an animation (1.5 s): read
+    // midway at rest and at its end once selected, its outline seemed to change for the selection.
+    const part = document.createElement('span')
+    part.style.cssText =
+      'display: inline-block; margin-left: 8px; padding: 0 4px; outline: 1px solid; outline-offset: -1px; animation: recolour 3s linear forwards'
+    part.textContent = 'part'
+    document.querySelector('[data-entity-id="plain"]')?.append(part)
+    const spinner = document.createElement('i')
+    spinner.id = 'spinner'
+    spinner.style.cssText = 'display: inline-block; width: 8px; height: 8px; background: #888; animation: spin 1s linear infinite'
+    document.body.append(spinner)
+  })
+  expect(await check(page, 'plain')).toEqual([])
+  const spinning = await page.evaluate(() =>
+    document
+      .querySelector('#spinner')
+      ?.getAnimations()
+      .map(animation => animation.playState),
+  )
+  expect(spinning).toEqual(['running'])
+})
+
 test('a ring is styling on the item: it moves, scales and scrolls with it in the same frame', async ({page}) => {
   await open(page, 'approach=sdk')
   await page.evaluate(() => globalThis.ring('plain', 'selected'))

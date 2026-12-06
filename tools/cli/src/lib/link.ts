@@ -3,7 +3,7 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {dirname, join} from 'node:path'
-import {canonical} from './install.ts'
+import {canonical, shellQuote} from './install.ts'
 
 export const LINK_NAME = 'projections-tools'
 /** In every launcher this writes; a file at the link's path without it is someone else's and is never replaced. */
@@ -115,11 +115,6 @@ export function findNode(root: string, host: Host = currentHost(), exists: (path
   if (pinned === undefined || current.version === pinned) return {...current, matched: true}
   const found = nodeCandidates(pinned, host).find(exists)
   return found ? {path: found, version: pinned, pinned, matched: true} : current
-}
-
-/** A shell word: single-quoted, with embedded single quotes closed, escaped and reopened. */
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`
 }
 
 export interface Launcher {

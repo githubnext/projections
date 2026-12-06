@@ -22,6 +22,7 @@ use std::{
 };
 
 mod lines;
+pub mod presence;
 mod range;
 mod reason;
 pub mod results;
@@ -36,7 +37,7 @@ pub use lines::{Lines, signalled};
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
-pub use range::{Range, adopt_changes, record, recorded};
+pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
@@ -225,6 +226,8 @@ pub struct Cell {
     pub value: Value,
     /// The comparison, when the projection changed.
     pub comparison: Option<Arc<Value>>,
+    /// Whether it was reused from the latest sweep's kept results rather than swept.
+    pub reused: bool,
 }
 
 /// A sweep's results as text: per projection, best signal first, the changes
@@ -296,7 +299,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         .iter()
         .filter_map(|change| {
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
-            (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
+            (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
                     "{} ({} change{}, {} step{})",
                     change.label(),
@@ -331,7 +334,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         format!("  {id}: {failed}\n")
     } else {
         format!(
-            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            "  {id}: {failed}changed in {} of {ran}{}{}{}\n",
             changed.len(),
             if changed.is_empty() {
                 String::new()
@@ -343,6 +346,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             } else {
                 format!("; only versions on {}", bumped.join(", "))
             },
+            presence::text(&mine, changes),
         )
     });
     if let Some(note) = signal::note(tally) {

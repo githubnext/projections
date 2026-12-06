@@ -186,6 +186,13 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     };
     let id = args.id.clone();
     let args_comparator = args.comparator.is_some();
+    let checkout = scaffold::source_checkout();
+    // A custom renderer whose SDK no release has would fail npm install: say so before writing anything.
+    if args.renderer.as_deref() == Some("custom")
+        && let Some(message) = scaffold::unreleased_sdk(crate::VERSION, checkout.as_deref(), scaffold::packages_directory_set())
+    {
+        bail!(message);
+    }
     let report = scaffold::init(scaffold::Options {
         root: root.clone(),
         id: args.id,
@@ -200,7 +207,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }),
         comparator: args_comparator,
         definition_directory: crate::project::path(&args.definition_directory),
-        checkout: scaffold::source_checkout(),
+        checkout,
         skills: crate::skill::install::Options {
             skip: args.no_skill,
             directory: args.skills_dir,

@@ -1231,6 +1231,9 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
         )),
         "{text}"
     );
+    // Every item it had shows as removed: the summary says the change removed it, rather than counting each.
+    assert!(text.contains("\nRemoved in this change: "), "{text}");
+    assert!(!text.contains(" changes in "), "{text}");
     let output = run_cli(root.path(), &["compare", &range, "-p", "database", "--json"]);
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
     let removed = changes(&document);
@@ -1245,6 +1248,10 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
             "Note: Projection `database` has nothing to show at `{}`: `packages/api/prisma/schema.prisma` doesn't exist there.",
             short(&first)
         )),
+        "{output:?}"
+    );
+    assert!(
+        !String::from_utf8_lossy(&output.stdout).contains("The extraction is empty."),
         "{output:?}"
     );
 }

@@ -18,10 +18,11 @@ For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
 versions, and values wrap with `wrapText` and the card expands to hold them.
 Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name, never inside a word. Only
-a word longer than a whole line is cut with an ellipsis, and the card's tooltip
-has it whole. If a value exceeds six lines, the card notes that the full value
-is in the detail panel.
+a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
+opens an argument list, index or generic, never inside a word. Only a word
+longer than a whole line is cut with an ellipsis, and the card's tooltip has it
+whole. If a value exceeds six lines, the card notes that the full value is in
+the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -139,6 +140,18 @@ scope, which shows its unchanged cards as context. A grid reads each card's
 status and kind from its `change` row, and a card a fold takes keeps its place,
 hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
 `presents` for a fold the host can find its items on.
+
+A renderer that lays out its own model, as the database renderer does, folds the
+same way with `useMassFolds(props)`: it returns the props to draw (`model` and
+`schedule` folded, emphasis, selection and focus request moved onto the cards,
+and `onSelect` of a fold's card or link opening it) and, for each card (an
+entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
+card in its status's style with its `label`, `data-fold`,
+`data-projections-action` and `data-entity-aliases`, and draw a fold's links
+without a `data-entity-id`, since they stand for no item of the host's. Pass
+`{byNeighbours: false}` as its third argument when the top-level items share one
+namespace, as a schema's tables do, so they fold by status and kind alone rather
+than only when they share their neighbours.
 
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one

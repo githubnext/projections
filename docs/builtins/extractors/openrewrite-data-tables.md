@@ -18,6 +18,7 @@ OpenRewrite plugin run or Moderne export produces the tables.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`architecture`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has:
   `**/org.openrewrite.java.table.TypeUses.csv`,
   `**/org.openrewrite.java.table.MethodCalls.csv`,

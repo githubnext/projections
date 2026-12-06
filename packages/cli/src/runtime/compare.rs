@@ -57,6 +57,31 @@ impl Runner {
         self.compare_from(id, &before, &after, source)
     }
 
+    /// Compares two revisions with the base revision's definition or, when
+    /// neither revision defines the projection, the working tree's, saying so,
+    /// as bookmarks do: a projection adopted but not yet committed still
+    /// explains history. A definition either revision has is read from there,
+    /// so a committed definition applies as before. Also returns whether the
+    /// working tree's definition applied.
+    pub fn compare_by_default(&self, id: &str, before: &str, after: &str) -> Result<(Compared, bool)> {
+        let before = self.capture(before)?;
+        let after = self.capture(after)?;
+        // A bare repository has no working tree to fall back to: the usual diagnostic says what would work.
+        let bare = self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? == "true";
+        if !bare && !self.defines(&before, id)? && !self.defines(&after, id)? {
+            let program = self.capture(WORKING_TREE)?;
+            if self.defines(&program, id)? {
+                let reason =
+                    format!("Neither revision defines projection {id}, so both were extracted with the working tree's definition.");
+                return Ok((
+                    self.compare_using_from(id, &before, &after, &program, WORKING_TREE, Some(reason))?,
+                    true,
+                ));
+            }
+        }
+        Ok((self.compare_from(id, &before, &after, DefinitionSource::Base)?, false))
+    }
+
     /// Compares two revisions with the definition and component code of a
     /// third, `definition_reference` (for example `working-tree`), so
     /// uncommitted projection code can be tried on real history.

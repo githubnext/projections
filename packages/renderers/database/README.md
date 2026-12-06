@@ -68,8 +68,8 @@ The schema, with its keys and indexes, opens fitted to the frame (scaled down to
 fit both dimensions) and centred, unless that draws its text below the kit's 8
 px opening floor: then it opens at the floor on its top row of tables (the kit's
 `contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
-on its first change, and scrolls. Zoom in enlarges it and Fit to view returns to
-all of it.
+on its first change, an item the host focuses (`--entity`) centred, and scrolls.
+Zoom in enlarges it and Fit to view returns to all of it.
 
 ## Comparisons
 
@@ -100,6 +100,20 @@ their table's status (screen readers still hear each row's). Leaving links are
 dashed while emphasized. Status text, link colors and tag tints use only the
 host's change highlighting, so nothing looks changed at either endpoint or for a
 single extraction.
+
+A dozen or more tables, views or enums removed together (or added together) fold
+into one card in the removed (or added) style, its header alone, counting them
+with the definition's noun: `48 tables removed`. A schema's tables share one
+namespace, so they fold whatever their foreign keys reach. Their columns, keys
+and links fold with them; a foreign key from one of them to a table that stays,
+or a column typed by an enum that stays, is drawn once from the card's header. A
+dozen or more columns or keys removed together from a table that stays fold the
+same way into one row of it, `14 columns removed`. Activating a fold, or a link
+drawn from it, opens its items in place; it stays, labeled
+`Hide 48 removed tables`, as the way to fold them again. A fold presents its
+items to the host (`data-entity-aliases`), so selecting, hovering, filtering or
+focusing (`--entity`) one finds it. A comparison that drops a whole schema stays
+a frame the host can draw.
 
 ## Diff mode
 
@@ -144,9 +158,11 @@ with highlighting off the diff draws plainly in the same boxes.
 
 ## Fixtures
 
-`fixtures/prisma-shop-{before,after}.json` and
-`fixtures/django-library-{before,after}.json` are real extractions by
-`prisma-schema` and `django-schema` of the small projects in
-`fixtures/prisma-shop/` and `fixtures/django-library/`, regenerated with
+`fixtures/prisma-shop-{before,after}.json`,
+`fixtures/prisma-partners-{before,after}.json` (a partner program of 14 tables
+retired at once) and `fixtures/django-library-{before,after}.json` are real
+extractions by `prisma-schema` and `django-schema` of the small projects in
+`fixtures/prisma-shop/`, `fixtures/prisma-partners/` and
+`fixtures/django-library/`, regenerated with
 `node packages/renderers/database/fixtures/make-schemas.mjs --python <python with Django>`.
 `fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.

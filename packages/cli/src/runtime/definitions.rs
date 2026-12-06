@@ -163,6 +163,14 @@ impl Runner {
                 .is_ok_and(|(_, invalid)| invalid.iter().any(|failure| failure["id"] == id))
     }
 
+    /// Whether a revision defines projection `id`, validly or not, as
+    /// [`Self::has_definition`] says, but failing when its definitions can't
+    /// be read rather than taking that for no definition.
+    pub(super) fn defines(&self, revision: &Revision, id: &str) -> Result<bool> {
+        let (definitions, invalid) = self.scan(revision)?;
+        Ok(definitions.iter().chain(&invalid).any(|item| item["id"] == id) || builtin_default(id).is_some())
+    }
+
     /// `sha256:` digest of the canonical definition, its project when it isn't
     /// the repository's root (its paths are relative to it, so a definition
     /// means something else in another project), and, in sorted order, the

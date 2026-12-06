@@ -1232,8 +1232,8 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    assert!(stderr.contains("Swept 1 of 1 change\n"), "{stderr}");
-    assert!(!stderr.contains("of 2 changes"), "{stderr}");
+    let progress: Vec<&str> = stderr.lines().filter(|line| line.starts_with("Swept ")).collect();
+    assert_eq!(progress, ["Swept 1 of 1 change"], "{stderr}");
     let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
     assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
     assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
@@ -2369,94 +2369,32 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         ),
     ));
     let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
-    // Twice: a dry run changes nothing a later adopt reuses.
-    for _ in 0..2 {
-        let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
-        let notes = adopted["notes"].to_string();
-        assert!(notes.contains(reused), "{notes}");
-        assert!(
-            notes.contains("Bookmarks are from the 3 changes the latest sweep swept, since 20")
-                && notes.contains("(--since 30d, resolved when it swept)"),
-            "{notes}"
-        );
-    }
-}
-
-/// The trial's reproduction: `adopt --since 30d` after `explore --sweep --since 30d`, once the oldest change in the
-/// window has aged out of it. Git's clock is set with `GIT_TEST_DATE_NOW`, which `--since` resolves against.
-#[test]
-fn adopt_with_the_sweeps_own_since_reuses_its_very_changes_though_the_window_moved_on() {
-    let repo = repository(None);
-    let root = repo.path();
-    let cache = tempfile::tempdir().unwrap();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    let month = 30 * 24 * 60 * 60;
-    commit_at(root, now - month - 3600, "Start");
-    commit_at(root, now - month + 60, "Leaving");
-    for (index, model) in ["B", "C", "D", "E", "F"].iter().enumerate() {
-        commit_at(root, now - 3600 * (5 - index as u64), model);
-    }
-    let run = |clock: u64, args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
-            .args(args)
-            .current_dir(root)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_TEST_DATE_NOW", clock.to_string())
-            .env("PROJECTIONS_CACHE_DIR", cache.path())
-            .output()
-            .unwrap()
-    };
-    let sweep = [
-        "explore",
-        "--sweep",
-        "--json",
-        "--since",
-        "30d",
-        "--last",
-        "3",
-        "-p",
-        "prisma-schema",
-    ];
-    let swept: Value = serde_json::from_str(&succeed(run(now, &sweep))).unwrap();
-    assert!(
-        swept["notes"].to_string().contains("Swept 3 changes spread across the 6 since 20"),
-        "{swept}"
-    );
-    // An hour later, "Leaving" has left the window: resolved again, it would hold 5 changes and spread 3 differently.
-    let later = now + 3600;
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
-    for since in ["30d", "30 days"] {
-        let output = run(later, &["adopt", "prisma-schema", "--dry-run", "--json", "--since", since]);
+    // Twice: a dry run changes nothing a later adopt reuses. The sweep's own --since, however it is written, means
+    // the same changes: resolved again, the window would hold 5 changes and spread 3 differently.
+    for since in [None, None, Some("30d"), Some("30 days")] {
+        let mut args = vec!["adopt", "prisma-schema", "--dry-run", "--json"];
+        args.extend(since.map(|since| ["--since", since]).into_iter().flatten());
+        let output = run(&args);
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
         let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
         let notes = adopted["notes"].to_string();
-        assert!(notes.contains(reused), "{notes}");
+        assert!(notes.contains(reused), "{since:?}: {notes}");
         assert!(
             notes.contains("Bookmarks are from the 3 changes the latest sweep swept, since 20")
-                && notes.contains("(--since 30d, resolved when it swept)\""),
-            "{notes}"
+                && notes.contains("(--since 30d, resolved when it swept)"),
+            "{since:?}: {notes}"
         );
-        assert!(!stderr.contains("Swept "), "{stderr}");
+        // Nothing was swept, so there is no progress to report.
+        assert!(!stderr.contains("Swept "), "{since:?}: {stderr}");
     }
-    // Another window is resolved now, and its changes swept.
-    let adopted: Value = serde_json::from_str(&succeed(run(
-        later,
-        &["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"],
-    )))
-    .unwrap();
+    // Another window is resolved now: its 5 changes, the 3 the sweep didn't cover swept.
+    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
     let notes = adopted["notes"].to_string();
-    assert!(notes.contains("Bookmarks are from 3 changes since 20"), "{notes}");
-    assert!(!notes.contains(reused), "{notes}");
-    // So is the same window once HEAD has moved.
-    commit_at(root, later - 60, "G");
-    let adopted: Value = serde_json::from_str(&succeed(run(
-        later,
-        &["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"],
-    )))
-    .unwrap();
+    assert!(notes.contains("Bookmarks are from 5 changes since 20"), "{notes}");
+    assert!(notes.contains("on 2 of 5 changes, and swept the other 3"), "{notes}");
+    // So is the sweep's own once HEAD has moved.
+    commit_at(root, now, "G");
+    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
     let notes = adopted["notes"].to_string();
-    assert!(notes.contains("Bookmarks are from 3 changes since 20"), "{notes}");
+    assert!(notes.contains("Bookmarks are from 6 changes since 20"), "{notes}");
 }

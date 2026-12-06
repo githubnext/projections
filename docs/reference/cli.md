@@ -85,7 +85,7 @@ projections adopt [OPTIONS] <ID>...
 | `<ID>...` | The candidates to adopt (see projections explore --list), or built-in extractor IDs. Required. |
 | `--bookmarks <N>` | Bookmark each projection's N most-changed recent changes (0 sweeps nothing). Default: `3`. |
 | `--last <N>` | The recent changes to look for them in (1-100). Default: as many as the latest `explore --sweep` swept, else 20. |
-| `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does. Default: the latest sweep's. |
+| `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does; the latest sweep's own, while HEAD hasn't moved, means the very changes it swept. Default: the latest sweep's. |
 | `--dry-run` | Print what would be written, writing nothing. |
 | `--trust` | Let candidates that run repository code extract, to find their bookmarks. |
 | `--json` | Print the result as JSON. |

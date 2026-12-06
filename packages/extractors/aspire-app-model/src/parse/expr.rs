@@ -115,8 +115,9 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
 /// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
 fn chain(tokens: &[Token]) -> Option<Expr> {
     // `global::Aspire.Hosting.DistributedApplication` names what `Aspire.Hosting.DistributedApplication` does.
+    // The first name keeps its `global::`, so a constant it names is only the one in that namespace.
     if tokens.first().is_some_and(|t| t.keyword("global")) && tokens.get(1).is_some_and(|t| t.is("::")) {
-        return chain(&tokens[2..]);
+        return chain(&tokens[2..]).map(global);
     }
     let first = tokens.first()?;
     let (mut expr, mut index) = match &first.kind {
@@ -141,6 +142,31 @@ fn chain(tokens: &[Token]) -> Option<Expr> {
         }
     }
     Some(expr)
+}
+
+/// `expr` with its first name qualified from the global namespace (`global::Shop`).
+fn global(expr: Expr) -> Expr {
+    match expr {
+        Expr::Name(name) => Expr::Name(format!("global::{name}")),
+        Expr::Member { target, name } => Expr::Member {
+            target: Box::new(global(*target)),
+            name,
+        },
+        Expr::Call {
+            target: Some(target),
+            name,
+            generics,
+            args,
+            line,
+        } => Expr::Call {
+            target: Some(Box::new(global(*target))),
+            name,
+            generics,
+            args,
+            line,
+        },
+        other => other,
+    }
 }
 
 /// The member access or call whose name is at `at`, on `target`, and the index after it.

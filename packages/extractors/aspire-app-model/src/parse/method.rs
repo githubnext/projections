@@ -13,6 +13,8 @@ pub(crate) struct Method<'a> {
     pub body: Body<'a>,
     /// Declared inside another method's body: a local function.
     pub local: bool,
+    /// The file declaring it.
+    pub file: &'a str,
 }
 
 #[derive(Debug)]
@@ -21,7 +23,7 @@ pub(crate) enum Body<'a> {
     Expression(Expr),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Parameter {
     pub name: String,
     /// `this`: the receiver of an extension method.
@@ -111,7 +113,42 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
         returns_void,
         body,
         local: false,
+        file: "",
     })
+}
+
+/// The receiver a C# 14 extension block's head declares (`extension(IDistributedApplicationBuilder builder)`), which
+/// each instance member inside it is an extension method of.
+pub(crate) fn extension_receiver(head: &[Token]) -> Option<Parameter> {
+    if !head.iter().any(|t| t.keyword("extension")) {
+        return None;
+    }
+    let at = head.iter().position(|t| t.keyword("extension"))?;
+    let mut open = at + 1;
+    // `extension<T>(IResourceBuilder<T> resource) where T : IResource`
+    if head.get(open)?.is("<") {
+        let mut depth = 0usize;
+        loop {
+            let token = head.get(open)?;
+            if token.is("<") {
+                depth += 1;
+            } else if token.is(">") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            open += 1;
+        }
+        open += 1;
+    }
+    if !head.get(open)?.is("(") {
+        return None;
+    }
+    let close = closing(head, open)?;
+    let mut receiver = parameter(head.get(open + 1..close)?)?;
+    receiver.receiver = true;
+    Some(receiver)
 }
 
 fn parameter(tokens: &[Token]) -> Option<Parameter> {

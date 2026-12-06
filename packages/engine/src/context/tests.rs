@@ -42,3 +42,8 @@ fn a_budget_spends_bytes_that_exactly_fit_it() {
     assert_eq!(budget.bytes, 0);
     assert!(!budget.spend_bytes(1));
 }
+
+#[test]
+fn ids_as_json_lists_the_ids() {
+    assert_eq!(super::ids_as_json(&["a".into()]), serde_json::json!(["a"]));
+}

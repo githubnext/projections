@@ -293,3 +293,9 @@ pub fn extend(ids: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
 
 #[cfg(test)]
 mod tests;
+
+/// DO NOT MERGE: a deliberate structural violation, proving that CI enforces
+/// `engine-json-at-the-boundary` (untyped JSON outside the Engine's boundary modules).
+pub fn ids_as_json(ids: &[String]) -> serde_json::Value {
+    serde_json::Value::from(ids.to_vec())
+}

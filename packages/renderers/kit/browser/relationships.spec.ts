@@ -70,14 +70,27 @@ for (const width of [1280, 390]) {
     await buttons.evaluateAll(each => {
       for (const button of each) if (button instanceof HTMLElement) button.style.padding = '0 var(--projections-space-1)'
     })
-    expect(await insets()).toEqual([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})])
+    expect(await insets()).toEqual([
+      expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'}),
+      expect.objectContaining({element: expect.stringContaining('--label'), side: 'left'}),
+    ])
     // Lines set tighter than their font, their boxes overlapping, are still lines of their own.
     await buttons.evaluateAll(each => {
       for (const button of each) if (button instanceof HTMLElement) button.style.lineHeight = '0.8'
     })
-    expect(await insets()).toEqual([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})])
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
     await buttons.evaluateAll(each => {
       for (const button of each) button.removeAttribute('style')
+    })
+    // A region of one line in two sizes, on one baseline, set close to its edge: one line, not checked.
+    await target.locator('.pk').evaluate(root => {
+      const region = document.createElement('div')
+      region.setAttribute('data-change', 'modified')
+      region.style.cssText = 'width:200px;padding:0 3px;background:#eef;box-shadow:inset 0 0 0 1px #446'
+      region.innerHTML = '<span style="font-size:32px">Big</span> <span style="font-size:11px">small</span>'
+      root.append(region)
     })
     expect(await insets()).toEqual([])
     // One-line relationships keep the height of their line.

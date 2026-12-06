@@ -1,5 +1,6 @@
 // Text of several lines set against the edge of the change region holding it (probe call `insets`).
 import type {FlushText} from '../types.js'
+import {fontMetrics} from './labels.js'
 import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
 
 /**
@@ -108,30 +109,43 @@ function ownText(region: Element): Text[] {
   return texts
 }
 
+/** A line box a text's words are drawn on, with the baseline they stand on. */
+interface LineBox {
+  top: number
+  bottom: number
+  left: number
+  baseline: number
+}
+
+/** How far apart, in px, two baselines may be and still be one line's: rounding, never a line's spacing. */
+const baselineSlop = 2
+
 /**
- * How many lines boxes stand on: boxes whose middles lie within half a box's height of one another share a line, as
- * runs of different fonts on one line do, though their boxes start at different heights. Boxes that merely overlap,
- * lines set tighter than their font, stand on lines of their own.
+ * How many lines boxes stand on, by their baselines: boxes on one baseline share a line, as runs of different sizes
+ * and fonts on one line do, and lines set tighter than their font, whose boxes overlap, stand on lines of their own.
  */
-function lineCount(boxes: readonly DOMRect[]): number {
+function lineCount(boxes: readonly LineBox[]): number {
   let lines = 0
-  let middle = Number.NEGATIVE_INFINITY
-  for (const box of boxes.toSorted((a, b) => a.top + a.bottom - b.top - b.bottom)) {
-    const at = (box.top + box.bottom) / 2
-    if (at - middle > box.height / 2) {
+  let baseline = Number.NEGATIVE_INFINITY
+  for (const box of boxes.toSorted((a, b) => a.baseline - b.baseline)) {
+    if (box.baseline - baseline > baselineSlop) {
       lines += 1
-      middle = at
+      baseline = box.baseline
     }
   }
   return lines
 }
 
-/** The line boxes a text node's words are drawn on. */
-function lineBoxes(node: Text): DOMRect[] {
+/** The line boxes a text node's words are drawn on, each with its baseline: its top less its font's ascent. */
+function lineBoxes(node: Text): LineBox[] {
   const range = document.createRange()
   range.setStart(node, node.data.search(/\S/u))
   range.setEnd(node, node.data.trimEnd().length)
-  return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0)
+  const holder = node.parentElement
+  const ascent = holder ? fontMetrics(getComputedStyle(holder)).ascent * drawnScale(holder) : 0
+  return [...range.getClientRects()]
+    .filter(rect => rect.width > 0 && rect.height > 0)
+    .map(rect => ({top: rect.top, bottom: rect.bottom, left: rect.left, baseline: rect.top + ascent}))
 }
 
 /**

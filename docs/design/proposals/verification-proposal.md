@@ -1646,9 +1646,9 @@ only on the revision it projected.
 
 Implemented in #550 (evaluator, formats, schemas, identity versions), #558
 (`projections enforce`, `check` steps, the projection step and the verification
-document), #561 (this repository's rules, enforced in CI) and SURFACES (the
-viewer). Where this proposal left a choice open, or the implementation differs,
-it is recorded here.
+document), #561 (this repository's rules, enforced in CI) and #566 (the viewer).
+Where this proposal left a choice open, or the implementation differs, it is
+recorded here.
 
 - **Where rules run.** The evaluator is a module of the rules interpreter
   (`packages/comparators/rules/src/structural`), exported from `rules.wasm` as
@@ -1691,10 +1691,16 @@ it is recorded here.
   powers the comparison view's emphasis, until the comparison surface below
   replaces it. The Engine's untyped JSON in `src/presence`, new since this
   proposal was written, is recorded as an exception.
-- **Not yet built**: change impact for selectors and tables; the comparison
-  view's violations from both revisions; VS Code support (schemas registration
-  aside, plan phase 6); the escape hatch (phase 7); `projections help agents`
-  beyond the authoring skill's section.
+- **The viewer** (#566) verifies single-revision views: violating items are
+  marked, the summary bar counts and filters them and opens the document-level
+  violations and rules not judged, and the detail card lists an item's broken
+  rules. Violations of a `no-cycles` component or a `same-value` rule count as
+  document-level.
+- **Not yet built**: change impact for selectors and tables; violations in
+  comparisons (from both revisions, new ones emphasised) and in pull request
+  comments beyond the Action's summary; picking up a saved artifact's
+  verification document in the viewer; agents' `current_view`; VS Code support
+  beyond schema registration (plan phase 6); the escape hatch (phase 7).
 
 ## Open questions
 

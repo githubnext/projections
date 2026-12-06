@@ -34,8 +34,13 @@ import {
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const cli = path.join(root, `packages/cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
-// The built CLI's version: the release version every shipped manifest carries.
-const {version: cliVersion} = JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8'))
+// The built CLI's version: the release version every shipped manifest carries when built from the release's commit,
+// else the `<next>-dev.<commit>` a development build reports.
+const cliVersion = existsSync(cli)
+  ? spawnSync(cli, ['--version'], {encoding: 'utf8'})
+      .stdout.trim()
+      .replace(/^projections /u, '')
+  : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
 const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/artifact/v0.json'), 'utf8'))
 const validateManifest = new Ajv2020({strict: true, strictTuples: false}).compile(schema)
 const repeatedSha = character => character.repeat(40)

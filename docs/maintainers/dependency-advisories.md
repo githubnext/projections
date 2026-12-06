@@ -43,24 +43,25 @@ plan. Remove both the flag and the entry once the fix lands.
   depends on it. **Exit plan:** update once a picomatch release after 4.0.7
   ships, using `npm update picomatch` (adding a scoped override only if a
   dependant's range blocks that version).
-- [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) is
-  command injection on Windows when `cross-spawn` (7.0.0 up to 7.1.0) spawns a
-  batch file with untrusted arguments. Only `eslint`, our lint tooling, depends
-  on it; it never receives user input there, and no published package depends on
-  it. The fix is in cross-spawn 7.1.0 and later, but the npm feed we install
-  from (packagefeedproxy; see
+- [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) is a
+  cache-poisoning issue in `minimatch` 11.0.6 through 11.0.9: an `options`
+  object with an own `__proto__` key (for example, one produced by `JSON.parse`)
+  is cached by the `minimatch()` function under the same key as default options,
+  so later callers matching the same pattern string can receive a matcher with
+  the wrong case sensitivity. It does not affect us. Only dev tooling depends on
+  minimatch 11 (`eslint`, `@eslint/config-array`,
+  `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x`, and `glob`
+  through the Storybook docgen plugin), and no published package depends on it.
+  Of these, only `typescript-estree` and `eslint-plugin-import-x` call the
+  cached `minimatch()` function, and both pass option objects written as
+  literals in their own source; the others construct `Minimatch` directly, which
+  bypasses the shared cache. The patterns come from our own configuration rather
+  than user input, and none of these callers passes parsed or untrusted options.
+  The fix is in minimatch 11.0.10, but the npm feed we install from
+  (packagefeedproxy; see
   [Package sources](../../CONTRIBUTING.md#package-sources)) offers only up to
-  7.0.6 so far. **Exit plan:** once the feed offers 7.1.x, run
-  `npm update cross-spawn` and remove the allows for both cross-spawn
-  advisories.
-- [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) is
-  argument injection on Windows when `cross-spawn` passes untrusted arguments
-  ending in backslashes before a double quote. As with GHSA-ghv9-86vm-4v8m, only
-  `eslint` depends on it, it never receives user input there, and no published
-  package depends on it. The fix is in cross-spawn 7.1.0 and later, but the npm
-  feed we install from (packagefeedproxy) offers only up to 7.0.6 so far. **Exit
-  plan:** once the feed offers 7.1.x, run `npm update cross-spawn` and remove
-  the allows for both cross-spawn advisories.
+  11.0.9 so far. **Exit plan:** once the feed offers 11.0.10, run
+  `npm update minimatch` and remove the allow.
 
 ## Overrides
 

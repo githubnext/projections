@@ -10,6 +10,7 @@ mod image;
 mod review;
 mod serve;
 mod show;
+mod sweep_progress;
 mod view;
 mod view_page;
 mod view_process;

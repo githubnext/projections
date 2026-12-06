@@ -44,7 +44,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .filter(|(_, definition)| pure(definition))
         .map(|(id, definition)| (id.clone(), digest(definition)))
         .collect();
-    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
+    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, request.sampling, on_cell);
     let mut swept = Swept {
         digests,
         reuse,
@@ -56,6 +56,17 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         return Ok(swept);
     }
     let commits = revisions(&changes);
+    // Each projection's own revisions in order, so timeouts are consecutive among those it extracts, not the sweep's.
+    let ordinals = (0..prepared.len())
+        .map(|projection| {
+            commits
+                .iter()
+                .filter(|commit| plan.needs(projection, &request.changes, commit))
+                .enumerate()
+                .map(|(ordinal, commit)| (commit.clone(), ordinal))
+                .collect()
+        })
+        .collect();
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
@@ -68,6 +79,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         prepared,
         plan,
         commits,
+        ordinals,
         trees,
         failures: Mutex::new(HashMap::new()),
         timeouts: Timeouts::new(request.stop_on_timeouts),
@@ -137,6 +149,8 @@ struct Sweep<'a> {
     plan: Plan,
     /// The revisions to extract, in order.
     commits: Vec<String>,
+    /// Each prepared projection's revisions (those it needs), by commit: their order among them.
+    ordinals: Vec<HashMap<String, usize>>,
     /// Each revision's Git tree.
     trees: HashMap<String, String>,
     /// Failures by (projection, commit), for this sweep only: `{error, stderr?, skipped?}`.
@@ -216,7 +230,8 @@ impl Sweep<'_> {
                     Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
                     Err(error) => {
                         let failure = failure(&error);
-                        self.timeouts.failed(id, index, &error, &failure);
+                        let ordinal = self.ordinals[projection].get(commit).copied().unwrap_or(index);
+                        self.timeouts.failed(id, ordinal, &error, &failure);
                         self.fail(id, commit, failure);
                     }
                 }

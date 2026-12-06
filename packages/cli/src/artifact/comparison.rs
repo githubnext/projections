@@ -42,7 +42,7 @@ pub fn custom_comparator(definition: &Value) -> Option<&str> {
 }
 
 /// The rules comparator module embedded in this executable, compiled once.
-fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
+pub fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
     use projections_comparator_runtime::ComparatorModule;
     static INTERPRETER: std::sync::OnceLock<std::result::Result<ComparatorModule, String>> = std::sync::OnceLock::new();
     INTERPRETER

@@ -1,5 +1,5 @@
 //! `show`, `compare` and `list`: a revision or a change through a projection,
-//! as text, JSON or a PNG (see `image`).
+//! as text, JSON, a PNG or an HTML page (see `image`).
 
 use std::{
     io::{self, Write},
@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::image::{Png, draw, draw_with, ready_to_draw};
+use super::image::{Png, draw, draw_with, ready_to_draw, renderer_revision};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
 use crate::{
     artifact, help_text, render,
@@ -43,7 +43,7 @@ pub struct Show {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Show every projection the revision defines, keeping each one's failure
-    #[arg(long, conflicts_with_all = ["definition_revision", "image"])]
+    #[arg(long, conflicts_with_all = ["definition_revision", "image", "html"])]
     pub all: bool,
     /// Apply the definition and component code from this revision, so extractions of several revisions compare
     #[arg(long, value_name = "REVISION")]
@@ -51,7 +51,7 @@ pub struct Show {
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
-    /// With --from and --png or --frames, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
+    /// With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
     #[arg(long, value_name = "DIR", requires = "from")]
     pub projections: Option<PathBuf>,
     #[command(flatten)]
@@ -76,7 +76,7 @@ pub struct Compare {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Compare every projection either revision defines, keeping each one's failure
-    #[arg(long, conflicts_with = "image")]
+    #[arg(long, conflicts_with_all = ["image", "html"])]
     pub all: bool,
     /// Which revision's projection definition and component code to apply to both revisions [default: base, or the working tree's when neither revision defines the projection]
     #[arg(long, value_enum)]
@@ -198,7 +198,7 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         present(&document, &args.format, text, &[])?;
         // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
         let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
-        let bundle = if args.png.png.is_some() || args.png.frames.is_some() {
+        let bundle = if args.png.draws() {
             saved_renderer(&runner, &document, file, args.projections.as_deref())?
         } else {
             None
@@ -234,7 +234,7 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     };
     present(&value, &args.format, text, &notices)?;
     // The image draws with the renderer of the definition that applied.
-    let definition_revision = fallback.map(|_| "working-tree".to_owned());
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), fallback.is_some())?;
     draw_with(
         &args.png,
         value,
@@ -293,13 +293,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         || render::comparison(&compared.document, &compared.notices),
         &compared.notices,
     )?;
-    // The image serves the renderer of a commit (or the working tree), not a symbolic ref.
-    let definition_revision = match args.definition_revision.as_deref() {
-        _ if working_tree_definition => Some("working-tree".to_owned()),
-        Some("working-tree") => Some("working-tree".to_owned()),
-        Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
-        None => None,
-    };
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), working_tree_definition)?;
     draw_with(
         &args.png,
         compared.document,

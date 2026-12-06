@@ -1,0 +1,165 @@
+//! Structural rules: rules over one extraction, kept in a projection's
+//! `<id>.rules.yaml` (format `projections.rules`), which the projection step
+//! enforces. Each rule judges one extraction, never a comparison; what it
+//! finds are violations, which the rule's enforcement level and its recorded
+//! exceptions turn into a verdict for CI. See
+//! `docs/design/proposals/verification-proposal.md` and
+//! `docs/contracts/structural-rules.md`.
+//!
+//! The rules interpreter module (`rules.wasm`) exports this as
+//! `projections_rules_enforce` and `projections_rules_test`, so every host
+//! runs structural rules in the same sandbox as comparator rules.
+
+mod cel;
+mod evaluate;
+mod except;
+mod glob;
+mod model;
+mod read;
+mod suite;
+
+pub use evaluate::{Completeness, MAX_VIOLATIONS};
+pub use except::Options;
+pub use model::Recorded;
+pub use read::FORMAT;
+pub use suite::FORMAT as TESTS_FORMAT;
+
+use crate::yaml;
+use projections_engine::{Diagnostic, Extraction, Failure, fail};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+/// The verification document's format.
+pub const VERIFICATION_FORMAT: &str = "projections.verification";
+
+/// Whether `path` names a structural rules file: `<id>.rules.yaml` or `.yml`.
+pub fn is_rules_file(path: &str) -> bool {
+    (path.ends_with(".rules.yaml") || path.ends_with(".rules.yml")) && !path.ends_with(".test.yaml") && !path.ends_with(".test.yml")
+}
+
+/// A structural rules file, read and checked.
+pub struct Rules {
+    file: model::RulesFile,
+}
+
+impl Rules {
+    pub fn from_yaml(text: &str) -> Result<Rules, Failure> {
+        let document = yaml::parse(text)?;
+        Ok(Rules {
+            file: read::read(&document)?,
+        })
+    }
+
+    /// `sha256:` over `projections-rules\n` and the file's canonical form, so
+    /// comments and layout don't change it.
+    pub fn digest(&self) -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(b"projections-rules\n");
+        hasher.update(self.file.canonical.as_bytes());
+        format!("sha256:{:x}", hasher.finalize())
+    }
+
+    /// The rules' ids, in the file's order.
+    pub fn ids(&self) -> Vec<&str> {
+        self.file.rules.iter().map(|rule| rule.id.as_str()).collect()
+    }
+
+    /// Enforces the rules against one extraction (validated first): the
+    /// evaluated part of a verification document.
+    pub fn enforce(&self, extraction: &Value, completeness: Completeness, options: Options) -> Result<Value, Failure> {
+        Extraction::from_json(extraction, "/extraction")?;
+        let mut verification = except::enforce(&self.file, extraction, completeness, options);
+        verification["rulesDigest"] = json!(self.digest());
+        Ok(verification)
+    }
+
+    /// Runs the rules' tests, the text of a `projections.rule-tests` file.
+    pub fn test(&self, tests: &str) -> Result<Value, Failure> {
+        let document = yaml::parse(tests)?;
+        suite::run(&self.file, &document)
+    }
+}
+
+fn diagnostics(failure: &Failure) -> Value {
+    Value::Array(
+        failure
+            .iter()
+            .map(|Diagnostic { code, path, message }| json!({"code": code, "path": path, "message": message}))
+            .collect(),
+    )
+}
+
+fn request(input: &[u8]) -> Result<Value, Failure> {
+    if input.len() > crate::MAX_INPUT_BYTES {
+        return Err(fail("input-size-limit", "", "Input exceeds 64 MiB"));
+    }
+    let raw = std::str::from_utf8(input).map_err(|_| fail("invalid-unicode", "", "Input must be valid UTF-8"))?;
+    let request = projections_engine::parse_json(raw)?;
+    if request["protocolVersion"].as_f64() != Some(0.0) {
+        return Err(fail("unsupported-version", "/protocolVersion", "Expected protocolVersion 0"));
+    }
+    Ok(request)
+}
+
+fn rules_text(request: &Value) -> Result<&str, Failure> {
+    request["rules"]
+        .as_str()
+        .ok_or_else(|| fail("invalid-input", "/rules", "Expected the rules file's text"))
+}
+
+/// Output of a call: the value, `{"diagnostics"}` when the rules file or its
+/// tests don't load, or `{"error"}` for any other failure.
+fn respond(result: Result<Value, (bool, Failure)>) -> Vec<u8> {
+    let output = match result {
+        Ok(value) => value,
+        Err((true, failure)) => json!({"diagnostics": diagnostics(&failure)}),
+        Err((false, failure)) => json!({"error": failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")}),
+    };
+    serde_json::to_vec(&output).expect("JSON values serialize")
+}
+
+/// `projections_rules_enforce`: the input is
+/// `{"protocolVersion": 0, "rules": "<YAML>", "extraction", "canonicalInputs"?, "strict"?, "completeness"?, "extractor"?: {id, version}}`,
+/// the output `{"verification": {completenessDeclared, selectors, enforcement, results, rulesDigest}}`,
+/// `{"diagnostics"}` or `{"error"}`.
+pub fn enforce(input: &[u8]) -> Vec<u8> {
+    respond((|| {
+        let request = request(input).map_err(|failure| (false, failure))?;
+        let rules = Rules::from_yaml(rules_text(&request).map_err(|failure| (false, failure))?).map_err(|failure| (true, failure))?;
+        let completeness = match request.get("completeness") {
+            None | Some(Value::Null) => Completeness::default(),
+            Some(value) => Completeness::parse(value).map_err(|message| (false, fail("invalid-input", "/completeness", &message)))?,
+        };
+        let extractor = match (request["extractor"]["id"].as_str(), request["extractor"]["version"].as_str()) {
+            (Some(id), Some(version)) => Some(Recorded {
+                extractor: id.to_owned(),
+                version: version.to_owned(),
+            }),
+            _ => None,
+        };
+        let options = Options {
+            canonical_inputs: request["canonicalInputs"].as_bool().unwrap_or(false),
+            strict: request["strict"].as_bool().unwrap_or(false),
+            extractor,
+        };
+        let verification = rules
+            .enforce(&request["extraction"], completeness, options)
+            .map_err(|failure| (false, failure))?;
+        Ok(json!({"verification": verification}))
+    })())
+}
+
+/// `projections_rules_test`: the input is
+/// `{"protocolVersion": 0, "rules": "<YAML>", "tests": "<YAML>"}`, the output
+/// `{"report"}` (a `projections.rule-test-report`), `{"diagnostics"}` or `{"error"}`.
+pub fn test(input: &[u8]) -> Vec<u8> {
+    respond((|| {
+        let request = request(input).map_err(|failure| (false, failure))?;
+        let rules = Rules::from_yaml(rules_text(&request).map_err(|failure| (false, failure))?).map_err(|failure| (true, failure))?;
+        let tests = request["tests"]
+            .as_str()
+            .ok_or_else(|| (false, fail("invalid-input", "/tests", "Expected the tests file's text")))?;
+        let report = rules.test(tests).map_err(|failure| (true, failure))?;
+        Ok(json!({"report": report}))
+    })())
+}

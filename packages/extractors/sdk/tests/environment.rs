@@ -5,7 +5,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 
 #[test]
-fn tools_get_the_runners_temporary_directory_without_a_grant() {
+fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_grant() {
     let root = tempfile::tempdir().unwrap();
     let request = json!({"protocolVersion": 0,
         "projection": {"id": "t", "definition": {"id": "t", "extractor": "t", "renderer": "graph"}},
@@ -17,6 +17,7 @@ fn tools_get_the_runners_temporary_directory_without_a_grant() {
             ("TMPDIR", "/run/extraction"),
             ("TMP", "/run/extraction"),
             ("TEMP", "/run/extraction"),
+            ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
             ("HOME", "/home/dev"),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned())),
@@ -26,5 +27,6 @@ fn tools_get_the_runners_temporary_directory_without_a_grant() {
     for name in ["TMPDIR", "TMP", "TEMP"] {
         assert_eq!(environment[name], "/run/extraction", "{name}");
     }
+    assert_eq!(environment["GOCACHE"], "/home/dev/.cache/projections/toolchains/go-build");
     assert!(!environment.contains_key("HOME"), "only what the definition grants");
 }

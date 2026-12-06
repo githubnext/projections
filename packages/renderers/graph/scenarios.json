@@ -1806,6 +1806,14 @@
       }
     },
     {
+      "renderer": "architecture",
+      "id": "aspire-ordering",
+      "title": "Aspire: ordering joins the app model",
+      "description": "What aspire-app-model reads from a synthetic shop's AppHost: an ordering API and worker arrive with their own database and a RabbitMQ broker, which helper extension methods reference and wait for; the catalog now waits for a migrations container to complete, the basket waits for the cache, and an Azure Container Apps environment is added only when publishing. Every resource sits inside the AppHost's boundary.",
+      "before": "fixtures/aspire-before.json",
+      "after": "fixtures/aspire-after.json"
+    },
+    {
       "renderer": "infrastructure",
       "id": "terraform-database-replacement",
       "title": "Terraform: the database is replaced",

@@ -51,6 +51,7 @@ Built-in extractors that use it by default:
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
+| [`aspire-app-model`](../extractors/aspire-app-model.md)                     | `architecture`         |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
 
@@ -113,12 +114,14 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module or package. When a `module` or `package` has only
-`contains` relationships to children that have no other parent, it renders as a
-dashed boundary labeled along its top edge instead of a separate card with
-arrows. All other relationships remain arrows crossing those boundaries.
-Boundary containment edges are left out of the summary bar, as are modules or
-packages when every one of them renders as a boundary.
+Groups components by module or package. When a `module` or `package` (or an
+`app-host`, the Aspire AppHost
+[`aspire-app-model`](../extractors/aspire-app-model.md) draws around its
+resources) has only `contains` relationships to children that have no other
+parent, it renders as a dashed boundary labeled along its top edge instead of a
+separate card with arrows. All other relationships remain arrows crossing those
+boundaries. Boundary containment edges are left out of the summary bar, as are
+modules, packages or AppHosts when every one of them renders as a boundary.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking

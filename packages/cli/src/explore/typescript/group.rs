@@ -22,19 +22,20 @@ pub(super) struct Proposed {
 /// The packages' proposals, those that can share one picture as one proposal: the extractor reads several packages at
 /// once (`inputs.tsconfigs`, with one subpath map per package in `inputs.entrypoints` when any needs entry points), so
 /// a monorepo's packages are one extraction per revision rather than one each. A package that is adopted, needs
-/// configuration first, has no entry points to name, or shares another's name keeps its own proposal, and so does every
-/// package when together they are too large one program (more than [`MOST_GROUPED_SOURCES`] sources).
+/// configuration or a build first (output or generated code no revision has, which would fail the whole extraction),
+/// has no entry points to name, or shares another's name keeps its own proposal, and so does every package when
+/// together they are too large one program (more than [`MOST_GROUPED_SOURCES`] sources).
 pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
     let mut names = BTreeSet::new();
     let grouped: Vec<bool> = proposed
         .iter()
         .map(|item| {
-            let configured = item.proposal["needs"]
+            let ready = item.proposal["needs"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .all(|need| need["kind"] != "configuration");
-            item.proposal["adopted"].is_null() && configured && !item.entries.is_empty() && names.insert(item.name.clone())
+                .all(|need| need["kind"] != "configuration" && need["kind"] != "build");
+            item.proposal["adopted"].is_null() && ready && !item.entries.is_empty() && names.insert(item.name.clone())
         })
         .collect();
     // Read together, the packages are one program: past a size, it outgrows a machine's memory and the time an
@@ -210,6 +211,110 @@ mod tests {
             );
             assert_eq!(found[2]["adopted"], "plain");
         }
+    }
+
+    #[test]
+    fn a_package_whose_api_imports_generated_code_keeps_its_own_proposal() {
+        // Two packages with nothing to generate, and one whose public API reaches a Prisma client that `prisma generate`
+        // writes to a gitignored directory: generated in the working tree, missing at every revision.
+        let files = [
+            (
+                "packages/auth/package.json",
+                r#"{"name": "@acme/auth", "exports": {".": "./src/index.ts"}}"#,
+            ),
+            ("packages/auth/tsconfig.json", "{}"),
+            ("packages/auth/src/index.ts", "export * from './errors';\nexport const auth = 1;"),
+            ("packages/auth/src/errors.ts", "export const AuthError = 'auth';"),
+            (
+                "packages/ui/package.json",
+                r#"{"name": "@acme/ui", "exports": {".": "./index.ts"}}"#,
+            ),
+            ("packages/ui/tsconfig.json", "{}"),
+            ("packages/ui/index.ts", "import './styles.css';\nexport const ui = 1;"),
+            (
+                "packages/prisma/package.json",
+                r#"{"name": "@acme/prisma", "exports": {".": "./index.ts"}, "scripts": {"prisma:generate": "prisma generate"}}"#,
+            ),
+            ("packages/prisma/tsconfig.json", "{}"),
+            ("packages/prisma/index.ts", "export * from './client';"),
+            ("packages/prisma/client.ts", "export type { User } from './generated/types.js';"),
+            ("packages/prisma/.gitignore", "generated/\n"),
+        ];
+        let (root, mut listed) = repository(&files);
+        listed.sort();
+        let generated = root.path().join("packages/prisma/generated/types.ts");
+        std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
+        std::fs::write(&generated, "export type User = {id: string};").unwrap();
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, [EXTRACTOR, "typescript-public-api-prisma"]);
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"tsconfigs": ["packages/auth/tsconfig.json", "packages/ui/tsconfig.json"]})
+        );
+        assert_eq!(found[0]["needs"], json!([]));
+        let needs = found[1]["needs"].as_array().unwrap();
+        assert_eq!(needs.len(), 1, "{needs:?}");
+        assert_eq!(needs[0]["kind"], "build");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(
+            message.starts_with(
+                "its public API imports packages/prisma/generated/types.js (from packages/prisma/client.ts), which Git doesn't list, generated only in this working tree: no revision a sweep or comparison reads has it, so packages/prisma gets its own proposal, and needs a prepare step that generates it (its prisma:generate script, `prisma generate`) in "
+            ),
+            "{message}"
+        );
+        // Not generated at all, it says so; listed by Git (committed), it needs nothing.
+        std::fs::remove_dir_all(generated.parent().unwrap()).unwrap();
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        assert!(
+            found[1]["needs"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("which Git doesn't list, not generated yet:")
+        );
+        listed.push("packages/prisma/generated/types.ts".to_owned());
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["basis"]["packages"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_package_that_imports_an_unbuilt_package_keeps_its_own_proposal() {
+        // @acme/app's public API imports @acme/core, whose types are build output no revision has.
+        let files = [
+            (
+                "packages/core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/index.d.ts"}"#,
+            ),
+            (
+                "packages/ui/package.json",
+                r#"{"name": "@acme/ui", "exports": {".": "./src/index.ts"}}"#,
+            ),
+            ("packages/ui/tsconfig.json", "{}"),
+            ("packages/ui/src/index.ts", "export const ui = 1;"),
+            (
+                "packages/web/package.json",
+                r#"{"name": "@acme/web", "exports": {".": "./src/index.ts"}}"#,
+            ),
+            ("packages/web/tsconfig.json", "{}"),
+            ("packages/web/src/index.ts", "export const web = 1;"),
+            (
+                "packages/app/package.json",
+                r#"{"name": "@acme/app", "exports": {".": "./src/index.ts"}, "dependencies": {"@acme/core": "*"}}"#,
+            ),
+            ("packages/app/tsconfig.json", "{}"),
+            ("packages/app/src/index.ts", "export type { Core } from '@acme/core';"),
+        ];
+        let (root, mut listed) = repository(&files);
+        listed.sort();
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, [EXTRACTOR, "typescript-public-api-app"]);
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"tsconfigs": ["packages/ui/tsconfig.json", "packages/web/tsconfig.json"]})
+        );
+        assert_eq!(found[1]["needs"][0]["kind"], "build");
     }
 
     #[test]

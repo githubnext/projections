@@ -1,0 +1,323 @@
+use crate::model::{AppHost, evaluate, join};
+use crate::{declares_app_host, project_references};
+use serde_json::json;
+
+fn app(source: &str) -> AppHost {
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        label: "Shop.AppHost".into(),
+        ..AppHost::default()
+    };
+    app.projects.insert("Shop_Api".into(), "src/Shop.Api/Shop.Api.csproj".into());
+    evaluate(&mut app, "src/Shop.AppHost/AppHost.cs", source);
+    app
+}
+
+fn edges(app: &AppHost, kind: &str) -> Vec<(String, String)> {
+    app.edges
+        .keys()
+        .filter(|(k, _, _)| k == kind)
+        .map(|(_, from, to)| (from.clone(), to.clone()))
+        .collect()
+}
+
+fn pair(from: &str, to: &str) -> (String, String) {
+    (from.to_owned(), to.to_owned())
+}
+
+#[test]
+fn resources_variables_and_chained_relationships() {
+    let app = app(r#"
+        // A comment: builder.AddRedis("not-a-resource");
+        var builder = DistributedApplication.CreateBuilder(args);
+        var password = builder.AddParameter("pg-password", secret: true);
+        var postgres = builder.AddPostgres("postgres", password: password)
+            .WithDataVolume()
+            .WithPgAdmin();
+        var catalog = postgres.AddDatabase("catalogdb");
+        IResourceBuilder<RedisResource> cache = builder.AddRedis("cache");
+        var api = builder.AddProject<Projects.Shop_Api>("api")
+            .WithReference(catalog).WaitFor(catalog)
+            .WithReference(cache, connectionName: "redis")
+            .WithHttpsEndpoint(port: 7443, name: "public")
+            .WithReplicas(2);
+        builder.AddNpmApp("web", "../web", "dev")
+            .WithReference(api.GetEndpoint("https"))
+            .WithEnvironment("API_KEY", password)
+            .WithExternalHttpEndpoints()
+            .WaitForCompletion(builder.AddContainer("migrate", "shop/migrate", "1.2"));
+        builder.Build().Run();
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "cache", "catalogdb", "migrate", "pg-password", "postgres", "web"]);
+    let kind = |name: &str| app.resources[name].kind;
+    assert_eq!(
+        ["api", "cache", "catalogdb", "migrate", "pg-password", "postgres", "web"].map(kind),
+        [
+            "project",
+            "cache",
+            "database",
+            "container",
+            "parameter",
+            "database-server",
+            "executable"
+        ]
+    );
+    assert_eq!(app.resources["api"].data["project"], "src/Shop.Api/Shop.Api.csproj");
+    assert_eq!(app.resources["migrate"].data["image"], "shop/migrate:1.2");
+    assert_eq!(app.resources["pg-password"].data["secret"], true);
+    assert_eq!(app.resources["web"].data["arguments"], json!(["../web", "dev"]));
+    assert_eq!(app.resources["web"].data["external"], true);
+    assert_eq!(app.resources["api"].data["replicas"], 2);
+    assert_eq!(
+        json!(app.resources["api"].endpoints),
+        json!({"public": {"scheme": "https", "port": 7443}})
+    );
+    assert_eq!(app.resources["postgres"].calls, ["WithDataVolume", "WithPgAdmin"]);
+    assert_eq!(edges(&app, "parent"), [pair("catalogdb", "postgres")]);
+    assert_eq!(
+        edges(&app, "references"),
+        [
+            pair("api", "cache"),
+            pair("api", "catalogdb"),
+            pair("postgres", "pg-password"),
+            pair("web", "api"),
+            pair("web", "pg-password")
+        ]
+    );
+    assert_eq!(edges(&app, "waits-for"), [pair("api", "catalogdb"), pair("web", "migrate")]);
+    let via = |kind: &str, from: &str, to: &str| -> Vec<String> {
+        app.edges[&(kind.to_owned(), from.to_owned(), to.to_owned())]
+            .via
+            .iter()
+            .cloned()
+            .collect()
+    };
+    assert_eq!(via("references", "api", "cache"), ["WithReference(connectionName redis)"]);
+    assert_eq!(via("references", "web", "api"), ["WithReference(endpoint https)"]);
+    assert_eq!(via("references", "web", "pg-password"), ["WithEnvironment(API_KEY)"]);
+    assert_eq!(via("references", "postgres", "pg-password"), ["AddPostgres(password)"]);
+    assert_eq!(via("waits-for", "web", "migrate"), ["WaitForCompletion"]);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn helpers_in_the_same_file_are_followed() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var messaging = builder.AddMessaging("bus");
+        AddWorker(builder, "orders-worker").WithReference(messaging);
+        builder.AddProject<Projects.Shop_Api>("api").WithBus(messaging);
+        builder.Build().Run();
+
+        static IResourceBuilder<ContainerResource> AddWorker(IDistributedApplicationBuilder builder, string name)
+            => builder.AddContainer(name, "shop/worker");
+
+        public static class Extensions
+        {
+            public static IResourceBuilder<RabbitMQServerResource> AddMessaging(this IDistributedApplicationBuilder builder, string name)
+            {
+                var user = builder.AddParameter($"{name}-user");
+                return builder.AddRabbitMQ(name).WithManagementPlugin();
+            }
+
+            public static IResourceBuilder<T> WithBus<T>(this IResourceBuilder<T> resource, IResourceBuilder<RabbitMQServerResource> bus, bool wait = true)
+                where T : IResourceWithEnvironment, IResourceWithWaitSupport
+            {
+                if (wait)
+                {
+                    resource.WaitFor(bus);
+                }
+                return resource.WithReference(bus);
+            }
+        }
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "bus", "orders-worker"]);
+    assert_eq!(app.resources["bus"].kind, "broker");
+    assert_eq!(app.resources["orders-worker"].data["image"], "shop/worker");
+    assert_eq!(edges(&app, "references"), [pair("api", "bus"), pair("orders-worker", "bus")]);
+    assert_eq!(edges(&app, "waits-for"), [pair("api", "bus")]);
+    assert!(app.edges[&("waits-for".to_owned(), "api".to_owned(), "bus".to_owned())].conditional);
+    // The interpolated name is computed: listed, not guessed.
+    assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
+    assert!(
+        app.unresolved[0].message.contains("isn't a constant string"),
+        "{:?}",
+        app.unresolved
+    );
+}
+
+#[test]
+fn what_needs_the_program_to_run_is_unresolved() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var api = builder.AddProject<Projects.Shop_Api>("api").WithReference(Shared.Cache(builder));
+        foreach (var name in new[] { "a", "b" })
+        {
+            builder.AddContainer(name, "image");
+        }
+        if (builder.ExecutionContext.IsPublishMode)
+        {
+            builder.AddAzureKeyVault("secrets");
+        }
+        unknown.WaitFor(api);
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "secrets"]);
+    assert!(app.resources["secrets"].conditional);
+    assert_eq!(app.resources["secrets"].kind, "resource");
+    assert_eq!(app.resources["secrets"].data["method"], "AddAzureKeyVault");
+    let messages: Vec<&str> = app.unresolved.iter().map(|u| u.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        [
+            "WithReference(Shared.Cache(builder)): the argument isn't a resource this file declares",
+            "AddContainer: the resource's name `name` isn't a constant string",
+            "WaitFor: `unknown` isn't a resource this file declares",
+        ]
+    );
+    assert_eq!(app.unresolved[0].line, 3);
+}
+
+#[test]
+fn constant_names_strings_and_comments() {
+    let app = app(r##"
+        const string Prefix = "shop";
+        /* builder.AddRedis("commented"); */
+        #if DEBUG
+        var builder = DistributedApplication.CreateBuilder(args);
+        #endif
+        builder.AddRedis(Prefix + "-cache");
+        builder.AddContainer(name: nameof(Seq), image: @"datalust\seq");
+        builder.AddContainer("raw", """
+            image/with "quotes"
+            """);
+        builder.AddContainer("escaped", "a\"b").WithEnvironment("URL", $"http://{{literal}}");
+    "##);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["Seq", "escaped", "raw", "shop-cache"]);
+    assert_eq!(app.resources["Seq"].data["image"], "datalust\\seq");
+    assert_eq!(app.resources["raw"].data["image"], "image/with \"quotes\"");
+    assert_eq!(app.resources["escaped"].data["image"], "a\"b");
+}
+
+#[test]
+fn an_app_host_calls_create_builder() {
+    assert!(declares_app_host("var builder = DistributedApplication.CreateBuilder(args);"));
+    assert!(declares_app_host(
+        "#:sdk Aspire.AppHost.Sdk@13.0.0\nvar b = DistributedApplication\n    .CreateBuilder(args);"
+    ));
+    assert!(!declares_app_host("var builder = WebApplication.CreateBuilder(args);"));
+    assert!(!declares_app_host("// DistributedApplication.CreateBuilder(args)\nvar x = 1;"));
+}
+
+#[test]
+fn project_references_name_project_resources() {
+    let project = r#"<Project Sdk="Aspire.AppHost.Sdk/13.0.0">
+  <ItemGroup>
+    <ProjectReference Include="..\Shop.Api\Shop.Api.csproj" />
+    <ProjectReference Include="..\Shop.Shared\Shop.Shared.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+</Project>"#;
+    assert_eq!(project_references(project), ["..\\Shop.Api\\Shop.Api.csproj"]);
+    assert_eq!(
+        join("src/Shop.AppHost", "..\\Shop.Api\\Shop.Api.csproj"),
+        "src/Shop.Api/Shop.Api.csproj"
+    );
+    assert_eq!(join(".", "../outside"), "../outside");
+}
+
+#[test]
+fn arguments_bind_as_csharp_binds_them() {
+    let app = app(r#"
+        var builder = global::Aspire.Hosting.DistributedApplication.CreateBuilder(args);
+        var password = builder.AddParameter("password", secret: true);
+        builder.AddContainer(name: "web", "shop/web", "1.0")
+            .WithEnvironment(parameter: password, name: "PASSWORD");
+        builder.AddContainer("api", "localhost:5000/shop/api", "v1").WithImageTag("v2");
+        AddCache(builder: builder, "cache");
+        builder.AddRedis("\u0063ache-\x0032");
+        builder.AddAzureSqlServer("sql").ConfigureInfrastructure(infra => { }).AddDatabase("db");
+
+        static IResourceBuilder<RedisResource> AddCache(IDistributedApplicationBuilder builder, string name)
+            => builder.AddRedis(name);
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "cache", "cache-2", "db", "password", "sql", "web"]);
+    assert_eq!(app.resources["web"].data["image"], "shop/web:1.0");
+    assert_eq!(app.resources["api"].data["image"], "localhost:5000/shop/api:v2");
+    assert_eq!(edges(&app, "references"), [pair("web", "password")]);
+    assert_eq!(
+        app.edges[&("references".to_owned(), "web".to_owned(), "password".to_owned())]
+            .via
+            .iter()
+            .collect::<Vec<_>>(),
+        ["WithEnvironment(PASSWORD)"]
+    );
+    assert_eq!(edges(&app, "parent"), [pair("db", "sql")]);
+    assert_eq!(app.resources["sql"].calls, ["ConfigureInfrastructure"]);
+}
+
+#[test]
+fn what_a_condition_chooses_between_is_every_alternative() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var cache = builder.AddRedis("local");
+        if (builder.ExecutionContext.IsPublishMode)
+        {
+            cache = builder.AddRedis("published");
+        }
+        var api = builder.AddProject<Projects.Shop_Api>("api").WithReference(cache);
+        api.WithReference(Store(builder, true));
+        switch (mode)
+        {
+            case "publish":
+                builder.AddRabbitMQ("published-bus");
+                break;
+            default:
+                builder.AddRabbitMQ("local-bus");
+                break;
+        }
+        AddServices(builder);
+
+        static IResourceBuilder<IResourceWithConnectionString> Store(IDistributedApplicationBuilder builder, bool publish)
+        {
+            if (publish)
+            {
+                return builder.AddAzureStorage("cloud");
+            }
+            return builder.AddContainer("disk", "shop/disk");
+        }
+
+        static void AddServices(IDistributedApplicationBuilder b)
+        {
+            var db = b.AddPostgres("pg").AddDatabase("db");
+            AddWorker();
+
+            void AddWorker() => b.AddProject<Projects.Shop_Api>("worker").WithReference(db);
+        }
+    "#);
+    assert!(!app.resources["local"].conditional);
+    for name in ["published", "published-bus", "local-bus", "cloud", "disk"] {
+        assert!(app.resources[name].conditional, "{name}");
+    }
+    assert_eq!(
+        edges(&app, "references"),
+        [
+            pair("api", "cloud"),
+            pair("api", "disk"),
+            pair("api", "local"),
+            pair("api", "published"),
+            pair("worker", "db")
+        ]
+    );
+    for to in ["cloud", "disk", "local", "published"] {
+        assert!(
+            app.edges[&("references".to_owned(), "api".to_owned(), to.to_owned())].conditional,
+            "{to}"
+        );
+    }
+    assert!(!app.edges[&("references".to_owned(), "worker".to_owned(), "db".to_owned())].conditional);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}

@@ -403,11 +403,12 @@ jobs:
         with:
           persist-credentials: false
       # The build takes 6 to 15 minutes. A runner that takes much longer is degraded (one took 57 minutes, each phase 5
-      # to 10 times slower than usual): it fails here, not at the job's limit, so a rerun starts sooner.
-      - uses: $/.github/actions/windows-build
+      # to 10 times slower than usual): it fails here, not at the job's limit, so a rerun starts sooner. The steps that
+      # run after another fails need the build: a build that timed out doesn't run them.
+      - id: build
+        uses: $/.github/actions/windows-build
         timeout-minutes: 25
-        with:
-          cache-key: windows-build
+        with: {cache-key: windows-build}
       - name: Browser smoke test
         if: matrix.part == 'browser'
         shell: bash
@@ -423,13 +424,13 @@ jobs:
       # fixture's ["python3", ...] extractor runs through the CLI's resolution, as on a typical Windows machine.
       - name: Remove python3, as a standard Windows install has none
         # Each step reports on its own: one failing doesn't hide the others' results.
-        if: ${{ !cancelled() && matrix.part == 'browser' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'browser' }}
         shell: bash
         run: |
           rm "$(dirname "$(command -v python)")/python3.exe"
           # What remains is at most the Microsoft Store's python3 alias, which runs no Python.
           if python3 --version 2>/dev/null | grep -q '^Python 3'; then exit 1; fi
-      - if: ${{ !cancelled() && matrix.part == 'browser' }}
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'browser' }}
         uses: $/.github/actions/action-e2e
       - if: failure()
         uses: actions/upload-artifact@v7.0.2

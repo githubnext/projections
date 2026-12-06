@@ -874,23 +874,16 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
     assert_eq!(draw(39), widened);
 }
 
-/// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
-/// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
-#[test]
-fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
-    let Some(browser) = prerequisites("snapshot of focused changes") else {
-        return;
-    };
-    let (repo, _, _) = repository();
+/// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
+/// members before and after a package is added at its end: `before.json` and `after.json`.
+fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {
     fs::write(
-        repo.path().join(".projections/deps.json"),
+        repo.join(".projections/deps.json"),
         serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
     )
     .unwrap();
-    let output = tempfile::tempdir().unwrap();
-    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
     let package = |name: &str| json!({"id": name, "kind": "package", "label": name, "data": {"version": "0.1.0", "source": "local", "workspaceMember": true}});
     let depends = |from: &str, to: &str| json!({"id": format!("{from}>{to}"), "kind": "depends-on", "from": from, "to": to});
     let path: Vec<String> = (0..16).map(|index| format!("crate-{index:02}")).collect();
@@ -902,8 +895,65 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
             relationships.push(depends(path.last().unwrap(), "added"));
         }
         let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
-        fs::write(file(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+        fs::write(output.join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
     }
+}
+
+/// Without `--width`, a diff whose renderer opens on a change at the end of a path wider than the image (as a NuGet
+/// graph opens on an upgraded package) is drawn again wide enough for the whole path: the page's estimate of the width
+/// is only the change's, and the frame cuts the start of the path off at its left edge.
+#[test]
+fn a_diff_opened_on_a_change_widens_to_show_what_its_edge_cuts_off() {
+    let Some(browser) = prerequisites("snapshot of a diff opened on a change") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    added_at_the_end_of_a_path(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let png = file("diff.png");
+    let drawn = cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &file("before.json"),
+            "--after-extraction",
+            &file("after.json"),
+            "-p",
+            "deps",
+            "--png",
+            &png,
+        ],
+    );
+    succeeded(&drawn);
+    let notes = String::from_utf8_lossy(&drawn.stderr);
+    let png = fs::read(&png).unwrap();
+    let width = dimensions(&png).0;
+    assert!(width > 1280 && !notes.contains("warning:"), "{width} px: {notes}");
+    // The 16 unchanged members, each whole; the added package is filled green, and the summary bar is no card.
+    let cards: Vec<_> = cards(&png)
+        .into_iter()
+        .filter(|([left, right, ..], _)| right - left < width / 2)
+        .collect();
+    assert!(
+        cards.len() == 16 && cards.iter().all(|(_, whole)| *whole),
+        "the diff at {width} px: 16 whole cards expected, found {cards:?}"
+    );
+}
+
+/// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
+/// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
+#[test]
+fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
+    let Some(browser) = prerequisites("snapshot of focused changes") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    added_at_the_end_of_a_path(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
     let png = file("focused.png");
     succeeded(&cli(
         repo.path(),
@@ -925,6 +975,8 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
     // The added card is filled and outlined green; the summary bar below the graph counts it in green too, so only the
     // graph's rows are read.
     let (width, height, channels, bytes) = pixels(&fs::read(&png).unwrap());
+    // The focus frames part of the path on purpose: what it leaves at the edges doesn't widen the image.
+    assert_eq!(width, 1280);
     let green = (0..height * 3 / 5)
         .flat_map(|y| (0..width).map(move |x| (y * width + x) as usize * channels))
         .filter(|&at| {

@@ -3,8 +3,10 @@
 //!
 //! Once the image is captured at the width asked for (or `NARROWEST`), the page's estimate of the width its content
 //! asks for (`data-requested-width`, each pane's reported aspect times the height it asks for, see the Inspector's
-//! `requestedWidth`) tells whether it may have been cut off. The estimate can overstate it (a renderer can keep a frame
-//! taller than its content), so the page is then laid out wider, where its renderer draws the content whole at its own
+//! `requestedWidth`) tells whether it may have been cut off, and so does content running into a frame's edge, which
+//! the estimate misses for a renderer that opens on part of its content (a diff's changes) and reports that part's
+//! shape. The estimate can overstate it (a renderer can keep a frame taller than its content), so the page is then laid
+//! out wider, where its renderer draws the content whole at its own
 //! size, and the content's drawn box measured from the page's pixels there and at the first width (`measure`): its
 //! height gives the scale it opened at, and so the width it had, which says whether its frame cut it off. A frame can
 //! cut off the tallest of the content too, which makes that scale too small, so the page is also opened at the first
@@ -310,14 +312,17 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     let page = f64::from(start);
     // One pixel of the first capture, CSS px.
     let pixel = 1.0 / (options.scale * zoom);
-    let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page) else {
+    let Some(estimate) = estimate(browser, session, deadline)? else {
         return Ok(None);
     };
+    // An estimate within the page can still leave content cut off: a renderer that opens on part of it (a diff's
+    // changes) reports that part's shape, and cuts what is around it off at the frame's edges. A focus the request asks
+    // for (`--focus`, `--entity`) frames part of it on purpose.
     let Some(Drawn {
         frames,
         boxes: opened,
         edges,
-    }) = steady(browser, session, options, deadline)?
+    }) = steady(browser, session, options, deadline)?.filter(|drawn| estimate > page || options.focusable && drawn.edges.contains(&true))
     else {
         return Ok(None);
     };
@@ -466,11 +471,7 @@ fn widen(
     options.width = width;
     options.url = url;
     let widest = widest(options.scale);
-    options.zoom = if options.width > widest {
-        f64::from(widest) / f64::from(options.width)
-    } else {
-        1.0
-    };
+    options.zoom = (f64::from(widest) / f64::from(options.width)).min(1.0);
     // The page keeps its layout and draws at a lower density, so `height` stays what the image may be.
     options.height = ((f64::from(height) / options.zoom).ceil() as u32).min(WIDEST_PAGE);
     let warning = (options.zoom < READABLE).then(|| {

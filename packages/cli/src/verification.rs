@@ -71,8 +71,12 @@ fn rule(result: &Value) -> String {
         _ => summary.push_str(&format!(" ({} selected)", result["selected"])),
     }
     let mut text = format!("{summary}\n");
+    let unexcepted = if result["enforcement"] == "fail" { "✗" } else { "!" };
     for violation in violations.iter().filter(|violation| violation.get("exception").is_none()) {
-        text.push_str(&format!("      ✗ {}\n", violation["message"].as_str().unwrap_or_default()));
+        text.push_str(&format!(
+            "      {unexcepted} {}\n",
+            violation["message"].as_str().unwrap_or_default()
+        ));
         if let Some(rejected) = violation.get("rejectedBy") {
             text.push_str(&format!(
                 "        The entry at {} matches but doesn't accept it: {}.\n",

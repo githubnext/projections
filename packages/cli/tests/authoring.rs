@@ -1013,6 +1013,108 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
 }
 
+/// Whether Node and the built TypeScript helper are here, which `typescript-public-api` runs.
+fn typescript_helper() -> bool {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../extractors/typescript-support/dist/extractor.mjs")
+        .is_file()
+        && Command::new("node")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+}
+
+/// A package whose public API imports gitignored generated code (a Prisma client) keeps its own proposal with what it
+/// needs generated, so the grouped proposal of the others extracts at a commit, where the generated code isn't.
+#[test]
+fn a_grouped_typescript_proposal_leaves_out_a_package_that_imports_generated_code() {
+    if !typescript_helper() {
+        eprintln!("skipped: typescript-public-api needs Node.js and the built TypeScript helper (npm run build)");
+        return;
+    }
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write("package.json", r#"{"private": true, "workspaces": ["packages/*"]}"#);
+    write(".gitignore", "node_modules/\npackages/db/generated/\n");
+    for (name, source) in [
+        (
+            "auth",
+            "export function signIn(user: string): boolean {\n  return user.length > 0;\n}\n",
+        ),
+        ("ui", "export function button(label: string): string {\n  return label;\n}\n"),
+    ] {
+        write(
+            &format!("packages/{name}/package.json"),
+            &format!(r#"{{"name": "@acme/{name}", "exports": {{".": "./src/index.ts"}}}}"#),
+        );
+        write(&format!("packages/{name}/tsconfig.json"), "{}");
+        write(&format!("packages/{name}/src/index.ts"), source);
+    }
+    write(
+        "packages/db/package.json",
+        r#"{"name": "@acme/db", "exports": {".": "./index.ts"}, "scripts": {"generate": "prisma generate"}}"#,
+    );
+    write("packages/db/tsconfig.json", "{}");
+    write("packages/db/index.ts", "export type { User } from './generated/types';\n");
+    // Generated in the working tree, as `prisma generate` writes it, and ignored.
+    write("packages/db/generated/types.ts", "export type User = { id: string };\n");
+    // The repository's own TypeScript, installed.
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/typescript");
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&typescript)
+        .arg(root.join("node_modules/typescript"))
+        .status();
+    assert!(copied.is_ok_and(|status| status.success()));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Packages"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap_or_else(|| panic!("{listed}"));
+    let group = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(
+        group["definition"]["inputs"],
+        json!({"tsconfigs": ["packages/auth/tsconfig.json", "packages/ui/tsconfig.json"]})
+    );
+    assert_eq!(group["needs"], json!([]));
+    let db = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api-db")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let message = db["needs"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("which Git doesn't list, generated only in this working tree") && message.contains("its generate script"),
+        "{db}"
+    );
+
+    // The two packages extract at the commit, where the generated code isn't.
+    succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Adopt the packages' API"]);
+    let shown: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["show", "HEAD", "-p", "typescript-public-api", "--trust", "--json"],
+    )))
+    .unwrap();
+    let labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .or_else(|| shown["entities"].as_array())
+        .unwrap_or_else(|| panic!("{shown}"))
+        .iter()
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"signIn") && labels.contains(&"button"), "{labels:?}");
+}
+
 #[test]
 fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     let repo = repository(None);

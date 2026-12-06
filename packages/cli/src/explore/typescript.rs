@@ -15,6 +15,7 @@ use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
+mod generated;
 mod group;
 mod imports;
 mod install;
@@ -137,6 +138,7 @@ fn packages(
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory, committed));
             needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
+            needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {
                 proposal,

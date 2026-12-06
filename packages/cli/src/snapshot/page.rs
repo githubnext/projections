@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
 use super::{Capture, Snapshot, Theme, UNSETTLED, evaluate_string, navigate, open, pause, stable_capture, validate_settings};
 
@@ -70,23 +70,50 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
     })
 }
 
-/// Waits until the page says it shows the view settled.
+/// Waits until the page says it shows the view settled (`data-projections-viewer`, see the Inspector's `viewerMark`):
+/// extracted, and painted by its renderer, which says when it can't.
 fn wait_ready(browser: &mut crate::browser::Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     loop {
-        let mark = evaluate_string(
+        let text = evaluate_string(
             browser,
             session,
-            "document.documentElement.dataset.projectionsViewer ?? ''",
+            "(({projectionsViewer, projectionsViewerRenderer, projectionsViewerError}) => JSON.stringify([projectionsViewer ?? '', \
+             projectionsViewerRenderer ?? '', projectionsViewerError ?? '']))(document.documentElement.dataset)",
             deadline,
         )?;
-        if mark == "ready" {
-            return Ok(());
+        let [mark, renderer, error]: [String; 3] =
+            serde_json::from_str(&text).context("The viewer's page reported its state unreadably")?;
+        match mark.as_str() {
+            "ready" => return Ok(()),
+            "failed" => bail!("{error}; nothing was saved"),
+            _ => ensure!(Instant::now() < deadline, "{}", unready(&mark, &renderer, options.timeout)),
         }
-        ensure!(
-            Instant::now() < deadline,
-            "The viewer's page didn't settle within {} s: it is still extracting, or can't reach the viewer",
-            options.timeout.as_secs()
-        );
         pause(&options.cancel, Duration::from_millis(100))?;
+    }
+}
+
+/// Why the viewer's page wasn't captured: still `mark` (`busy` or `painting`, by `renderer`) after `timeout`.
+fn unready(mark: &str, renderer: &str, timeout: Duration) -> String {
+    let seconds = timeout.as_secs();
+    if mark == "painting" {
+        format!("The {renderer} renderer didn't finish drawing the viewer's page within {seconds} s, so nothing was saved")
+    } else {
+        format!("The viewer's page didn't settle within {seconds} s: it is still extracting, or can't reach the viewer")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    /// A renderer slow to say it has painted is named when the capture gives up on it, which saves nothing.
+    #[test]
+    fn a_page_still_painting_names_its_renderer() {
+        let timeout = Duration::from_secs(120);
+        assert_eq!(
+            super::unready("painting", "Graph", timeout),
+            "The Graph renderer didn't finish drawing the viewer's page within 120 s, so nothing was saved"
+        );
+        assert!(super::unready("busy", "", timeout).contains("still extracting"));
     }
 }

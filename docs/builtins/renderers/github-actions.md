@@ -40,20 +40,21 @@ Built-in extractors that use it by default:
   same stage stacked in their column and arrows flowing to the right. A long
   chain of jobs grows to the right and a stage with many jobs grows downward;
   either scrolls at a readable size rather than shrinking the text.
-- **Start card.** Placed on the left, it names the workflow and lists each event
-  that triggers it (`push`, `pull_request`, `schedule`, `workflow_dispatch`…)
-  with readable filters: `branches main nightly`, `not paths .github .vscode`,
+- **Start card.** Placed on the left, under the kind word "Triggers" (with the
+  `event` icon before it), it names the workflow and lists each event that
+  triggers it (`push`, `pull_request`, `schedule`, `workflow_dispatch`…) with
+  readable filters: `branches main nightly`, `not paths .github .vscode`,
   `types opened`, a schedule's `cron`, or a dispatch's `inputs`. Arrows connect
   it to every job with no prerequisites.
 - **Job cards.** Laid out in columns according to `needs`, with an arrow from
   each job to every job that waits on it. Jobs with no ordering dependencies are
   stacked in the column after the start card. Each card shows the job's kind (a
-  job, a matrix job, or a reusable workflow call) above its name. Below the
-  name, a muted line gives the matrix's run count, any non-default policy
-  (`fail-fast off`, `at most 2 at once`), and the timeout
-  (`6 runs · fail-fast off · times out after 40 min`). The job's facts follow as
-  plain text in one list, with a shared column of names and identifiers in
-  monospace:
+  job, a matrix job, or a reusable workflow call) above its name, with the `job`
+  icon before the word. Below the name, a muted line gives the matrix's run
+  count, any non-default policy (`fail-fast off`, `at most 2 at once`), and the
+  timeout (`6 runs · fail-fast off · times out after 40 min`). The job's facts
+  follow as plain text in one list, with a shared column of names and
+  identifiers in monospace:
   - **Calls** (the reusable workflow) and **Runs on**.
   - **Steps**: the actions the job uses, with their versions and how many steps
     use each (`actions/setup-dotnet@v5 ×2`), followed by how many steps run a

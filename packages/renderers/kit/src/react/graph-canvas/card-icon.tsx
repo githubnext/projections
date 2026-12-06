@@ -1,25 +1,35 @@
 // A card's icon before its kind line (see `GraphCanvasProps.icon`), and a boundary's before its heading.
 import {createElement} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {cardIconMetrics, cardIconNode, rowIcons, type CardIconName} from '../../card-icons.js'
+import {cardIconMetrics, cardIconNode, isLucideCardIconName, rowIcons, type CardIconName} from '../../card-icons.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {SvgIcon} from '../icons.js'
 
 /** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
 const capMiddle = 4.4
 
 /**
- * One icon, drawn in `currentColor` (the muted text color, `.node-icon`) with Lucide's own strokes, its glyph's left
- * edge at `x` and its middle on the cap height of the text whose baseline is `baseline`.
+ * One icon, drawn in `currentColor` (the muted text color, `.node-icon`), its glyph's left edge at `x` and its middle on
+ * the cap height of the text whose baseline is `baseline`: a subject from the host's icon token (`SvgIcon`), so it is the
+ * icon that name draws everywhere else, or a Lucide icon with Lucide's own strokes.
  */
 export function CardIconGlyph({name, x, baseline, opacity = 1}: {name: CardIconName; x: number; baseline: number; opacity?: number}) {
   const {size, ink} = cardIconMetrics
+  const top = baseline - capMiddle - size / 2
+  if (!isLucideCardIconName(name)) {
+    return (
+      <g className="node-icon" data-card-icon={name} aria-hidden="true" opacity={opacity}>
+        <SvgIcon name={name} x={x - ink} y={top} size={size} />
+      </g>
+    )
+  }
   return (
     <g
       className="node-icon"
       data-card-icon={name}
       aria-hidden="true"
-      transform={`translate(${x - ink} ${baseline - capMiddle - size / 2}) scale(${size / 24})`}
+      transform={`translate(${x - ink} ${top}) scale(${size / 24})`}
       opacity={opacity}
       fill="none"
       stroke="currentColor"

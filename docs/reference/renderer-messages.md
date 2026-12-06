@@ -85,7 +85,7 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
 ```
 
 The icons drawn as badges, a solid disc with the glyph cut out of it, so they read as marks rather than text: the
@@ -289,7 +289,7 @@ theme lacks draws nothing.
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -297,7 +297,7 @@ A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIc
 ### `iconNames`
 
 ```ts
-iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "other", "extractor", "comparator", "renderer"]
+iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer"]
 ```
 
 The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -320,11 +320,20 @@ never carries meaning alone: it always accompanies its word.
   `generated`, a value an extractor generated from a recorded basis (a
   summary a language model wrote, say): the quiet mark beside every
   generated field's name. Neutral, never a change kind.
-- Subjects, what a section holds, beside its title: `host` (the nodes a
-  system runs on), `policy`, `workload`, `credential`, `process`, `file`,
-  `network`, `module` (a loadable extension, such as a kernel module),
-  `bytecode` (a loaded program, such as BPF), `namespace` (an isolation
-  boundary or mount), `application` (user-space programs) and `other`.
+- Subjects (`subjectIconNames`), what kind of thing a section holds or a
+  card is, beside a section's title or a card's kind word, never instead of
+  it: `host` (a service, app or server, or the nodes a system runs on),
+  `policy`, `workload` (a container, image or workload), `credential` (a
+  secret, key or token), `process`, `file`, `network`, `module` (a module,
+  library or loadable extension, such as a kernel module), `bytecode` (a
+  loaded program, such as BPF), `namespace` (an isolation boundary or
+  mount), `application` (user-space programs), `route` (an HTTP route or
+  endpoint), `command` (a CLI command or script), `package` (a dependency,
+  crate or gem), `table` (a database table), `schema` (a database or
+  store), `event` (an event, message or topic), `job` (a CI job or pipeline
+  step), `symbol` (a function, type or other API member), `page` (a UI page
+  or view), `plugin` (a plugin or adapter), `setting` (a config key or
+  flag; the same gear as `settings`, the note) and `other`.
 - Projection parts: `extractor`, `comparator`, `renderer`. Their own
   drawings, not Lucide's: a dot is the extraction, the same size in all
   three; strokes converge on it (extract), two dots sit either side of a
@@ -333,7 +342,7 @@ never carries meaning alone: it always accompanies its word.
 ### `iconToken`
 
 ```ts
-iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-settings" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
 ```
 
 The theme token that holds an icon's image.
@@ -349,7 +358,7 @@ The longest icon token value a host may send (an SVG data URL), in UTF-16 code u
 ### `IconTokenName`
 
 ```ts
-type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-settings" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
 ```
 
 The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
@@ -392,7 +401,7 @@ Whether a value is an envelope for this protocol version and channel.
 ### `isIconName`
 
 ```ts
-isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "settings" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 Whether a value is in the icon vocabulary.
@@ -414,6 +423,14 @@ isPropertyPath(value: unknown): value is string
 
 Whether `value` is an RFC 6901 JSON pointer (for example `/data/owner`),
 the form of property paths in `select`.
+
+### `isSubjectIconName`
+
+```ts
+isSubjectIconName(value: unknown): value is "application" | "bytecode" | "command" | "credential" | "event" | "file" | "host" | "job" | "module" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "route" | "schema" | "setting" | "symbol" | "table" | "workload"
+```
+
+Whether a value names a subject icon (`subjectIconNames`).
 
 ### `LegendItem`
 
@@ -928,6 +945,23 @@ type SpaceStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 Steps of the space scale: `space-1` (4px) to `space-8` (48px).
 
+### `SubjectIconName`
+
+```ts
+type SubjectIconName = "application" | "bytecode" | "command" | "credential" | "event" | "file" | "host" | "job" | "module" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "route" | "schema" | "setting" | "symbol" | "table" | "workload"
+```
+
+A subject icon's name (`subjectIconNames`): what kind of thing a section holds or a card is.
+
+### `subjectIconNames`
+
+```ts
+subjectIconNames: readonly ["host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other"]
+```
+
+The subjects (see `iconNames`): what kind of thing a section holds or a card is. Only these may lead a section's title
+or a card's kind word, and only these (and the kit's own card icons) may an extraction's data name for a graph card.
+
 ### `SummaryCountItem`
 
 ```ts
@@ -1043,7 +1077,7 @@ An SVG document as a CSS image value, for an icon token.
 ### `ThemeTokenName`
 
 ```ts
-type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-settings" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
+type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
 ```
 
 The name of a theme token in the current set (`themeTokenNames`), without its `--projections-` prefix: a color,

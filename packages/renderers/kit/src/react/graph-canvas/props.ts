@@ -128,8 +128,9 @@ export interface GraphCanvasProps extends RendererProps {
   subtitle?: ((entity: Entity) => string | undefined) | undefined
   /**
    * A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity
-   * is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted
-   * text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
+   * is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which
+   * draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color,
+   * always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
    * keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step;
    * the diff shows the After revision's. Pass a stable function: a new one lays out again.
    */

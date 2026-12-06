@@ -3,6 +3,17 @@ import {diffModel, formatValue, isChanged} from '@githubnext/projections-sdk/kit
 import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList, ValueChange} from '@githubnext/projections-sdk/kit/react'
 import type {DiffRelationship} from '@githubnext/projections-sdk/kit'
 import type {RendererProps} from '@githubnext/projections-sdk/kit/react'
+import type {SubjectIconName} from '@githubnext/projections-sdk/renderer'
+
+/**
+ * The subject icon for each kind, so the eye lands on what kind of thing changed before reading the text: one of the
+ * SDK's subjects (`subjectIconNames`: `route`, `command`, `package`, `table`, `schema`, `event`, `job`, `host` for a
+ * service, and the rest), named for what your kinds are, such as `{endpoint: 'route', table: 'table'}`. Icons go in two
+ * places only: before a group's title (`Group` `icon`, as here, where a group holds one kind) or before a card's kind
+ * word (`EntityCard` `kind` and `icon`, when a group's cards are of several kinds). Never in rows, values, chips or
+ * statuses, and never in place of the word. Leave a kind out when no subject fits.
+ */
+export const kindIcons: Record<string, SubjectIconName> = {}
 
 /**
  * Diff mode, the view a comparison opens in: one static picture of the union
@@ -43,7 +54,7 @@ export function DiffView(props: RendererProps) {
   return (
     <ContentView>
       {groups.map(([kind, items]) => (
-        <Group key={kind} title={kind} titleFont="code">
+        <Group key={kind} title={kind} titleFont="code" icon={kindIcons[kind]}>
           <CardGrid>
             {items.map(item => {
               const emphasis = isChanged(item.row) ? props.emphasis(item.row) : 0

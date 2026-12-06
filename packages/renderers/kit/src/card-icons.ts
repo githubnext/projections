@@ -1,5 +1,7 @@
-// The icons a graph card may show before its kind line (see `GraphCanvasProps.icon`): a fixed set of Lucide icons,
-// chosen by name from untrusted data and drawn as SVG the kit owns, so no extraction ever supplies markup or a URL.
+// The icons a graph card may show before its kind line (see `GraphCanvasProps.icon`): a fixed set of names, chosen
+// from untrusted data, so no extraction ever supplies markup or a URL. The SDK's subjects (`subjectIconNames`) are drawn
+// from the host's icon tokens, as every other kit icon is; the rest are Lucide icons drawn as SVG the kit owns. One name
+// means one icon everywhere: a name in both sets is the subject's.
 import {
   Activity,
   AppWindow,
@@ -20,7 +22,6 @@ import {
   Container,
   Cpu,
   Database,
-  File,
   FileCode,
   FileText,
   FlaskConical,
@@ -43,8 +44,6 @@ import {
   Mail,
   MessageSquare,
   Monitor,
-  Network,
-  Package,
   Palette,
   PanelRight,
   Pickaxe,
@@ -52,18 +51,15 @@ import {
   Plug,
   Puzzle,
   Rocket,
-  Route,
   Scan,
   ScanSearch,
   Search,
   Server,
-  Settings,
   Shapes,
   Shield,
   Smartphone,
   Sparkles,
   SquareTerminal,
-  Table,
   Terminal,
   TestTube,
   User,
@@ -75,8 +71,12 @@ import {
   type IconNode,
 } from 'lucide'
 import type {Entity} from '@githubnext/projections-schemas'
+import {subjectIconNames, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 
-/** Each card icon's Lucide drawing (ISC license), by its Lucide name. */
+/**
+ * Each Lucide card icon's drawing (ISC license), by its Lucide name. Names the icon vocabulary has (`file`, `network`,
+ * `package`, `route`, `settings`, `table`) aren't here: they draw the vocabulary's icon.
+ */
 const cardIconNodes = {
   activity: Activity,
   'app-window': AppWindow,
@@ -97,7 +97,6 @@ const cardIconNodes = {
   container: Container,
   cpu: Cpu,
   database: Database,
-  file: File,
   'file-code': FileCode,
   'file-text': FileText,
   'flask-conical': FlaskConical,
@@ -120,8 +119,6 @@ const cardIconNodes = {
   mail: Mail,
   'message-square': MessageSquare,
   monitor: Monitor,
-  network: Network,
-  package: Package,
   palette: Palette,
   'panel-right': PanelRight,
   pickaxe: Pickaxe,
@@ -129,18 +126,15 @@ const cardIconNodes = {
   plug: Plug,
   puzzle: Puzzle,
   rocket: Rocket,
-  route: Route,
   scan: Scan,
   'scan-search': ScanSearch,
   search: Search,
   server: Server,
-  settings: Settings,
   shapes: Shapes,
   shield: Shield,
   smartphone: Smartphone,
   sparkles: Sparkles,
   'square-terminal': SquareTerminal,
-  table: Table,
   terminal: Terminal,
   'test-tube': TestTube,
   user: User,
@@ -151,23 +145,39 @@ const cardIconNodes = {
   zap: Zap,
 } as const satisfies Record<string, IconNode>
 
-/** A card icon's name: a Lucide icon name in `cardIconNames`. Validate untrusted input with `isCardIconName`. */
-export type CardIconName = keyof typeof cardIconNodes
+/** A card icon drawn from Lucide: a name in `cardIconNames` that isn't in the icon vocabulary. */
+export type LucideCardIconName = keyof typeof cardIconNodes
 
 /**
- * The icons a graph card can show before its kind line (`GraphCanvasProps.icon`), by their Lucide names
- * (https://lucide.dev/icons), in name order: a fixed set for the parts of a system (`terminal`, `cpu`, `database`,
- * `globe`, `package`, `git-compare`…). A renderer bundles only these; any other name draws nothing.
+ * A card icon's name: a subject in the SDK's icon vocabulary (`subjectIconNames`, such as `package` or `job`), drawn
+ * from the host's icon token, or one of the kit's Lucide icons (`terminal`, `cpu`). Validate untrusted input with
+ * `isCardIconName`.
  */
-export const cardIconNames = Object.keys(cardIconNodes).toSorted() as CardIconName[]
+export type CardIconName = SubjectIconName | 'settings' | LucideCardIconName
+
+/** The card icons drawn from the host's icon tokens: the subjects, and `settings`, which the vocabulary also has. */
+const vocabularyCardIcons: readonly string[] = [...subjectIconNames, 'settings']
+
+/**
+ * The icons a graph card can show before its kind line (`GraphCanvasProps.icon`), in name order: the SDK's subjects
+ * (`route`, `package`, `job`, `schema`…) and `settings`, drawn as the host draws them, and Lucide icons by their Lucide
+ * names (https://lucide.dev/icons) for other parts of a system (`terminal`, `cpu`, `globe`, `git-compare`…). A renderer
+ * bundles only these; any other name draws nothing.
+ */
+export const cardIconNames = [...new Set([...vocabularyCardIcons, ...Object.keys(cardIconNodes)])].toSorted() as CardIconName[]
 
 /** Whether a value names a card icon (`cardIconNames`). */
 export function isCardIconName(value: unknown): value is CardIconName {
-  return typeof value === 'string' && Object.hasOwn(cardIconNodes, value)
+  return typeof value === 'string' && (Object.hasOwn(cardIconNodes, value) || vocabularyCardIcons.includes(value))
 }
 
-/** The SVG elements a card icon draws, in Lucide's 24-unit box, each a tag and its attributes. */
-export function cardIconNode(name: CardIconName): IconNode {
+/** Whether a card icon is one of the kit's Lucide drawings; any other is the icon vocabulary's, its host token. */
+export function isLucideCardIconName(name: CardIconName): name is LucideCardIconName {
+  return Object.hasOwn(cardIconNodes, name)
+}
+
+/** The SVG elements a Lucide card icon draws, in Lucide's 24-unit box, each a tag and its attributes. */
+export function cardIconNode(name: LucideCardIconName): IconNode {
   return cardIconNodes[name]
 }
 

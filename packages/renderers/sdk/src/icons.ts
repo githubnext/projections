@@ -4,11 +4,13 @@ import {
   ArrowLeftRight,
   Binary,
   Bot,
-  Box,
   CircleMinus,
   CirclePlus,
   CircleQuestionMark,
   CircleX,
+  Code,
+  Container,
+  Database,
   Ellipsis,
   Equal,
   Eye,
@@ -20,15 +22,23 @@ import {
   Layers,
   Maximize2,
   Minimize2,
+  Package,
+  PanelTop,
+  Plug,
   Puzzle,
+  RadioTower,
+  Route,
+  Settings,
   Sparkle,
   Server,
   Shield,
   ShieldCheck,
   ShieldOff,
-  SlidersHorizontal,
   SquareTerminal,
+  Table,
+  Terminal,
   TriangleAlert,
+  Workflow,
   type IconNode,
 } from 'lucide'
 import {partIconSvgs} from './part-icons.generated.js'
@@ -54,11 +64,20 @@ import {partIconSvgs} from './part-icons.generated.js'
  *   `generated`, a value an extractor generated from a recorded basis (a
  *   summary a language model wrote, say): the quiet mark beside every
  *   generated field's name. Neutral, never a change kind.
- * - Subjects, what a section holds, beside its title: `host` (the nodes a
- *   system runs on), `policy`, `workload`, `credential`, `process`, `file`,
- *   `network`, `module` (a loadable extension, such as a kernel module),
- *   `bytecode` (a loaded program, such as BPF), `namespace` (an isolation
- *   boundary or mount), `application` (user-space programs) and `other`.
+ * - Subjects (`subjectIconNames`), what kind of thing a section holds or a
+ *   card is, beside a section's title or a card's kind word, never instead of
+ *   it: `host` (a service, app or server, or the nodes a system runs on),
+ *   `policy`, `workload` (a container, image or workload), `credential` (a
+ *   secret, key or token), `process`, `file`, `network`, `module` (a module,
+ *   library or loadable extension, such as a kernel module), `bytecode` (a
+ *   loaded program, such as BPF), `namespace` (an isolation boundary or
+ *   mount), `application` (user-space programs), `route` (an HTTP route or
+ *   endpoint), `command` (a CLI command or script), `package` (a dependency,
+ *   crate or gem), `table` (a database table), `schema` (a database or
+ *   store), `event` (an event, message or topic), `job` (a CI job or pipeline
+ *   step), `symbol` (a function, type or other API member), `page` (a UI page
+ *   or view), `plugin` (a plugin or adapter), `setting` (a config key or
+ *   flag; the same gear as `settings`, the note) and `other`.
  * - Projection parts: `extractor`, `comparator`, `renderer`. Their own
  *   drawings, not Lucide's: a dot is the extraction, the same size in all
  *   three; strokes converge on it (extract), two dots sit either side of a
@@ -109,6 +128,17 @@ export const iconNames = [
   'bytecode',
   'namespace',
   'application',
+  'route',
+  'command',
+  'package',
+  'table',
+  'schema',
+  'event',
+  'job',
+  'symbol',
+  'page',
+  'plugin',
+  'setting',
   'other',
   'extractor',
   'comparator',
@@ -119,6 +149,44 @@ export const iconNames = [
 export type IconName = (typeof iconNames)[number]
 /** The theme token that holds an icon's image, `icon-<name>` (`iconToken`). */
 export type IconTokenName = `icon-${IconName}`
+
+/**
+ * The subjects (see `iconNames`): what kind of thing a section holds or a card is. Only these may lead a section's title
+ * or a card's kind word, and only these (and the kit's own card icons) may an extraction's data name for a graph card.
+ */
+export const subjectIconNames = [
+  'host',
+  'policy',
+  'workload',
+  'credential',
+  'process',
+  'file',
+  'network',
+  'module',
+  'bytecode',
+  'namespace',
+  'application',
+  'route',
+  'command',
+  'package',
+  'table',
+  'schema',
+  'event',
+  'job',
+  'symbol',
+  'page',
+  'plugin',
+  'setting',
+  'other',
+] as const satisfies readonly IconName[]
+
+/** A subject icon's name (`subjectIconNames`): what kind of thing a section holds or a card is. */
+export type SubjectIconName = (typeof subjectIconNames)[number]
+
+/** Whether a value names a subject icon (`subjectIconNames`). */
+export function isSubjectIconName(value: unknown): value is SubjectIconName {
+  return typeof value === 'string' && (subjectIconNames as readonly string[]).includes(value)
+}
 
 /** The theme token that holds an icon's image. */
 export function iconToken(name: IconName): IconTokenName {
@@ -293,7 +361,12 @@ function badgeGlyph(name: BadgeIconName): string {
 /** The projection parts, drawn by Projections rather than Lucide (`partIconSvgs`, generated from brand/parts). */
 type PartIconName = keyof typeof partIconSvgs
 
-/** The Lucide icon (ISC license) drawn for each outline icon by default, the default UI's icon set. */
+/**
+ * The Lucide icon (ISC license) drawn for each outline icon by default, the default UI's icon set. The subjects follow
+ * Primer Octicons' metaphors in Lucide's drawing (a host can send Octicons themselves): `route` Lucide's route, since
+ * `network` is the globe; `module` the puzzle piece, since `namespace` is the stack; `setting` the gear, and `settings`
+ * (the note) too, as the graph card icon and the VS Code codicon of that name are.
+ */
 const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconNode> = {
   warning: TriangleAlert,
   error: CircleX,
@@ -310,13 +383,13 @@ const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconN
   expand: Maximize2,
   collapse: Minimize2,
   rescoped: ArrowLeftRight,
-  settings: SlidersHorizontal,
+  settings: Settings,
   agent: Bot,
   varied: Activity,
   generated: Sparkle,
   host: Server,
   policy: Shield,
-  workload: Box,
+  workload: Container,
   credential: KeyRound,
   process: SquareTerminal,
   file: File,
@@ -325,6 +398,17 @@ const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconN
   bytecode: Binary,
   namespace: Layers,
   application: AppWindow,
+  route: Route,
+  command: Terminal,
+  package: Package,
+  table: Table,
+  schema: Database,
+  event: RadioTower,
+  job: Workflow,
+  symbol: Code,
+  page: PanelTop,
+  plugin: Plug,
+  setting: Settings,
   other: Ellipsis,
 }
 

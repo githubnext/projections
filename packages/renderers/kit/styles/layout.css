@@ -253,6 +253,13 @@
 .pk .pk-entity-card-top > :first-child {
   min-width: 0;
 }
+/*
+ * A card's subject icon (`EntityCard` `icon`) leads its kind word at the word's size and in its muted color, a small gap
+ * before the word: decorative, the word says what it is.
+ */
+.pk .pk-entity-card-kind > .pk-kind-icon {
+  margin-inline-end: var(--projections-space-1);
+}
 .pk .pk-entity-card-aside {
   flex: none;
   margin-inline-start: auto;

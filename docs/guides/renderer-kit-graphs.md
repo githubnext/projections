@@ -7,7 +7,8 @@ the kit's graph-based renderers.
 **Graph canvas (`GraphCanvas`).** The graph, DAG, architecture, infrastructure,
 and dependency graph renderers all share `GraphCanvas`. Alongside
 `RendererProps`, it accepts `orientation`, `compound`, `visibleIds`, `kindLine`,
-`describeStatus`, `focus`, `detail`, `prose`, `synthetic`, and `changedFields`.
+`icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`, and
+`changedFields`.
 
 In diff mode, `GraphCanvas` renders one static union of both revisions (see
 [Diff mode](renderer-kit.md#diff-mode)): every card and relationship sits where
@@ -34,6 +35,12 @@ Several props tailor how cards look and behave:
   optional sans `note`. The kind is the more important label: when the two don't
   fit, the note gives way first (to the card's tooltip), and a kind still too
   long is cut at its end, never its start.
+- `icon(entity)` names a subject icon before a card's kind line (and a
+  boundary's heading): one of the SDK's subjects, drawn from the host's icon
+  token as everywhere else, or one of the kit's Lucide card icons
+  (`cardIconNames`). Any other name draws nothing, so data may name it; either
+  revision's icon keeps the kind line's room. See
+  [subject icons](renderer-kit-type.md#subject-icons).
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
   (glyph, word, and matching change color) for the status footer, while keeping
   the comparison's standard wording in its accessible name

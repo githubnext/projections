@@ -5,7 +5,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
-import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
+import {isCollapseCard, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
@@ -146,6 +146,7 @@ export function DependencyGraph(props: RendererProps) {
       orientation="horizontal"
       detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
+      icon={kindIcon}
       focus={focus}
       describeStatus={diff ? bumpStatus : versionStatus}
       changedFields={rootChanges}

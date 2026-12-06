@@ -93,6 +93,7 @@ export const checkTitles: Record<CheckId, string> = {
   'centred-pixels': 'Centred on whole pixels',
   'text-breaks': 'Lines break between words',
   'kind-lines': 'Kind labels cut at their end, after their note',
+  'subject-icons': 'Subject icons beside their words, never in rows',
   'link-routes': 'Links routed around cards',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
@@ -170,6 +171,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details. Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers as the browser wraps them (the kit's `BreakableText`). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
   'kind-lines':
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
+  'subject-icons':
+    "A subject icon (a name in the SDK's `subjectIconNames`, such as `package`, `job` or `route`, drawn as an HTML or SVG `data-icon` or a graph card's `data-card-icon`) says what kind of thing a section holds or a card is, so the eye lands on it before reading: it leads a section's title or a card's kind word, hidden from assistive technology (`aria-hidden=\"true\"`), with its word on the same line, and is never drawn in a table row or cell, a fact's value, a relationship row, a list of values, a chip or a change status. Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:

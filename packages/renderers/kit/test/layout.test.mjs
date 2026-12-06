@@ -1642,6 +1642,20 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   )
 })
 
+test("a card's subject icon leads its kind word, hidden from assistive technology, and never stands without it", async () => {
+  const {EntityCard} = await import('../dist/react.js')
+  const card = props =>
+    renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'build', selected: false, onSelect: () => undefined, ...props}))
+  assert.match(
+    card({kind: 'Job', icon: 'job'}),
+    /<span class="pk-entity-card-kind pk-type-kind"><span class="pk-icon pk-kind-icon" data-icon="job" aria-hidden="true"><\/span>Job<\/span>/u,
+  )
+  // No kind, no icon: the icon never takes the word's place.
+  assert.doesNotMatch(card({icon: 'job'}), /data-icon/u)
+  // Only a subject draws: an untrusted name, or a status icon, draws nothing.
+  for (const icon of ['added', 'not-an-icon', '<svg>', 'constructor']) assert.doesNotMatch(card({kind: 'Job', icon}), /data-icon/u, icon)
+})
+
 test('by depth, every card takes the layer of its longest chain from a source, wherever a shorter route would put it', async () => {
   // `w` follows only the source but leads to the chain's end: kept short, its relationships would put it beside `c`.
   const nodes = ['s', 'a', 'b', 'c', 'w', 't', 'u'].map(id => ({id, kind: 'job'}))

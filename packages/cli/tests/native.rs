@@ -993,6 +993,41 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok && text.contains("Added entity Second [two]"), "{stderr}");
+    // Each side is named by its file and the commit it was extracted from, not as the working tree.
+    let sides = format!(
+        "a.json (extracted from commit {}), after is b.json (extracted from commit {})",
+        &a[..12],
+        &b[..12]
+    );
+    assert!(
+        text.contains(&format!(
+            "Comparing a.json (extracted from commit {}) with b.json (extracted from commit {}).",
+            &a[..12],
+            &b[..12]
+        )),
+        "{text}"
+    );
+    assert!(!text.contains("working tree"), "{text}");
+    let (ok, json, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            "a.json",
+            "--after-extraction",
+            "b.json",
+            "--comparator",
+            "tools/order.comparator.yaml",
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    let compared: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        compared["notices"][0],
+        json!(format!("Compared saved extractions: before is {sides}."))
+    );
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust", "--output", "b-own.json"]);
     assert!(ok, "{stderr}");
     let (ok, _, stderr) = run(
@@ -1062,6 +1097,11 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok && text.contains("Edited by hand"), "{text}{stderr}");
+    // Extractor output records no commit of its own: named by its file alone.
+    assert!(
+        text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
+        "{text}"
+    );
 }
 
 fn renderer(repo: &Path, html: &str) {

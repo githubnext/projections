@@ -111,15 +111,55 @@ pub fn extraction(document: &Value) -> String {
     out
 }
 
+/// A side of a comparison read from a file (`compare --before-extraction`):
+/// the file as given, and the commit it was extracted from when the extraction
+/// records one, such as "before.json (extracted from commit 1a2b3c4d5e6f)".
+/// Extractor output supplied with `-p` records only the definition's revision,
+/// so it is named by its file alone.
+pub fn saved_side(file: &str, document: &Value) -> String {
+    let provenance = &document["provenance"];
+    let supplied = provenance["limitations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|limitation| text(limitation).starts_with("Supplied as extractor output"));
+    let revision = &provenance["revision"];
+    let commit = short(text(&revision["commit"]));
+    if supplied {
+        format!("{file} (extractor output)")
+    } else if commit.is_empty() {
+        file.to_owned()
+    } else if revision["kind"] != "working-tree" {
+        format!("{file} (extracted from commit {commit})")
+    } else if revision["dirty"] == true {
+        format!("{file} (extracted from uncommitted changes on {commit})")
+    } else {
+        format!("{file} (extracted from the working tree at {commit})")
+    }
+}
+
 /// Steps in presentation order, each with its changes and summaries.
 pub fn comparison(document: &Value, notices: &[String]) -> String {
+    comparison_of(document, notices, None)
+}
+
+/// [`comparison`], with each side named as given (see [`saved_side`]) rather
+/// than by the revision its provenance records.
+pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, &str)>) -> String {
     let (before, after) = (&document["before"], &document["after"]);
     let comparison = &document["comparison"];
     let changes = comparison["changes"].as_array().cloned().unwrap_or_default();
     let steps = comparison["steps"].as_array().cloned().unwrap_or_default();
     let mut out = String::new();
     let _ = writeln!(out, "{}", heading(before));
-    let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+    match sides {
+        Some((was, now)) => {
+            let _ = writeln!(out, "Comparing {was} with {now}.");
+        }
+        None => {
+            let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+        }
+    }
     let comparator = &document["comparator"];
     let _ = writeln!(
         out,

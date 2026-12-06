@@ -301,12 +301,12 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
 /// `compare --before-extraction FILE --after-extraction FILE`: two saved
 /// extractions (or, with `-p ID`, extractor output) compared without running
 /// an extractor.
-async fn compare_saved(directory: &Path, args: &Compare, before: &Path) -> Result<()> {
+async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> Result<()> {
     ready_to_draw(&args.png, Some(true))?;
     // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
     let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
     let id = args.projection.as_deref();
-    let before = runner.saved_or_supplied(id, before)?;
+    let before = runner.saved_or_supplied(id, before_file)?;
     let after = runner.saved_or_supplied(id, args.after_extraction.as_deref().context("Missing after extraction")?)?;
     // The comparator file: as given, else (with -p) the one the working tree's definition names.
     let comparator = match (&args.comparator, artifact::custom_comparator(&before["provenance"]["definition"])) {
@@ -317,13 +317,20 @@ async fn compare_saved(directory: &Path, args: &Compare, before: &Path) -> Resul
         }
         (None, _) => None,
     };
-    let value = artifact::compare_extractions_from(
+    let mut value = artifact::compare_extractions_from(
         &before,
         &after,
         comparator.as_ref().map(|(bytes, _)| bytes.as_slice()),
         comparator.as_ref().map(|(_, file)| file.as_str()),
     )?;
-    present(&value, &args.format, || render::comparison(&value, &[]), &[])?;
+    // Each side by its file, not as the working tree or a revision this command never read.
+    let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
+    let was = render::saved_side(&before_file.display().to_string(), &value["before"]);
+    let now = render::saved_side(&after_file.display().to_string(), &value["after"]);
+    let mut notices = artifact::notices(&value);
+    notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
+    artifact::set_notices(&mut value, &notices);
+    present(&value, &args.format, || render::comparison_of(&value, &[], Some((&was, &now))), &[])?;
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await

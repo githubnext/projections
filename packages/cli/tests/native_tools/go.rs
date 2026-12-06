@@ -192,7 +192,8 @@ fn native_go_public_api_reads_a_module_below_the_root() {
 /// when `PROJECTIONS_APIDIFF=1` allows downloading it.
 const APIDIFF: &str = "golang.org/x/exp/cmd/apidiff@v0.0.0-20261014143641-f0251eb4aa3e";
 
-/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, and makes
+/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, in fields,
+/// methods, a generic alias's argument and an abbreviated constraint among others, and makes
 /// three real changes: a parameter's type, a struct tag that reads `interface{}` and then `any`, and a parameter of a
 /// package whose own type is named `any`. Only the real changes are breaking.
 #[test]

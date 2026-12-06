@@ -8,9 +8,6 @@ import (
 	"strings"
 )
 
-// predeclaredAny is the universe's any, an alias of the empty interface.
-var predeclaredAny = types.Universe.Lookup("any")
-
 // typeText is t's text as the compatibility contract compares it. go/types prints the predeclared any as any and the
 // empty interface as interface{}, as the source wrote each, though they are one type, so each any becomes the empty
 // interface it stands for first. A package's own type named any, and struct tags, are kept as they are. Display text
@@ -36,9 +33,11 @@ func typeText(t types.Type, qualify types.Qualifier) string {
 func canonicalType(t types.Type) types.Type {
 	switch t := t.(type) {
 	case *types.Alias:
-		if t.Obj() == predeclaredAny {
-			return types.Unalias(t)
+		// The universe's any (no package), however the checker represents it; a package's own any is kept.
+		if t.Obj().Pkg() == nil && t.Obj().Name() == "any" {
+			return types.NewInterfaceType(nil, nil).Complete()
 		}
+		return aliasInstance(t)
 	case *types.Named:
 		return instance(t)
 	case *types.Pointer:
@@ -88,6 +87,29 @@ func canonicalType(t types.Type) types.Type {
 		}
 	}
 	return t
+}
+
+// aliasInstance is an instantiated generic alias (Values[any]) with its type arguments rewritten, still spelled by its
+// name, or the alias itself.
+func aliasInstance(t *types.Alias) types.Type {
+	args := t.TypeArgs()
+	if args.Len() == 0 {
+		return t
+	}
+	list := make([]types.Type, args.Len())
+	changed := false
+	for i := range list {
+		list[i] = canonicalType(args.At(i))
+		changed = changed || list[i] != args.At(i)
+	}
+	if !changed {
+		return t
+	}
+	rewritten, err := types.Instantiate(nil, t.Origin(), list, false)
+	if err != nil {
+		return t
+	}
+	return rewritten
 }
 
 // instance is a named type with its type arguments rewritten, or the type itself.
@@ -146,8 +168,13 @@ func structType(t *types.Struct) types.Type {
 	return types.NewStruct(fields, tags)
 }
 
-// interfaceType is an interface with its methods' and embedded types rewritten, or the interface itself.
+// interfaceType is an interface with its methods' and embedded types rewritten, or the interface itself. The empty
+// interface is written interface{}, since a checker without aliases represents the universe's any as one that
+// prints any; an abbreviated constraint (~[]T) stays abbreviated.
 func interfaceType(t *types.Interface) types.Type {
+	if t.NumExplicitMethods() == 0 && t.NumEmbeddeds() == 0 {
+		return types.NewInterfaceType(nil, nil).Complete()
+	}
 	methods := make([]*types.Func, t.NumExplicitMethods())
 	embedded := make([]types.Type, t.NumEmbeddeds())
 	changed := false
@@ -166,5 +193,9 @@ func interfaceType(t *types.Interface) types.Type {
 	if !changed {
 		return t
 	}
-	return types.NewInterfaceType(methods, embedded).Complete()
+	rewritten := types.NewInterfaceType(methods, embedded)
+	if t.IsImplicit() {
+		rewritten.MarkImplicit()
+	}
+	return rewritten.Complete()
 }

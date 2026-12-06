@@ -38,3 +38,12 @@ func Tagged(value struct {
 	Name string `json:"interface{}"`
 }) {
 }
+
+// List is a generic alias of a slice.
+type List[T any] = []T
+
+// Pick takes a list of anything.
+func Pick(values List[interface{}]) {}
+
+// Flatten takes slices of anything, through an abbreviated constraint.
+func Flatten[S ~[]interface{}](values S) {}

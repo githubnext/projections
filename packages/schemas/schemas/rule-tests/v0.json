@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/rule-tests/v0.json",
+  "title": "Projections structural rule tests",
+  "description": "Tests for a projection's structural rules, in `<id>.rules.test.yaml` beside `<id>.rules.yaml`. Each case gives one extraction and what each rule must find in it, without the rules' exceptions. Across its cases, every rule must report a violation and have a conforming witness. `projections check` runs them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "cases"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "format": {"const": "projections.rule-tests"},
+    "version": {"const": 0},
+    "cases": {"type": "array", "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "extraction", "expect"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "rules": {
+          "description": "The rules the case is about; all of them when absent.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "extraction": {"description": "One extraction, inline; it states its schema.", "type": "object"},
+        "completeness": {
+          "description": "What the case's extraction declares complete, per entity and relationship kind and per `data` field; anything it doesn't name is complete.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"entities": {"$ref": "#/$defs/kinds"}, "relationships": {"$ref": "#/$defs/kinds"}}
+        },
+        "expect": {
+          "description": "Each rule of the case, by ID: its outcome, optionally how many items it judged, and every violation by its keys.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["outcome"],
+            "properties": {
+              "outcome": {"enum": ["pass", "violation", "inconclusive", "error"]},
+              "selected": {"type": "integer", "minimum": 0},
+              "violations": {"type": "array", "items": {"type": "object"}}
+            }
+          }
+        }
+      }
+    },
+    "kinds": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {"enum": ["complete", "partial", "unknown"]},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {"enum": ["complete", "partial", "unknown"]},
+              "fields": {
+                "type": "object",
+                "additionalProperties": {"enum": ["complete", "partial", "unknown"]},
+                "propertyNames": {"pattern": "^data\\."}
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,7 +1,6 @@
 //! Declarative step operations: new steps made of the changes a predicate
 //! selects, ranking, and step summaries. The engine does the list work:
-//! changes the comparison no longer has and selected changes leave the steps
-//! they were in, empty steps go, members
+//! selected changes leave the steps they were in, empty steps go, members
 //! are in canonical order (entities, then relationships, each by ID in UTF-16
 //! order) unless a sort key says otherwise, and sorting is stable.
 
@@ -128,6 +127,57 @@ fn rank(value: &Cel, expression: &Expression) -> Result<Option<f64>, Failure> {
     }
 }
 
+/// What a change is of: its collection and the items it has before and after.
+pub type Item = (&'static str, Vec<String>, Vec<String>);
+
+/// Each change's [`Item`], by its change ID.
+pub type Items = HashMap<String, Item>;
+
+/// A change's [`Item`].
+pub fn items(collection: projections_engine::Collection, before: &[String], after: &[String]) -> Item {
+    (collection.name(), before.to_vec(), after.to_vec())
+}
+
+/// The baseline's steps, whose changes are `baseline` by ID, for the changes
+/// the file's own identity passes (`passes`, by name) matched: each replaces
+/// additions and removals of the baseline, so the steps lose them all, and the
+/// pairs form one `restructure` step between the removals and the additions,
+/// entities first, each by ID in UTF-16 order. The other changes are the
+/// baseline's, found by their items: an ID one of them had can now be
+/// another's, since rematching can resolve a collision of IDs differently.
+pub fn rebase(mut steps: Vec<Value>, baseline: &Items, changes: &[Change], passes: &HashSet<&str>) -> Vec<Value> {
+    let paired = |change: &&Change| change.origin.as_deref().is_some_and(|origin| passes.contains(origin));
+    let kept: HashMap<Item, &str> = changes
+        .iter()
+        .filter(|change| !change.is_variation() && !paired(change))
+        .map(|change| (items(change.collection, &change.before, &change.after), change.id.as_str()))
+        .collect();
+    for step in &mut steps {
+        let ids: Vec<Value> = step["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|id| baseline.get(id.as_str().unwrap()).and_then(|item| kept.get(item)))
+            .map(|id| json!(id))
+            .collect();
+        step["changes"] = Value::Array(ids);
+    }
+    steps.retain(|step| !step["changes"].as_array().unwrap().is_empty());
+    let mut pairs: Vec<&Change> = changes.iter().filter(paired).collect();
+    if pairs.is_empty() {
+        return steps;
+    }
+    pairs.sort_by(|a, b| {
+        (a.collection == projections_engine::Collection::Relationships)
+            .cmp(&(b.collection == projections_engine::Collection::Relationships))
+            .then_with(|| projections_engine::utf16_cmp(&a.id, &b.id))
+    });
+    let at = steps.iter().position(|step| step["kind"] == "add").unwrap_or(steps.len());
+    let ids: Vec<&str> = pairs.iter().map(|change| change.id.as_str()).collect();
+    steps.insert(at, json!({"changes": ids, "kind": "restructure"}));
+    steps
+}
+
 pub fn plan(
     scope: &Context,
     changes: &[Change],
@@ -149,15 +199,6 @@ pub fn plan(
             ("annotation", annotations.get(&member.change.id).cloned().unwrap_or(Cel::Null)),
         ]
     };
-    // Steps keep only changes the comparison still has: identity passes after
-    // the baseline's replace some of its additions and removals.
-    for step in &mut steps {
-        step["changes"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|id| by_id.contains_key(id.as_str().unwrap()));
-    }
-    steps.retain(|step| !step["changes"].as_array().unwrap().is_empty());
     let collection = |member: &Member| u8::from(member.change.collection == projections_engine::Collection::Relationships);
     for new in plan.add {
         let mut selected = Vec::new();

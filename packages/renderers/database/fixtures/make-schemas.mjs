@@ -1,15 +1,15 @@
 // Regenerates the Prisma and Django database fixtures from the small projects beside this script:
 // `prisma-shop/{before,after}`, `prisma-licensing/{before,after}` and `prisma-partners/{before,after}` (Prisma
-// schemas, the second with tables that reference each other, the third retiring 14 tables at once) and `django-library/{before,after}` (a Django
-// project) are each committed to a scratch Git repository, and the prisma-schema and
-// django-schema extractors read both revisions with the Projections CLI into
-// `<project>-{before,after}.json`.
+// schemas, the second with tables that reference each other, the third retiring 14 tables at once), `django-library/{before,after}` (a Django
+// project) and `django-migrations/{before,after}` (a Django app's committed migrations) are each committed to a scratch Git
+// repository, and the prisma-schema, django-schema and django-migrations extractors read both revisions with the
+// Projections CLI into `<project>-{before,after}.json`.
 //
 //   node renderers/database/fixtures/make-schemas.mjs [--cli path/to/projections] [--python path/to/python] [--only <project>]
 //
 // Without --cli the debug CLI is built with Cargo. django-schema runs the project's Django, so
 // --python (or PROJECTIONS_DJANGO_PYTHON) names an interpreter with Django installed (the
-// committed fixtures used Django 4.2.30 on Python 3.9); prisma-schema needs nothing.
+// committed fixtures used Django 4.2.30 on Python 3.9); prisma-schema and django-migrations need nothing.
 import {execFileSync} from 'node:child_process'
 import {cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -42,6 +42,11 @@ const projects = [
       execution: {timeoutMs: 120000},
     },
     trust: true,
+  },
+  {
+    name: 'django-migrations',
+    definition: {id: 'database', title: 'Database', extractor: 'django-migrations', renderer: 'database'},
+    trust: false,
   },
 ]
 

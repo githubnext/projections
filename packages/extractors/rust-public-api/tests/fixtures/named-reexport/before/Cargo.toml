@@ -1,0 +1,5 @@
+# A facade crate whose `serve` module is its own; in `after`, the module's
+# items move into a sibling crate that the facade re-exports by name.
+[workspace]
+members = ["facade"]
+resolver = "2"

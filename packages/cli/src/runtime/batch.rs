@@ -48,7 +48,18 @@ impl Runner {
             let result = (|| -> Result<Value> {
                 let copy = revision.copy()?;
                 let extraction = self.show_from(&copy, &copy, &id)?;
-                Ok(json!({"id":id,"status":"extracted","extraction":extraction}))
+                let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
+                // The projection step enforces the rules read from the same revision.
+                match self.rules_source_in(&revision, &id).and_then(|source| {
+                    source
+                        .map(|source| super::verify(&id, &source, &item["extraction"], super::Verify::default()))
+                        .transpose()
+                }) {
+                    Ok(Some(verification)) => item["verification"] = verification,
+                    Ok(None) => {}
+                    Err(error) => item["verificationDiagnostics"] = json!([diagnostic(&error)]),
+                }
+                Ok(item)
             })();
             results.push(self.batch_result(&id, definition.as_ref(), result)?);
         }

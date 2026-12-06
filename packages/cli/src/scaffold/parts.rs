@@ -54,6 +54,7 @@ impl Draft<'_> {
             }
             Extractor::Command(command) => {
                 self.definition["extractor"] = json!({"command": command});
+                replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
@@ -66,6 +67,7 @@ impl Draft<'_> {
                 let declared = self.declared(&program);
                 // The starter only reads the revision's files, so it needs nothing the environment prepares.
                 self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": [declared]});
+                replace_version_attributes(&mut self.definition, &Value::Null);
                 if let Some(execution) = language.execution() {
                     merge_execution(&mut self.definition["execution"], &execution);
                 }
@@ -150,8 +152,9 @@ impl Draft<'_> {
     }
 }
 
-/// A built-in extractor's `presentation.versionAttributes` in place of the definition's, which described another
-/// extractor's data; the definition's other presentation settings stay.
+/// A new extractor's `presentation.versionAttributes` (from a built-in's template, or none for a command or starter)
+/// in place of the definition's, which described another extractor's data; the definition's other presentation
+/// settings stay.
 fn replace_version_attributes(definition: &mut Value, template: &Value) {
     if let Some(presentation) = definition.get_mut("presentation").and_then(Value::as_object_mut) {
         presentation.remove("versionAttributes");

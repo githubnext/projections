@@ -79,17 +79,26 @@ changes what a projection extracts or draws, only how the sweep ranks it. Pass
 A monorepo can hold dozens of projects. Where a projection can show them all in
 one picture, explore proposes it once: your TypeScript packages' public APIs are
 one candidate. Where it reads one project at a time (a .NET project, a Rust
-crate, a Spring Boot application), the sweep tries the five projects your swept
+crate, a Spring Boot application), the sweep tries the five projects your recent
 changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
+Each projection is tried only on changes that touch the files it reads: a
+projection of one workflow, one lockfile or one OpenAPI document sweeps the
+changes to it, one that declares `execution.scope` the changes to the paths it
+names, and any other projection every change. The sweep says how many changes it
+sampled of those touching each one (`sampled 5 of 49 touching`), and judges it
+by both: a projection that changes whenever its rarely touched files do is still
+rare. A projection that no change touched is quiet, and isn't extracted at all.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
-`projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
-the last 30 days (or pass a date, like `--since 2026-11-01`). The sweep resolves
-the window once, when it starts, and says where it starts. `projections adopt`
-then looks for bookmarks across the very changes it swept.
+`projections explore --sweep --since 30d` gives each projection up to 20 of the
+changes from the last 30 days that touch its files, spaced evenly across them
+(or pass a date, like `--since 2026-11-01`). The sweep resolves the window once,
+when it starts, and says where it starts. `projections adopt` then looks for
+each projection's bookmarks across the very changes it sampled.
 
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until

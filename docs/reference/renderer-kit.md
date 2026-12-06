@@ -4374,6 +4374,16 @@ The fewest characters a line of a label wrapped onto at most `max` lines needs (
 length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
 name takes a balanced block, not one long line and a short one.
 
+### `wrapRows`
+
+```ts
+wrapRows(spans: Array<number>): Array<Array<number>>
+```
+
+The rows a layer of `spans` (each unit's columns, in order) wraps into, by index: as few as hold `wrapAcross` columns
+each, about as full (22 cards in rows of 6, 6, 6 and 4; 7 in rows of 4 and 3). Units wider than a column that leave
+evened rows short take rows as full as `wrapAcross` allows instead.
+
 ### `wrapText`
 
 ```ts
@@ -4782,45 +4792,50 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `presence` | `"presence"?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `"selected": false \| true` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `"subtitle"?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `titleFont` | `"titleFont"?: "code" \| "text"` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
+| `subtitleFont` | `"subtitleFont"?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace; `text` (the default) for secondary facts in words. |
+| `titleFont` | `"titleFont"?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
 
 ### `Fact`
 
 ```ts
-Fact(__0: { "change"?: ChangeClassification; "children"?: ReactNode; "emphasis"?: number; "label": ReactNode; "meta"?: ReactNode }): Element
+Fact(__0: { "change"?: ChangeClassification; "children"?: ReactNode; "emphasis"?: number; "font"?: TextFont; "label": ReactNode; "meta"?: ReactNode }): Element
 ```
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
 so a count or a note sits beside a label rather than alone on a line. A row that arrives or leaves as a whole takes
 `change`: its label is marked in the change's hue, struck through when it leaves, and said in words. In a held pane
-it is marked only on its side (`paneShows`), and never struck through.
+it is marked only on its side (`paneShows`), and never struck through. `font` sets the value's font (by default the
+list's `valueFont`); the note stays in the UI font.
 
 ### `Facts`
 
 ```ts
-Facts(__0: { "children": ReactNode; "className"?: string; "label"?: string; "labelFont"?: "code" | "text" }): Element
+Facts(__0: { "children": ReactNode; "className"?: string; "label"?: string; "labelFont"?: TextFont; "valueFont"?: TextFont }): Element
 ```
 
 A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
 starts at the same place. Use it for an item's facts and settings, rather than pills; `labelFont="code"` is for
-labels that are data keys (`Fields` is that).
+labels that are data keys (`Fields` is that). `valueFont="code"` sets every value as code (paths, versions,
+expressions), and a row's own `font` sets one.
 
 ### `Field`
 
 ```ts
-Field(__0: { "children": ReactNode; "name": string }): Element
+Field(__0: { "children": ReactNode; "font"?: TextFont; "name": string }): Element
 ```
 
-One row of `Fields`: the name is a code name, in the monospace font.
+One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
+list's `valueFont` (code in `Fields`).
 
 ### `Fields`
 
 ```ts
-Fields(__0: { "children": ReactNode }): Element
+Fields(__0: { "children": ReactNode; "valueFont"?: TextFont }): Element
 ```
 
-Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels. For human
-labels ("Runs on"), use `Facts` and `Fact`.
+Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
+default, code values, since a raw value is what a person would search for. For human labels ("Runs on"), use `Facts`
+and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on one `Field`.
 
 ### `Fold`
 
@@ -4946,6 +4961,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `focus` | `"focus"?: undefined \| { "ids": ReadonlySet<string>; "label": string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `"highlighting": number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
+| `holdsChanges` | `"holdsChanges"?: undefined \| { (id: string): false \| true }` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
@@ -5028,7 +5044,7 @@ Props of `Group`: only `title` and `children` are required.
 | `selected` | `"selected"?: false \| true` | Whether the item is the host's selection: its title is pressed. |
 | `style` | `"style"?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `"title": ReactNode` | What the group holds, in a few words or as a code name. |
-| `titleFont` | `"titleFont"?: "code" \| "text"` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+| `titleFont` | `"titleFont"?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
 
 ### `HeldPane`
 
@@ -5123,7 +5139,8 @@ One axis of a `MatrixGrid`: its name, in words, and its values.
 
 | Member | Signature | Description |
 |---|---|---|
-| `code` | `"code"?: false \| true` | Sets its values as code (identifiers, versions), in the monospace font. |
+| `code` | `"code"?: false \| true` | The older spelling of `font: 'code'`, kept for renderers written before `font`. |
+| `font` | `"font"?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. |
 | `name` | `"name": ReactNode` | What the axis is ("os", "compiler"), in the label role. |
 | `values` | `"values": Array<MatrixValue>` | The axis's values, in the order their headings run. |
 
@@ -5255,12 +5272,13 @@ inserted as HTML. For a title, label or assistive text, use `plainProse`.
 ### `RelationshipItem`
 
 ```ts
-RelationshipItem(__0: { "changeText"?: string; "children": ReactNode; "emphasis"?: number; "id": string; "mark"?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus }; "onSelect": { (id: string): void }; "presence"?: number; "selected": false | true }): Element
+RelationshipItem(__0: { "changeText"?: string; "children": ReactNode; "emphasis"?: number; "font"?: TextFont; "id": string; "mark"?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus }; "onSelect": { (id: string): void }; "presence"?: number; "selected": false | true }): Element
 ```
 
 A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
 grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
-change to assistive technology.
+change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
+for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
 
 ### `RelationshipList`
 
@@ -5525,7 +5543,7 @@ What `useTableProps` reads from a kit renderer's props.
 ### `Tag`
 
 ```ts
-Tag(__0: { "children": ReactNode; "code"?: false | true; "title"?: string }): Element
+Tag(__0: { "children": ReactNode; "code"?: false | true; "font"?: TextFont; "title"?: string }): Element
 ```
 
 A quiet categorical label (a lifetime, a kind, a mode): a recessed fill with no edge, in the `label` role. Unlike a
@@ -5542,6 +5560,17 @@ Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, 
 no role fits, and override the role's. `muted` and `subtle` are for secondary text. The kit's tones (`Tone`) say how
 much the text asks for attention: `quiet` for a lesser item, `flag` for a domain flag that isn't a change (semibold,
 whatever `weight` says). Change colors are never a tone (use the kit's status components).
+
+### `TextFont`
+
+```ts
+type TextFont = "code" | "text"
+```
+
+The font a piece of text is set in: `text`, the UI font, for words (labels, prose, counts, descriptions); `code`, the
+monospace font, for what a person would type or search for (identifiers, paths, versions, expressions, commands),
+marked as an identifier. Components that draw a value take it as `font` (or `titleFont`, `labelFont`, `valueFont`,
+`subtitleFont` for one of several parts); none switches font by what its text looks like.
 
 ### `useBorderWidths`
 
@@ -5917,14 +5946,15 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element | null
+ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "font"?: TextFont; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
 the new one in an added pill, stacked (the default) or on one line with an
 arrow. Assistive technology reads "was …, now …". A missing side shows
-only the other pill. `code` marks the values as identifiers (a type, a
-version), in the monospace font. `variant="text"` draws the same change as
+only the other pill. `font="code"` marks the values as code (a type, a
+version, a path, an expression), in the monospace font; the UI font is the
+default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
 arrow, then the new one in the added hue (always on one line); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
@@ -5949,7 +5979,7 @@ One item of a `ValueList`.
 ### `ValueList`
 
 ```ts
-ValueList(__0: { "className"?: string; "code"?: false | true; "display"?: "chips" | "text"; "emphasis"?: number; "items": Array<ValueItem>; "label": string; "layout"?: "inline" | "stack"; "onSelect"?: undefined | { (id: string): void }; "selectedId"?: null | string | undefined; "separator"?: "comma" | "dot" | "none"; "sign"?: false | true }): Element
+ValueList(__0: { "className"?: string; "code"?: false | true; "display"?: "chips" | "text"; "emphasis"?: number; "font"?: TextFont; "items": Array<ValueItem>; "label": string; "layout"?: "inline" | "stack"; "onSelect"?: undefined | { (id: string): void }; "selectedId"?: null | string | undefined; "separator"?: "comma" | "dot" | "none"; "sign"?: false | true }): Element
 ```
 
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
@@ -5959,7 +5989,7 @@ hue after a `−`, and a modified one its old value struck through, an arrow, th
 its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
 (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
 items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
-(`ChangePills`), keeping each item's change, sign, previous value and code font.
+(`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
 
 ### `ValueMark`
 

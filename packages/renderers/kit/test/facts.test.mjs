@@ -286,3 +286,16 @@ test('a run of a longer value breaks after itself only where the whole value may
   assert.equal(breaks('a_', ''), false)
   assert.equal(breaks('a_', undefined), true)
 })
+
+test('an empty value list item keeps its separator', () => {
+  const markup = html(
+    createElement(ValueList, {
+      label: 'x',
+      items: [
+        {key: 'a', label: ''},
+        {key: 'b', label: 'b'},
+      ],
+    }),
+  )
+  assert.equal(plain(markup), ',b')
+})

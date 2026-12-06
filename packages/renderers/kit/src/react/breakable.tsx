@@ -58,7 +58,7 @@ function breaksAfter(text: string, next: string | undefined): boolean {
 export function BreakableText({text, next, suffix}: {text: string; next?: string | undefined; suffix?: ReactNode}) {
   const segments = textSegments(text)
   const trailing = breaksAfter(text, next) ? <Break /> : null
-  if (!text) return text
+  if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   // What follows the text and stays on its last line, such as a list's separator: inside a last segment set whole, so
   // that segment, cut short, leaves it room; else straight after the text.
   const last = segments.at(-1) ?? ''

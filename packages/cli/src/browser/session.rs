@@ -202,13 +202,11 @@ impl Browser {
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
             let timed_out = Instant::now() >= deadline;
+            if self.cancel.load(Ordering::SeqCst) {
+                return Err(error);
+            }
             // The connection closes as the browser exits, a moment before its exit status can be read.
-            let wait = if self.cancel.load(Ordering::SeqCst) {
-                Duration::ZERO
-            } else {
-                Duration::from_secs(1)
-            };
-            if let Some(status) = self.exit_status(wait) {
+            if let Some(status) = self.exit_status(Duration::from_secs(1)) {
                 self.stderr.drain();
                 bail!(
                     "The browser exited ({status}) before it answered on its DevTools connection{}",

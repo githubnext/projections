@@ -465,6 +465,17 @@ fn dropping_a_resolution_fork_leaves_the_kept_copy_s_id_alone() {
     );
     let kept: Vec<_> = before.iter().filter(|(_, version)| version != "1.0.0").cloned().collect();
     assert_eq!(kept, after);
+
+    // A version that reads as a line isn't taken for its line's highest copy.
+    let short = extracted("fork-short", &[("0.1", markers[0]), ("0.1.1", markers[1]), ("1.0.0", markers[3])]);
+    assert_eq!(
+        short,
+        [
+            ("package:widget".to_owned(), "1.0.0".to_owned()),
+            ("package:widget@0.1".to_owned(), "0.1.1".to_owned()),
+            ("package:widget@==0.1".to_owned(), "0.1".to_owned()),
+        ]
+    );
 }
 
 #[test]

@@ -11,8 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `package:<name>`, so it keeps its ID when the forks for older environments
 /// are dropped. Of each other compatible line, the highest copy is
 /// `package:<name>@<line>`; the rest, and the others of the highest's line, are
-/// `package:<name>@<version>`, with `@<source>` added where one version is
-/// locked from several sources. So no copy's ID depends on where the lockfile
+/// `package:<name>@<version>` (`@==<version>` where the version reads as a
+/// line, `0.1`), with `@<source>` added where one version is locked from
+/// several sources. So no copy's ID depends on where the lockfile
 /// lists it, how many packages depend on it, or a lower copy beside it.
 pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet<String>>) -> BTreeMap<usize, String> {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -31,10 +32,13 @@ pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet
         let mut lines = BTreeSet::from([line(indexes[0])]);
         ids.insert(indexes[0], format!("package:{name}"));
         for index in indexes.iter().copied().skip(1) {
+            let version = &packages[index].version;
             let suffix = if lines.insert(line(index)) {
                 line(index)
+            } else if *version == line(index) {
+                format!("=={version}")
             } else {
-                packages[index].version.clone()
+                version.clone()
             };
             named.entry(format!("package:{name}@{suffix}")).or_default().push(index);
         }

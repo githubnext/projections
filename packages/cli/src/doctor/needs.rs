@@ -8,6 +8,9 @@ use std::path::Path;
 /// The title of the package manager a commit's own Node install needs, when it isn't on `PATH`.
 const NODE_INSTALLS: &str = "Node installs";
 
+/// The title of the SDK a development build can't give custom renderers.
+const RENDERER_SDK: &str = "Renderer SDK";
+
 /// The title of a configuration a definition still needs.
 const NEEDS_CONFIGURATION: &str = "Needs configuration";
 
@@ -78,6 +81,21 @@ pub(super) fn node_installs(root: &Path, definitions: &[Value], report: Option<&
         .collect()
 }
 
+/// A warning when a definition has a custom renderer and this executable, a development build outside its source
+/// checkout, has no `@githubnext/projections-sdk` to give it (see `scaffold::unreleased_sdk`).
+pub(super) fn renderer_sdk(definitions: &[Value]) -> Option<Value> {
+    definitions
+        .iter()
+        .any(|definition| definition["renderer"]["bundle"].is_string())
+        .then_some(())?;
+    let message = crate::scaffold::unreleased_sdk(
+        crate::VERSION,
+        crate::scaffold::source_checkout().as_deref(),
+        crate::scaffold::packages_directory_set(),
+    )?;
+    Some(item("warn", RENDERER_SDK, message))
+}
+
 /// The report's last line: whether anything is missing.
 pub(super) fn summary(report: &Value) -> String {
     match (report["ok"] == true, wanting(report)) {
@@ -104,6 +122,6 @@ fn wanting(report: &Value) -> usize {
                 .flatten()
                 .flat_map(|projection| projection["items"].as_array().into_iter().flatten()),
         )
-        .filter(|item| item["title"] == NEEDS_CONFIGURATION || item["title"] == NODE_INSTALLS)
+        .filter(|item| [NEEDS_CONFIGURATION, NODE_INSTALLS, RENDERER_SDK].contains(&item["title"].as_str().unwrap_or_default()))
         .count()
 }

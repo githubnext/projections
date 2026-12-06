@@ -23,4 +23,7 @@ build and pack the package there (docs/guides/develop-a-renderer.md, "Install
 @githubnext/projections-sdk") and set PROJECTIONS_RENDERER_PACKAGES to the
 directory holding the tarball; it takes precedence. A development build from a
 clone (npm run tools -- install there) instead references the tarball packed
-there, dist/dogfood/githubnext-projections-sdk.tgz, with a file: specifier.
+there, dist/dogfood/githubnext-projections-sdk.tgz, with a file: specifier. A
+development build copied out of its clone has neither, and no release has its
+version's package: init stops before writing anything and asks for npm pack
+--workspace packages/sdk in that clone and PROJECTIONS_RENDERER_PACKAGES.

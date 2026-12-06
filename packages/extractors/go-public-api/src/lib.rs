@@ -42,6 +42,26 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    // A prebuilt helper runs instead of `go run` of the shipped one.
+    if let Some(helper) = inputs.get("goHelperPath").and_then(Value::as_str) {
+        return vec![projections_extractor_sdk::Program {
+            input: Some("goHelperPath"),
+            ..projections_extractor_sdk::Program::fixed(
+                helper,
+                "build the Go helper inputs.goHelperPath names, or remove inputs.goHelperPath to run the shipped helper with go",
+            )
+        }];
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "goPath",
+        "go",
+        "install Go (https://go.dev/doc/install)",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
     let module = module(d)?;

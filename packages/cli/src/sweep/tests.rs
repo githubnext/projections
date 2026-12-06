@@ -1225,3 +1225,16 @@ fn the_files_each_change_touched_are_read_whatever_their_names_hold() {
     assert_eq!(files[&a], ["a\x01b", "b/go.mod", "\nweird"]);
     assert_eq!(files[&b], ["c"]);
 }
+
+#[test]
+fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let candidates = [json!({"id": "ghost", "adopted": null}), json!({"id": "kept", "adopted": "renamed"})];
+    let projections = super::projections(&runner, &candidates).unwrap();
+    assert!(projections.contains(&"ghost".to_owned()), "{projections:?}");
+    // One adopted under another ID that no definition has either is tried by its own.
+    assert!(projections.contains(&"kept".to_owned()), "{projections:?}");
+}

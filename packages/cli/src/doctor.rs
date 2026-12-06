@@ -9,38 +9,16 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 pub(crate) mod dotnet;
+mod lookup;
 mod needs;
 mod paths;
+pub(crate) mod programs;
 pub(crate) mod toolchains;
+
+use lookup::find_program;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
-}
-
-/// `program` resolved like a shell would, without running it: a path in the
-/// checkout, or the first match on `PATH`.
-fn find_program(root: &Path, program: &str) -> Option<PathBuf> {
-    if program.contains('/') || program.contains('\\') {
-        let path = root.join(program);
-        return path.is_file().then_some(path);
-    }
-    let path = std::env::var_os("PATH")?;
-    let extensions: Vec<String> = if cfg!(windows) {
-        std::env::var("PATHEXT")
-            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
-            .split(';')
-            .map(str::to_owned)
-            .chain([String::new()])
-            .collect()
-    } else {
-        vec![String::new()]
-    };
-    std::env::split_paths(&path).find_map(|directory| {
-        extensions.iter().find_map(|extension| {
-            let candidate = directory.join(format!("{program}{extension}"));
-            candidate.is_file().then_some(candidate)
-        })
-    })
 }
 
 /// The checks for one definition, whose paths are relative to its project in
@@ -64,6 +42,11 @@ fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Va
         toolchains::granted(definition, variable),
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(
+        programs::missing(&project, definition, variable)
+            .into_iter()
+            .map(|message| item("fail", "Extractor tools", message)),
+    );
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {
@@ -289,6 +272,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
     items.extend(needs::node_installs(&root, &valid, environment.as_ref().ok()));
+    items.extend(needs::renderer_sdk(&valid));
     items.push(match browser::find(None) {
         Ok(path) => match browser::sandbox_caveat(browser::Sandbox::from_environment()) {
             Some(caveat) => item("warn", "Browser", format!("{} {caveat}", path.display())),

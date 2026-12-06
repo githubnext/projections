@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
-pub use projections_extractor_sdk::Trust;
+pub use projections_extractor_sdk::{Program, Trust};
 
 type Collect = fn(&Context) -> Result<Value>;
 
@@ -184,6 +184,31 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "openapi-spec" => paths(&inputs["document"]),
         _ => None,
     }
+}
+
+/// The programs the built-in extractor a `definition` names runs with its inputs, which Projections never installs:
+/// none for one that runs nothing, or that isn't built in. The .NET extractors' `dotnet`, and the SDK it needs, are
+/// checked by `projections doctor` itself.
+pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
+    let inputs = &definition["inputs"];
+    let programs: fn(&Value) -> Vec<projections_extractor_sdk::Program> = match definition["extractor"].as_str() {
+        Some(projections_extractor_terraform_infrastructure::ID) => projections_extractor_terraform_infrastructure::programs,
+        Some(projections_extractor_azure_what_if::ID) => projections_extractor_azure_what_if::programs,
+        Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
+        Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
+        Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
+        Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
+        Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
+        Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
+        Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
+        Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
+        Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
+        Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
+        Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
+        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
+        _ => return Vec::new(),
+    };
+    programs(inputs)
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no

@@ -142,7 +142,7 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
         )),
         "{message}"
     );
-    assert!(message.contains(&release_tarball(VERSION)), "{message}");
+    assert!(message.contains(&sdk_source(crate::VERSION)), "{message}");
     // A development pack of this CLI's version matches it.
     fs::write(
         installed.join("package.json"),
@@ -159,6 +159,89 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
     )
     .unwrap();
     assert_eq!(version_mismatch(package, "flags/renderer"), None);
+}
+
+#[test]
+fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
+    let package = tempfile::tempdir().unwrap();
+    let package = package.path();
+    for field in ["dependencies", "devDependencies"] {
+        fs::write(
+            package.join("package.json"),
+            json!({field: {"@githubnext/projections": release_tarball("0.3.3")}}).to_string(),
+        )
+        .unwrap();
+        let message = version_mismatch(package, "flags/renderer").unwrap();
+        assert!(
+            message.starts_with("flags/renderer depends on @githubnext/projections, which was renamed @githubnext/projections-sdk"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!(
+                "npm pkg delete \"{field}.@githubnext/projections\" && npm install {}",
+                sdk_source(crate::VERSION)
+            )),
+            "{message}"
+        );
+    }
+    // Each entry goes: one in dependencies and an override, as a renderer scaffolded from a local pack has.
+    let former = "file:../packs/githubnext-projections-0.3.3.tgz";
+    fs::write(
+        package.join("package.json"),
+        json!({"dependencies": {"@githubnext/projections": former}, "overrides": {"@githubnext/projections": former}}).to_string(),
+    )
+    .unwrap();
+    let message = version_mismatch(package, "flags/renderer").unwrap();
+    assert!(
+        message.contains("npm pkg delete \"dependencies.@githubnext/projections\" \"overrides.@githubnext/projections\" && npm install"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
+    let checkout = Path::new("/work/projections");
+    let message = unreleased_sdk("0.3.4-dev.57230f1", None, false).unwrap();
+    assert!(
+        message.contains("development build (0.3.4-dev.57230f1) outside the source checkout"),
+        "{message}"
+    );
+    assert!(message.contains("npm pack --workspace packages/sdk"), "{message}");
+    assert!(message.contains("PROJECTIONS_RENDERER_PACKAGES"), "{message}");
+    // Its checkout, a pack directory or a release each give it one.
+    assert_eq!(unreleased_sdk("0.3.4-dev.57230f1", Some(checkout), false), None);
+    assert_eq!(unreleased_sdk("0.3.4-dev.57230f1", None, true), None);
+    assert_eq!(unreleased_sdk("0.3.3", None, false), None);
+
+    // A renderer that depends on a development version's release tarball is told no release has it.
+    let package = tempfile::tempdir().unwrap();
+    let url = release_tarball("0.3.4-dev.57230f1");
+    fs::write(
+        package.path().join("package.json"),
+        json!({"dependencies": {RENDERER_PACKAGE: url}}).to_string(),
+    )
+    .unwrap();
+    let message = version_mismatch(package.path(), "flags/renderer").unwrap();
+    assert!(
+        message.starts_with(&format!("flags/renderer depends on {url}, which no release has")),
+        "{message}"
+    );
+    // In either field, whatever the other holds.
+    let release = release_tarball("0.3.3");
+    fs::write(
+        package.path().join("package.json"),
+        json!({"dependencies": {RENDERER_PACKAGE: release}, "devDependencies": {RENDERER_PACKAGE: url}}).to_string(),
+    )
+    .unwrap();
+    assert!(
+        version_mismatch(package.path(), "flags/renderer")
+            .unwrap()
+            .contains("which no release has")
+    );
+
+    // A development build points at a pack, not at a release no development version has.
+    assert!(sdk_source("0.3.4-dev.57230f1").contains("npm pack --workspace packages/sdk"));
+    assert_eq!(sdk_source("0.3.3"), release_tarball(VERSION));
 }
 
 #[test]

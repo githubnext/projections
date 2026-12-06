@@ -56,6 +56,20 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("planJsonPath").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    // A pre-exported plan is read without Terraform; a saved plan or a directory runs it.
+    if inputs.get("planJsonPath").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "terraformPath",
+        "terraform",
+        "install Terraform (https://developer.hashicorp.com/terraform/install) or OpenTofu",
+    )]
+}
+
 /// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
 pub const VOCABULARY: &str = "infrastructure/v0";
 

@@ -73,8 +73,11 @@ export function ValueChange({
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) return <MemberChange members={members} variant={variant} code={code} limit={limit} className={className} />
   // A list shown whole, as it reads: its members, comma-separated.
+  // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
+  const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
+  const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)
   const asRead = (value: ReactNode | readonly Scalar[]): ReactNode =>
-    scalarList(value) ? value.map(item => formatValue(item)).join(', ') : value
+    scalarList(value) ? (ambiguous ? JSON.stringify(value) : listed(value)) : value
   const [was, now] = cutBoth(asRead(before), asRead(after), limit)
   const has = present
   const label = code ? identifierAttributes : {}

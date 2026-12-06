@@ -1048,8 +1048,10 @@ test('changes-shown fails a modified item drawn without what changed, and passes
         modified('pinned'),
         // A tolerated leaf doesn't excuse another that changed beyond it.
         {...modified('timed'), varied: [{path: '/data/metrics/duration', within: true}]},
+        // A judgment on the whole object covers its leaves.
+        {...modified('steady'), varied: [{path: '/data/metrics', within: true}]},
       ],
-      steps: [{changes: ['test', 'lint', 'pinned', 'timed']}],
+      steps: [{changes: ['test', 'lint', 'pinned', 'timed', 'steady']}],
     },
   }
   const asked = []

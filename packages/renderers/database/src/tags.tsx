@@ -56,6 +56,12 @@ function TagChange({change}: {change: EntityChange<Entity> | undefined}) {
   )
 }
 
+/** What changed in a modified tag, in words, for its accessible name: `, version 1.6 to 1.7`. */
+function changedWords(change: EntityChange<Entity>): string {
+  const lines = isChanged(change) ? fieldLines(change) : []
+  return lines.map(line => `, ${line.key} ${line.before} to ${line.after}`).join('')
+}
+
 /** Every tag of either revision, in the order a single revision lists them, with every name it has. */
 function allTags(transition: Pick<DatabaseTransition, 'tagStages'>, changes: ReadonlyMap<string, EntityChange<Entity>>) {
   const names = new Map<string, string[]>()
@@ -231,7 +237,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
         type="button"
         data-entity-id={id}
         {...foldAttributes}
-        aria-label={`${shown}${status}${former ? `, was ${former}` : ''}`}
+        aria-label={`${shown}${status}${former ? `, was ${former}` : ''}${diff ? changedWords(tag.change) : ''}`}
         {...control}
         onClick={() => props.onSelect(id)}
         className={`${tagClass} ${classifyChange(tag.change)}${props.selectedId === id ? ' selected' : ''}`}

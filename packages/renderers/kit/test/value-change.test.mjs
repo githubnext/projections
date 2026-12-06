@@ -114,3 +114,10 @@ test('two values differing inside one long word are excerpted where they differ'
   assert.ok(was.length <= 48 && now.length <= 48)
   assert.ok(was.endsWith('1') && now.endsWith('2'))
 })
+
+test('lists that read alike show as JSON, and a relationship data field named like its kind is its own line', () => {
+  assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1]→, now [&quot;1&quot;]')
+  const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
+  const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
+  assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])
+})

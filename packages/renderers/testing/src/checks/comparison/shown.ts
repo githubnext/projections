@@ -48,13 +48,21 @@ export function readChanges(change: Comparison['changes'][number], before: Extra
   const was = find(before, change.before[0]),
     now = find(after, change.after[0])
   if (!was || !now) return []
-  // The concrete paths whose difference is within tolerance: a field changed beyond them is still a change.
-  const tolerated = new Set((change.varied ?? []).filter(item => item.within).map(item => item.path))
+  // A leaf's difference is judged by the nearest judgment at or above it (`/data/metrics` covers `/data/metrics/count`):
+  // within tolerance, it isn't a change a person reads; a field changed beyond it still is.
+  const judged = new Map((change.varied ?? []).map(item => [item.path, item.within]))
+  const tolerated = (path: string) => {
+    for (let at = path; at.startsWith('/data/'); at = at.slice(0, at.lastIndexOf('/'))) {
+      const within = judged.get(at)
+      if (within !== undefined) return within
+    }
+    return false
+  }
   const keys = [...new Set([...Object.keys(was.data ?? {}), ...Object.keys(now.data ?? {})])].toSorted()
   return [
     ...(was.label !== now.label ? ['label'] : []),
     ...(was.kind !== now.kind ? ['kind'] : []),
-    ...keys.filter(key => differences(was.data?.[key], now.data?.[key], `/data/${pointer(key)}`).some(path => !tolerated.has(path))),
+    ...keys.filter(key => differences(was.data?.[key], now.data?.[key], `/data/${pointer(key)}`).some(path => !tolerated(path))),
   ]
 }
 

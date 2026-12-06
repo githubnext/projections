@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldChanges, formatValue} from '@githubnext/projections-renderer-kit'
+import {fieldChanges, formatValue, sameValue} from '@githubnext/projections-renderer-kit'
 import {keyColumnNames, keyType} from './vocabulary.js'
 import {baseType, columnType} from './types.js'
 
@@ -76,8 +76,9 @@ export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
     lines.push({key: 'nullable', word: was ? 'Made required' : 'Made optional', before: columnType(before), after: columnType(after)})
   }
   // Its other fields when nothing above changed: a type change takes its arguments with it (`maxLength`), and whether
-  // a default is declared follows the default itself, which says it.
-  return lines.length ? lines : otherFields(before, after, ['hasDefault'])
+  // a default is declared follows a changed default, which says it (Django declares `default=None` as `null` too).
+  const defaultChanged = !sameValue(before.data?.default, after.data?.default)
+  return lines.length ? lines : otherFields(before, after, defaultChanged ? ['hasDefault'] : [])
 }
 
 /**

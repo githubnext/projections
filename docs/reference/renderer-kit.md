@@ -2940,7 +2940,7 @@ relationshipLines(row: { "after"?: Relationship | undefined; "before"?: Relation
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
-then each `data` field by name (or only `fields`, in that order), values verbatim (`formatValue`), and a list of
+then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatValue`), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
 a data field's change (a dependency labelled with its version range) is left to that field.

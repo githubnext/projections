@@ -183,8 +183,8 @@ test('the share rings: a modified row whose count held says what changed, alike 
   // status, no Before count, and a note in place of the change their count doesn't show.
   // The note shows what changed as old and new values: TSX's size, Markdown's comment lines.
   for (const [id, note, shown] of [
-    ['TSX', 'edited, same line counts', 'bytes 1,301→1,358'],
-    ['Markdown', '+2 comment lines', 'comment lines 10→12'],
+    ['TSX', 'bytes 1,301 to 1,358', 'bytes 1,301→1,358'],
+    ['Markdown', 'comment lines 10 to 12', 'comment lines 10→12'],
   ]) {
     assert.match(row(id), /data-change="modified"/u, id)
     assert.match(row(id), /data-change-status="modified"/u, id)
@@ -197,7 +197,7 @@ test('the share rings: a modified row whose count held says what changed, alike 
   assert.doesNotMatch(row('TypeScript'), /stat-note/u, 'a row whose count changed shows the change itself')
   // With highlighting off the status goes, but the note the row still shows is still in its name.
   const quiet = (await renderDiff('checkout', {controls: {chart: 'share'}, highlighting: 0})).html
-  assert.match(quiet, /aria-label="Inspect TSX, 22 lines of code, edited, same line counts"/u)
+  assert.match(quiet, /aria-label="Inspect TSX, 22 lines of code, bytes 1,301 to 1,358"/u)
   assert.match(quiet, /<span class="stat-note" aria-hidden="true"><span>bytes <span class="pk-value-change"/u)
   // TSX is drawn as TypeScript, so its own row takes a palette color instead of TypeScript's.
   const fill = id =>

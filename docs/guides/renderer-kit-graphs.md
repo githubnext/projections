@@ -23,14 +23,14 @@ default every data field that changed (`relationshipLines`), or what
 `changedRelationshipFields(row)` returns (`false` draws none). A relationship
 change the card's detail already shows (a dependency's resolved version) isn't
 repeated there, and a relationship whose ends changed is drawn as its old and
-new routes instead. Diff cards show their data in full (`diffCardText`): kind lines, names,
-versions, and values wrap with `wrapText` and the card expands to hold them.
-Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
-opens an argument list, index or generic, never inside a word. Only a word
-longer than a whole line is cut with an ellipsis, and the card's tooltip has it
-whole. If a value exceeds six lines, the card notes that the full value is in
-the detail panel.
+new routes instead. Diff cards show their data in full (`diffCardText`): kind
+lines, names, versions, and values wrap with `wrapText` and the card expands to
+hold them. Lines break only between words: after a space or one of
+`, . _ / - :`, or before a capital that starts a word inside a camelCase name or
+a `(`, `[` or `<` that opens an argument list, index or generic, never inside a
+word. Only a word longer than a whole line is cut with an ellipsis, and the
+card's tooltip has it whole. If a value exceeds six lines, the card notes that
+the full value is in the detail panel.
 
 Several props tailor how cards look and behave:
 

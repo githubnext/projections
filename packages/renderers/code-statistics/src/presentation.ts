@@ -72,7 +72,11 @@ export function rowPresentation({
   /** A row's status in words while emphasized, then its note, which the row shows whatever the highlighting. */
   const described = (item: Series) => {
     const status = item.entity && isChanged(item) && statusEmphasis(item) > 0.01 ? `, ${describeChange(item)}` : ''
-    const said = note(item)
+    // As the row draws it: each value that changed, old and new, else the note in words.
+    const valued = noteChanges(item)
+      ?.map(change => `${change.noun} ${change.before} to ${change.after}`)
+      .join(', ')
+    const said = valued ?? note(item)
     return `${status}${said ? `, ${said}` : ''}`
   }
   /** How strongly diff mode marks a row's change: its own emphasis for a language, the host's highlighting for a line kind. */

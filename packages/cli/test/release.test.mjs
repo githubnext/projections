@@ -279,7 +279,10 @@ test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then
     notes.body,
     `## Release Notes\n\nThis release's notes are in [CHANGELOG.md](${section}): they're longer than the 300 characters GitHub allows a release.\n\n${tail}`,
   )
-  assert.throws(() => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}), /without its notes/u)
+  assert.throws(
+    () => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}),
+    /is \d+ characters with its notes a link, over the 10 characters/u,
+  )
 })
 
 test("a code fence in the notes that never closes can't pair with one in dist's sections and take them", () => {

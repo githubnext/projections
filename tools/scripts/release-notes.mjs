@@ -165,15 +165,17 @@ export function fitReleaseBody(body, {changelog, fixesUrl, notesUrl = fixesUrl, 
     )
     if (bodyLength(linked) <= limit) return {body: linked, shortened: 'fixes'}
   }
+  // Without notes to shorten, the body as it is is dist's alone.
+  let rest = body
   if (notes) {
-    const linked = splice(
+    rest = splice(
       body,
       notes,
       `${notesHeading}\n\nThis release's notes are in [CHANGELOG.md](${notesUrl}): they're longer than ${allows}.\n\n`,
     )
-    if (bodyLength(linked) <= limit) return {body: linked, shortened: 'notes'}
+    if (bodyLength(rest) <= limit) return {body: rest, shortened: 'notes'}
   }
-  throw new Error(`The release body is ${bodyLength(body).toLocaleString('en-US')} characters without its notes, over ${allows}`)
+  throw new Error(`The release body is ${bodyLength(rest).toLocaleString('en-US')} characters with its notes a link, over ${allows}`)
 }
 
 /** Why `manifest`'s body doesn't fit a GitHub release, and what to shorten, or undefined when it fits. */

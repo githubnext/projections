@@ -42,13 +42,13 @@ export function chipPrefix(chip: Chip): string {
  */
 function unquoted(value: string): string {
   if (!value.startsWith('"')) return value
-  let text: string
+  let inner: string
   try {
-    text = String(JSON.parse(value))
+    inner = String(JSON.parse(value))
   } catch {
-    text = value.slice(1, -1)
+    inner = value.slice(1, -1)
   }
-  return text.trim() ? text : value
+  return inner.trim() ? inner : value
 }
 
 /**

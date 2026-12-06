@@ -58,7 +58,8 @@ static SET: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"<([A-Za-z_][\w.-]*)[\s/>]|(?i:[-/](?:p|property):)([A-Za-z_][\w.-]*)\s*=").expect("valid pattern")
 });
 
-/// The configuration need of the `extractor` proposal `definition`, for the project at `root` with `files`: the
+/// The configuration need of the `extractor` proposal `definition`, for the project at `root` with `files` (every one,
+/// those in directories that propose nothing too, as the extractor restores them all): the
 /// projects it restores that can be restored only with properties their build passes.
 pub(super) fn prepare(definition: &Value, extractor: &str, root: &Path, files: &[String]) -> Vec<Value> {
     if extractor != EXTRACTOR || definition["inputs"].get("projects").is_some() || definition["inputs"].get("assetsPaths").is_some() {

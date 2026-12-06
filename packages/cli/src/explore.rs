@@ -93,7 +93,7 @@ fn glob(pattern: &str) -> Result<regex::Regex> {
     regex::Regex::new(&expression).with_context(|| format!("Invalid detection pattern {pattern}"))
 }
 
-/// Files Git tracks or would track in the working tree, sorted.
+/// Files Git tracks or would track in the working tree, sorted, including those in [`IGNORED`] directories.
 fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     let listed = runner.git(
         root,
@@ -106,7 +106,6 @@ fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
         .filter(|path| !path.is_empty())
         .take(MAX_FILES)
         .map(|path| String::from_utf8_lossy(path).into_owned())
-        .filter(|path| !ignored(path))
         // A nested project proposes from its own files.
         .filter(|path| crate::project::prefix().is_empty() || path.starts_with(&format!("{}/", crate::project::prefix())))
         .collect();
@@ -128,7 +127,8 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
-    let listed = files(runner, root)?;
+    let every = files(runner, root)?;
+    let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
     // A nested project's definitions name its files relative to it.
     let project = |path: &String| match crate::project::prefix() {
@@ -136,6 +136,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
+    // Every file of the revision, as an extractor that reads them all (restoring every project, say) sees it.
+    let every: Vec<String> = every.iter().map(project).collect();
     let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
     let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
@@ -226,7 +228,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             django::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
-            nuget::prepare(&definition, id, root, &files),
+            nuget::prepare(&definition, id, root, &every),
         ]
         .concat();
         if !configuration.is_empty() {
@@ -475,6 +477,43 @@ mod tests {
         scip::locate_roots(root.path(), "scip-file-references", &mut found, &files[..1], |_| true);
         assert_eq!(found[0]["needs"][0]["kind"], "configuration");
         assert!(found[0]["definition"]["inputs"].get("root").is_none());
+    }
+
+    #[test]
+    fn the_nuget_need_names_projects_in_directories_that_propose_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(directory.path()).unwrap();
+        let output = std::process::Command::new("git")
+            .args(["init", "-q", "--template="])
+            .current_dir(&root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let versioned = "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Example\" Version=\"$(RELEASE_VERSION)\" /></ItemGroup></Project>";
+        // The proposal restores every project, those under test/ and examples/ too, though they propose nothing.
+        for (file, text) in [
+            ("src/App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />"),
+            ("test/Hosting/Hosting.csproj", versioned),
+            ("examples/Sample/Sample.csproj", versioned),
+        ] {
+            let path = root.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let found = candidates(&Runner::new(root.clone(), false), &root).unwrap();
+        let nuget = found
+            .iter()
+            .find(|candidate| candidate["extractor"] == "nuget-dependencies")
+            .unwrap_or_else(|| panic!("{found:?}"));
+        let message = nuget["needs"][0]["message"].as_str().unwrap_or_else(|| panic!("{nuget}"));
+        assert!(
+            message.starts_with(
+                "examples/Sample/Sample.csproj ($(RELEASE_VERSION)), test/Hosting/Hosting.csproj ($(RELEASE_VERSION)) can be restored only with"
+            ),
+            "{message}"
+        );
     }
 
     #[test]

@@ -2622,3 +2622,35 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
         "{adopted}"
     );
 }
+
+/// A uv.lock locking `starlette` at `version`.
+fn uv_lock(version: &str) -> String {
+    format!(
+        "version = 1\nrevision = 5\nrequires-python = \">=3.10\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = {{ virtual = \".\" }}\ndependencies = [\n    {{ name = \"starlette\" }},\n]\n\n[package.metadata]\nrequires-dist = [{{ name = \"starlette\" }}]\n\n[[package]]\nname = \"starlette\"\nversion = \"{version}\"\nsource = {{ registry = \"https://pypi.org/simple\" }}\n"
+    )
+}
+
+/// A uv.lock bump from one pre-release to another (`0.65b0` to `0.66b1`) only moves a version.
+#[test]
+fn a_python_pre_release_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\ndependencies = [\"starlette\"]\n",
+    )
+    .unwrap();
+    fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+}

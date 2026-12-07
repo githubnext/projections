@@ -1653,6 +1653,23 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
   )
 })
 
+test('a card titled with a long code name breaks it only between its words, as Identifier does', async () => {
+  const {EntityCard} = await import('../dist/react.js')
+  const card = renderToStaticMarkup(
+    createElement(EntityCard, {
+      id: 'procedure',
+      label: 'OrderPendingReview_DeleteByCollectionId',
+      titleFont: 'code',
+      selected: false,
+      onSelect: () => undefined,
+    }),
+  )
+  assert.match(
+    card,
+    /<span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
+  )
+})
+
 test('a card leads with its title, its kind above it, a subtitle under it and an aside at the end of its first line', async () => {
   const {EntityCard} = await import('../dist/react.js')
   const card = renderToStaticMarkup(

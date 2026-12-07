@@ -92,12 +92,13 @@ Build the bundle before the tests. The checks:
   (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
-  entity has the same box with highlighting on and off. While an animated
-  comparison plays, a growing mark (a chip's sign growing in, marked
-  `data-projections-grows` with its growth, 0 to 1, in `--projections-grow`) may
-  change its width and slide what shares its line, but the rows, lines and cards
-  holding it keep the box they have with every mark at its widest, and nothing
-  moves up or down.
+  entity has the same box with highlighting on and off, or the same place in
+  what scrolls around it (highlighting that scrolls a change into view moves
+  nothing). While an animated comparison plays, a growing mark (a chip's sign
+  growing in, marked `data-projections-grows` with its growth, 0 to 1, in
+  `--projections-grow`) may change its width and slide what shares its line, but
+  the rows, lines and cards holding it keep the box they have with every mark at
+  its widest, and nothing moves up or down.
 - `status-text`: While a change is emphasized (in the diff, after its step, or
   in a pane that shows it: Before its removals and changes, After its additions
   and changes), its entity states its status as text (Added, Removed, Modified,

@@ -3,6 +3,7 @@ import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
+import {canonicalTypeText, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
@@ -86,7 +87,38 @@ export function typeText(
       ? `${predicate.kind === ts.TypePredicateKind.AssertsIdentifier || predicate.kind === ts.TypePredicateKind.AssertsThis ? 'asserts ' : ''}${predicate.kind === ts.TypePredicateKind.This || predicate.kind === ts.TypePredicateKind.AssertsThis ? 'this' : predicate.parameterName}${predicate.type ? ` is ${type(predicate.type, seen)}` : ''}`
       : type(checker.getReturnTypeOfSignature(value), seen)
   }
-  const signature = (value: ts.Signature, seen: Trail = new Set()): string => {
+  /** Texts of function and conditional types, which a union or intersection writes in parentheses. */
+  const ungrouped = new Set<string>()
+  const grouped = (text: string): string => {
+    ungrouped.add(text)
+    return text
+  }
+  const operand = (text: string): string => (ungrouped.has(text) ? `(${text})` : text)
+  /**
+   * A union's text. The checker orders its constituents by type IDs, which unrelated code shifts, so they are written
+   * in text order; `true` and `false` together are `boolean`, as code writes it.
+   */
+  const union = (types: readonly ts.Type[], next: Trail): string => {
+    const booleans = types.filter(item => item.flags & ts.TypeFlags.BooleanLiteral).length === 2
+    return [
+      ...(booleans ? ['boolean'] : []),
+      ...types.filter(item => !booleans || !(item.flags & ts.TypeFlags.BooleanLiteral)).map(item => operand(type(item, next))),
+    ]
+      .toSorted(textOrder)
+      .join(' | ')
+  }
+  /**
+   * An optional member's or parameter's type as its annotation writes it: without the `undefined` its optionality
+   * adds, unless the annotation writes one, or its type depends on a type parameter, which could be `undefined`.
+   */
+  const asWritten = (value: ts.Type, at: ts.Node | undefined, seen: Trail): string => {
+    const rest = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
+    const [only] = rest ?? []
+    if (!rest || !only) return type(value, seen)
+    return rest.length === 1 ? type(only, seen) : union(rest, new Set(seen).add(value))
+  }
+  /** A signature's text, its return type after `separator`: `: ` as a member writes it, ` => ` as a function type does. */
+  const signature = (value: ts.Signature, seen: Trail = new Set(), separator = ': '): string => {
     const declaration = signatureDeclaration(value)
     return within(declaration, () => {
       const parameters = [...(value.thisParameter ? [value.thisParameter] : []), ...value.getParameters()]
@@ -96,9 +128,14 @@ export function typeText(
           const at = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? declaration
           if (!at) return parameter.name
           const parameterDeclaration = ts.isParameter(at) ? at : undefined
-          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${parameter.flags & ts.SymbolFlags.Optional || parameterDeclaration?.questionToken || parameterDeclaration?.initializer ? '?' : ''}: ${within(at, () => type(checker.getTypeOfSymbolAtLocation(parameter, at), seen))}`
+          const optional =
+            (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
+            parameterDeclaration?.questionToken !== undefined ||
+            parameterDeclaration?.initializer !== undefined
+          const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
+          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
         })
-        .join(', ')}): ${returnType}`
+        .join(', ')})${separator}${returnType}`
     })
   }
   const member = (symbol: ts.Symbol, seen: Trail = new Set()): string => {
@@ -106,11 +143,14 @@ export function typeText(
     return within(at, () => {
       // A mapped type's members are synthesized: they have a type but no declaration.
       const value = at ? checker.getTypeOfSymbolAtLocation(symbol, at) : checker.getTypeOfSymbol(symbol)
-      const calls = value.getCallSignatures()
-      const prefix = `${modifiers(symbol)} ${JSON.stringify(memberName(symbol))}${symbol.flags & ts.SymbolFlags.Optional ? '?' : ''}`.trim()
+      const optional = Boolean(symbol.flags & ts.SymbolFlags.Optional)
+      // An optional method's type is its function or `undefined`: it is written as a method, as its declaration is.
+      const defined = optional && value.isUnion() ? value.types.filter(item => !(item.flags & ts.TypeFlags.Undefined)) : [value]
+      const calls = defined.length === 1 && defined[0] ? defined[0].getCallSignatures() : []
+      const prefix = `${modifiers(symbol)} ${propertyKey(symbol)}${optional ? '?' : ''}`.trim()
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-        : `${prefix}: ${type(value, seen)}`
+        : `${prefix}: ${optional ? asWritten(value, at, seen) : type(value, seen)}`
     })
   }
   const tuple = (value: ts.Type, next: Trail): string => {
@@ -120,7 +160,11 @@ export function typeText(
       .getTypeArguments(reference)
       .map((argument, index) => {
         const flag = target.elementFlags[index] ?? ts.ElementFlags.Required
-        return `${flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic) ? '...' : ''}${type(argument, next)}${flag & ts.ElementFlags.Optional ? '?' : ''}${flag & ts.ElementFlags.Rest ? '[]' : ''}`
+        const text = type(argument, next)
+        // An element written with `?` or `[]` after it groups a function, conditional, union or intersection type.
+        const suffixed = flag & (ts.ElementFlags.Optional | ts.ElementFlags.Rest)
+        const element = suffixed && /[|&]/u.test(text) ? `(${text})` : suffixed ? operand(text) : text
+        return `${flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic) ? '...' : ''}${element}${flag & ts.ElementFlags.Optional ? '?' : ''}${flag & ts.ElementFlags.Rest ? '[]' : ''}`
       })
       .join(', ')}]`
   }
@@ -173,21 +217,29 @@ export function typeText(
           ),
         ),
     )
+    const callSignatures = value.getCallSignatures()
+    const constructSignatures = value.getConstructSignatures()
+    // A type that is only one call or construct signature is a function type, written as code writes one.
+    const [lone] = [...callSignatures, ...constructSignatures]
+    if (!parts.length && lone && callSignatures.length + constructSignatures.length === 1) {
+      return grouped(`${constructSignatures.length ? 'new ' : ''}${signature(lone, next, ' => ')}`)
+    }
     // Property order is irrelevant, but overload order controls resolution and inference.
-    const calls = value.getCallSignatures().map(call => signature(call, next))
-    const constructs = value.getConstructSignatures().map(call => `new ${signature(call, next)}`)
+    const calls = callSignatures.map(call => signature(call, next))
+    const constructs = constructSignatures.map(call => `new ${signature(call, next)}`)
     return `{ ${[...parts.toSorted(), ...calls, ...constructs].join('; ')} }`
   }
-  // The compiler printer handles conditional/mapped/template-literal and primitive types.
-  // It is tokenized to erase formatting; quoted import paths are normalized separately.
-  const printed = (value: ts.Type): string =>
-    checker
-      .typeToString(value, undefined, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias)
-      .replaceAll(
-        /import\("([^"]+)"\)/gu,
-        (_match, module: string) =>
-          `import(${JSON.stringify(path.isAbsolute(module) ? path.basename(module).replace(/\.[cm]?[jt]sx?$/u, '') : module)})`,
-      )
+  // The compiler printer handles conditional/mapped/template-literal and primitive types, in canonical order (see
+  // `canonicalNode`); quoted import paths are normalized separately.
+  const printed = (value: ts.Type): string => {
+    const {text, bare} = canonicalTypeText(checker, value)
+    const normalized = text.replaceAll(
+      /import\("([^"]+)"\)/gu,
+      (_match, module: string) =>
+        `import(${JSON.stringify(path.isAbsolute(module) ? path.basename(module).replace(/\.[cm]?[jt]sx?$/u, '') : module)})`,
+    )
+    return bare ? normalized : grouped(normalized)
+  }
   /** An object type's members, or the checker's text for any other type (and for a mapped type, which it keeps whole). */
   const structure = (value: ts.Type, next: Trail): string =>
     value.flags & ts.TypeFlags.Object && !((value as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped)
@@ -232,13 +284,8 @@ export function typeText(
   }
   /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */
   function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
-    if (value.isUnion()) {
-      return value.types
-        .map(item => type(item, next))
-        .toSorted()
-        .join(' | ')
-    }
-    if (value.isIntersection()) return value.types.map(item => type(item, next)).join(' & ')
+    if (value.isUnion()) return union(value.types, next)
+    if (value.isIntersection()) return value.types.map(item => operand(type(item, next))).join(' & ')
     if (value.flags & ts.TypeFlags.TypeParameter) return symbolOf(value)?.name ?? 'unknown'
     if (value.flags & ts.TypeFlags.StringLiteral) return JSON.stringify((value as ts.StringLiteralType).value)
     if (value.flags & ts.TypeFlags.NumberLiteral) return String((value as ts.NumberLiteralType).value)

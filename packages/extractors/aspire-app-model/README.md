@@ -47,34 +47,35 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    resource (`kinds.rs` names its kind from the method); variables hold
    builders, resources, constant strings or a resource's endpoint
    (`api.GetEndpoint("https")`). A name that isn't a variable may be a `const`
-   string field (`Services.WebApi`, or `WebApi` in its own file or through
-   `using static`) that the AppHost's project, or a project its project file
-   references, declares (`constants.rs`), concatenations of them included. A
-   call to a method the AppHost's project declares (in the same file, else in
-   another of its `.cs` files that names `IDistributedApplicationBuilder` or
-   `IResourceBuilder`; a C# 14 `extension(… builder)` block's members extend its
-   receiver) is followed, read in its own file, with its parameters bound to the
-   arguments (and defaults) and its type parameters to the call's type arguments
-   (`AddProject<TProject>` in a helper called as `AddService<Projects.Api>`), up
-   to 16 calls deep (a local function also sees its declaring method's locals).
-   A helper is followed even when named like an integration (`AddService`). A
-   call on the builder that is neither an integration's `Add*` nor a helper is
-   unresolved. `new T(…) { A = … }`, `new[] { … }` and collection expressions
-   are objects of what they hold: a member is what set it (a positional record's
-   by the position of its declaration's parameter), a member nothing set (a
-   computed property, such as one listing them all) any of them when each is
-   named, and a `foreach` over one binds its variable to each element. A
-   resource added more than once (in both branches of an `if`) is one entity.
-   Statements under `if`, `else`, `switch` or a loop mark what they add as
-   conditional, and so does what follows a `return` under a condition in a
-   helper. A value a condition chooses (a variable assigned in a branch,
-   `a ? b : c`, a helper's different returns) is every alternative, and a
-   reference to it is a conditional relationship to each. A `Main` method runs
-   as the entry point, and so does any other method that calls
-   `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
-   test fixture's instance method); other methods run only when called. A
-   project named by its directory (`AddProject("api", "../Api")`) is the one
-   project file there, as its `Projects.*` type would name it.
+   (or `static readonly string`) string field (`Services.WebApi`, or `WebApi` in
+   its own file or through `using static`) that the AppHost's project, or a
+   project its project file references, declares (`constants.rs`),
+   concatenations of them included. A call to a method the AppHost's project
+   declares (in the same file, else in another of its `.cs` files that names
+   `IDistributedApplicationBuilder` or `IResourceBuilder`; a C# 14
+   `extension(… builder)` block's members extend its receiver) is followed, read
+   in its own file, with its parameters bound to the arguments (and defaults)
+   and its type parameters to the call's type arguments (`AddProject<TProject>`
+   in a helper called as `AddService<Projects.Api>`), up to 16 calls deep (a
+   local function also sees its declaring method's locals). A helper is followed
+   even when named like an integration (`AddService`). A call on the builder
+   that is neither an integration's `Add*` nor a helper is unresolved.
+   `new T(…) { A = … }`, `new[] { … }` and collection expressions are objects of
+   what they hold: a member is what set it (a positional record's by the
+   position of its declaration's parameter), a member nothing set (a computed
+   property, such as one listing them all) any of them when each is named, and a
+   `foreach` over one binds its variable to each element. A resource added more
+   than once (in both branches of an `if`) is one entity. Statements under `if`,
+   `else`, `switch` or a loop mark what they add as conditional, and so does
+   what follows a `return` under a condition in a helper. A value a condition
+   chooses (a variable assigned in a branch, `a ? b : c`, a helper's different
+   returns) is every alternative, and a reference to it is a conditional
+   relationship to each. A `Main` method runs as the entry point, and so does
+   any other method that calls `DistributedApplication.CreateBuilder` and that
+   nothing in the file calls (a test fixture's instance method); other methods
+   run only when called. A project named by its directory
+   (`AddProject("api", "../Api")`) is the one project file there, as its
+   `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`
@@ -116,7 +117,9 @@ through helper extension methods. Its extractions are goldens
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Aspire
 scenario. `tests/fixtures/file-based` is a file-based AppHost with `#:project`
 directives, `tests/fixtures/shared-names` names its resources with a shared
-project's constants beside two test fixtures, and
-`tests/fixtures/resource-helpers` adds every resource through extension-block
-helpers in other files of its project (generic, record-returning and looping
-ones).
+project's constants beside two test fixtures, `tests/fixtures/resource-helpers`
+adds every resource through extension-block helpers in other files of its
+project (generic, record-returning and looping ones), and
+`tests/fixtures/layered` is a layered solution's AppHost that names every
+resource with a referenced Shared project's `const` and `static readonly`
+fields.

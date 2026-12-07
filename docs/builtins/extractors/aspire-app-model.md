@@ -63,9 +63,12 @@ xUnit, NUnit, MSTest, TUnit or `Aspire.Hosting.Testing`), and anything under a
   resource (`postgres.AddDatabase("catalogdb")`), whose name is a constant
   string: a literal, or a `const string` field (`Services.WebApi`, or `WebApi`
   through `using static`) that the AppHost's project or a project its project
-  file references declares, concatenations of constants included. The entity's
-  label is the resource's name, its kind comes from the method, and
-  `data.method` keeps the method itself:
+  file references declares, concatenations of constants included. A
+  `static readonly string` field initialized with a constant string counts too,
+  read in the order C# initializes them, so one that reads a later field of its
+  class is unresolved. An instance field, a field that isn't `readonly` or one
+  computed at run time doesn't count. The entity's label is the resource's name,
+  its kind comes from the method, and `data.method` keeps the method itself:
 
   <!-- prettier-ignore -->
   | Kind | Methods |

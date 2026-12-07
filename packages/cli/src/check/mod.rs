@@ -46,7 +46,9 @@ pub struct Options {
     /// Check this extractor output (what the extractor writes to stdout) for
     /// the single projection, instead of extracting the working tree.
     pub from: Option<PathBuf>,
-    pub timeout: Duration,
+    /// The time the renderer checks may take on each scenario, and `--png` to paint; `None` for each one's default
+    /// ([`stage::checks_timeout`], [`crate::snapshot::paint_timeout`]), which grows with the document.
+    pub timeout: Option<Duration>,
     pub cancel: Arc<AtomicBool>,
     /// Write or rewrite comparator tests' snapshots.
     pub update: bool,

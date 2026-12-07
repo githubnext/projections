@@ -130,9 +130,7 @@ impl Runner {
         if crate::environment::reads_files(definition) {
             let mut upstream = Vec::new();
             for (name, entry) in crate::environment::checkout_upstreams(definition) {
-                // Named as its run is (`<id>.<name>`), so a proposal's upstream keys the proposal's environment.
-                let built_in = json!({"id": format!("{}.{name}", definition["id"].as_str().unwrap_or_default()),
-                    "extractor": entry["extractor"], "inputs": entry["inputs"], "execution": definition["execution"]});
+                let built_in = json!({"extractor": entry["extractor"], "inputs": entry["inputs"], "execution": definition["execution"]});
                 upstream.push(json!([name, self.dependencies(examined, program, &built_in, false)?]));
             }
             return Ok(if upstream.is_empty() {
@@ -141,7 +139,7 @@ impl Runner {
                 json!({"upstream": upstream})
             });
         }
-        if let Some(environment) = self.environment_for(program, definition)?
+        if let Some(environment) = self.environment_of(program)?
             && let selected = crate::environment::selected(definition, &environment.prepare)
             && !selected.is_empty()
             && self.trust

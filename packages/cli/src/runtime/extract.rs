@@ -57,6 +57,10 @@ impl Runner {
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
+        // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
+        // and everything it builds on (an upstream extraction, CI's extraction it may reuse) come from there.
+        let working = self.proposal_program(program, definition)?;
+        let program = working.as_ref().unwrap_or(program);
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
@@ -76,7 +80,7 @@ impl Runner {
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.
         let mut unprojected = None;
-        if examined.is_commit() && self.same_environment_for(examined, program, definition)? {
+        if examined.is_commit() && self.same_environment(examined, program)? {
             match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),

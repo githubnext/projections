@@ -268,10 +268,14 @@ try {
     proved.go = true
   }
 
-  // Django: the embedded Python helper runs and reports the missing framework.
+  // Django: the embedded Python helper runs and reports the missing framework. The settings module exists, so the
+  // subject is present and the helper runs; Django itself isn't installed.
   const python = find(windows ? 'python' : 'python3')
   if (!python) skip('python', 'python is not on PATH')
   else {
+    await mkdir(path.join(repo, 'missing'), {recursive: true})
+    await writeFile(path.join(repo, 'missing/__init__.py'), '')
+    await writeFile(path.join(repo, 'missing/settings.py'), 'INSTALLED_APPS = []\n')
     await writeFile(
       path.join(repo, '.github/projections/django.json'),
       JSON.stringify({id: 'django', renderer: 'graph', extractor: 'django-schema', inputs: {settings: 'missing.settings', python}}),

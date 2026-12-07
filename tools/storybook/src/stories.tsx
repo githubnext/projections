@@ -1,6 +1,6 @@
 // Shared story arguments, loaders and consumer content for both UIs' stories.
 import type {ReactNode} from 'react'
-import type {Extraction} from '@githubnext/projections-schemas'
+import type {Extraction, Verification, VerificationResult} from '@githubnext/projections-schemas'
 import {
   encodeTarget,
   propertyPath,
@@ -102,6 +102,97 @@ export function sampleAnnotations(item: Fixture): TargetAnnotation[] {
       ? [{target: {kind: 'relationship' as const, id: relationship.id, side}, label: 'Needs review', tone: 'done' as const}]
       : []),
   ]
+}
+
+/** A rule's result in `sampleVerification`. */
+function sampleResult(rule: string, body: VerificationResult['body'], violations: VerificationResult['violations']): VerificationResult {
+  const unexcepted = violations.filter(violation => violation.exception === undefined).length
+  return {
+    rule,
+    description: `The ${rule} rule.`,
+    body,
+    level: 'required',
+    outcome: violations.length ? 'violation' : 'pass',
+    coverage: 'complete',
+    selected: violations.length,
+    violations,
+    enforcement: unexcepted ? 'fail' : 'pass',
+    excepted: violations.length - unexcepted,
+    unexcepted,
+    staleExceptions: [],
+    looseExceptions: [],
+    movedExceptions: [],
+    pointer: '/rules/0',
+    takesExceptions: true,
+  }
+}
+
+/**
+ * A verification of the scenario's extraction (its After), as `projections enforce` would write one: a relationship
+ * that breaks a rule, a cycle through two entities, an excepted violation and a rule that couldn't judge it.
+ */
+export function sampleVerification(item: Fixture): Verification {
+  const {entities, relationships}: Pick<Extraction, 'entities' | 'relationships'> = item.after ??
+    item.extraction ?? {entities: [], relationships: []}
+  const [first, second, third] = entities
+  const relationship = relationships[0]
+  const evidence = (ids: string[], relationshipIds: string[] = []) => ({entities: ids, relationships: relationshipIds})
+  return {
+    format: 'projections.verification',
+    version: 0,
+    projection: 'scenario',
+    revision: null,
+    extraction: {digest: null, inputs: {}, canonicalInputs: true, completenessDeclared: false},
+    rules: {path: '.github/projections/scenario.rules.yaml', digest: 'sha256:0'},
+    exceptions: {current: true, recordedWith: null, extractor: null},
+    selectors: {},
+    enforcement: 'fail',
+    results: [
+      ...(relationship
+        ? [
+            sampleResult('layers-depend-downward', 'never', [
+              {
+                from: relationship.from,
+                to: relationship.to,
+                message: `\`${relationship.from}\` depends on \`${relationship.to}\`, above it (layers-depend-downward).`,
+                evidence: evidence([relationship.from, relationship.to], [relationship.id]),
+              },
+            ]),
+          ]
+        : []),
+      ...(first && second
+        ? [
+            sampleResult('no-cycles', 'no-cycles', [
+              {
+                members: [first.id, second.id],
+                message: `\`${first.id}\` and \`${second.id}\` depend on each other (no-cycles).`,
+                evidence: evidence([first.id, second.id]),
+              },
+            ]),
+          ]
+        : []),
+      ...(third
+        ? [
+            sampleResult('owned', 'must', [
+              {
+                entity: third.id,
+                message: `\`${third.id}\` has no owner (owned).`,
+                evidence: evidence([third.id]),
+                exception: '/rules/2/exceptions/0',
+                reason: 'Shared by every team.',
+              },
+            ]),
+          ]
+        : []),
+      {
+        ...sampleResult('documented', 'must', []),
+        outcome: 'inconclusive',
+        coverage: 'partial',
+        missing: ['data.docs'],
+        enforcement: 'warn',
+      },
+    ],
+  }
 }
 
 /** A consumer's details content: the selection's targets and where the renderer draws the selected item. */

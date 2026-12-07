@@ -2,7 +2,7 @@
 //!
 //! Runs `helper/django_schema.py` with the project's own Python environment.
 
-use anyhow::{Result, ensure};
+use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{
     Context, Descriptor, Trust, database_extraction, execute, extraction, input, parse_json, pre_exported_schema, strings,
 };
@@ -21,7 +21,14 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"settings":"Django settings module","python":"Python interpreter; default python3","database":"Database alias whose backend gives column types; default default","snapshot":"Pre-exported effective schema"}),
+        inputs: json!({
+            "settings": "Django settings module",
+            "root": "The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root",
+            "apps": "The app labels whose tables to keep; default every installed app",
+            "python": "Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3",
+            "database": "Database alias whose backend gives column types; default default",
+            "snapshot": "Pre-exported effective schema",
+        }),
         template_inputs: Some(json!({"settings":"app.settings"})),
         template_execution: None,
         detects: &["**/models.py", "**/models/__init__.py"],
@@ -69,10 +76,18 @@ pub fn collect(cx: &Context) -> Result<Value> {
         env.get("DJANGO_SETTINGS_MODULE").is_some_and(|s| !s.trim().is_empty()),
         "Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable"
     );
+    let root_input = match d["inputs"].get("root") {
+        Some(value) => Some(projections_extractor_sdk::text(value, "inputs.root")?),
+        None => None,
+    };
+    if let Some(directory) = root_input {
+        projections_extractor_sdk::relative_path(directory).context("inputs.root must be a directory relative to the project")?;
+    }
     // A revision without the settings module (before the project was added) has no
-    // schema. Its file may be anywhere Python could import it from (a `src/`
-    // layout, beside `manage.py`), so only a revision with none anywhere lacks it.
-    if !settings_exist(cx, env["DJANGO_SETTINGS_MODULE"].trim())? {
+    // schema. Without inputs.root its file may be anywhere Python could import it
+    // from (a `src/` layout, beside `manage.py`), so only a revision with none
+    // anywhere lacks it; with it, the module is under that directory.
+    if !settings_exist(cx, env["DJANGO_SETTINGS_MODULE"].trim(), root_input)? {
         return Ok(extraction("database/v0", vec![], vec![], None));
     }
     let helper = cx.helper(
@@ -93,10 +108,17 @@ pub fn collect(cx: &Context) -> Result<Value> {
 }
 
 /// Whether the revision has a file that could be the settings `module`: a
-/// `<module path>.py` or `<module path>/__init__.py` at any depth.
-fn settings_exist(cx: &Context, module: &str) -> Result<bool> {
+/// `<module path>.py` or `<module path>/__init__.py` at any depth, or in `root`
+/// when the definition names the import root.
+fn settings_exist(cx: &Context, module: &str, root: Option<&str>) -> Result<bool> {
     let path = module.replace('.', "/");
-    let patterns = [format!("**/{path}.py"), format!("**/{path}/__init__.py")];
+    // `site/.`, `./site/` and, on Windows, `site\.` are `site`, as Python resolves them.
+    let under = match root.map(projections_extractor_sdk::repository_path).transpose()? {
+        Some(root) if !root.is_empty() => format!("{root}/"),
+        Some(_) => String::new(),
+        None => "**/".to_owned(),
+    };
+    let patterns = [format!("{under}{path}.py"), format!("{under}{path}/__init__.py")];
     cx.subject_matches_any(&patterns.each_ref().map(String::as_str), cx.files()?)
 }
 
@@ -123,7 +145,13 @@ mod tests {
         fs::create_dir_all(root.join("src/shop/settings")).unwrap();
         fs::write(root.join("src/shop/settings/__init__.py"), "").unwrap();
         let cx = testing::trusted(&root, definition);
-        assert!(settings_exist(&cx, "shop.settings").unwrap());
+        assert!(settings_exist(&cx, "shop.settings", None).unwrap());
         assert!(cx.missing_inputs().is_empty());
+        // With inputs.root, only the module under it counts.
+        let cx = testing::trusted(&root, json!({"id": "schema", "extractor": ID}));
+        assert!(settings_exist(&cx, "shop.settings", Some("src")).unwrap());
+        assert!(settings_exist(&cx, "shop.settings", Some("./src/.")).unwrap());
+        assert!(!settings_exist(&cx, "shop.settings", Some("web")).unwrap());
+        assert_eq!(cx.missing_inputs(), ["web/shop/settings.py", "web/shop/settings/__init__.py"]);
     }
 }

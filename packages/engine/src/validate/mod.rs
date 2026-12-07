@@ -22,9 +22,13 @@ pub const SCHEMAS: &[&str] = &[
     "database/v0",
     "architecture/v0",
 ];
-pub const MAX_EXTRACTION_BYTES: usize = 8 * 1024 * 1024;
-pub const MAX_ENTITIES: usize = 10_000;
-pub const MAX_RELATIONSHIPS: usize = 50_000;
+/// The hard ceilings on one extraction, whatever its definition allows: the
+/// runner bounds each extraction by its definition's `execution.maxOutputBytes`
+/// (64 MiB by default) and `execution.maxEntities` (50,000), which may rise to
+/// these and no further.
+pub const MAX_EXTRACTION_BYTES: usize = 128 * 1024 * 1024;
+pub const MAX_ENTITIES: usize = 250_000;
+pub const MAX_RELATIONSHIPS: usize = 500_000;
 
 /// Checks identity claims and endpoints. Several items of one collection may
 /// claim the same previous ID, which declares a split. A claim may not name

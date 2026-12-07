@@ -63,6 +63,45 @@ The extraction cache is capped at 512 MiB across all repositories (override with
 `PROJECTIONS_EXTRACTION_CACHE_BYTES`) and evicts least-recently-used entries.
 Pass `--no-cache` to bypass it; deleting it manually is always safe.
 
+## Toolchain caches
+
+A toolchain an extractor runs keeps what it builds in a cache, and a sweep
+builds a slightly different set of dependencies for every revision. So the
+toolchains extractors run build into caches Projections keeps under
+`toolchains/` in the same per-user cache directory, never into your own:
+
+| Cache          | Directory             | Variable  | Default budget | Budget variable              |
+| -------------- | --------------------- | --------- | -------------- | ---------------------------- |
+| Go build cache | `toolchains/go-build` | `GOCACHE` | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES` |
+
+Every extractor the runner starts on this machine gets the cache in its
+variable, replacing any value the definition grants, so `go-public-api`, a Go
+starter and any other extractor that runs `go` build there rather than in
+`~/.cache/go-build`. When the per-user cache can't hold it, an extraction gets a
+private one in its temporary directory instead, removed when it ends.
+Containerized runs keep the container's own. The cache is shared by every
+extraction and every sweep, so a repeat sweep stays warm.
+
+Between the revisions of a sweep, and when you run `projections cache prune`, a
+cache over its budget is trimmed: its least recently used files (Go marks the
+entries it uses) are removed until it holds three quarters of the budget, so it
+isn't trimmed again after every revision. Its use stays near its budget during a
+sweep, not just after it. Because a tool may read what it cached a moment ago,
+trimming waits for the extractions this process is running and holds new ones
+back until it's done, and it leaves a cache alone while another Projections
+process is extracting with it (`cache prune` reports it as busy).
+
+Set a budget in bytes with the budget variable or in your
+[user configuration](environments.md) (`config.json`); the variable wins:
+
+```json
+{"toolchainCaches": {"go": {"budgetBytes": 4294967296}}}
+```
+
+`projections doctor` shows each cache's size, budget and directory, and warns
+when one is over its budget. Deleting a toolchain cache is always safe: the
+toolchain rebuilds what it needs.
+
 ## Generation store
 
 [Generated values](../contracts/extractions.md#generated-values)—such as

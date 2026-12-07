@@ -2,7 +2,8 @@
 import Type from 'typebox'
 import {CliErrorReportSchema, Count, DefinitionDiagnosticSchema, Document, Nullable, Passed} from './cli-common.js'
 import {Identifier} from './definition.js'
-import {Closed, define, Dictionary} from './support.js'
+import {annotated, Closed, define, Dictionary} from './support.js'
+import {VerificationSchema} from './verification.js'
 
 // Check ----------------------------------------------------------------------------------------------------------
 
@@ -99,6 +100,11 @@ export const CheckStepSchema = define(
     diagnostics: Type.Optional(Type.Array(ComparatorTestDiagnosticSchema, {description: 'Why the comparator test file is invalid.'})),
     written: Type.Optional(Type.Array(Type.String(), {description: 'The snapshots `--update` wrote.'})),
     coverage: Type.Optional(ComparatorCoverageSchema),
+    verification: Type.Optional(
+      annotated(VerificationSchema, {
+        description: "On a structural rules step: what enforcing the rules found in the working tree's extraction.",
+      }),
+    ),
   }),
 )
 
@@ -181,6 +187,31 @@ export const CliWorkspaceCleanSchema = define(
     'projections.workspace-clean',
     {removed: Type.Array(Type.String(), {description: 'The workspaces removed; busy ones are kept.'})},
     {description: 'The workspaces `projections workspace clean --json` removed.'},
+  ),
+)
+
+/** The JSON Schema of `projections.cache-prune`, what `projections cache prune --json` prints. */
+export const CliCachePruneSchema = define(
+  'cli/cache-prune',
+  undefined,
+  Document(
+    'projections.cache-prune',
+    {
+      caches: Type.Array(
+        Closed({
+          id: Type.String({description: 'The cache: `go` for the Go build cache.'}),
+          title: Type.String(),
+          path: Type.String(),
+          budget: Count,
+          before: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes before trimming.'}),
+          after: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes after trimming.'}),
+          removed: Count,
+          busy: Type.Boolean({description: 'Whether another Projections process was extracting with it, so it was left alone.'}),
+        }),
+        {description: 'Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.'},
+      ),
+    },
+    {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},
   ),
 )
 

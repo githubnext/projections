@@ -28,7 +28,7 @@ run(
     'wasm32-unknown-unknown',
     '--lib',
   ],
-  {...process.env, CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: '-C link-arg=--max-memory=536870912'},
+  {...process.env, CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: '-C link-arg=--max-memory=4294967296'},
 )
 run(process.execPath, ['packages/comparators/default/scripts/build.mjs'])
 run(process.execPath, ['packages/engine/js/scripts/validators.mjs'])

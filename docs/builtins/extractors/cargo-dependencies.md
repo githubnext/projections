@@ -58,13 +58,13 @@ and `--trust` is not required, though the file must exist and stay up to date in
 every revision you compare. Metadata generated with `--no-deps` is rejected
 because it lacks the resolved graph.
 
-Each resolved crate becomes a `package` entity with its `version`, its `source`
-(a registry, a Git repository, or `local`), and a `workspaceMember` flag. Each
-dependency becomes a `depends-on` relationship carrying the name it is imported
-under (including aliases when renamed), its kinds (`normal`, `dev`, `build`),
-and any target conditions. Entity IDs combine the crate's name and source
-without its version, so upgrading a crate shows up as a single modified package
-rather than a removal and an addition.
+Each resolved crate becomes a `package` entity with its `name`, its `version`,
+its `source` (a registry, a Git repository, or `local`), and a `workspaceMember`
+flag. Each dependency becomes a `depends-on` relationship carrying the name it
+is imported under (including aliases when renamed), its kinds (`normal`, `dev`,
+`build`), and any target conditions. Entity IDs combine the crate's name and
+source without its version, so upgrading a crate shows up as a single modified
+package rather than a removal and an addition.
 
 ## Options
 

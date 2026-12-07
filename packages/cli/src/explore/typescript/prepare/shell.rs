@@ -2,9 +2,9 @@
 
 use super::basename;
 
-/// A step's commands: its own, or a `sh -c` script's, split at `&&`, `||`, `;`, `&` and `|`; None for a script this
-/// can't read.
-pub(super) fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
+/// A step's commands: its own, or a `sh -c` script's, split at `&&`, `||`, `;`, `&`, `|` and unquoted newlines; None for
+/// a script this can't read.
+pub(in crate::explore) fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
     let shell = |program: &str| matches!(basename(program), "sh" | "bash" | "zsh");
     let [program, flag, script, ..] = run else {
         return (!run.is_empty()).then(|| vec![run.to_vec()]);
@@ -52,7 +52,11 @@ fn shell_words(script: &str) -> Option<Vec<(String, bool)>> {
                     }
                 }
             }
-            '\\' => word.get_or_insert_with(String::new).push(characters.next()?),
+            // A backslash before a newline continues the line.
+            '\\' => match characters.next()? {
+                '\n' => {}
+                escaped => word.get_or_insert_with(String::new).push(escaped),
+            },
             '$' | '`' | '<' | '>' | '(' | ')' => return None,
             '&' | '|' | ';' => {
                 if let Some(done) = word.take() {
@@ -62,6 +66,13 @@ fn shell_words(script: &str) -> Option<Vec<(String, bool)>> {
                     characters.next();
                 }
                 words.push((character.to_string(), true));
+            }
+            // An unquoted newline ends a command, as `;` does.
+            '\n' => {
+                if let Some(done) = word.take() {
+                    words.push((done, false));
+                }
+                words.push((";".to_owned(), true));
             }
             character if character.is_whitespace() => {
                 if let Some(done) = word.take() {

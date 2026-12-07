@@ -3,7 +3,8 @@ name: Release approval
 # announces the release only when it succeeds. A person approves the `release` environment, and only then are the
 # release's assets attested, so neither a release nor its attestations exist without that approval. GitHub creates an
 # environment a job names that doesn't exist, without protection, so the check fails closed first: the environment
-# must exist, require a reviewer and let only v*.*.* tags deploy. See docs/maintainers/releasing.md.
+# must exist, require a reviewer and let only v*.*.* tags deploy. Once approved, it drafts the release with its notes,
+# which dist's announce job publishes with the assets (create-release = false). See docs/maintainers/releasing.md.
 on:
   workflow_call:
     inputs:
@@ -85,3 +86,53 @@ jobs:
       - uses: actions/attest@v4.2.2
         with:
           subject-path: artifacts/*
+  draft:
+    name: Draft the release
+    needs: approve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Drafting the release needs contents: write; nothing is drafted before a person approves it.
+    permissions:
+      contents: write
+    steps:
+      # The release's own notes script and CHANGELOG.md, for the link that replaces notes too long for GitHub.
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            CHANGELOG.md
+            tools/scripts/release-notes.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # The notes come from the file, never an environment variable or argument: Linux limits each to 128 KiB, and a
+      # release's notes can be longer (v0.3.5).
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: artifacts-dist-manifest
+          path: manifest
+      - name: Draft the release with its notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/release"
+          node tools/scripts/release-notes.mjs draft --manifest manifest/dist-manifest.json --tag "$TAG" --changelog CHANGELOG.md --out "$release"
+          title=$(cat "$release/title")
+          prerelease=
+          if [ "$(cat "$release/prerelease")" = true ]; then prerelease=yes; fi
+          # A rerun replaces its own draft, so announce uploads to a draft without assets (its upload doesn't replace
+          # any); a published release is never changed.
+          if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null); then
+            if [ "$draft" != true ]; then
+              echo "::error title=$TAG is already published::A published release is never changed. Nothing was published."
+              exit 1
+            fi
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft ${prerelease:+--prerelease} --verify-tag --title "$title" --notes-file "$release/notes.md"
+          echo "Drafted $TAG; the announce job uploads its assets and publishes it."

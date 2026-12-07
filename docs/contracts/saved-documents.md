@@ -25,9 +25,12 @@ extraction in a saved document with `format: "projections.extraction"` and
 
 Extractors never write provenance themselves—the runner attaches it. Provenance
 captures the immutable revision, actual dirty state, extractor metadata,
-definition and its digest, reproducibility class, and any limitations. When the
-runner executes an extractor, it also records `execution` to describe how that
-run happened:
+definition and its digest, reproducibility class, and any limitations. A
+built-in extractor's `extractor.version` is its identity version, which changes
+whenever a release changes how it writes IDs (see
+[structural rules](structural-rules.md#identity-versions)); a command extractor
+is `unversioned`. When the runner executes an extractor, it also records
+`execution` to describe how that run happened:
 
 - `source` records where the extraction came from (`local-in-place`,
   `local-git-objects`, `local-workspace`, `local-materialized`, or `ci` when
@@ -90,6 +93,13 @@ saved document per projection at `projections/<id>.json`:
 }
 ```
 
+A projection with [structural rules](structural-rules.md) also has its
+verification document beside its extraction, at
+`projections/<id>.verification.json`, and its entry records it:
+`"verification": {"path": "projections/<id>.verification.json", "sha256": "<hex>", "enforcement": "pass"}`,
+or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
+enforced.
+
 For a push event, `subject` is
 `{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
 request run projects the commit the job checked out unless the Action's
@@ -108,7 +118,8 @@ a reviewable change exists), `extracted` (the projected commit's saved
 extraction, on a push or a pull request without `compare`), `head-only` and
 `base-only` (a single side's saved extraction), and `error` (no document, with
 bounded diagnostics). Each entry's `sha256` hashes the document file's bytes.
-Artifacts hold at most 60 projections and 8 MiB per document.
+Artifacts hold at most 60 projections and 320 MiB per document: a comparison of
+two extractions at their 128 MiB ceiling, and more.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:

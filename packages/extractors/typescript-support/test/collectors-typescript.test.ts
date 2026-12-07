@@ -188,7 +188,7 @@ test('signatures write members as their declarations do: `boolean`, function typ
     }
     export declare function configure(options?: Options, retries?: number): void;
     export interface Sign { pdf: string; options: { level: number } }
-    export function sign({ pdf, options: { level: depth = 1 } }: Sign, [first, , ...rest]: string[] = []): number { return pdf.length + depth + first.length + rest.length }
+    export function sign({ pdf, options: { level: depth = 1 } }: Sign, [first, , ...rest]: string[] = [], [, ]: number[] = []): number { return pdf.length + depth + first.length + rest.length }
     export type Loose = 'a' | (string & {});
     export interface Factory { "new"(): void }
     interface Box<T, U> { value?: T & U }
@@ -216,7 +216,10 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('either'), 'either: (() => void) | string')
     assert.equal(signature('configure'), 'configure(options?: Options, retries?: number): void')
     // A destructured parameter by its pattern, without its defaults, and an empty object type as code writes it.
-    assert.equal(signature('sign'), 'sign({ pdf, options: { level: depth } }: Sign, [first, , ...rest]?: Array<string>): number')
+    assert.equal(
+      signature('sign'),
+      'sign({ pdf, options: { level: depth } }: Sign, [first, , ...rest]?: Array<string>, [,]?: Array<number>): number',
+    )
     assert.equal(signature('Loose'), 'type Loose = "a" | string & {}')
     assert.equal(signature('new'), '"new"(): void', 'a method named `new` is not a construct signature')
     assert.equal(signature('box'), 'box: { value?: string | undefined }', 'a generic type keeps its `undefined`')

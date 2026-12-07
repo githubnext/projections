@@ -117,6 +117,9 @@ export function parameterName(name: ts.BindingName): string {
     return `${item.dotDotDotToken ? '...' : ''}${property}${parameterName(item.name)}`
   }
   const elements = name.elements.map(element)
-  if (ts.isArrayBindingPattern(name)) return `[${elements.join(', ')}]`
+  // A trailing hole needs its comma: `[first, ,]` takes two elements, `[first, ]` one.
+  const last = name.elements.at(-1)
+  const hole = last !== undefined && ts.isOmittedExpression(last)
+  if (ts.isArrayBindingPattern(name)) return `[${elements.join(', ')}${hole ? ',' : ''}]`
   return elements.length ? `{ ${elements.join(', ')} }` : '{}'
 }

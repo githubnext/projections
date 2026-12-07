@@ -810,6 +810,33 @@ test('frame-edges fails a rounded corner whose fill is painted over its edge, in
   ])
 })
 
+test('region-insets fails text of several lines against a change region, once per region kind and side', async () => {
+  const insetDriver = flush => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'insets' ? flush : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [passing] = await runChecks(insetDriver([]), subject, {checks: ['region-insets']})
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [failing] = await runChecks(
+    insetDriver([
+      {element: 'li.pk-relationship.pk-region[data-entity-id="a"]', side: 'left', gap: 3},
+      {element: 'li.pk-relationship.pk-region[data-entity-id="b"]', side: 'left', gap: 3},
+    ]),
+    subject,
+    {checks: ['region-insets']},
+  )
+  assert.equal(failing.status, 'fail')
+  // Two regions alike, at full and phone width, are one line.
+  assert.deepEqual(failing.details, [
+    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region that holds several lines (the kit\'s `RelationshipItem` does) (4 like it)',
+  ])
+})
+
 test('label-centring fails a label off its centre, once per kind, saying which way', async () => {
   const labelDriver = labels => ({
     async load() {

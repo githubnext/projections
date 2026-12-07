@@ -82,6 +82,21 @@ impl Parser<'_> {
         if self.at_expression_end() {
             return Ok(first);
         }
+        // `a + b + …`: its operands, as an operations list may be concatenated.
+        if self.peek_op("+") {
+            let mut operands = vec![first];
+            while self.peek_op("+") {
+                self.position += 1;
+                match self.unary() {
+                    Ok(operand) => operands.push(operand),
+                    Err(_) => break,
+                }
+            }
+            if self.at_expression_end() && operands.len() > 1 {
+                return Ok(Expr::Sum(operands, self.text(from)));
+            }
+            self.position = from;
+        }
         // An operator, a conditional or a comparison: the whole expression is kept as written.
         self.skip_expression();
         Ok(Expr::Opaque(self.text(from)))

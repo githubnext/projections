@@ -327,11 +327,12 @@ accept token scale steps rather than raw lengths or colors—this is how
   `label` uses the `title` role (`titleFont="code"` for code identifiers), with
   optional muted slots for `kind` above it ("Job", "Service"), a one-line
   `subtitle` below it ("6 runs · fail-fast off"), `aside` at the end of the
-  first line (a timeout), and `icon`, a subject icon before the kind word.
-  `Facts` in a card align with its title; `change` adds a status footer band.
-- `RelationshipList` and `RelationshipItem` list a card's relationships, each a
-  selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
-  `changeText`.
+  first line (such as a timeout), and `icon`, a subject icon before the kind
+  word. `Facts` placed directly inside a card align with its title; `change`
+  adds a status footer band, as graph cards have.
+- `RelationshipList` and `RelationshipItem` list a card's relationships: units
+  with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
+  children are blocks (a `Stack` of lines) is padded inside its tint.
 - `Facts` and `Fact` (an item's facts as a key-value list) and `ValueList` (a
   list of values with changes marked inline, not in pills): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).

@@ -32,8 +32,8 @@ pub fn signature(route: &Route) -> String {
     if let Some(name) = &route.name {
         signature.push_str(&format!(" as {name}"));
     }
-    if !route.own_constraints.is_empty() {
-        signature.push_str(&format!(" constraints {}", route.own_constraints.join(", ")));
+    if !route.listed_constraints.is_empty() {
+        signature.push_str(&format!(" constraints {}", route.listed_constraints.join(", ")));
     }
     if !route.defaults.is_empty() {
         signature.push_str(&format!(" defaults {}", route.defaults.join(", ")));
@@ -63,11 +63,12 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved], scopes: 
     for scope in scopes {
         let identity = unique(id("scope", app, &scope.path, ""));
         ids.insert(scope.index, identity.clone());
+        let constraints: Vec<&str> = scope.constraints.iter().map(|c| c.text.as_str()).collect();
         entities.push(json!({
             "id": identity, "kind": "scope", "label": scope.path, "confidence": "authoritative",
             "data": {
-                "signature": format!("constraints {}", scope.constraints.join(", ")),
-                "path": scope.path, "constraints": scope.constraints,
+                "signature": format!("constraints {}", constraints.join(", ")),
+                "path": scope.path, "constraints": constraints,
                 "scope": scope.parent.as_ref().map(|parent| &ids[&parent.index]),
             },
             "evidence": evidence(&scope.source, scope.line),
@@ -86,7 +87,7 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved], scopes: 
             "data": {
                 "signature": signature(route), "verbs": route.verbs, "path": route.path, "pattern": route.pattern,
                 "controller": route.controller, "action": route.action, "endpoint": route.endpoint, "name": route.name,
-                "constraints": route.own_constraints, "defaults": route.defaults, "conditions": route.conditions,
+                "constraints": route.listed_constraints, "defaults": route.defaults, "conditions": route.conditions,
                 "scope": route.scope.as_ref().map(|scope| &ids[&scope.index]),
             },
             "evidence": evidence(&route.source, route.line),

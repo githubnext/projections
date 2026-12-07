@@ -43,7 +43,7 @@ function selectedOwners(root: string, configs: string[], entryFiles: string[]): 
     const above = configs
       .map(config => path.resolve(root, config))
       .filter(config => entry.startsWith(path.dirname(config) + path.sep))
-      .toSorted((a, b) => b.length - a.length)[0]
+      .toSorted((a, b) => path.dirname(b).length - path.dirname(a).length)[0]
     if (above) owners.set(entry, above)
   }
   return owners

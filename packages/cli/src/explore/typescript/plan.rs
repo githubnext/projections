@@ -179,11 +179,17 @@ fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BT
 static DECLARED_MODULE: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r#"(?m)^\s*declare\s+module\s+['"]([^'"]+)['"]"#).ok());
 
+/// A top-level line that imports or exports something, which makes a declaration file a module rather than a bundle.
+static TOP_LEVEL_MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^(?:import|export)\b").ok());
+
 /// Whether a subpath's types are a bundle of its package's ambient module declarations (`declare module "pkg/sub"`,
 /// as dts-buddy writes) that declares no module for the subpath: the extractor finds no API for it there, so the
 /// proposal leaves it out. A types-only subpath the bundle doesn't declare is one the package's types don't describe.
+/// A declaration file that is a module (it imports or exports at its top level) exports its own API, whatever modules
+/// it augments, so it is no bundle.
 fn undeclared(project: &Path, name: &str, export: &Export) -> bool {
-    let Some(pattern) = DECLARED_MODULE.as_ref() else {
+    let (Some(pattern), Some(module)) = (DECLARED_MODULE.as_ref(), TOP_LEVEL_MODULE_SYNTAX.as_ref()) else {
         return false;
     };
     let own = |module: &str| module == name || module.strip_prefix(name).is_some_and(|rest| rest.starts_with('/'));
@@ -193,6 +199,9 @@ fn undeclared(project: &Path, name: &str, export: &Export) -> bool {
             let Ok(text) = std::fs::read_to_string(project.join(target)) else {
                 return false;
             };
+            if module.is_match(&text) {
+                return false;
+            }
             let declared: Vec<&str> = pattern
                 .captures_iter(&text)
                 .filter_map(|found| found.get(1))
@@ -310,7 +319,9 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
     // broader than the entry points would check its tests and scripts too, which may not compile on their own.
+    // A subpath left out (`undeclared`) is one the extractor would otherwise read from the manifest by itself.
     let explicit = package.skipped
+        || fixed.len() + patterns.len() != package.exports.len()
         || found.iter().any(|sources| !sources.alone)
         || expanded.iter().any(|expansion| !expansion.alone)
         || broader(&config, &covered, &found, &expanded);

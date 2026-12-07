@@ -1,6 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {code, escape, slash, sourceExtension} from './model.js'
+import {superseded} from './bundles.js'
 import type {Unresolved} from './unresolved.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
@@ -12,6 +13,8 @@ interface Configuration {
   options: ts.CompilerOptions
   /** The projects it references, whose sources stand in for their unbuilt output. */
   references: readonly ts.ProjectReference[]
+  /** Whether it is a solution: no files of its own, standing for the projects it references. */
+  solution?: boolean
 }
 
 /** Cannot find module, its declarations, or its types. */
@@ -36,10 +39,6 @@ function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): st
 
 /** Whether a source declares globals other files use without importing it: a declaration file, or `declare global`. */
 const ambient = (file: string, text: string | undefined): boolean => /\.d\.[cm]?ts$/u.test(file) || /\bdeclare\s+global\b/u.test(text ?? '')
-
-/** The modules a source declares ambiently: `declare module "pkg/sub" { … }`, as a bundle of declarations does. */
-const declaredModules = (text: string | undefined): string[] =>
-  [...(text ?? '').matchAll(/^\s*declare\s+module\s+['"]([^'"]+)['"]/gmu)].flatMap(match => (match[1] ? [match[1]] : []))
 
 /**
  * A composite project's options without `composite`: nothing is emitted, so it need not list every file its roots
@@ -83,10 +82,21 @@ function scopeToEntries(
   adopt = false,
 ): void {
   const covered = new Set<string>()
+  // A solution and the projects it references share their origin: an entry point no project of its owner includes is
+  // adopted by the first of them that isn't the solution, which stands only for its references.
+  const includes = (configuration: Configuration, file: string): boolean =>
+    new Set(configuration.roots.map(root => path.resolve(root))).has(file)
+  const adopters = new Map<string, Configuration>()
+  for (const configuration of result) {
+    if (!configuration.solution && !adopters.has(configuration.origin)) adopters.set(configuration.origin, configuration)
+  }
+  const included = new Set(entries.filter(file => result.some(item => item.origin === owners?.get(file) && includes(item, file))))
   for (const configuration of result) {
     const files = new Set(configuration.roots.map(file => path.resolve(file)))
     const owned = (file: string): boolean => owners?.get(file) === configuration.origin
-    const own = entries.filter(file => (adopt && owners?.has(file) ? owned(file) : files.has(file) && (!owners || owned(file))))
+    const adopted = (file: string): boolean =>
+      owned(file) && (files.has(file) || (!included.has(file) && adopters.get(configuration.origin) === configuration))
+    const own = entries.filter(file => (adopt && owners?.has(file) ? adopted(file) : files.has(file) && (!owners || owned(file))))
     configuration.roots = own.length ? [...own, ...[...files].filter(file => !own.includes(file) && ambient(file, texts.get(file)))] : []
     for (const file of own) covered.add(file)
   }
@@ -97,15 +107,11 @@ function scopeToEntries(
   } else if (first) {
     first.roots.push(...uncovered)
   }
-  // A bundle of declarations (dts-buddy's) is built from the ambient declarations that declare its modules, which
-  // would declare them twice (TS6200): they are left out of a program it is an entry point of.
+  // A bundle of declarations (dts-buddy's) stands for the ambient sources it is built from (`superseded`).
   const entrySet = new Set(entries)
   for (const configuration of result) {
-    const bundled = new Set(configuration.roots.filter(file => entrySet.has(file)).flatMap(file => declaredModules(texts.get(file))))
-    if (!bundled.size) continue
-    configuration.roots = configuration.roots.filter(
-      file => entrySet.has(file) || !declaredModules(texts.get(file)).some(name => bundled.has(name)),
-    )
+    const left = superseded(configuration.roots, entrySet, texts)
+    if (left.size) configuration.roots = configuration.roots.filter(file => !left.has(file))
   }
 }
 
@@ -143,7 +149,8 @@ function configurations(
         throw new Error('TypeScript project references must stay within the repository')
       }
     }
-    result.push({origin, roots: parsed.fileNames, options: uncomposite(parsed.options, path.dirname(file)), references})
+    const solution = !parsed.fileNames.length && references.length > 0
+    result.push({origin, roots: parsed.fileNames, options: uncomposite(parsed.options, path.dirname(file)), references, solution})
     if (!parsed.fileNames.length) {
       for (const reference of references) parseConfig(ts.resolveProjectReferencePath(reference), origin)
     }

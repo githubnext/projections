@@ -652,6 +652,23 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
     ),
     [...expected, './internal Internal: type Internal = number'].toSorted(),
   )
+  // One that declares anything the bundle doesn't is kept, so what the bundle uses from it still resolves.
+  await assert.rejects(
+    labels(
+      {
+        ...files,
+        'tsconfig.json': tsconfig,
+        'src/ambient.d.ts':
+          "declare module 'bundle' {\n  export interface Component { destroy(): void }\n  export const mount: unknown;\n}\ntype Extra = string;",
+        'src/internal.d.ts': 'export type Internal = number;',
+      },
+      {
+        tsconfig: 'tsconfig.json',
+        entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts', './internal': 'src/internal.d.ts'},
+      },
+    ),
+    /TS2451/u,
+  )
 })
 test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
   const options = {strict: false, noImplicitAny: false, skipLibCheck: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
@@ -753,6 +770,17 @@ test('without `noImplicitAny`, indexing a type that has no index signature is `a
   )
   // With it, the compiler reports the index (TS7053).
   await assert.rejects(collect({...options, noImplicitAny: true}), /TS7053/u)
+  // An index signature the access finds, whose own type didn't resolve, is unresolved, not `any`.
+  const unresolved = await fixture(
+    t,
+    {
+      'index.ts': 'import {values} from "./values.js"; export function pick(key: string) { return values[key]; }',
+      'values.d.ts': 'export declare const values: {[key: string]: Missing};',
+      'tsconfig.json': JSON.stringify({compilerOptions: {...options, skipLibCheck: true}, include: ['index.ts']}),
+    },
+    'typescript-public-api',
+  )
+  await assert.rejects(collectTypeScript(unresolved), /didn't resolve: \x60the type of pick\x60/u)
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
   const context = await fixture(
@@ -1177,15 +1205,32 @@ test('grouped packages are each checked under their own tsconfig, even one whose
         'interface Merged { value: string }',
         'interface Merged { value: number }',
       ].join('\n'),
+      // A solution whose project has the options: the project checks the entry point, never the solution.
+      'packages/solved/package.json': JSON.stringify({name: '@acme/solved', types: './index.d.ts'}),
+      'packages/solved/tsconfig.json': JSON.stringify({files: [], references: [{path: './tsconfig.lib.json'}]}),
+      'packages/solved/tsconfig.lib.json': JSON.stringify({compilerOptions: {...compilerOptions, skipLibCheck: true}, include: ['src']}),
+      'packages/solved/src/index.js': 'export const solved = 1;',
+      'packages/solved/index.d.ts': [
+        'export declare const solved: number;',
+        'interface Twice { value: string }',
+        'interface Twice { value: number }',
+      ].join('\n'),
+      // A repository-wide tsconfig, listed first and named longer, is above every package but nearest to none.
+      'tsconfig.workspace-declarations-build.json': JSON.stringify({compilerOptions, include: []}),
     },
     'typescript-public-api',
     {
-      entrypoints: [{'.': 'packages/plain/index.d.ts'}, {'.': 'packages/lenient/index.d.ts'}],
-      tsconfigs: ['packages/plain/tsconfig.json', 'packages/lenient/tsconfig.json'],
+      entrypoints: [{'.': 'packages/plain/index.d.ts'}, {'.': 'packages/lenient/index.d.ts'}, {'.': 'packages/solved/index.d.ts'}],
+      tsconfigs: [
+        'tsconfig.workspace-declarations-build.json',
+        'packages/plain/tsconfig.json',
+        'packages/lenient/tsconfig.json',
+        'packages/solved/tsconfig.json',
+      ],
     },
   )
   const state = await collectTypeScript(context)
-  assert.ok(['plain', 'run'].every(label => state.entities.some(node => node.label === label)))
+  assert.ok(['plain', 'run', 'solved'].every(label => state.entities.some(node => node.label === label)))
 })
 test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {
   const compilerOptions = {

@@ -2,10 +2,9 @@
 // is an implicit `any`, as TypeScript types it without `noImplicitAny`.
 import ts from 'typescript'
 import type {UntypedModule} from './untyped.js'
+import {implicitIndex, unresolvedType} from './errors.js'
 
-/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
-export const unresolvedType = (value: ts.Type): boolean =>
-  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+export {unresolvedType}
 
 /** The module specifier an alias imports from: `import`, `import x = require()`, or a JavaScript `require()`. */
 function importedFrom(declaration: ts.Node): ts.StringLiteralLike | undefined {
@@ -59,19 +58,6 @@ function untypedName(checker: ts.TypeChecker, name: ts.Node, untyped: UntypedMod
   seen.add(declaration)
   if (declaration.type) return implicitAny(checker, declaration.type, untyped, seen)
   return declaration.initializer !== undefined && untypedValue(checker, declaration.initializer, untyped, seen)
-}
-
-/**
- * Whether an element access is an implicit `any` because what it indexes has no index signature for its key
- * (`this.args[index]` of an unconstrained `T`), which `noImplicitAny` reports (TS7053). The checker gives it its error
- * type, but when what it indexes and the key both resolve, nothing else can have failed.
- */
-function implicitIndex(checker: ts.TypeChecker, expression: ts.ElementAccessExpression): boolean {
-  return (
-    unresolvedType(checker.getTypeAtLocation(expression)) &&
-    !unresolvedType(checker.getTypeAtLocation(expression.expression)) &&
-    !unresolvedType(checker.getTypeAtLocation(expression.argumentExpression))
-  )
 }
 
 /**

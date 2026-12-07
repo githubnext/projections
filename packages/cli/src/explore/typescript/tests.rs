@@ -949,3 +949,39 @@ fn a_subpath_its_declaration_bundle_declares_no_module_for_is_left_out() {
         json!({".": "kit/types/index.d.ts", "./node": "kit/types/index.d.ts", "./internal/types": "kit/src/internal/types.d.ts"})
     );
 }
+
+#[test]
+fn a_bundle_its_tsconfig_includes_still_names_the_subpaths_it_declares() {
+    // Without entry points, the extractor would read the left-out subpath from the manifest again.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        ("kit/index.d.ts", "declare module 'kit' {\n  export const kit: number;\n}\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json", "entrypoints": {".": "kit/index.d.ts"}})
+    );
+    // A declaration file that exports its own API and augments a module is no bundle: its subpaths stay.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        (
+            "kit/index.d.ts",
+            "export declare const kit: number;\ndeclare module 'kit' {\n  interface Extra {}\n}\n",
+        ),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json"}),
+        "{found:?}"
+    );
+}

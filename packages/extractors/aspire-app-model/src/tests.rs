@@ -610,3 +610,62 @@ record Services(Func<string, string> Format, IResourceBuilder<ProjectResource> A
 "#);
     assert_eq!(edges(&helpers, "references"), [pair("web", "api")]);
 }
+
+#[test]
+fn static_readonly_string_fields_name_resources() {
+    let shared = r#"
+        namespace Shop.Shared;
+
+        public static class Names
+        {
+            private static readonly string Prefix = "shop-";
+            public static readonly string Cache = Prefix + "cache", Broker = Prefix + "bus";
+            internal readonly static System.String Queue = Services.Orders;
+            public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+            public static readonly string Computed = Environment.GetEnvironmentVariable("NAME");
+            public readonly string Instance = "instance";
+            public static string Mutable = "mutable";
+            [Obsolete("Use Cache")] public static readonly string Legacy = "legacy", Old = Legacy + "-old";
+            public static readonly string Unused, Store = "store";
+            // C# initializes these in order: `Early` reads `Late` while it is still null.
+            public static readonly string Early = Late + "-early";
+            public static readonly string Late = "late";
+            public static readonly string Itself = Names.Itself + "-again";
+        }
+        public static class Attributed { [Obsolete] public const string Api = "api"; }
+        public static class Services { public const string Orders = "orders"; }
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Names.cs", shared)]),
+        ..AppHost::default()
+    };
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/AppHost.cs",
+        r#"
+        using Shop.Shared;
+        var builder = DistributedApplication.CreateBuilder(args);
+        builder.AddRedis(Names.Cache);
+        builder.AddRabbitMQ(Names.Broker).AddQueue(Names.Queue);
+        builder.AddContainer(Names.Computed, "image");
+        builder.AddContainer(Names.Instance, "image");
+        builder.AddContainer(Names.Mutable, "image");
+        builder.AddContainer(Names.Old, "image");
+        builder.AddContainer(Names.Store, "image");
+        builder.AddContainer(Attributed.Api, "image");
+        builder.AddContainer(Names.Late, "image");
+        builder.AddContainer(Names.Early, "image");
+        builder.AddContainer(Names.Itself, "image");
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "late", "legacy-old", "orders", "shop-bus", "shop-cache", "store"]);
+    // Computed at run time, an instance field, a field that isn't readonly, one that reads a field C# hasn't
+    // initialized yet (or itself): none is a constant name.
+    let unresolved: Vec<&str> = app.unresolved.iter().map(|u| u.message.as_str()).collect();
+    assert_eq!(unresolved.len(), 5, "{unresolved:?}");
+    for name in ["Names.Computed", "Names.Instance", "Names.Mutable", "Names.Early", "Names.Itself"] {
+        assert!(unresolved.iter().any(|message| message.contains(name)), "{unresolved:?}");
+    }
+}

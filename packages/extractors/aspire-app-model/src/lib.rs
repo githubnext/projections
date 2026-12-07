@@ -119,7 +119,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         for file in &read_here {
             constant_sources
                 .entry(file)
-                .or_insert_with(|| cx.read_source(file).ok().filter(|source| source.contains("const")));
+                .or_insert_with(|| cx.read_source(file).ok().filter(|source| constants::may_declare(source)));
         }
         app.constants = Constants::read(
             read_here

@@ -1155,6 +1155,68 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
     assert!(notes.contains("cuts off the top or bottom"), "{notes}");
 }
 
+/// A two-card cycle, shown and compared with the graph that lacks its back edge: the back edge runs along a row below
+/// the cards, whose anti-aliased edges share a colour either side of its core, and is no fill cut off there. The image
+/// hugs the two cards, as it did before back edges were drawn, and says nothing of cutting them off.
+#[test]
+fn a_back_edge_below_its_cards_is_not_content_cut_off() {
+    let Some(browser) = prerequisites("snapshot of a two-card cycle") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        repo.path().join(".projections/cycle.json"),
+        serde_json::to_vec(&json!({"id": "cycle", "renderer": "graph",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let graph = |back: bool| {
+        let relate = |kind: &str, from: &str, to: &str| json!({"id": format!("{kind}:{from}->{to}"), "kind": kind, "from": from, "to": to});
+        let mut relationships = vec![relate("registers", "namespace:a", "module:a.b")];
+        if back {
+            relationships.push(relate("loads", "module:a.b", "namespace:a"));
+        }
+        json!({"protocolVersion": 0, "schema": "graph/v0", "relationships": relationships, "entities": [
+            {"id": "namespace:a", "kind": "namespace", "label": "a"},
+            {"id": "module:a.b", "kind": "module", "label": "a.b"}]})
+    };
+    let (before, after) = (file("before.json"), file("after.json"));
+    fs::write(&before, serde_json::to_vec(&graph(false)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&graph(true)).unwrap()).unwrap();
+    let (shown, compared) = (file("shown.png"), file("compared.png"));
+    let runs = [
+        (&shown, vec!["show", "-p", "cycle", "--from", &after, "--png", &shown]),
+        (
+            &compared,
+            vec![
+                "compare",
+                "--before-extraction",
+                &before,
+                "--after-extraction",
+                &after,
+                "-p",
+                "cycle",
+                "--png",
+                &compared,
+            ],
+        ),
+    ];
+    for (png, args) in runs {
+        let drawn = cli(repo.path(), &browser, &args);
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        let (width, height) = dimensions(&fs::read(png).unwrap());
+        assert!(
+            height < 600 && !notes.contains("cuts off"),
+            "{}: {width}x{height} px: {notes}",
+            args[0]
+        );
+    }
+}
+
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
 /// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
 #[test]

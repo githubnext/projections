@@ -252,6 +252,25 @@ test('an enum is written by its name wherever it is used, and by its values wher
     await fixture(t, {'index.ts': source("Asc = 'asc', Desc = 'desc', Random = 'random'")}, 'typescript-public-api'),
   )
   assert.deepEqual([...modifiedLabels(await compareExtractions(before, after), after)], ['AssetOrder'])
+  // So does a second member added to an enum of one, whose type is its member's.
+  const single = (members: string) => `export enum Only { ${members} }\nexport interface Uses { value?: Only; either: Only | null }`
+  const one = await collectTypeScript(await fixture(t, {'index.ts': single("A = 'a'")}, 'typescript-public-api'))
+  const two = await collectTypeScript(await fixture(t, {'index.ts': single("A = 'a', B = 'b'")}, 'typescript-public-api'))
+  assert.equal(
+    stringData(
+      one.entities.find(node => node.label === 'value'),
+      'signature',
+    ),
+    'value?: Only',
+  )
+  assert.equal(
+    stringData(
+      one.entities.find(node => node.label === 'either'),
+      'signature',
+    ),
+    'either: Only | null',
+  )
+  assert.deepEqual([...modifiedLabels(await compareExtractions(one, two), two)], ['Only'])
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')

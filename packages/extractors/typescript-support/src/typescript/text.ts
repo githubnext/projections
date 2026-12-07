@@ -299,7 +299,8 @@ export function typeText(
   function memberOfEnum(value: ts.Type, next: Trail): string | undefined {
     const found = enums.member(value)
     if (!found) return undefined
-    const owner = reference(found.owner, found.named, next)
+    const owner = reference(found.owner, found.symbol, next)
+    if (found.whole) return owner
     return found.indexed ? `(typeof ${owner})[${found.key}]` : `${owner}.${found.key}`
   }
   /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */

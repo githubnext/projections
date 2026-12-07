@@ -1,34 +1,32 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
-import {extractionPresence, extractionSize, presenceResult} from './presence.mjs'
+import {extractionPresence, extractionSize} from './presence.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export const artifactManifest = 'projections.artifact.json'
 export const commentMarker = '<!-- projections:sticky-comment -->'
 export const maxProjections = 60
-// As the CLI reads a saved document back: a comparison of two extractions at the Engine's 128 MiB ceiling, and more.
+// As the CLI reads a saved document back.
 export const maxDocumentBytes = 320 * 1024 * 1024
 const projectionId = /^[a-zA-Z0-9][\w.-]{0,99}$/u
 const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
-const documentStatuses = new Set(['changed', 'unchanged', 'extracted', 'head-only', 'base-only'])
+/** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
+export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 export {expectedDigest, isMajorTag, newestInMajor, releaseAsset, releaseTag} from './release.mjs'
-export {extractionPresence, presenceChange} from './presence.mjs'
-export {artifactRuns, workflowPath} from './runs.mjs'
+export {extractionPresence} from './presence.mjs'
 
 /**
- * What a workflow event asks the Action to do. Only `pull_request` and `push` are
- * supported: `pull_request_target` would run pull request code with the base repository's secrets.
- *
- * A pull request projects the commit the job checked out, `sha` (`GITHUB_SHA`, GitHub's merge commit), unless
- * `compare` asks for a comparison of its merge base with its head; the caller then adds `mergeBase`.
+ * What a workflow event asks the Action to project: the commit the job checked out, `sha` (`GITHUB_SHA`; on a pull
+ * request, GitHub's merge commit). Only `pull_request` and `push` are supported: `pull_request_target` would run pull
+ * request code with the base repository's secrets.
  * @param {string | undefined} eventName
  * @param {any} event
  * @param {string | undefined} ref
- * @param {{sha?: string, compare?: boolean}} [options]
+ * @param {{sha?: string}} [options]
  */
-export function eventSubject(eventName, event, ref, {sha, compare = false} = {}) {
+export function eventSubject(eventName, event, ref, {sha} = {}) {
   if (eventName === 'pull_request') {
     const pull = event?.pull_request
     const base = pull?.base?.sha
@@ -36,7 +34,6 @@ export function eventSubject(eventName, event, ref, {sha, compare = false} = {})
     if (!Number.isSafeInteger(pull?.number) || pull.number < 1 || !commitSha.test(base ?? '') || !commitSha.test(head ?? '')) {
       throw new Error('The pull_request event has no pull request number, base or head commit')
     }
-    if (compare) return {kind: 'pull-request', number: pull.number, base, head}
     if (!commitSha.test(sha ?? '')) throw new Error('GITHUB_SHA does not name the commit the job checked out')
     return {kind: 'pull-request', number: pull.number, base, head, revision: sha}
   }
@@ -52,27 +49,12 @@ export function eventSubject(eventName, event, ref, {sha, compare = false} = {})
   )
 }
 
-/** Whether a subject is a pull request's comparison (`compare: true`) rather than one commit's projections. */
-export const isComparison = subject => subject?.kind === 'pull-request' && subject.revision === undefined
-
 /**
- * The CLI arguments for an event, as argv (never a shell string). CI's checkout is the revision, so a commit it
- * has checked out is extracted in place (`--in-place`); `artifacts` are downloaded artifact directories whose
- * verified extractions (the merge base's own CI run) are reused instead of extracting again, for a comparison only.
+ * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
+ * out, extracted in place (`--in-place`), so extractors read what the job installed and built.
  */
-export function cliArguments(subject, {trust, output, artifacts = []}) {
-  const common = ['--json', '--output', output, ...(trust ? ['--trust'] : []), '--in-place']
-  return isComparison(subject)
-    ? [
-        'compare',
-        `${subject.mergeBase}..${subject.head}`,
-        '--all',
-        '--definition',
-        'base',
-        ...common,
-        ...artifacts.flatMap(directory => ['--artifact', directory]),
-      ]
-    : ['show', '--all', subject.revision, ...common]
+export function cliArguments(subject, {trust, output}) {
+  return ['show', '--all', subject.revision, '--json', '--output', output, ...(trust ? ['--trust'] : []), '--in-place']
 }
 
 const truncate = (value, length) => (value.length <= length ? value : `${value.slice(0, length - 1)}…`)
@@ -118,8 +100,7 @@ function decodeBatch(value, operation) {
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
 export function splitBatch(parsed, {subject, repository, run, cli, action, trust}) {
-  const operation = isComparison(subject) ? 'compare' : 'show'
-  const batch = decodeBatch(parsed, operation)
+  const batch = decodeBatch(parsed, 'show')
   if (batch.results.length > maxProjections) {
     throw new Error(`At most ${maxProjections} projections fit in one artifact; this run produced ${batch.results.length}`)
   }
@@ -132,19 +113,20 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     }
     if (item.status === 'error') {
       const title = item.definition?.title
+      const found = diagnostics(item.diagnostics)
       projections.push({
         id,
-        status: 'error',
+        // Its build outputs aren't on disk: nothing in this job produced them, which isn't the extractor failing.
+        status: found.every(diagnostic => diagnostic.code === buildOutputsUnavailable) ? 'not-produced' : 'error',
         ...(typeof title === 'string' && title ? {title: truncate(title, 200)} : {}),
-        diagnostics: diagnostics(item.diagnostics),
+        diagnostics: found,
         ...notices(item.notices),
       })
       continue
     }
-    if (!documentStatuses.has(item.status)) throw new Error(`Unknown status ${item.status} for projection ${id}`)
-    const document = item.comparison ?? item.extraction
-    const expected = ['changed', 'unchanged'].includes(item.status) ? 'projections.comparison' : 'projections.extraction'
-    if (document?.format !== expected) throw new Error(`Projection ${id} has status ${item.status} but no ${expected} document`)
+    if (item.status !== 'extracted') throw new Error(`Unknown status ${item.status} for projection ${id}`)
+    const document = item.extraction
+    if (document?.format !== 'projections.extraction') throw new Error(`Projection ${id} has status extracted but no extraction document`)
     const bytes = Buffer.from(`${JSON.stringify(document)}\n`)
     if (bytes.length > maxDocumentBytes) throw new Error(`Projection ${id}'s document exceeds ${maxDocumentBytes} bytes`)
     const path = `projections/${id}.json`
@@ -162,16 +144,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     subject:
       subject.kind === 'push'
         ? {kind: 'push', ref: subject.ref, revision: subject.revision}
-        : isComparison(subject)
-          ? {
-              kind: 'pull-request',
-              number: subject.number,
-              base: subject.base,
-              head: subject.head,
-              mergeBase: subject.mergeBase,
-              definition: 'base',
-            }
-          : {kind: 'pull-request', number: subject.number, base: subject.base, head: subject.head, revision: subject.revision},
+        : {kind: 'pull-request', number: subject.number, base: subject.base, head: subject.head, revision: subject.revision},
     trust: Boolean(trust),
     projections,
   }
@@ -205,106 +178,21 @@ function code(value) {
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`
 const short = sha => code(String(sha ?? '').slice(0, 7))
 
-/** The labels of an extraction's entities, by ID. */
-function labels(extraction) {
-  const map = new Map()
-  for (const entity of extraction?.entities ?? []) map.set(entity.id, entity.label)
-  return map
-}
-function entityName(names, id) {
-  const label = names.get(id)
-  return label && label !== id ? `${code(label)} (${code(id)})` : code(id)
-}
-
-/** One change of a comparison in words, as `projections compare` prints it. */
-function describeChange(change, before, after) {
-  const relationships = change.collection === 'relationships'
-  const noun = relationships ? 'relationship' : 'entity'
-  const name = (extraction, id) => {
-    const names = labels(extraction)
-    if (!relationships) return entityName(names, id)
-    const relationship = (extraction?.relationships ?? []).find(value => value.id === id)
-    return relationship
-      ? `${entityName(names, relationship.from)} ${plain(relationship.label ?? relationship.kind)} ${entityName(names, relationship.to)}`
-      : code(id)
-  }
-  const list = (extraction, ids) => (ids ?? []).map(id => name(extraction, id)).join(', ')
-  const modified = change.status === 'modified' ? ' and changed' : ''
-  const [old, now] = [list(before, change.before), list(after, change.after)]
-  let line =
-    change.status === 'added'
-      ? `Added ${noun} ${now}`
-      : change.status === 'removed'
-        ? `Removed ${noun} ${old}`
-        : change.correspondence === 'declared'
-          ? `Renamed${modified} ${noun} ${old} to ${now}`
-          : change.correspondence === 'split'
-            ? `Split${modified} ${noun} ${old} into ${now}`
-            : change.correspondence === 'merge'
-              ? `Merged${modified} ${noun} ${old} into ${now}`
-              : change.status === 'modified'
-                ? `Changed ${noun} ${now}`
-                : `Unchanged ${noun} ${now}`
-  if (change.summary) line += `: ${plain(change.summary)}`
-  return line
-}
-
-const changesShown = 25
-/**
- * A comparison's counts, such as `3 changes in 2 steps: 2 added, 1 removed`. Whether it changed at all is the entry's
- * `status`, which the CLI took from the engine's review; this only words the listed changes, and an `unchanged` change
- * is listed either for its identity (renamed, split or merged) or for expected variation.
- */
-function comparisonCounts(status, comparison) {
-  const changes = comparison?.changes ?? []
-  const counts = new Map()
-  const tally = word => counts.set(word, (counts.get(word) ?? 0) + 1)
-  for (const change of changes) {
-    tally(change.status !== 'unchanged' ? change.status : change.correspondence === 'exact' ? 'varied' : 'renamed')
-  }
-  const words = {renamed: 'renamed without other changes', varied: 'varied within tolerance'}
-  const parts = ['added', 'removed', 'modified', 'renamed', 'varied']
-    .filter(word => counts.has(word))
-    .map(word => `${counts.get(word)} ${words[word] ?? word}`)
-  if (status === 'unchanged' || !changes.length) return parts.length ? `no changes to review (${parts.join(', ')})` : 'no changes'
-  return `${count(changes.length, 'change', 'changes')} in ${count(comparison?.steps?.length ?? 0, 'step', 'steps')}: ${parts.join(', ')}`
-}
-
-/** A projection's one-line result and its details: a comparison's steps, an extraction's size or a failure's diagnostics. */
+/** A projection's one-line result and its details: an extraction's size, or why it failed or wasn't produced. */
 function projectionDetails(entry, document) {
-  if (entry.status === 'error') {
+  if (entry.status === 'error' || entry.status === 'not-produced') {
     const lines = (entry.diagnostics ?? []).map(item => `- ${code(item.code)}: ${plain(item.message)}`)
-    return {result: 'failed', lines}
+    return {result: entry.status === 'error' ? 'failed' : 'not produced', lines}
   }
   const noticeLines = (entry.notices ?? []).map(notice => `> ${plain(notice)}`)
-  if (entry.status === 'changed' || entry.status === 'unchanged') {
-    const {before, after, comparison} = document ?? {}
-    const byId = new Map((comparison?.changes ?? []).map(change => [change.id, change]))
-    const lines = [...noticeLines, ...(noticeLines.length ? [''] : [])]
-    const steps = comparison?.steps ?? []
-    for (const [index, step] of steps.entries()) {
-      const title = [`**Step ${index + 1} of ${steps.length}**`, step.kind && `(${step.kind})`].filter(Boolean).join(' ')
-      lines.push(`${index + 1}. ${title}${step.summary ? `: ${plain(step.summary)}` : ''}`)
-      const ids = step.changes ?? []
-      for (const id of ids.slice(0, changesShown)) {
-        const change = byId.get(id)
-        if (change) lines.push(`   - ${describeChange(change, before?.extraction, after?.extraction)}`)
-      }
-      if (ids.length > changesShown) lines.push(`   - …and ${ids.length - changesShown} more`)
-    }
-    return {result: presenceResult(document) ?? comparisonCounts(entry.status, comparison), lines}
-  }
   const extraction = document?.extraction
   const size = !extraction ? 'extracted' : extractionPresence(extraction) === 'absent' ? 'not at this revision' : extractionSize(extraction)
   return {result: size, lines: noticeLines}
 }
 
 const statusText = {
-  changed: 'Changed',
-  unchanged: 'Unchanged',
   extracted: 'Extracted',
-  'head-only': 'New in this pull request',
-  'base-only': 'Only at the base',
+  'not-produced': 'Not produced',
   error: 'Failed',
 }
 
@@ -320,8 +208,8 @@ export function hostedLink(manifest, hostedUrl) {
 }
 
 /**
- * The run's projections in Markdown, for the job summary and the pull request comment: what was compared, a
- * table of results, then each projection's steps and changes (or its failure), and how to review the artifact.
+ * The run's projections in Markdown, for the job summary and the pull request comment: what was projected, a table
+ * of results, then why each projection failed or wasn't produced, and how to compare them.
  * `documents` maps each projection ID to its document from the artifact. Details that don't fit `limit` bytes
  * are left out, with a note.
  */
@@ -343,11 +231,9 @@ export function summaryMarkdown(manifest, documents, options = {}) {
     '### Projections',
     '',
     `${
-      isComparison(subject)
-        ? `Compared ${short(subject.mergeBase)} (merge base) with ${short(subject.head)} for pull request #${subject.number}`
-        : subject.kind === 'pull-request'
-          ? `Extracted ${short(subject.revision)} (the merge commit of pull request #${subject.number})`
-          : `Extracted ${short(subject.revision)} (${code(subject.ref)})`
+      subject.kind === 'pull-request'
+        ? `Projected ${short(subject.revision)} (the merge commit of pull request #${subject.number})`
+        : `Projected ${short(subject.revision)} (${code(subject.ref)})`
     }: ${tally}.${link ? ` [View them on ${plain(new URL(link).host)}](${link}).` : ''}`,
     ...(details.length
       ? [
@@ -355,7 +241,7 @@ export function summaryMarkdown(manifest, documents, options = {}) {
           '| Projection | Result |',
           '| --- | --- |',
           ...details.map(
-            ({entry, result}) => `| ${code(entry.id)} | ${statusText[entry.status]}${entry.status === 'error' ? '' : `: ${result}`} |`,
+            ({entry, result}) => `| ${code(entry.id)} | ${statusText[entry.status]}${entry.status === 'extracted' ? `: ${result}` : ''} |`,
           ),
         ]
       : [
@@ -364,14 +250,19 @@ export function summaryMarkdown(manifest, documents, options = {}) {
         ]),
     ...verificationMarkdown(manifest, verifications, {text: plain, code}),
   ]
-  const review =
+  const revision = subject.revision.slice(0, 12)
+  const compare =
     subject.kind === 'pull-request'
-      ? `run ${code(`projections pr ${subject.number}`)} in a clone`
-      : `run ${code(`projections show --all ${subject.revision.slice(0, 12)}`)} in a clone`
+      ? `To compare it with the base branch commit it merged into, run ${code(`git fetch origin ${subject.revision}`)} and ${code(`projections compare --ci --all ${revision}^1..${revision}`)} in a clone.`
+      : `To compare it with its parent, run ${code(`projections compare --ci --all ${revision}^..${revision}`)} in a clone.`
   const tail = [
     ...(snapshots ? snapshotSection(snapshots.index, snapshots) : []),
-    '',
-    `To explore a projection, open its document (${code('projections/<id>.json')} in this run's ${code(artifactName)} artifact) with **Projections: Open Artifact…** in VS Code, or ${review}.`,
+    ...(manifest.projections.length
+      ? [
+          '',
+          `${compare} It reuses this run's extractions and says if CI hasn't projected the other commit yet. To explore one projection, open its document (${code('projections/<id>.json')} in this run's ${code(artifactName)} artifact) with **Projections: Open Artifact…** in VS Code.`,
+        ]
+      : []),
     '',
     `<sub>Workflow run ${manifest.run.id}${manifest.trust ? ' · extractors that run repository code were trusted' : ''}.</sub>`,
   ]
@@ -381,10 +272,10 @@ export function summaryMarkdown(manifest, documents, options = {}) {
   let omitted = 0
   for (const {entry, result, lines} of details) {
     if (!lines.length) continue
-    const title = entry.title ?? documents.get(entry.id)?.before?.projection?.title ?? documents.get(entry.id)?.projection?.title
+    const title = entry.title ?? documents.get(entry.id)?.projection?.title
     const block = [
       '',
-      `<details><summary><strong>${html(title ?? entry.id)}</strong> (<code>${html(entry.id)}</code>): ${html(statusText[entry.status].toLowerCase())}${entry.status === 'error' ? '' : `, ${html(result)}`}</summary>`,
+      `<details><summary><strong>${html(title ?? entry.id)}</strong> (<code>${html(entry.id)}</code>): ${html(statusText[entry.status].toLowerCase())}${entry.status === 'extracted' ? `, ${html(result)}` : ''}</summary>`,
       '',
       ...lines,
       '',
@@ -424,9 +315,9 @@ export function snapshotIds(text) {
   return ids
 }
 
-/** A snapshot's file name: `<id>.<theme>.png` for the projected commit, `<id>.<before|after>.<theme>.png` for a comparison. */
-export function snapshotName(id, side, theme) {
-  return `${id}.${side ? `${side}.` : ''}${theme}.png`
+/** A snapshot's file name: `<id>.<theme>.png`. */
+export function snapshotName(id, theme) {
+  return `${id}.${theme}.png`
 }
 
 /**
@@ -443,23 +334,17 @@ export function snapshotNotes(stderr) {
 }
 
 /**
- * What to render for each listed projection. Only a pull request's comparison (`compare: true`) has a base side: both
- * sides of each comparison, or the one side a projection exists on. Otherwise each extraction of the projected commit
- * renders once. Projections that weren't collected, or failed, are skipped with a reason.
+ * What to render for each listed projection: its extraction of the projected commit. Projections that weren't
+ * collected, failed or weren't produced are skipped with a reason.
  */
 export function snapshotPlan(manifest, ids) {
-  const comparison = isComparison(manifest.subject)
   const renders = []
   const skipped = []
   for (const id of ids) {
     const entry = manifest.projections.find(projection => projection.id === id)
-    if (!entry) skipped.push({id, reason: 'it is not defined at the examined revisions'})
+    if (!entry) skipped.push({id, reason: 'it is not defined at the projected commit'})
     else if (entry.status === 'error') skipped.push({id, reason: 'the projection failed'})
-    else if (!comparison) renders.push({id, path: entry.path})
-    else if (entry.status === 'changed' || entry.status === 'unchanged') {
-      for (const side of ['before', 'after']) renders.push({id, side, path: entry.path, part: side})
-    } else if (entry.status === 'head-only') renders.push({id, side: 'after', path: entry.path})
-    else if (entry.status === 'base-only') renders.push({id, side: 'before', path: entry.path})
+    else if (entry.status === 'not-produced') skipped.push({id, reason: 'the projection was not produced'})
     else renders.push({id, path: entry.path})
   }
   return {renders, skipped}
@@ -522,8 +407,8 @@ function picture(light, dark, alt) {
 }
 
 /**
- * The comment's snapshot section: before and after thumbnails of a comparison, or one thumbnail of each projection of
- * the projected commit, where their images were published, else a link to the snapshots artifact.
+ * The comment's snapshot section: one thumbnail of each projection of the projected commit, where their images were
+ * published, else a link to the snapshots artifact.
  */
 /**
  * @param {any} index
@@ -540,15 +425,9 @@ export function snapshotSection(index, {images, artifactUrl} = {}) {
   }
   const lines = ['', '#### Snapshots']
   for (const id of ids) {
-    const image = (side, alt) => {
-      const light = files.find(file => file.id === id && file.side === side && file.theme === 'light')
-      const dark = files.find(file => file.id === id && file.side === side && file.theme === 'dark')
-      return light ? picture(url(light.path), dark && url(dark.path), alt) : '—'
-    }
-    if (files.some(file => file.id === id && file.side)) {
-      lines.push('', `**\`${id}\`**`, '', '| Before | After |', '| :---: | :---: |')
-      lines.push(`| ${image('before', `${id} before`)} | ${image('after', `${id} after`)} |`)
-    } else lines.push('', `**\`${id}\`**`, '', image(undefined, id))
+    const light = files.find(file => file.id === id && file.theme === 'light')
+    const dark = files.find(file => file.id === id && file.theme === 'dark')
+    lines.push('', `**\`${id}\`**`, '', light ? picture(url(light.path), dark && url(dark.path), id) : '—')
   }
   return lines
 }

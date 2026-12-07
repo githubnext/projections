@@ -48,7 +48,8 @@ impl Runner {
 
 /// The definition an upstream built-in runs with: its extractor and inputs, and
 /// the downstream definition's scope and timeout, so it reads no more than the
-/// command may and fails within the same time.
+/// command may and fails within the same time, and the prepare steps it names
+/// (`execution.prepare`), so an upstream that reads a checkout runs no others.
 fn upstream_definition(definition: &Value, name: &str, entry: &Value) -> Result<Value> {
     let extractor = entry["extractor"]
         .as_str()
@@ -64,8 +65,8 @@ fn upstream_definition(definition: &Value, name: &str, entry: &Value) -> Result<
         upstream["inputs"] = inputs.clone();
     }
     let mut execution = Map::new();
-    // The downstream definition's size limits hold its upstream extractions too.
-    for key in ["scope", "buildOutputs", "timeoutMs", "maxOutputBytes", "maxEntities"] {
+    // The downstream definition's size limits, and the prepare steps it selects, hold its upstream extractions too.
+    for key in ["scope", "buildOutputs", "timeoutMs", "maxOutputBytes", "maxEntities", "prepare"] {
         if let Some(value) = definition["execution"].get(key) {
             execution.insert(key.to_owned(), value.clone());
         }
@@ -81,12 +82,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_upstream_built_in_runs_with_its_own_inputs_and_the_downstream_scope_timeout_and_limits() {
+    fn an_upstream_built_in_runs_with_its_own_inputs_and_the_downstream_scope_timeout_limits_and_prepare_steps() {
         let definition = json!({
             "id": "topology", "renderer": "graph",
             "extractor": {"command": ["node", "x.mjs"]},
             "execution": {"scope": ["crates"], "timeoutMs": 60000, "network": true, "environment": ["HOME"],
-                "maxOutputBytes": 100_000_000, "maxEntities": 120_000},
+                "maxOutputBytes": 100_000_000, "maxEntities": 120_000, "prepare": ["install"]},
         });
         let upstream = upstream_definition(
             &definition,
@@ -99,7 +100,8 @@ mod tests {
             json!({
                 "id": "topology.crates", "extractor": "cargo-dependencies", "renderer": "dependencies",
                 "inputs": {"a": 1},
-                "execution": {"scope": ["crates"], "timeoutMs": 60000, "maxOutputBytes": 100_000_000, "maxEntities": 120_000},
+                "execution": {"scope": ["crates"], "timeoutMs": 60000, "maxOutputBytes": 100_000_000, "maxEntities": 120_000,
+                    "prepare": ["install"]},
             })
         );
         let bare = upstream_definition(&json!({"id": "t"}), "npm", &json!({"extractor": "workspace-dependencies"})).unwrap();

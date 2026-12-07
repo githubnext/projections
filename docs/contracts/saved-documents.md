@@ -73,8 +73,9 @@ a single envelope format, the [CI artifact](#ci-artifacts).
 
 ## CI artifacts
 
-The GitHub Action uploads an Actions artifact named `projections` containing
-`projections.artifact.json` (`format: "projections.artifact"`, `version: 0`,
+The GitHub Action uploads an Actions artifact named `projections` with the
+extractions of the one commit its run projected: `projections.artifact.json`
+(`format: "projections.artifact"`, `version: 0`,
 [schema](../../packages/schemas/schemas/artifact/v0.json)) at its root and one
 saved document per projection at `projections/<id>.json`:
 
@@ -84,10 +85,11 @@ saved document per projection at `projections/<id>.json`:
   "producer": {"cli": "projections 0.1.0", "action": "githubnext/projections@v0"},
   "repository": {"provider": "github", "id": 123, "owner": "octo-org", "name": "delivery"},
   "run": {"id": 456, "attempt": 1},
-  "subject": {"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "mergeBase": "<sha>", "definition": "base"},
+  "subject": {"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"},
   "trust": false,
   "projections": [
-    {"id": "dependencies", "status": "changed", "path": "projections/dependencies.json", "sha256": "<hex>"},
+    {"id": "dependencies", "status": "extracted", "path": "projections/dependencies.json", "sha256": "<hex>"},
+    {"id": "test-api-usage", "status": "not-produced", "diagnostics": [{"severity": "error", "code": "BUILD_OUTPUTS_UNAVAILABLE", "path": "", "message": "..."}]},
     {"id": "flags", "status": "error", "title": "Feature flags", "diagnostics": [{"severity": "error", "code": "TRUST_REQUIRED", "path": "", "message": "..."}]}
   ]
 }
@@ -102,24 +104,36 @@ enforced.
 
 For a push event, `subject` is
 `{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
-request run projects the commit the job checked out unless the Action's
-`compare` input is set, and its `subject` then records that commit, GitHub's
-merge commit, as `revision`, with the pull request's `base` and `head` as the
-event reported them, and no `mergeBase` or `definition`:
-`{"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"}`.
-The example above is a comparison (`compare: true`). Projection statuses match
-the CLI's batch items: `changed` and `unchanged` (a saved comparison from
-`mergeBase` to `head`, where `changed` means the engine's
-[`review`](../contracts.md#one-implementation-native-and-browser) found at least
-one reviewable change—CLIs 0.2.0 and earlier also marked comparisons with only
-expected variation as `changed`, so hosts accept that label and display the
-engine's review of the rerun comparison, while never accepting `unchanged` when
-a reviewable change exists), `extracted` (the projected commit's saved
-extraction, on a push or a pull request without `compare`), `head-only` and
-`base-only` (a single side's saved extraction), and `error` (no document, with
-bounded diagnostics). Each entry's `sha256` hashes the document file's bytes.
-Artifacts hold at most 60 projections and 320 MiB per document: a comparison of
-two extractions at their 128 MiB ceiling, and more.
+request run's `subject` records the commit the job checked out, GitHub's merge
+commit, as `revision`, with the pull request's `base` and `head` as the event
+reported them, as in the example above. Each projection entry is either a saved
+extraction of `revision` or a projection without a document:
+
+- `extracted`: `{id, status, path, sha256, notices?, verification?}`, the
+  projected commit's saved extraction. `sha256` hashes the document file's
+  bytes.
+- `not-produced`: `{id, status, title?, diagnostics, notices?}`, a projection
+  whose declared [build outputs](../runner/execution.md#build-outputs) weren't
+  in the checkout because nothing in the job produced them (diagnostic
+  `BUILD_OUTPUTS_UNAVAILABLE`, naming the globs). It doesn't fail the run.
+- `error`: the same shape, a projection whose extractor failed, with bounded
+  diagnostics.
+
+CI artifacts hold no comparisons: the Action never compares. Consumers compare
+saved extractions, joining the artifacts of the separate runs that projected
+each side (see
+[CI artifacts as a source](../runner/caches.md#ci-artifacts-as-a-source)), and
+read a side's status from its manifest, so they can tell a side CI hasn't
+produced yet from one that has changed. Values marked
+[`volatile`](extractions.md#volatile-data) are compared within their tolerances,
+so separately produced extractions of the same code don't differ by noise.
+
+Earlier artifacts could also record a comparison (`subject` with `mergeBase` and
+`definition`, and statuses `changed`, `unchanged`, `head-only` and `base-only`).
+Version 0 of the schema no longer describes them, but consumers still accept
+their documents: the CLI reads both sides of an older artifact's saved
+comparison as extractions of those commits. Artifacts hold at most 60
+projections and 320 MiB per document.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:
@@ -133,33 +147,30 @@ part of its identity:
   [`--ci`](../runner/caches.md#ci-artifacts-as-a-source), without its per-user
   `ciWorkflows`).
 - The manifest matches that repository, run, pull request number, and head (or
-  pushed) commit. For a comparison, GitHub's merge base of `base` and `head`
-  equals `mergeBase`; for a pull request's projected commit, `revision` is a
-  merge commit whose second parent is `head`.
+  pushed) commit. For a pull request, `revision` is a merge commit whose second
+  parent is `head`.
 - Every file in the archive is listed in the manifest with a matching SHA-256,
   and no unlisted files are present.
-- Every document passes the shared loader (which recomputes extraction digests
-  and reruns saved comparisons with the default comparator) and describes the
-  manifest's exact clean commits.
+- Every document passes the shared loader (which recomputes extraction digests)
+  and describes the manifest's exact clean commit.
 
-Any envelope mismatch—an invalid archive, a mismatched manifest repository, run,
-subject, or merge base, duplicate IDs or paths, or an unlisted file—rejects the
-entire artifact. A per-document failure (a bad file SHA-256, loader error, or
-mismatched commits) only marks that single projection as unverified, listing it
-without its document while still displaying the rest. When a comparison was
-produced by a custom comparator and its extractions and commits verify, the
-hosted view lists it as such if it cannot rerun that comparator. Hosted views
-never run extractors or load artifact-supplied code, and they authorize the
-signed-in user on every read.
+Any envelope mismatch—an invalid archive, a mismatched manifest repository, run
+or subject, duplicate IDs or paths, or an unlisted file—rejects the entire
+artifact. A per-document failure (a bad file SHA-256, loader error, or
+mismatched commit) only marks that single projection as unverified, listing it
+without its document while still displaying the rest. Projections recorded as
+`not-produced` or `error` are listed with their status and diagnostics. Hosted
+views never run extractors or load artifact-supplied code, and they authorize
+the signed-in user on every read.
 
 When the Action's `snapshots` input is enabled, PNG snapshots are uploaded to a
 separate artifact named `projections-snapshots` (`<artifact-name>-snapshots`),
 never mixed into `projections` (which must contain only the files listed in its
 manifest). Its `snapshots.json` (`format: "projections.snapshots"`,
 `version: 0`) repeats the manifest's `subject` and lists each image as
-`{"id", "side"?: "before" | "after", "theme": "light" | "dark", "path", "sha256", "notes"?}`,
-alongside any `skipped` and `failed` projections. `notes` lists what the CLI
-noted while drawing the image as `{"severity": "note" | "warning", "message"}`,
-such as a warning that it scaled a wide projection down until its text may be
-too small to read; the run shows each warning too. Snapshot artifacts are purely
+`{"id", "theme": "light" | "dark", "path", "sha256", "notes"?}`, alongside any
+`skipped` and `failed` projections. `notes` lists what the CLI noted while
+drawing the image as `{"severity": "note" | "warning", "message"}`, such as a
+warning that it scaled a wide projection down until its text may be too small to
+read; the run shows each warning too. Snapshot artifacts are purely
 informational; hosted views do not read them.

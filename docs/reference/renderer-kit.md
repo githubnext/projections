@@ -282,6 +282,21 @@ The S a downward `boxEdge` arrow turns on (its band and middle, see
 (`routeTracks`) before routing them. Undefined unless the arrow leaves a
 card's bottom for another's top.
 
+### `busiestWindow`
+
+```ts
+busiestWindow(focus: FocusCards, size: { "height": number; "width": number }, orientation: "horizontal" | "vertical"): { "x": number; "y": number }
+```
+
+The top left corner, content units, of a window of `size` that holds the most of the changed cards whole
+(`focus.changed`), then the most of all its cards (`focus.cards`, the cards at the ends of changed relationships too):
+each card's corner (less a margin, as much of it as the window has room for beside the card, so a card about as wide
+as the window still fits it whole from its own corner) is a candidate on each axis. A window of only unchanged cards
+at the ends of changed relationships shows no change; one with a changed card in it does. Of equally full ones, the
+one where the most cards start (their top left corner in it: cards wider than the window, as on a phone, start in
+view though none is whole), then the first along the layers (down a layout of `orientation` `'vertical'`, across one
+of `'horizontal'`), then across them. A view that opens on part of its content (a diff's changes) opens there.
+
 ### `CardAccent`
 
 ```ts
@@ -810,7 +825,10 @@ for the viewport opens from its leftmost box instead, as `'left'` does, never cu
 box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
 column across (a graph laid out left to right), whose top row is usually in a middle column: `'left'` would open
 on that row with the first columns past the view's left edge. So a first column far down a tall drawing never
-opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them.
+opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them. Where that would
+leave the top row above the view (a first column far down a drawing taller than the view), it opens on the
+drawing's top instead when the first column's top box is still whole in view from there, else on the top row as
+`'left'` does: the start of the content is always in view.
 
 `clear` keeps that many more CSS px clear at the view's left, beside `margin`, reaching into the padding: content
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
@@ -1671,6 +1689,21 @@ The scale at which content of `size` fits a stage of `stage` (CSS px) with `padd
 dimensions and never above `maxScale`, and the scale that fits only its width, which a content-sized host's
 preferred height is measured at.
 
+### `FocusCards`
+
+```ts
+interface FocusCards
+```
+
+Part of the content a view opens on: `cards` (a diff's changes with the cards at the ends of its changed
+relationships, or what a host focuses on), and among them the `changed` ones, the changes themselves, which an
+opening that can't hold every card holds as many of as it can first.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cards` | `"cards": Array<ContentBox>` | Every card the view opens on. |
+| `changed` | `"changed"?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
+
 ### `focusedIds`
 
 ```ts
@@ -1679,6 +1712,19 @@ focusedIds(model: ComparisonModel<Extraction> | undefined, focus: RendererFocus 
 
 The selection IDs a focus request names, in a model: its item, or every changed entity and relationship. Undefined
 when it names none (`all`, or no request); in diff mode without a request, the changes.
+
+### `focusStart`
+
+```ts
+focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { "top"?: number; "x": number; "y": number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
+```
+
+The opening on part of the content, `focus.cards` (a diff's changes, or what a host focuses on): `contentStart`'s on
+them, with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window
+of the view's size that holds the most of them whole, the most of `focus.changed` first (`busiestWindow`, by
+`orientation`), as the graph canvas opens on its changes. So changes spread wider or taller than the view (a column
+of jobs beside the trigger that starts them, on a phone) open on the most of them, not on the corner of all of them,
+which can be empty canvas.
 
 ### `Folded`
 

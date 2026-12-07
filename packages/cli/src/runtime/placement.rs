@@ -1,26 +1,19 @@
 //! Where an extraction runs: in place, in a workspace, from Git objects or
 //! materialized, and whether what it read stayed the same.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
-    Runner, effective_scope, listing,
-    revision::{Revision, Storage, named_paths, unwritable_limitation},
+    Runner, effective_scope,
+    in_place::Check,
+    listing,
+    revision::{Revision, named_paths, unwritable_limitation},
     short,
 };
-
-/// What an in-place extraction checks afterwards, to tell whether what it read
-/// changed while it ran.
-pub(super) enum Check {
-    /// The working tree, with its tree hash before the run.
-    WorkingTree(String),
-    /// The checkout's `HEAD`, clean (or, `untracked`, with unmodified tracked files).
-    Head { untracked: bool },
-}
 
 /// Where and how one extractor runs, and what its provenance records.
 pub(super) struct Placement {
@@ -77,6 +70,8 @@ impl Runner {
     /// - otherwise in place when the examined revision is the working tree, or a
     ///   commit that is the clean checkout's `HEAD` (or, with `--in-place`, one
     ///   whose tracked files are unmodified);
+    /// - otherwise, for a custom extractor that only reads files (`access: files`), a temporary copy of the commit
+    ///   with nothing prepared;
     /// - otherwise a workspace holding the commit.
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let repository = self.repository_root()?;
@@ -205,6 +200,16 @@ impl Runner {
                 _held: held,
             });
         }
+        // A custom extractor that reads only the revision's files needs nothing the environment prepares, nor a
+        // workspace to keep it in: a copy of the commit is enough.
+        if crate::environment::reads_files(definition) {
+            let holds_program = (examined.repository == program.repository).then_some(definition);
+            let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
+            let (root, files) = (copy.root().to_path_buf(), listing::files_list(&copy.files)?);
+            held.push(copy);
+            let cwd = program_directory(&mut held, &mut notes)?;
+            return Ok(super::files_access::placement(examined, root, files, cwd, held, notes));
+        }
         // A toolchain on a commit that isn't checked out: the only case that
         // needs files on disk, in a workspace the strategy chooses. The
         // environment is part of the definition, so read it from `program`.
@@ -268,21 +273,16 @@ impl Runner {
         let mut prepared = Vec::new();
         let mut install_failed = false;
         // Declared, but they run repository code, which runs only with --trust.
-        let unprepared = super::unprepared::steps(environment.as_ref(), self.trust);
+        let selected = super::unprepared::selected(definition, environment.as_ref());
+        let unprepared = super::unprepared::steps(&selected, environment.as_ref(), self.trust);
         limitations.extend(unprepared.as_deref().map(super::unprepared::limitation));
         let mut fidelity = if unprepared.is_some() { "approximate" } else { "exact" };
         let checkout = match &environment {
-            Some(environment) if !environment.prepare.is_empty() && self.trust => {
+            Some(environment) if !selected.is_empty() && self.trust => {
                 let keys = self.prepare_keys(examined, environment)?;
-                let outcomes = crate::environment::prepare(
-                    self,
-                    &root,
-                    environment,
-                    &keys,
-                    &records,
-                    &crate::environment::Options::default(),
-                    &|event| self.progress(event),
-                )?;
+                let options = super::unprepared::options(&selected, environment);
+                let outcomes =
+                    crate::environment::prepare(self, &root, environment, &keys, &records, &options, &|event| self.progress(event))?;
                 prepared = outcomes
                     .iter()
                     .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
@@ -418,64 +418,6 @@ impl Runner {
             notes.push(unwritable_limitation(&collided));
         }
         Ok(copy)
-    }
-
-    /// How `revision` can be read in place, if it can: the working tree (with
-    /// its identity now), or a commit that is the checkout's `HEAD` with a clean
-    /// working tree (or, with `--in-place`, unmodified tracked files).
-    pub(super) fn in_place(&self, revision: &Revision) -> Result<Option<Check>> {
-        match &revision.storage {
-            Storage::InPlace(_) => Ok(Some(Check::WorkingTree(self.identity(revision)?))),
-            Storage::Temporary(_) => Ok(None),
-            Storage::Objects => {
-                let root = self.repository_root()?;
-                if self.git_text(&root, &["rev-parse", "--is-bare-repository"])? == "true" {
-                    return Ok(None);
-                }
-                let commit = revision.repository["commit"].as_str().unwrap_or_default();
-                if self.resolve(&root, "HEAD")? != commit {
-                    return Ok(None);
-                }
-                let check = Check::Head {
-                    untracked: self.in_place_allowed,
-                };
-                Ok(self.head_clean(&root, self.in_place_allowed)?.then_some(check))
-            }
-        }
-    }
-
-    /// Whether the checkout's tracked files (and, unless `untracked`, its
-    /// untracked files too) match `HEAD`.
-    fn head_clean(&self, root: &Path, untracked: bool) -> Result<bool> {
-        let status = self.git(
-            root,
-            &[
-                "status",
-                "--porcelain=v1",
-                "-z",
-                if untracked {
-                    "--untracked-files=no"
-                } else {
-                    "--untracked-files=all"
-                },
-            ],
-            None,
-            16 * 1024 * 1024,
-        )?;
-        Ok(status.is_empty())
-    }
-
-    /// Whether what an in-place run read is still what it was before.
-    pub(super) fn unchanged(&self, check: &Check) -> Result<bool> {
-        match check {
-            Check::WorkingTree(tree) => Ok(&self.working_tree()? == tree),
-            Check::Head { untracked } => {
-                let root = self.repository_root()?;
-                let commit = self.resolve(&root, "HEAD")?;
-                let current = self.current.lock().expect("revision lock")["commit"].clone();
-                Ok(current == commit && self.head_clean(&root, *untracked)?)
-            }
-        }
     }
 }
 

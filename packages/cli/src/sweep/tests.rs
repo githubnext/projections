@@ -1579,3 +1579,55 @@ fn bot_weighting_and_a_touch_window_combine() {
     // Changing only on bot bumps is quiet however rarely changes touch it, once every change that does was swept.
     assert_eq!(tally("deps", &cells(0), touch(8, 40)).signal, Signal::Quiet);
 }
+
+#[test]
+fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(directory.path()).unwrap();
+    let git = repository(&root);
+    let write = |file: &str, text: &str| {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let commit = |message: &str| {
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", message]);
+    };
+    write(
+        "AppHost/AppHost.csproj",
+        r#"<Project Sdk="Aspire.AppHost.Sdk"><ItemGroup><ProjectReference Include="..\src\Api\Api.csproj" /></ItemGroup></Project>"#,
+    );
+    write(
+        "AppHost/AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nbuilder.AddProject<Projects.Api>(\"api\");\nbuilder.Build().Run();\n",
+    );
+    write("src/Api/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
+    write("src/Api/Program.cs", "var builder = WebApplication.CreateBuilder(args);\n");
+    commit("Add the shop");
+    write(
+        "src/Api/Program.cs",
+        "var builder = WebApplication.CreateBuilder(args);\nbuilder.Build().Run();\n",
+    );
+    commit("Run the API");
+    write(
+        "AppHost/Resources/Cache.cs",
+        "// extension(IDistributedApplicationBuilder builder)\n",
+    );
+    commit("Add a cache helper");
+    write("README.md", "# Shop\n");
+    commit("Describe the shop");
+    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let candidates = crate::explore::candidates(&runner, &root).unwrap();
+    let aspire = candidates
+        .iter()
+        .find(|candidate| candidate["extractor"] == "aspire-app-model")
+        .unwrap_or_else(|| panic!("{candidates:?}"));
+    // The AppHost project and its resource's project file, not the API's code or the rest of the repository.
+    assert_eq!(aspire["definition"]["execution"]["scope"], json!(["AppHost", "src/Api/Api.csproj"]));
+    assert!(crate::artifact::validate_definition(&aspire["definition"]).is_ok());
+    let pool = super::sample::pool(&runner, &root, 4, None).unwrap();
+    let touched = super::sample::touching(&pool, &["aspire-app-model".to_owned()], &candidates, &[]);
+    // Newest first: only the changes to the AppHost's project touch it.
+    assert_eq!(touched["aspire-app-model"], [false, true, false, true]);
+}

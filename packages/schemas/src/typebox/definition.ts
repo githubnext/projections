@@ -61,8 +61,8 @@ export const UpstreamExtractorSchema = define(
 )
 
 /**
- * The JSON Schema of a `CommandExtractor`: a `command` of 1 to 256 arguments without NUL, the first nonempty; up to 256
- * `sources`; and 1 to 8 `upstream` extractions.
+ * The JSON Schema of a `CommandExtractor`: a `command` of 1 to 256 arguments without NUL, the first nonempty; what it
+ * `access`es; up to 256 `sources`; and 1 to 8 `upstream` extractions.
  */
 export const CommandExtractorSchema = Closed({
   command: Type.Array(Type.String({pattern: '^[^\\u0000]*$'}), {
@@ -70,6 +70,12 @@ export const CommandExtractorSchema = Closed({
     maxItems: 256,
     prefixItems: [{type: 'string', minLength: 1, pattern: '^[^\\u0000]+$'}],
   }),
+  access: Type.Optional(
+    Type.Enum(['files', 'checkout'], {
+      description:
+        "What the command reads of the revision. `files`: only its files, so another commit is a temporary copy with nothing prepared, and the environment's prepare steps never run for it. `checkout` (the default): it may read what they install or generate, so another commit is extracted in a workspace they prepare.",
+    }),
+  ),
   sources: Type.Optional(Sources),
   upstream: Type.Optional(
     Dictionary(UpstreamExtractorSchema, {
@@ -286,6 +292,14 @@ export const DefinitionSchema = define(
                   'When a glob matches no file, the extraction fails as unavailable instead of describing a revision without them.',
               },
             ),
+          ),
+          prepare: Type.Optional(
+            Type.Array(Type.String({pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'}), {
+              maxItems: 50,
+              uniqueItems: true,
+              description:
+                "The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over.",
+            }),
           ),
         }),
       ),

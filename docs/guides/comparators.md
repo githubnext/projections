@@ -308,12 +308,11 @@ something unchanged when its data differs. See
   a browser Web Worker using `createRulesRuntime` from
   `@githubnext/projections-comparator-runtime`.
 
-A **hosted view** of CI artifacts also reruns custom comparators to verify every
-comparison. It never trusts a comparator file packaged inside the artifact;
-instead, it fetches the file from the repository at the pull request's merge
-base and head, requiring the version matching the recorded digest to reproduce
-the comparison. The **base** revision's comparator always judges the pull
-request so an author can't alter how their own PR is evaluated; if the PR edits
-the comparator file, the view flags that and lets you opt into viewing the
-head's version. On servers, comparator files run sandboxed in wasmi with the
-same fuel and memory limits as the CLI (`projections-rules`).
+A **hosted view** that compares CI artifacts' extractions runs custom
+comparators too. It never trusts a comparator file packaged inside an artifact;
+instead, it fetches the file from the repository at the pull request's base and
+head. The **base** revision's comparator always judges the pull request so an
+author can't alter how their own PR is evaluated; if the PR edits the comparator
+file, the view flags that and lets you opt into viewing the head's version. On
+servers, comparator files run sandboxed in wasmi with the same fuel and memory
+limits as the CLI (`projections-rules`).

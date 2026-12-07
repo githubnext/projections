@@ -54,14 +54,23 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    another of its `.cs` files that names `IDistributedApplicationBuilder` or
    `IResourceBuilder`; a C# 14 `extension(… builder)` block's members extend its
    receiver) is followed, read in its own file, with its parameters bound to the
-   arguments (and defaults), up to 16 calls deep (a local function also sees its
-   declaring method's locals). A resource added more than once (in both branches
-   of an `if`) is one entity. Statements under `if`, `else`, `switch` or a loop
-   mark what they add as conditional, and so does what follows a `return` under
-   a condition in a helper. A value a condition chooses (a variable assigned in
-   a branch, `a ? b : c`, a helper's different returns) is every alternative,
-   and a reference to it is a conditional relationship to each. A `Main` method
-   runs as the entry point, and so does any other method that calls
+   arguments (and defaults) and its type parameters to the call's type arguments
+   (`AddProject<TProject>` in a helper called as `AddService<Projects.Api>`), up
+   to 16 calls deep (a local function also sees its declaring method's locals).
+   A helper is followed even when named like an integration (`AddService`). A
+   call on the builder that is neither an integration's `Add*` nor a helper is
+   unresolved. `new T(…) { A = … }`, `new[] { … }` and collection expressions
+   are objects of what they hold: a member is what set it (a positional record's
+   by the position of its declaration's parameter), a member nothing set (a
+   computed property, such as one listing them all) any of them when each is
+   named, and a `foreach` over one binds its variable to each element. A
+   resource added more than once (in both branches of an `if`) is one entity.
+   Statements under `if`, `else`, `switch` or a loop mark what they add as
+   conditional, and so does what follows a `return` under a condition in a
+   helper. A value a condition chooses (a variable assigned in a branch,
+   `a ? b : c`, a helper's different returns) is every alternative, and a
+   reference to it is a conditional relationship to each. A `Main` method runs
+   as the entry point, and so does any other method that calls
    `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
    test fixture's instance method); other methods run only when called. A
    project named by its directory (`AddProject("api", "../Api")`) is the one
@@ -91,7 +100,12 @@ AppHost.
 `projections explore` proposes `aspire-app-model` when an `AppHost.cs`,
 `apphost.cs` or `Program.cs` outside tests and examples calls
 `DistributedApplication.CreateBuilder` (`declares_app_host`, which the extractor
-uses too).
+uses too). The proposal's `execution.scope` is what those AppHosts read
+(`scope`): each AppHost project's directory (a file-based AppHost's file), its
+resource projects' project files and the directories of the projects it
+references for their code, so a sweep samples only the changes that touch them.
+An AppHost project at the repository's root, or more than 100 paths, leaves it
+unscoped.
 
 ## Tests
 
@@ -101,5 +115,8 @@ AppHost (`tests/fixtures/shop`) before and after a change that adds ordering
 through helper extension methods. Its extractions are goldens
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Aspire
 scenario. `tests/fixtures/file-based` is a file-based AppHost with `#:project`
-directives, and `tests/fixtures/shared-names` names its resources with a shared
-project's constants beside two test fixtures.
+directives, `tests/fixtures/shared-names` names its resources with a shared
+project's constants beside two test fixtures, and
+`tests/fixtures/resource-helpers` adds every resource through extension-block
+helpers in other files of its project (generic, record-returning and looping
+ones).

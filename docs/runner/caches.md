@@ -148,13 +148,30 @@ adds, and they happen only when `--ci` is passed. A CI extraction is reused only
 when its file's SHA-256 matches the manifest, its own digest verifies, it
 describes that exact clean commit, and its definition digest matches the active
 definition. Reused extractions record `source: ci` and the run in their
-provenance. When a pull request run compares (the Action's `compare: true`),
-both sides of its comparisons are stored, so its head and a merge base that CI
-already compared can be reused too. By default, a pull request run projects
-GitHub's merge commit instead, and `--ci` doesn't find that extraction: it looks
-runs up by the commit they ran for (the pull request's head), and the merge
-commit isn't one. Download that run's artifact and pass it with `--artifact DIR`
-to reuse it.
+provenance.
+
+The Action projects only the commit each run checked out, so a comparison joins
+extractions from separate runs. On a pull request that commit is GitHub's merge
+commit, which no run is listed under: runs are looked up by the commit they ran
+for, the pull request's head. So when a commit asked for is a merge commit, the
+CLI also looks at the `pull_request` runs for its second parent and uses the one
+whose artifact's manifest names that merge commit. Compare a pull request as CI
+built it with `projections compare --ci --all <sha>^1..<sha>`, after
+`git fetch origin <sha>` (see
+[Comparing a pull request](../setup/ci.md#comparing-a-pull-request)).
+
+When `--ci` or `--artifact DIR` is given and CI hasn't projected a side, the CLI
+says so instead of silently extracting it locally. Each affected comparison gets
+a notice such as "CI hasn't projected `files` at `abc1234def567`: run 123 is
+in_progress, so it may not be produced yet. It was extracted here instead." The
+reason is one of: a run for that commit is still queued or in progress; the run
+finished without succeeding; its artifact recorded the projection as not
+produced or failed (with its diagnostic); it projected it with another
+definition; or no run of the Projections workflow has published an artifact for
+that commit. If the side can't be extracted locally either, for example because
+its build outputs exist only in CI, the error leads with that reason. Older
+artifacts whose pull request runs stored comparisons still work: both sides of
+each comparison document are reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI
 downloads only from runs that GitHub's API reports as succeeded in this

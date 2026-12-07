@@ -166,17 +166,17 @@ ${demoteHeadings(authoring.trim())}
     [`${agentsDir}/ci.md`]: `${brief(
       'Add Projections to CI',
       ['docs/setup/ci.md'],
-      'This file guides you, a coding agent, to add the Projections GitHub Action to this repository’s CI, so every pull request and push summarizes how its projections changed and uploads them as an artifact. Where the step belongs depends on the repository’s CI, so no command writes it: you read the workflows, reason about where it fits, and propose the change for the person to approve.',
+      'This file guides you, a coding agent, to add the Projections GitHub Action to this repository’s CI, so it projects every pull request and push and uploads the extractions as an artifact, which `projections compare --ci` and viewers compare. Where the step belongs depends on the repository’s CI, so no command writes it: you read the workflows, reason about where it fits, and propose the change for the person to approve.',
       [
         'Check that the repository defines at least one projection: `projections list`. If it defines none, say so and stop: they are adopted with `projections explore` and `projections adopt`, or built with `projections init`. Note which projections it says run repository code (they need `trust: true`), and run `projections doctor` for the toolchains and prepare steps their extractors use.',
         'Read every workflow in `.github/workflows/`: its triggers, default branch, runners, matrices, permissions, path filters, and each job’s setup, install and build steps. If one already runs `githubnext/projections`, say so and stop.',
         'Decide where the step belongs, as “Where it goes” below explains. The default is a step in the job that already sets up the toolchains and installs the dependencies (in a repository with one build, test and lint workflow, that job), after its install, build and test steps, so nothing is installed twice and the step can read what they produced.',
         'Propose a workflow of its own only when no job sets up what the extractors need, every projection only reads files, or the job can’t take the step.',
         'Adapt the step to that job: change its checkout to `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.',
-        'Leave `compare` off: the step projects only the commit the job checked out. Add `compare: true` (with `fetch-depth: 0` on the checkout) and `comment: true` only when the person asks for pull request comparisons or comments.',
+        'Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Add `comment: true` only when the person asks for pull request comments.',
         'Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.',
-        'Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests and, with `compare`, a full-history checkout) and what it projects (below). Write it only once they agree; never change CI on your own.',
-        'Commit only if they ask. After the change is merged, the default branch’s next push run produces its artifact, which comparing pull requests (`compare: true`) reuse for their merge base.',
+        'Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.',
+        'Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --ci` and viewers compare.',
       ],
     )}
 ${await agentBody('docs/setup/ci.md')}`,

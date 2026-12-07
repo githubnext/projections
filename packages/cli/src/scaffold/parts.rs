@@ -65,7 +65,8 @@ impl Draft<'_> {
                 let program = format!("{}/{}", self.component, language.file());
                 self.files.push((program.clone(), fill(language.template(), self.values)));
                 let declared = self.declared(&program);
-                self.definition["extractor"] = json!({"command": language.command(&declared), "sources": [declared]});
+                // The starter only reads the revision's files, so it needs nothing the environment prepares.
+                self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": [declared]});
                 replace_version_attributes(&mut self.definition, &Value::Null);
                 if let Some(execution) = language.execution() {
                     merge_execution(&mut self.definition["execution"], &execution);

@@ -63,25 +63,24 @@ projections validate /tmp/services.extraction.json
   a quarter of changes (likely structural) appear ahead of those that changed
   more often, those that changed on four in five or more (likely noise), and
   those that never changed, followed by a summary of which are worth a look.
-  Fewer than four changes aren't judged, unless they are every change that
-  touches the projection's files in a window of at least four. A change with a
-  `presence` (it adds or removes what a projection describes, or lacks it on
-  both sides) isn't judged, adopt bookmarks it last, and the JSON row counts
-  them. Of the rest, a `versionOnly` change doesn't count and a `bot` change
-  counts a quarter ([Ranking](../design/onboarding-loop.md#sweeps)). An
-  extractor that can show several projects in one picture is proposed once for
-  all of them (a monorepo's TypeScript packages are one `typescript-public-api`
-  candidate, listing them in `basis.packages`). One that reads one project or
-  file at a time is proposed once per project, and the sweep tries only the 5 of
-  an extractor's candidates whose files the most of the swept changes touched, a
-  count from `git diff` alone; it lists the rest as not swept with their counts.
-  `--all` sweeps every candidate. Use `-p ID` to narrow the sweep, and `--json`
-  to print the `projections.sweep` document with `botChanges`, each change's
-  `author` and `bot`, and each ready projection's `signal` (`rare`, `steady`,
-  `unknown`, `noisy`, or `quiet`; `partial` when it failed on some changes and
-  `failed` when it failed on all of them, which are never read as `quiet` or
-  `unknown`), `changed`, `bots`, `versionOnly` and `failed` counts, `touched`
-  for a capped extractor's candidates, and `notSwept` (each left-out candidate's
+  Fewer than four changes aren't judged, unless the window holds four or more
+  and they are all that touch its files. A change with a `presence` (it adds or
+  removes what a projection describes, or lacks it on both sides) isn't judged,
+  adopt bookmarks it last, and the JSON row counts them. Of the rest, a
+  `versionOnly` change doesn't count and a `bot` change counts a quarter
+  ([Ranking](../design/onboarding-loop.md#sweeps)). An extractor that can show
+  several projects in one picture is proposed once for all of them (a monorepo's
+  TypeScript packages are one `typescript-public-api` candidate, listing them in
+  `basis.packages`). One that reads one project or file at a time is proposed
+  once per project, and the sweep tries only the 5 of an extractor's candidates
+  whose files the most of the swept changes touched, a count from `git diff`
+  alone; it lists the rest as not swept with their counts. `--all` sweeps every
+  candidate. Use `-p ID` to narrow the sweep, and `--json` to print the
+  `projections.sweep` document with `botChanges`, each change's `author` and
+  `bot`, and each ready projection's `signal` (listed in
+  [Quick start](../setup/quick-start.md#step-2-explore-your-repository)),
+  `changed`, `bots`, `versionOnly` and `failed` counts, `touched` for a capped
+  extractor's candidates, and `notSwept` (each left-out candidate's
   `projection`, `extractor` and `touched` count); the text says `failed 13/20`.
   That document comes only when the sweep ends, which can take many minutes in a
   large repository; `--json-lines` writes the sweep as JSON Lines while it runs

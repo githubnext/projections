@@ -1,7 +1,7 @@
 import {compareIds, wrapAcross, wrapRows} from '@githubnext/projections-renderer-kit'
 import {diMetrics} from './geometry.js'
 import type {DiModel} from './model.js'
-import {rowGapGrowth, wrappedGap} from './wrap-gaps.js'
+import {arrowCourses, rowGapGrowth, wrappedGap, type DiArrow} from './wrap-gaps.js'
 
 /** Longest-path layer of every node from the roots, ignoring cycles. */
 export function layerDepths(nodes: string[], edges: {from: string; to: string}[]): Map<string, number> {
@@ -55,8 +55,15 @@ const wrapLayer = 2 * wrapAcross
  * arrows from its upper rows run straight down the gaps between them, and those
  * gaps widen to hold each arrow's lane (`wrappedGap`). Rows are `height` apart,
  * and a row gap, grown where arrows from a wrapped layer turn (`rowGapGrowth`).
+ * The room is made for `arrows`, the arrows drawn, each with its change, which
+ * decides the ports it leaves from as the router does: by default, the model's
+ * links, drawn alike.
  */
-export function layoutDiModel(model: DiModel, height: number = diMetrics.height): Map<string, DiPosition> {
+export function layoutDiModel(
+  model: DiModel,
+  height: number = diMetrics.height,
+  arrows: readonly DiArrow[] = model.links.map((link, index) => ({key: `${index}`, from: link.from, to: link.to, status: 'unchanged'})),
+): Map<string, DiPosition> {
   const ids = model.units.map(unit => unit.id)
   const present = new Set(ids)
   const links = model.links.filter(link => present.has(link.from) && present.has(link.to))
@@ -162,12 +169,26 @@ export function layoutDiModel(model: DiModel, height: number = diMetrics.height)
     }
     return positions
   }
-  let positions = place([])
-  const gaps = wraps.map((rows, index) => (rows.length > 1 ? wrappedGap(rows, positions, children) : diMetrics.columnGap))
-  if (gaps.some(gap => gap > diMetrics.columnGap)) positions = place(gaps)
+  // A wrapped layer's column gap, as wide as the runs down its busiest gap need, placed again until the gaps hold, as
+  // wider gaps move the cards and ports the arrows pass.
+  const widen = (gaps: readonly number[], positions: ReadonlyMap<string, DiPosition>) => {
+    const courses = arrowCourses(positions, arrows)
+    return wraps.map((rows, index) =>
+      rows.length > 1 ? Math.max(gaps[index] ?? diMetrics.columnGap, wrappedGap(rows.flat(), positions, courses)) : diMetrics.columnGap,
+    )
+  }
+  let gaps = wraps.map(() => diMetrics.columnGap)
+  let positions = place(gaps)
+  if (!wraps.some(rows => rows.length > 1)) return positions
+  const same = (a: readonly number[], b: readonly number[]) => a.every((gap, index) => gap === b[index])
+  for (let pass = 0; pass < 4; pass++) {
+    const wider = widen(gaps, positions)
+    if (same(wider, gaps)) break
+    gaps = wider
+    positions = place(gaps)
+  }
   // Each gap between rows tall enough for the runs of the arrows from a wrapped layer that turn in it.
-  const stepOf = new Map(wraps.flatMap((rows, index) => rows.flat().map(id => [id, diMetrics.width + gaps[index]!] as const)))
-  const extra = rowGapGrowth(positions, children, stepOf)
+  const extra = rowGapGrowth(positions, arrowCourses(positions, arrows))
   for (const position of positions.values()) position.y += extra.slice(0, position.depth).reduce((sum, grown) => sum + grown, 0)
   return positions
 }

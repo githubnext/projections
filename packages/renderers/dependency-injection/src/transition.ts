@@ -79,7 +79,7 @@ export function createDiTransition(
   /** Every card's height: a comparison's reserves the status footer (see `diCardHeight`). */
   height: number = diMetrics.height,
 ): DiTransition {
-  const {before: beforeUnits, after: afterUnits, ids, positions, statuses, links: union, relationshipStatus} = diUnion(model, height)
+  const {before: beforeUnits, after: afterUnits, ids, positions, statuses, links: union} = diUnion(model, height)
   const stepOf = new Map<string, ScheduledStep>()
   for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   // The part whose step brings, takes or changes each unit (its emphasis follows the same step).
@@ -134,7 +134,7 @@ export function createDiTransition(
       .filter(unit => unit.opacity > 0)
     const placed = new Map(units.map(unit => [unit.id, unit]))
     const links = drawn
-      .map(({key, link, side, window}): DiLinkFrame | undefined => {
+      .map(({key, link, side, status, window}): DiLinkFrame | undefined => {
         const from = placed.get(link.from)
         const to = placed.get(link.to)
         if (!from || !to) return undefined
@@ -146,7 +146,7 @@ export function createDiTransition(
           toId: link.to,
           from: {x: from.x, y: from.y + height / 2},
           to: {x: to.x, y: to.y - height / 2},
-          status: side === 'both' ? (relationshipStatus.get(link.id) ?? 'unchanged') : side === 'before' ? 'removed' : 'added',
+          status,
           // A relationship never outlives, or precedes, either of its cards, and one leaving with its card fades once, with it.
           opacity: Math.min(side === 'both' ? 1 : side === 'before' ? 1 - local : local, from.opacity, to.opacity),
           parameter: link.parameter,

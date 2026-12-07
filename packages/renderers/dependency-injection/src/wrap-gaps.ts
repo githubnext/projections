@@ -1,98 +1,176 @@
 // The room a wrapped layer's arrows need: lanes down the gaps between its columns, and tracks in the gaps between rows.
-import {corridorWidth, trackSpacing, wrapAcross} from '@githubnext/projections-renderer-kit'
+import {corridorWidth, routeRadius, trackSpacing} from '@githubnext/projections-renderer-kit'
 import {diMetrics} from './geometry.js'
 import type {DiPosition} from './layout.js'
+import {arrivalPorts, departurePorts, type PortedArrow} from './ports.js'
 
-/**
- * Where an arrow from a wrapped layer's card runs down past the rows below it, as the kit's router picks one
- * (`routeBoxEdge`): of the gaps between its layer's columns that no card in a row between it and its target's row
- * blocks, the nearest the way to its target, then the nearest its card. Undefined when no card between is in the
- * way down to its target (it turns once, in the gap below its card), or it leaves an unwrapped layer.
- */
-function corridorOf(from: DiPosition, to: DiPosition, step: number, positions: Iterable<DiPosition>): number | undefined {
-  const between = from.wrapped ? [...positions].filter(other => other.depth > from.depth && other.depth < to.depth) : []
-  const clear = (diMetrics.width + corridorWidth(1)) / 2
-  // Straight down to its target, where no card between is in the way.
-  if (!between.some(other => Math.abs(other.x - to.x) < clear)) return undefined
-  const cost = (x: number) => Math.abs(x - from.x) + Math.abs(x - to.x) + Math.abs(x - from.x) / step / 1000
-  return Array.from({length: 2 * (wrapAcross + 1)}, (_, index) => from.x + (index % 2 ? 1 : -1) * (Math.floor(index / 2) + 0.5) * step)
-    .filter(x => !between.some(other => Math.abs(other.x - x) < clear))
-    .toSorted((a, b) => cost(a) - cost(b))[0]
+/** An arrow the layout makes room for: its key, the units it joins and its change, which decide its ports. */
+export interface DiArrow {
+  key: string
+  from: string
+  to: string
+  status: string
 }
 
 /**
- * The column gap a wrapped layer needs: as wide as its busiest gap between columns needs for the runs down it (the
- * kit's `corridorWidth`, one run for each card that sends arrows down it), at least `diMetrics.columnGap`.
+ * An arrow down to a row below, as the router takes it (`routeLinks`): where it leaves its card and arrives on its
+ * target, across, and the corridor between cards it runs down past the cards in its way, if any.
  */
-export function wrappedGap(
-  rows: readonly (readonly string[])[],
-  positions: ReadonlyMap<string, DiPosition>,
-  children: ReadonlyMap<string, readonly string[]>,
-): number {
-  const runs = new Map<number, Set<string>>()
-  const step = diMetrics.width + diMetrics.columnGap
-  for (const id of rows.flat()) {
-    const from = positions.get(id)
-    for (const child of children.get(id) ?? []) {
-      const to = positions.get(child)
-      const corridor = from && to && corridorOf(from, to, step, positions.values())
-      if (corridor !== undefined) runs.set(Math.round(corridor), (runs.get(Math.round(corridor)) ?? new Set()).add(id))
-    }
+export interface DiCourse {
+  from: DiPosition
+  to: DiPosition
+  start: number
+  end: number
+  corridor: number | undefined
+}
+
+const half = diMetrics.width / 2
+/** How far a corridor's runs keep from the cards on either side: the kit's corridor clearance. */
+const clearance = corridorWidth(1) / 2
+
+/** The cards in the rows an arrow passes, centred at `between`, and the corridors clear of them (see `corridorOf`). */
+interface Passage {
+  between: readonly number[]
+  corridors: readonly number[]
+}
+
+/**
+ * The cards centred at `between`, in the rows between an arrow's card and its target's, and the corridors the kit's
+ * router (`routeBoxEdge`) can draft an arrow down past them: between them, and either side of them (a turn's radius
+ * out), clear of every card.
+ */
+function passage(between: readonly number[]): Passage {
+  const edges = [...new Set(between.flatMap(x => [x - half - clearance, x + half + clearance]))].toSorted((a, b) => a - b)
+  const [first, last] = [edges[0], edges.at(-1)]
+  const candidates =
+    first === undefined || last === undefined
+      ? []
+      : [first - routeRadius, last + routeRadius, ...edges.slice(1).map((edge, index) => (edge + (edges[index] ?? edge)) / 2)]
+  return {between, corridors: candidates.filter(x => !between.some(other => Math.abs(x - other) < half + clearance))}
+}
+
+/**
+ * The corridor the router drafts an arrow from `start` to `end` down (`passage`): undefined when its one S, dropping
+ * straight to `end`, comes within a unit of no card between. Of the corridors, the nearest the way, then the nearest
+ * `start`.
+ */
+function corridorOf(start: number, end: number, {between, corridors}: Passage): number | undefined {
+  if (!between.some(x => Math.abs(x - end) < half + 1)) return undefined
+  const cost = (x: number) => Math.abs(x - start) + Math.abs(x - end)
+  let best: number | undefined
+  for (const x of corridors) {
+    if (best === undefined || cost(x) < cost(best) || (cost(x) === cost(best) && Math.abs(x - start) < Math.abs(best - start))) best = x
   }
-  return Math.max(diMetrics.columnGap, ...[...runs.values()].map(cards => corridorWidth(cards.size)))
+  return best
+}
+
+/**
+ * Every arrow down to a row below, at `positions`, as the router takes it: leaving from the ports and arriving at the
+ * ports `routeLinks` gives it (`departurePorts`, `arrivalPorts`), down the corridor it would take, if any (`corridorOf`).
+ */
+export function arrowCourses(positions: ReadonlyMap<string, DiPosition>, arrows: readonly DiArrow[]): DiCourse[] {
+  const down = arrows.flatMap((arrow): (PortedArrow & {from: DiPosition; to: DiPosition})[] => {
+    const from = positions.get(arrow.from),
+      to = positions.get(arrow.to)
+    return from && to && to.depth > from.depth ? [{key: arrow.key, fromId: arrow.from, toId: arrow.to, status: arrow.status, from, to}] : []
+  })
+  const width = () => diMetrics.width
+  const departure = departurePorts(down, width)
+  const startOf = (arrow: PortedArrow) => departure.get(arrow.key) ?? arrow.from.x
+  const arrival = arrivalPorts(down, width, startOf)
+  const rows: number[][] = []
+  for (const position of positions.values()) (rows[position.depth] ??= []).push(position.x)
+  const passages = new Map<string, Passage>()
+  return down.map(arrow => {
+    const span = `${arrow.from.depth}:${arrow.to.depth}`
+    const known = passages.get(span) ?? passage(rows.slice(arrow.from.depth + 1, arrow.to.depth).flat())
+    passages.set(span, known)
+    const start = startOf(arrow),
+      end = arrival.get(arrow.key) ?? arrow.to.x
+    return {from: arrow.from, to: arrow.to, start, end, corridor: corridorOf(start, end, known)}
+  })
+}
+
+/** `items` joined into groups wherever `joined` holds for two, directly or through others. */
+function groupsOf<T>(items: readonly T[], joined: (a: T, b: T) => boolean): T[][] {
+  const parent = items.map((_, index) => index)
+  const root = (index: number): number => {
+    const up = parent[index] ?? index
+    return up === index ? index : (parent[index] = root(up))
+  }
+  items.forEach((a, i) => {
+    items.slice(i + 1).forEach((b, offset) => {
+      if (joined(a, b)) parent[root(i)] = root(i + 1 + offset)
+    })
+  })
+  const groups = new Map<number, T[]>()
+  items.forEach((item, index) => {
+    groups.set(root(index), [...(groups.get(root(index)) ?? []), item])
+  })
+  return [...groups.values()]
+}
+
+/** Where an arrow leaves its card, as the router's bundles tell arrows apart: one port is one trunk. */
+const portOf = (course: DiCourse) => `${course.from.depth}:${course.start.toFixed(1)}`
+
+/**
+ * The column gap the wrapped layer of the units `cells` needs: as wide as its busiest gap between columns needs (the
+ * kit's `corridorWidth`) for the runs down it (`courses`) that overlap beside its rows, one lane for each port they
+ * leave from, as the kit's `corridorLanes` spreads them. At least `diMetrics.columnGap`.
+ */
+export function wrappedGap(cells: readonly string[], positions: ReadonlyMap<string, DiPosition>, courses: readonly DiCourse[]): number {
+  const placed = cells.flatMap(id => positions.get(id) ?? [])
+  const depths = placed.map(position => position.depth),
+    across = placed.map(position => position.x)
+  const [top, bottom, left, right] = [Math.min(...depths), Math.max(...depths), Math.min(...across), Math.max(...across)]
+  const runs = courses.flatMap(course =>
+    course.corridor !== undefined &&
+    course.corridor > left &&
+    course.corridor < right &&
+    course.from.depth < bottom &&
+    course.to.depth > top
+      ? [{course, x: course.corridor}]
+      : [],
+  )
+  const groups = groupsOf(
+    runs,
+    (a, b) =>
+      Math.abs(a.x - b.x) < trackSpacing &&
+      Math.max(a.course.from.depth, b.course.from.depth) < Math.min(a.course.to.depth, b.course.to.depth),
+  )
+  return Math.max(diMetrics.columnGap, ...groups.map(group => corridorWidth(new Set(group.map(run => portOf(run.course))).size)))
 }
 
 /**
  * How much taller each gap between rows grows (by the row above it), so the gaps arrows from a wrapped layer turn in
  * hold every run that shares one on a track of its own (the kit's `routeTracks`): `trackSpacing` for each run past the
- * three a row gap holds (`diMetrics.rowGap`). An arrow turns once in the gap below its card, from where it leaves to
- * where it arrives, or, past cards in the rows between (`corridorOf`), into the corridor in the gap below its card and
- * out of it in the gap above its target. Runs overlapping across are counted together, a card's runs one way as one (a
- * trunk).
+ * three a row gap holds (`diMetrics.rowGap`). An arrow turns once in the gap below its card, from its port to its
+ * target's, or, down a corridor past cards (`courses`), into it in the gap below its card and out of it in the gap above
+ * its target. Gaps where an arrow from a wrapped layer or down a corridor turns grow. Runs overlapping across are
+ * counted together, and so are a port's runs one way, as the trunk they are.
  */
-export function rowGapGrowth(
-  positions: ReadonlyMap<string, DiPosition>,
-  children: ReadonlyMap<string, readonly string[]>,
-  stepOf: ReadonlyMap<string, number>,
-): number[] {
-  const turns = new Map<number, {low: number; high: number; bundle: string; wrapped: boolean}[]>()
+export function rowGapGrowth(positions: ReadonlyMap<string, DiPosition>, courses: readonly DiCourse[]): number[] {
+  const turns: {gap: number; low: number; high: number; bundle: string; wrapped: boolean}[] = []
   const turn = (gap: number, a: number, b: number, bundle: string, wrapped: boolean) => {
-    turns.set(gap, [...(turns.get(gap) ?? []), {low: Math.min(a, b), high: Math.max(a, b), bundle, wrapped}])
+    // The router's tracks spread only runs that cross.
+    if (Math.abs(b - a) >= 2) turns.push({gap, low: Math.min(a, b), high: Math.max(a, b), bundle: `${bundle}:${Math.sign(b - a)}`, wrapped})
   }
-  for (const [id, list] of children) {
-    const from = positions.get(id)
-    for (const child of list) {
-      const to = positions.get(child)
-      if (!from || !to) continue
-      const corridor = corridorOf(from, to, stepOf.get(id) ?? diMetrics.width + diMetrics.columnGap, positions.values())
-      if (corridor === undefined) turn(from.depth, from.x, to.x, `${id}\u0000${Math.sign(to.x - from.x)}`, from.wrapped)
-      else {
-        turn(from.depth, from.x, corridor, `${id}\u0000${corridor}`, true)
-        turn(to.depth - 1, corridor, to.x, `${id}\u0000${corridor}`, true)
-      }
+  for (const course of courses) {
+    const {corridor, from, to, start, end} = course
+    if (corridor === undefined) turn(from.depth, start, end, portOf(course), from.wrapped)
+    else {
+      turn(from.depth, start, corridor, portOf(course), true)
+      // Out of the corridor on its lane: one for each port, which the arrows it sends down that corridor share.
+      turn(to.depth - 1, corridor, end, `${portOf(course)}:${corridor.toFixed(1)}`, true)
     }
   }
   const extra: number[] = []
-  for (const [gap, list] of turns) {
-    if (!list.some(item => item.wrapped)) continue
-    // Runs overlapping across, joined into groups, each counted by its bundles.
-    interface Item {
-      low: number
-      high: number
-      bundle: string
-      up?: Item
-    }
-    const items: Item[] = list.map(item => ({...item}))
-    const root = (item: Item): Item => (item.up ? (item.up = root(item.up)) : item)
-    for (const [at, p] of items.entries()) {
-      for (const q of items.slice(at + 1)) {
-        const [a, b] = [root(p), root(q)]
-        if (a !== b && Math.min(p.high, q.high) - Math.max(p.low, q.low) > 2) a.up = b
-      }
-    }
-    const groups = new Map<Item, Set<string>>()
-    for (const item of items) groups.set(root(item), (groups.get(root(item)) ?? new Set()).add(item.bundle))
-    extra[gap] = Math.max(0, Math.max(...[...groups.values()].map(group => group.size)) - 3) * trackSpacing
+  for (const gap of new Set(turns.filter(item => item.wrapped).map(item => item.gap))) {
+    const groups = groupsOf(
+      turns.filter(item => item.gap === gap),
+      (p, q) => p.bundle === q.bundle || Math.min(p.high, q.high) - Math.max(p.low, q.low) > 2,
+    )
+    extra[gap] = Math.max(0, Math.max(...groups.map(group => new Set(group.map(item => item.bundle)).size)) - 3) * trackSpacing
   }
   return Array.from({length: Math.max(0, ...[...positions.values()].map(position => position.depth + 1))}, (_, gap) => extra[gap] ?? 0)
 }

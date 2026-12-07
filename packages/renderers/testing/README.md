@@ -205,7 +205,9 @@ Build the bundle before the tests. The checks:
   below; text in SVG, and a box stretched by its row past its own line (a line
   number beside a wrapped line), aren't labels. The kit's `pk-label` passes it.
   A box with text in several sizes is centred on its main text, its largest
-  capitals. Checked at full width in the diff (or the extraction).
+  capitals; text in a `pk-label` smaller than the label's own font (a muted
+  lead-in, an identifier) is measured by the capitals the label centres, its
+  own. Checked at full width in the diff (or the extraction).
 - `centred-pixels`: A painted box centred in a bar, chip or button (an icon, a
   pill, a mark) sits at equal, whole-pixel gaps either side; a half pixel either
   side, or one more on one side, is drawn unevenly once snapped. Room is whole

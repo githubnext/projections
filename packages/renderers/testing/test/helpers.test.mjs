@@ -797,6 +797,14 @@ test('label-centring fails a label off its centre, once per kind, saying which w
   assert.deepEqual(failing.details, [
     'span.chip[data-entity-id="a"] sets its text 0.5px high of its centre (4px above the capitals, 5px below the baseline): put the text in the kit\'s `pk-label` (2 like it)',
   ])
+  // Text in a `pk-label` already: the hint says what else sets it off.
+  const [trimmed] = await runChecks(labelDriver([{element: 'li.row[data-entity-id="c"]', above: 6, below: 5, trimmed: true}]), subject, {
+    checks: ['label-centring'],
+  })
+  assert.match(
+    trimmed.details[0],
+    /low of its centre .*: its text is in a \x60pk-label\x60 already, centred in the label's box: give the box equal room/u,
+  )
 })
 
 test('centred-pixels fails a box centred off whole pixels, once per kind, naming its gaps', async () => {

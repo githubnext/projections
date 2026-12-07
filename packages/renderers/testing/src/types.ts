@@ -482,6 +482,8 @@ export interface OffCentreLabel {
   /** The room between its inner top edge and the capitals' top, and between the baseline and its inner bottom edge, in CSS px. */
   above: number
   below: number
+  /** Its text is in a box trimmed to its capitals and baseline (`text-box`, the kit's `pk-label`) already. */
+  trimmed?: boolean
 }
 
 /** A dashed stroke or border on something not marked removed (probe call `dashes`). */

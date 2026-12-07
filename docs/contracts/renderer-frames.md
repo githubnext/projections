@@ -99,11 +99,11 @@ handshake by sending `ready`.
   Changes scope beyond the comparison's own (its changes and their context) to
   place its changes (a changed package's dependents, the item a changed part
   belongs to), at most `rendererLimits.filterIds`. Hosts don't count them among
-  what the Changes scope hides, and add them to the `filter`'s `scope`, so a
-  renderer measures against the comparison's scope and keeps reporting an ID the
-  host echoes back. Each report replaces the last, and an empty list says the
-  renderer adds nothing. Kit renderers send it. A renderer that doesn't honor
-  the Changes scope hides nothing, so it has no effect there.
+  what the Changes scope hides and list them in their own views of it, but the
+  `filter`'s `scope` they send stays the comparison's. Each report replaces the
+  last, and an empty list says the renderer adds nothing. Kit renderers send it.
+  A renderer that doesn't honor the Changes scope hides nothing, so it has no
+  effect there.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

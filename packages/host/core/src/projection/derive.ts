@@ -15,7 +15,7 @@ import {themeStyle} from '../theme.js'
 import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
 import {createHostEnvironment, noMedia, type Media} from './environment.js'
-import {createRowFilter, filterActions, filterState} from './filtering.js'
+import {bothPanesDrawn, createRowFilter, filterActions, filterState} from './filtering.js'
 import {initialInteraction, type Interaction, type InteractionEvent} from './interaction.js'
 import {createMemos} from './memo.js'
 import {paintState, type PaintState} from './paint.js'
@@ -210,7 +210,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const violatingOf = byValue<string[]>()
   const resolvedFilterOf = memo(resolveSummaryFilter)
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
-  const scopeContextOf = byValue<string[] | undefined>()
+  const drawnOf = memo(bothPanesDrawn)
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
@@ -259,8 +259,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
-    const reported = reporting.flatMap(pane => pane.scopeContext ?? [])
-    const drawnContext = scopeContextOf(reported.length ? [...new Set(reported)].toSorted() : undefined)
+    const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
     const {
       visibleRows,
       filter,

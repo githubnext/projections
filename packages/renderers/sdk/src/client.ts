@@ -85,7 +85,7 @@ export interface RendererClient {
   /**
    * Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the
    * context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none.
-   * The host adds them to the `filter`'s `scope`, so measure against the comparison's scope, not the one the host sends. Empty IDs
+   * The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs
    * are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`).
    */
   scope: (context: readonly string[]) => void

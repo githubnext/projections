@@ -122,12 +122,12 @@ test('what the renderer draws beyond the Changes scope, to place its changes, is
   report(snapshot, ready({capabilities: honoring, scopeContext: ['web', 'gone']}))
   assert.deepEqual(snapshot().scopeHidden, [])
   assert.equal(snapshot().scopeCounts.hidden, 0)
-  // The host's own views list it too, and the renderer is told it is in the scope.
+  // The host's own views list it too; the renderer, which draws it already, is sent the scope as it was.
   assert.deepEqual(
     snapshot().visibleRows.map(row => row.id),
     ['api', 'web'],
   )
-  assert.deepEqual(snapshot().stage.filter.scope?.toSorted(), ['api', 'web'])
+  assert.deepEqual(snapshot().stage.filter.scope, ['api'])
   assert.equal(scopeHiddenShort(snapshot().scopeHidden), undefined)
   // In side by side, each pane's report counts: what only the before pane draws isn't hidden either.
   snapshot().stage.onPaneState.after(ready({capabilities: honoring, scopeContext: ['gone']}))

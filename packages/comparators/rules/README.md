@@ -71,6 +71,9 @@ npm run test:rust:rules-coverage                         # the built-in rules co
 cargo run --release -p projections-comparator-rules --example check -- file.comparator.yaml   # diagnostics with line and column
 ```
 
+Changes keep this crate's coverage and mutation testing bars in
+[TESTING.md](TESTING.md).
+
 ## Contributing an operation
 
 Rules can express what every comparator here does. Logic that needs a compiler,

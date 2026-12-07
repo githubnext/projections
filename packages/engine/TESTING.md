@@ -53,18 +53,18 @@ own packages' tests on their own, so code another crate's tests happen to run
 doesn't count, prints the lines its files leave uncovered and holds each
 threshold's files, summed, to a line and a region percentage:
 
-| Gate | Files | Lines | Regions |
-| --- | --- | --- | --- |
-| `engine` | `packages/engine/src`, `packages/comparators/default/src` | 98% | 98% |
-| `rules` | `packages/comparators/rules/src` | RULES_LINES% | RULES_REGIONS% |
-| `structural-verification` | `packages/cli/src/record.rs` | RECORD_LINES% | RECORD_REGIONS% |
-| | `packages/cli/src/verification.rs` | VERIFICATION_LINES% | VERIFICATION_REGIONS% |
+| Gate                      | Files                                                     | Lines               | Regions               |
+| ------------------------- | --------------------------------------------------------- | ------------------- | --------------------- |
+| `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%                 | 98%                   |
+| `rules`                   | `packages/comparators/rules/src`                          | RULES_LINES%        | RULES_REGIONS%        |
+| `structural-verification` | `packages/cli/src/record.rs`                              | RECORD_LINES%       | RECORD_REGIONS%       |
+|                           | `packages/cli/src/verification.rs`                        | VERIFICATION_LINES% | VERIFICATION_REGIONS% |
 
 Each threshold sits at or just below what the code meets, so a change that
 removes tests or adds untested code fails. Raise a threshold when tests raise
 coverage; lower one only with a reason in the pull request. Add `--html` for a
-browsable report of each gate in `target/llvm-cov/<gate>`. Branch coverage
-needs a nightly toolchain (`cargo +nightly llvm-cov --branch ...`) and is
+browsable report of each gate in `target/llvm-cov/<gate>`. Branch coverage needs
+a nightly toolchain (`cargo +nightly llvm-cov --branch ...`) and is
 informational only.
 
 ## Mutation testing
@@ -80,13 +80,14 @@ npm run test:rust:mutants -- --config .cargo/mutants-cli.toml --jobs 3    # the 
 [cargo-mutants](https://mutants.rs) changes the code under test one mutation at
 a time and expects a test to fail. `.cargo/mutants.toml` configures it for the
 Engine, the default comparator and the rules comparator; it turns on every
-feature (the rules comparator's `editing`) and skips the tests that build a
-Wasm module. `.cargo/mutants-cli.toml` configures it for the CLI's structural
+feature (the rules comparator's `editing`) and skips the tests that build a Wasm
+module. `.cargo/mutants-cli.toml` configures it for the CLI's structural
 verification, running only the CLI library's `record::` and `verification::`
 tests. Results are in `mutants.out/`; delete it once read. Every mutant of the
 first takes hours on one machine (the rules comparator's ~1,800 each rebuild an
 optimized crate and run suites of about two minutes), so run the files you
 change and leave full runs to CI.
+
 ## Proofs
 
 The Engine's core promises are proved rather than only tested: Verus proves the
@@ -100,9 +101,9 @@ in the `verus` job, alongside the main check. Proofs are not part of
 ## CI
 
 The Projections workflow enforces the coverage gates (`coverage`) on every push
-to `main`, nightly and on each pull request that reaches a crate a gate
-measures or changes a file a gate watches, and mutation tests the changed code
-of each pull request that changes a file a cargo-mutants configuration examines
+to `main`, nightly and on each pull request that reaches a crate a gate measures
+or changes a file a gate watches, and mutation tests the changed code of each
+pull request that changes a file a cargo-mutants configuration examines
 (`mutants-diff`, both configurations in each of six shards), alongside the main
 check ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). The `Engine quality`
 workflow runs every mutant weekly and on manual dispatch: `.cargo/mutants.toml`
@@ -110,8 +111,8 @@ in 16 shards and `.cargo/mutants-cli.toml` in two.
 
 ## The CLI's structural verification
 
-`packages/cli/src/verification.rs` writes verification and enforcement
-documents as text, and `packages/cli/src/record.rs` rewrites a rules file for
+`packages/cli/src/verification.rs` writes verification and enforcement documents
+as text, and `packages/cli/src/record.rs` rewrites a rules file for
 `projections enforce --record`. Their unit tests (`verification/tests.rs`,
 `record/tests.rs`) assert the exact text. The rest of `enforce`
 (`commands/enforce.rs`, `runtime/verify.rs`) needs a repository and the embedded
@@ -136,8 +137,7 @@ Every viable mutant must be killed by a test. A mutant may be excluded in
 
 Each exclusion carries a comment with its reason and is anchored to one mutant
 name from `cargo mutants --list` (with `--config .cargo/mutants-cli.toml` for
-the CLI's). It names the file, function and mutation; it
-also names the line and column only when the function has several identical
-mutations. A stale line anchor stops matching, so the mutant is tested again
-rather than silently skipped. Unviable mutants (those that do not compile) need
-no action.
+the CLI's). It names the file, function and mutation; it also names the line and
+column only when the function has several identical mutations. A stale line
+anchor stops matching, so the mutant is tested again rather than silently
+skipped. Unviable mutants (those that do not compile) need no action.

@@ -42,6 +42,11 @@ exclude_re = [
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace \+= with \*= in unique_ids$',
   '^packages/comparators/default/src/order\.rs:44:15: replace \+= with \*= in layer_depths$',
   '^packages/comparators/default/src/order\.rs:\d+:\d+: replace != with == in components::find$',
+  # Equivalent. Rebasing the baseline's steps looks changes up by their items;
+  # the mutation only adds variation changes, which no baseline step holds, and
+  # pairs the file's own identity passes made, whose items are two-sided while
+  # the baseline had those IDs as one-sided additions and removals.
+  '^packages/comparators/rules/src/steps\.rs:\d+:\d+: replace && with \|\| in rebase$',
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',

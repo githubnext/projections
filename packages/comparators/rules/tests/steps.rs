@@ -216,3 +216,31 @@ fn a_rank_is_a_number_a_list_of_numbers_or_null() {
         );
     }
 }
+
+fn graph(entities: &[(&str, &str)], relationships: &[(&str, &str, &str, &str)]) -> Value {
+    let mut extraction = side(entities);
+    extraction["relationships"] = relationships
+        .iter()
+        .map(|(id, label, from, to)| json!({"id": id, "kind": "uses", "label": label, "from": from, "to": to}))
+        .collect();
+    extraction
+}
+
+#[test]
+fn new_steps_list_entities_before_relationships() {
+    let comparator = Comparator::from_yaml("format: projections.comparator\nversion: 0\nsteps:\n  add:\n    - changes: 'true'\n").unwrap();
+    // The relationship's ID sorts first, but entities come first.
+    let after = graph(&[("y", "Y"), ("z", "Z")], &[("a", "R", "y", "z")]);
+    let comparison = comparator.compare(&graph(&[], &[]), &after, &json!({})).unwrap();
+    assert_eq!(comparison["steps"], json!([{"changes": ["y", "z", "a"]}]));
+}
+
+#[test]
+fn pairs_the_rules_match_are_one_step_entities_first() {
+    let comparator =
+        Comparator::from_yaml("format: projections.comparator\nversion: 0\nidentity:\n  - name: label\n    key: item.label\n").unwrap();
+    let before = graph(&[("y", "Y"), ("z1", "E")], &[("a1", "R", "z1", "y")]);
+    let after = graph(&[("y", "Y"), ("z2", "E")], &[("a2", "R", "z2", "y")]);
+    let comparison = comparator.compare(&before, &after, &json!({})).unwrap();
+    assert_eq!(comparison["steps"], json!([{"changes": ["z2", "a2"], "kind": "restructure"}]));
+}

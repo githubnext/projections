@@ -184,8 +184,7 @@ fn list_functions_need_lists() {
 
 #[test]
 fn graph_functions_read_a_side_and_string_ids() {
-    let body =
-        "metadata:\n  values:\n    x: graph.entity(options.side, options.id)\n    y: graph.children(options.side, options.id, 'calls')\n";
+    let body = "metadata:\n  values:\n    x: graph.entity(options.side, options.id)\n    y: graph.children(options.side, options.id, 'calls')\n    z: graph.relationship('after', 'a>b')\n";
     let compare = |options: Value| {
         let entities = json!([{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B"}]);
         let relationships = json!([{"id": "a>b", "kind": "calls", "from": "a", "to": "b"}]);
@@ -197,7 +196,8 @@ fn graph_functions_read_a_side_and_string_ids() {
     };
     assert_eq!(
         compare(json!({"side": "after", "id": "a"})).unwrap(),
-        json!({"x": {"id": "a", "kind": "k", "label": "A", "data": {}}, "y": ["b"]})
+        json!({"x": {"id": "a", "kind": "k", "label": "A", "data": {}}, "y": ["b"],
+            "z": {"id": "a>b", "kind": "calls", "from": "a", "to": "b", "data": {}}})
     );
     assert_eq!(
         compare(json!({"side": "sideways", "id": "a"})).unwrap_err(),

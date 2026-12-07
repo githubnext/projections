@@ -177,16 +177,20 @@ impl Evaluator<'_, '_> {
 
 /// The name a custom resource's constructor is given: its `name` argument, else its only constant string.
 fn constructed_name(members: &[(Option<String>, Value)]) -> Option<String> {
-    let named = members.iter().find_map(|(member, value)| match (member.as_deref(), value) {
-        (Some("name" | "Name"), Value::Str(name)) => Some(name.clone()),
+    // A `name` argument is the name, constant or not.
+    if let Some((_, value)) = members
+        .iter()
+        .find(|(member, _)| matches!(member.as_deref(), Some("name" | "Name")))
+    {
+        return match value {
+            Value::Str(name) => Some(name.clone()),
+            _ => None,
+        };
+    }
+    let mut strings = members.iter().filter_map(|(_, value)| match value {
+        Value::Str(text) => Some(text.clone()),
         _ => None,
     });
-    named.or_else(|| {
-        let mut strings = members.iter().filter_map(|(_, value)| match value {
-            Value::Str(text) => Some(text.clone()),
-            _ => None,
-        });
-        let first = strings.next()?;
-        strings.next().is_none().then_some(first)
-    })
+    let first = strings.next()?;
+    strings.next().is_none().then_some(first)
 }

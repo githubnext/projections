@@ -513,6 +513,17 @@ fn builder_calls_in_lambdas_are_read_or_reported() {
         };
         var picked = Pick("cloud") switch { "cloud" => builder.AddRedis("picked"), _ => builder.AddRedis("not-picked") };
         if (builder.AddRedis("tested") is var tested && tested is not null) { }
+        if (settings.AddResourceName == ".AddRedis(") { }
+        var keyed = names.ToDictionary(elementSelector: (string name) => builder.AddKafka(name + "-topic"), keySelector: name => name);
+        builder.AddProject<Projects.Shop_Api>("reader").WithReference(keyed["orders"]);
+        var guarded = mode switch
+        {
+            "a" when builder.AddRedis("guard") is not null => builder.AddRedis("guarded"),
+            "b" => builder.AddService<Projects.Shop_Api, Settings>("generic"),
+            _ => builder.AddRedis("fallback"),
+        };
+        var settled = "c" switch { "a" => builder.AddRedis("not-settled"), _ => builder.AddRedis("settled") };
+        builder.AddResource(new CustomResource(name: GetName(), connectionString: "Host=localhost"));
 
         static string Pick(string name) => name;
     "#);
@@ -525,6 +536,23 @@ fn builder_calls_in_lambdas_are_read_or_reported() {
     assert!(!app.resources["picked"].conditional);
     assert!(!app.resources.contains_key("not-picked"));
     assert!(edges(&app, "references").contains(&pair("api", "orders")));
+    assert!(!edges(&app, "references").contains(&pair("api", "billing")));
+    // Named selectors are assigned by name; a discard arm on a known value is that arm only; a generic call's type
+    // arguments don't split an arm.
+    assert_eq!(
+        edges(&app, "references")
+            .iter()
+            .filter(|(from, _)| from == "reader")
+            .collect::<Vec<_>>(),
+        [&pair("reader", "orders-topic")]
+    );
+    assert!(!app.resources["settled"].conditional && !app.resources.contains_key("not-settled"));
+    assert!(
+        ["guarded", "generic", "fallback"]
+            .iter()
+            .all(|name| app.resources.contains_key(*name))
+    );
+    assert!(!app.resources.contains_key("Host=localhost"));
     // Nothing is skipped silently: a name a lambda's parameter gives, and a call in an expression the reader doesn't
     // follow, are unresolved.
     let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
@@ -534,8 +562,21 @@ fn builder_calls_in_lambdas_are_read_or_reported() {
             .any(|message| message.starts_with("AddContainer: the resource's name `e.Name`")),
         "{messages:?}"
     );
+    let unread = |name: &str| format!("{name}: called in an expression that isn't read statically, so what it adds isn't drawn");
+    // The pattern match, and the guard; not a property or a string that looks like one.
+    assert_eq!(
+        messages.iter().filter(|message| **message == unread("AddRedis")).count(),
+        2,
+        "{messages:?}"
+    );
     assert!(
-        messages.contains(&"AddRedis: called in an expression that isn't read statically, so what it adds isn't drawn"),
+        !messages.iter().any(|message| message.starts_with("AddResourceName")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddResource: the resource's name")),
         "{messages:?}"
     );
 }

@@ -24,7 +24,16 @@ pub(super) fn collect_enums(items: &[Item], enums: &mut HashMap<String, Vec<Stri
                     .flat_map(|tokens| crate::parse::split(tokens, ","))
                     .filter_map(member_name)
                     .collect();
-                enums.entry(name.to_owned()).or_insert(members);
+                // Enums of one name in different namespaces or types: none is known by that name.
+                match enums.get(name) {
+                    Some(known) if *known != members => {
+                        enums.insert(name.to_owned(), Vec::new());
+                    }
+                    Some(_) => {}
+                    None => {
+                        enums.insert(name.to_owned(), members);
+                    }
+                }
             }
             None => collect_enums(body, enums),
         }
@@ -76,7 +85,7 @@ impl Evaluator<'_, '_> {
             return None;
         }
         let type_name = generics.first()?.rsplit('.').next()?;
-        let members = self.enums.get(type_name)?;
+        let members = self.enums.get(type_name).filter(|members| !members.is_empty())?;
         Some(Value::Object(
             members
                 .iter()
@@ -92,14 +101,19 @@ impl Evaluator<'_, '_> {
             let values: Vec<Value> = options.iter().map(|option| self.property(option, name)).collect::<Option<_>>()?;
             return Some(merge(values));
         }
-        let index = self.methods.iter().position(|method| {
+        let mut found = self.methods.iter().enumerate().filter(|(_, method)| {
             method.property
                 && method.name == name
                 && method
                     .parameters
                     .first()
                     .is_some_and(|parameter| parameter.receiver && receives(&parameter.type_text, receiver))
-        })?;
+        });
+        let (index, _) = found.next()?;
+        // Several that may be its (on resource builders of different types): which isn't known.
+        if found.next().is_some() {
+            return None;
+        }
         let line = self.line;
         Some(self.inline(index, Some(receiver.clone()), &[], Vec::new(), &[], line))
     }
@@ -149,6 +163,12 @@ impl Evaluator<'_, '_> {
 
     fn every_arm(&mut self, arms: &[Arm]) -> Value {
         self.conditional += 1;
+        // A guard is read for what it calls.
+        for arm in arms.iter().filter(|arm| arm.undecided) {
+            if let Some(pattern) = &arm.pattern {
+                self.eval(pattern);
+            }
+        }
         let values = arms.iter().map(|arm| self.eval(&arm.value)).collect();
         self.conditional -= 1;
         merge(values)
@@ -158,6 +178,14 @@ impl Evaluator<'_, '_> {
     /// values.
     pub(super) fn index(&mut self, target: &Expr, key: &Expr) -> Value {
         let target = self.eval(target);
+        // A constant position: `queues[0]`.
+        if let Expr::Other(text) = key
+            && let Ok(position) = text.parse::<usize>()
+            && let Value::Object(members) = &target
+            && members.iter().all(|(name, _)| name.is_none())
+        {
+            return members.get(position).map_or(Value::Unknown, |(_, value)| value.clone());
+        }
         let key = self.eval(key);
         let named = match &key {
             Value::Enum(_, member) | Value::Str(member) => Some(member.clone()),
@@ -172,16 +200,30 @@ impl Evaluator<'_, '_> {
         let Value::Object(members) = receiver else {
             return None;
         };
-        let lambdas: Vec<(&[String], &LambdaBody)> = args
-            .iter()
-            .filter_map(|arg| match &arg.value {
-                Expr::Lambda { parameters, body } => Some((parameters.as_slice(), body)),
-                _ => None,
-            })
-            .collect();
         let each = EACH.contains(&name);
         if !each && !SAME.contains(&name) {
             return None;
+        }
+        // The lambdas in the order the method takes them: `keySelector` before `elementSelector`, however written.
+        let mut lambdas: Vec<(usize, &[String], &LambdaBody)> = args
+            .iter()
+            .enumerate()
+            .filter_map(|(position, arg)| match &arg.value {
+                Expr::Lambda { parameters, body } => {
+                    let rank = match arg.name.as_deref() {
+                        Some("keySelector") => 0,
+                        Some("elementSelector") => 1,
+                        _ => position,
+                    };
+                    Some((rank, parameters.as_slice(), body))
+                }
+                _ => None,
+            })
+            .collect();
+        lambdas.sort_by_key(|(rank, ..)| *rank);
+        // Any other argument (a comparer) is read once, for what it calls.
+        for arg in args.iter().filter(|arg| !matches!(arg.value, Expr::Lambda { .. })) {
+            self.eval(&arg.value);
         }
         let elements: Vec<Value> = members.iter().map(|(_, value)| value.clone()).collect();
         // Each element's result of each lambda, which run for every element (a filter's only for some).
@@ -190,7 +232,7 @@ impl Evaluator<'_, '_> {
             .map(|element| {
                 lambdas
                     .iter()
-                    .map(|(parameters, body)| self.lambda(parameters, body, std::slice::from_ref(element), !each))
+                    .map(|(_, parameters, body)| self.lambda(parameters, body, std::slice::from_ref(element), !each))
                     .collect()
             })
             .collect();

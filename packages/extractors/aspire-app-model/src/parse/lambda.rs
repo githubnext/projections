@@ -1,7 +1,8 @@
 //! Lambdas (`x => …`) and `switch` expressions: the expressions whose parts are written with `=>`.
 
+use super::expr::generics_end;
 use super::expr::{Arm, Expr, LambdaBody, expression};
-use super::{closing, find, split};
+use super::{closing, find, parameters};
 use crate::lexer::Token;
 
 /// A lambda: its parameters (`x`, `(x, y)`, `(Type x)`, `static x`, `async x`) and its body.
@@ -13,7 +14,7 @@ pub(super) fn lambda(head: &[Token], body: &[Token]) -> Expr {
             let open = head.iter().position(|t| t.is("("));
             let tokens: Vec<Token> = open.map_or_else(Vec::new, |open| head[open..].iter().map(|t| (*t).clone()).collect());
             match closing(&tokens, 0) {
-                Some(close) if close > 1 => split(&tokens[1..close], ",")
+                Some(close) if close > 1 => parameters(&tokens[1..close])
                     .into_iter()
                     .filter_map(|parameter| parameter.last()?.ident().map(str::to_owned))
                     .collect(),
@@ -45,14 +46,14 @@ pub(super) fn switch_expression(tokens: &[Token]) -> Option<Expr> {
     if at == 0 || !tokens.get(open)?.is("{") || closing(tokens, open)? != tokens.len() - 1 {
         return None;
     }
-    let arms = split(&tokens[open + 1..tokens.len() - 1], ",")
+    let arms = arms(&tokens[open + 1..tokens.len() - 1])
         .into_iter()
         .filter(|arm| !arm.is_empty())
         .filter_map(|arm| {
             let arrow = find(arm, "=>")?;
             let pattern = &arm[..arrow];
             let discard = matches!(pattern, [only] if only.keyword("_"));
-            let undecided = pattern.iter().any(|t| t.keyword("when") || is_pattern_word(t));
+            let undecided = !discard && pattern.iter().any(|t| t.keyword("when") || is_pattern_word(t));
             Some(Arm {
                 pattern: (!discard).then(|| expression(pattern)),
                 undecided,
@@ -64,6 +65,35 @@ pub(super) fn switch_expression(tokens: &[Token]) -> Option<Expr> {
         subject: Box::new(expression(&tokens[..at])),
         arms,
     })
+}
+
+/// A switch expression's arms: its body split at each `,` outside brackets and a generic call's type arguments
+/// (`AddService<Projects.Api, Settings>(…)`).
+fn arms(tokens: &[Token]) -> Vec<&[Token]> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0;
+    let mut index = 0;
+    while index < tokens.len() {
+        let token = &tokens[index];
+        if token.is("(") || token.is("[") || token.is("{") {
+            depth += 1;
+        } else if token.is(")") || token.is("]") || token.is("}") {
+            depth = depth.saturating_sub(1);
+        } else if token.is("<")
+            && let Some(end) = generics_end(tokens, index)
+            && tokens.get(end).is_some_and(|next| next.is("("))
+        {
+            index = end;
+            continue;
+        } else if depth == 0 && token.is(",") {
+            parts.push(&tokens[start..index]);
+            start = index + 1;
+        }
+        index += 1;
+    }
+    parts.push(&tokens[start..]);
+    parts
 }
 
 /// A word that makes a switch arm's pattern more than a constant: `not`, `or`, `and`, `var`, `is`, `null`, `_`.

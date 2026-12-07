@@ -190,26 +190,6 @@ impl Evaluator<'_, '_> {
         args.iter().map(|arg| self.eval(&arg.value)).collect()
     }
 
-    /// An expression the reader doesn't follow (`x is T t`, an operator): a call it makes on a builder to add a resource
-    /// (`.AddRedis(…)`) is listed as unresolved rather than skipped.
-    fn unread(&mut self, text: &str) {
-        let mut rest = text;
-        while let Some(at) = rest.find(".Add") {
-            let name: String = rest[at + 1..]
-                .chars()
-                .take_while(|character| character.is_alphanumeric() || *character == '_')
-                .collect();
-            rest = &rest[at + 4..];
-            if kinds::adds(&name) {
-                let line = self.line;
-                self.unresolved(
-                    line,
-                    format!("{name}: called in an expression that isn't read statically, so what it adds isn't drawn"),
-                );
-            }
-        }
-    }
-
     /// The helper a call to `name` runs: an extension method when the call has a receiver. One the file being read
     /// declares, else one another file of the AppHost's project does.
     pub(super) fn helper(&self, name: &str, extension: bool, args: &[Arg]) -> Option<usize> {

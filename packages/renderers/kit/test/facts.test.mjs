@@ -337,12 +337,13 @@ test("a fold of added or removed cards marks itself as its cards do: a region wh
 
 test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
-  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
-  assert.match(
-    markup,
-    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n<span class="pk-wbr"><\/span>/u,
-  )
+  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines, with no break
+  // opportunity after it: CSS would remove a collapsible line break beside its zero-width space.
+  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\nf/u)
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
+  // Nor after a short word's line break, or at the end of a run that ends in one.
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'follows the\nteam'})), /\n<span class="pk-wbr">/u)
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'the\n  ', next: 'team'})), /pk-wbr/u)
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
 })

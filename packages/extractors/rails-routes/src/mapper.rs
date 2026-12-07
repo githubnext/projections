@@ -3,6 +3,7 @@
 //! can't be known without running the application (methods from gems, computed
 //! arguments, loops) is recorded as unresolved, never guessed.
 
+mod applied;
 mod matching;
 mod mount;
 mod options;
@@ -10,9 +11,9 @@ mod resources;
 
 pub use options::Options;
 
-use crate::scope::{Format, Frame, join_name, join_path};
+use crate::scope::{Constraint, Format, Frame, join_name, join_path};
 use anyhow::Result;
-use options::{entries, literal_arguments, pair_text};
+use options::{constraints, entries, literal_arguments, pair_text, requirement};
 use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -30,16 +31,20 @@ pub struct Route {
     /// A non-controller endpoint as written: `redirect("/new")`, a Rack app, a mounted engine.
     pub endpoint: Option<String>,
     pub name: Option<String>,
-    /// Every constraint in effect: its scopes' (`scope`), its resource's and its own.
+    /// Every constraint Rails applies to it, from its scopes, its resource and its own options: those whose key is one of
+    /// its path's segments or an attribute of the request, and constraint objects. Keys for segments it lacks are dropped,
+    /// as Rails drops them.
     pub constraints: Vec<String>,
-    /// The constraints it or its resource declares, which no scope gives it.
-    pub own_constraints: Vec<String>,
+    /// The constraints it lists: its segments' requirements, wherever they're declared, then the request constraints
+    /// it or its resource declares. A block's request constraints are its scope's (`scope`).
+    pub listed_constraints: Vec<String>,
     pub defaults: Vec<String>,
     pub conditions: Vec<String>,
     pub mount: bool,
     pub source: String,
     pub line: usize,
-    /// The innermost `scope`, `namespace`, `controller` or `constraints` block that gives its routes constraints.
+    /// The innermost `scope`, `namespace`, `controller` or `constraints` block it's declared in that gives it a request
+    /// constraint (`subdomain: "api"`, a constraint object).
     pub scope: Option<Rc<Scope>>,
 }
 
@@ -51,7 +56,7 @@ pub struct Scope {
     pub index: usize,
     pub path: String,
     /// The constraints it adds to those of the scope it is in (`parent`).
-    pub constraints: Vec<String>,
+    pub constraints: Vec<Constraint>,
     pub parent: Option<Rc<Scope>>,
     pub source: String,
     pub line: usize,
@@ -282,11 +287,10 @@ impl<'a> Mapper<'a> {
                     })
                 });
                 let mut frame = self.top().clone();
-                let added = value.as_ref().map(entries).unwrap_or_default();
                 if name == "defaults" {
-                    frame.defaults.extend(added);
+                    frame.defaults.extend(value.as_ref().map(entries).unwrap_or_default());
                 } else {
-                    frame.constraints.extend(added);
+                    frame.constraints.extend(value.as_ref().map(constraints).unwrap_or_default());
                 }
                 let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
@@ -418,9 +422,9 @@ impl<'a> Mapper<'a> {
                 *target = Some(value);
             }
         }
-        if let Some(constraints) = options.get("constraints") {
-            frame.constraints.extend(entries(constraints));
-            frame.own.extend(entries(constraints));
+        if let Some(value) = options.get("constraints") {
+            frame.constraints.extend(constraints(value));
+            frame.own.extend(constraints(value));
         }
         if let Some(defaults) = options.get("defaults") {
             frame.defaults.extend(entries(defaults));
@@ -441,8 +445,8 @@ impl<'a> Mapper<'a> {
         for (key, value) in &options.without(SCOPE_OPTIONS).0 {
             match value.kind {
                 Kind::Regex(_) => {
-                    frame.constraints.push(pair_text(key, value));
-                    frame.own.push(pair_text(key, value));
+                    frame.constraints.push(requirement(key, value));
+                    frame.own.push(requirement(key, value));
                 }
                 _ => frame.defaults.push(pair_text(key, value)),
             }

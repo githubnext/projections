@@ -2,7 +2,8 @@
 //! routes, with their paths, names and endpoints (`Mapper#map_match`,
 //! `#decomposed_match`, `#add_route`, `#name_for_action` and `Mapping`).
 
-use super::options::{Options, entries, pair_text};
+use super::applied::applied;
+use super::options::{Options, constraints, entries, pair_text, requirement};
 use super::{Mapper, Route};
 use crate::scope::{Format, Level, normalize_name, normalize_path};
 use anyhow::Result;
@@ -234,25 +235,18 @@ impl Mapper<'_> {
             );
             return;
         }
-        let mut constraints = frame.constraints.clone();
-        let mut own_constraints = frame.own.clone();
+        let mut declared = options.get("constraints").map(constraints).unwrap_or_default();
         let mut defaults = frame.defaults.clone();
-        if let Some(value) = options.get("constraints") {
-            constraints.extend(entries(value));
-            own_constraints.extend(entries(value));
-        }
         if let Some(value) = options.get("defaults") {
             defaults.extend(entries(value));
         }
         for (key, value) in &options.without(MATCH_OPTIONS).0 {
             match value.kind {
-                Kind::Regex(_) => {
-                    constraints.push(pair_text(key, value));
-                    own_constraints.push(pair_text(key, value));
-                }
+                Kind::Regex(_) => declared.push(requirement(key, value)),
                 _ => defaults.push(pair_text(key, value)),
             }
         }
+        let applied = applied(&frame, &declared, &path);
         if let Some(name) = &name {
             self.names.insert(name.clone());
         }
@@ -264,14 +258,14 @@ impl Mapper<'_> {
             action,
             endpoint,
             name,
-            constraints,
-            own_constraints,
+            constraints: applied.constraints,
+            listed_constraints: applied.listed,
             defaults,
             conditions: frame.conditions.clone(),
             mount: false,
             source: self.source.clone(),
             line: expr.line,
-            scope: frame.scope.clone(),
+            scope: applied.scope,
         });
     }
 

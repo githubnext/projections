@@ -31,6 +31,14 @@ pub enum Format {
     Off,
 }
 
+/// A requirement or condition as written (`id: /\d+/`), with the key it constrains; a constraint object or lambda,
+/// which constrains the whole request, has none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Constraint {
+    pub key: Option<String>,
+    pub text: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Frame {
     pub path: String,
@@ -41,9 +49,9 @@ pub struct Frame {
     pub controller: Option<String>,
     pub action: Option<String>,
     /// Requirements as written: `subdomain: "api"`, `id: /\d+/`, a constraint object.
-    pub constraints: Vec<String>,
+    pub constraints: Vec<Constraint>,
     /// Those a resource adds, which its routes list as their own; a block's are its constrained scope's (`scope`).
-    pub own: Vec<String>,
+    pub own: Vec<Constraint>,
     pub defaults: Vec<String>,
     /// Ruby conditions the routes are declared under: `if Rails.env.development?`.
     pub conditions: Vec<String>,

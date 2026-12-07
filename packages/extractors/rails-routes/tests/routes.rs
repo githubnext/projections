@@ -364,6 +364,94 @@ end
     assert_eq!(changed(draw("api", "staff")), ["scope:web:/ #2"]);
 }
 
+/// A scope's shared requirements reach only the routes with those segments, as Rails applies them, so editing one key of
+/// a shared `constraints:` hash modifies the scope and the routes with that segment, not every route in the block.
+#[test]
+fn a_shared_constraints_hash_constrains_only_the_segments_each_route_has() {
+    let inflections = Inflections::default();
+    let none = |_: &str| Ok(None);
+    let draw = |user: &str, shared_id: bool, extra: &str| {
+        let (shared_id, resource_id) = if shared_id {
+            (" id: /\\d+/,", "")
+        } else {
+            ("", ", constraints: {id: /\\d+/}")
+        };
+        let source = format!(
+            r#"Rails.application.routes.draw do
+  scope format: "html",
+    constraints: {{
+      page: /\d+/,{shared_id}
+      user: {user},{extra}
+      subdomain: "www"
+    }} do
+    resources :stories, only: %i[index show]{resource_id}
+    get "/page/:page" => "home#index"
+    get "/~:user" => "users#show", :as => "user"
+    get "/~:user/page/:page" => "users#show"
+    get "/about" => "about#index"
+  end
+end
+"#
+        );
+        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+            .unwrap()
+            .0
+    };
+    let before = draw("USERNAME", false, "");
+    let signature = |entities: &[Value], id: &str| {
+        let entity = entities
+            .iter()
+            .find(|e| e["id"] == id)
+            .unwrap_or_else(|| panic!("{id}: {entities:#?}"));
+        (
+            entity["data"]["signature"].as_str().unwrap().to_owned(),
+            entity["data"]["scope"].clone(),
+        )
+    };
+    let scope = Value::from("scope:web:/");
+    // Each route lists the requirements of its own segments, in path order; the subdomain stays the scope's.
+    assert_eq!(
+        signature(&before, "route:web:/~:user/page/:page GET"),
+        ("users#show constraints user: USERNAME, page: /\\d+/".into(), scope.clone())
+    );
+    assert_eq!(
+        signature(&before, "route:web:/about GET"),
+        ("about#index as about".into(), scope.clone())
+    );
+    // A resource's requirement for `:id` doesn't reach its index, which has no `:id`, as Rails drops it there.
+    assert_eq!(
+        signature(&before, "route:web:/stories GET"),
+        ("stories#index as stories".into(), scope.clone())
+    );
+    assert_eq!(
+        signature(&before, "route:web:/stories/:id GET"),
+        ("stories#show as story constraints id: /\\d+/".into(), scope.clone())
+    );
+    assert_eq!(
+        signature(&before, "scope:web:/").0,
+        "constraints page: /\\d+/, user: USERNAME, subdomain: \"www\""
+    );
+    let changed = |after: Vec<Value>| -> Vec<String> {
+        assert_eq!(before.len(), after.len());
+        before
+            .iter()
+            .zip(&after)
+            .filter(|(old, new)| old != new)
+            .map(|(old, _)| old["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Editing one key modifies the scope and the routes with that segment.
+    assert_eq!(
+        changed(draw("Users::NAME", false, "")),
+        ["scope:web:/", "route:web:/~:user GET", "route:web:/~:user/page/:page GET"]
+    );
+    // A key no route has a segment for modifies the scope alone.
+    assert_eq!(changed(draw("USERNAME", false, " code: /\\w+/,")), ["scope:web:/"]);
+    // Moving an identical requirement from a resource into the shared hash (on the same line) leaves its routes as they
+    // were.
+    assert_eq!(changed(draw("USERNAME", true, "")), ["scope:web:/"]);
+}
+
 #[test]
 fn discovered_or_declared_routes_files_are_the_subject_and_a_revision_without_them_is_absent() {
     use projections_extractor_sdk::testing;

@@ -1,16 +1,17 @@
 //! A card frame that hugs the renderer's content: the page sizes the card to it (`hug=1`) and the capture is cropped
 //! to the card, at most the viewport. Content taller than the viewport grows it first, up to the tallest snapshot, when
-//! the request lets it (`grow`); otherwise the image cuts the content off, and says so. `--frames` keeps every frame
-//! the viewport's size. Past the tallest snapshot, it names what opens on less of the content: `--entity ID`, and
-//! `--focus changes` only where that opens on something else (see `focusable`). A page drawn smaller to fit the
-//! image's width (`Capture::zoom`, see `width`) grows to what the image's height allows at that size.
+//! the request lets it (`grow`), and the page is opened again at that height (`open`); otherwise the image cuts the
+//! content off, and says so. `--frames` keeps every frame the viewport's size. Past the tallest snapshot, it names what
+//! opens on less of the content: `--entity ID`, and `--focus changes` only where that opens on something else (see
+//! `focusable`). A page drawn smaller to fit the image's width (`Capture::zoom`, see `width`) grows to what the image's
+//! height allows at that size.
 
 use std::time::Instant;
 
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, wait_ready};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, navigate, wait_ready};
 
 /// The tallest viewport a card grows to, in CSS pixels: what `--height` allows, and at most `MAX_PIXELS` device pixels.
 pub(super) fn tallest(scale: f64) -> u32 {
@@ -172,6 +173,29 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
         grown: image(options.height),
         tallest: (needed > tallest_page).then(|| tallest(options.scale)),
     }))
+}
+
+/// How many times `open` opens the page at most: again each time it grows, as a renderer can ask for more once its
+/// stage grows.
+const OPENINGS: usize = 3;
+
+/// Opens the page (`options.url`) and, once it has painted, gives a hugging card the height its content asks for
+/// (`fit`), opening it afresh at that height whenever it grows, so its renderers draw there before the page is ready
+/// again. Grown after they painted, a page can be captured while a renderer still lays its grown frame out, showing the
+/// drawing it had at the height the page opened at above a blank stage; and a renderer keeps the view it opened on as
+/// its frame resizes.
+pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
+    let mut cropped = None;
+    for _ in 0..OPENINGS {
+        navigate(browser, session, &options.url, deadline)?;
+        wait_ready(browser, session, options, deadline)?;
+        let opened = options.height;
+        cropped = fit(browser, session, options, deadline)?;
+        if options.height == opened {
+            break;
+        }
+    }
+    Ok(cropped)
 }
 
 /// Asks the page for a hugging card, when `hug`.

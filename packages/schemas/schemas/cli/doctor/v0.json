@@ -76,6 +76,10 @@
               "directory": {"type": "string"},
               "key": {"type": "string"},
               "state": {"enum": ["current", "stale", "failed", "never"]},
+              "after": {
+                "description": "Why a step whose own key files are unchanged is stale: this earlier step has run since its last run, or is due, and what it writes may undo what this one did.",
+                "type": "string"
+              },
               "last": {
                 "type": "object",
                 "additionalProperties": false,
@@ -86,7 +90,11 @@
                   "durationMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
                   "log": {"type": "string"},
                   "status": {"enum": ["succeeded", "failed"]},
-                  "error": {"type": "string"}
+                  "error": {"type": "string"},
+                  "after": {
+                    "description": "The earlier step that has run since, which may have undone what this run did: until this step runs again, it is due.",
+                    "type": "string"
+                  }
                 }
               }
             }

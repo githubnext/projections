@@ -337,6 +337,7 @@ mod tests {
                 stdout: Vec::new(),
                 stderr: Vec::new(),
                 timed_out: true,
+                overflow: None,
             })
         };
         let authored = Runner::new(root.path().into(), false);

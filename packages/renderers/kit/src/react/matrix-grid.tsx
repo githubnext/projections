@@ -4,6 +4,10 @@ import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {useHeldPane} from './shell/frame.js'
+import type {TextFont} from './type.js'
+
+/** Whether an axis sets its values as code: its `font`, or the older `code`. */
+const codeAxis = (axis: MatrixAxis | undefined) => (axis?.font ?? (axis?.code ? 'code' : 'text')) === 'code'
 
 /** One value along a `MatrixGrid` axis. */
 export interface MatrixValue {
@@ -21,7 +25,9 @@ export interface MatrixAxis {
   name: ReactNode
   /** The axis's values, in the order their headings run. */
   values: readonly MatrixValue[]
-  /** Sets its values as code (identifiers, versions), in the monospace font. */
+  /** `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. */
+  font?: TextFont
+  /** The older spelling of `font: 'code'`, kept for renderers written before `font`. */
   code?: boolean
 }
 
@@ -151,7 +157,7 @@ export function MatrixGrid({
             </th>
             {(line ? rows : columns)?.values.map(value => (
               <th key={value.key} scope="col">
-                <Heading value={value} code={(line ? rows : columns)?.code ?? false} />
+                <Heading value={value} code={codeAxis(line ? rows : columns)} />
               </th>
             ))}
           </tr>
@@ -170,7 +176,7 @@ export function MatrixGrid({
             rows.values.map(row => (
               <tr key={row.key}>
                 <th scope="row">
-                  <Heading value={row} code={rows.code ?? false} />
+                  <Heading value={row} code={codeAxis(rows)} />
                 </th>
                 {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
               </tr>

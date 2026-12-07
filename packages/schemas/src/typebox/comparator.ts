@@ -301,7 +301,7 @@ export const ComparatorFileSchema = Type.Unsafe<ComparatorFile>({
     },
     steps: {
       description:
-        "How the steps are made. Declarative: start from the baseline's steps (dropping changes the comparison no longer has), `add` new steps, `rank` them, then `summary`. Or `value`, one CEL expression for the whole list (the escape hatch).",
+        "How the steps are made. Declarative: start from the baseline's steps (the pairs the file's own `identity` passes make leave them for one `restructure` step before the additions), `add` new steps, `rank` them, then `summary`. Or `value`, one CEL expression for the whole list (the escape hatch).",
       oneOf: [
         {
           $ref: '#/$defs/cel',

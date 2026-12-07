@@ -32,11 +32,11 @@ fn input() -> Value {
 #[test]
 fn the_comparator_identity_and_input_bound_are_fixed() {
     assert_eq!(ID, "default");
-    assert_eq!(MAX_INPUT_BYTES, 64 * 1024 * 1024);
+    assert_eq!(MAX_INPUT_BYTES, 320 * 1024 * 1024);
 }
 
 #[test]
-fn input_is_bounded_at_64_mib() {
+fn input_is_bounded_at_320_mib() {
     let raw = serde_json::to_string(&input()).unwrap();
     let mut at_limit = raw.into_bytes();
     at_limit.resize(MAX_INPUT_BYTES, b' ');
@@ -45,7 +45,7 @@ fn input_is_bounded_at_64_mib() {
     at_limit.push(b' ');
     assert_eq!(
         output(&at_limit),
-        json!({"error": "input-size-limit at /: Comparator input exceeds 64 MiB"})
+        json!({"error": "input-size-limit at /: Comparator input exceeds 320 MiB"})
     );
 }
 

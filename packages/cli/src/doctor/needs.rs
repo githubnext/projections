@@ -14,7 +14,7 @@ const RENDERER_SDK: &str = "Renderer SDK";
 /// The title of a configuration a definition still needs.
 const NEEDS_CONFIGURATION: &str = "Needs configuration";
 
-/// The items for what `definition` still needs ([`needs`]): an install or build fails, configuration warns. A need
+/// The items for what `definition` still needs ([`needs`]): an install, build or environment fails, configuration warns. A need
 /// one of `found` (the definition's other items) already says is left out.
 pub(super) fn items(definition: &Value, candidates: &[Value], found: &[Value]) -> Vec<Value> {
     let mut items = Vec::new();
@@ -27,6 +27,7 @@ pub(super) fn items(definition: &Value, candidates: &[Value], found: &[Value]) -
         let (status, title) = match need["kind"].as_str() {
             Some("install") => ("fail", "Needs an install"),
             Some("build") => ("fail", "Needs a build"),
+            Some("environment") => ("fail", "Needs an environment"),
             _ => ("warn", NEEDS_CONFIGURATION),
         };
         items.push(item(status, title, message));

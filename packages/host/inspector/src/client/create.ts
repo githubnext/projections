@@ -5,7 +5,7 @@ import {InspectorRequestError, type InspectorChangeChannel, type InspectorTransp
 import type {InspectorApi} from './api.js'
 import {parseComparatorResponse} from './comparator.js'
 import {assertDefinitionList} from './definitions.js'
-import {assertJob, assertRevisionList, assertScenarioList} from './documents.js'
+import {assertRevisionList, assertScenarioList, parseJob} from './documents.js'
 import {parseFixtureCatalog} from './fixtures.js'
 import {parseRendererList} from './renderers.js'
 import {
@@ -47,9 +47,7 @@ export function createInspectorClient({transport}: {transport: InspectorTranspor
     return parseWrite(await request(path, signal, body))
   }
   async function jobRequest(path: string, signal?: AbortSignal, body?: unknown) {
-    const value = await request(path, signal, body)
-    assertJob(value)
-    return value
+    return parseJob(await request(path, signal, body))
   }
   return {
     async definitions(ref, signal) {

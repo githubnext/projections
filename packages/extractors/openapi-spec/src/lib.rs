@@ -3,23 +3,29 @@
 //!
 //! Each operation is a declaration whose signature reads like a function's
 //! (its parameters and request body, then its responses), each named schema a
-//! type and each of its properties a member. Schemas a document references by
-//! `$ref` read as their names, so a change to a shared schema shows once, on
-//! that schema. Nothing runs and nothing is fetched: only the document itself,
-//! at the examined revision, is read.
+//! type and each of its properties a member, and each shared parameter,
+//! request body and response a declaration too. Schemas and shared components
+//! a document references by `$ref` read as their names, so a change to one
+//! shows once, on it. Nothing runs and nothing is fetched: only the document
+//! itself, at the examined revision, is read.
 
+mod attributes;
 mod document;
+mod json;
+mod media;
 mod messages;
 mod operations;
 mod schemas;
 mod security;
+mod shared;
 mod text;
 mod types;
 
-pub use document::{Document, Specification};
+pub use document::{Document, Shared, Specification};
 
+use anyhow::ensure;
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction, input, parse_json, parse_yaml, without_bom};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction, input, parse_yaml, strings, without_bom};
 use serde_json::{Value, json};
 
 pub const ID: &str = "openapi-spec";
@@ -28,13 +34,16 @@ pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "OpenAPI",
-        description: "The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML",
+        description: "The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML",
         schema: "api/v0",
         renderer: "api",
         trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
-        inputs: json!({"document": "Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML"}),
+        inputs: json!({
+            "document": "Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML",
+            "extensions": "Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none",
+        }),
         template_inputs: Some(json!({"document": "openapi.yaml"})),
         template_execution: None,
         // Explore keeps the files whose top level declares `openapi: 3.x` or `swagger: "2.0"`, and those named for it.
@@ -58,9 +67,9 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 
 const LIMITATIONS: [&str; 4] = [
     "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
-    "Documentation (summaries, descriptions, examples) and extensions (x-*) are left out, so changes to them don't show.",
+    "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
     "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
-    "Schemas read as their names where the document references them, and are written out where it declares them inline.",
+    "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline.",
 ];
 
 /// The document's text as JSON: `.json` files are JSON, `.yaml` and `.yml`
@@ -70,16 +79,18 @@ pub fn parse(path: &str, source: &str) -> Result<Value> {
     let lower = path.to_ascii_lowercase();
     let json = lower.ends_with(".json") || !(lower.ends_with(".yaml") || lower.ends_with(".yml")) && source.trim_start().starts_with('{');
     if json {
-        parse_json(source).with_context(|| format!("{path} isn't valid JSON"))
+        json::parse(source).with_context(|| format!("{path} isn't valid JSON"))
     } else {
         parse_yaml(source, path)
     }
 }
 
-/// The `api/v0` extraction of the document `root`, read from `path`, and what reading it left out.
-pub fn extract(root: &Value, path: &str) -> Result<(Value, Vec<String>)> {
-    let document = Document::new(root, path)?;
+/// The `api/v0` extraction of the document `root`, read from `path`, and what
+/// reading it left out, keeping the `x-` extensions `extensions` names (see `extensions`).
+pub fn extract(root: &Value, path: &str, extensions: &[String]) -> Result<(Value, Vec<String>)> {
+    let document = Document::new(root, path)?.with_extensions(extensions.to_vec());
     let mut entities = operations::operations(&document, path);
+    entities.extend(shared::shared(&document, path));
     let (schemas, relationships) = schemas::schemas(&document, path);
     entities.extend(schemas);
     entities.extend(security::schemes(&document, path));
@@ -106,12 +117,28 @@ pub fn collect(cx: &Context) -> Result<Value> {
         let metadata = json!({"document": path, "limitations": LIMITATIONS});
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
+    let extensions = extensions(cx.definition())?;
     let root = parse(path, &cx.read_source(path)?)?;
-    let (extraction, notes) = extract(&root, path)?;
+    let (extraction, notes) = extract(&root, path, &extensions)?;
     for note in notes {
         cx.diagnose(&note);
     }
     Ok(extraction)
+}
+
+/// `inputs.extensions`: the `x-` extensions to keep, each a name (`x-permission`) or a prefix ending in `*` (`x-acme-*`).
+pub fn extensions(definition: &Value) -> Result<Vec<String>> {
+    let Some(value) = definition["inputs"].get("extensions").filter(|value| !value.is_null()) else {
+        return Ok(vec![]);
+    };
+    let names = strings(value, "inputs.extensions")?;
+    for name in &names {
+        ensure!(
+            name.starts_with("x-"),
+            "inputs.extensions names x- extensions, each exact or a prefix ending in *; {name:?} doesn't start with x-"
+        );
+    }
+    Ok(names)
 }
 
 /// An ID segment for a name: `%` and spaces percent-encoded, since a space

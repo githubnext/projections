@@ -42,7 +42,9 @@ workflows:
         - 'azure/login@v3.1.0'
     '.github/workflows/release-approval.yml':
         - 'actions/attest@v4.2.2'
+        - 'actions/checkout@v6.1.0'
         - 'actions/download-artifact@v8.0.2'
+        - 'actions/setup-node@v6.5.0'
     '.github/workflows/release-inputs.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-dotnet@v6.0.0'

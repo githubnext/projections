@@ -42,12 +42,14 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`openrewrite-data-tables`](extractors/openrewrite-data-tables.md) | External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. | `graph/v0` | [`architecture`](renderers/graph.md) |
 | [`efcore-schema`](extractors/efcore-schema.md) | Effective EF Core model. | `database/v0` | [`database`](renderers/database.md) |
+| [`django-migrations`](extractors/django-migrations.md) | The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. | `database/v0` | [`database`](renderers/database.md) |
 | [`django-schema`](extractors/django-schema.md) | Initialized Django application model registry. | `database/v0` | [`database`](renderers/database.md) |
 | [`code-statistics`](extractors/code-statistics.md) | Counted files, code, comment and blank lines by language, split into test and other files. | `metrics/v0` | [`code-statistics`](renderers/code-statistics.md) |
 | [`prisma-schema`](extractors/prisma-schema.md) | Prisma data model: tables, columns, keys, indexes, relations and enums. | `database/v0` | [`database`](renderers/database.md) |
+| [`jpa-schema`](extractors/jpa-schema.md) | JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-schema`](extractors/rails-schema.md) | Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-routes`](extractors/rails-routes.md) | Rails config/routes.rb: each route's verb, path, controller action and name. | `api/v0` | [`api`](renderers/api.md) |
-| [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
+| [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |
 | [`command-output`](extractors/command-output.md) | Captured stdout from named CLI commands. | `graph/v0` | [`text-diff`](renderers/text-diff.md) |

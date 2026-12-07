@@ -10,7 +10,7 @@ mod finish;
 use crate::core::{Change, RulesPass, lookup, pairs_value};
 use crate::eval::{Vars, bind, define, operator, run};
 use crate::value::{extraction_to_cel, to_cel};
-use crate::{Comparator, cost, library, rules};
+use crate::{Comparator, cost, library, rules, steps};
 use cel::{Context, Value as Cel};
 use projections_comparator_default::matching::{self, DEFAULT_PASSES, Matched, Pass};
 use projections_engine::{Extraction, Failure, Step, fail};
@@ -26,6 +26,9 @@ type Residual = Arc<OnceLock<HashMap<(String, String), bool>>>;
 struct Base {
     steps: Value,
     metadata: Value,
+    /// Each baseline change's items, by its ID, when the file's own identity
+    /// passes rematch: their changes can take other IDs.
+    items: steps::Items,
 }
 
 impl Comparator {
@@ -55,9 +58,19 @@ impl Comparator {
         let mut file = root.new_inner_scope();
         bind(&mut file, &self.rules.variables)?;
 
+        let items = if self.rules.identity.is_empty() {
+            steps::Items::new()
+        } else {
+            base_matched
+                .changes
+                .iter()
+                .map(|change| (change.id.clone(), steps::items(change.collection, &change.before, &change.after)))
+                .collect()
+        };
         let base = Base {
             steps: Value::Array(base_steps.iter().map(Step::to_json).collect()),
             metadata: Value::Null,
+            items,
         };
         let (mut changes, pairs) = self.matched(typed, base_matched, &file)?;
         let _ = residual.set(

@@ -66,7 +66,11 @@ fn describe(failure: &Failure) -> String {
 
 fn module_call(input: &[u8]) -> Result<Value, Failure> {
     if input.len() > MAX_INPUT_BYTES {
-        return Err(fail("input-size-limit", "", "Comparator input exceeds 64 MiB"));
+        return Err(fail(
+            "input-size-limit",
+            "",
+            &format!("Comparator input exceeds {} MiB", MAX_INPUT_BYTES / (1024 * 1024)),
+        ));
     }
     let raw = std::str::from_utf8(input).map_err(|_| fail("invalid-unicode", "", "Input must be valid UTF-8"))?;
     let mut request = projections_engine::parse_json(raw)?;

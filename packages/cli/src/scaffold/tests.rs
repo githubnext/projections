@@ -386,19 +386,60 @@ fn definitions_are_pretty_and_keep_an_existing_files_layout() {
     .unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        "{\n  \"id\": \"deps\",\n  \"title\": \"Deps\",\n  \"extractor\": \"workspace-dependencies\",\n  \"renderer\": \"graph\"\n}\n"
+        "{\n  \"id\": \"deps\",\n  \"title\": \"Deps\",\n  \"extractor\": \"workspace-dependencies\",\n  \"renderer\": \"graph\",\n  \"presentation\": {\n    \"versionAttributes\": [\n      \"version\",\n      \"resolved\"\n    ]\n  }\n}\n"
     );
-    // Changing a part of a definition indented by four spaces keeps its indentation and order.
+    // Changing a part of a definition indented by four spaces keeps its indentation and order, and its presentation
+    // settings, but the new extractor's version attributes replace the old one's.
     fs::write(
             &path,
-            "{\n    \"renderer\": \"graph\",\n    \"extractor\": {\"command\": [\"node\", \"x.mjs\"]},\n    \"title\": \"Deps\",\n    \"id\": \"deps\"\n}\n",
+            "{\n    \"renderer\": \"graph\",\n    \"extractor\": {\"command\": [\"node\", \"x.mjs\"]},\n    \"title\": \"Deps\",\n    \"id\": \"deps\",\n    \"presentation\": {\"mode\": \"diff\", \"versionAttributes\": [\"tag\"]}\n}\n",
         )
         .unwrap();
     init(options(None, Some(Extractor::Builtin("workspace-dependencies".into())))).unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        "{\n    \"renderer\": \"graph\",\n    \"extractor\": \"workspace-dependencies\",\n    \"title\": \"Deps\",\n    \"id\": \"deps\"\n}\n"
+        "{\n    \"renderer\": \"graph\",\n    \"extractor\": \"workspace-dependencies\",\n    \"title\": \"Deps\",\n    \"id\": \"deps\",\n    \"presentation\": {\n        \"mode\": \"diff\",\n        \"versionAttributes\": [\n            \"version\",\n            \"resolved\"\n        ]\n    }\n}\n"
     );
+}
+
+#[test]
+fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() {
+    let repository = tempfile::tempdir().unwrap();
+    let options = |extractor: Extractor| Options {
+        root: repository.path().to_path_buf(),
+        id: Some("deps".into()),
+        title: None,
+        extractor: Some(extractor),
+        renderer: None,
+        comparator: false,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: Default::default(),
+    };
+    let path = repository.path().join(".github/projections/deps.json");
+    let definition = || serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap();
+    let declared = r#"{"id": "deps", "title": "Deps", "extractor": "workspace-dependencies", "renderer": "graph""#;
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+
+    // Other presentation settings stay.
+    fs::write(
+        &path,
+        format!(r#"{declared}, "presentation": {{"mode": "diff", "versionAttributes": ["version", "resolved"]}}}}"#),
+    )
+    .unwrap();
+    init(options(Extractor::Command(json!(["node", "x.mjs"])))).unwrap();
+    assert_eq!(definition()["extractor"], json!({"command": ["node", "x.mjs"]}));
+    assert_eq!(definition()["presentation"], json!({"mode": "diff"}));
+
+    // A presentation that held only version attributes goes.
+    fs::write(
+        &path,
+        format!(r#"{declared}, "presentation": {{"versionAttributes": ["version"]}}}}"#),
+    )
+    .unwrap();
+    init(options(Extractor::Starter(Some(Language::Node)))).unwrap();
+    assert!(definition()["extractor"]["command"].is_array());
+    assert!(definition().get("presentation").is_none(), "{}", definition());
 }
 
 #[test]

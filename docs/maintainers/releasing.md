@@ -122,6 +122,24 @@ dist plan --tag v0.2.0 --allow-dirty --output-format=json \
   | jq -r '.announcement_title, .announcement_github_body'
 ```
 
+GitHub allows a release body at most 125,000 characters, and dist's body is the
+version's section with about 3,000 characters of install, download and
+attestation instructions after it. Catch notes that are too long before tagging:
+`npm run tools -- changelog <version>` and the bump fail when the notes leave
+less than 5,000 characters for dist's sections, and on the release pull request
+(or any later change to `CHANGELOG.md` before the tag), CI's `release-config`
+job runs `dist plan --tag` and fails if dist's body is over the limit
+(`node tools/scripts/release-notes.mjs check`). Each says how much to cut;
+moving the Fixes section to a link to `CHANGELOG.md` is usually enough.
+
+A release tagged with notes that are too long still publishes. Once it's
+approved, `release-approval.yml` drafts the release with notes it reads from
+`dist-manifest.json` (never through an environment variable or argument, which
+Linux limits to 128 KiB each), replacing the Fixes section with a link to the
+tag's `CHANGELOG.md`, or all the notes if that isn't enough. dist's announce job
+then uploads the assets to that draft and publishes it (`create-release = false`
+in `dist-workspace.toml`).
+
 Unlike release assets, notes can still be edited after publishing. Because the
 body includes dist's install instructions alongside your notes, fetch and edit
 the full body rather than overwriting it from scratch:
@@ -178,7 +196,8 @@ first release:
    `@githubnext/projections-sdk`. Once all checks pass, it pauses at **Release
    approval / Approve and attest** (`release-approval.yml`, a dist publish job)
    until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and create the `v0.2.0` GitHub release containing:
+   it attest the assets and draft the `v0.2.0` GitHub release with its
+   [notes](#release-notes), which dist's announce job publishes containing:
 
    | Asset                                                           | What                                                                      |
    | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -218,6 +237,66 @@ first release:
 
 Prerelease tags like `v0.2.0-beta.1` publish as GitHub prereleases under npm's
 `next` tag and leave `v0` untouched.
+
+## Recovering a failed release
+
+Release tags are immutable, and a release runs the workflows at its tag, so a
+fixed workflow can't rerun a release whose tag already exists. Rerunning the
+run's failed jobs (`gh run rerun <run> --failed`) only helps when the failure
+was transient. Otherwise, if the run got past **Release approval / Approve and
+attest** (the assets are built, proved, approved and attested), finish the
+release by hand from that run's artifacts. Don't do this for a run that failed
+before approval: the approval is the release's human review, so cut a new
+version instead.
+
+1. Download the assets that announce would attach: every `artifacts-*` artifact
+   except the granular manifests.
+
+   ```sh
+   tag=v0.2.0
+   run=<the Release run's ID>
+   gh run download "$run" --pattern 'artifacts-*' --dir downloaded
+   mkdir release
+   find downloaded -type f ! -name '*-dist-manifest.json' -exec cp {} release/ \;
+   ```
+
+2. Write the notes from `dist-manifest.json`, fitted to GitHub's limit as the
+   workflow would. Run the script from an up-to-date checkout of the default
+   branch, since an older tag may not have it, with the tag's `CHANGELOG.md`,
+   which the Fixes link points into:
+
+   ```sh
+   git fetch origin tag "$tag"
+   git show "$tag:CHANGELOG.md" > changelog-at-tag.md
+   node tools/scripts/release-notes.mjs draft --manifest release/dist-manifest.json \
+     --tag "$tag" --changelog changelog-at-tag.md --out notes
+   ```
+
+3. Create the release with every asset (add `--prerelease` for a prerelease). If
+   the run already drafted it, upload the assets to that draft and publish it
+   instead: `--clobber` replaces any a failed announce job uploaded, which is
+   also why rerunning announce alone fails after a partial upload:
+
+   ```sh
+   gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*
+   # or, with a draft (already a prerelease if it should be): gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
+   ```
+
+4. Start the post-announce workflows the run never reached:
+
+   ```sh
+   gh workflow run publish-schemas.yml --ref "$tag" -f tag="$tag"
+   gh workflow run schemas-pages.yml --ref main
+   gh workflow run publish-npm.yml --ref "$tag" -f tag="$tag"
+   gh workflow run move-major-tag.yml --ref "$tag" -f tag="$tag"
+   ```
+
+   Schemas on GitHub Pages builds from every published release on the default
+   branch, so it takes no tag. Each is safe to run again. Schemas on GitHub
+   Pages and the major version tag never go backwards. But if a newer stable
+   release is already published, skip Publish schemas and Publish npm package:
+   they'd replace that release's current schemas with this tag's, and move npm's
+   `latest` tag back to this version.
 
 ## Trying a release locally
 

@@ -265,3 +265,30 @@ test('a change that adds what the projection describes says so before the figure
   const overflow = await bar(page).evaluate(element => element.scrollWidth - element.clientWidth)
   expect(overflow).toBeLessThanOrEqual(1)
 })
+
+test('structural rules: violating items are marked and counted as a filter, and the details and the panel say the rules', async ({
+  page,
+}) => {
+  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await expect(bar(page).locator('[data-verification]')).toHaveAttribute('data-verification', 'fail')
+  const toggle = bar(page).locator('.ph-violations-toggle')
+  await expect(toggle).toHaveText(/^\d+ rule violations?$/u)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('.ph-annotation[data-tone="attention"]').first().click()
+  await expect(page.locator('[data-detail-card] .ph-details-rules')).toContainText('Structural rules it breaks')
+  await page.keyboard.press('Escape')
+  await bar(page).getByRole('button', {name: 'Structural rules', exact: true}).click()
+  const panel = page.getByRole('dialog', {name: 'Structural rules'})
+  await expect(panel).toContainText('Structural rules: Fails')
+  await expect(panel).toContainText('Across several items')
+  await expect(panel).toContainText('Not declared complete: data.docs')
+  // However long the verification, the panel stays within the viewport and scrolls.
+  const box = await panel.evaluate(element => ({
+    overflow: getComputedStyle(element).overflowY,
+    maxHeight: getComputedStyle(element).maxHeight,
+  }))
+  expect(box.overflow).toBe('auto')
+  expect(box.maxHeight).not.toBe('none')
+})

@@ -78,10 +78,17 @@
  * as CoreText and DirectWrite give them, sticks out of the label's line and makes every line a fraction of a pixel taller
  * than its line height, so a label that wraps is no longer whole pixels. An inline box with no line height of its own
  * keeps within its line; its glyphs and background are drawn where they were. A truncated one is an inline block, whose
- * own line it keeps.
+ * own line it keeps. One laid out as a block of its own instead, an item of the kit's `Inline` or `Stack`, sets its own
+ * lines: with no line height they would all be drawn over the first, so it keeps the theme's.
  */
 .pk :is(.pk-label, .pk-fold-label, .graph-notice) :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
   line-height: 0;
+}
+.pk
+  :is(.pk-label, .pk-fold-label, .graph-notice)
+  :is(.pk-inline, .pk-stack)
+  > :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
+  line-height: var(--projections-line-height);
 }
 .pk-truncate {
   display: inline-block;

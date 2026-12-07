@@ -1,0 +1,382 @@
+swagger: "2.0"
+info:
+  title: Inventory
+  version: "2.0"
+host: inventory.example.com
+basePath: /v2
+consumes:
+  - application/json
+produces:
+  - application/json
+security:
+  - oauth:
+      - inventory:read
+paths:
+  /items:
+    get:
+      operationId: Items_List
+      x-acme-permission: items.read
+      parameters:
+        - $ref: "#/parameters/page"
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Item"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+    post:
+      operationId: Items_Create
+      x-acme-permission: items.write
+      security:
+        - oauth:
+            - inventory:write
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Item"
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/Item"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+  /items/{id}:
+    parameters:
+      - $ref: "#/parameters/id"
+    get:
+      operationId: Items_Get
+      x-acme-permission: items.read
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: "#/definitions/Item"
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+    delete:
+      operationId: Items_Delete
+      x-acme-permission: items.write
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+  /orders:
+    get:
+      operationId: Orders_List
+      x-acme-permission: orders.read
+      parameters:
+        - $ref: "#/parameters/page"
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Order"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+    post:
+      operationId: Orders_Create
+      x-acme-permission: orders.write
+      security:
+        - oauth:
+            - inventory:write
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Order"
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/Order"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+  /orders/{id}:
+    parameters:
+      - $ref: "#/parameters/id"
+    get:
+      operationId: Orders_Get
+      x-acme-permission: orders.read
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: "#/definitions/Order"
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+    delete:
+      operationId: Orders_Delete
+      x-acme-permission: orders.write
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+  /suppliers:
+    get:
+      operationId: Suppliers_List
+      x-acme-permission: suppliers.read
+      parameters:
+        - $ref: "#/parameters/page"
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Supplier"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+    post:
+      operationId: Suppliers_Create
+      x-acme-permission: suppliers.write
+      security:
+        - oauth:
+            - inventory:write
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Supplier"
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/Supplier"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+  /suppliers/{id}:
+    parameters:
+      - $ref: "#/parameters/id"
+    get:
+      operationId: Suppliers_Get
+      x-acme-permission: suppliers.read
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: "#/definitions/Supplier"
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+    delete:
+      operationId: Suppliers_Delete
+      x-acme-permission: suppliers.write
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+  /shipments:
+    get:
+      operationId: Shipments_List
+      x-acme-permission: shipments.read
+      parameters:
+        - $ref: "#/parameters/page"
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Shipment"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+    post:
+      operationId: Shipments_Create
+      x-acme-permission: shipments.write
+      security:
+        - oauth:
+            - inventory:write
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Shipment"
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/Shipment"
+        "401":
+          $ref: "#/responses/Unauthorized"
+        default:
+          $ref: "#/responses/Problem"
+  /shipments/{id}:
+    parameters:
+      - $ref: "#/parameters/id"
+    get:
+      operationId: Shipments_Get
+      x-acme-permission: shipments.read
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: "#/definitions/Shipment"
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+    delete:
+      operationId: Shipments_Delete
+      x-acme-permission: shipments.write
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/responses/NotFound"
+        default:
+          $ref: "#/responses/Problem"
+parameters:
+  id:
+    name: id
+    in: path
+    required: true
+    type: string
+    pattern: "^[A-Z]{3}-[0-9]+$"
+  page:
+    name: page
+    in: query
+    type: integer
+    format: int32
+    minimum: 1
+    default: 1
+responses:
+  NotFound:
+    description: Not found.
+    schema:
+      $ref: "#/definitions/Problem"
+  Unauthorized:
+    description: Unauthorized.
+    schema:
+      $ref: "#/definitions/Problem"
+  Problem:
+    description: Something went wrong.
+    schema:
+      $ref: "#/definitions/Problem"
+definitions:
+  Item:
+    type: object
+    required:
+      - id
+    properties:
+      id:
+        type: string
+        readOnly: true
+      name:
+        type: string
+        maxLength: 200
+      status:
+        $ref: "#/definitions/Status"
+      updated:
+        type: string
+        format: date-time
+  Order:
+    type: object
+    required:
+      - id
+    properties:
+      id:
+        type: string
+        readOnly: true
+      name:
+        type: string
+        maxLength: 200
+      status:
+        $ref: "#/definitions/Status"
+      updated:
+        type: string
+        format: date-time
+  Supplier:
+    type: object
+    required:
+      - id
+    properties:
+      id:
+        type: string
+        readOnly: true
+      name:
+        type: string
+        maxLength: 200
+      status:
+        $ref: "#/definitions/Status"
+      updated:
+        type: string
+        format: date-time
+  Shipment:
+    type: object
+    required:
+      - id
+    properties:
+      id:
+        type: string
+        readOnly: true
+      name:
+        type: string
+        maxLength: 200
+      status:
+        $ref: "#/definitions/Status"
+      updated:
+        type: string
+        format: date-time
+  Status:
+    type: string
+    enum:
+      - draft
+      - active
+      - paused
+      - archived
+  Problem:
+    type: object
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+securityDefinitions:
+  oauth:
+    type: oauth2
+    flow: accessCode
+    authorizationUrl: https://inventory.example.com/authorize
+    tokenUrl: https://inventory.example.com/token
+    scopes:
+      inventory:read: Read.
+      inventory:write: Write.
+      inventory:audit: Audit.

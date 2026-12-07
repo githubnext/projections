@@ -2,16 +2,25 @@
 import type {CoveredFrame} from '../types.js'
 import {limit, primaryMode, type Checks} from './support.js'
 
+function describeFrame({element, fill, rule, side, gap}: CoveredFrame): string {
+  if (rule) return `\`${rule}\` draws in the \`::after\` of ${element}, a kit frame, which is its edge: draw it in an element of its own`
+  if (side && gap) {
+    return `${fill} draws no ${side} edge in ${element}, whose other rows draw it, so the frame's edge breaks off beside it: draw it there too`
+  }
+  if (side) {
+    return `${fill} draws its ${side} edge against ${element}'s, so the two read as one thick line: set it in from the frame's edge`
+  }
+  return `${fill} fills a rounded corner of ${element} over its edge: draw the edge over it (the kit's \`pk-frame\`)`
+}
+
 export const edgeChecks: Pick<Checks, 'frame-edges'> = {
   async 'frame-edges'(driver, subject, {modes}) {
     const failures = new Map<string, {line: string; count: number}>()
     for (const colorMode of ['light', 'dark'] as const) {
       await driver.load(subject, {progress: 1, colorMode, ...primaryMode(subject, modes)})
       await driver.measure('settle')
-      for (const {element, fill, rule} of await driver.measure<CoveredFrame[]>('frames')) {
-        const line = rule
-          ? `\`${rule}\` draws in the \`::after\` of ${element}, a kit frame, which is its edge: draw it in an element of its own`
-          : `${fill} fills a rounded corner of ${element} over its edge: draw the edge over it (the kit's \`pk-frame\`)`
+      for (const frame of await driver.measure<CoveredFrame[]>('frames')) {
+        const line = describeFrame(frame)
         const key = line.replaceAll(/\[data-entity-id="[^"]*"\]/gu, '')
         const found = failures.get(key)
         if (found) found.count += 1

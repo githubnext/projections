@@ -136,19 +136,24 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   one `.d.ts` of `declare module "pkg" { … }` and
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
-  the subpath. Blocks for modules the package doesn't export are ignored.
-  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
-  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
-  maps a target, set `entrypoints` to the source files.
+  the subpath. Blocks for modules the package doesn't export are ignored. A
+  tsconfig's ambient `.d.ts` file that the bundle was built from, every
+  declaration of which the bundle holds as it is, is left out of its program so
+  they aren't declared twice. Unbuilt output targets such as `dist/index.d.mts`
+  map back to source files via `outDir` (or `declarationDir`) and `rootDir`, or
+  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
+  files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
-  a list). Without one, each entry point is checked under the nearest
-  `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
-  defaults if there is none. Without entry points either, it uses a root
-  `tsconfig.json` or a strict default program over all source files. A tsconfig
-  in a package selects only that package. Entry points add to the tsconfig's
-  ambient `.d.ts` files instead of replacing them. Imports of referenced
-  projects read their sources without a build; a solution tsconfig
-  (`"files": []` with `references`) covers those projects.
+  a list, where each entry point is checked under the listed tsconfig nearest
+  above it, its package's, even when that tsconfig's `include` leaves it out, so
+  each package keeps its own options such as `skipLibCheck`). Without one, each
+  entry point is checked under the nearest `tsconfig.json` above it, so `paths`
+  and `baseUrl` apply, or under strict defaults if there is none. Without entry
+  points either, it uses a root `tsconfig.json` or a strict default program over
+  all source files. A tsconfig in a package selects only that package. Entry
+  points add to the tsconfig's ambient `.d.ts` files instead of replacing them.
+  Imports of referenced projects read their sources without a build; a solution
+  tsconfig (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
@@ -195,9 +200,10 @@ unresolved types reaching a signature, fail extraction rather than emitting
 `any`. A type is unresolved when the checker can't resolve its name or module.
 Without `noImplicitAny`, a name imported from a module that resolves to
 JavaScript without declarations is `any`, as TypeScript types it, not
-unresolved. Errors elsewhere, like a test whose dependency isn't installed,
-don't affect the API's types. Extraction still succeeds, printing a warning and
-listing them in its limitations.
+unresolved, and so is indexing a type that has no index signature for the key
+(`this.args[index]` of an unconstrained `T`). Errors elsewhere, like a test
+whose dependency isn't installed, don't affect the API's types. Extraction still
+succeeds, printing a warning and listing them in its limitations.
 
 ### Export conditions
 

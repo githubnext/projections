@@ -3,7 +3,9 @@
 //! `run_before` names), with a squashed migration in place of those it
 //! replaces.
 
-use crate::python::{Call, Expr, Module, parse};
+use crate::lists;
+use crate::python::{Call, Expr, Module, parse, render};
+use crate::swappable::{self, model_label};
 use anyhow::{Result, bail};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,6 +42,8 @@ pub struct Migration {
     pub run_before: Vec<(String, String)>,
     /// The operations, with every name resolved through the module's imports.
     pub operations: Vec<Expr>,
+    /// Why the operations couldn't be read statically, when they couldn't.
+    pub unresolved: Option<String>,
 }
 
 /// Every name in `expr` as the dotted path the module's imports give it, so
@@ -66,6 +70,7 @@ pub fn resolve(expr: &Expr, module: &Module) -> Expr {
         }),
         Expr::List(items) => Expr::List(all(items)),
         Expr::Tuple(items) => Expr::Tuple(all(items)),
+        Expr::Starred(item) => Expr::Starred(Box::new(resolve(item, module))),
         Expr::Set(items) => Expr::Set(all(items)),
         Expr::Dict(pairs) => Expr::Dict(
             pairs
@@ -94,61 +99,92 @@ pub fn path(expr: &Expr) -> Option<&str> {
 }
 
 /// Reads the migration `name` of `app` from `source`, at `path`. A module
-/// without a `Migration` class isn't a migration: `None`.
-pub fn read(app: &App, name: &str, path: &str, source: &str, swappable: &dyn Fn(&str) -> Option<String>) -> Result<Option<Migration>> {
+/// without a `Migration` class isn't a migration: `None`. What can't be read
+/// statically (an operations list built by code, a dependency that isn't a
+/// pair) is passed over with a note in `notes`, never failing the migration.
+pub fn read(
+    app: &App,
+    name: &str,
+    path: &str,
+    source: &str,
+    swappable: &dyn Fn(&str) -> Option<String>,
+    notes: &mut Vec<String>,
+) -> Result<Option<Migration>> {
     let module = parse(source, path, &format!("{}.migrations", app.package()))?;
     let Some(class) = module.classes.iter().find(|class| class.name == "Migration") else {
         return Ok(None);
     };
-    let pairs = |key: &str| -> Result<Vec<(String, String)>> {
-        let Some(value) = class.get(key) else {
-            return Ok(Vec::new());
-        };
-        let Some(items) = value.items() else {
-            bail!("{path}:{}: {key} must be a list of (app, migration) pairs", class.line);
-        };
-        items
-            .iter()
-            .map(|item| match item.items() {
-                Some([Expr::Str(app), Expr::Str(name)]) => Ok((app.clone(), name.clone())),
-                _ => bail!("{path}:{}: {key} must be a list of (app, migration) pairs", class.line),
-            })
-            .collect()
+    let list = |key: &str| match class.get(key) {
+        Some(value) => lists::read(value, &module, class.line),
+        None => Ok(Vec::new()),
     };
+    let passed_over = |key: &str, reason: &str| format!("{path}:{}: {key} can't be read without running Python: {reason}", class.line);
+    let pairs = |key: &str, notes: &mut Vec<String>| -> Vec<(String, String)> {
+        let items = list(key).unwrap_or_else(|reason| {
+            notes.push(format!("{}; it is passed over", passed_over(key, &reason)));
+            Vec::new()
+        });
+        let mut read = Vec::new();
+        for item in items {
+            match item.items() {
+                Some([Expr::Str(app), Expr::Str(name)]) => read.push((app.clone(), name.clone())),
+                _ => notes.push(format!(
+                    "{path}:{}: {key} lists {}, not an (app, migration) pair; it is passed over",
+                    class.line,
+                    render(&item)
+                )),
+            }
+        }
+        read
+    };
+    let replaces = pairs("replaces", notes);
+    let run_before = pairs("run_before", notes);
     let mut dependencies = Vec::new();
-    for item in class.get("dependencies").and_then(Expr::items).unwrap_or_default() {
-        let item = resolve(item, &module);
+    let listed = list("dependencies").unwrap_or_else(|reason| {
+        notes.push(format!("{}; they are passed over", passed_over("dependencies", &reason)));
+        Vec::new()
+    });
+    for item in listed {
+        let item = resolve(&item, &module);
         let dependency = match &item {
             Expr::Tuple(items) | Expr::List(items) => match items.as_slice() {
                 [Expr::Str(app), Expr::Str(name)] => match name.as_str() {
-                    "__first__" => Dependency::First(app.clone()),
-                    "__latest__" => Dependency::Latest(app.clone()),
-                    _ => Dependency::Migration(app.clone(), name.clone()),
+                    "__first__" => Some(Dependency::First(app.clone())),
+                    "__latest__" => Some(Dependency::Latest(app.clone())),
+                    _ => Some(Dependency::Migration(app.clone(), name.clone())),
                 },
-                _ => bail!("{path}:{}: a dependency must be an (app, migration) pair", class.line),
+                _ => None,
             },
             // `migrations.swappable_dependency(settings.AUTH_USER_MODEL)`: the first migration of the model's app.
             Expr::Call(call) if path_of(&call.function).is_some_and(|f| f.ends_with("swappable_dependency")) => {
-                let model = match call.args.first() {
-                    Some(Expr::Str(label)) => Some(label.clone()),
-                    Some(other) => setting(other).and_then(swappable),
-                    None => None,
-                };
+                let model = call.args.first().and_then(|model| model_label(model, swappable));
                 match model.as_deref().and_then(|label| label.split_once('.')) {
-                    Some((app, _)) => Dependency::First(app.to_owned()),
+                    Some((app, _)) => Some(Dependency::First(app.to_owned())),
                     None => continue,
                 }
             }
-            _ => bail!("{path}:{}: a dependency must be an (app, migration) pair", class.line),
+            // `swapper.dependency("app", "Model")`: the first migration of the model's app, or the version it names.
+            Expr::Call(call) if path_of(&call.function) == Some("swapper.dependency") => swappable::dependency(call, swappable),
+            _ => None,
         };
-        dependencies.push(dependency);
+        match dependency {
+            Some(dependency) => dependencies.push(dependency),
+            None => notes.push(format!(
+                "{path}:{}: dependencies lists {}, not an (app, migration) pair; it is passed over",
+                class.line,
+                render(&item)
+            )),
+        }
     }
-    let operations = match class.get("operations") {
-        None => Vec::new(),
-        Some(value) => match value.items() {
-            Some(items) => items.iter().map(|item| resolve(item, &module)).collect(),
-            None => bail!("{path}:{}: operations must be a list", class.line),
-        },
+    let (operations, unresolved) = match list("operations") {
+        Ok(items) => (items.iter().map(|item| resolve(item, &module)).collect(), None),
+        Err(reason) => {
+            notes.push(format!(
+                "{}; none of its operations apply, and it is listed in metadata.opaque",
+                passed_over("operations", &reason)
+            ));
+            (Vec::new(), Some(reason))
+        }
     };
     Ok(Some(Migration {
         app: app.label.clone(),
@@ -156,9 +192,10 @@ pub fn read(app: &App, name: &str, path: &str, source: &str, swappable: &dyn Fn(
         path: path.to_owned(),
         line: class.line,
         dependencies,
-        replaces: pairs("replaces")?,
-        run_before: pairs("run_before")?,
+        replaces,
+        run_before,
         operations,
+        unresolved,
     }))
 }
 
@@ -290,6 +327,7 @@ mod tests {
             replaces: replaces.iter().map(|(a, n)| ((*a).into(), (*n).into())).collect(),
             run_before: vec![],
             operations: vec![],
+            unresolved: None,
         }
     }
 

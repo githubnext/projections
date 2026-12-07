@@ -129,7 +129,10 @@ Put these fields in the projection's `inputs` object:
 - `tsconfig`: repository-relative filename of one JSON/JSONC tsconfig.
 - `tsconfigs`: nonempty array of tsconfig filenames; mutually exclusive with
   `tsconfig`. Project references are traversed. A source is analyzed once when
-  overlapping programs contain it (the first program wins).
+  overlapping programs contain it (the first program wins). Each entry point is
+  checked under the listed tsconfig nearest above it, even one whose `include`
+  leaves it out, so a package's own options (`skipLibCheck`, `paths`, `types`)
+  apply to it; one no listed tsconfig is above goes to the first.
 - `entrypoints`: nonempty array of repository-relative filenames, or an object
   mapping public subpaths to filenames. An array combines exports under `"."`
   within each owning package. Object keys preserve separate subpath identities.

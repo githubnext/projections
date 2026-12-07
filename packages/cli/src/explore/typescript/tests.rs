@@ -918,3 +918,123 @@ fn a_sample_named_after_a_package_never_stands_for_it() {
         "{message}"
     );
 }
+
+#[test]
+fn a_pattern_export_reaches_a_directory_detection_skips_by_name() {
+    // Detection leaves out `fixtures` directories, but this package's export names one.
+    let (root, tracked) = repository(&[
+        (
+            "testing/package.json",
+            r#"{"name": "testing", "exports": {"./lib/*": "./src/lib/*", "./lib/fixtures/*": "./src/lib/fixtures/*"}}"#,
+        ),
+        ("testing/tsconfig.json", r#"{"include": ["."]}"#),
+        ("testing/src/lib/types.ts", "export type T = number;"),
+        ("testing/src/lib/fixtures/fixtures.ts", "export const fixture = 1;"),
+    ]);
+    let files: Vec<String> = tracked.iter().filter(|file| !crate::explore::ignored(file)).cloned().collect();
+    assert!(files.len() < tracked.len());
+    let (proposed, _) = packages(
+        root.path(),
+        &descriptor(),
+        &files,
+        &tracked,
+        &Committed::working_tree(root.path()),
+        &[],
+    );
+    assert_eq!(proposed.len(), 1);
+    assert_eq!(proposed[0].proposal["needs"], json!([]), "{:?}", proposed[0].proposal);
+}
+
+#[test]
+fn only_files_skipped_for_their_directory_name_are_read_back_for_a_pattern() {
+    // A template's manifest under a skipped directory, beside the sources an export names below it.
+    let (root, tracked) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": "./src/*", "./t/*": "./fixtures/template/src/*"}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["."]}"#),
+        ("p/src/a.ts", "export const a = 1;"),
+        ("p/src/fixtures/b.ts", "export const b = 1;"),
+        ("p/fixtures/template/package.json", r#"{"name": "{{ name }}"}"#),
+        ("p/fixtures/template/src/c.ts", "export const c = 1;"),
+    ]);
+    let skipped = crate::explore::templates::without(
+        &crate::project::directory(root.path()),
+        tracked.iter().filter(|file| crate::explore::ignored(file)).cloned().collect(),
+    );
+    let export = |target: &str| entries::Export {
+        subpath: "./*".to_owned(),
+        conditions: Vec::new(),
+        targets: vec![target.to_owned()],
+    };
+    assert_eq!(super::exposed_by_patterns(&[export("p/src/*")], &skipped), ["p/src/fixtures/b.ts"]);
+    assert!(super::exposed_by_patterns(&[export("p/fixtures/template/src/*")], &skipped).is_empty());
+}
+
+#[test]
+fn a_subpath_its_declaration_bundle_declares_no_module_for_is_left_out() {
+    // A bundle of ambient module declarations, as dts-buddy writes, that every subpath's types name.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {
+                ".": {"types": "./types/index.d.ts", "import": "./src/index.js"},
+                "./node": {"types": "./types/index.d.ts", "import": "./src/node.js"},
+                "./internal": {"types": "./types/index.d.ts", "import": "./src/internal.js"},
+                "./internal/types": {"types": "./src/internal/types.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["src"]}"#),
+        (
+            "kit/types/index.d.ts",
+            "declare module 'kit' {\n  export const kit: number;\n}\n\ndeclare module 'kit/node' {\n  export const node: number;\n}\n",
+        ),
+        ("kit/src/index.js", "export const kit = 1;"),
+        ("kit/src/node.js", "export const node = 1;"),
+        ("kit/src/internal.js", "export const internal = 1;"),
+        ("kit/src/internal/types.d.ts", "export type Internal = number;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["needs"], json!([]), "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".": "kit/types/index.d.ts", "./node": "kit/types/index.d.ts", "./internal/types": "kit/src/internal/types.d.ts"})
+    );
+}
+
+#[test]
+fn a_bundle_its_tsconfig_includes_still_names_the_subpaths_it_declares() {
+    // Without entry points, the extractor would read the left-out subpath from the manifest again.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        ("kit/index.d.ts", "declare module 'kit' {\n  export const kit: number;\n}\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json", "entrypoints": {".": "kit/index.d.ts"}})
+    );
+    // A declaration file that exports its own API and augments a module is no bundle: its subpaths stay.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        (
+            "kit/index.d.ts",
+            "declare module 'other';\n  export declare const kit: number;\ndeclare module 'kit' {\n  interface Extra {}\n}\n",
+        ),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json"}),
+        "{found:?}"
+    );
+}

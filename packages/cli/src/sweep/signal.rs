@@ -90,6 +90,8 @@ pub struct Tally {
     pub beyond_hints: usize,
     /// Of those, the ones it changed on: its hints miss files it reads.
     pub changed_beyond_hints: usize,
+    /// Changes outside its relevance hints it failed on, which checked nothing.
+    pub failed_beyond_hints: usize,
 }
 
 impl Tally {
@@ -133,15 +135,17 @@ impl Tally {
 /// do: it changes on about (touching / window) × (changed / judged) of the window's changes, its changes weighted as
 /// [`Tally::weighted_changed`] says, and it is judged on that. With no change touching it, it is `quiet`; having swept
 /// every change that touches it, it is judged however few. Cells of changes outside its relevance hints
-/// (`outsideHints`) are counted apart ([`Tally::beyond_hints`]) and judge nothing.
+/// (`outsideHints`) are counted apart ([`Tally::beyond_hints`], [`Tally::failed_beyond_hints`]) and judge nothing.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, touch: Option<Touch>) -> Tally {
     let (mut changed, mut bots, mut versions, mut judged, mut bots_judged, mut failed) = (0, 0, 0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
-    let (mut beyond_hints, mut changed_beyond_hints) = (0, 0);
+    let (mut beyond_hints, mut changed_beyond_hints, mut failed_beyond_hints) = (0, 0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
         // A change outside its relevance hints only checks them: its rate is judged on the changes that touch them.
         if cell["outsideHints"] == true {
-            if cell["status"] != "failed" {
+            if cell["status"] == "failed" {
+                failed_beyond_hints += 1;
+            } else {
                 beyond_hints += 1;
                 changed_beyond_hints += usize::from(cell["status"] == "changed");
             }
@@ -184,6 +188,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
         touch,
         beyond_hints,
         changed_beyond_hints,
+        failed_beyond_hints,
     };
     let (weighted, of) = (tally.weighted_changed(), tally.weighted_judged());
     // Without sampling, every change of the window touches it.

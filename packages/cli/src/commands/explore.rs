@@ -132,8 +132,15 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         let changes = adopting.changes.clone();
         notes.extend(adopting.notes.iter().cloned());
         notes.extend(sweep::history_note(&changes));
-        // A candidate no change touched has nothing to sweep, whether or not another does.
-        let untouched = |id: &str| adopting.sampling.samples.get(id).is_some_and(|sample| sample.touching == 0);
+        // A candidate no change touched has nothing to sweep, whether or not another does, unless the sweep checked its
+        // relevance hints on changes outside them, whose results may show it.
+        let untouched = |id: &str| {
+            adopting
+                .sampling
+                .samples
+                .get(id)
+                .is_some_and(|sample| sample.touching == 0 && sample.commits.is_empty())
+        };
         for id in args.projections.iter().filter(|id| untouched(id)) {
             notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
         }

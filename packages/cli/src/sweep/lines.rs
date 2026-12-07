@@ -25,7 +25,8 @@ use std::{
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed` (of them, `bots` a bot made),
 /// only moved versions on (`versionOnly`) and `failed` on, and its `presence` counts; for one sampled by its relevance
-/// hints, how many of the changes it sampled outside them it changed on (`changedOutsideHints`); and, for a candidate
+/// hints, how many of the changes it sampled outside them it changed on (`changedOutsideHints`) and failed on
+/// (`failedOutsideHints`); and, for a candidate
 /// whose extractor's candidates were capped, how many of the window's changes `touched` its project.
 pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
@@ -43,6 +44,7 @@ pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, us
         row["failed"] = json!(tally.failed);
         if row.get("outsideHints").is_some() {
             row["changedOutsideHints"] = json!(tally.changed_beyond_hints);
+            row["failedOutsideHints"] = json!(tally.failed_beyond_hints);
         }
         super::presence::annotate(&mut row, &tally);
     }

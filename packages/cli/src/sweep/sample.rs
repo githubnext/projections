@@ -224,12 +224,16 @@ pub fn touching(pool: &Pool, ids: &[String], candidates: &[Value], definitions: 
         .collect()
 }
 
-/// How many of the changes that touch none of a projection's relevance hints it samples, given that it samples up to
-/// `last` of those that touch them: one for every ten, at least one. Few enough to cost little, enough that a hint
+/// How many of the changes that touch none of a projection's relevance hints it samples, given that it samples
+/// `sampled` of those that touch them: one for every ten, at least one. Few enough to cost little, enough that a hint
 /// too narrow shows.
-pub fn outside(last: usize) -> usize {
-    last.div_ceil(10).max(1)
+pub fn outside(sampled: usize) -> usize {
+    sampled.div_ceil(10).max(1)
 }
+
+/// The most changes one projection samples: `--last` of those that touch it, and [`outside`] of those that touch
+/// none of its relevance hints.
+pub const MAX_SAMPLE: usize = MAX_LAST + MAX_LAST.div_ceil(10);
 
 /// One projection's sample: the changes it sweeps (their commits, newest first) and how many of the pool's touch it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -264,7 +268,8 @@ pub struct Touch {
 
 impl Sampling {
     /// Samples `last` of the changes of `pool` that touch each projection (`touched`, by ID), spread across them; and,
-    /// for one its relevance hints told, [`outside`] of those that touch none of them, spread across those.
+    /// for one its relevance hints told, [`outside`] of those that touch none of them for as many as it sampled,
+    /// spread across those.
     pub fn new(pool: &Pool, touched: &HashMap<String, Touched>, last: usize) -> Self {
         let samples = touched
             .iter()
@@ -279,7 +284,7 @@ impl Sampling {
                     spread(changes.into_iter().map(|(commit, _)| commit.clone()).collect(), most)
                 };
                 let mut sampled = commits(touching, last);
-                let outside = touched.hinted.then(|| commits(untouched, outside(last)));
+                let outside = touched.hinted.then(|| commits(untouched, outside(sampled.len())));
                 if let Some(outside) = &outside {
                     sampled.extend(outside.iter().cloned());
                     // Newest first, the pool's order.
@@ -367,13 +372,21 @@ impl Sampling {
 impl Sampling {
     /// The changes `id` sampled from the changes `pool` describes ([`describe`]), in words: the pool itself, `the 20
     /// changes sampled from` it, or `the 5 changes sampled from the 49 of` it `that touched its files`, and `and 2 of
-    /// the rest` for those it sampled outside its relevance hints.
+    /// the rest` for those it sampled outside its relevance hints (`the 1 change of` it `sampled outside its relevance
+    /// hints` when it sampled only those).
     pub fn span(&self, id: &str, pool: &str) -> String {
         let plural = |count: usize| if count == 1 { "change" } else { "changes" };
         let Some(sample) = self.samples.get(id) else {
             return pool.to_owned();
         };
         let sampled = sample.sampled();
+        if let Some(outside) = sample.outside.as_ref().filter(|outside| !outside.is_empty() && sampled == 0) {
+            return format!(
+                "the {} {} of {pool} sampled outside its relevance hints",
+                outside.len(),
+                plural(outside.len())
+            );
+        }
         if let Some(outside) = sample.outside.as_ref().filter(|outside| !outside.is_empty()) {
             return format!(
                 "the {sampled} {} sampled from the {} of {pool} that touched its files, and {} of the rest",

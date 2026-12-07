@@ -5,7 +5,7 @@ use super::{Change, MAX_LAST, Window, sample, window};
 use crate::runtime::Runner;
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
@@ -86,7 +86,7 @@ impl Range {
             .as_object()
             .into_iter()
             .flatten()
-            .map(|(id, commits)| (id.clone(), hashes(commits, MAX_LAST)))
+            .map(|(id, commits)| (id.clone(), hashes(commits, sample::MAX_SAMPLE)))
             .collect();
         Some(Self {
             last,
@@ -255,16 +255,25 @@ pub fn adopt_changes(
     let pool = sample::pool(runner, root, last, window.as_ref())?;
     let touched = sample::touching(&pool, ids, candidates, definitions);
     let mut sampling = sample::Sampling::new(&pool, &touched, last);
-    // The very changes the sweep sampled for each projection it swept.
+    // The very changes the sweep sampled for each projection it swept, those outside its relevance hints among them.
+    let mut recorded_samples = std::collections::HashSet::new();
     for (id, commits) in swept.into_iter().flatten() {
-        if let Some(sample) = sampling.samples.get_mut(id) {
+        if let (Some(sample), Some(touched)) = (sampling.samples.get_mut(id), touched.get(id)) {
             sample.commits.clone_from(commits);
+            if sample.outside.is_some() {
+                let hits: HashMap<&String, bool> = pool.commits.iter().zip(touched.hits.iter().copied()).collect();
+                sample.outside = Some(commits.iter().filter(|commit| hits.get(commit) == Some(&false)).cloned().collect());
+            }
+            recorded_samples.insert(id.as_str());
         }
     }
-    // A projection no change touched has nothing to bookmark, so adopt extracts none of its changes outside its hints.
-    for sample in sampling.samples.values_mut().filter(|sample| sample.touching == 0) {
-        sample.commits.clear();
-        sample.outside = sample.outside.as_ref().map(|_| Vec::new());
+    // A projection no change touched has nothing to bookmark, so adopt extracts none of its changes outside its hints;
+    // the sweep's own results for them are still read, as one of them may have changed it.
+    for (id, sample) in &mut sampling.samples {
+        if sample.touching == 0 && !recorded_samples.contains(id.as_str()) {
+            sample.commits.clear();
+            sample.outside = sample.outside.as_ref().map(|_| Vec::new());
+        }
     }
     let mut commits = sampling.commits(&pool);
     for commit in sampling.samples.values().flat_map(|sample| &sample.commits) {

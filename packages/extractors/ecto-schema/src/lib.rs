@@ -58,7 +58,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     }
     match &inputs["migrations"] {
         Value::Bool(false) => {}
-        Value::Null => hints.extend(under(".", &["**/priv/*/migrations/**"])),
+        Value::Null | Value::Bool(true) => hints.extend(under(".", &["**/priv/*/migrations/**"])),
         _ => hints.extend(named(inputs, &["migrations"])),
     }
     hints

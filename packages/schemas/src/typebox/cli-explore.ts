@@ -211,6 +211,12 @@ export const SweepProjectionSchema = define(
             "For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it changed on: more than 0 means its hints miss files it reads, so it changes more often than its signal says. Widen its definition's `relevance`.",
         }),
       ),
+      failedOutsideHints: Type.Optional(
+        annotated(Count, {
+          description:
+            'For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it failed on: they checked nothing, and like the rest of them they count toward neither `failed` nor its signal.',
+        }),
+      ),
     },
     {description: 'One projection of the sweep, and its tally over the changes it sampled.'},
   ),

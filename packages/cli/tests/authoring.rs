@@ -1734,7 +1734,7 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
 
     // Adopt looks for bookmarks across the latest sweep's range: here only #8, which touched none of the schema's
-    // relevance hints. The sweep checked them on it; adopt has nothing to bookmark there, so extracts nothing.
+    // relevance hints. The sweep checked them on it, and adopt reads that result too, in case it changed the schema.
     succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "prisma-schema"]));
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -1745,7 +1745,13 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(
-        notes.contains("prisma-schema has no bookmarks: none of the last 1 change touched its files"),
+        notes.contains(
+            "prisma-schema showed no change in the 1 change of the last 1 change sampled outside its relevance hints, so nothing was bookmarked"
+        ),
+        "{notes}"
+    );
+    assert!(
+        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
@@ -2864,7 +2870,8 @@ fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projectio
     assert_ne!(row("releases")["signal"], "quiet", "{swept}");
 
     let text = succeed(cli(root, &["explore", "--sweep", "-p", "deps", "-p", "releases"]));
-    assert!(text.contains("1 of 4 changes was a bot update"), "{text}");
+    // Each samples #2 and #3, and checks its relevance hints on one of the README changes.
+    assert!(text.contains("1 of 3 changes was a bot update"), "{text}");
     assert!(text.contains("#2 (") && text.contains(", bot update)"), "{text}");
 }
 
@@ -2897,7 +2904,8 @@ fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
         .iter()
         .map(|change| (change["number"].clone(), change["bot"].clone()))
         .collect();
-    assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
+    // #7 changed the schema; #9 is the one change outside its relevance hints it checks them on.
+    assert_eq!(bots, [(json!(9), json!(true)), (json!(7), json!(false))]);
     assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
     assert_eq!(swept["botChanges"], 1);
 }
@@ -3527,20 +3535,23 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     );
     assert!(!bookmarked.contains("pr-3"), "{adopted}");
     assert!(!stderr.contains("Swept "), "{stderr}");
+    // `c` reads the sweep's check of its relevance hints, in case it changed there.
     let notes = adopted["notes"].to_string();
     assert!(
-        notes.contains("github-actions-jobs-c has no bookmarks: none of the 6 changes since 20"),
+        notes.contains("github-actions-jobs-c showed no change in the 1 change of the 6 changes since 20")
+            && notes.contains("sampled outside its relevance hints, so nothing was bookmarked"),
         "{notes}"
     );
-    assert!(notes.contains("touched its files"), "{notes}");
-    // Alone, it has nothing to sweep, and says so all the same.
-    let alone = run(&["adopt", "github-actions-jobs-c", "--dry-run", "--json", "--since", "1d"]);
+    // Over a range no sweep recorded, it has nothing to sweep, and says so.
+    let alone = run(&["adopt", "github-actions-jobs-c", "--dry-run", "--json", "--last", "6"]);
+    let stderr = String::from_utf8_lossy(&alone.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(alone)).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
-        notes.contains("github-actions-jobs-c has no bookmarks: none of the 6 changes since 20"),
+        notes.contains("github-actions-jobs-c has no bookmarks: none of the last 6 changes touched its files"),
         "{notes}"
     );
+    assert!(!stderr.contains("Swept "), "{stderr}");
 }
 
 /// A projection sampling changes that aren't next to each other stops on three timeouts running among its own

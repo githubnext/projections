@@ -26,15 +26,13 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.judged,
             touched_text(tally)
         )),
-        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) && tally.beyond_hints > 0 => Some(format!(
-            "none of these {} changes touched its relevance hints{}: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
-            tally.touch.map_or(0, |touch| touch.window),
-            if tally.changed_beyond_hints == 0 {
-                format!(", and it didn't change on the {} sampled outside them", tally.beyond_hints)
-            } else {
-                String::new()
-            }
-        )),
+        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) && tally.beyond_hints + tally.failed_beyond_hints > 0 => {
+            Some(format!(
+                "none of these {} changes touched its relevance hints{}: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
+                tally.touch.map_or(0, |touch| touch.window),
+                checked_outside(tally)
+            ))
+        }
         Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) => Some(format!(
             "none of these {} changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
             tally.touch.map_or(0, |touch| touch.window)
@@ -165,6 +163,25 @@ fn names_where<'a>(ranked: &[(&'a Value, Option<Tally>)], wanted: impl Fn(&Tally
         .filter(|(_, tally)| tally.as_ref().is_some_and(&wanted))
         .filter_map(|(row, _)| row["projection"].as_str())
         .collect()
+}
+
+/// How the changes a quiet projection sampled outside its relevance hints went, when none changed it: `, and it didn't
+/// change on the 1 sampled outside them`, and `, and it failed on 1 sampled outside them, which checked nothing`.
+fn checked_outside(tally: &Tally) -> String {
+    let mut text = String::new();
+    if tally.beyond_hints > 0 && tally.changed_beyond_hints == 0 {
+        text.push_str(&format!(
+            ", and it didn't change on the {} sampled outside them",
+            tally.beyond_hints
+        ));
+    }
+    if tally.failed_beyond_hints > 0 {
+        text.push_str(&format!(
+            ", and it failed on {} sampled outside them, which checked nothing",
+            tally.failed_beyond_hints
+        ));
+    }
+    text
 }
 
 /// What the changes a projection sampled outside its relevance hints (`beyond`, its `outsideHints` cells) say, when one

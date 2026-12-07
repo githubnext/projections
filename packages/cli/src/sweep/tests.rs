@@ -1482,6 +1482,18 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
         touching(&builtin("ecto-schema", json!({})), &elixir),
         ["lib/shop/order.ex", "priv/repo/migrations/1_orders.exs"]
     );
+    // Asked to discover its migrations, as when the input is omitted.
+    assert_eq!(
+        touching(&builtin("ecto-schema", json!({"migrations": true})), &elixir),
+        ["lib/shop/order.ex", "priv/repo/migrations/1_orders.exs"]
+    );
+    // JPA: its entities' sources, or a pre-exported snapshot it reads instead.
+    let jpa = ["src/main/java/shop/Order.java", "build/schema.json", "README.md"];
+    assert_eq!(touching(&builtin("jpa-schema", json!({})), &jpa), ["src/main/java/shop/Order.java"]);
+    assert_eq!(
+        touching(&builtin("jpa-schema", json!({"snapshot": "build/schema.json"})), &jpa),
+        ["build/schema.json"]
+    );
     // Go: the module's go.mod for its dependencies, its Go files for its API.
     let go = ["go.mod", "cmd/server/main.go", "web/index.html"];
     assert_eq!(touching(&builtin("go-dependencies", json!({})), &go), ["go.mod"]);
@@ -1631,6 +1643,15 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(sampling.samples["scoped"].commits.len(), 5);
     // Touching no change, a hinted projection still checks its hints on some.
     assert_eq!(sampling.samples["missed"].commits.len(), 1);
+    // The changes outside its hints are one for every ten it sampled, not for every ten it might have: with --last
+    // 100, the 10 that touch it take one, and the one that touches none of them still one.
+    let wide = Sampling::new(&pool, &touched, 100);
+    assert_eq!(wide.samples["hinted"].outside.as_ref().map(Vec::len), Some(1));
+    assert_eq!(wide.samples["missed"].outside.as_ref().map(Vec::len), Some(1));
+    // A sweep's recorded samples keep them all for adopt: --last's, and those outside the hints.
+    let full: Vec<String> = (0..super::sample::MAX_SAMPLE).map(|index| format!("{index:040x}")).collect();
+    let recorded = super::Range::from_json(&json!({"last": 100, "samples": {"hinted": full}})).unwrap();
+    assert_eq!(recorded.samples["hinted"].len(), 110);
     // Rows and cells say which changes were outside its hints.
     let row = sampling.annotate(json!({"projection": "hinted", "status": "ready"}));
     assert_eq!((row["sampled"].clone(), row["outsideHints"].clone()), (json!(5), json!(1)));
@@ -1660,7 +1681,10 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     let touch = Some(Touch { touching: 10, window: 30 });
     let judged = tally("p", &cells, touch);
     assert_eq!((judged.changed, judged.judged, judged.failed), (1, 5, 0));
-    assert_eq!((judged.beyond_hints, judged.changed_beyond_hints), (1, 1));
+    assert_eq!(
+        (judged.beyond_hints, judged.changed_beyond_hints, judged.failed_beyond_hints),
+        (1, 1, 1)
+    );
     assert_eq!(judged.signal, Signal::Rare);
     // Touching no change, and unchanged on those outside its hints: quiet, and said so.
     let quiet = tally(
@@ -1672,6 +1696,24 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(
         super::signal::note(&quiet).unwrap(),
         "none of these 30 changes touched its relevance hints, and it didn't change on the 1 sampled outside them: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
+    );
+    // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
+    let failed = tally(
+        "p",
+        &[json!({"projection": "p", "status": "failed", "outsideHints": true})],
+        Some(Touch { touching: 0, window: 30 }),
+    );
+    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Quiet));
+    assert_eq!(
+        super::signal::note(&failed).unwrap(),
+        "none of these 30 changes touched its relevance hints, and it failed on 1 sampled outside them, which checked nothing: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
+    );
+    // A span of only changes outside its hints says so.
+    let missed = &sampling.samples["missed"];
+    assert_eq!((missed.sampled(), missed.touching), (0, 0));
+    assert_eq!(
+        sampling.span("missed", "the last 30 changes"),
+        "the 1 change of the last 30 changes sampled outside its relevance hints"
     );
 }
 

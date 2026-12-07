@@ -21,7 +21,7 @@ pub(super) fn chain(tokens: &[Token]) -> Option<Expr> {
         Kind::Punct if first.is("(") => {
             let close = closing(tokens, 0)?;
             let inner = &tokens[1..close];
-            let parts = split(inner, ",");
+            let parts = super::lambda::list(inner);
             if parts.len() > 1 {
                 // A tuple: `("api", true)`, `(Name: "api", Mail: true)`.
                 let members = parts
@@ -123,7 +123,7 @@ fn member(target: Option<Expr>, tokens: &[Token], at: usize) -> Option<(Expr, us
         let args = if inner.is_empty() {
             Vec::new()
         } else {
-            split(inner, ",").into_iter().map(argument).collect()
+            super::lambda::list(inner).into_iter().map(argument).collect()
         };
         if target.is_none() && name == "nameof" {
             let named = inner.last().map(|t| t.text.clone());

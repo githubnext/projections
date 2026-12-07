@@ -152,12 +152,16 @@ A `switch` on a known constant is the arm it matches; on anything else, each arm
 conditionally. A lambda LINQ's `Select`, `ToDictionary` or `ForEach` runs is
 read for each element, so
 `Enum.GetValues<Service>().ToDictionary(s => s, s => s switch { … })` adds each
-service, and indexing the dictionary (`services[Service.Api]`) is that entry.
-Any other lambda argument (a callback such as `RunAsContainer(c => …)` or an
-event subscription) is read once, with its parameters unknown, and what it adds
-is conditional. A custom resource, `AddResource(new GroupResource("tools"))`, is
-named by its constructor's `name` argument (or its only constant string), with
-its type in `data.type`.
+service, indexing the dictionary (`services[Service.Api]`) is that entry, and
+iterating it gives entries with their `Key` and `Value`. A constant index into a
+list (`queues[0]`) is that element, unless the list was filtered or reordered,
+when it may be any. An enum whose members have explicit values isn't enumerated,
+since `Enum.GetValues` orders them by value. Any other lambda argument (a
+callback such as `RunAsContainer(c => …)` or an event subscription) is read
+once, with its parameters unknown, and what it adds is conditional. A custom
+resource, `AddResource(new GroupResource("tools"))`, is named by its
+constructor's `name` argument (or its only constant string), with its type in
+`data.type`.
 
 Conditional compilation is read as the compiler would where the project decides
 it. `#if`, `#elif` and `#else` are evaluated against the symbols the AppHost's

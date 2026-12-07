@@ -146,7 +146,7 @@ pub(crate) fn property<'a>(tokens: &[Token]) -> Option<Method<'a>> {
     let before = &tokens[..arrow - 1];
     let last = before.last()?;
     if !(last.kind == Kind::Ident || last.is(">") || last.is("]") || last.is("?") || last.is(")"))
-        || before.iter().any(|t| t.is("=") || t.is("=>") || t.is("."))
+        || before.iter().any(|t| t.is("=") || t.is("=>"))
     {
         return None;
     }
@@ -156,7 +156,7 @@ pub(crate) fn property<'a>(tokens: &[Token]) -> Option<Method<'a>> {
         .position(|t| t.is("("))
         .and_then(|open| Some((open, closing(before, open)?)))
         .map(|(open, close)| {
-            split(&before[open + 1..close], ",")
+            parameters(&before[open + 1..close])
                 .into_iter()
                 .filter_map(|element| element.last()?.ident().map(str::to_owned))
                 .collect()

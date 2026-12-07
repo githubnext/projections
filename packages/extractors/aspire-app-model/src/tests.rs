@@ -582,6 +582,66 @@ fn builder_calls_in_lambdas_are_read_or_reported() {
 }
 
 #[test]
+fn catalogs_collections_and_captured_variables() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var names = new[] { "orders", "billing" };
+        var reversed = names.Reverse().Select(name => builder.AddRabbitMQ(name)).ToArray();
+        builder.AddProject<Projects.Shop_Api>("consumer").WithReference(reversed[0]);
+        var ordered = Enum.GetValues<Valued>().Select(v => builder.AddRedis("valued")).ToArray();
+        var services = Enum.GetValues<Service>().ToDictionary(s => s, s => builder.AddProject<Projects.Shop_Api>(s.Name));
+        var fronts = services.Select(entry => builder.AddNpmApp(entry.Key.Name + "-web", "../web").WithReference(entry.Value)).ToList();
+        var cache = builder.AddRedis("old");
+        new[] { "new" }.ToList().ForEach(name => { cache = builder.AddRedis(name); });
+        builder.AddProject<Projects.Shop_Api>("cached").WithReference(cache);
+        var picked = builder.AddRedis("tested-ternary") is not null ? 1 : 2;
+        var generic = names.ToDictionary(n => n, n => builder.AddService<Projects.Shop_Api, Settings>(n + "-svc"));
+        var Service = GetRuntimeServices();
+        builder.AddRedis(Service.Api.Name);
+
+        enum Service { Api, Worker }
+        enum Valued { Worker = 10, Api = 0 }
+        static class Catalog
+        {
+            extension(Service service)
+            {
+                internal System.String Name => service.Entry.Name;
+                private (Dictionary<string, bool> Flags, string Name) Entry => service switch
+                {
+                    Service.Api => (new(), "api"),
+                    _ => (new(), "worker"),
+                };
+            }
+        }
+    "#);
+    let references = edges(&app, "references");
+    // A reordered collection's positions aren't known: each element may be the first.
+    assert!(references.contains(&pair("consumer", "orders")) && references.contains(&pair("consumer", "billing")));
+    assert!(app.resources["orders"].kind == "broker");
+    // A dictionary's entries have its keys and values; a qualified return type and a generic tuple element are read.
+    for (front, service) in [("api-web", "api"), ("worker-web", "worker")] {
+        assert!(references.contains(&pair(front, service)), "{front} {references:?}");
+    }
+    // A lambda assigns a captured variable; a ternary's test and a generic call's arguments are read.
+    assert!(references.contains(&pair("cached", "new")) && !references.contains(&pair("cached", "old")));
+    assert!(app.resources.contains_key("orders-svc") && app.resources.contains_key("billing-svc"));
+    let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddRedis: called in an expression")),
+        "{messages:?}"
+    );
+    // An enum with explicit values isn't enumerated (its lambda is read once, conditionally), and a variable hides an
+    // enum of its name.
+    assert!(app.resources["valued"].conditional);
+    assert!(
+        messages.iter().any(|message| message.contains("`Service.Api.Name`")),
+        "{messages:?}"
+    );
+}
+
+#[test]
 fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
     let initialize = r#"
             public async Task InitializeAsync()

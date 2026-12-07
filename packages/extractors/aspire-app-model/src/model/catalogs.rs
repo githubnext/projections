@@ -1,33 +1,49 @@
 //! What an AppHost computes from catalogs its project declares, statically: an enum's members, the extension
-//! properties over them (`service.Name`, often a `switch` over the members), tuples, dictionaries keyed by them, and
-//! the lambdas LINQ calls such as `Enum.GetValues<T>().ToDictionary(…)` run for each element.
+//! properties over them (`service.Name`, often a `switch` over the members) and the tuples they return. The collections
+//! built from them are in `collections`.
 
-use super::objects::elements;
-use super::{Evaluator, Frame, MAX_DEPTH, Value, merge};
+use super::{Evaluator, Value, merge};
 use crate::lexer::Token;
-use crate::parse::{Arg, Arm, Expr, Item, LambdaBody};
+use crate::parse::{Arm, Expr, Item};
 use std::collections::HashMap;
 
 /// The members of each enum `items` declare, by the enum's name.
-pub(super) fn collect_enums(items: &[Item], enums: &mut HashMap<String, Vec<String>>) {
+/// An enum the AppHost's project declares: its members, and whether `Enum.GetValues` lists them in that order (none has
+/// an explicit value, which would order them by value).
+#[derive(Debug, PartialEq)]
+pub(super) struct Declared {
+    pub members: Vec<String>,
+    pub ordered: bool,
+}
+
+pub(super) fn collect_enums(items: &[Item], enums: &mut HashMap<String, Declared>) {
     for item in items {
         let Item::Block { head, body } = item else { continue };
         let declared = head.iter().position(|t| t.keyword("enum")).and_then(|at| head.get(at + 1)?.ident());
         match declared {
             Some(name) => {
-                let members = body
+                let declarations: Vec<&[Token]> = body
                     .iter()
                     .filter_map(|item| match item {
                         Item::Statement(tokens) => Some(tokens),
                         Item::Block { .. } => None,
                     })
                     .flat_map(|tokens| crate::parse::split(tokens, ","))
-                    .filter_map(member_name)
                     .collect();
+                let members = Declared {
+                    members: declarations.iter().filter_map(|tokens| member_name(tokens)).collect(),
+                    ordered: !declarations.iter().any(|tokens| crate::parse::find(tokens, "=").is_some()),
+                };
                 // Enums of one name in different namespaces or types: none is known by that name.
                 match enums.get(name) {
                     Some(known) if *known != members => {
-                        enums.insert(name.to_owned(), Vec::new());
+                        enums.insert(
+                            name.to_owned(),
+                            Declared {
+                                members: Vec::new(),
+                                ordered: false,
+                            },
+                        );
                     }
                     Some(_) => {}
                     None => {
@@ -49,32 +65,19 @@ fn member_name(tokens: &[Token]) -> Option<String> {
     tokens.get(index)?.ident().map(str::to_owned)
 }
 
-/// The methods LINQ runs a lambda for each element with, and those whose result is the collection itself (filtered or
-/// reordered, which reading every element over-approximates).
-const EACH: [&str; 3] = ["Select", "ToDictionary", "ForEach"];
-const SAME: [&str; 12] = [
-    "Where",
-    "OrderBy",
-    "OrderByDescending",
-    "ThenBy",
-    "ThenByDescending",
-    "Distinct",
-    "DistinctBy",
-    "ToList",
-    "ToArray",
-    "ToHashSet",
-    "AsEnumerable",
-    "Reverse",
-];
-
 impl Evaluator<'_, '_> {
     /// `Service.Api`, when `Service` is an enum the AppHost's project declares with an `Api` member.
     pub(super) fn enum_member(&self, target: &Expr, name: &str) -> Option<Value> {
         let path = crate::constants::dotted(target)?;
+        // A variable, even one whose value is unknown, hides a type of its name.
+        let root = path.split('.').next()?;
+        if !path.starts_with("global::") && self.find(root).is_some() {
+            return None;
+        }
         let type_name = path.rsplit('.').next()?.trim_start_matches("global::");
         self.enums
             .get(type_name)
-            .filter(|members| members.iter().any(|member| member == name))
+            .filter(|declared| declared.members.iter().any(|member| member == name))
             .map(|_| Value::Enum(type_name.to_owned(), name.to_owned()))
     }
 
@@ -85,9 +88,14 @@ impl Evaluator<'_, '_> {
             return None;
         }
         let type_name = generics.first()?.rsplit('.').next()?;
-        let members = self.enums.get(type_name).filter(|members| !members.is_empty())?;
+        // An enum whose members have explicit values lists them by value, which isn't read.
+        let declared = self
+            .enums
+            .get(type_name)
+            .filter(|declared| declared.ordered && !declared.members.is_empty())?;
         Some(Value::Object(
-            members
+            declared
+                .members
                 .iter()
                 .map(|member| (None, Value::Enum(type_name.to_owned(), member.clone())))
                 .collect(),
@@ -173,128 +181,6 @@ impl Evaluator<'_, '_> {
         self.conditional -= 1;
         merge(values)
     }
-
-    /// `target[key]`: the entry a dictionary keyed by constants (or enum members) has for the key, else any of its
-    /// values.
-    pub(super) fn index(&mut self, target: &Expr, key: &Expr) -> Value {
-        let target = self.eval(target);
-        // A constant position: `queues[0]`.
-        if let Expr::Other(text) = key
-            && let Ok(position) = text.parse::<usize>()
-            && let Value::Object(members) = &target
-            && members.iter().all(|(name, _)| name.is_none())
-        {
-            return members.get(position).map_or(Value::Unknown, |(_, value)| value.clone());
-        }
-        let key = self.eval(key);
-        let named = match &key {
-            Value::Enum(_, member) | Value::Str(member) => Some(member.clone()),
-            _ => None,
-        };
-        entry(target, named.as_deref())
-    }
-
-    /// A call on a collection: LINQ's `Select`, `ToDictionary` and `ForEach` run their lambdas for each element, and the
-    /// methods that filter or reorder it are the collection; `None` when `receiver` isn't one.
-    pub(super) fn collection_call(&mut self, receiver: &Value, name: &str, args: &[Arg]) -> Option<Value> {
-        let Value::Object(members) = receiver else {
-            return None;
-        };
-        let each = EACH.contains(&name);
-        if !each && !SAME.contains(&name) {
-            return None;
-        }
-        // The lambdas in the order the method takes them: `keySelector` before `elementSelector`, however written.
-        let mut lambdas: Vec<(usize, &[String], &LambdaBody)> = args
-            .iter()
-            .enumerate()
-            .filter_map(|(position, arg)| match &arg.value {
-                Expr::Lambda { parameters, body } => {
-                    let rank = match arg.name.as_deref() {
-                        Some("keySelector") => 0,
-                        Some("elementSelector") => 1,
-                        _ => position,
-                    };
-                    Some((rank, parameters.as_slice(), body))
-                }
-                _ => None,
-            })
-            .collect();
-        lambdas.sort_by_key(|(rank, ..)| *rank);
-        // Any other argument (a comparer) is read once, for what it calls.
-        for arg in args.iter().filter(|arg| !matches!(arg.value, Expr::Lambda { .. })) {
-            self.eval(&arg.value);
-        }
-        let elements: Vec<Value> = members.iter().map(|(_, value)| value.clone()).collect();
-        // Each element's result of each lambda, which run for every element (a filter's only for some).
-        let results: Vec<Vec<Value>> = elements
-            .iter()
-            .map(|element| {
-                lambdas
-                    .iter()
-                    .map(|(_, parameters, body)| self.lambda(parameters, body, std::slice::from_ref(element), !each))
-                    .collect()
-            })
-            .collect();
-        Some(match name {
-            "Select" => Value::Object(
-                results
-                    .into_iter()
-                    .map(|mut values| (None, values.pop().unwrap_or(Value::Unknown)))
-                    .collect(),
-            ),
-            "ToDictionary" => Value::Object(
-                elements
-                    .into_iter()
-                    .zip(results)
-                    .map(|(element, values)| {
-                        let (key, value) = match values.as_slice() {
-                            [key, value, ..] => (key.clone(), value.clone()),
-                            [key] => (key.clone(), element),
-                            [] => (element.clone(), element),
-                        };
-                        let key = match key {
-                            Value::Enum(_, member) | Value::Str(member) => Some(member),
-                            _ => None,
-                        };
-                        (key, value)
-                    })
-                    .collect(),
-            ),
-            "ForEach" => Value::Unknown,
-            _ => receiver.clone(),
-        })
-    }
-
-    /// Runs a lambda with its parameters bound to `arguments` (the rest unknown), as a closure over the locals where it
-    /// is written: its value, or what its `return`s give. `conditional` when it may not run.
-    pub(super) fn lambda(&mut self, parameters: &[String], body: &LambdaBody, arguments: &[Value], conditional: bool) -> Value {
-        if self.frames.len() >= MAX_DEPTH {
-            return Value::Unknown;
-        }
-        self.conditional += usize::from(conditional);
-        let mut frame = Frame {
-            closure: true,
-            entry: self.conditional,
-            ..Frame::default()
-        };
-        for (index, parameter) in parameters.iter().enumerate() {
-            frame
-                .locals
-                .insert(parameter.clone(), arguments.get(index).cloned().unwrap_or(Value::Unknown));
-        }
-        self.frames.push(frame);
-        let result = match body {
-            LambdaBody::Expression(expr) => Some(self.eval(expr)),
-            LambdaBody::Block(items) => self.items(items),
-        };
-        let frame = self.frames.pop().unwrap_or_default();
-        self.conditional -= frame.diverged;
-        self.conditional -= usize::from(conditional);
-        let mut returns = frame.returns;
-        returns.extend(result);
-        merge(returns)
-    }
 }
 
 /// Whether a receiver parameter of type `type_text` takes `value`: an enum member of that enum, or a resource (or a
@@ -305,22 +191,6 @@ fn receives(type_text: &str, value: &Value) -> bool {
         Value::Enum(type_name, _) => simple == type_name,
         Value::Resource(_) | Value::Part(..) => type_text.contains("IResourceBuilder"),
         _ => false,
-    }
-}
-
-/// The entry of a collection `key` names, else any of its elements.
-fn entry(target: Value, key: Option<&str>) -> Value {
-    match target {
-        Value::Object(members) => {
-            if let Some(key) = key
-                && let Some((_, value)) = members.iter().find(|(member, _)| member.as_deref() == Some(key))
-            {
-                return value.clone();
-            }
-            elements(Value::Object(members))
-        }
-        Value::Either(options) => merge(options.into_iter().map(|option| entry(option, key)).collect()),
-        _ => Value::Unknown,
     }
 }
 

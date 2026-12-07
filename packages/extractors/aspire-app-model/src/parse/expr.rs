@@ -46,6 +46,11 @@ pub(crate) enum Expr {
     Concat(Vec<Expr>),
     /// `c ? a : b`, `a ?? b`: either value.
     Either(Vec<Expr>),
+    /// `c ? a : b`: its test, read for what it calls, and its value.
+    Tested {
+        test: Box<Expr>,
+        value: Box<Expr>,
+    },
     /// `new T(args) { A = a, … }`, `new[] { a, b }` or a collection expression `[a, b]`: what an object or
     /// collection is made of, each with the member it sets when it names one. `type_name` is the type's own name.
     New {
@@ -137,7 +142,10 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
     if let Some(question) = find(tokens, "?") {
         let rest = &tokens[question + 1..];
         if let Some(colon) = find(rest, ":") {
-            return Expr::Either(vec![expression(&rest[..colon]), expression(&rest[colon + 1..])]);
+            return Expr::Tested {
+                test: Box::new(expression(&tokens[..question])),
+                value: Box::new(Expr::Either(vec![expression(&rest[..colon]), expression(&rest[colon + 1..])])),
+            };
         }
     }
     let coalesced = split(tokens, "??");

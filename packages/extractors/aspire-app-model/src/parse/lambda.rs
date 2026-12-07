@@ -46,7 +46,7 @@ pub(super) fn switch_expression(tokens: &[Token]) -> Option<Expr> {
     if at == 0 || !tokens.get(open)?.is("{") || closing(tokens, open)? != tokens.len() - 1 {
         return None;
     }
-    let arms = arms(&tokens[open + 1..tokens.len() - 1])
+    let arms = list(&tokens[open + 1..tokens.len() - 1])
         .into_iter()
         .filter(|arm| !arm.is_empty())
         .filter_map(|arm| {
@@ -67,9 +67,9 @@ pub(super) fn switch_expression(tokens: &[Token]) -> Option<Expr> {
     })
 }
 
-/// A switch expression's arms: its body split at each `,` outside brackets and a generic call's type arguments
-/// (`AddService<Projects.Api, Settings>(…)`).
-fn arms(tokens: &[Token]) -> Vec<&[Token]> {
+/// A list of expressions (a switch expression's arms, a call's arguments, a tuple's elements): `tokens` split at each
+/// `,` outside brackets and a generic call's type arguments (`AddService<Projects.Api, Settings>(…)`).
+pub(super) fn list(tokens: &[Token]) -> Vec<&[Token]> {
     let mut parts = Vec::new();
     let mut depth = 0usize;
     let mut start = 0;

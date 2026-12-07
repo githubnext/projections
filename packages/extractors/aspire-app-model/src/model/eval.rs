@@ -21,6 +21,10 @@ impl Evaluator<'_, '_> {
                 Value::Unknown
             }
             Expr::Switch { subject, arms } => self.switch(subject, arms),
+            Expr::Tested { test, value } => {
+                self.eval(test);
+                self.eval(value)
+            }
             Expr::Index { target, key } => self.index(target, key),
             Expr::Name(name) => match self.find(name) {
                 Some(value) => value,

@@ -29,7 +29,7 @@ pub(super) fn construction(tokens: &[Token]) -> Option<(Expr, usize)> {
         let close = closing(tokens, index)?;
         let inner = &tokens[index + 1..close];
         if !inner.is_empty() {
-            args = split(inner, ",").into_iter().map(argument).collect();
+            args = super::lambda::list(inner).into_iter().map(argument).collect();
         }
         index = close + 1;
     }

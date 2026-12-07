@@ -8,12 +8,14 @@
 
 mod branches;
 mod catalogs;
+mod collections;
 mod configure;
 mod eval;
 mod objects;
 mod resources;
 mod statements;
 mod values;
+mod variables;
 
 use crate::constants::{self, Constants};
 use crate::parse::{self, Body, Expr, Item, Method, Parameter};
@@ -263,6 +265,7 @@ fn expr_creates_builder(expr: &Expr) -> bool {
         }
         Expr::Member { target, .. } => expr_creates_builder(target),
         Expr::Concat(parts) | Expr::Either(parts) => parts.iter().any(expr_creates_builder),
+        Expr::Tested { test, value } => expr_creates_builder(test) || expr_creates_builder(value),
         _ => false,
     }
 }
@@ -344,7 +347,7 @@ struct Evaluator<'a, 'm> {
     /// `&&`.
     directives: Vec<String>,
     /// The members of each enum the AppHost's project declares, by the enum's name.
-    enums: HashMap<String, Vec<String>>,
+    enums: HashMap<String, catalogs::Declared>,
     /// The line of the statement being read, in `file`.
     line: usize,
 }

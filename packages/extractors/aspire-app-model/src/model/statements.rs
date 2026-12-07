@@ -1,9 +1,8 @@
 //! Statements in order: declarations, assignments and expressions, under the conditions and loops that enclose them.
 
-use super::{CONDITIONS, Evaluator, Value, merge};
+use super::{CONDITIONS, Evaluator, Value};
 use crate::lexer::Token;
 use crate::parse::{self, Item};
-use std::collections::HashMap;
 
 impl Evaluator<'_, '_> {
     /// Reads statements in order; a `return` ends them with its value.
@@ -222,47 +221,5 @@ impl Evaluator<'_, '_> {
         {
             self.eval(&parse::expression(&head[at + 2..close]));
         }
-    }
-
-    /// The variables of the helper being followed, else of the AppHost's file.
-    pub(super) fn locals(&mut self) -> &mut HashMap<String, Value> {
-        match self.frames.last_mut() {
-            Some(frame) => &mut frame.locals,
-            None => &mut self.globals,
-        }
-    }
-
-    /// Binds `name`; under a condition, to what it held or this, since either path may run.
-    pub(super) fn bind(&mut self, name: &str, value: Value) {
-        // Only a runtime condition makes an assignment one alternative: a conditional compilation branch's is exact.
-        let (entry, compiled) = self.frames.last().map_or((0, 0), |frame| (frame.entry, frame.compiled));
-        let conditional = self.conditional - self.compiled > entry - compiled;
-        let locals = match self.frames.last_mut() {
-            Some(frame) => &mut frame.locals,
-            None => &mut self.globals,
-        };
-        let value = match locals.get(name) {
-            Some(existing) if conditional && *existing != value => merge(vec![existing.clone(), value]),
-            _ => value,
-        };
-        locals.insert(name.to_owned(), value);
-    }
-
-    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's; `None`
-    /// when no statement read binds it.
-    pub(super) fn find(&self, name: &str) -> Option<Value> {
-        for frame in self.frames.iter().rev() {
-            if let Some(value) = frame.locals.get(name) {
-                return Some(value.clone());
-            }
-            if !frame.closure {
-                break;
-            }
-        }
-        // The AppHost file's own variables, which a helper in another file doesn't see.
-        if self.file != self.main_file {
-            return None;
-        }
-        self.globals.get(name).cloned()
     }
 }

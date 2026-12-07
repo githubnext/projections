@@ -609,4 +609,46 @@ static Services Make<T>(IDistributedApplicationBuilder builder) where T : IProje
 record Services(Func<string, string> Format, IResourceBuilder<ProjectResource> Api, IResourceBuilder<ProjectResource> Identity);
 "#);
     assert_eq!(edges(&helpers, "references"), [pair("web", "api")]);
+fn static_readonly_string_fields_name_resources() {
+    let shared = r#"
+        namespace Shop.Shared;
+
+        public static class Names
+        {
+            private static readonly string Prefix = "shop-";
+            public static readonly string Cache = Prefix + "cache", Broker = Prefix + "bus";
+            internal readonly static System.String Queue = Services.Orders;
+            public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+            public static readonly string Computed = Environment.GetEnvironmentVariable("NAME");
+            public readonly string Instance = "instance";
+            public static string Mutable = "mutable";
+        }
+        public static class Services { public const string Orders = "orders"; }
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Names.cs", shared)]),
+        ..AppHost::default()
+    };
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/AppHost.cs",
+        r#"
+        using Shop.Shared;
+        var builder = DistributedApplication.CreateBuilder(args);
+        builder.AddRedis(Names.Cache);
+        builder.AddRabbitMQ(Names.Broker).AddQueue(Names.Queue);
+        builder.AddContainer(Names.Computed, "image");
+        builder.AddContainer(Names.Instance, "image");
+        builder.AddContainer(Names.Mutable, "image");
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["orders", "shop-bus", "shop-cache"]);
+    // Computed at run time, an instance field, a field that isn't readonly: none is a constant name.
+    let unresolved: Vec<&str> = app.unresolved.iter().map(|u| u.message.as_str()).collect();
+    assert_eq!(unresolved.len(), 3, "{unresolved:?}");
+    for name in ["Names.Computed", "Names.Instance", "Names.Mutable"] {
+        assert!(unresolved.iter().any(|message| message.contains(name)), "{unresolved:?}");
+    }
 }

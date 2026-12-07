@@ -1,7 +1,9 @@
 //! The `const` string fields an AppHost names its resources with: those its own
 //! source declares and those of the projects it references
 //! (`Services.WebApi` in a shared project), each a constant string or a
-//! concatenation of them.
+//! concatenation of them. A `static readonly string` field initialized with one
+//! is read the same way: nothing but a static constructor could assign it
+//! again, which an AppHost's names never need.
 
 use crate::lexer::{self, Token};
 use crate::parse::{self, Expr, Item};
@@ -15,7 +17,7 @@ pub(crate) struct Constants {
     declared: BTreeMap<String, String>,
 }
 
-/// A `const` field as declared: its class's qualified name, its own name, its file and its initializer.
+/// A `const` (or `static readonly string`) field as declared: its class's qualified name, its own name, its file and its initializer.
 struct Declared {
     class: String,
     name: String,
@@ -39,7 +41,7 @@ impl Constants {
         let mut declared = Vec::new();
         let mut file_imports: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (file, source) in sources {
-            if !source.contains("const") {
+            if !may_declare(source) {
                 continue;
             }
             let tokens = lexer::lex(source);
@@ -139,6 +141,11 @@ impl Constants {
     }
 }
 
+/// Whether a source file may declare a field [`Constants::read`] reads, so that other files needn't be parsed.
+pub(crate) fn may_declare(source: &str) -> bool {
+    source.contains("const") || source.contains("readonly")
+}
+
 /// A qualified name as written (`Shop.Shared.Services.WebApi`), when `expr` is one.
 pub(crate) fn dotted(expr: &Expr) -> Option<String> {
     match expr {
@@ -201,15 +208,50 @@ fn type_name(head: &[Token]) -> Option<&str> {
     })
 }
 
-/// The fields a `const` declaration statement in `class` declares: `const string A = "a", B = A + "b";`.
+/// Modifiers a field declaration may start with.
+const MODIFIERS: [&str; 9] = [
+    "public",
+    "private",
+    "protected",
+    "internal",
+    "file",
+    "new",
+    "static",
+    "readonly",
+    "const",
+];
+
+/// The fields a `const` declaration statement in `class` declares (`const string A = "a", B = A + "b";`), or a
+/// `static readonly string` one does (`static readonly string Cache = Prefix + "cache";`).
 fn fields(tokens: &[Token], class: &str, file: &str, declared: &mut Vec<Declared>) {
-    let Some(at) = tokens.iter().position(|t| t.keyword("const")) else {
-        return;
-    };
-    if tokens[..at].iter().any(|t| t.is("(") || t.is("=")) {
+    let at = tokens
+        .iter()
+        .position(|t| !MODIFIERS.iter().any(|word| t.keyword(word)))
+        .unwrap_or(tokens.len());
+    let modifiers = &tokens[..at];
+    let has = |word: &str| modifiers.iter().any(|t| t.keyword(word));
+    let declaration = &tokens[at..];
+    if has("const") {
+        // `const` declares a constant of any type; its value is read when it is a string.
+    } else if has("static") && has("readonly") {
+        // A static field's type comes first: only a string's initializer can name a resource.
+        let names_string = |tokens: &[Token]| {
+            let text: String = tokens.iter().map(|t| t.text.as_str()).collect();
+            matches!(text.as_str(), "string" | "String" | "System.String" | "global::System.String")
+        };
+        let Some(equals) = parse::find(declaration, "=") else {
+            return;
+        };
+        if equals < 2 || !names_string(&declaration[..equals - 1]) {
+            return;
+        }
+    } else {
         return;
     }
-    for declarator in parse::split(&tokens[at + 1..], ",") {
+    if declaration.iter().take_while(|t| !t.is("=")).any(|t| t.is("(")) {
+        return;
+    }
+    for declarator in parse::split(declaration, ",") {
         let Some(equals) = parse::find(declarator, "=") else {
             continue;
         };

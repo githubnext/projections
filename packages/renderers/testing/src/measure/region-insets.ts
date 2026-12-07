@@ -1,6 +1,6 @@
 // Text of several lines set against the edge of the change region holding it (probe call `insets`).
 import type {FlushText} from '../types.js'
-import {fontMetrics} from './labels.js'
+import {fontMetrics} from './font-metrics.js'
 import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
 
 /**

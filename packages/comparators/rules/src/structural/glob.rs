@@ -176,7 +176,7 @@ mod tests {
         assert!(!glob("packages/renderers/*").matches("packages/renderers/graph/src"));
         assert!(glob("packages/renderers/**").matches("packages/renderers/graph/src"));
         assert!(!glob("packages/renderers/**").matches("packages/renderer"));
-        assert!(glob("@githubnext/projections-skin-*").matches("@githubnext/projections-skin-primer"));
+        assert!(glob("@githubnext/projections-skin-*").matches("@githubnext/projections-skin-dark"));
         assert!(glob("lucide-react").matches("lucide-react"));
         assert!(!glob("lucide-react").matches("lucide"));
         assert!(glob("*").matches(""));

@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 41)
+  assert.equal(allChecks.length, 42)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -836,15 +836,15 @@ test('text-breaks allows a break before an opening bracket, never inside one or 
   assert.equal(breaksWord('g', 'o', 'r', 'e'), true)
 })
 
-test('text-breaks and kind-lines read every view, counting like findings once', async () => {
+test('text-breaks, kind-lines and label-lines read every view, counting like findings once', async () => {
   const loads = []
-  const textDriver = (breaks, cuts) => ({
+  const textDriver = (breaks, cuts, labels = []) => ({
     async load(_subject, options) {
       loads.push(options)
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
     },
     async measure(call) {
-      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : undefined
+      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : call === 'labelLines' ? labels : undefined
     },
     sleep: () => Promise.resolve(),
   })
@@ -882,6 +882,17 @@ test('text-breaks and kind-lines read every view, counting like findings once', 
   assert.equal(cuts.status, 'fail')
   assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
   assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
+  const [labels] = await runChecks(
+    textDriver(
+      [],
+      [],
+      [{element: 'li[data-entity-id="event"]', label: 'handled by', value: 'OrderCancelled DomainEventHandler', offset: -39}],
+    ),
+    subject,
+    {checks: ['label-lines']},
+  )
+  assert.equal(labels.status, 'fail')
+  assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {

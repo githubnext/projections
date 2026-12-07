@@ -1,0 +1,64 @@
+// The field page's script (fields.spec.ts bundles it): a narrow card whose `Fields` hold code `ValueList`s, inline or
+// stacked, with items longer than a line and a changed item, as a renderer of a domain's events draws its fields and
+// handlers. The renderer checks' text measures run on it.
+import {createElement as h} from 'react'
+import {flushSync} from 'react-dom'
+import {createRoot} from 'react-dom/client'
+import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
+import {labelLines} from '../../testing/src/measure/label-lines.js'
+import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
+import {Field, Fields} from '../src/react/fields.js'
+import {ValueList} from '../src/react/facts.js'
+import '../react.css'
+
+declare global {
+  var showFields: (width: number, layout: 'inline' | 'stack') => void
+  var textBreaks: () => ReturnType<typeof wordBreaks>
+  var nameLines: () => ReturnType<typeof labelLines>
+}
+
+const fields = {
+  fields: ['Order: Order'],
+  'handled by': ['OrderCancelledDomainEventHandler', 'ValidateOrAddBuyerAggregateWhenOrderStartedDomainEventHandler'],
+  parameters: ['alias: string', 'paymentToken: string', 'orderId: int'],
+}
+
+const container = document.getElementById('root')
+if (!container) throw new Error('The page has no #root')
+const root = createRoot(container)
+
+globalThis.showFields = (width, layout) => {
+  const rows = Object.entries(fields).map(([name, items]) =>
+    h(Field, {
+      key: name,
+      name,
+      children: h(ValueList, {
+        label: name,
+        layout,
+        font: 'code',
+        // The second item added, so its separator follows its value rather than its text.
+        items: items.map((item, index) => ({key: item, label: item, ...(index === 1 ? {change: 'added' as const} : {})})),
+      }),
+    }),
+  )
+  const card = h(EntityCard, {
+    id: 'event:cancelled',
+    label: 'OrderCancelledDomainEvent',
+    titleFont: 'code',
+    selected: false,
+    onSelect: () => undefined,
+    children: h(Fields, {children: rows}),
+  })
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width}},
+        h(ContentView, {children: h(Group, {title: 'Domain events', children: h(CardGrid, {children: card})})}),
+      ),
+    )
+  })
+}
+
+globalThis.textBreaks = () => wordBreaks()
+globalThis.nameLines = () => labelLines()

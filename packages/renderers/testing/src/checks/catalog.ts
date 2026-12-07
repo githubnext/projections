@@ -93,6 +93,7 @@ export const checkTitles: Record<CheckId, string> = {
   'centred-pixels': 'Centred on whole pixels',
   'text-breaks': 'Lines break between words',
   'kind-lines': 'Kind labels cut at their end, after their note',
+  'label-lines': "Names on their value's first line",
   'link-routes': 'Links routed around cards',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
@@ -174,6 +175,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details. Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers and the kit's `ValueList` items, separators included, as the browser wraps them (the kit's `BreakableText`; a separator alone on a line breaks before it). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
   'kind-lines':
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
+  'label-lines':
+    "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:

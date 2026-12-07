@@ -1,0 +1,65 @@
+import {expect, test} from '@playwright/test'
+import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
+import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
+
+/**
+ * A card's fields as a renderer of a domain's events draws them with the kit: code `ValueList`s in `Fields`, inline or
+ * stacked, with items longer than a line. The renderer checks' text measures run on the page.
+ */
+const kit = fileURLToPath(new URL('../', import.meta.url))
+
+let page: Promise<string> | undefined
+/** The field page: the kit's styles and the default light theme's tokens, and `field-page.ts` bundled. */
+function fieldPage() {
+  page ??= (async () => {
+    const built = await build({
+      root: kit,
+      configFile: false,
+      logLevel: 'warn',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        write: false,
+        minify: true,
+        cssCodeSplit: false,
+        lib: {entry: 'browser/field-page.ts', formats: ['iife'], name: 'fieldPage', fileName: () => 'fields.js'},
+      },
+    })
+    const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
+    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+    const css = chunks
+      .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
+      .join('\n')
+    const variables = Object.entries(defaultThemeTokens('light'))
+      .map(([name, value]) => `--projections-${name}: ${value};`)
+      .join('\n')
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>:root{${variables}} ${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+  })()
+  return page
+}
+
+for (const width of [260, 390]) {
+  for (const layout of ['inline', 'stack'] as const) {
+    test(`a field's ${layout} list starts on its name's line and breaks only between words (${width}px)`, async ({page: target}) => {
+      await target.setContent(await fieldPage())
+      await target.evaluate(([shown, laid]) => globalThis.showFields(shown, laid), [width, layout] as const)
+      await target.evaluate(() => document.fonts.ready)
+      expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
+      expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
+    })
+  }
+}
+
+test('the label-lines probe finds a name lined up with a later line of its value', async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  await target.evaluate(() => globalThis.showFields(260, 'inline'))
+  // An item that is an inline block takes its last line as its baseline, which the row lines its name up with.
+  await target.locator('.pk').evaluate(root => {
+    const style = document.createElement('style')
+    style.textContent = '.pk .pk-value-item { display: inline-block }'
+    root.append(style)
+  })
+  const found = await target.evaluate(() => globalThis.nameLines())
+  expect(found.map(line => line.label)).toEqual(expect.arrayContaining(['handled by']))
+  expect(found.every(line => line.offset < 0)).toBe(true)
+})

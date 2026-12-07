@@ -186,6 +186,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'labelLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -452,6 +453,17 @@ export interface WordBreak {
   text: string
 }
 
+/** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
+export interface LabelLine {
+  /** The entity (or element) holding the name, described. */
+  element: string
+  /** The name and the start of its value, as drawn. */
+  label: string
+  value: string
+  /** How far the middle of the value's first character is below the name's (negative: above), in CSS px. */
+  offset: number
+}
+
 /** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
 export interface KindLineCut {
   /** The entity holding the kind label, described. */
@@ -613,6 +625,7 @@ export type CheckId =
   | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
+  | 'label-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

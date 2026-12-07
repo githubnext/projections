@@ -1,7 +1,11 @@
 import type {RunnerResponse} from '../runner.ts'
 
-/** The largest backend response the bridge relays (an extraction or comparison document, base64 comparator rules). */
-export const maxResponseBytes = 64 * 1024 * 1024
+/**
+ * The largest backend response the bridge relays (an extraction or comparison document, base64 comparator rules): as
+ * much as the CLI's `serve --stdio` answers, a comparison of two extractions at the 128 MiB that
+ * `execution.maxOutputBytes` may allow, and room around it. A body this large still fits a JavaScript string.
+ */
+export const maxResponseBytes = 336 * 1024 * 1024
 
 /** The working-tree changes since a generation, as `GET /api/changes?since=` and the `changes` notification carry them. */
 export interface WorkspaceChanges {

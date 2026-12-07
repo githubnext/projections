@@ -11,6 +11,10 @@
 //! digest and the revision's Git tree, each revision is materialized once for
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
+//!
+//! Bot changes ([`bots`]) and changes that only move versions ([`versions`]) are swept like
+//! any other; they only count for less, or not at all, when projections are
+//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::Result;
@@ -21,21 +25,26 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub mod bots;
 mod lines;
+mod log;
 pub mod presence;
 mod range;
 mod reason;
 pub mod results;
 mod reuse;
 mod run;
+pub mod sample;
 pub mod signal;
 mod timeouts;
 mod titles;
+mod versions;
 mod window;
+mod wording;
 
 pub use lines::{Lines, signalled};
+use log::{LOG_FORMAT, parse_log};
 pub use titles::{history_note, merge_title};
-use titles::{number, subject_of, title};
 
 pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
@@ -44,7 +53,7 @@ pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
 pub use timeouts::{keep_row, warn_timed_out};
-pub use window::{Window, shallow_window_note, since, spread, window_note};
+pub use window::{Window, shallow_note, shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -69,12 +78,20 @@ pub struct Change {
     /// `merge` (a merge commit) or `commit`.
     pub kind: &'static str,
     pub date: String,
+    /// Who made it: a commit's author, or the author of the pull request a merge merged.
+    pub author: Option<String>,
+    /// Whether a bot made it ([`bots`]), so it counts for less when projections are ranked.
+    pub bot: bool,
 }
 
 impl Change {
     pub fn json(&self) -> Value {
-        json!({"before": self.before, "after": self.after, "title": self.title,
-            "number": self.number, "kind": self.kind, "date": self.date})
+        let mut value = json!({"before": self.before, "after": self.after, "title": self.title,
+            "number": self.number, "kind": self.kind, "date": self.date, "bot": self.bot});
+        if let Some(author) = &self.author {
+            value["author"] = json!(author);
+        }
+        value
     }
 
     /// How a change reads: `#123`, else the short commit.
@@ -82,32 +99,6 @@ impl Change {
         self.number
             .map_or_else(|| self.after[..self.after.len().min(8)].to_owned(), |number| format!("#{number}"))
     }
-}
-
-/// Changes from `git log -z --format=LOG_FORMAT`: each commit compared with its first parent. A merge's title comes
-/// from its message, else from its merged branch's subject.
-pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%s%x09%b";
-
-pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change> {
-    text.split('\0')
-        .filter_map(|record| {
-            let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
-            let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-            let body = parts.next().unwrap_or_default();
-            let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
-            let parent = parents.next()?;
-            let second = parents.next();
-            let merge = second.is_some();
-            Some(Change {
-                before: parent.to_owned(),
-                after: commit.to_owned(),
-                title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
-                number: number(subject, merge),
-                kind: if merge { "merge" } else { "commit" },
-                date: date.to_owned(),
-            })
-        })
-        .collect()
 }
 
 /// The last `last` changes into `HEAD`: its last first-parent commits, each
@@ -126,42 +117,30 @@ pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&Window>
     Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
 }
 
-/// Why fewer than `last` changes were found, when it is because the clone is
-/// shallow: its history stops before them.
-pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> Option<String> {
-    let last = last.clamp(1, MAX_LAST);
-    if found >= last {
-        return None;
-    }
-    let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;
-    (shallow == "true").then(|| {
-        if found == 0 {
-            "This is a shallow clone (--depth), so it has no history to sweep. \
-             Fetch the history with `git fetch --unshallow`, then sweep again"
-                .to_owned()
-        } else {
-            format!(
-                "This is a shallow clone (--depth), so only {found} of the last {last} changes could be swept. \
-                 Fetch the full history with `git fetch --unshallow` to sweep them all"
-            )
-        }
-    })
-}
-
 /// The projections a sweep tries by default: in a repository that defines its
 /// own, those plus the candidates; otherwise just the candidates. A definition
 /// file that isn't valid is tried too, so its row fails with the validation
-/// error, as it does when `-p` names it, rather than being left out.
+/// error, as it does when `-p` names it, rather than being left out; and so is
+/// a candidate no definition stands for (by its ID, or the one that adopted
+/// it), so its row says why rather than the candidate vanishing.
 pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>> {
     let root = runner.repository_root()?;
     let authored = crate::workspace::authored(&root);
     let (definitions, invalid) = runner.discover_all("working-tree")?;
+    let defined = |id: &Value| definitions.iter().chain(&invalid).any(|definition| definition["id"] == *id);
+    let missing: Vec<&Value> = candidates
+        .iter()
+        .filter(|candidate| !defined(&candidate["id"]) && !defined(&candidate["adopted"]))
+        .map(|candidate| &candidate["id"])
+        .collect();
     let mut seen = std::collections::BTreeSet::new();
     Ok(definitions
         .iter()
         .filter(|definition| authored || candidates.iter().any(|candidate| candidate["id"] == definition["id"]))
         .chain(&invalid)
-        .filter_map(|item| item["id"].as_str().map(str::to_owned))
+        .map(|item| &item["id"])
+        .chain(missing)
+        .filter_map(|id| id.as_str().map(str::to_owned))
         .filter(|id| seen.insert(id.clone()))
         .collect())
 }
@@ -219,6 +198,8 @@ pub struct Request<'a> {
     pub stop_on_timeouts: bool,
     /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
     pub reuse: Option<&'a Results>,
+    /// Each projection's own sample of `changes`; without one, a projection sweeps every change.
+    pub sampling: Option<&'a sample::Sampling>,
 }
 
 /// A finished cell: one projection on one change.
@@ -231,15 +212,19 @@ pub struct Cell {
 }
 
 /// A sweep's results as text: per projection, best signal first, the changes
-/// it showed something on and what its signal means; then which are worth a
-/// look, which are likely noise and which never changed.
-pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
+/// it showed something on (of those it sampled from the `window`'s, when it
+/// sampled) and what its signal means; then which are worth a look, which are
+/// likely noise and which never changed.
+pub fn text(changes: &[Change], rows: &[Value], cells: &[Value], window: Option<usize>) -> String {
     let mut text = format!(
         "Swept {} recent change{}:\n",
         changes.len(),
         if changes.len() == 1 { "" } else { "s" }
     );
-    let ranked = signal::ranked(rows, &cells.iter().collect::<Vec<_>>());
+    if let Some(note) = bots::note(changes.iter().filter(|change| change.bot).count(), changes.len()) {
+        text.push_str(&format!("  {note}\n"));
+    }
+    let ranked = signal::ranked(rows, &cells.iter().collect::<Vec<_>>(), window);
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
         let Some(tally) = tally else {
@@ -251,7 +236,7 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
             continue;
         };
-        row_text(&mut text, id, tally, changes, cells);
+        row_text(&mut text, row, tally, changes, cells);
     }
     let advice = signal::advice(&ranked);
     if !advice.is_empty() {
@@ -293,7 +278,13 @@ pub fn every_cell_failed(cells: &[Value]) -> bool {
 }
 
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.
-fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
+fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
+    let id = row["projection"].as_str().unwrap_or_default();
+    // Said when changes touching what it reads were fewer than the window's; else the window's note says it all.
+    let sampled = sample::sampled_text(row)
+        .filter(|_| tally.touch.is_some_and(|touch| touch.touching < touch.window))
+        .map(|sampled| format!(" ({sampled})"))
+        .unwrap_or_default();
     let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
     let changed: Vec<String> = changes
         .iter()
@@ -301,12 +292,13 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
             (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
-                    "{} ({} change{}, {} step{})",
+                    "{} ({} change{}, {} step{}{})",
                     change.label(),
                     cell["changes"],
                     if cell["changes"] == 1 { "" } else { "s" },
                     cell["steps"],
-                    if cell["steps"] == 1 { "" } else { "s" }
+                    if cell["steps"] == 1 { "" } else { "s" },
+                    if change.bot { ", bot update" } else { "" }
                 )
             })
         })
@@ -328,13 +320,15 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
     let ran = if tally.failed > 0 {
         format!("the {} it ran on", tally.judged)
     } else {
-        changes.len().to_string()
+        tally.swept().to_string()
     };
     text.push_str(&if tally.signal == signal::Signal::Failed {
         format!("  {id}: {failed}\n")
+    } else if tally.swept() == 0 {
+        format!("  {id}: {}\n", sample::sampled_text(row).unwrap_or_default())
     } else {
         format!(
-            "  {id}: {failed}changed in {} of {ran}{}{}{}\n",
+            "  {id}: {failed}changed in {} of {ran}{sampled}{}{}{}\n",
             changed.len(),
             if changed.is_empty() {
                 String::new()

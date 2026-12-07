@@ -187,6 +187,14 @@ but missing tools or broken native tests fail explicitly when enabled.
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower
   patterns.
+- `aspire-app-model`: Golden extractions of a synthetic AppHost at two revisions
+  and a file-based AppHost, covering project, container, executable, database,
+  cache, broker, parameter and environment resources, project references,
+  variables, same-file helper extension methods and local functions,
+  `WithReference`, `WaitFor`, `WaitForCompletion`, parents, endpoints, images,
+  replicas, conditional resources, constant names (concatenation, `nameof`,
+  verbatim and raw strings), unresolved computed names and receivers, include
+  and exclude globs, absence, and explore's detection of AppHosts.
 - `terraform-modules`: Golden extractions of a module library (root module,
   `modules/flow-log`, `examples/complete`) at two revisions, covering resources,
   data sources, module calls followed into local modules, variables, outputs,
@@ -239,6 +247,13 @@ but missing tools or broken native tests fail explicitly when enabled.
   6.19.3 schema-engine output: multi-file schemas and folders, mapped and native
   types, defaults, indexes, keys, relations, views, composite types, semantic
   changes, and malformed schemas.
+- `jpa-schema`: Static parsing of synthetic Java (`jakarta.persistence` and
+  `javax.persistence`) and Kotlin entities: mapped superclasses, embeddables
+  with overrides, enums, every relationship kind with default and declared join
+  columns and join tables, element collections, composite and derived
+  identifiers, single-table, joined and table-per-class inheritance, constants
+  as annotation arguments, JPA and Spring Boot physical naming, sources without
+  entities, and malformed sources.
 - `rails-schema`: Static `db/schema.rb` parsing of Rails 7.1 PostgreSQL and
   Rails 6 MySQL dumps: implicit, typed, and composite primary keys, sized,
   array, virtual, and enum columns, lambda defaults, expression/partial/fulltext
@@ -262,6 +277,13 @@ but missing tools or broken native tests fail explicitly when enabled.
   constraints, nullability, form and body parameters, security schemes and
   requirements, webhooks, shared `operationId`s, a missing document and
   unsupported versions; explore's detection by name or top-level version.
+- `django-migrations`: Static replay of a synthetic three-app project's
+  migrations: dependency order across apps, `apps.py` labels, a squashed
+  migration, renamed models and fields, a swappable user model (configured and
+  Django's own), an automatic many-to-many table, state-only operations, opaque
+  `RunSQL`, `RunPython` and custom field classes, app selection and test-app
+  exclusion, backend column types, absence, duplicate labels, and malformed
+  migrations.
 - `django-schema`: Live Django registry execution, implicit objects, stable
   model moves, constraints, semantic changes, explicit settings precedence, and
   database-access rejection.

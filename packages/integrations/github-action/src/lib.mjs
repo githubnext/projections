@@ -1,11 +1,13 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
 import {extractionPresence, extractionSize, presenceResult} from './presence.mjs'
+import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export const artifactManifest = 'projections.artifact.json'
 export const commentMarker = '<!-- projections:sticky-comment -->'
 export const maxProjections = 60
-export const maxDocumentBytes = 8 * 1024 * 1024
+// As the CLI reads a saved document back: a comparison of two extractions at the Engine's 128 MiB ceiling, and more.
+export const maxDocumentBytes = 320 * 1024 * 1024
 const projectionId = /^[a-zA-Z0-9][\w.-]{0,99}$/u
 const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 const documentStatuses = new Set(['changed', 'unchanged', 'extracted', 'head-only', 'base-only'])
@@ -147,7 +149,8 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     if (bytes.length > maxDocumentBytes) throw new Error(`Projection ${id}'s document exceeds ${maxDocumentBytes} bytes`)
     const path = `projections/${id}.json`
     files.set(path, bytes)
-    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...notices(item.notices)})
+    const verification = withVerification(id, item, files)
+    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...notices(item.notices), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
@@ -325,9 +328,10 @@ export function hostedLink(manifest, hostedUrl) {
 /**
  * @param {any} manifest
  * @param {Map<string, any>} documents
- * @param {{hostedUrl?: string, artifactName?: string, snapshots?: any, limit?: number}} [options]
+ * @param {{hostedUrl?: string, artifactName?: string, snapshots?: any, limit?: number, verifications?: Map<string, any>}} [options]
  */
-export function summaryMarkdown(manifest, documents, {hostedUrl, artifactName = 'projections', snapshots, limit = summaryLimit} = {}) {
+export function summaryMarkdown(manifest, documents, options = {}) {
+  const {hostedUrl, artifactName = 'projections', snapshots, limit = summaryLimit, verifications = new Map()} = options
   const {subject} = manifest
   const counts = new Map()
   for (const projection of manifest.projections) counts.set(projection.status, (counts.get(projection.status) ?? 0) + 1)
@@ -358,6 +362,7 @@ export function summaryMarkdown(manifest, documents, {hostedUrl, artifactName = 
           '',
           `Find the built-in projections that apply to this repository with ${code('projections explore')}, or make one with ${code('projections init <id>')}.`,
         ]),
+    ...verificationMarkdown(manifest, verifications, {text: plain, code}),
   ]
   const review =
     subject.kind === 'pull-request'

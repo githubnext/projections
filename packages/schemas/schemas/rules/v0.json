@@ -1,0 +1,795 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/rules/v0.json",
+  "title": "Projections structural rules",
+  "description": "Structural rules for one projection, in `<id>.rules.yaml` beside its definition: named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "rules"],
+  "properties": {
+    "$schema": {
+      "description": "Editors: `# yaml-language-server: $schema=<url>` at the top of the file works too.",
+      "type": "string"
+    },
+    "format": {"const": "projections.rules"},
+    "version": {"const": 0},
+    "recorded-with": {
+      "description": "The extractor and identity version the exceptions were recorded against, which `projections enforce --record` writes. When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["extractor", "version"],
+      "properties": {
+        "extractor": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "version": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      }
+    },
+    "selectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entities": {"type": "object", "additionalProperties": {"$ref": "#/$defs/namedEntitySelector"}},
+        "relationships": {"type": "object", "additionalProperties": {"$ref": "#/$defs/namedRelationshipSelector"}}
+      }
+    },
+    "tables": {"type": "object", "additionalProperties": {"$ref": "#/$defs/table"}},
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}}
+  },
+  "$defs": {
+    "entitySelector": {
+      "description": "Matches an entity when every field it gives matches.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "A kind, exactly; a list matches any of its kinds.",
+          "oneOf": [
+            {"type": "string", "minLength": 1, "pattern": "\\S"},
+            {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+          ]
+        },
+        "name": {
+          "description": "`data.name`, by glob.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "path": {
+          "description": "`data.path`, by glob.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "id": {
+          "description": "The entity's ID, by glob.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "data": {
+          "description": "Each named top-level `data` field: a string by glob, a number or Boolean exactly.",
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              },
+              {"type": "number"},
+              {"type": "boolean"}
+            ]
+          }
+        },
+        "in": {"description": "An entity the named selector also matches.", "type": "string", "minLength": 1},
+        "not": {"$ref": "#/$defs/entityRef", "description": "An entity this selector does not match."},
+        "where": {"description": "A CEL predicate over `item`.", "type": "string", "minLength": 1}
+      }
+    },
+    "namedEntitySelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "description": "A kind, exactly; a list matches any of its kinds.",
+          "oneOf": [
+            {"type": "string", "minLength": 1, "pattern": "\\S"},
+            {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+          ]
+        },
+        "name": {
+          "description": "A glob, or a list matching any of its globs.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "path": {
+          "description": "A glob, or a list matching any of its globs.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "id": {
+          "description": "A glob, or a list matching any of its globs.",
+          "oneOf": [
+            {
+              "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "data": {
+          "description": "Each named top-level `data` field: a string by glob, a number or Boolean exactly.",
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              },
+              {"type": "number"},
+              {"type": "boolean"}
+            ]
+          }
+        },
+        "in": {"description": "A declared selector's name.", "type": "string", "minLength": 1},
+        "not": {"$ref": "#/$defs/entityRef"},
+        "where": {"description": "A CEL expression.", "type": "string", "minLength": 1}
+      }
+    },
+    "relationshipSelector": {
+      "description": "Matches a relationship when every field it gives matches.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "A kind, exactly; a list matches any of its kinds.",
+          "oneOf": [
+            {"type": "string", "minLength": 1, "pattern": "\\S"},
+            {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+          ]
+        },
+        "data": {
+          "description": "Each named top-level `data` field: a string by glob, a number or Boolean exactly.",
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              },
+              {"type": "number"},
+              {"type": "boolean"}
+            ]
+          }
+        },
+        "in": {"description": "A declared selector's name.", "type": "string", "minLength": 1},
+        "not": {"$ref": "#/$defs/relationshipRef"},
+        "where": {
+          "description": "A CEL predicate over `item`, `from` and `to`.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "namedRelationshipSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "description": "A kind, exactly; a list matches any of its kinds.",
+          "oneOf": [
+            {"type": "string", "minLength": 1, "pattern": "\\S"},
+            {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+          ]
+        },
+        "data": {
+          "description": "Each named top-level `data` field: a string by glob, a number or Boolean exactly.",
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              },
+              {"type": "number"},
+              {"type": "boolean"}
+            ]
+          }
+        },
+        "in": {"description": "A declared selector's name.", "type": "string", "minLength": 1},
+        "not": {"$ref": "#/$defs/relationshipRef"},
+        "where": {"description": "A CEL expression.", "type": "string", "minLength": 1}
+      }
+    },
+    "entityRef": {
+      "oneOf": [{"description": "A declared selector's name.", "type": "string", "minLength": 1}, {"$ref": "#/$defs/entitySelector"}]
+    },
+    "relationshipRef": {
+      "oneOf": [{"description": "A declared selector's name.", "type": "string", "minLength": 1}, {"$ref": "#/$defs/relationshipSelector"}]
+    },
+    "selection": {
+      "description": "Relationships chosen by their ends (`from`, `to`) and themselves (`via`); each part is optional.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref": "#/$defs/entityRef"},
+        "to": {"$ref": "#/$defs/entityRef"},
+        "via": {"$ref": "#/$defs/relationshipRef"}
+      }
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "key", "columns", "rows"],
+      "properties": {
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "key": {
+          "description": "The field path rows are matched on; each row's `key` is a glob over it.",
+          "type": "string",
+          "pattern": "^(id|kind|data(\\.[^.]+)+)$"
+        },
+        "precedence": {
+          "description": "The first matching row applies, so rows may overlap; a row an earlier one covers is still an error.",
+          "const": "first"
+        },
+        "columns": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": ["key"],
+            "properties": {
+              "key": {
+                "description": "A glob: `*` matches any characters but `/`, `**` any characters. Nothing else is special.",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "lookup": {
+      "description": "The source entity's row of a table: the union of the named columns' globs, over the table's key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "columns", "missing"],
+      "properties": {
+        "table": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "columns": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+        "missing": {
+          "description": "`violation` makes an entity with no row one violation; `skip` puts it outside the rule.",
+          "enum": ["violation", "skip"]
+        }
+      }
+    },
+    "rule": {
+      "oneOf": [
+        {"$ref": "#/$defs/neverRule"},
+        {"$ref": "#/$defs/onlyRule"},
+        {"$ref": "#/$defs/valuesRule"},
+        {"$ref": "#/$defs/mustRule"},
+        {"$ref": "#/$defs/noCyclesRule"},
+        {"$ref": "#/$defs/sameValueRule"}
+      ]
+    },
+    "neverRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "never"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "never": {
+          "description": "No selected relationship exists (`reach: direct`), or no path of them (`reach: transitive`).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["select", "reach"],
+          "properties": {
+            "select": {"$ref": "#/$defs/selection"},
+            "reach": {"enum": ["direct", "transitive"]},
+            "message": {
+              "description": "A CEL expression for the message, in place of the generated one.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "description": "Names a violation by its ends: `from` and `to` (or `from` alone, for a missing table row), or `from` with a `max` budget.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "reason"],
+            "properties": {
+              "from": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+              "to": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+              "max": {
+                "description": "A budget: accepts up to this many of the rule's violations on the entry's subject.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "via": {
+                "$ref": "#/$defs/relationshipRef",
+                "description": "A relationship selector every relationship of the violation must match."
+              },
+              "reason": {
+                "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "not": {"required": ["to", "max"]}
+          }
+        }
+      },
+      "if": {"properties": {"never": {"type": "object", "properties": {"reach": {"const": "transitive"}}}}},
+      "then": {"not": {"required": ["exceptions"]}}
+    },
+    "onlyRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "only"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "only": {
+          "description": "Every relationship in `scope` matches one of the `allow`ed forms.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scope", "allow"],
+          "properties": {
+            "scope": {"$ref": "#/$defs/selection"},
+            "allow": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "to": {"oneOf": [{"$ref": "#/$defs/lookup"}, {"$ref": "#/$defs/entityRef"}]},
+                  "via": {"$ref": "#/$defs/relationshipRef"}
+                },
+                "minProperties": 1
+              }
+            },
+            "message": {
+              "description": "A CEL expression for the message, in place of the generated one.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "description": "Names a violation by its ends: `from` and `to` (or `from` alone, for a missing table row), or `from` with a `max` budget.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "reason"],
+            "properties": {
+              "from": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+              "to": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+              "max": {
+                "description": "A budget: accepts up to this many of the rule's violations on the entry's subject.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "via": {
+                "$ref": "#/$defs/relationshipRef",
+                "description": "A relationship selector every relationship of the violation must match."
+              },
+              "reason": {
+                "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "not": {"required": ["to", "max"]}
+          }
+        }
+      }
+    },
+    "valuesRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "values"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "values": {
+          "description": "A list field contains none of (`none-of`), or only (`subset-of`), the listed values.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["select", "field"],
+          "properties": {
+            "select": {"$ref": "#/$defs/entityRef"},
+            "field": {
+              "description": "A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object.",
+              "type": "string",
+              "pattern": "^(id|kind|data(\\.[^.]+)+)$"
+            },
+            "none-of": {"type": "array", "minItems": 1, "items": {"type": ["string", "number", "boolean"]}},
+            "subset-of": {"type": "array", "minItems": 1, "items": {"type": ["string", "number", "boolean"]}},
+            "message": {
+              "description": "A CEL expression for the message, in place of the generated one.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oneOf": [{"required": ["none-of"]}, {"required": ["subset-of"]}]
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entity", "field", "reason"],
+            "properties": {
+              "entity": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+              "field": {
+                "description": "A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object.",
+                "type": "string",
+                "pattern": "^(id|kind|data(\\.[^.]+)+)$"
+              },
+              "value": {"type": ["string", "number", "boolean"]},
+              "max": {
+                "description": "A budget: accepts up to this many of the rule's violations on the entry's subject.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "oneOf": [{"required": ["value"]}, {"required": ["max"]}]
+          }
+        }
+      }
+    },
+    "mustRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "must"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "must": {
+          "description": "A CEL expression holds for each selected entity, or each relationship of a selection.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["select", "expression", "message"],
+          "properties": {
+            "select": {"oneOf": [{"$ref": "#/$defs/selection"}, {"$ref": "#/$defs/entityRef"}]},
+            "expression": {"description": "A CEL expression.", "type": "string", "minLength": 1},
+            "message": {
+              "description": "A CEL expression for the message; required, since there is no fixed vocabulary.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["entity", "reason"],
+                "properties": {
+                  "entity": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+                  "reason": {
+                    "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              {
+                "description": "Names a violation by its ends: `from` and `to` (or `from` alone, for a missing table row), or `from` with a `max` budget.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from", "reason"],
+                "properties": {
+                  "from": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+                  "to": {"description": "An extraction ID.", "type": "string", "minLength": 1},
+                  "max": {
+                    "description": "A budget: accepts up to this many of the rule's violations on the entry's subject.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "via": {
+                    "$ref": "#/$defs/relationshipRef",
+                    "description": "A relationship selector every relationship of the violation must match."
+                  },
+                  "reason": {
+                    "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  }
+                },
+                "not": {"required": ["to", "max"]}
+              }
+            ]
+          }
+        }
+      }
+    },
+    "noCyclesRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "no-cycles"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "no-cycles": {
+          "description": "The selected relationships form no cycle; each strongly connected component is one violation.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["select"],
+          "properties": {
+            "select": {"$ref": "#/$defs/selection"},
+            "message": {
+              "description": "A CEL expression for the message, in place of the generated one.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["members", "reason"],
+            "properties": {
+              "members": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"description": "An extraction ID.", "type": "string", "minLength": 1}
+              },
+              "reason": {
+                "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sameValueRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "enforcement", "same-value"],
+      "properties": {
+        "id": {
+          "description": "The rule's ID: lowercase letters, digits and hyphens.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "description": "What it is, in a sentence a reviewer reads.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "enforcement": {
+          "description": "`required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning.",
+          "enum": ["required", "advisory"]
+        },
+        "same-value": {
+          "description": "The selected entities agree on one value of a field.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["select", "field"],
+          "properties": {
+            "select": {"$ref": "#/$defs/entityRef"},
+            "field": {
+              "description": "A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object.",
+              "type": "string",
+              "pattern": "^(id|kind|data(\\.[^.]+)+)$"
+            },
+            "message": {
+              "description": "A CEL expression for the message, in place of the generated one.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "value", "reason"],
+            "properties": {
+              "field": {
+                "description": "A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object.",
+                "type": "string",
+                "pattern": "^(id|kind|data(\\.[^.]+)+)$"
+              },
+              "value": {"type": "array", "minItems": 2},
+              "reason": {
+                "description": "Why the violation is acceptable, in a sentence a reviewer can judge. Required, and never empty.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

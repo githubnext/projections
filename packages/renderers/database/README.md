@@ -122,14 +122,19 @@ holding both revisions. Every card, row, key, enum value, link and tag of either
 revision is laid out once with the same ERD layout (survivors in their After
 version, removed ones in their Before version where they were; an enum card
 holds the values of both), so nothing overlaps. Changes are marked in place with
-the kit's change marks: added cards and rows are green, removed ones red with
-their names struck through (a removed card and its links dashed), and changed
-cards amber-edged. A changed column or key takes a row slot under it per change,
-in words from its data: `Type changed` (its old type struck through under the
-new one), `Made required` or `Made optional` (its `nullable` going from `true`
-to `false` or back), `Renamed` (its old name struck through), `Columns changed`,
-or the names of its other changed fields. Rows keep their status glyph, with the
-word for assistive technology.
+the kit's change marks, and change colours never nest: only the innermost
+changed elements are coloured. Added rows are green, removed ones red with their
+names struck through, modified ones amber unless they hold a coloured value
+change (which marks the change instead, leaving the row neutral), and links take
+their change's colour (a removed one dashed). A card that holds changed rows, an
+added or removed table included, stays neutral, with no fill and a neutral
+border (dashed when the table is removed); its status badge keeps its change's
+colour. A changed column or key takes a row slot under it per change, in words
+from its data: `Type changed` (its old type struck through under the new one),
+`Made required` or `Made optional` (its `nullable` going from `true` to `false`
+or back), `Renamed` (its old name struck through), `Columns changed`, or the
+names of its other changed fields. Rows keep their status glyph, with the word
+for assistive technology.
 
 The host's summary bar, along the bottom of every view, counts the schema in its
 own words: tables, columns, primary keys, foreign keys (`foreign-key` and
@@ -160,9 +165,11 @@ with highlighting off the diff draws plainly in the same boxes.
 
 `fixtures/prisma-shop-{before,after}.json`,
 `fixtures/prisma-partners-{before,after}.json` (a partner program of 14 tables
-retired at once) and `fixtures/django-library-{before,after}.json` are real
-extractions by `prisma-schema` and `django-schema` of the small projects in
-`fixtures/prisma-shop/`, `fixtures/prisma-partners/` and
-`fixtures/django-library/`, regenerated with
+retired at once), `fixtures/django-library-{before,after}.json` and
+`fixtures/django-migrations-{before,after}.json` are real extractions by
+`prisma-schema`, `django-schema` and `django-migrations` of the small projects
+in `fixtures/prisma-shop/`, `fixtures/prisma-partners/`,
+`fixtures/django-library/` and `fixtures/django-migrations/` (a Django app's
+committed migrations), regenerated with
 `node packages/renderers/database/fixtures/make-schemas.mjs --python <python with Django>`.
 `fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.

@@ -63,17 +63,21 @@ tries per extractor tries them first.
 - **A small standard-library helper** shipped as source with Projections and
   executed with `go run` (or a prebuilt binary at `goHelperPath`), so nothing
   needs to be downloaded to run it.
-- **Your existing caches.** Go never downloads another toolchain
-  (`GOTOOLCHAIN=local`) and uses the module and build caches configured in your
-  Go environment. Because extractors only see environment variables you grant,
-  include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`, `GOCACHE`, or
-  `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt` grant
-  `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE`. In offline environments, module
-  dependencies must already be cached or vendored. When `go.mod` needs a newer
-  Go than the one on `PATH`, the error names the version: install it, or set
-  `GOTOOLCHAIN=auto` and grant `GOTOOLCHAIN` so Go may switch to it. Go's
-  temporary build directories (`go-build*`) go in a private `GOTMPDIR` that is
-  removed when the extraction ends, even on timeout.
+- **Your module cache, and Projections' build cache.** Go never downloads
+  another toolchain (`GOTOOLCHAIN=local`) and uses the module cache configured
+  in your Go environment. It builds into a
+  [build cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
+  size budget (2 GiB by default), not your own `~/.cache/go-build`, so a sweep
+  doesn't grow your cache by gigabytes. Because extractors only see environment
+  variables you grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`,
+  or `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt`
+  grant `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own
+  build cache replaces). In offline environments, module dependencies must
+  already be cached or vendored. When `go.mod` needs a newer Go than the one on
+  `PATH`, the error names the version: install it, or set `GOTOOLCHAIN=auto` and
+  grant `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
+  (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
+  ends, even on timeout.
 
 The four-minute default covers most first runs. A large module on a cold build
 cache and a small machine can take longer: set `execution.timeoutMs` (up to
@@ -91,8 +95,11 @@ selectable fields (including promoted ones). IDs use the import path
 the same package produces no diff. Every declaration records its full contract
 (type without parameter names, exact constant value, method receiver,
 comparability, and numeric sizes) so the `api-compatibility` rules can evaluate
-it. Load or type-checking errors fail the extraction rather than emitting a
-partial API.
+it. The contract writes the predeclared `any` as the empty interface it stands
+for, `interface{}`, since Go treats them as one type, so respelling either as
+the other is no compatibility change. A package's own type named `any` stays
+distinct, and the signature shown keeps the source's spelling. Load or
+type-checking errors fail the extraction rather than emitting a partial API.
 
 ## Options
 

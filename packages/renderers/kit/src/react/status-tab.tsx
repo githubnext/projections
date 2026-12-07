@@ -5,6 +5,7 @@ import {classifyChange, statusParts} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {Icon} from './icons.js'
 import {VariedMarker} from './components.js'
+import {surfaceMark} from '../surfaces.js'
 
 /**
  * A pill's or chip's status as a tab hanging off its bottom edge: the icon and
@@ -59,7 +60,7 @@ export function StatusTab({change, emphasis, measure = false}: {change: StatusCh
     return () => observer.disconnect()
   }, [drawn, measure])
   return (
-    <span className="pk-status-tab-room" aria-hidden="true" ref={room}>
+    <span className="pk-status-tab-room" aria-hidden="true" ref={room} {...surfaceMark('status')}>
       {parts.length > 0 && (
         <span className="pk-status-tab pk-region" data-change={classifyChange(change)} style={{opacity: Math.min(1, shown)}}>
           {parts.map(part => (

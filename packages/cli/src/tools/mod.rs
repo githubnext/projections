@@ -38,7 +38,7 @@ use crate::service::Service;
 /// The longest text result, in bytes; longer ones are cut and say so.
 pub const MAX_TEXT: usize = 24_000;
 const POLL: Duration = Duration::from_millis(150);
-const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 const TRUST_HINT: &str = "It needs trust: in VS Code, trust the workspace; for `projections mcp`, start it with --trust once the person has reviewed the repository's projection code";
 
 /// Who presents the results: an editor confirms writes itself and offers

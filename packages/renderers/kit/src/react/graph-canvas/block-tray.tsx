@@ -6,6 +6,7 @@ import type {TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import {blockPadding} from '../../layout/blocks.js'
 import {displayed} from './cards.js'
 import type {Drawing} from './drawing.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /** The caption's baseline below the tray's top edge: centred in the band above the cards. */
 const captionBaseline = 24
@@ -42,6 +43,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
     <g
       className={`graph-block${receded ? ' receded' : ''}`}
       data-graph-block={block.key}
+      {...surfaceMark('group')}
       opacity={block.opacity}
       role="group"
       aria-label={description.length ? `${words}, ${description.join(', ')}` : words}

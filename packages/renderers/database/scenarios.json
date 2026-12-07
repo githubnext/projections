@@ -26,6 +26,13 @@
       "after": "fixtures/django-library-after.json"
     },
     {
+      "id": "django-migrations",
+      "title": "Django migrations: ratings and ingredients",
+      "description": "A Django recipes app read by django-migrations from its committed migrations, without Python: Ingredient and Rating tables arrive, with the many-to-many table Django creates for recipe ingredients and a check on rating stars; recipe titles widen to 200 characters, published dates become required, and recipes gain a chef/published index.",
+      "before": "fixtures/django-migrations-before.json",
+      "after": "fixtures/django-migrations-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

@@ -420,3 +420,27 @@ fn a_rules_interpreter_is_identified_by_the_source_digest_its_build_embeds() {
     assert_eq!(interpreter_digest(&invalid), digest(&invalid));
     assert!(ComparatorModule::load(&embedded).is_ok());
 }
+
+#[test]
+fn limits_grow_with_a_large_input_up_to_their_caps() {
+    use projections_comparator_runtime::{MAX_INPUT_BYTES, MAX_MEMORY_BYTES, MAX_OUTPUT_BYTES};
+    let defaults = Limits::default();
+    // An input within the limits keeps them.
+    assert_eq!(defaults.for_input(defaults.max_input_bytes), defaults);
+    // Three times over: three times the fuel and output, twelve times the input's memory, and room for the largest input.
+    let input = 2 * defaults.max_input_bytes + 1;
+    let grown = defaults.for_input(input);
+    assert_eq!(grown.fuel, 3 * defaults.fuel);
+    assert_eq!(grown.max_memory_bytes, 12 * input);
+    assert_eq!(grown.max_output_bytes, 3 * defaults.max_output_bytes);
+    assert_eq!(grown.max_input_bytes, MAX_INPUT_BYTES);
+    let largest = defaults.for_input(MAX_INPUT_BYTES);
+    assert_eq!(largest.max_memory_bytes, 12 * MAX_INPUT_BYTES);
+    assert!(largest.max_memory_bytes <= MAX_MEMORY_BYTES);
+    assert_eq!(largest.max_output_bytes, MAX_OUTPUT_BYTES);
+    // A rules comparator keeps its own fuel, grown the same way.
+    assert_eq!(
+        Limits::rules().for_input(2 * defaults.max_input_bytes).fuel,
+        2 * Limits::rules().fuel
+    );
+}

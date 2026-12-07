@@ -37,6 +37,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
         Some(Value::Bool(value)) => *value,
         Some(_) => anyhow::bail!("inputs.lines must be a boolean"),
     };
+    // The definition's entity limit: 50,000 unless execution.maxEntities says otherwise.
+    let limit = definition["execution"]["maxEntities"].as_u64().unwrap_or(50_000) as usize;
     let mut nodes = vec![json!({"id":"directory:.","kind":"directory","label":"."})];
     let mut edges = vec![];
     let mut directories = BTreeSet::from([".".to_owned()]);
@@ -77,8 +79,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
             json!({"id":format!("contains:file:{file}"),"from":format!("directory:{p}"),"to":format!("file:{file}"),"kind":"contains"}),
         );
         ensure!(
-            nodes.len() <= 10_000,
-            "repository-map exceeds the 10,000-node state limit; narrow it with inputs.include or inputs.exclude globs"
+            nodes.len() <= limit,
+            "repository-map found more than {limit} files and folders, the projection's entity limit: narrow it with inputs.include or inputs.exclude globs, or raise execution.maxEntities (up to 250000)"
         );
     }
     let mut extraction = extraction("graph/v0", nodes, edges, None);

@@ -17,28 +17,34 @@ mod freshness;
 mod identity;
 mod install;
 mod install_report;
+pub mod limits;
 mod listing;
+mod output;
 mod own_files;
 mod placement;
 mod portable;
-mod process;
+pub(crate) mod process;
 mod revision;
+pub mod sizes;
 mod temporary;
+mod unprepared;
 mod upstream;
+mod verify;
 
 pub use batch::{DefinitionChoice, batch_document};
 pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::invalid_summary;
-pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
+pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code, error_line};
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
-pub(crate) use install::reads_node_packages;
+pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
+pub use verify::{RulesSource, Verify, canonical_inputs, rules_paths, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,
@@ -411,9 +417,10 @@ impl Runner {
         Ok(())
     }
 
-    fn require_trust(&self, definition: &Value) -> Result<()> {
+    /// Fails without --trust when `definition`'s extractor runs repository code, on `revisions`.
+    fn require_trust(&self, definition: &Value, revisions: TrustRequired) -> Result<()> {
         if !self.trust && extractors::requires_trust(definition) {
-            return Err(TrustRequired.into());
+            return Err(revisions.into());
         }
         Ok(())
     }
@@ -460,7 +467,20 @@ impl Runner {
         }
     }
 
+    /// Records what a process wrote, for a job's report: its stderr, and the
+    /// start of its stdout, which for an extractor is the extraction, as large
+    /// as its definition allows, and kept in the document anyway.
     pub fn record_output(&self, reference: &str, stdout: &str, stderr: &str) {
+        const KEPT: usize = 1024 * 1024;
+        let stdout = if stdout.len() > KEPT {
+            let mut end = KEPT;
+            while !stdout.is_char_boundary(end) {
+                end -= 1;
+            }
+            format!("{}\n[truncated]\n", &stdout[..end])
+        } else {
+            stdout.to_owned()
+        };
         self.outputs
             .lock()
             .expect("output lock")

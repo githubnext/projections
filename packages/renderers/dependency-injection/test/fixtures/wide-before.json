@@ -1,0 +1,1036 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ],
+  "metadata": {
+    "limitations": [
+      "Synthetic container composition; no extractor ran."
+    ]
+  },
+  "entities": [
+    {
+      "id": "service:Tasks:IRequestHandler<CreateTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<CreateTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<CreateTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<CreateTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:CreateTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:CreateTaskHandler",
+      "kind": "implementation",
+      "label": "CreateTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UpdateTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<UpdateTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UpdateTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<UpdateTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:UpdateTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:UpdateTaskHandler",
+      "kind": "implementation",
+      "label": "UpdateTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<DeleteTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<DeleteTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<DeleteTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<DeleteTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:DeleteTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:DeleteTaskHandler",
+      "kind": "implementation",
+      "label": "DeleteTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<CompleteTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<CompleteTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<CompleteTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<CompleteTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:CompleteTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:CompleteTaskHandler",
+      "kind": "implementation",
+      "label": "CompleteTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<ReopenTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<ReopenTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<ReopenTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<ReopenTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:ReopenTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:ReopenTaskHandler",
+      "kind": "implementation",
+      "label": "ReopenTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<AssignTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<AssignTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<AssignTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<AssignTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:AssignTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:AssignTaskHandler",
+      "kind": "implementation",
+      "label": "AssignTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UnassignTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<UnassignTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UnassignTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<UnassignTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:UnassignTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:UnassignTaskHandler",
+      "kind": "implementation",
+      "label": "UnassignTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<RenameTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<RenameTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<RenameTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<RenameTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:RenameTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:RenameTaskHandler",
+      "kind": "implementation",
+      "label": "RenameTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<MoveTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<MoveTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<MoveTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<MoveTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:MoveTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:MoveTaskHandler",
+      "kind": "implementation",
+      "label": "MoveTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<ArchiveTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<ArchiveTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<ArchiveTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<ArchiveTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:ArchiveTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:ArchiveTaskHandler",
+      "kind": "implementation",
+      "label": "ArchiveTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<RestoreTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<RestoreTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<RestoreTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<RestoreTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:RestoreTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:RestoreTaskHandler",
+      "kind": "implementation",
+      "label": "RestoreTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<TagTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<TagTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<TagTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<TagTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:TagTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:TagTaskHandler",
+      "kind": "implementation",
+      "label": "TagTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UntagTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<UntagTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UntagTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<UntagTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:UntagTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:UntagTaskHandler",
+      "kind": "implementation",
+      "label": "UntagTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<CommentOnTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<CommentOnTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<CommentOnTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<CommentOnTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:CommentOnTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:CommentOnTaskHandler",
+      "kind": "implementation",
+      "label": "CommentOnTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<WatchTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<WatchTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<WatchTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<WatchTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:WatchTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:WatchTaskHandler",
+      "kind": "implementation",
+      "label": "WatchTaskHandler"
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UnwatchTaskCommand>:unkeyed",
+      "kind": "service",
+      "label": "IRequestHandler<UnwatchTaskCommand>",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IRequestHandler<UnwatchTaskCommand>:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IRequestHandler<UnwatchTaskCommand> [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:UnwatchTaskHandler"
+      }
+    },
+    {
+      "id": "implementation:Tasks:UnwatchTaskHandler",
+      "kind": "implementation",
+      "label": "UnwatchTaskHandler"
+    },
+    {
+      "id": "service:Tasks:ITaskContext:unkeyed",
+      "kind": "service",
+      "label": "ITaskContext",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:ITaskContext:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "ITaskContext [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:TaskContext"
+      }
+    },
+    {
+      "id": "implementation:Tasks:TaskContext",
+      "kind": "implementation",
+      "label": "TaskContext"
+    },
+    {
+      "id": "service:Tasks:IClock:unkeyed",
+      "kind": "service",
+      "label": "IClock",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IClock:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IClock [0]",
+      "data": {
+        "lifetime": "Singleton",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:SystemClock"
+      }
+    },
+    {
+      "id": "implementation:Tasks:SystemClock",
+      "kind": "implementation",
+      "label": "SystemClock"
+    },
+    {
+      "id": "service:Tasks:IEventPublisher:unkeyed",
+      "kind": "service",
+      "label": "IEventPublisher",
+      "data": {
+        "key": "unkeyed"
+      }
+    },
+    {
+      "id": "service:Tasks:IEventPublisher:unkeyed:registration:0",
+      "kind": "registration",
+      "label": "IEventPublisher [0]",
+      "data": {
+        "lifetime": "Scoped",
+        "ordinal": 0,
+        "registrationKind": "type",
+        "implementation": "Tasks:EventPublisher"
+      }
+    },
+    {
+      "id": "implementation:Tasks:EventPublisher",
+      "kind": "implementation",
+      "label": "EventPublisher"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "registration:IRequestHandler<CreateTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<CreateTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<CreateTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<CreateTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<CreateTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:CreateTaskHandler"
+    },
+    {
+      "id": "dependsOn:CreateTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CreateTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:CreateTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CreateTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<UpdateTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<UpdateTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<UpdateTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<UpdateTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<UpdateTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:UpdateTaskHandler"
+    },
+    {
+      "id": "dependsOn:UpdateTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UpdateTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:UpdateTaskHandler:events",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UpdateTaskHandler",
+      "to": "service:Tasks:IEventPublisher:unkeyed",
+      "data": {
+        "parameter": "events",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<DeleteTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<DeleteTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<DeleteTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<DeleteTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<DeleteTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:DeleteTaskHandler"
+    },
+    {
+      "id": "dependsOn:DeleteTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:DeleteTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<CompleteTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<CompleteTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<CompleteTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<CompleteTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<CompleteTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:CompleteTaskHandler"
+    },
+    {
+      "id": "dependsOn:CompleteTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CompleteTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:CompleteTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CompleteTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<ReopenTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<ReopenTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<ReopenTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<ReopenTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<ReopenTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:ReopenTaskHandler"
+    },
+    {
+      "id": "dependsOn:ReopenTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:ReopenTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<AssignTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<AssignTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<AssignTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<AssignTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<AssignTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:AssignTaskHandler"
+    },
+    {
+      "id": "dependsOn:AssignTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:AssignTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:AssignTaskHandler:events",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:AssignTaskHandler",
+      "to": "service:Tasks:IEventPublisher:unkeyed",
+      "data": {
+        "parameter": "events",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<UnassignTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<UnassignTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<UnassignTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<UnassignTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<UnassignTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:UnassignTaskHandler"
+    },
+    {
+      "id": "dependsOn:UnassignTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UnassignTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:UnassignTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UnassignTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<RenameTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<RenameTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<RenameTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<RenameTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<RenameTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:RenameTaskHandler"
+    },
+    {
+      "id": "dependsOn:RenameTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:RenameTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<MoveTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<MoveTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<MoveTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<MoveTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<MoveTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:MoveTaskHandler"
+    },
+    {
+      "id": "dependsOn:MoveTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:MoveTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<ArchiveTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<ArchiveTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<ArchiveTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<ArchiveTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<ArchiveTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:ArchiveTaskHandler"
+    },
+    {
+      "id": "dependsOn:ArchiveTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:ArchiveTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:ArchiveTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:ArchiveTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:ArchiveTaskHandler:events",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:ArchiveTaskHandler",
+      "to": "service:Tasks:IEventPublisher:unkeyed",
+      "data": {
+        "parameter": "events",
+        "position": 2,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<RestoreTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<RestoreTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<RestoreTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<RestoreTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<RestoreTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:RestoreTaskHandler"
+    },
+    {
+      "id": "dependsOn:RestoreTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:RestoreTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<TagTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<TagTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<TagTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<TagTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<TagTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:TagTaskHandler"
+    },
+    {
+      "id": "dependsOn:TagTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:TagTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<UntagTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<UntagTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<UntagTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<UntagTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<UntagTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:UntagTaskHandler"
+    },
+    {
+      "id": "dependsOn:UntagTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UntagTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:UntagTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UntagTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<CommentOnTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<CommentOnTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<CommentOnTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<CommentOnTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<CommentOnTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:CommentOnTaskHandler"
+    },
+    {
+      "id": "dependsOn:CommentOnTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CommentOnTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:CommentOnTaskHandler:events",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:CommentOnTaskHandler",
+      "to": "service:Tasks:IEventPublisher:unkeyed",
+      "data": {
+        "parameter": "events",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<WatchTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<WatchTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<WatchTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<WatchTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<WatchTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:WatchTaskHandler"
+    },
+    {
+      "id": "dependsOn:WatchTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:WatchTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IRequestHandler<UnwatchTaskCommand>",
+      "kind": "registration",
+      "from": "service:Tasks:IRequestHandler<UnwatchTaskCommand>:unkeyed",
+      "to": "service:Tasks:IRequestHandler<UnwatchTaskCommand>:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IRequestHandler<UnwatchTaskCommand>",
+      "kind": "implements",
+      "from": "service:Tasks:IRequestHandler<UnwatchTaskCommand>:unkeyed:registration:0",
+      "to": "implementation:Tasks:UnwatchTaskHandler"
+    },
+    {
+      "id": "dependsOn:UnwatchTaskHandler:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UnwatchTaskHandler",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "dependsOn:UnwatchTaskHandler:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:UnwatchTaskHandler",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 1,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:ITaskContext",
+      "kind": "registration",
+      "from": "service:Tasks:ITaskContext:unkeyed",
+      "to": "service:Tasks:ITaskContext:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:ITaskContext",
+      "kind": "implements",
+      "from": "service:Tasks:ITaskContext:unkeyed:registration:0",
+      "to": "implementation:Tasks:TaskContext"
+    },
+    {
+      "id": "dependsOn:TaskContext:clock",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:TaskContext",
+      "to": "service:Tasks:IClock:unkeyed",
+      "data": {
+        "parameter": "clock",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    },
+    {
+      "id": "registration:IClock",
+      "kind": "registration",
+      "from": "service:Tasks:IClock:unkeyed",
+      "to": "service:Tasks:IClock:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IClock",
+      "kind": "implements",
+      "from": "service:Tasks:IClock:unkeyed:registration:0",
+      "to": "implementation:Tasks:SystemClock"
+    },
+    {
+      "id": "registration:IEventPublisher",
+      "kind": "registration",
+      "from": "service:Tasks:IEventPublisher:unkeyed",
+      "to": "service:Tasks:IEventPublisher:unkeyed:registration:0"
+    },
+    {
+      "id": "implements:IEventPublisher",
+      "kind": "implements",
+      "from": "service:Tasks:IEventPublisher:unkeyed:registration:0",
+      "to": "implementation:Tasks:EventPublisher"
+    },
+    {
+      "id": "dependsOn:EventPublisher:context",
+      "kind": "dependsOn",
+      "from": "implementation:Tasks:EventPublisher",
+      "to": "service:Tasks:ITaskContext:unkeyed",
+      "data": {
+        "parameter": "context",
+        "position": 0,
+        "collection": false,
+        "optional": false
+      }
+    }
+  ]
+}

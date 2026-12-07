@@ -174,7 +174,9 @@ impl Runner {
     /// `sha256:` digest of the canonical definition, its project when it isn't
     /// the repository's root (its paths are relative to it, so a definition
     /// means something else in another project), and, in sorted order, the
-    /// repository path and bytes of every file under its declared component sources.
+    /// repository path and bytes of every file under its extractor's and
+    /// comparator's declared sources (not its renderer's: see
+    /// [`artifact::extraction_sources`]).
     pub(super) fn definition_digest(&self, definition: &Value, revision: &Revision) -> Result<String> {
         let mut hasher = Sha256::new();
         hasher.update(
@@ -187,7 +189,7 @@ impl Runner {
             hasher.update(project.as_bytes());
         }
         let mut files = BTreeSet::new();
-        for source in artifact::definition_sources(definition) {
+        for source in artifact::extraction_sources(definition) {
             revision.require_materialized(&source, "Declared source")?;
             let before = files.len();
             for filename in &revision.files {

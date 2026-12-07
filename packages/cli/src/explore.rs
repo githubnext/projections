@@ -11,19 +11,23 @@ use serde_json::{Value, json};
 use std::path::Path;
 pub(crate) use typescript::tsconfig::jsonc;
 
+mod aspire;
 mod authored;
 mod azure;
 pub mod cap;
+mod committed;
 mod django;
 mod dotnet;
 mod efcore;
 mod evidence;
 mod go;
 mod ids;
+mod jpa;
 mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
+mod nuget;
 mod openapi;
 mod python;
 mod rust;
@@ -92,7 +96,7 @@ fn glob(pattern: &str) -> Result<regex::Regex> {
     regex::Regex::new(&expression).with_context(|| format!("Invalid detection pattern {pattern}"))
 }
 
-/// Files Git tracks or would track in the working tree, sorted.
+/// Files Git tracks or would track in the working tree, sorted, including those in [`IGNORED`] directories.
 fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     let listed = runner.git(
         root,
@@ -105,7 +109,6 @@ fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
         .filter(|path| !path.is_empty())
         .take(MAX_FILES)
         .map(|path| String::from_utf8_lossy(path).into_owned())
-        .filter(|path| !ignored(path))
         // A nested project proposes from its own files.
         .filter(|path| crate::project::prefix().is_empty() || path.starts_with(&format!("{}/", crate::project::prefix())))
         .collect();
@@ -127,7 +130,14 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
-    let listed = files(runner, root)?;
+    requested(runner, root, &[])
+}
+
+/// [`candidates`], with those explore offers only when asked for when `ids` names them: `django-schema`, which runs
+/// the project, where `django-migrations` reads its migrations.
+pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
+    let every = files(runner, root)?;
+    let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
     // A nested project's definitions name its files relative to it.
     let project = |path: &String| match crate::project::prefix() {
@@ -135,6 +145,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
+    // Every file of the revision, as an extractor that reads them all (restoring every project, say) sees it.
+    let every: Vec<String> = every.iter().map(project).collect();
     let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
     let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
@@ -147,6 +159,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
+    // What each revision a sweep or comparison reads installs, rather than what the working tree has installed.
+    let committed = committed::Committed::head(runner, root);
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -170,8 +184,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -186,6 +202,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 descriptor,
                 &files,
                 &listed,
+                &committed,
                 &authored,
                 pattern,
                 matched.len(),
@@ -194,6 +211,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(input) = extractors::per_file_input(id) {
             let mut found = per_file(descriptor, input, &matched, &authored);
+            openapi::note_same_api(&mut found, &same_api);
             scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
             specific.extend(found);
             continue;
@@ -217,14 +235,25 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(&mut definition, id, root, &files),
+            django::prepare(
+                &mut definition,
+                id,
+                root,
+                &django::Listing {
+                    files: &files,
+                    subjects: &subjects,
+                    every: &every,
+                },
+            ),
+            jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
+            nuget::prepare(&definition, id, root, &every),
         ]
         .concat();
         if !configuration.is_empty() {
@@ -251,10 +280,22 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    django::named(
+        &mut specific,
+        ids,
+        root,
+        &django::Listing {
+            files: &files,
+            subjects: &subjects,
+            every: &every,
+        },
+    );
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
+    needs::prepare_trust(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
@@ -377,9 +418,8 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
-        if candidate["requiresTrust"] == true {
-            notes.push("runs repository code: --trust".to_owned());
-        }
+        notes.extend(openapi::same_api_note(candidate));
+        notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
@@ -387,6 +427,7 @@ pub fn text(candidates: &[Value]) -> String {
                 match need["kind"].as_str() {
                     Some("install") => "an install",
                     Some("build") => "a build",
+                    Some("environment") => "an environment",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

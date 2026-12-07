@@ -1,16 +1,21 @@
 import path from 'node:path'
 import ts from 'typescript'
+import {implicitAny, unresolvedType} from './implicit.js'
+import type {UntypedModule} from './untyped.js'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
 export interface Unresolved {
   name: string
   file: string
   line: number
+  /**
+   * Whether it is a name imported from a module that resolved to JavaScript without declarations, which TypeScript
+   * types as `any` unless `noImplicitAny` says so (TS7016): an implicit `any`, rather than a type that didn't resolve.
+   */
+  implicit?: boolean
 }
 
-/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
-export const unresolvedType = (value: ts.Type): boolean =>
-  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+export {unresolvedType}
 
 /** Whether an identifier names what its parent declares or accesses, rather than referring to something by itself. */
 function naming(identifier: ts.Identifier): boolean {
@@ -37,6 +42,17 @@ function written(node: ts.TypeNode, source: ts.SourceFile): string {
   return node.getText(source)
 }
 
+/**
+ * Whether an identifier names something declared, through any import alias: a namespace that declares types alone
+ * (`BaseJSX` in `BaseJSX.IntrinsicElements`) has no value, so its type is the checker's error type, yet it resolves.
+ */
+function resolves(checker: ts.TypeChecker, identifier: ts.Identifier): boolean {
+  const symbol = checker.getSymbolAtLocation(identifier)
+  if (!symbol) return false
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+  return (target.declarations?.length ?? 0) > 0
+}
+
 /** Whether a node is a class member the API leaves out: `private`, or named `#private`. */
 function hidden(node: ts.Node): boolean {
   if (!ts.isClassElement(node)) return false
@@ -47,12 +63,15 @@ function hidden(node: ts.Node): boolean {
 /**
  * The type references and names in `node` that don't resolve, outside function bodies, which aren't the API's. Where
  * none does (a type inferred from another module's), the declaration itself, so the failure still says where to look.
+ * Without `noImplicitAny`, one imported from a module that resolved to JavaScript without declarations (`untyped`) is
+ * marked `implicit`: TypeScript types it as `any`.
  */
-export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved[] {
+export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: UntypedModule): Unresolved[] {
   const source = node.getSourceFile()
   const found: Unresolved[] = []
   const at = (child: ts.Node, name: string): void => {
-    found.push({name, file: source.fileName, line: source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1})
+    const line = source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1
+    found.push({name, file: source.fileName, line, ...(untyped && implicitAny(checker, child, untyped) ? {implicit: true} : {})})
   }
   const visit = (child: ts.Node): void => {
     const reference =
@@ -64,7 +83,13 @@ export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved
       ts.forEachChild(child, part => (part === child.body ? undefined : visit(part)))
     } else if (reference && unresolvedType(checker.getTypeFromTypeNode(child))) {
       at(child, written(child, source))
-    } else if (!reference && ts.isIdentifier(child) && !naming(child) && unresolvedType(checker.getTypeAtLocation(child))) {
+    } else if (
+      !reference &&
+      ts.isIdentifier(child) &&
+      !naming(child) &&
+      !resolves(checker, child) &&
+      unresolvedType(checker.getTypeAtLocation(child))
+    ) {
       at(child, child.text)
     } else {
       ts.forEachChild(child, visit)

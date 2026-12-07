@@ -115,16 +115,18 @@ Every presentation also has a **Diff** mode: one static union of both revisions,
 laid out once (the union layout the animation passes through, so it stays close
 to Before and After), with every change marked where it is: added cards and
 relationships in the added hue, removed ones kept in place, dashed and struck
-through, modified cards amber with a renamed label or a changed version shown
-old (struck through) then new, a modified card's changed `data` fields listed on
-it (each old value struck through, then the new; `infrastructure` lists its
-attribute changes instead, below), and a relationship rewired between other
-endpoints drawn twice, its old route dashed and removed, its new one added. The
-host's summary bar along the bottom of every view counts each kind and its
-changes, in the renderer's nouns (the dependency graph says workspaces, packages
-and dependencies; containment drawn as boundaries is no figure), then states as
-facts what those counts can't; no presentation draws a summary line over the
-graph:
+through, modified cards that hold coloured changes neutral (change colours never
+nest) with a renamed label or a changed version shown old (struck through) then
+new and their status in its change's hue (a card whose only change is a summary
+note, such as a bulky object's, keeps its amber fill and edge), a modified
+card's changed `data` fields listed on it (each old value struck through, then
+the new; `infrastructure` lists its attribute changes instead, below), and a
+relationship rewired between other endpoints drawn twice, its old route dashed
+and removed, its new one added. The host's summary bar along the bottom of every
+view counts each kind and its changes, in the renderer's nouns (the dependency
+graph says workspaces, packages and dependencies; containment drawn as
+boundaries is no figure), then states as facts what those counts can't; no
+presentation draws a summary line over the graph:
 
 - `graph`, `dag` and `architecture`: the bar's counts are their summary (and
   architecture's component kinds, which no legend lists); a DAG's `precedes`

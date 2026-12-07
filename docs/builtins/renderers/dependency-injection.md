@@ -63,10 +63,13 @@ folds them into one card:
   dashed for collections, faint when optional, and dashed and muted for services
   resolved at runtime from a scope.
 
-Cards are arranged in layers from the application's roots downward. The view
-opens fitted to the viewport unless that would shrink the smallest text below 8
-px, in which case it opens at 8 px at the top center so you can scroll. At most
-400 cards are drawn.
+Cards are arranged in layers from the application's roots downward. A layer of
+more than twelve cards, such as a container's many registrations nothing else
+injects, wraps into rows of at most six. Arrows leaving a wrapped layer's upper
+rows run down the gaps between the cards below them, where arrows to different
+services can share a run. The view opens fitted to the viewport unless that
+would shrink the smallest text below 8 px, in which case it opens at 8 px at the
+top center so you can scroll. At most 400 cards are drawn.
 
 ## Options
 
@@ -89,12 +92,15 @@ Animated, and Swipe. Set `presentation.mode` to open in a different mode.
 - **Diff** overlays both revisions in the same layout. Changed cards are filled
   and bordered in their change color with a status band across the bottom: green
   for added cards, red and dashed with struck-through text for removed cards.
-  Modified cards show old values struck through beside new ones (such as
-  `Scoped → Singleton` next to the contract) and state the change in their
-  bottom band (`Lifetime changed`). Cards whose dependencies changed list them
-  directly (`− IPricing + IPriceCalculator`) with `Dependencies changed` in the
-  band, alongside green added arrows and red dashed removed arrows. Long names
-  wrap rather than truncating, expanding the card as needed.
+  Change colours never nest, so a card that shows its changes inside it stays
+  neutral (no fill, a neutral border and band) and only what changed is
+  coloured, with its status words in the change's colour. Modified cards show
+  old values struck through beside new ones (such as `Scoped → Singleton` next
+  to the contract) and state the change in their bottom band
+  (`Lifetime changed`). Cards whose dependencies changed list them directly
+  (`− IPricing + IPriceCalculator`) with `Dependencies changed` in the band,
+  alongside green added arrows and red dashed removed arrows. Long names wrap
+  rather than truncating, expanding the card as needed.
 
 All marks follow the host's highlighting toggle, so Before, After, and
 unhighlighted views render plain (struck-through text and dashed removed arrows

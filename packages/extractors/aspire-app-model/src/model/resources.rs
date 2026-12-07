@@ -177,7 +177,7 @@ impl Evaluator<'_, '_> {
 
 /// The name a custom resource's constructor is given: its `name` argument, else its only constant string.
 fn constructed_name(members: &[(Option<String>, Value)]) -> Option<String> {
-    // A `name` argument is the name, constant or not.
+    // A `name` argument is the name only when it is a constant string; otherwise the name is unresolved.
     if let Some((_, value)) = members
         .iter()
         .find(|(member, _)| matches!(member.as_deref(), Some("name" | "Name")))

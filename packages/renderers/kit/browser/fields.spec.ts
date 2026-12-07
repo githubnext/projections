@@ -63,3 +63,12 @@ test('the label-lines probe finds a name lined up with a later line of its value
   expect(found.map(line => line.label)).toEqual(expect.arrayContaining(['handled by']))
   expect(found.every(line => line.offset < 0)).toBe(true)
 })
+
+test('the label-lines probe passes a value drawn under its name, indented', async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  // A plain description list: each value under its name, indented by the browser's default margin.
+  await target.locator('body').evaluate(body => {
+    body.innerHTML = '<dl><dt>ID</dt><dd>a value under its name</dd><dt>Owner</dt><dd>another value</dd></dl>'
+  })
+  expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
+})

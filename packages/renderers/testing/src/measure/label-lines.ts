@@ -40,7 +40,8 @@ export function labelLines(root: Element = document.body): LabelLine[] {
     if (!(value instanceof HTMLElement) || value.tagName !== 'DD' || name.closest('svg') || !visible(name) || !visible(value)) continue
     const label = firstGlyph(name, range)
     const start = firstGlyph(value, range)
-    if (!label || !start || start.left < label.right) continue
+    // Beside it: the value starts past the name's whole box, not under it (a stacked list's indented `dd`).
+    if (!label || !start || start.left < name.getBoundingClientRect().right) continue
     const offset = start.top + start.height / 2 - (label.top + label.height / 2)
     if (Math.abs(offset) <= Math.min(label.height, start.height) / 2) continue
     found.push({

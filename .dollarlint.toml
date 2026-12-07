@@ -48,9 +48,12 @@ exclude = [
   "dist-workspace.toml",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
-  # @githubnext/projections-schemas -- --check`).
+  # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the
+  # `verification-fixtures` generator), hold a verification document per case; packages/schemas'
+  # tests validate each one against verification/v0.json.
   "packages/comparators/rules/language.json",
   "packages/schemas/fixtures/data-rules.json",
+  "packages/schemas/fixtures/verifications.json",
   # The polyglot example's sample application data, in the example's own format.
   "examples/polyglot/services.json",
 ]

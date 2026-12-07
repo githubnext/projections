@@ -12,10 +12,7 @@ use std::collections::HashMap;
 pub(super) fn collect_enums(items: &[Item], enums: &mut HashMap<String, Vec<String>>) {
     for item in items {
         let Item::Block { head, body } = item else { continue };
-        let declared = head
-            .iter()
-            .position(|t| t.keyword("enum"))
-            .and_then(|at| head.get(at + 1)?.ident());
+        let declared = head.iter().position(|t| t.keyword("enum")).and_then(|at| head.get(at + 1)?.ident());
         match declared {
             Some(name) => {
                 let members = body
@@ -92,10 +89,7 @@ impl Evaluator<'_, '_> {
     /// on a resource builder), read with its receiver bound.
     pub(super) fn property(&mut self, receiver: &Value, name: &str) -> Option<Value> {
         if let Value::Either(options) = receiver {
-            let values: Vec<Value> = options
-                .iter()
-                .map(|option| self.property(option, name))
-                .collect::<Option<_>>()?;
+            let values: Vec<Value> = options.iter().map(|option| self.property(option, name)).collect::<Option<_>>()?;
             return Some(merge(values));
         }
         let index = self.methods.iter().position(|method| {
@@ -201,7 +195,12 @@ impl Evaluator<'_, '_> {
             })
             .collect();
         Some(match name {
-            "Select" => Value::Object(results.into_iter().map(|mut values| (None, values.pop().unwrap_or(Value::Unknown))).collect()),
+            "Select" => Value::Object(
+                results
+                    .into_iter()
+                    .map(|mut values| (None, values.pop().unwrap_or(Value::Unknown)))
+                    .collect(),
+            ),
             "ToDictionary" => Value::Object(
                 elements
                     .into_iter()
@@ -286,9 +285,14 @@ fn entry(target: Value, key: Option<&str>) -> Value {
 /// A tuple's elements named as the tuple type a property returns names them (`(string Name, bool SendsMail)`).
 pub(super) fn named(value: Value, names: &[String]) -> Value {
     match value {
-        Value::Object(members) if members.iter().all(|(name, _)| name.is_none()) && members.len() == names.len() => {
-            Value::Object(names.iter().cloned().map(Some).zip(members.into_iter().map(|(_, value)| value)).collect())
-        }
+        Value::Object(members) if members.iter().all(|(name, _)| name.is_none()) && members.len() == names.len() => Value::Object(
+            names
+                .iter()
+                .cloned()
+                .map(Some)
+                .zip(members.into_iter().map(|(_, value)| value))
+                .collect(),
+        ),
         Value::Either(options) => Value::Either(options.into_iter().map(|option| named(option, names)).collect()),
         other => other,
     }

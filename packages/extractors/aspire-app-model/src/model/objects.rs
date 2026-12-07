@@ -1,9 +1,33 @@
-//! Objects and collections a helper builds and returns, their members, and the type arguments a generic helper is
-//! called with.
+//! Objects and collections a helper builds and returns, their members, the `foreach` loops over them, and the type
+//! arguments a generic helper is called with.
 
 use super::{Evaluator, Value, merge};
+use crate::lexer::Token;
+use crate::parse;
 
 impl Evaluator<'_, '_> {
+    /// Binds a `foreach` loop's variable (`foreach (var database in databases)`) to each element it iterates, for its
+    /// body only: the name and what it held before, which [`Self::restore`] puts back after the body.
+    pub(super) fn foreach(&mut self, head: &[Token]) -> Option<(String, Option<Value>)> {
+        let close = parse::closing(head, 1)?;
+        let inner = &head[2..close];
+        let at = inner.iter().position(|t| t.keyword("in"))?;
+        let collection = self.eval(&parse::expression(&inner[at + 1..]));
+        // A deconstruction (`var (name, value)`) binds nothing it can follow.
+        let name = inner[..at].last().and_then(Token::ident)?.to_owned();
+        let previous = self.locals().insert(name.clone(), super::objects::elements(collection));
+        Some((name, previous))
+    }
+
+    /// Puts back what `name` held before a loop bound it, or unbinds it.
+    pub(super) fn restore(&mut self, name: &str, previous: Option<Value>) {
+        let locals = self.locals();
+        match previous {
+            Some(value) => locals.insert(name.to_owned(), value),
+            None => locals.remove(name),
+        };
+    }
+
     /// Type arguments as the helpers being followed bind them: `TProject` is the `Projects.Api` it was called with.
     pub(super) fn types(&self, generics: &[String]) -> Vec<String> {
         generics

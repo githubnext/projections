@@ -510,11 +510,13 @@ fn names_from_catalogs_lambdas_and_custom_resources() {
     assert_eq!(group["data"]["type"], "GroupResource");
     assert!(entity(&head, &id("api"))["data"].get("conditional").is_none());
     for service in ["api", "identity"] {
-        for (kind, to) in [("references", "postgres-vault"), ("waits-for", "postgres-vault"), ("references", "mail"), ("parent", "services")] {
-            assert!(
-                relationship(&head, kind, &id(service), &id(to)).is_some(),
-                "{service} {kind} {to}"
-            );
+        for (kind, to) in [
+            ("references", "postgres-vault"),
+            ("waits-for", "postgres-vault"),
+            ("references", "mail"),
+            ("parent", "services"),
+        ] {
+            assert!(relationship(&head, kind, &id(service), &id(to)).is_some(), "{service} {kind} {to}");
         }
     }
     // The dictionary's entry for `Service.Api`, not every service.

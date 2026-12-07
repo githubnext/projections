@@ -3,8 +3,10 @@
 //! Anything else is kept as its text, never rejected.
 
 mod brackets;
+mod chain;
 mod construct;
 mod expr;
+mod lambda;
 mod method;
 
 use crate::lexer::Token;

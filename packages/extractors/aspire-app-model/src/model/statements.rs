@@ -213,35 +213,15 @@ impl Evaluator<'_, '_> {
     /// Reads the condition of an `if`, `else if`, `while` or `switch` head (`if (…)`), for what it calls.
     fn condition(&mut self, head: &[Token]) {
         let at = usize::from(head.first().is_some_and(|t| t.keyword("else")));
-        let keyword = head.get(at).is_some_and(|t| ["if", "while", "switch"].iter().any(|word| t.keyword(word)));
+        let keyword = head
+            .get(at)
+            .is_some_and(|t| ["if", "while", "switch"].iter().any(|word| t.keyword(word)));
         if keyword
             && head.get(at + 1).is_some_and(|t| t.is("("))
             && let Some(close) = parse::closing(head, at + 1)
         {
             self.eval(&parse::expression(&head[at + 2..close]));
         }
-    }
-
-    /// Binds a `foreach` loop's variable (`foreach (var database in databases)`) to each element it iterates, for its
-    /// body only: the name and what it held before, which [`Self::restore`] puts back after the body.
-    fn foreach(&mut self, head: &[Token]) -> Option<(String, Option<Value>)> {
-        let close = parse::closing(head, 1)?;
-        let inner = &head[2..close];
-        let at = inner.iter().position(|t| t.keyword("in"))?;
-        let collection = self.eval(&parse::expression(&inner[at + 1..]));
-        // A deconstruction (`var (name, value)`) binds nothing it can follow.
-        let name = inner[..at].last().and_then(Token::ident)?.to_owned();
-        let previous = self.locals().insert(name.clone(), super::objects::elements(collection));
-        Some((name, previous))
-    }
-
-    /// Puts back what `name` held before a loop bound it, or unbinds it.
-    fn restore(&mut self, name: &str, previous: Option<Value>) {
-        let locals = self.locals();
-        match previous {
-            Some(value) => locals.insert(name.to_owned(), value),
-            None => locals.remove(name),
-        };
     }
 
     /// The variables of the helper being followed, else of the AppHost's file.

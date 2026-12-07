@@ -46,8 +46,12 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    `if (…)`, a method's signature, `class C`), recognizes method declarations
    (block- and expression-bodied, extension or not), and reads expressions as
    fluent call chains (`a.B<T>(args).C()`), constant concatenations, `nameof`,
-   conditionals and coalescing. Anything else is kept as text and evaluates to
-   nothing.
+   conditionals and coalescing, indexers, tuples, lambdas (their parameters and
+   body) and `switch` expressions (each arm's constant pattern, `_`, or one a
+   guard or type decides). Expression-bodied properties in an extension block
+   are read too, with the element names of a tuple type they return. Anything
+   else is kept as text and evaluates to nothing; an `Add*` call in it is
+   unresolved.
 3. **`model`** evaluates the statements in order. The value of
    `DistributedApplication.CreateBuilder(…)` is the builder; an `Add*` call on
    the builder or on a resource whose name argument is a constant string is a
@@ -71,24 +75,31 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    what they hold: a member is what set it (a positional record's by the
    position of its declaration's parameter), a member nothing set (a computed
    property, such as one listing them all) any of them when each is named, and a
-   `foreach` over one binds its variable to each element. A resource added more
-   than once (in both branches of an `if`) is one entity, unless conditional
-   compilation branches the symbols don't decide add it: what a statement or
-   call on a line of such a branch adds or relates is conditional, a resource
-   has its condition (`data.condition`), and a resource is keyed by its name and
-   condition, so the same name in two branches is two entities, each labelled
-   `name [condition]` (`graph.rs`). Each branch of such a group starts from the
-   variables as they were before it, and after the group a variable is what any
-   branch (or, without an `#else`, none) left it. Statements under `if`, `else`,
-   `switch` or a loop mark what they add as conditional, and so does what
-   follows a `return` under a condition in a helper. A value a condition chooses
-   (a variable assigned in a branch, `a ? b : c`, a helper's different returns)
-   is every alternative, and a reference to it is a conditional relationship to
-   each. A `Main` method runs as the entry point, and so does any other method
-   that calls `DistributedApplication.CreateBuilder` and that nothing in the
-   file calls (a test fixture's instance method); other methods run only when
-   called. A project named by its directory (`AddProject("api", "../Api")`) is
-   the one project file there, as its `Projects.*` type would name it.
+   `foreach` over one binds its variable to each element. Enum members the
+   project declares are values (`Enum.GetValues<T>()` is each), an extension
+   property on one (or on a resource builder) is followed like a helper, and a
+   `switch` on a constant is its matching arm (`model/catalogs.rs`). LINQ's
+   `Select`, `ToDictionary` and `ForEach` run their lambdas for each element of
+   a known collection; any other lambda argument is read once, conditionally,
+   with its parameters unknown. `AddResource(new T("name"))` is named by its
+   constructor's `name`. A resource added more than once (in both branches of an
+   `if`) is one entity, unless conditional compilation branches the symbols
+   don't decide add it: what a statement or call on a line of such a branch adds
+   or relates is conditional, a resource has its condition (`data.condition`),
+   and a resource is keyed by its name and condition, so the same name in two
+   branches is two entities, each labelled `name [condition]` (`graph.rs`). Each
+   branch of such a group starts from the variables as they were before it, and
+   after the group a variable is what any branch (or, without an `#else`, none)
+   left it. Statements under `if`, `else`, `switch` or a loop mark what they add
+   as conditional, and so does what follows a `return` under a condition in a
+   helper. A value a condition chooses (a variable assigned in a branch,
+   `a ? b : c`, a helper's different returns) is every alternative, and a
+   reference to it is a conditional relationship to each. A `Main` method runs
+   as the entry point, and so does any other method that calls
+   `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
+   test fixture's instance method); other methods run only when called. A
+   project named by its directory (`AddProject("api", "../Api")`) is the one
+   project file there, as its `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`
@@ -138,4 +149,7 @@ resource with a referenced Shared project's `const` and `static readonly`
 fields. `tests/fixtures/templated` is a template's AppHost before and after a
 change that adds a SQLite branch to its database choice: each branch's resources
 are their own, and the symbols its `Directory.Build.props` defines decide their
-branches.
+branches. `tests/fixtures/catalogs` is an AppHost before and after a refactor
+that moves its resources into helpers: services from an enum catalog added by a
+`ToDictionary` lambda, a database named from an engine catalog and custom
+resources, each named statically, so nothing is drawn added or removed.

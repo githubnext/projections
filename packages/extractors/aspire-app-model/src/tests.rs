@@ -528,7 +528,12 @@ fn builder_calls_in_lambdas_are_read_or_reported() {
     // Nothing is skipped silently: a name a lambda's parameter gives, and a call in an expression the reader doesn't
     // follow, are unresolved.
     let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
-    assert!(messages.iter().any(|message| message.starts_with("AddContainer: the resource's name `e.Name`")), "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddContainer: the resource's name `e.Name`")),
+        "{messages:?}"
+    );
     assert!(
         messages.contains(&"AddRedis: called in an expression that isn't read statically, so what it adds isn't drawn"),
         "{messages:?}"

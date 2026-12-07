@@ -56,7 +56,7 @@ pub fn identity(constraints: &[Constraint], keyed: bool) -> Option<String> {
     let objects = constraints.iter().filter(|c| c.key.is_none()).map(|c| {
         // Grouping parentheses, `((AdminConstraint.new(role: :admin)))`, aren't part of the object.
         let text = c.text.trim().trim_start_matches(|ch: char| ch == '(' || ch.is_whitespace());
-        match text.split(|ch: char| ch.is_whitespace() || ch == '(' || ch == '{').next() {
+        match text.split(|ch: char| ch.is_whitespace() || matches!(ch, '(' | ')' | '{')).next() {
             Some(head) if !head.is_empty() => head,
             _ => c.text.trim(),
         }
@@ -197,7 +197,9 @@ mod tests {
             ("((AdminConstraint.new(role: :staff)))", "AdminConstraint.new"),
             ("lambda { |request| request.ssl? }", "lambda"),
             ("(->(request) { request.ssl? })", "->"),
+            ("((AdminConstraint.new))", "AdminConstraint.new"),
             ("DOMAINS", "DOMAINS"),
+            ("(DOMAINS)", "DOMAINS"),
         ] {
             assert_eq!(of(&[constraint(None, text)]), head, "{text}");
         }

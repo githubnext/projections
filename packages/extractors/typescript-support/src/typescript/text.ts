@@ -82,10 +82,8 @@ export function typeText(
   }
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
-  const writer = writtenOf(checker, (value, seen) => type(value, seen))
   /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */
-  const asNamed = (node: ts.TypeNode | undefined, value: () => ts.Type, seen: Trail): string =>
-    writer.written(node, seen) ?? type(value(), seen)
+  const asNamed = (node: ts.TypeNode | undefined, value: () => ts.Type, seen: Trail): string => written(node, seen) ?? type(value(), seen)
   const typeParameters = (parameters: readonly ts.TypeParameterDeclaration[] | undefined, seen: Trail): string =>
     parameters?.length !== undefined && parameters.length > 0
       ? `<${parameters
@@ -152,7 +150,7 @@ export function typeText(
             parameterDeclaration?.questionToken !== undefined ||
             parameterDeclaration?.initializer !== undefined
           const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
-          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => writer.written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
+          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
         })
         .join(', ')})${separator}${returnType}`
     })
@@ -171,7 +169,7 @@ export function typeText(
       if (own !== undefined) return `${prefix}: ${own}`
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-        : `${prefix}: ${writer.written(annotation(at), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
+        : `${prefix}: ${written(annotation(at), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
     })
   }
   const tuple = (value: ts.Type, next: Trail): string => {
@@ -358,9 +356,18 @@ export function typeText(
     if (own && seen.has(own)) return printed(value)
     return structure(value, own ? new Set(next).add(own) : next)
   }
+  /** Whether a type is written by its name, never expanded: exported, a declaration file's, or another package's. */
+  function byName(value: ts.Type): boolean {
+    const named = declaredSymbol(value.aliasSymbol ?? symbolOf(value), undefined)
+    return named !== undefined && spelled(named)
+  }
+  /** A type a declaration writes by reference (`ClientOptions['options']`), as it writes it (see `writtenOf`). */
+  function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {
+    return writtenOf(checker, {type, operand, byName}).written(node, seen)
+  }
   return {
     type,
-    written: writer.written,
+    written,
     constituents,
     signature,
     member,

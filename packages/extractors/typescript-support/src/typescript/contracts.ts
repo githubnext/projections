@@ -2,7 +2,7 @@ import ts from 'typescript'
 import type {Json} from '../types.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
 import type {UntypedModule} from './untyped.js'
-import {annotation} from './written.js'
+import {annotation, unwrap} from './written.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -44,11 +44,15 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   const writtenFact = (node: ts.TypeNode): Json | undefined => {
     const written = text.written(node, new Set())
     if (written === undefined) return undefined
-    const union = (ts.isUnionTypeNode(node) ? node.types : [node])
+    const whole = unwrap(node)
+    // A member written by reference is opaque: what it resolves to (its primitive) changes with its target.
+    const union = (ts.isUnionTypeNode(whole) ? whole.types : [whole])
       .map(member => {
+        const reference = text.written(member, new Set())
+        if (reference !== undefined) return {text: reference}
         const value = checker.getTypeFromTypeNode(member)
         const kind = primitive(value)
-        return {text: text.written(member, new Set()) ?? type(value), ...(kind ? {primitive: kind} : {})}
+        return {text: type(value), ...(kind ? {primitive: kind} : {})}
       })
       .toSorted((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
     return {text: written, union}

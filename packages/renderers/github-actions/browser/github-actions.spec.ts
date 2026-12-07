@@ -326,12 +326,15 @@ test('a workflow turns top to bottom on a stage too narrow for its columns at a 
 
 test('both sides of a comparison run the same way, chosen by its diff', async ({page}) => {
   test.skip(test.info().project.name !== 'chromium-desktop', 'The stage is a fixed size; one engine measures it.')
-  // Its Before and After cards are a little different in width either side of where 1056 px fits left to right.
+  // Its Before and After cards are a little different in width either side of where 1056 px fits left to right. The
+  // diff, each end of a progress, and each held pane of side by side (which draws only its side's values).
   const ways = []
-  for (const [comparisonMode, progress] of [
-    ['diff', 1],
-    ['animated', 0],
-    ['animated', 1],
+  for (const [comparisonMode, progress, pane] of [
+    ['diff', 1, undefined],
+    ['animated', 0, undefined],
+    ['animated', 1, undefined],
+    ['side-by-side', 0, 'before'],
+    ['side-by-side', 1, 'after'],
   ] as const) {
     const opened = await openStage(page, harnessInspector(), {
       scenario: 'github-actions/steps',
@@ -339,6 +342,7 @@ test('both sides of a comparison run the same way, chosen by its diff', async ({
       height: 520,
       comparisonMode,
       progress,
+      ...(pane ? {pane} : {}),
     })
     const scroller = opened.frame.locator('.gha-scroll')
     await expect(scroller).toHaveAttribute('data-orientation', /./u)
@@ -346,7 +350,7 @@ test('both sides of a comparison run the same way, chosen by its diff', async ({
     // The diff's cards it measured are gone before it paints.
     await expect(opened.frame.locator('.gha-measure')).toHaveCount(0)
   }
-  expect(new Set(ways).size, `the diff, Before and After run ${ways.join(', ')}`).toBe(1)
+  expect(new Set(ways).size, `the diff, Before, After and the panes run ${ways.join(', ')}`).toBe(1)
 })
 
 test('a 22-job workflow opens at a readable size, every column in view, and grows down rather than past the right edge', async ({page}) => {

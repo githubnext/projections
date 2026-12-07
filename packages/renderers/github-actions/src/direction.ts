@@ -1,24 +1,19 @@
 // Which way the workflow runs: left to right, as github.com draws a run, where that fits the stage across at a readable
 // size, else top to bottom where that does.
-import {fitScale, openingZoom} from '@githubnext/projections-renderer-kit'
 
 /** Left to right (`'horizontal'`, a column per stage of the needs) or top to bottom (`'vertical'`, a row per stage). */
 export type Orientation = 'horizontal' | 'vertical'
 
 /**
- * How wide a drawing `width` units wide opens on a stage `stage` px wide, CSS px, with `padding` px at each side: at the
- * scale that fits its width, or at the text floor `floor` (see `useOpeningFloor`; 0 when it has no text) where that
- * fit would draw its smallest text smaller, as the kit's stage zoom opens it (`openingZoom`). Its height never matters:
- * a drawing taller than the stage opens across it and scrolls down.
+ * Whether a drawing `width` units wide opens with all of it in view across a stage `stage` px wide, with `padding` px at
+ * each side, whatever the stage's height: whether it fits across at the text floor `floor` (see `useOpeningFloor`; 0
+ * when it has no text). The kit's stage zoom opens a drawing fitted to the stage (no wider than its width's fit) unless
+ * that draws its smallest text below the floor, then at the floor (`openingZoom`), so the floor is the widest it opens
+ * at. Fitting there, it fits; a drawing that fits across only a hair below the floor, within the opening's tolerance,
+ * could still open at the floor and scroll sideways once a short stage fits its height, so it doesn't count.
  */
-export function openingWidth(width: number, stage: number, padding: number, floor: number): number {
-  const {widthFirst} = fitScale({width, height: 1}, {width: stage, height: Number.POSITIVE_INFINITY}, {padding})
-  return width * widthFirst * openingZoom(widthFirst, floor)
-}
-
-/** Whether a drawing `width` units wide opens with all of it in view across a stage `stage` px wide (see `openingWidth`). */
 export function fitsAcross(width: number, stage: number, padding: number, floor: number): boolean {
-  return openingWidth(width, stage, padding, floor) <= Math.max(0, stage - 2 * padding) + 0.5
+  return width * floor <= Math.max(0, stage - 2 * padding) + 0.5
 }
 
 /**

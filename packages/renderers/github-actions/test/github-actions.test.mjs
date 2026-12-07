@@ -477,9 +477,10 @@ test('a workflow runs left to right where that fits the stage across at a readab
   // Text no smaller than the floor at any fit, and a stage not yet measured, keep left to right.
   assert.equal(direction(delivery, 748, 16, 0), 'horizontal')
   assert.equal(direction(delivery, 0, 16, floor), 'horizontal')
-  // At the floor, as the kit's zoom opens it (within its tolerance): 1300 units at 2/3 is 866.7 px, plus 32 of padding.
+  // At the full floor: 1300 units at 2/3 is 866.7 px, plus 32 of padding. A hair less, within the opening's tolerance,
+  // could still open at the floor once a short stage fits its height, and scroll sideways.
   assert.equal(direction(delivery, 899, 16, floor), 'horizontal')
-  assert.equal(direction(delivery, 890, 16, floor), 'vertical')
+  assert.equal(direction(delivery, 894, 16, floor), 'vertical')
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {

@@ -38,15 +38,16 @@ export function useCardSizes(container: RefObject<HTMLElement | null>, key: unkn
 }
 
 /**
- * The stage's width, CSS px, its scroll bar included, so a scroll bar that comes and goes with what is drawn never
- * changes the way it is drawn; 0 until measured, or while the stage isn't drawn (`key` is the stage's presence).
+ * The width inside the stage, CSS px, as `useFitScale` fits to it: its scroll bar's gutter is always kept
+ * (`scrollbar-gutter: stable`), so a scroll bar that comes and goes with what is drawn never changes the room it has,
+ * nor the way it is drawn; 0 until measured, or while the stage isn't drawn (`key` is the stage's presence).
  */
 export function useStageWidth(stage: RefObject<HTMLElement | null>, key: unknown): number {
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const element = stage.current
     if (!element) return undefined
-    const read = () => setWidth(element.offsetWidth)
+    const read = () => setWidth(element.clientWidth)
     read()
     const observer = new ResizeObserver(read)
     observer.observe(element)

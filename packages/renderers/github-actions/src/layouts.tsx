@@ -1,6 +1,7 @@
 // The workflow laid out both ways, left to right and top to bottom, and what the way it runs is chosen by.
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {layoutGraph, openingFloorPx, type GraphLayout, type LayoutNode} from '@githubnext/projections-renderer-kit'
+import {HeldPane} from '@githubnext/projections-renderer-kit/react'
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
@@ -86,9 +87,10 @@ export function useLayouts(graph: Graph, sizes: Map<string, Size> | undefined, s
   return laid && laid.sizes === sizes && laid.graph === graph && laid.chooser === chooser ? laid : undefined
 }
 
-/** The diff's cards as `DiffMeasure` measured them, for the sizes this side's cards were measured at (`key`). */
+/** The diff's cards as `DiffMeasure` measured them: of the diff's `graph`, while this side's cards were `measuredWith`. */
 interface DiffMeasured {
-  key: Map<string, Size>
+  graph: Graph
+  measuredWith: Map<string, Size>
   sizes: Map<string, Size>
   floor: number
 }
@@ -127,14 +129,17 @@ function DiffMeasure({
     }
     onMeasured(sizes, Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * 1e6) / 1e6 : 0)
   }, [graph, frame, onMeasured])
+  // Drawn as the diff draws them, both revisions' values, not as this side's held pane would (`HeldPane`).
   return (
-    <div ref={layer} className="gha-measure" aria-hidden="true" inert>
-      {graph.nodes.map(row => (
-        <ul key={row.id} className="gha-node" data-gha-measure={row.id}>
-          {revision(row, 'diff').kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
-        </ul>
-      ))}
-    </div>
+    <HeldPane value={undefined}>
+      <div ref={layer} className="gha-measure" aria-hidden="true" inert>
+        {graph.nodes.map(row => (
+          <ul key={row.id} className="gha-node" data-gha-measure={row.id}>
+            {revision(row, 'diff').kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
+          </ul>
+        ))}
+      </div>
+    </HeldPane>
   )
 }
 
@@ -154,11 +159,12 @@ export function useChooser(
   const [diffMeasured, setDiffMeasured] = useState<DiffMeasured>()
   const measured = useCallback(
     (measuredSizes: Map<string, Size>, measuredFloor: number) => {
-      if (sizes) setDiffMeasured({key: sizes, sizes: measuredSizes, floor: measuredFloor})
+      if (sizes) setDiffMeasured({graph: diffGraph, measuredWith: sizes, sizes: measuredSizes, floor: measuredFloor})
     },
-    [sizes],
+    [sizes, diffGraph],
   )
-  const current = diffMeasured && diffMeasured.key === sizes ? diffMeasured : undefined
+  // A new comparison can change only the other revision, keeping this side's sizes: the diff is measured again.
+  const current = diffMeasured && diffMeasured.measuredWith === sizes && diffMeasured.graph === diffGraph ? diffMeasured : undefined
   const chooser = useMemo((): Chooser | undefined => {
     if (!byDiff) return sizes && {graph, sizes}
     return current && {graph: diffGraph, sizes: current.sizes}
@@ -166,7 +172,7 @@ export function useChooser(
   // Measured again with this side's cards, as fonts arrive: the diff's cards are drawn in the same faces.
   const measure =
     byDiff && sizes !== undefined && !current ? (
-      <DiffMeasure graph={diffGraph} frame={{...frame, side: 'diff'}} onMeasured={measured} />
+      <DiffMeasure graph={diffGraph} frame={{...frame, side: 'diff', props: {...frame.props, pane: undefined}}} onMeasured={measured} />
     ) : null
   return {chooser, floor: byDiff ? (current?.floor ?? 0) : floor, measure}
 }

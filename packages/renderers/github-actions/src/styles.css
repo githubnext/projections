@@ -29,6 +29,8 @@
   min-height: 0;
   display: flex;
   overflow: auto;
+  /* The room the workflow chooses its way by (`useStageWidth`) never changes as a scroll bar comes and goes. */
+  scrollbar-gutter: stable;
   background-color: var(--graph-bg);
 }
 .gha-scroll:focus-visible {

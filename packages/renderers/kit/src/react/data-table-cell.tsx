@@ -2,6 +2,7 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {ValueChange} from './diff-components.js'
+import {breakable} from './breakable.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
 import type {TableRow} from '../table.js'
@@ -71,6 +72,9 @@ export function CellReserve({
   )
 }
 
+/** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */
+const shown = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
+
 /**
  * A changed cell in the diff: its old and new versions, each in its own font (`codeCell`). When both are in one font,
  * the pills' labels take it; when they differ, each version's code is marked on its own.
@@ -79,7 +83,10 @@ export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: D
   if (row.before === undefined || row.after === undefined) return null
   const [codeBefore, codeAfter] = [codeCell(column, row.before), codeCell(column, row.after)]
   const one = codeBefore === codeAfter
-  const side = (value: ReactNode, code: boolean) => (one || !code ? value : <span {...identifierAttributes}>{value}</span>)
+  // A code side of its own is marked as code and broken between its words as `ValueChange` breaks its values; a missing
+  // side stays missing, so no empty pill is drawn for it.
+  const side = (value: ReactNode, code: boolean) =>
+    one || !code || !shown(value) ? value : <span {...identifierAttributes}>{breakable(value)}</span>
   return (
     <ValueChange
       layout="inline"

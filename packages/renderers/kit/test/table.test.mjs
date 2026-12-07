@@ -192,8 +192,30 @@ test('a column whose font differs between versions sets each side of a change in
   )
   assert.match(
     diff,
-    /<ins class="pk-change-pill" data-change="added"[^>]*>(?:(?!<\/ins>).)*<span data-projections-identifier="">(?:(?!<\/ins>).)*run\(\)/u,
+    /<ins class="pk-change-pill" data-change="added"[^>]*>(?:(?!<\/ins>).)*<span data-projections-identifier="">(?:(?!<\/ins>).)*run(?:<[^>]+>)*\(\)/u,
   )
+})
+
+test('a code side of a mixed-font change breaks between its words, and a missing code side draws no pill', () => {
+  const summary = [
+    ...columns,
+    {id: 'summary', label: 'Summary', value: item => item.summary ?? '', font: item => (item.summary === 'Runs it' ? 'text' : 'code')},
+  ]
+  const long = {
+    id: 'l',
+    before: {name: 'l', owner: 'x', summary: 'Runs it'},
+    after: {name: 'l', owner: 'x', summary: 'orderFulfillmentCoordinatorService.run()'},
+    status: 'modified',
+  }
+  const gained = {id: 'g', before: {name: 'g', owner: 'x'}, after: {name: 'g', owner: 'x', summary: 'Runs it'}, status: 'modified'}
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Jobs', columns: summary, rows: [long, gained], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  // The code is marked as code and set as breakable text.
+  assert.match(diff, /<span data-projections-identifier=""><span class="pk-breakable">/u)
+  // The row that gains a summary in words, its missing old one in the code font, shows only the added pill.
+  const row = diff.slice(diff.indexOf('data-entity-id="g"'))
+  assert.doesNotMatch(row.slice(0, row.indexOf('pk-table-status')), /<del/u)
 })
 
 test('the progress modes show the version reached and nothing changed at the endpoints', () => {

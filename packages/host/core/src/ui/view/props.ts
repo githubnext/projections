@@ -1,5 +1,5 @@
 import type {ReactNode, Ref} from 'react'
-import type {Diagnostic} from '@githubnext/projections-schemas'
+import type {Diagnostic, Verification} from '@githubnext/projections-schemas'
 import type {ColorMode, ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
 import type {AnnotationActivation, Highlighting, PresentationDefaults, ProjectionController, RendererStatus} from '../../projection.js'
 import type {Painted} from '../../projection/paint.js'
@@ -83,6 +83,12 @@ export interface ProjectionViewProps {
   annotations?: readonly TargetAnnotation[]
   /** Called when a person activates a row's annotation marker. The row is selected first. */
   onAnnotationActivate?: (activation: AnnotationActivation) => void
+  /**
+   * What enforcing the projection's structural rules found in the extraction shown (see
+   * `ProjectionOptions.verification`): markers on the items that break a rule, a count in the summary bar that filters
+   * to them and opens the whole verification, and the rules each item breaks in its details.
+   */
+  verification?: Verification | undefined
   /** Embedder content at the end of the detail card (in a `.ph-details-slot` element). */
   renderDetails?: (selection: ProjectionSelection, projection: ProjectionController) => ReactNode
   /** Called with the renderer status whenever it changes, and with the first (see `ProjectionOptions.onRendererStatusChange`). */

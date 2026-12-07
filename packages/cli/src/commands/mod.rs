@@ -4,6 +4,7 @@
 
 mod authoring;
 mod canvas;
+mod enforce;
 mod environment;
 mod explore;
 mod image;
@@ -17,7 +18,8 @@ mod view_process;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
-pub use environment::{Doctor, Prepare, Workspace, doctor, prepare, workspace};
+pub use enforce::{Enforce, enforce};
+pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
 pub use image::{FocusOn, ImageMode, Png, Side, Theme};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
@@ -198,7 +200,7 @@ fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notice
         for notice in notices {
             eprintln!("projections: note: {notice}");
         }
-        output(value, format.output.as_ref(), 32 * 1024 * 1024)
+        output(value, format.output.as_ref(), crate::artifact::MAX_DOCUMENT_BYTES)
     } else {
         io::stdout().lock().write_all(text().as_bytes())?;
         Ok(())
@@ -233,8 +235,9 @@ fn install_cancellation(runner: &Runner) -> Result<()> {
 fn install_cancellation_for(cancel: Arc<AtomicBool>) -> Result<()> {
     let shutdown = crate::signals::Shutdown::new()?;
     tokio::spawn(async move {
-        if let Err(error) = shutdown.wait().await {
-            eprintln!("projections: shutdown failed: {error:#}");
+        match shutdown.wait().await {
+            Ok(signal) => crate::signals::received(signal),
+            Err(error) => eprintln!("projections: shutdown failed: {error:#}"),
         }
         cancel.store(true, Ordering::SeqCst);
     });

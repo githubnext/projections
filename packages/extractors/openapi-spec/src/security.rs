@@ -18,7 +18,7 @@ pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
         .filter_map(|(name, scheme)| {
             let scheme = document.resolve(scheme)?;
             let mut data = json!({"signature": signature(scheme)});
-            attributes::set(&mut data, attributes::attributes(None, document.extensions(scheme), vec![]));
+            attributes::set(&mut data, attributes::attributes(None, vec![], document.extensions(scheme), vec![]));
             Some(json!({
                 "id": format!("security:{}", id_part(name)),
                 "kind": "security-scheme",

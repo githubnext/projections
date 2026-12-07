@@ -7,6 +7,7 @@ import {rowItems, statusLabel, type Row} from '../../model.js'
 import {rowDetails} from '../../details.js'
 import {AnnotationMarker} from '../annotations.js'
 import {Prose} from '../prose.js'
+import {RuleViolations} from '../verification.js'
 import {statusTone} from '../views.js'
 import {VariedList} from '../detail-card/values.js'
 import {Badge} from '../components/badge.js'
@@ -219,6 +220,7 @@ function Details({
           )}
         </dl>
         {(row.varied?.length ?? 0) > 0 ? <VariedList varied={rowDetails(subject, row, p.rows).varied} /> : null}
+        <RuleViolations projection={p} row={row} className="pj:flex pj:min-w-0 pj:flex-col pj:gap-1.5 pj:border-t pj:pt-3" />
         {(['before', 'after'] as const).map(side =>
           items[side].map(item => (
             <section key={`${side}-${item.id}`} className="pj:flex pj:min-w-0 pj:flex-col pj:gap-1.5 pj:border-t pj:pt-3" data-side={side}>

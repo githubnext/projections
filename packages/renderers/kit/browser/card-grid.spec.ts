@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -120,4 +120,46 @@ test('an unchanged card that draws a change breaks a run of unchanged cards', as
   await expect(target.locator('[data-entity-id="step-07:needs"]')).toBeVisible()
   // Six and seven unchanged steps either side: too few to fold.
   await expect(target.locator('.pk-grid-band')).toHaveCount(0)
+})
+
+/** Each drawn item's text, by `data-entity-id`, as the renderer checks compare an endpoint with an unchanged comparison. */
+const drawnTexts = (target: Page): Promise<Record<string, string>> =>
+  target.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-entity-id]')]
+        .filter(element => element.getClientRects().length > 0)
+        .map(element => [element.getAttribute('data-entity-id') ?? '', element.textContent]),
+    ),
+  )
+
+test('a card holding a change never folds, and a band of fewer cards is no band of the unchanged comparison', async ({page: target}) => {
+  await target.setContent(await gridPage())
+  // An unchanged comparison folds every unchanged step into one band.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged'} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/14 unchanged jobs/u)
+  const unchanged = await drawnTexts(target)
+  // At an endpoint, the steps that hold changes stand out of the band, marked or not.
+  for (const holding of ['marked', 'quiet'] as const) {
+    await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged', holding} satisfies GridMode)
+    await expect(target.locator('.pk-grid-band'), holding).toHaveText(/12 unchanged jobs/u)
+    await expect(target.locator('[data-entity-id="step-13"]'), holding).toBeVisible()
+    await expect(target.locator('[data-entity-id="step-14"]'), holding).toBeVisible()
+    // What both draw reads alike: the band of twelve isn't the band of fourteen.
+    const shown = await drawnTexts(target)
+    const differ = Object.keys(shown).filter(id => id in unchanged && shown[id] !== unchanged[id])
+    expect(differ, holding).toEqual([])
+  }
+})
+
+test('a band beside an added card is no band of the After unchanged comparison', async ({page: target}) => {
+  await target.setContent(await gridPage())
+  // The After side alone folds the added job in with the steps: a band of fifteen.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'after'} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/15 unchanged jobs/u)
+  const unchanged = await drawnTexts(target)
+  // At the After endpoint the added job stands beside a band of fourteen, which reads as no item of the fifteen's.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged'} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/14 unchanged jobs/u)
+  const shown = await drawnTexts(target)
+  expect(Object.keys(shown).filter(id => id in unchanged && shown[id] !== unchanged[id])).toEqual([])
 })

@@ -58,6 +58,31 @@ fn adopting_previews_writes_and_never_replaces() {
 }
 
 #[test]
+fn a_candidate_that_can_t_extract_as_proposed_isn_t_adopted() {
+    let root = tempfile::tempdir().unwrap();
+    let mut blocked = candidate("django-schema", "django-schema");
+    blocked["needs"] = json!([
+        {"kind": "install", "message": "install Python 3"},
+        {"kind": "configuration", "blocking": true, "message": "no manage.py names a settings module: set inputs.settings"},
+    ]);
+    let error = adopt(root.path(), &[blocked.clone()], &["django-schema".to_owned()], &[], None, true).unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.starts_with(
+            "django-schema isn't adopted: as explore proposes it, it can't extract, because no manage.py names a settings module"
+        ),
+        "{error}"
+    );
+    assert!(
+        error.ends_with("or write .github/projections/django-schema.json yourself"),
+        "{error}"
+    );
+    // A need that doesn't block, such as an install, adopts it.
+    blocked["needs"] = json!([{"kind": "install", "message": "install Python 3"}]);
+    adopt(root.path(), &[blocked], &["django-schema".to_owned()], &[], None, true).unwrap();
+}
+
+#[test]
 fn bookmarking_keeps_an_existing_files_layout() {
     let root = tempfile::tempdir().unwrap();
     let existing = "{\n    \"format\": \"projections.bookmarks\",\n    \"version\": 0,\n    \"bookmarks\": [\n        {\n            \"title\": \"Mine\",\n            \"id\": \"mine\",\n            \"projectionId\": \"files\",\n            \"after\": \"HEAD\"\n        }\n    ]\n}\n";

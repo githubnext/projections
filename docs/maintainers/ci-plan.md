@@ -20,8 +20,8 @@ checks that the combined commit still builds and passes its fast checks, in
 about 10 minutes of wall time:
 
 - `merge-queue (checks)`: The static checks (boundaries, file standards, format,
-  icons, the versions gate, TSDoc and the changelog), the build, types and lint,
-  without the self-projection.
+  icons, the versions gate, TSDoc and the changelog), the build, types, lint and
+  structural verification, without the self-projection.
 - `merge-queue (Node)`: The Node suites, the installed CLI proofs and the
   generated reference docs.
 - `merge-queue (Rust)`: The workspace's Rust build and suites (cargo-nextest and

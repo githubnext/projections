@@ -108,10 +108,17 @@ export const ExecutionSchema = define(
 /** The JSON Schema of a saved extraction's `Provenance`. */
 export const ProvenanceSchema = Closed({
   revision: RevisionSchema,
-  extractor: Closed({id: NonEmpty, version: NonEmpty}),
+  extractor: Closed({
+    id: NonEmpty,
+    version: Type.String({
+      minLength: 1,
+      description:
+        "A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor.",
+    }),
+  }),
   definition: DefinitionSchema,
   definitionDigest: Type.String({
-    description: '`sha256:` digest of the canonical definition and its declared sources.',
+    description: "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
     pattern: '^sha256:[0-9a-f]{64}$',
   }),
   reproducibility: ReproducibilityLevel,
@@ -335,6 +342,18 @@ export const ArtifactProjectionSchema = Type.Union([
     path: ArtifactPath,
     sha256: ArtifactSha256,
     notices: Type.Optional(Notices),
+    verification: Type.Optional(
+      Type.Union(
+        [
+          Closed({path: ArtifactPath, sha256: ArtifactSha256, enforcement: Type.Enum(['pass', 'warn', 'fail'])}),
+          Closed({enforcement: Type.Literal('fail'), diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: 20})}),
+        ],
+        {
+          description:
+            "When the projection has structural rules: its verification document (`projections.verification`), what enforcing them found in this extraction, and its enforcement; or why they couldn't be enforced.",
+        },
+      ),
+    ),
   }),
   Closed({
     id: ProjectionId,

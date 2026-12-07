@@ -34,22 +34,32 @@ handful of resources. `projections explore` proposes it when an `AppHost.cs`,
 
 It shows the app model as the source declares it, not the one a running AppHost
 builds. Resources an integration adds by itself (such as a pgAdmin container
-beside a Postgres server) and resources added from other files or packages
-aren't drawn. For what a service registers in its own dependency injection
-container, use [`dotnet-di`](dotnet-di.md); for the packages each project
-depends on, use [`nuget-dependencies`](nuget-dependencies.md).
+beside a Postgres server) and resources added by helpers in packages or other
+projects aren't drawn. For what a service registers in its own dependency
+injection container, use [`dotnet-di`](dotnet-di.md); for the packages each
+project depends on, use [`nuget-dependencies`](nuget-dependencies.md).
 
 ## What it reads
 
 Every `.cs` file outside `bin` and `obj` directories. A file that calls
 `DistributedApplication.CreateBuilder` is an AppHost, and its directory's
 `.csproj` names it (a file-based AppHost is named after its directory). The rest
-are only checked for that call.
+are only checked for that call, or read for the constants an AppHost names.
+
+AppHosts in test projects are skipped, since a test fixture's throwaway
+`DistributedApplication` isn't the application's: a project that sets
+`IsTestProject` or references a test SDK or framework (`Microsoft.NET.Test.Sdk`,
+xUnit, NUnit, MSTest, TUnit or `Aspire.Hosting.Testing`), and anything under a
+`test` or `tests` directory or one ending `.Tests`, `.UnitTests`,
+`.IntegrationTests` or `.FunctionalTests`. Set `includeTests` to read them too.
 
 - **Resources** come from each `Add*` call on the builder, or on another
   resource (`postgres.AddDatabase("catalogdb")`), whose name is a constant
-  string. The entity's label is the resource's name, its kind comes from the
-  method, and `data.method` keeps the method itself:
+  string: a literal, or a `const string` field (`Services.WebApi`, or `WebApi`
+  through `using static`) that the AppHost's project or a project its project
+  file references declares, concatenations of constants included. The entity's
+  label is the resource's name, its kind comes from the method, and
+  `data.method` keeps the method itself:
 
   <!-- prettier-ignore -->
   | Kind | Methods |
@@ -71,8 +81,11 @@ are only checked for that call.
 
   A project resource's `data.project` is the project file its `Projects.X` type
   stands for, read from the AppHost's `<ProjectReference>` items (or a
-  file-based AppHost's `#:project` directives). An executable's or integration's
-  other constant string arguments are listed in `data.arguments`.
+  file-based AppHost's `#:project` directives). A project named by its path is
+  that project file too, even when the path names its directory, so switching
+  between the two ways of adding it doesn't change `data.project`. An
+  executable's or integration's other constant string arguments are listed in
+  `data.arguments`.
 
 - **Configuration** from the calls chained on a resource: endpoints
   (`WithHttpEndpoint`, `WithHttpsEndpoint` and `WithEndpoint`, with their
@@ -95,22 +108,28 @@ are only checked for that call.
   endpoint, connection name, environment variable or argument they name
   (`WithReference(endpoint https)`, `WithEnvironment(API_URL)`).
 
-Variables are followed: `var db = postgres.AddDatabase("db")` and later
-`.WithReference(db)` connect the two. So are helper methods the same file
-declares, such as an extension method that adds a resource or a local function
-that wires up references (with the locals of the method it is declared in).
-Arguments bind to parameters as C# binds them, by name or position. Resources
-added inside an `if`, `else`, `switch` or loop, or after a helper's conditional
-`return`, are marked `data.conditional`, as are relationships only made there. A
-variable assigned under a condition, a conditional expression (`a ? b : c`) or a
-helper that returns different resources on different paths may be any of them: a
+An AppHost's top-level statements and `Main` method are read, and so is any
+other method that calls `DistributedApplication.CreateBuilder` without being
+called itself, such as a class's instance method. Variables are followed:
+`var db = postgres.AddDatabase("db")` and later `.WithReference(db)` connect the
+two. So are helper methods the AppHost's project declares, in the same file or
+another of its `.cs` files, such as an extension method (including a C# 14
+`extension(IDistributedApplicationBuilder builder)` block's) that adds a
+resource, or a local function that wires up references (with the locals of the
+method it is declared in). A helper in the same file is preferred to one of the
+same name elsewhere, and helpers nest at most 16 calls deep. Arguments bind to
+parameters as C# binds them, by name or position. Resources added inside an
+`if`, `else`, `switch` or loop, or after a helper's conditional `return`, are
+marked `data.conditional`, as are relationships only made there. A variable
+assigned under a condition, a conditional expression (`a ? b : c`) or a helper
+that returns different resources on different paths may be any of them: a
 reference to it is a conditional relationship to each.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource
 whose name is computed (`$"{prefix}-db"`), a reference to a resource a helper in
-another file returns, or a `WaitFor` on a value that isn't a resource the file
-declares.
+a package or another project returns, or a `WaitFor` on a value that isn't a
+resource the AppHost declares.
 
 ## Options
 
@@ -120,11 +139,13 @@ declares.
 |---|---|
 | `exclude` | Array of globs to skip, in addition to bin and obj directories. |
 | `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+| `includeTests` | Set true to read AppHosts in test projects too (a project that sets IsTestProject or references a test SDK or framework, or a tests directory); by default they are skipped. |
 
 <!-- end generated: inputs -->
 
 For example, `"include": ["src/Shop.AppHost/**"]` reads one AppHost of a
-repository with several.
+repository with several, and `"includeTests": true` also draws the AppHosts test
+fixtures build.
 
 ## What a comparison shows
 
@@ -157,9 +178,9 @@ collapses unchanged parts of it.
 - It reads source, not the running app model: integrations' default images,
   ports and companion containers (`WithPgAdmin`, `WithRedisInsight`) aren't
   modeled, and their calls are listed in `data.calls`.
-- Helper methods are followed only within the same file. A resource added by a
-  helper in another file, or in a package, isn't drawn, and references to it are
-  listed as unresolved.
+- Helper methods are followed only within the AppHost's project. A resource
+  added by a helper in a package or another project isn't drawn, and references
+  to it are listed as unresolved.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
 - Kinds come from method names. An integration that isn't in the table above is

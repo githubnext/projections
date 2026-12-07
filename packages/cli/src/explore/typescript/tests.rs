@@ -811,6 +811,66 @@ fn the_install_hint_names_the_repository_package_manager() {
 }
 
 #[test]
+fn a_workspace_member_installs_with_its_workspace_root_package_manager() {
+    // A Yarn workspace, one of whose members still has a bun.lockb from before it joined.
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path();
+    for member in ["packages/embeds/embed-core", "packages/embeds/embed-react", "tools/script"] {
+        std::fs::create_dir_all(project.join(member)).unwrap();
+    }
+    std::fs::write(
+        project.join("package.json"),
+        r#"{"packageManager": "yarn@4.12.0", "workspaces": ["packages/*", "packages/embeds/*", "!packages/embeds/legacy"]}"#,
+    )
+    .unwrap();
+    std::fs::write(project.join("packages/embeds/embed-core/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    assert_eq!(install_command(project, "packages/embeds/embed-react"), "yarn install");
+    // The root's lockfile, when it has one, as for any member.
+    std::fs::write(project.join("yarn.lock"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    // Outside the workspaces (or excluded from them), a project's own lockfile still decides.
+    std::fs::write(project.join("tools/script/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "tools/script"), "bun install");
+    std::fs::create_dir_all(project.join("packages/embeds/legacy")).unwrap();
+    std::fs::write(project.join("packages/embeds/legacy/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/legacy"), "bun install");
+    // pnpm lists them in pnpm-workspace.yaml.
+    let pnpm = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(pnpm.path().join("apps/web")).unwrap();
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages:\n  - 'apps/*' # applications\n").unwrap();
+    std::fs::write(pnpm.path().join("pnpm-lock.yaml"), "").unwrap();
+    std::fs::write(pnpm.path().join("apps/web/package-lock.json"), "{}").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages: ['apps/*']\n").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    // An npm workspace that says so with packageManager alone; braces and classes in its patterns.
+    let npm = tempfile::tempdir().unwrap();
+    for member in ["packages/core", "tools/a1"] {
+        std::fs::create_dir_all(npm.path().join(member)).unwrap();
+        std::fs::write(npm.path().join(member).join("bun.lockb"), "").unwrap();
+    }
+    std::fs::write(
+        npm.path().join("package.json"),
+        r#"{"packageManager": "npm@10.9.0", "workspaces": ["packages/{core,ui}", "tools/[ab]*"]}"#,
+    )
+    .unwrap();
+    assert_eq!(install_command(npm.path(), "packages/core"), "npm install");
+    assert_eq!(install_command(npm.path(), "tools/a1"), "npm install");
+    // `**/` may stand for no directory; a workspace nested in a repository with another lockfile above answers alone.
+    let nested = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(nested.path().join("tools/sdk/packages/sdk")).unwrap();
+    std::fs::write(nested.path().join("package-lock.json"), "{}").unwrap();
+    std::fs::write(
+        nested.path().join("tools/sdk/package.json"),
+        r#"{"packageManager": "yarn@4.12.0", "workspaces": ["packages/**/sdk"]}"#,
+    )
+    .unwrap();
+    std::fs::write(nested.path().join("tools/sdk/packages/sdk/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(nested.path(), "tools/sdk/packages/sdk"), "yarn install");
+}
+
+#[test]
 fn a_package_exporting_no_code_needs_its_entry_points_rather_than_an_empty_map() {
     let (root, files) = repository(&[
         (

@@ -56,8 +56,8 @@ The most stdout a tool may write: the extraction limit.
 pub const MAX_UPSTREAM_BYTES: usize = _
 ```
 
-Room for upstream extractions: up to eight, each within the 8 MiB bound on
-an extractor's output.
+Room for upstream extractions: up to eight, together twice the 128 MiB the
+largest extractor output may be.
 
 ## Functions
 

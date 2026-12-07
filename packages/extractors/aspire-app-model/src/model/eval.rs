@@ -10,10 +10,14 @@ impl Evaluator<'_, '_> {
         match expr {
             Expr::Str(Some(text)) => Value::Str(text.clone()),
             Expr::Str(None) | Expr::Lambda | Expr::Other(_) => Value::Unknown,
-            Expr::Name(name) => self.lookup(name),
+            Expr::Name(name) => match self.find(name) {
+                Some(value) => value,
+                None => self.constant(expr),
+            },
             Expr::Member { target, name } => match self.eval(target) {
                 Value::Resource(resource) if name == "Resource" => Value::Resource(resource),
                 Value::Resource(resource) | Value::Part(resource, _) => Value::Part(resource, None),
+                Value::Unknown => self.constant(expr),
                 _ => Value::Unknown,
             },
             Expr::Concat(parts) => {
@@ -44,6 +48,8 @@ impl Evaluator<'_, '_> {
     }
 
     pub(super) fn call(&mut self, target: Option<&Expr>, name: &str, generics: &[String], args: &[Arg], line: usize) -> Value {
+        // `this.Method()` calls the same instance's method, as `Method()` does.
+        let target = target.filter(|target| !matches!(target, Expr::Name(name) if name == "this"));
         let Some(target) = target else {
             let values = self.values(args);
             return match self.helper(name, false, args) {
@@ -105,18 +111,39 @@ impl Evaluator<'_, '_> {
         }
     }
 
+    /// The `const` field a name not bound here names (`WebApi`, `Services.WebApi`): one the file's classes declare or
+    /// import with `using static`, or one any class of the AppHost's or its referenced projects' source declares.
+    fn constant(&self, expr: &Expr) -> Value {
+        let constants = &self.app.constants;
+        let found = match expr {
+            Expr::Name(name) => constants.simple(name, self.file, self.imports.get(self.file).map_or(&[], Vec::as_slice)),
+            // A variable, even one whose value is unknown, hides a type of its name.
+            _ => crate::constants::dotted(expr)
+                .filter(|path| path.starts_with("global::") || path.split('.').next().is_none_or(|root| self.find(root).is_none()))
+                .and_then(|path| constants.qualified(&path)),
+        };
+        found.map_or(Value::Unknown, Value::Str)
+    }
+
     pub(super) fn values(&mut self, args: &[Arg]) -> Vec<Value> {
         args.iter().map(|arg| self.eval(&arg.value)).collect()
     }
 
-    /// The helper this file declares that a call to `name` runs: an extension method when the call has a receiver.
+    /// The helper a call to `name` runs: an extension method when the call has a receiver. One the file being read
+    /// declares, else one another file of the AppHost's project does.
     pub(super) fn helper(&self, name: &str, extension: bool, args: &[Arg]) -> Option<usize> {
-        self.methods.iter().position(|method| {
+        let matches = |method: &&crate::parse::Method| {
             let receiver = method.parameters.first().is_some_and(|p| p.receiver);
             let rest: Vec<&Parameter> = method.parameters.iter().filter(|p| !p.receiver).collect();
             let required = rest.iter().filter(|p| p.default.is_none()).count();
             method.name == name && receiver == extension && args.len() <= rest.len() && args.len() >= required
-        })
+        };
+        let found = |own: bool| {
+            self.methods
+                .iter()
+                .position(|method| (method.file == self.file) == own && matches(&method) && (own || !method.local))
+        };
+        found(true).or_else(|| found(false))
     }
 
     pub(super) fn inline(&mut self, index: usize, receiver: Option<Value>, args: &[Arg], values: Vec<Value>, line: usize) -> Value {
@@ -138,6 +165,8 @@ impl Evaluator<'_, '_> {
             frame.locals.insert(parameter.name.clone(), receiver.clone());
         }
         let rest: Vec<&Parameter> = parameters.collect();
+        // A helper in another file reads its defaults and body there: its constants, not the caller's variables.
+        let caller = std::mem::replace(&mut self.file, method.file);
         // An unnamed argument is its position's parameter, as C# binds it: named ones before it are in position.
         for (index, (arg, value)) in args.iter().zip(values).enumerate() {
             let parameter = match &arg.name {
@@ -159,6 +188,7 @@ impl Evaluator<'_, '_> {
             Body::Block(items) => self.items(items),
             Body::Expression(expr) => Some(self.eval(expr)),
         };
+        self.file = caller;
         let frame = self.frames.pop().unwrap_or_default();
         self.conditional -= frame.diverged;
         let mut returns = frame.returns;
@@ -184,7 +214,7 @@ struct Call<'c> {
 /// Whether `expr` names `DistributedApplication`, qualified (`Aspire.Hosting.DistributedApplication`) or not.
 fn distributed_application(expr: &Expr) -> bool {
     match expr {
-        Expr::Name(name) | Expr::Member { name, .. } => name == "DistributedApplication",
+        Expr::Name(name) | Expr::Member { name, .. } => name.trim_start_matches("global::") == "DistributedApplication",
         _ => false,
     }
 }

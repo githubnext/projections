@@ -2,6 +2,7 @@
 import Type from 'typebox'
 import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
 import {DefinitionSchema, Identifier} from './definition.js'
+import {PrepareStepSchema} from './environment.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
 // Explore --------------------------------------------------------------------------------------------------------
@@ -10,7 +11,19 @@ import {annotated, Closed, define, Dictionary} from './support.js'
 export const CandidateNeedSchema = define(
   'cli/explore',
   'need',
-  Closed({kind: Type.Enum(['configuration', 'install']), message: Type.String()}),
+  Closed({
+    kind: Type.Enum(['configuration', 'install', 'build', 'environment'], {
+      description:
+        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).',
+    }),
+    message: Type.String(),
+    blocking: Type.Optional(
+      Type.Boolean({
+        description: "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+      }),
+    ),
+    prepare: Type.Optional(PrepareStepSchema),
+  }),
 )
 
 /** The JSON Schema of one explore candidate, `cli/explore#/$defs/candidate`: a built-in projection that applies, as a trial definition. */
@@ -25,7 +38,16 @@ export const CandidateSchema = define(
       extractor: Identifier,
       schema: Type.String({description: 'The domain schema its extractions use, such as `graph/v0`.'}),
       renderer: Type.String(),
-      requiresTrust: Type.Boolean(),
+      requiresTrust: Type.Boolean({
+        description:
+          "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+      }),
+      prepares: Type.Optional(
+        Type.Array(Type.String(), {
+          description:
+            "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+        }),
+      ),
       timeoutMs: Type.Optional(
         Type.Integer({
           minimum: 1,

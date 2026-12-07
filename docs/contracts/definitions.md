@@ -183,7 +183,9 @@ still override in the UI:
   (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
   update that only adds or drops transitive packages. Without it, no change is
   version-only. `projections explore` and `projections init` fill it in for the
-  built-in dependency and GitHub Actions extractors. Leave it out of a
+  built-in dependency and GitHub Actions extractors, and when `projections init`
+  replaces a projection's extractor it replaces this list with the new
+  extractor's, removing it for a command or starter. Leave it out of a
   projection whose versions are what it shows, such as one of releases. It never
   changes an extraction, a comparison or a picture.
 
@@ -202,9 +204,10 @@ gets extracted or compared.
 
 The **definition digest** is `sha256:` computed over the RFC 8785 canonical JSON
 of the definition **without `presentation`**, followed by the path and content
-bytes of every file under the declared sources in sorted path order (Git blob
-contents for a commit, or working-tree bytes otherwise). Leaving `presentation`
-out of the digest means tweaking a viewer default never invalidates existing
-extractions—two extractions whose definitions differ only in `presentation`
-share the same digest and compare cleanly, with viewers picking up the
-presentation recorded on the after extraction.
+bytes of every file under the extractor's and comparator's declared sources (not
+the renderer's, which never changes what is extracted or compared) in sorted
+path order (Git blob contents for a commit, or working-tree bytes otherwise).
+Leaving `presentation` out of the digest means tweaking a viewer default never
+invalidates existing extractions—two extractions whose definitions differ only
+in `presentation` share the same digest and compare cleanly, with viewers
+picking up the presentation recorded on the after extraction.

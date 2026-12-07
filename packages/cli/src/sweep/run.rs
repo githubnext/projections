@@ -238,6 +238,10 @@ impl Sweep<'_> {
             }
             self.finish(projection, commit);
         }
+        // Between revisions, the toolchain caches the extractors built into go back under their budgets.
+        if let Ok(base) = self.runner.cache_base() {
+            crate::toolchain_caches::maintain(&base);
+        }
     }
 
     /// Whether `id` stopped on timeouts, recording `commit` as skipped for it if so.

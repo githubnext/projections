@@ -78,7 +78,8 @@ impl Runner {
     /// explore made from the working tree, its `execution.prepare` naming the working tree's prepare steps. Its program
     /// is the working tree, as an adopted definition's not yet committed is.
     pub(super) fn proposal_program(&self, program: &Revision, definition: &Value) -> Result<Option<Revision>> {
-        let Some(id) = definition["id"].as_str() else {
+        // Already the working tree (a sweep's program, say): nothing to capture again.
+        let Some(id) = definition["id"].as_str().filter(|_| program.is_commit()) else {
             return Ok(None);
         };
         if !self.trials.iter().any(|trial| trial["id"] == id) || self.without_trials().defines(program, id)? {

@@ -13,42 +13,79 @@ impl Evaluator<'_, '_> {
                     if parse::method(tokens, None).is_some() {
                         continue;
                     }
-                    if let Some(value) = self.statement(tokens) {
+                    let entered = self.enter(tokens.first().map_or(0, |token| token.line));
+                    let returned = self.statement(tokens);
+                    self.leave(entered);
+                    if let Some(value) = returned {
                         return Some(value);
                     }
                 }
                 Item::Block { head, body } => {
-                    if let Some(method) = parse::method(head, Some(body)) {
-                        // An entry point runs; any other method runs only when called.
-                        if method.name == "Main" && self.frames.is_empty() {
-                            self.items(body);
-                        }
-                        continue;
-                    }
-                    let conditional = head.first().is_some_and(|t| CONDITIONS.iter().any(|word| t.keyword(word)))
-                        || head.iter().any(|t| t.keyword("case") || t.keyword("default"));
-                    // `x = y switch {`, a `using (var x = …)` block and the like read their head too.
-                    if head.first().is_some_and(|t| t.keyword("using")) {
-                        self.statement(head);
-                    }
-                    let scoped = head
-                        .first()
-                        .is_some_and(|t| t.keyword("foreach"))
-                        .then(|| self.foreach(head))
-                        .flatten();
-                    self.conditional += usize::from(conditional);
-                    let returned = self.items(body);
-                    self.conditional -= usize::from(conditional);
-                    if let Some((name, previous)) = scoped {
-                        self.restore(&name, previous);
-                    }
-                    if returned.is_some() && !self.frames.is_empty() {
+                    let entered = self.enter(head.first().map_or(0, |token| token.line));
+                    let returned = self.block(head, body);
+                    self.leave(entered);
+                    if returned.is_some() {
                         return returned;
                     }
                 }
             }
         }
         None
+    }
+
+    /// Enters the conditional compilation branches enclosing `line` of the file being read that the known symbols
+    /// don't decide, beyond those already entered: what is read there is conditional. How many it entered, for
+    /// [`Self::leave`].
+    pub(super) fn enter(&mut self, line: usize) -> usize {
+        let Some(conditions) = self.conditions.get(self.file) else {
+            return 0;
+        };
+        let new: Vec<String> = conditions
+            .at(line)
+            .iter()
+            .filter(|clause| !self.directives.contains(clause))
+            .cloned()
+            .collect();
+        self.directives.extend(new.iter().cloned());
+        self.conditional += usize::from(!new.is_empty());
+        new.len()
+    }
+
+    pub(super) fn leave(&mut self, entered: usize) {
+        if entered > 0 {
+            self.directives.truncate(self.directives.len() - entered);
+            self.conditional -= 1;
+        }
+    }
+
+    /// Reads a block: a method's declaration (an entry point runs), or a statement with a body, whose `return` ends
+    /// the helper being followed.
+    fn block(&mut self, head: &[Token], body: &[Item]) -> Option<Value> {
+        if let Some(method) = parse::method(head, Some(body)) {
+            // An entry point runs; any other method runs only when called.
+            if method.name == "Main" && self.frames.is_empty() {
+                self.items(body);
+            }
+            return None;
+        }
+        let conditional = head.first().is_some_and(|t| CONDITIONS.iter().any(|word| t.keyword(word)))
+            || head.iter().any(|t| t.keyword("case") || t.keyword("default"));
+        // `x = y switch {`, a `using (var x = …)` block and the like read their head too.
+        if head.first().is_some_and(|t| t.keyword("using")) {
+            self.statement(head);
+        }
+        let scoped = head
+            .first()
+            .is_some_and(|t| t.keyword("foreach"))
+            .then(|| self.foreach(head))
+            .flatten();
+        self.conditional += usize::from(conditional);
+        let returned = self.items(body);
+        self.conditional -= usize::from(conditional);
+        if let Some((name, previous)) = scoped {
+            self.restore(&name, previous);
+        }
+        returned.filter(|_| !self.frames.is_empty())
     }
 
     pub(super) fn statement(&mut self, tokens: &[Token]) -> Option<Value> {

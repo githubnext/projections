@@ -5,6 +5,7 @@
 use super::{BUILTINS, Version, built, executable, host_list};
 use regex::Regex;
 use serde_json::Value;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -12,8 +13,12 @@ use std::sync::LazyLock;
 /// OpenAPI document, unless `OpenApiGenerateDocuments` is false.
 const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 
+/// Projects followed at most from a built project through its project references, transitively.
+const MAX_PROJECTS: usize = 64;
+
 /// What the .NET built-in `definition` of the project at `project`, in the checkout at `root`, needs installed to
-/// build a project whose build runs the application it builds (generating an OpenAPI document): the target
+/// build a project whose build runs the application it builds (generating an OpenAPI document), or one that
+/// references such a project, which its build builds too (an Aspire AppHost referencing its web project): the target
 /// framework's runtime, which an SDK of a later .NET doesn't provide. `None` when every runtime is there, when the
 /// build runs nothing (or may not: a property it depends on is set to turn it off anywhere), when the definition only
 /// restores or reads a snapshot or assembly, or when telling would mean running the checkout's own `dotnet` (or there
@@ -25,58 +30,110 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     }
     let inputs = &definition["inputs"];
     let dotnet = executable(root, inputs)?.ok()?;
+    let checkout = root.canonicalize().ok()?;
+    let base = project.canonicalize().ok()?;
+    let mut installed: Option<Option<Vec<(String, String)>>> = None;
     built(id, inputs)?.into_iter().find_map(|file| {
-        let msbuild = Msbuild::read(root, &project.join(&file))?;
-        let off = msbuild.assignments("OpenApiGenerateDocuments").iter().any(|value| value.eq_ignore_ascii_case("false"));
-        if off || !msbuild.references(OPENAPI_AT_BUILD) {
-            return None;
-        }
-        let mut frameworks = vec!["Microsoft.NETCore.App"];
-        if msbuild.web() {
-            frameworks.push("Microsoft.AspNetCore.App");
-        }
-        let installed = runtimes(&dotnet)?;
-        let major_roll = msbuild
-            .assignments("RollForward")
-            .iter()
-            .any(|policy| policy.eq_ignore_ascii_case("Major") || policy.eq_ignore_ascii_case("LatestMajor"));
-        // `inputs.framework` builds only that one of several.
-        let selected = inputs["framework"].as_str();
-        msbuild
-            .target_frameworks()
-            .into_iter()
-            .filter(|(written, ..)| selected.is_none_or(|selected| selected.eq_ignore_ascii_case(written)))
-            .find_map(|(written, major, minor)| {
-                let accepts =
-                    |version: &Version| (version.major == major && version.minor >= minor) || (major_roll && version.major > major);
-                let missing = frameworks.iter().find(|framework| {
-                    !installed
-                        .iter()
-                        .any(|(name, version)| name == *framework && Version::parse(version).is_some_and(|version| accepts(&version)))
-                })?;
-                let has: Vec<&str> = installed
-                    .iter()
-                    .filter(|(name, _)| name == missing)
-                    .map(|(_, version)| version.as_str())
-                    .collect();
-                let has = if has.is_empty() {
-                    format!("no {missing} runtime")
-                } else {
-                    format!("only {missing} {}", has.join(", "))
+        let start = project.join(&file);
+        // The project built, then each project it references, nearest first: its build builds them too.
+        let mut queue = VecDeque::from([(start.clone(), None::<String>)]);
+        let mut seen = vec![start.canonicalize().ok()?];
+        while let Some((path, via)) = queue.pop_front() {
+            let Some(msbuild) = Msbuild::read(root, &path) else { continue };
+            let directory = path.parent()?.to_owned();
+            for reference in msbuild.project_references() {
+                let referenced = directory.join(&reference);
+                let Ok(canonical) = referenced.canonicalize() else { continue };
+                if canonical.starts_with(&checkout) && !seen.contains(&canonical) && seen.len() < MAX_PROJECTS {
+                    let shown = canonical.strip_prefix(&base).unwrap_or(&canonical).to_string_lossy().replace('\\', "/");
+                    seen.push(canonical);
+                    queue.push_back((referenced, Some(shown)));
+                }
+            }
+            let off = msbuild.assignments("OpenApiGenerateDocuments").iter().any(|value| value.eq_ignore_ascii_case("false"));
+            if off || !msbuild.references(OPENAPI_AT_BUILD) {
+                continue;
+            }
+            let installed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref()?;
+            // `inputs.framework` builds only that one of the built project's several.
+            let selected = via.is_none().then(|| inputs["framework"].as_str()).flatten();
+            if let Some(missing) = missing(&msbuild, installed, selected) {
+                let subject = match &via {
+                    None => format!("{file} targets {}", missing.written),
+                    Some(referenced) => format!(
+                        "{file} references {referenced}, which its build builds; {referenced} targets {}",
+                        missing.written
+                    ),
                 };
+                let Missing { framework, major, minor, has, .. } = missing;
                 // The ASP.NET Core runtime download includes Microsoft.AspNetCore.App; the .NET runtime's doesn't.
-                let runtime = if *missing == "Microsoft.AspNetCore.App" {
+                let runtime = if framework == "Microsoft.AspNetCore.App" {
                     "ASP.NET Core runtime"
                 } else {
                     "runtime"
                 };
                 let fails = "so .NET extraction fails with \"You must install or update .NET to run this application\"";
-                Some(format!(
-                    "{file} targets {written}, and its build runs the application ({OPENAPI_AT_BUILD}, to generate its OpenAPI document) on the {missing} {major}.{minor} runtime, but {} has {has}, {fails}: install the .NET {major}.{minor} {runtime} or SDK (https://dotnet.microsoft.com/download/dotnet/{major}.{minor})",
+                return Some(format!(
+                    "{subject}, and its build runs the application ({OPENAPI_AT_BUILD}, to generate its OpenAPI document) on the {framework} {major}.{minor} runtime, but {} has {has}, {fails}: install the .NET {major}.{minor} {runtime} or SDK (https://dotnet.microsoft.com/download/dotnet/{major}.{minor})",
                     dotnet.display()
-                ))
-            })
+                ));
+            }
+        }
+        None
     })
+}
+
+/// A shared framework a project's target framework runs on that isn't installed.
+struct Missing {
+    /// The target framework, as written (`net10.0`).
+    written: String,
+    framework: &'static str,
+    major: u64,
+    minor: u64,
+    /// What is installed of it instead.
+    has: String,
+}
+
+/// The first shared framework one of the project's target frameworks (only `selected`, when set) runs on that isn't
+/// among `installed`, as `dotnet --list-runtimes` lists them.
+fn missing(msbuild: &Msbuild, installed: &[(String, String)], selected: Option<&str>) -> Option<Missing> {
+    let mut frameworks = vec!["Microsoft.NETCore.App"];
+    if msbuild.web() {
+        frameworks.push("Microsoft.AspNetCore.App");
+    }
+    let major_roll = msbuild
+        .assignments("RollForward")
+        .iter()
+        .any(|policy| policy.eq_ignore_ascii_case("Major") || policy.eq_ignore_ascii_case("LatestMajor"));
+    msbuild
+        .target_frameworks()
+        .into_iter()
+        .filter(|(written, ..)| selected.is_none_or(|selected| selected.eq_ignore_ascii_case(written)))
+        .find_map(|(written, major, minor)| {
+            let accepts = |version: &Version| (version.major == major && version.minor >= minor) || (major_roll && version.major > major);
+            let framework = *frameworks.iter().find(|framework| {
+                !installed
+                    .iter()
+                    .any(|(name, version)| name == *framework && Version::parse(version).is_some_and(|version| accepts(&version)))
+            })?;
+            let has: Vec<&str> = installed
+                .iter()
+                .filter(|(name, _)| name == framework)
+                .map(|(_, version)| version.as_str())
+                .collect();
+            let has = if has.is_empty() {
+                format!("no {framework} runtime")
+            } else {
+                format!("only {framework} {}", has.join(", "))
+            };
+            Some(Missing {
+                written,
+                framework,
+                major,
+                minor,
+                has,
+            })
+        })
 }
 
 static ELEMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<([A-Za-z_][\w.-]*)((?:\s[^<>]*?)?)/?>").expect("valid pattern"));
@@ -166,6 +223,20 @@ impl Msbuild {
                     })
                     .collect()
             })
+            .collect()
+    }
+
+    /// The `Include` of each `ProjectReference`, relative to the project file's directory, with `/` separators.
+    fn project_references(&self) -> Vec<String> {
+        self.elements(&["ProjectReference"])
+            .into_iter()
+            .flat_map(|attributes| {
+                attributes
+                    .into_iter()
+                    .filter(|(name, value)| name == "include" && !value.contains("$("))
+                    .flat_map(|(_, value)| value.split(';').map(|item| item.trim().replace('\\', "/")).collect::<Vec<_>>())
+            })
+            .filter(|reference| !reference.is_empty())
             .collect()
     }
 
@@ -319,6 +390,27 @@ mod tests {
             assert!(missing.contains("has only Microsoft.NETCore.App 11.0.0"), "{missing}");
             assert!(missing.contains("install the .NET 10.0 runtime or SDK"), "{missing}");
         }
+        // A project that references it builds it too, as an Aspire AppHost builds its web project, however the
+        // reference's path is written.
+        std::fs::create_dir_all(checkout.join("src/AppHost")).unwrap();
+        std::fs::write(
+            checkout.join("src/AppHost/AppHost.csproj"),
+            "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><ItemGroup><ProjectReference Include=\"..\\Web\\Web.csproj\" /></ItemGroup></Project>",
+        )
+        .unwrap();
+        let apphost = |dotnet: &std::path::Path| {
+            let inputs = json!({"project": "src/AppHost/AppHost.csproj", "dotnet": dotnet.display().to_string()});
+            super::runtime_need(checkout, checkout, &json!({"extractor": "dotnet-public-api", "inputs": inputs}))
+        };
+        let missing = apphost(&later).unwrap();
+        assert!(
+            missing.starts_with(
+                "src/AppHost/AppHost.csproj references src/Web/Web.csproj, which its build builds; src/Web/Web.csproj targets net10.0, and its build runs the application"
+            ),
+            "{missing}"
+        );
+        assert!(missing.contains("install the .NET 10.0 runtime or SDK"), "{missing}");
+        assert_eq!(apphost(&both), None);
         // A restore runs nothing, and an installed 10.0 runtime is enough.
         assert_eq!(need("nuget-dependencies", &later), None);
         assert_eq!(need("dotnet-di", &both), None);

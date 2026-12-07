@@ -25,6 +25,8 @@ const DATABASE_SERVERS: [&str; 17] = [
     "AddKurrentDB",
     "AddEventStore",
 ];
+/// A database that is a file rather than a server's (SQLite's).
+const DATABASES: [&str; 1] = ["AddSqlite"];
 const CACHES: [&str; 6] = [
     "AddRedis",
     "AddGarnet",
@@ -71,7 +73,7 @@ pub(crate) fn kind(method: &str) -> &'static str {
         "external-service"
     } else if is(&DATABASE_SERVERS) {
         "database-server"
-    } else if method.ends_with("Database") {
+    } else if is(&DATABASES) || method.ends_with("Database") {
         "database"
     } else if is(&CACHES) {
         "cache"

@@ -213,7 +213,15 @@ fn app_host(cx: &Context, files: &[String], projects: &BTreeMap<String, Vec<Stri
         ..AppHost::default()
     };
     if let Some(project) = project {
-        for (reference, resource) in references(&cx.read_source(&project)?) {
+        let text = cx.read_source(&project)?;
+        // The symbols its `#if`s read: what the project file, and the `Directory.Build.props` and `.targets` imported
+        // around it, define.
+        let read = |file: &str| cx.read_source(file).ok();
+        let mut texts = msbuild::imported(files, directory, "Directory.Build.props", read);
+        texts.push(text.clone());
+        texts.extend(msbuild::imported(files, directory, "Directory.Build.targets", read));
+        app.symbols = lexer::Symbols::new(msbuild::defined_symbols(texts.iter().map(String::as_str)));
+        for (reference, resource) in references(&text) {
             if resource {
                 add_project(&mut app, &reference);
             } else {

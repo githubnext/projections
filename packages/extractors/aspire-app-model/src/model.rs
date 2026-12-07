@@ -36,6 +36,8 @@ pub(crate) struct AppHost {
     pub project_files: BTreeMap<String, String>,
     /// The `const` fields its source and the projects it references declare.
     pub constants: Constants,
+    /// The conditional compilation symbols its project defines (`<DefineConstants>`).
+    pub symbols: crate::lexer::Symbols,
     pub resources: BTreeMap<String, Resource>,
     pub edges: BTreeMap<(String, String, String), Edge>,
     pub unresolved: Vec<Unresolved>,
@@ -52,6 +54,9 @@ impl AppHost {
 #[derive(Debug)]
 pub(crate) struct Resource {
     pub name: String,
+    /// The condition of the conditional compilation branch (`#if`) that adds it, when the known symbols don't decide
+    /// it: a resource of the same name in another branch is another resource.
+    pub condition: Option<String>,
     pub kind: &'static str,
     pub data: Map<String, Json>,
     pub endpoints: BTreeMap<String, Map<String, Json>>,
@@ -137,11 +142,18 @@ pub(crate) fn evaluate(app: &mut AppHost, file: &str, source: &str) {
 /// Reads one source file of `app`, following calls into the helpers it and `others` (file, source), the AppHost
 /// project's other files, declare.
 pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others: &[(String, String)]) {
-    let tokens = crate::lexer::lex(source);
+    let lexed = crate::lexer::lex_with(source, &app.symbols);
+    let tokens = lexed.tokens;
     let items = parse::items(&tokens);
+    let mut conditions = HashMap::new();
+    conditions.insert(file.to_owned(), lexed.conditions);
     let other_tokens: Vec<(&str, Vec<crate::lexer::Token>)> = others
         .iter()
-        .map(|(other, source)| (other.as_str(), crate::lexer::lex(source)))
+        .map(|(other, source)| {
+            let lexed = crate::lexer::lex_with(source, &app.symbols);
+            conditions.insert(other.clone(), lexed.conditions);
+            (other.as_str(), lexed.tokens)
+        })
         .collect();
     let other_items: Vec<(&str, Vec<Item>)> = other_tokens.iter().map(|(other, tokens)| (*other, parse::items(tokens))).collect();
     let mut methods = Vec::new();
@@ -169,6 +181,8 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
         globals: HashMap::new(),
         frames: Vec::new(),
         conditional: 0,
+        conditions,
+        directives: Vec::new(),
     };
     evaluator.items(&items);
     // A method of this file that creates a builder and that nothing in the file calls, such as a class's instance
@@ -304,6 +318,11 @@ struct Evaluator<'a, 'm> {
     frames: Vec<Frame>,
     /// How many conditions or loops enclose what is being read.
     conditional: usize,
+    /// Each file's conditional compilation branches that the known symbols don't decide, by line.
+    conditions: HashMap<String, crate::lexer::Conditions>,
+    /// The conditions of those that enclose what is being read (and the calls that led to it), each an operand of
+    /// `&&`.
+    directives: Vec<String>,
 }
 
 const CONDITIONS: [&str; 7] = ["if", "else", "while", "for", "foreach", "switch", "catch"];

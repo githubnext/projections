@@ -137,3 +137,68 @@ pub(crate) fn without_comments(text: &str) -> String {
     kept.push_str(rest);
     kept
 }
+
+/// The `name` files (`Directory.Build.props`) MSBuild imports into a project in `directory`, among `files`, outermost
+/// first: the nearest at or above it, and each further one above that the one below it imports.
+pub(crate) fn imported(files: &[String], directory: &str, name: &str, read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut from = Some(directory.to_owned());
+    while let Some(start) = from.take() {
+        let mut directory = start.as_str();
+        let file = loop {
+            let candidate = if directory == "." || directory.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{directory}/{name}")
+            };
+            if files.contains(&candidate) {
+                break Some(candidate);
+            }
+            if directory == "." || directory.is_empty() {
+                break None;
+            }
+            directory = parent(directory);
+        };
+        let Some(text) = file.as_deref().and_then(&read) else { break };
+        let text = without_comments(&text);
+        if directory != "." && !directory.is_empty() && elements(&text, "Import").iter().any(|attributes| attributes.contains(name)) {
+            from = Some(parent(directory).to_owned());
+        }
+        found.push(text);
+    }
+    found.reverse();
+    found
+}
+
+/// The conditional compilation symbols MSBuild files define, in import order: each `<DefineConstants>` that no
+/// condition (its own or its property group's) applies to, adding to the earlier ones when it names
+/// `$(DefineConstants)` and replacing them otherwise.
+pub(crate) fn defined_symbols<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut symbols: Vec<String> = Vec::new();
+    for text in texts {
+        let text = without_comments(text);
+        for group in text.split("<PropertyGroup").skip(1) {
+            let Some(open_end) = group.find('>') else { continue };
+            if group[..open_end].contains("Condition") {
+                continue;
+            }
+            let body = group[open_end..].split("</PropertyGroup").next().unwrap_or_default();
+            for element in body.split("<DefineConstants").skip(1) {
+                let Some(open_end) = element.find('>') else { continue };
+                if element[..open_end].contains("Condition") || element[..open_end].ends_with('/') {
+                    continue;
+                }
+                let value = element[open_end + 1..].split('<').next().unwrap_or_default();
+                if !value.contains("$(DefineConstants)") {
+                    symbols.clear();
+                }
+                for symbol in value.split([';', ',']).map(str::trim) {
+                    if !symbol.is_empty() && !symbol.contains("$(") && !symbols.iter().any(|known| known == symbol) {
+                        symbols.push(symbol.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    symbols
+}

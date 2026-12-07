@@ -1,4 +1,5 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {flushSync} from 'react-dom'
 import {fitScale, type ScrollStart} from '@githubnext/projections-renderer-kit'
 import {
   EmptyDomain,
@@ -30,6 +31,8 @@ import {FoldAliases} from './mass-folds.js'
 
 /** How long cards, rows and links move to a new layout of the schema. */
 const moveMs = 320
+/** The most one painted frame advances a move: a move spans at least eight frames, however long each takes. */
+const moveFrameMs = moveMs / 8
 
 /**
  * The frame to draw: `frame`, or while the schema moves to a new layout of the same `document` (a new `layout`, as
@@ -51,12 +54,18 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
     seen.current = {layout, document}
     // From what was drawn last, which may itself be mid-move.
     const from = drawn.current
-    let start: number | undefined
+    let last: number | undefined
+    let elapsed = 0
     let handle = 0
     const step = (now: number) => {
-      start ??= now
-      const t = Math.min(1, (now - start) / moveMs)
-      setMove(t >= 1 ? undefined : {from, mix: 1 - (1 - t) ** 3})
+      // A slow frame advances the move by at most `moveFrameMs`, so the schema still glides over several painted
+      // frames, rather than jumping most of the way at once after one long frame.
+      elapsed += last === undefined ? 0 : Math.min(now - last, moveFrameMs)
+      last = now
+      const t = Math.min(1, elapsed / moveMs)
+      // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
+      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: 1 - (1 - t) ** 3}))
       if (t < 1) handle = requestAnimationFrame(step)
     }
     setMove({from, mix: 0})

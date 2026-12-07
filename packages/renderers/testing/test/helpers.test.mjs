@@ -222,112 +222,41 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
-test('stable-layout takes a view scrolled to a change below the fold as a scroll, and still finds what moved or shifted', async () => {
-  // With highlighting the diff opens scrolled to its change, so every item sits 3639 px higher; one item also moves.
-  let highlighted = false
-  let moving = false
-  let scrolls = true
-  let beside = false
-  let fraction = 0
-  const items = ['a', 'b', 'c']
-  const sample = (key, index) => ({
-    key,
-    id: key,
-    box: [
-      0,
-      index * 40 -
-        (highlighted && !beside ? 3639 : 0) -
-        (highlighted && beside && key === (moving ? 'b' : 'a') ? 100 : 0) +
-        (highlighted && moving && key === 'c' ? 4 : 0) -
-        // Sampled to half pixels, as entitySamples rounds them.
-        (highlighted ? Math.round(fraction * 2) / 2 : 0),
-      10,
-      10,
-    ],
-    opacity: 1,
-    paint: 'plain',
-    text: key,
-    parts: [],
-    categories: {},
-  })
-  const driver = {
-    async load(_subject, options) {
-      highlighted = options.highlighting === 1
-      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}, steps: []}
-    },
-    seek: () => Promise.resolve(),
-    state: () => ({selections: []}),
-    async measure(call) {
-      if (call === 'samples') return items.map(sample)
-      if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
-      // The view scrolled by that much, or (a header added above every row) not at all; or only the box around one
-      // item scrolled, which moves no other.
-      if (call === 'scroll') {
-        const alone = [
-          ['a', [0, highlighted ? 100 : 0]],
-          ['b', [0, 0]],
-          ['c', [0, 0]],
-        ]
-        if (beside) return alone
-        return items.map(key => [key, [0, highlighted && scrolls ? 3639 + fraction : 0]])
-      }
-      return []
-    },
-    sleep: () => Promise.resolve(),
+test('stable-layout passes a diff that highlighting scrolls to its change, and fails one that status moves', async () => {
+  // A tall diff whose change is far below the fold: with highlighting, its scroll container shows the change, so every
+  // item's box is 3639 px higher, at the same place in what scrolls.
+  const check = async (moved, anchored = false) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    const measure = driver.measure
+    driver.measure = async call => {
+      if (call !== 'samples') return measure(call)
+      const on = loads.at(-1).highlighting === 1
+      return ['service', 'rpc'].map((id, index) => ({
+        key: id,
+        id,
+        box: [25, (on && !anchored ? -3615.5 : 23.5) + index * 40 + (on && moved && !anchored ? 4 : 0), 185.5, 15],
+        placed: [25, 23.5 + index * 40 + (on && moved ? 4 : 0)],
+        opacity: 1,
+        paint: 'plain',
+        text: id,
+        parts: [],
+        categories: {},
+      }))
+    }
+    const [result] = await runChecks(driver, subject, {checks: ['stable-layout']})
+    return result
   }
-  const [scroll] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(scroll.status, 'pass', scroll.details.join('\n'))
-  moving = true
-  const [shift] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(shift.status, 'fail')
-  assert.match(shift.details[0], /"c" is at \[0, 80, 10, 10\] without highlighting but \[0, -3555, 10, 10\] with it/u)
-  // Every row moved alike but nothing scrolled: a layout shift, every row of it.
-  moving = false
-  scrolls = false
-  const [header] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(header.status, 'fail')
-  assert.equal(header.details.filter(line => / is at /u.test(line)).length, 3)
-  // Scrolled a fraction of a pixel, its items sampled to half pixels: a scroll, not a shift.
-  scrolls = true
-  fraction = 0.2
-  const [fractional] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(fractional.status, 'pass', fractional.details.join('\n'))
-  fraction = 0
-  // Two scrollers side by side: the first scrolls its item; the other's item keeps its place, or moves and fails.
-  scrolls = true
-  beside = true
-  const [sideBySide] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(sideBySide.status, 'pass', sideBySide.details.join('\n'))
-  moving = true
-  const [besideMoved] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(besideMoved.status, 'fail')
-  assert.ok(
-    besideMoved.details.some(line => /"b" is at /u.test(line)),
-    besideMoved.details.join('\n'),
+  const scrolled = await check(false)
+  assert.equal(scrolled.status, 'pass', scrolled.details.join('\n'))
+  const moved = await check(true)
+  assert.equal(moved.status, 'fail')
+  assert.match(
+    moved.details[0],
+    /"service" is at \[25, 23.5, 185.5, 15\] in what scrolls around it without highlighting but \[25, 27.5, 185.5, 15\] with it/u,
   )
-})
-
-test('stable-layout takes a scroll of floating point noise as none', async () => {
-  let highlighted = false
-  const driver = {
-    async load(_subject, options) {
-      highlighted = options.highlighting === 1
-      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}, steps: []}
-    },
-    seek: () => Promise.resolve(),
-    state: () => ({selections: []}),
-    async measure(call) {
-      const item = {key: 'a', id: 'a', box: [10, 10, 10, 10], opacity: 1, paint: 'plain', text: 'a', parts: [], categories: {}}
-      if (call === 'samples') return [item]
-      if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
-      // One load scrolled by a ten-millionth of a pixel, the other not at all; the item hasn't moved.
-      if (call === 'scroll') return [['a', [highlighted ? 1e-7 : 0, 0]]]
-      return []
-    },
-    sleep: () => Promise.resolve(),
-  }
-  const [noise] = await runChecks(driver, subject, {checks: ['stable-layout']})
-  assert.equal(noise.status, 'pass', noise.details.join('\n'))
+  // A shift that a scroll hides (scroll anchoring keeps the moved item where it was in the viewport) still fails.
+  const anchored = await check(true, true)
+  assert.equal(anchored.status, 'fail')
 })
 
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {

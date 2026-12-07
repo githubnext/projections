@@ -57,7 +57,9 @@ dimensions. If that fit would shrink text below the 8 px opening floor
 (`openingFloorPx`), it opens at the floor instead, anchored to the top row
 (`contentStart`)—centered horizontally for top-to-bottom graphs, or at the
 drawing's top-left corner for left-to-right graphs (`'top-left'`) so the first
-layer is never past the left edge—and scrolls. When a focus request arrives
+layer is in view—and scrolls. The top row takes priority: when the first layer's
+top card and the drawing's left edge can't both fit, it opens on the top row,
+and the first layer can start past the left edge. When a focus request arrives
 (`RendererProps.focusRequest`, from the host's `InitPayload.focus` or its
 "changes only" filter), the canvas opens on that region (`focusArea`): fitted at
 up to 1× and never below the floor unless the request specifies `fit`, centered

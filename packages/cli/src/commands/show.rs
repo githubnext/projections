@@ -223,7 +223,8 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     // Without --definition-revision, a revision that doesn't define the projection is extracted with the working
     // tree's definition, as compare does.
     let (value, fallback) = runner.show_by_default(&id, reference, args.definition_revision.as_deref())?;
-    let said: Vec<String> = candidate.iter().chain(&fallback).cloned().collect();
+    let unprojected = runner.take_ci_notices();
+    let said: Vec<String> = candidate.iter().chain(&fallback).chain(&unprojected).cloned().collect();
     let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
     let text = || {
         let mut text = render::extraction(&value);

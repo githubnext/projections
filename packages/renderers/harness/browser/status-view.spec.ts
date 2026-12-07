@@ -49,25 +49,3 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   // Words only generated (\`::before\`) can't be measured, so they are never called out of view.
   expect(texts.get('fixture-generated')?.outOfView ?? []).toEqual([])
 })
-
-test("the scroll probe reports each item's own scroll, an item named __proto__ included", async ({page}, info) => {
-  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
-  const stage = await openStage(page, harnessInspector(), {scenario: 'code-statistics/long-cell', comparisonMode: 'diff'})
-  await stage.measure('settle')
-  await stage.frame.locator('body').evaluate(body => {
-    const fixture = document.createElement('div')
-    // Two scrollers side by side: only the first is scrolled.
-    fixture.innerHTML = `
-      <div style="display:flex;gap:8px">
-        <div class="fixture-first" style="height:40px;width:100px;overflow:auto"><div style="height:200px"><div data-entity-id="__proto__">first</div></div></div>
-        <div style="height:40px;width:100px;overflow:auto"><div style="height:200px"><div data-entity-id="fixture-second">second</div></div></div>
-      </div>`
-    body.prepend(fixture)
-    const first = fixture.querySelector('.fixture-first')
-    if (first) first.scrollTop = 30
-  })
-  const offsets = new Map(await stage.measure<[string, [number, number]][]>('scroll'))
-  const own = (key: string) => offsets.get(key)
-  const [, page0] = own('fixture-second') ?? [0, Number.NaN]
-  expect(own('__proto__')).toEqual([0, page0 + 30])
-})

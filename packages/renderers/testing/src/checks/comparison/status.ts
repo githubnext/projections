@@ -1,10 +1,9 @@
 // The checks of change status: in reserved space, and stated as text.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
-import type {EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
+import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import {changedEntities, pick} from './support.js'
-import {shifted} from './shifted.js'
 
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
@@ -14,13 +13,10 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 1})
       await sized(driver)
       const on = await samples(driver)
-      const scrollOn = await scrollOf(driver)
       const framedOn = await framed(driver)
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 'off'})
       await sized(driver)
-      const off = await samples(driver)
-      const scrollOff = await scrollOf(driver)
-      const moved = shifted(on, off, 'In the diff', scrollOn, scrollOff)
+      const moved = shifted(on, await samples(driver), 'In the diff')
       // Two loads of one diff that differ: say how each was framed, so a difference the frame makes shows.
       if (moved.length) moved.push(`In the diff, the frame with highlighting ${framedOn}; without it ${await framed(driver)}.`)
       failures.push(...moved)
@@ -92,20 +88,6 @@ function progressSamples(modes: readonly ComparisonMode[]): number[] {
   return modes.includes('animated') ? [0, 0.25, 0.5, 0.75, 1] : modes.some(mode => progressModes.includes(mode)) ? [0, 1] : []
 }
 
-/** How far each entity is scrolled (the probe's `scroll`), by sample key; none when the probe doesn't say. */
-async function scrollOf(driver: CheckDriver): Promise<Map<string, readonly [number, number]>> {
-  const entries = await driver.measure('scroll')
-  const found = new Map<string, readonly [number, number]>()
-  for (const entry of Array.isArray(entries) ? (entries as unknown[]) : []) {
-    if (!Array.isArray(entry)) continue
-    const [key, offset] = entry as unknown[]
-    if (typeof key === 'string' && Array.isArray(offset) && typeof offset[0] === 'number' && typeof offset[1] === 'number') {
-      found.set(key, [offset[0], offset[1]])
-    }
-  }
-  return found
-}
-
 /**
  * Waits, a bounded while, for the frame to reach the height the renderer last asked for. A load resolves at the
  * renderer's first painted frame, which a new frame paints at its initial height before the host has applied the
@@ -138,6 +120,32 @@ async function framed(driver: CheckDriver): Promise<string> {
  */
 async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
+}
+
+/**
+ * Entities that status moved or resized: each whose box differs with highlighting and without it, compared where it
+ * sits in what scrolls around it when both samples say (so highlighting that scrolls a change into view moves nothing,
+ * and a shift a scroll hides still counts), else in the viewport.
+ */
+function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
+  const failures: string[] = []
+  for (const [key, sample] of on) {
+    const other = off.get(key)
+    if (!other) continue
+    const [before, after] = other.placed && sample.placed ? [placedBox(other), placedBox(sample)] : [other.box, sample.box]
+    if (before.join(',') !== after.join(',')) {
+      const scrolled = before !== other.box ? ' in what scrolls around it' : ''
+      failures.push(
+        `${where}, "${key}" is at [${before.join(', ')}]${scrolled} without highlighting but [${after.join(', ')}] with it: status must not move or resize anything.`,
+      )
+    }
+  }
+  return failures
+}
+
+/** A sample's box where it sits in what scrolls around it: its `placed` corner, at its size. */
+function placedBox({placed = [0, 0], box}: EntitySample): number[] {
+  return [...placed, box[2], box[3]]
 }
 
 /** Entities whose change a status should name, with the word expected. */

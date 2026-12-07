@@ -318,6 +318,12 @@ pub fn declares_aspire_app_host(source: &str) -> bool {
     projections_extractor_aspire_app_model::declares_app_host(source)
 }
 
+/// What a projection of the Aspire AppHosts `app_hosts` reads, as `aspire-app-model` reads them, for the
+/// `execution.scope` explore proposes: their projects and the projects they reference. `None` for the whole repository.
+pub fn aspire_app_host_scope(app_hosts: &[&str], files: &[String], read: impl Fn(&str) -> Option<String>) -> Option<Vec<String>> {
+    projections_extractor_aspire_app_model::scope(app_hosts, files, read)
+}
+
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
 /// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
 pub fn scip_document_root<'a>(

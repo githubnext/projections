@@ -8,6 +8,7 @@
 
 mod configure;
 mod eval;
+mod objects;
 mod resources;
 mod statements;
 mod values;
@@ -83,6 +84,8 @@ enum Value {
     Str(String),
     /// What a condition chooses between: a variable assigned in a branch, a conditional expression, a helper's returns.
     Either(Vec<Value>),
+    /// An object or collection the source constructs: what it holds, each with the member that holds it when named.
+    Object(Vec<(Option<String>, Value)>),
     Unknown,
 }
 
@@ -118,6 +121,8 @@ struct Frame {
     /// What its `return`s under a condition give, and how many conditions that adds to what follows them.
     returns: Vec<Value>,
     diverged: usize,
+    /// Its type parameters, bound to the call's type arguments (`TProject` to `Projects.Api`).
+    types: HashMap<String, String>,
 }
 
 /// Nested helper calls followed at most.
@@ -144,6 +149,11 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
     for (other, items) in &other_items {
         collect_methods(items, &mut methods, false, None, other);
     }
+    let mut records = HashMap::new();
+    collect_records(&items, &mut records);
+    for (_, items) in &other_items {
+        collect_records(items, &mut records);
+    }
     let mut imports: HashMap<&str, Vec<String>> = HashMap::new();
     imports.insert(file, constants::imports(&tokens));
     for (other, tokens) in &other_tokens {
@@ -154,6 +164,7 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
         file,
         main_file: file,
         methods: &methods,
+        records,
         imports,
         globals: HashMap::new(),
         frames: Vec::new(),
@@ -172,7 +183,24 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
     };
     for (index, method) in methods.iter().enumerate() {
         if own(&method) && !method.local && method.name != "Main" && creates_builder(&method.body) && uncalled(&method.name) {
-            evaluator.inline(index, None, &[], Vec::new(), 0);
+            evaluator.inline(index, None, &[], Vec::new(), &[], 0);
+        }
+    }
+}
+
+/// The positional records (and classes with a primary constructor) `items` declare, by name: their properties in
+/// order, which `new Services(api, identity)` sets.
+fn collect_records(items: &[Item], records: &mut HashMap<String, Vec<String>>) {
+    for item in items {
+        let head = match item {
+            Item::Statement(tokens) => tokens,
+            Item::Block { head, body } => {
+                collect_records(body, records);
+                head
+            }
+        };
+        if let Some((name, parameters)) = parse::primary_constructor(head) {
+            records.entry(name).or_insert(parameters);
         }
     }
 }
@@ -267,6 +295,8 @@ struct Evaluator<'a, 'm> {
     /// The AppHost's file, whose variables are `globals`.
     main_file: &'m str,
     methods: &'a [Method<'m>],
+    /// The positional records the AppHost's project declares: their properties, in order.
+    records: HashMap<String, Vec<String>>,
     /// The classes each file imports with `using static`, whose constants it names unqualified.
     imports: HashMap<&'m str, Vec<String>>,
     globals: HashMap<String, Value>,

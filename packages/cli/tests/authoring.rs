@@ -173,6 +173,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
         definition["extractor"]["command"][1], ".github/projections/flags/extract.py",
         "the extractor is kept"
     );
+    // The starter only reads the revision's files, so the environment's prepare steps never run for it.
+    assert_eq!(definition["extractor"]["access"], "files");
     assert_eq!(definition["renderer"]["bundle"], ".github/projections/flags/renderer/dist");
     assert_eq!(definition["comparator"], ".github/projections/flags/flags.comparator.yaml");
     assert!(
@@ -2453,7 +2455,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     assert!(!root.join(".github/workflows").exists());
     let guide = succeed(cli(root, &["help", "agents", "ci"]));
     assert!(guide.starts_with("# Add Projections to CI"), "{guide}");
-    assert!(guide.contains("fetch-depth: 0"), "{guide}");
+    // CI produces the commit's extractions; consumers compare them.
+    assert!(guide.contains("projections compare --ci"), "{guide}");
 }
 
 #[test]

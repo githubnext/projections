@@ -1,0 +1,132 @@
+//! What CI artifacts hold: each verified extraction, and each projection a
+//! run recorded without a document.
+
+use super::{MANIFEST, Origin};
+use crate::artifact;
+use anyhow::{Result, ensure};
+use serde_json::Value;
+use std::path::Path;
+
+/// One extraction an artifact holds.
+#[derive(Clone)]
+pub(super) struct Held {
+    pub(super) commit: String,
+    pub(super) id: String,
+    pub(super) digest: String,
+    pub(super) document: Value,
+    pub(super) origin: Origin,
+}
+
+/// A projection an artifact records at a commit without a document: a run
+/// that didn't produce it (`not-produced`) or in which it failed (`error`).
+#[derive(Clone)]
+pub(super) struct Unproduced {
+    pub(super) commit: String,
+    pub(super) id: String,
+    pub(super) status: String,
+    pub(super) reason: String,
+    pub(super) origin: Origin,
+}
+
+/// What the artifacts hold.
+#[derive(Default)]
+pub(super) struct Index {
+    pub(super) held: Vec<Held>,
+    pub(super) unproduced: Vec<Unproduced>,
+}
+
+impl Index {
+    pub(super) fn extend(&mut self, other: Index) {
+        self.held.extend(other.held);
+        self.unproduced.extend(other.unproduced);
+    }
+
+    /// What the artifacts record about `id` at `commit` when none holds its
+    /// extraction with the active definition: a run that didn't produce it or
+    /// in which it failed, or one that projected it with another definition.
+    pub(super) fn recorded(&self, commit: &str, id: &str) -> Option<String> {
+        let run = |origin: &Origin| format!("run {}", origin.run);
+        if let Some(unproduced) = self.unproduced.iter().find(|entry| entry.commit == commit && entry.id == id) {
+            let what = if unproduced.status == "not-produced" {
+                "didn't produce it"
+            } else {
+                "failed to project it"
+            };
+            return Some(format!("{} {what} ({})", run(&unproduced.origin), unproduced.reason));
+        }
+        self.held
+            .iter()
+            .find(|held| held.commit == commit && held.id == id)
+            .map(|held| format!("{} projected it with another definition", run(&held.origin)))
+    }
+}
+
+/// The extractions an artifact directory holds, each checked against the
+/// manifest's SHA-256 and its own digest, and the projections its run
+/// recorded at the commit it projected without a document.
+pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Index> {
+    let manifest_path = directory.join(MANIFEST);
+    let path = regex::Regex::new(r"^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\.json$")?;
+    let mut held = Vec::new();
+    let mut unproduced = Vec::new();
+    // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.
+    let projected = manifest["subject"]["revision"].as_str();
+    for entry in manifest["projections"].as_array().into_iter().flatten() {
+        if let (Some(commit), Some(id), Some(status @ ("not-produced" | "error"))) =
+            (projected, entry["id"].as_str(), entry["status"].as_str())
+        {
+            let reason = entry["diagnostics"]
+                .as_array()
+                .and_then(|diagnostics| diagnostics.first())
+                .map(|diagnostic| {
+                    let message: String = diagnostic["message"].as_str().unwrap_or_default().chars().take(300).collect();
+                    format!("{}: {message}", diagnostic["code"].as_str().unwrap_or("RUNNER_ERROR"))
+                })
+                .unwrap_or_else(|| status.to_owned());
+            unproduced.push(Unproduced {
+                commit: commit.to_owned(),
+                id: id.to_owned(),
+                status: status.to_owned(),
+                reason,
+                origin: origin.clone(),
+            });
+            continue;
+        }
+        let (Some(file), Some(sha256), Some(id)) = (entry["path"].as_str(), entry["sha256"].as_str(), entry["id"].as_str()) else {
+            continue;
+        };
+        ensure!(path.is_match(file), "Invalid document path {file} in {}", manifest_path.display());
+        let bytes = artifact::read_artifact(&directory.join(file), artifact::MAX_DOCUMENT_BYTES)?;
+        if artifact::byte_sha256(&bytes) != sha256 {
+            // A document that fails its own checks is skipped, never used.
+            continue;
+        }
+        let Ok(document) = artifact::parse(std::str::from_utf8(&bytes)?) else {
+            continue;
+        };
+        let sides = match document["format"].as_str() {
+            Some("projections.extraction") => vec![document],
+            Some("projections.comparison") => {
+                vec![document["before"].clone(), document["after"].clone()]
+            }
+            _ => continue,
+        };
+        for side in sides {
+            let Ok(side) = artifact::validate_extraction(&side) else {
+                continue;
+            };
+            let revision = &side["provenance"]["revision"];
+            if revision["kind"] != "commit" || revision["dirty"] != false || side["projection"]["id"] != id {
+                continue;
+            }
+            held.push(Held {
+                commit: revision["commit"].as_str().unwrap_or_default().to_owned(),
+                id: id.to_owned(),
+                digest: side["provenance"]["definitionDigest"].as_str().unwrap_or_default().to_owned(),
+                document: side,
+                origin: origin.clone(),
+            });
+        }
+    }
+    Ok(Index { held, unproduced })
+}

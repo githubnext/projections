@@ -104,34 +104,42 @@ declaration filenames. Reexports and import aliases resolve through the checker.
 Callable overloads, generic constraints/defaults, type predicates, type aliases,
 mapped types, interfaces, classes, public/protected instance members, static
 members, constructors, index signatures and interface call/construct signatures
-are recorded. Unrelated object members and exports are sorted; overloads retain
-checker order for functions, methods, constructors and structural call/construct
-signatures. Intersection operands also retain checker order because they can
-compose overloads. Signatures write a type by name when it is exported, comes
-from a declaration file, or is a type alias, interface, class or enum declared
-in another package; an alias names a union or intersection too. An unexported
-type alias, interface, class or enum declared in the same package is expanded up
-to 320 characters so changes to a function's internal return interface remain
-observable; longer expansions are written by name. Anonymous object types are
-expanded. A value's own type is written `typeof` it for a module, class or enum
-(`typeof globalThis`, a class's constructor) and expanded for a function or
-member, never written as the value's name. Members keyed by a unique symbol use
-the symbol (`[ Symbol . iterator ]`) rather than the compiler's internal symbol
-ID, which changes after unrelated edits. Private fields, private methods,
-`#private` members and all implementation bodies are excluded. Class export
-entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
-markers for private instance/static members, including `#private`, so adding
-nominal branding changes the API without revealing private names, types or
-bodies. Protected members remain because they affect subclass consumers. Source
-evidence can change without semantic equality changing.
+are recorded. Unrelated object members, union constituents and exports are
+sorted, never left in the checker's order, which follows type IDs that unrelated
+code shifts; overloads retain checker order for functions, methods, constructors
+and structural call/construct signatures. Intersection operands also retain
+checker order because they can compose overloads. Signatures write a type by
+name when it is exported, comes from a declaration file, or is a type alias,
+interface, class or enum declared in another package; an alias names a union or
+intersection too. An unexported type alias, interface, class or enum declared in
+the same package is expanded up to 320 characters so changes to a function's
+internal return interface remain observable; longer expansions are written by
+name. Anonymous object types are expanded. A value's own type is written
+`typeof` it for a module, class or enum (`typeof globalThis`, a class's
+constructor) and expanded for a function or member, never written as the value's
+name. Members keyed by a unique symbol use the symbol (`[ Symbol . iterator ]`)
+rather than the compiler's internal symbol ID, which changes after unrelated
+edits. Members are written as their declarations write them: `boolean` rather
+than `false | true`, a type that is only one call or construct signature as a
+function type (`() => void`), an optional method as a method
+(`handler?(event: string): void`), an optional member's or parameter's type
+without the `undefined` its optionality adds unless its annotation writes one,
+and keys quoted only when they aren't identifiers. Private fields, private
+methods, `#private` members and all implementation bodies are excluded. Class
+export entities retain `data.contract.native.nominalBrand` and
+`staticNominalBrand` markers for private instance/static members, including
+`#private`, so adding nominal branding changes the API without revealing private
+names, types or bodies. Protected members remain because they affect subclass
+consumers. Source evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved
 even for disjoint signatures: utility-type inference can observe the last
 overload. Nominal-brand markers record presence, not the identity/count of
 private declarations. Advanced conditional/mapped/template types fall back to
-the compiler's type printer. Recursive structures use named backreferences: a
-type recurring in its own expansion, including generic instantiations
+the compiler's type printer, with their union constituents and object properties
+sorted the same way. Recursive structures use named backreferences: a type
+recurring in its own expansion, including generic instantiations
 (`Observable<Observable<T>>`), is written by name; expansion stops 24 types
 deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not

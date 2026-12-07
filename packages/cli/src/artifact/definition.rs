@@ -143,7 +143,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
     Ok(if value["extractor"].is_string() {
         json!(text(&value["extractor"], "extractor")?)
     } else {
-        fields(&value["extractor"], &["command", "sources", "upstream"], "extractor")?;
+        fields(&value["extractor"], &["command", "access", "sources", "upstream"], "extractor")?;
         let command = value["extractor"]["command"]
             .as_array()
             .context("extractor.command must contain 1-256 executable argv elements")?;
@@ -159,6 +159,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
             );
         }
         let mut extractor = json!({"command": command});
+        super::prepare_fields::copy_access(&value["extractor"], &mut extractor)?;
         sources(&value["extractor"], &mut extractor, "extractor")?;
         if let Some(upstream) = value["extractor"].get("upstream") {
             extractor["upstream"] = super::upstream::normalized_upstream(upstream, value["id"].as_str().unwrap_or_default())?;
@@ -237,6 +238,7 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
             "determinism",
             "scope",
             "buildOutputs",
+            "prepare",
             "maxOutputBytes",
             "maxEntities",
         ],
@@ -291,6 +293,7 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
     if let Some(value) = execution.get("buildOutputs") {
         normalized["buildOutputs"] = build_outputs(value)?;
     }
+    super::prepare_fields::copy_prepare(execution, &mut normalized)?;
     Ok(normalized)
 }
 

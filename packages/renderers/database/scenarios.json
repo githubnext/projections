@@ -924,6 +924,74 @@
           }
         ]
       }
+    },
+    {
+      "id": "empty-tables",
+      "title": "Tables without columns",
+      "description": "Cards with no rows: an empty table both revisions keep, one added empty, and one whose columns are all removed, so After shows it empty.",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": [
+          {"id": "table:Customers", "kind": "table", "label": "Customers"},
+          {"id": "column:Customers.Id", "kind": "column", "label": "Id", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Customers.Name", "kind": "column", "label": "Name", "data": {"type": "character varying(200)", "nullable": false}},
+          {"id": "table:Orders", "kind": "table", "label": "Orders"},
+          {"id": "column:Orders.Id", "kind": "column", "label": "Id", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Orders.CustomerId", "kind": "column", "label": "CustomerId", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Orders.Total", "kind": "column", "label": "Total", "data": {"type": "numeric(12,2)", "nullable": false}},
+          {"id": "table:Archive", "kind": "table", "label": "Archive"},
+          {"id": "table:Legacy", "kind": "table", "label": "Legacy"},
+          {"id": "column:Legacy.Id", "kind": "column", "label": "Id", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Legacy.Code", "kind": "column", "label": "Code", "data": {"type": "character varying(32)", "nullable": false}}
+        ],
+        "relationships": [
+          {"id": "contains:Customers.Id", "kind": "contains", "from": "table:Customers", "to": "column:Customers.Id"},
+          {"id": "contains:Customers.Name", "kind": "contains", "from": "table:Customers", "to": "column:Customers.Name"},
+          {"id": "contains:Orders.Id", "kind": "contains", "from": "table:Orders", "to": "column:Orders.Id"},
+          {"id": "contains:Orders.CustomerId", "kind": "contains", "from": "table:Orders", "to": "column:Orders.CustomerId"},
+          {"id": "contains:Orders.Total", "kind": "contains", "from": "table:Orders", "to": "column:Orders.Total"},
+          {"id": "contains:Legacy.Id", "kind": "contains", "from": "table:Legacy", "to": "column:Legacy.Id"},
+          {"id": "contains:Legacy.Code", "kind": "contains", "from": "table:Legacy", "to": "column:Legacy.Code"},
+          {
+            "id": "relation:FK_Orders_Customers_CustomerId",
+            "kind": "relation",
+            "from": "table:Orders",
+            "to": "table:Customers",
+            "data": {"columns": ["CustomerId"], "principalColumns": ["Id"], "name": "FK_Orders_Customers_CustomerId"}
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": [
+          {"id": "table:Customers", "kind": "table", "label": "Customers"},
+          {"id": "column:Customers.Id", "kind": "column", "label": "Id", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Customers.Name", "kind": "column", "label": "Name", "data": {"type": "character varying(200)", "nullable": false}},
+          {"id": "table:Orders", "kind": "table", "label": "Orders"},
+          {"id": "column:Orders.Id", "kind": "column", "label": "Id", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Orders.CustomerId", "kind": "column", "label": "CustomerId", "data": {"type": "uuid", "nullable": false}},
+          {"id": "column:Orders.Total", "kind": "column", "label": "Total", "data": {"type": "numeric(12,2)", "nullable": false}},
+          {"id": "table:Archive", "kind": "table", "label": "Archive"},
+          {"id": "table:Legacy", "kind": "table", "label": "Legacy"},
+          {"id": "table:Drafts", "kind": "table", "label": "Drafts"}
+        ],
+        "relationships": [
+          {"id": "contains:Customers.Id", "kind": "contains", "from": "table:Customers", "to": "column:Customers.Id"},
+          {"id": "contains:Customers.Name", "kind": "contains", "from": "table:Customers", "to": "column:Customers.Name"},
+          {"id": "contains:Orders.Id", "kind": "contains", "from": "table:Orders", "to": "column:Orders.Id"},
+          {"id": "contains:Orders.CustomerId", "kind": "contains", "from": "table:Orders", "to": "column:Orders.CustomerId"},
+          {"id": "contains:Orders.Total", "kind": "contains", "from": "table:Orders", "to": "column:Orders.Total"},
+          {
+            "id": "relation:FK_Orders_Customers_CustomerId",
+            "kind": "relation",
+            "from": "table:Orders",
+            "to": "table:Customers",
+            "data": {"columns": ["CustomerId"], "principalColumns": ["Id"], "name": "FK_Orders_Customers_CustomerId"}
+          }
+        ]
+      }
     }
   ]
 }

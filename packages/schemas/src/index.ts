@@ -320,13 +320,12 @@ export interface ExtractionDocument extends Omit<Static<typeof ExtractionDocumen
   extraction: Extraction
   provenance: Provenance
 }
-/** What a pull request's or a push's CI run extracted or compared. */
+/** The commit a pull request's or a push's CI run projected. */
 export type ArtifactSubject = Static<typeof ArtifactSubjectSchema>
 /**
- * One projection in a CI artifact manifest: a `changed` or `unchanged` comparison, an `extracted` extraction of the
- * projected commit (a push's, or a pull request's merge commit without `compare`) or
- * a `head-only` or `base-only` extraction, at `path` with the SHA-256 of its file's bytes; or an `error`, with no
- * document and up to 20 diagnostics.
+ * One projection in a CI artifact manifest: an `extracted` extraction of the projected commit (a push's, or a pull
+ * request's merge commit), at `path` with the SHA-256 of its file's bytes; or, with no document and up to 20
+ * diagnostics, `not-produced` (its build outputs weren't produced in the run) or an `error`.
  */
 export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
 /**

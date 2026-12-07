@@ -324,7 +324,10 @@ fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
             "producer": {"cli": "projections 0.0.0"},
             "repository": {"provider": "github", "id": 1, "owner": "acme", "name": "demo"},
             "run": {"id": 4242, "attempt": 1},
-            "subject": {"kind": "push", "ref": "refs/heads/main", "revision": "0".repeat(40)},
+            // The commit the run projected: its documents' own.
+            "subject": {"kind": "push", "ref": "refs/heads/main", "revision": documents.first()
+                .and_then(|(_, document)| document["provenance"]["revision"]["commit"].as_str())
+                .unwrap_or("0000000000000000000000000000000000000000")},
             "trust": true, "projections": projections}))
         .unwrap(),
     )
@@ -582,6 +585,98 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
         .unwrap();
     assert!(repository.probe_ran());
     assert_ne!(document["provenance"]["execution"]["source"], "ci");
+}
+
+#[test]
+fn ci_artifacts_join_a_pull_requests_merge_commit_and_say_what_ci_has_not_projected() {
+    let repository = Repository::new("");
+    let root = repository.path();
+    let base = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["remote", "add", "origin", "https://github.com/acme/demo.git"]);
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    fs::write(root.join("file.txt"), "head").unwrap();
+    let head = commit(root);
+    // GitHub's merge commit of the pull request, which its run projected.
+    git(root, &["checkout", "--quiet", "--detach", &base]);
+    git(root, &["merge", "--quiet", "--no-ff", "--no-edit", "feature"]);
+    let merge = git(root, &["rev-parse", "HEAD"]);
+    let extracted = repository.runner().show("probe", &merge, None).unwrap();
+    git(root, &["checkout", "--quiet", "feature"]);
+    let published = tempfile::tempdir().unwrap();
+    artifact(published.path(), &[("probe", &extracted)]);
+    let manifest_path = published.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["subject"] = json!({"kind": "pull-request", "number": 7, "base": base, "head": head, "revision": merge});
+    manifest["projections"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "files", "status": "not-produced",
+        "diagnostics": [{"severity": "error", "code": "BUILD_OUTPUTS_UNAVAILABLE", "path": "", "message": "no file matches out/*.csv"}]}));
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+
+    let bin = tempfile::tempdir().unwrap();
+    let pull = workflow_run(4300, "pull_request", "acme/demo");
+    let mut running = serde_json::from_str::<Value>(&workflow_run(4400, "push", "acme/demo")).unwrap();
+    running["status"] = json!("in_progress");
+    running["conclusion"] = Value::Null;
+    let gh = fake_gh(
+        bin.path(),
+        &[
+            // The merge commit has no runs of its own: its pull request's runs are its second parent's.
+            (
+                &format!("*\"actions/runs?head_sha={merge}\"*"),
+                r#"printf '%s' '{"workflow_runs":[]}'"#,
+            ),
+            (
+                &format!("*\"actions/runs?head_sha={head}\"*"),
+                &format!("printf '%s' '{{\"workflow_runs\":[{pull}]}}'"),
+            ),
+            // The base branch's push run hasn't finished.
+            (
+                &format!("*\"actions/runs?head_sha={base}\"*"),
+                &format!("printf '%s' '{{\"workflow_runs\":[{running}]}}'"),
+            ),
+            ("*\"contents/.github/workflows/ci.yml\"*", USES_ACTION),
+            (
+                "*\"actions/runs/4300/artifacts\"*",
+                r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+            ),
+            (
+                "\"run download 4300\"*",
+                &format!("shift 8; cp -R '{}/.' \"$1\"", published.path().display()),
+            ),
+        ],
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let runner = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true);
+    let compared = runner
+        .compare_with("probe", &base, &merge, projections_cli::runtime::DefinitionSource::Base)
+        .unwrap();
+    let after = &compared.document["after"]["provenance"]["execution"];
+    assert_eq!(after["source"], "ci");
+    assert_eq!(after["ci"]["run"], 4300);
+    assert_eq!(after["official"], true);
+    // The base side isn't produced yet, so it was extracted here, and the comparison says so.
+    assert_ne!(compared.document["before"]["provenance"]["execution"]["source"], "ci");
+    let short = |commit: &str| projections_cli::runtime::short(commit);
+    let pending = format!(
+        "CI hasn't projected `probe` at `{}`: run 4400 is in_progress, so it may not be produced yet. It was extracted here instead.",
+        short(&base)
+    );
+    assert!(compared.notices.contains(&pending), "{:?}", compared.notices);
+    // The run recorded that it didn't produce another projection at the merge commit, and why.
+    runner.show("files", &merge, None).unwrap();
+    let notices = runner.take_ci_notices();
+    assert_eq!(
+        notices,
+        [format!(
+            "CI hasn't projected `files` at `{}`: run 4300 didn't produce it (BUILD_OUTPUTS_UNAVAILABLE: no file matches out/*.csv). It was extracted here instead.",
+            short(&merge)
+        )]
+    );
 }
 
 #[test]

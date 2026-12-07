@@ -46,7 +46,6 @@ import {
   stageSurface,
   styleSystem,
   visibleEntities,
-  scrollOffsets,
 } from './measure.js'
 import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 
@@ -66,7 +65,6 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   identifiers: () => identifierFonts(),
   statusText: () => entityTexts(),
   contentTop: () => contentTop(),
-  scroll: () => scrollOffsets(),
   opening: args => opening(document.body, Array.isArray(args) ? (args as string[]) : []),
   focus: args => focusFailures(String(args)),
   selectControls: () => focusableSelectControls(),

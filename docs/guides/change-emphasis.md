@@ -21,10 +21,12 @@ words, a status tab) follows it.**
   each pane marks only its side's changes, and a changed card's border, band and
   tint share one hue (see [Comparison modes](#comparison-modes)).
 - **No layout shift** (`stable-layout`): turning highlighting on or off moves or
-  resizes nothing, in the diff and through the transition. While a comparison
-  plays, a growing mark (a chip's sign growing in, `data-projections-grows`) may
-  change its width and slide what shares its line, but the rows, lines and cards
-  holding it keep the size they have with every mark at its widest.
+  resizes nothing, in the diff and through the transition. Scrolling a change
+  into view moves nothing: an item that keeps its place in what scrolls around
+  it passes. While a comparison plays, a growing mark (a chip's sign growing in,
+  `data-projections-grows`) may change its width and slide what shares its line,
+  but the rows, lines and cards holding it keep the size they have with every
+  mark at its widest.
 
 The recipe:
 

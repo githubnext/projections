@@ -91,7 +91,25 @@ test('the text-breaks probe finds a list separator alone on a line, and a long w
   expect(cut).toEqual([])
 })
 
-for (const width of [720, 390]) {
+test('a long word set whole keeps its start in a line with a hanging indent', async ({page: target}) => {
+  await target.setContent(await chartPage())
+  await target.evaluate(() => globalThis.showChart(720))
+  // A signature whose further lines are indented (a negative text-indent, padded back): the word's own box doesn't take
+  // the indent, which would draw its first letters outside the box it clips to.
+  await target.locator('.pk').evaluate(root => {
+    const fixture = document.createElement('div')
+    fixture.className = 'hanging'
+    fixture.style.cssText = 'padding-left: 32px; text-indent: -16px; white-space: pre-wrap'
+    fixture.innerHTML = `<span class="pk-breakable">System.<span class="pk-wbr"></span><span class="pk-unbreakable"><span class="pk-unbreakable-text">Collections.</span></span><span class="pk-wbr"></span>Generic</span>`
+    root.prepend(fixture)
+  })
+  const cut = await target
+    .locator('.hanging .pk-unbreakable-text')
+    .evaluateAll(texts => texts.filter(text => text.scrollWidth > text.clientWidth + 0.5).map(text => text.textContent))
+  expect(cut).toEqual([])
+})
+
+for (const width of [720, 390, 300]) {
   test(`a group's long meta is never clipped (${width}px)`, async ({page: target}) => {
     await target.setContent(await chartPage())
     await target.evaluate(shown => globalThis.showChart(shown), width)

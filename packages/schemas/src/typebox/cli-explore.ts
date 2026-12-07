@@ -140,6 +140,12 @@ export const SweepProjectionSchema = define(
       status: SweepProjectionStatusSchema,
       requiresTrust: Type.Optional(Type.Boolean()),
       error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
+      prepares: Type.Optional(
+        Type.Array(Type.String(), {
+          description:
+            "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
+        }),
+      ),
       signal: Type.Optional(
         Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
           description:

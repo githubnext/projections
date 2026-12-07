@@ -76,7 +76,7 @@ impl Runner {
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.
         let mut unprojected = None;
-        if examined.is_commit() && self.same_environment(examined, program)? {
+        if examined.is_commit() && self.same_environment_for(examined, program, definition)? {
             match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),

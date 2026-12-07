@@ -85,15 +85,35 @@ impl Runner {
         self.environment_of(program)
     }
 
-    /// Whether `definition` is a trial definition that `program`'s own definition files don't define.
+    /// Whether `definition` is a trial definition that `program`'s own definition files don't define, or an upstream
+    /// extraction (`<id>.<name>`) of one.
     fn proposed_only(&self, program: &Revision, definition: &Value) -> Result<bool> {
         let Some(id) = definition["id"].as_str() else {
             return Ok(false);
         };
-        if !self.trials.iter().any(|trial| trial["id"] == id) {
+        let proposal = self.trials.iter().find_map(|trial| {
+            let proposed = trial["id"].as_str()?;
+            let upstream = id
+                .strip_prefix(proposed)
+                .and_then(|rest| rest.strip_prefix('.'))
+                .is_some_and(|name| trial["extractor"]["upstream"].get(name).is_some());
+            (id == proposed || upstream).then_some(proposed)
+        });
+        let Some(proposal) = proposal else {
             return Ok(false);
+        };
+        Ok(!self.without_trials().defines(program, proposal)?)
+    }
+
+    /// [`Runner::same_environment`] for `definition`, from `program`: a proposal runs with the working tree's
+    /// environment file ([`Runner::environment_for`]), so CI's extraction stands for its run only when the commit
+    /// declares that one.
+    pub(super) fn same_environment_for(&self, examined: &Revision, program: &Revision, definition: &Value) -> Result<bool> {
+        if self.proposed_only(program, definition)? {
+            let working = self.capture_paths("working-tree", Some(&definition_paths()))?;
+            return self.same_environment(examined, &working);
         }
-        Ok(!self.without_trials().defines(program, id)?)
+        self.same_environment(examined, program)
     }
 
     /// Whether `program`, the definition's revision, declares the same

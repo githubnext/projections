@@ -259,26 +259,29 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
 }
 
 /// A repository whose first two commits predate its environment, as a repository adopting Projections has: its third
-/// adds the environment, whose `metadata` step writes the cargo metadata a `cargo-dependencies` proposal reads (Git
-/// ignores it, so no revision has it) and records each run in `ran`, outside the repository; and a `probe` projection
+/// adds the environment, whose `metadata` step writes the cargo metadata a `cargo-dependencies` proposal reads over the
+/// committed placeholder it can't read (keyed on a file every commit changes, as the workspace puts the placeholder
+/// back), and records each run in `ran`, outside the repository; and a `probe` projection
 /// whose command records each run in `probed`. Returns the commits.
 fn proposal_repository(path: &Path, ran: &Path, probed: &Path) -> [String; 3] {
     git(path, &["init", "--template=", "--quiet"]);
-    fs::write(path.join(".gitignore"), "cargo-metadata.json\n").unwrap();
+    fs::write(path.join("cargo-metadata.json"), "not generated yet").unwrap();
     fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/cargo-dependencies/tests/fixtures/cargo-metadata.json"),
         path.join("metadata.source.json"),
     )
     .unwrap();
+    fs::write(path.join("README.md"), "first").unwrap();
     let first = commit(path);
-    fs::write(path.join("README.md"), "later").unwrap();
+    fs::write(path.join("README.md"), "second").unwrap();
     let second = commit(path);
+    fs::write(path.join("README.md"), "third").unwrap();
     fs::create_dir_all(path.join(".projections")).unwrap();
     let step = format!("cp metadata.source.json cargo-metadata.json && echo run >> '{}'", ran.display());
     fs::write(
         path.join(".projections/environment.json"),
         serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
-            {"id":"metadata","run":["/bin/sh","-c",step],"key":["metadata.source.json"]}]}))
+            {"id":"metadata","run":["/bin/sh","-c",step],"key":["README.md"]}]}))
         .unwrap(),
     )
     .unwrap();
@@ -289,8 +292,6 @@ fn proposal_repository(path: &Path, ran: &Path, probed: &Path) -> [String; 3] {
     )
     .unwrap();
     let third = commit(path);
-    // As one who has prepared their working tree has it: the sweep wants a declared input somewhere.
-    fs::copy(path.join("metadata.source.json"), path.join("cargo-metadata.json")).unwrap();
     [first, second, third]
 }
 
@@ -305,7 +306,7 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     let cache = tempfile::tempdir().unwrap();
     let records = tempfile::tempdir().unwrap();
     let (ran, probed) = (records.path().join("ran"), records.path().join("probed"));
-    proposal_repository(root.path(), &ran, &probed);
+    let [first, second, _] = proposal_repository(root.path(), &ran, &probed);
     let sweep = |trust: bool| {
         let runner = Runner::new(root.path().into(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
@@ -352,7 +353,11 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     // Trusted, both run, the proposal with the working tree's prepare steps on commits that predate them.
     let (rows, cells) = sweep(true);
     assert!(rows.iter().all(|row| row["status"] == "ready"), "{rows:?}");
-    assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
+    let predating = cells
+        .iter()
+        .find(|cell| cell["projection"] == "cargo" && cell["before"] == first.as_str() && cell["after"] == second.as_str())
+        .unwrap();
+    assert_eq!(predating["status"], "unchanged", "{predating}");
     assert!(ran.exists() && probed.exists());
 }
 
@@ -376,10 +381,29 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
         let execution = &compared.document[side]["provenance"]["execution"];
         assert_eq!(execution["prepared"][0]["id"], "metadata", "{side}: {execution}");
         assert_eq!(execution["fidelity"], "exact", "{side}: {execution}");
+        assert_eq!(
+            compared.document[side]["extraction"]["entities"].as_array().unwrap().len(),
+            2,
+            "{side}"
+        );
     }
     assert!(ran.exists());
     let document = runner.show_by_default("cargo", &first, None).unwrap().0;
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
+    // So does the upstream extraction of a proposal that composes one, which runs as `composed.crates`.
+    let request = records.path().join("request.json");
+    let composed = json!({"id":"composed","renderer":"graph","extractor":{
+        "command":["/bin/sh","-c",format!("cat > '{}'; printf '%s' '{EXTRACTION}'", request.display())],"access":"files",
+        "upstream":{"crates":{"extractor":"cargo-dependencies","inputs":{"metadataPath":"cargo-metadata.json"}}}}});
+    // In fresh workspaces, which hold nothing an earlier step made.
+    let fresh = tempfile::tempdir().unwrap();
+    let runner = runner
+        .with_cache_base(fresh.path())
+        .with_trials(vec![cargo_proposal(), composed])
+        .unwrap();
+    runner.show_by_default("composed", &first, None).unwrap();
+    let request: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
+    assert_eq!(request["upstream"]["crates"]["entities"].as_array().unwrap().len(), 2, "{request}");
 }
 
 #[test]

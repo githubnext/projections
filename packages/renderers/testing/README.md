@@ -277,6 +277,17 @@ Build the bundle before the tests. The checks:
   the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
   the renderer's root. What they match passes and is listed with its reason.
   Checked at full width in the diff (or the extraction).
+- `changes-shown`: In diff mode, every modified item the renderer draws, entity
+  or relationship, shows what changed in it, not only that it changed: its old
+  and new value, or the members a list gained and lost. Fails when an item whose
+  label, kind or data changed (beyond its tolerance) has no visible part of its
+  own marked `data-projections-changed-value` (the SDK's `changedValue`, which
+  the kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`,
+  `ChangePills`, `MatrixGrid` and graph cards add), nor a `<del>` or `<ins>`. A
+  part drawn outside the item, such as a line on a card about a relationship
+  into it, names the items it shows with `changedValueOf(ids)`. Items the diff
+  doesn't draw, bare marks with no text of their own and aggregates such as a
+  fold are passed by.
 
 ### Craft notes
 

@@ -290,7 +290,7 @@ test('with highlighting off the diff still marks a change, its hue faded to neut
   const markup = renderToStaticMarkup(createElement(TriggerCard, {row, frame}))
   assert.match(
     markup,
-    /<ul class="pk-value-list"[^>]*style="--emphasis:0"><li class="pk-value-item">.*?<ins class="pk-value-mark" data-change="added">/u,
+    /<ul class="pk-value-list"[^>]*style="--emphasis:0"><li class="pk-value-item">.*?<ins class="pk-value-mark" data-change="added" data-projections-changed-value="">/u,
   )
 })
 
@@ -313,11 +313,11 @@ test('a matrix diff says in words which runs and values leave', async () => {
   const markup = renderToStaticMarkup(createElement(JobCard, {row: model.entities.find(item => item.id === 'job:build'), frame}))
   assert.match(
     markup,
-    /<th scope="col"><span class="pk-matrix-value pk-region" data-change="removed"><span class="pk-label pk-diff-text" data-projections-identifier=""><span class="sr-only">Removed: <\/span>/u,
+    /<th scope="col"><span class="pk-matrix-value pk-region" data-change="removed" data-projections-changed-value=""><span class="pk-label pk-diff-text" data-projections-identifier=""><span class="sr-only">Removed: <\/span>/u,
   )
   assert.match(
     markup,
-    /<span class="pk-matrix-cell pk-region"[^>]* data-change="removed">(?:<span class="pk-matrix-content.*?<\/span>)?<span class="sr-only">Removed: /u,
+    /<span class="pk-matrix-cell pk-region"[^>]* data-change="removed" data-projections-changed-value="">(?:<span class="pk-matrix-content.*?<\/span>)?<span class="sr-only">Removed: /u,
   )
 })
 

@@ -3,6 +3,7 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {memberMark} from './changed-value.js'
 import {useHeldPane} from './shell/frame.js'
 import type {TextFont} from './type.js'
 
@@ -55,10 +56,11 @@ const said = (value: ChangeClassification | undefined): value is Exclude<ChangeC
   value !== undefined && value !== 'unchanged'
 
 function Heading({value, code}: {value: MatrixValue; code: boolean}) {
-  const shown = paneChange(value.change ?? 'unchanged', useHeldPane())
+  const pane = useHeldPane()
+  const shown = paneChange(value.change ?? 'unchanged', pane)
   const changed = said(shown)
   return (
-    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)}>
+    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)} {...memberMark(shown, pane)}>
       <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
         {said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>}
         {value.label ?? value.key}
@@ -129,6 +131,7 @@ export function MatrixGrid({
           data-marked={content ? undefined : ''}
           title={found.title}
           {...change(found.change)}
+          {...memberMark(found.change, pane)}
         >
           {content && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
           <span className="sr-only">

@@ -3,6 +3,7 @@
 import {use, type ReactNode} from 'react'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
+import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
@@ -79,7 +80,7 @@ export function Fact({
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown}>
+          <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
             <span className="sr-only">{statusLabels[shown]}: </span>
             {label}
           </Label>
@@ -242,6 +243,7 @@ export function ValueList({
                   type="button"
                   className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
                   data-entity-id={id}
+                  {...memberMark(change, pane)}
                   aria-pressed={id === selectedId}
                   onClick={event => {
                     event.stopPropagation()
@@ -252,7 +254,9 @@ export function ValueList({
                 </button>
               ) : id !== undefined && onSelect ? (
                 // Not selectable here, still the item the host's filter and annotations find.
-                <span data-entity-id={id}>{value}</span>
+                <span data-entity-id={id} {...memberMark(change, pane)}>
+                  {value}
+                </span>
               ) : (
                 <span className="pk-value-text">{value}</span>
               )}

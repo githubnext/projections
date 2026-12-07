@@ -14,6 +14,7 @@ import {
   Stack,
   Text,
   useFrameSizing,
+  ValueChange,
   type RendererProps,
   type ViewOptions,
 } from '@githubnext/projections-renderer-kit/react'
@@ -166,7 +167,7 @@ export function GalleryView(props: Props) {
             drawable={!drawable || drawable.has(row.id)}
             onSelect={() => select(row.id)}
           />
-          <Details scenario={scenario} />
+          <Details scenario={scenario} was={diff && row.status === 'modified' && row.before ? scenarioOf(row.before) : undefined} />
           {diff && row.status === 'modified' && row.before && row.after && (
             <RevisionChoice
               chosen={side ?? 'after'}
@@ -214,14 +215,27 @@ export function GalleryView(props: Props) {
   )
 }
 
-/** What the scenario is: its description, then its renderer, subject and comparator. */
-function Details({scenario}: {scenario: Scenario}) {
+/** Most characters of a changed description the diff shows on each side; its title has both whole. */
+const descriptionLimit = 120
+
+/**
+ * What the scenario is: its description, then its renderer, subject and comparator. In the diff, a description that
+ * changed (`was`, the scenario's Before) reads old → new.
+ */
+function Details({scenario, was}: {scenario: Scenario; was?: Scenario | undefined}) {
+  const changed = was !== undefined && was.description !== scenario.description
   return (
     <Stack gap={1}>
-      {scenario.description && (
-        <p className="gl-description" title={scenario.description}>
-          {scenario.description}
+      {changed ? (
+        <p className="gl-description" title={`${was.description ?? ''} → ${scenario.description ?? ''}`}>
+          <ValueChange variant="text" limit={descriptionLimit} before={was.description} after={scenario.description} />
         </p>
+      ) : (
+        scenario.description && (
+          <p className="gl-description" title={scenario.description}>
+            {scenario.description}
+          </p>
+        )
       )}
       <Inline gap={2}>
         <Identifier>{scenario.renderer}</Identifier>

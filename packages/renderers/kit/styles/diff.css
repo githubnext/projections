@@ -49,6 +49,18 @@
 .pk-value-arrow {
   color: var(--muted);
 }
+/* A list's change as the members it gained and lost (`ValueChange` of two lists): each on the line, in its hue. */
+.pk .pk-value-change[data-members] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+}
+.pk .pk-value-change[data-members][data-variant='text'] {
+  display: inline-flex;
+  column-gap: var(--projections-space-2);
+  row-gap: 0;
+}
 .pk .pk-change-pill {
   appearance: none;
   display: inline-flex;

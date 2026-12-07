@@ -116,8 +116,9 @@ export function typeText(
    */
   const asWritten = (value: ts.Type, at: ts.Node | undefined, seen: Trail): string => {
     const rest = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
-    const [only] = rest ?? []
-    if (!rest || !only) return type(value, seen)
+    if (!rest) return type(value, seen)
+    const [only] = rest
+    if (!only) return 'never'
     return rest.length === 1 ? type(only, seen) : union(rest, new Set(seen).add(value))
   }
   /** A signature's text, its return type after `separator`: `: ` as a member writes it, ` => ` as a function type does. */

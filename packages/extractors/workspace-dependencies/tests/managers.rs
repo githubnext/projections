@@ -78,7 +78,13 @@ fn npm_workspaces_resolve_from_package_lock() {
     assert_eq!(alias["to"], "package:is-number");
     assert_eq!(alias["data"]["resolved"], "6.0.0");
     assert_eq!(alias["id"], r#"dependency:["./packages/api","dependencies","number-check"]"#);
-    assert_eq!(entity(&npm, "package:is-number")["data"], json!({"version":"6.0.0"}));
+    // A package records its name, which a second installed version's ID encodes.
+    assert_eq!(
+        entity(&npm, "package:is-number")["data"],
+        json!({"name":"is-number","version":"6.0.0"})
+    );
+    assert_eq!(entity(&npm, "package:is-odd@3")["data"]["name"], "is-odd");
+    assert_eq!(entity(&npm, "workspace:./packages/api")["data"]["name"], "@acme/api");
     assert_eq!(entity(&npm, "package:is-odd@3")["data"]["version"], "3.0.1");
     // A package used once keeps its plain name.
     assert_eq!(entity(&npm, "package:kind-of")["data"]["version"], "3.2.2");

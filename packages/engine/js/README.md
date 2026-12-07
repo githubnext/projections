@@ -69,10 +69,10 @@ Use `parseJson(rawArtifactJson)` for a strict parse of an entire saved
 extraction, comparison or manifest envelope before artifact validation. It
 returns generic protocol `Json`, not a validated artifact or extraction. It uses
 the same Rust duplicate-key, Unicode and safe-number checks, with the 64-level
-transport depth bound and 32 MiB raw artifact cap. The transport envelope has a
-separate 128 MiB cap to accommodate JSON-string escaping without weakening the
-raw bound. `decode` additionally normalizes and validates an extraction with its
-tighter 50-level/8-MiB limits.
+transport depth bound and 320 MiB raw artifact cap. The transport envelope has a
+separate 641 MiB cap to accommodate JSON-string escaping (which at most doubles
+it) without weakening the raw bound. `decode` additionally normalizes and
+validates an extraction with its tighter 50-level/128-MiB limits.
 
 Semantic failures reject with `EngineError` and structured `diagnostics`
 (`severity`, `code`, JSON Pointer `path`, `message`). `EngineTransportError`
@@ -122,17 +122,17 @@ use RFC 8785/ECMAScript formatting through `serde_jcs`/`ryu-js`, including `-0`
 to `0`. The digest is lowercase SHA-256 of the UTF-8 canonical bytes, not an
 artifact-byte hash.
 
-| Bound                                   |                                                                    Supported limit |
-| --------------------------------------- | ---------------------------------------------------------------------------------: |
-| Entities / relationships per extraction |                                                                    10,000 / 50,000 |
-| Extraction nesting                      |                                                    50 JSON levels, root at depth 0 |
-| Extraction JSON size                    | 8 MiB compact input and normalized output; raw `decode` also bounds original bytes |
-| Raw artifact JSON / request / response  |                                                          32 MiB / 128 MiB / 64 MiB |
-| Comparator module input                 |                                                                             64 MiB |
-| Transport JSON nesting                  |                                                                          64 levels |
-| Native timeout                          |                                              30 s default, configurable 1 ms–300 s |
-| Native stderr                           |                                                                             64 KiB |
-| Wasm linear memory                      |                                 Engine 512 MiB, default comparator 256 MiB maximum |
+| Bound                                   |                                                                                               Supported limit |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------: |
+| Entities / relationships per extraction |                                                                                             250,000 / 500,000 |
+| Extraction nesting                      |                                                                               50 JSON levels, root at depth 0 |
+| Extraction JSON size                    |                          128 MiB compact input and normalized output; raw `decode` also bounds original bytes |
+| Raw artifact JSON / request / response  |                                                                                   320 MiB / 641 MiB / 384 MiB |
+| Comparator module input                 |                                                                                                       320 MiB |
+| Transport JSON nesting                  |                                                                                                     64 levels |
+| Native timeout                          |                                                                         30 s default, configurable 1 ms–300 s |
+| Native stderr                           |                                                                                                        64 KiB |
+| Wasm linear memory                      | Engine 4 GiB maximum; default comparator 4 GiB maximum, bounded by its host (256 MiB, more for a large input) |
 
 These are enforced ceilings, not a latency or memory-allocation guarantee for
 arbitrary data shapes. A limit-sized representative graph is exercised in real
@@ -196,7 +196,7 @@ definition names, whose digest must match, rerun in a rules runtime
 object key order is irrelevant; array order is not. Unknown fields, invalid
 claims and unsupported versions fail explicitly.
 
-Inputs are bounded to 32 MiB of UTF-8 and 64 envelope levels; individual
+Inputs are bounded to 320 MiB of UTF-8 and 64 envelope levels; individual
 extractions retain the engine's own limits. Larger combined documents can exceed
 the artifact budget even when their individual extractions are valid. Errors
 carry diagnostics; engine errors are preserved.

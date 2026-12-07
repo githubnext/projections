@@ -13,6 +13,7 @@
   stroke-dasharray: 5 3;
 }
 .pk:not([data-pane]) [data-change='removed'] .pk-diff-text {
+  --pk-text-decoration: line-through;
   color: var(--muted);
   fill: var(--muted);
   text-decoration: line-through;
@@ -71,6 +72,10 @@
 .pk .pk-change-pill[data-change] {
   border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
+}
+/* A pill's value shrinks with it, so a long word in it is cut short (`BreakableText`) rather than overflowing it. */
+.pk .pk-change-pill > .pk-label {
+  min-width: 0;
 }
 .pk del.pk-change-pill {
   text-decoration: line-through;

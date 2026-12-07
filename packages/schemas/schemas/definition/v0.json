@@ -73,6 +73,18 @@
       "additionalProperties": false,
       "properties": {
         "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 300000},
+        "maxOutputBytes": {
+          "description": "The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728
+        },
+        "maxEntities": {
+          "description": "The most entities the extraction may hold: 50,000 by default, at most 250,000.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250000
+        },
         "environment": {
           "type": "array",
           "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},

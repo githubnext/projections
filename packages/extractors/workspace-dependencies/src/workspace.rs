@@ -162,6 +162,9 @@ impl Workspace {
                     None => &package.directory,
                 };
                 let mut data = json!({"workspaceMember":true,"path":if package.directory.is_empty() {"."} else {&package.directory}});
+                if let Some(name) = package.manifest["name"].as_str() {
+                    data["name"] = json!(name);
+                }
                 if let Some(version) = package.manifest["version"].as_str() {
                     data["version"] = json!(version);
                 }

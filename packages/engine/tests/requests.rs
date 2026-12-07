@@ -34,10 +34,10 @@ fn padded(json: &str, length: usize) -> String {
 
 #[test]
 fn limits_match_the_contracts() {
-    assert_eq!(MAX_REQUEST_BYTES, 128 * 1024 * 1024);
-    assert_eq!(MAX_RESPONSE_BYTES, 64 * 1024 * 1024);
-    assert_eq!(MAX_JSON_BYTES, 32 * 1024 * 1024);
-    assert_eq!(MAX_EXTRACTION_BYTES, 8 * 1024 * 1024);
+    assert_eq!(MAX_REQUEST_BYTES, 641 * 1024 * 1024);
+    assert_eq!(MAX_RESPONSE_BYTES, 384 * 1024 * 1024);
+    assert_eq!(MAX_JSON_BYTES, 320 * 1024 * 1024);
+    assert_eq!(MAX_EXTRACTION_BYTES, 128 * 1024 * 1024);
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn decode_parses_and_normalizes_raw_extractor_json() {
 }
 
 #[test]
-fn decode_bounds_extractor_json_at_8_mib() {
+fn decode_bounds_extractor_json_at_128_mib() {
     let raw = serde_json::to_string(&graph(json!([node("a")]), json!([]))).unwrap();
     let at_limit = padded(&raw, MAX_EXTRACTION_BYTES);
     let response = request(&json!({"version": 0, "operation": "decode", "json": at_limit}));
@@ -164,7 +164,7 @@ fn decode_bounds_extractor_json_at_8_mib() {
     let over = padded(&raw, MAX_EXTRACTION_BYTES + 1);
     let response = request(&json!({"version": 0, "operation": "decode", "json": over}));
     error(&response, "extraction-size-limit", "/json");
-    assert_eq!(response["diagnostics"][0]["message"], "Extractor JSON exceeds 8 MiB");
+    assert_eq!(response["diagnostics"][0]["message"], "Extractor JSON exceeds 128 MiB");
     // The extraction bound does not apply to generic JSON.
     let response = request(&json!({"version": 0, "operation": "parse-json",
         "json": padded("null", MAX_EXTRACTION_BYTES + 1)}));
@@ -172,8 +172,9 @@ fn decode_bounds_extractor_json_at_8_mib() {
 }
 
 #[test]
-fn parse_json_bounds_artifact_json_at_32_mib() {
-    let at_limit = padded("[]", MAX_JSON_BYTES);
+fn parse_json_bounds_artifact_json_at_320_mib() {
+    // Newlines, which escaping doubles, as it does `"` and `\`: the worst case fits the request too.
+    let at_limit = format!("[]{}", "\n".repeat(MAX_JSON_BYTES - 2));
     assert_eq!(
         request(&json!({"version": 0, "operation": "parse-json", "json": at_limit})),
         json!({"ok": true, "result": []})
@@ -181,7 +182,7 @@ fn parse_json_bounds_artifact_json_at_32_mib() {
     let over = padded("[]", MAX_JSON_BYTES + 1);
     let response = request(&json!({"version": 0, "operation": "parse-json", "json": over}));
     error(&response, "json-size-limit", "/json");
-    assert_eq!(response["diagnostics"][0]["message"], "Artifact JSON exceeds 32 MiB");
+    assert_eq!(response["diagnostics"][0]["message"], "Artifact JSON exceeds 320 MiB");
 }
 
 #[test]
@@ -232,7 +233,7 @@ fn validate_comparison_normalizes_both_sides_and_returns_the_comparison() {
 }
 
 #[test]
-fn requests_are_bounded_at_128_mib() {
+fn requests_are_bounded_at_641_mib() {
     let at_limit = padded("[]", MAX_REQUEST_BYTES);
     // At the limit the request is read, and then rejected as a non-object.
     error(&handle(at_limit.as_bytes()), "invalid-type", "");
@@ -240,7 +241,7 @@ fn requests_are_bounded_at_128_mib() {
     let response = handle(over.as_bytes());
     assert_eq!(
         response,
-        diagnostic_response("request-size-limit", "Engine request exceeds 128 MiB")
+        diagnostic_response("request-size-limit", "Engine request exceeds 641 MiB")
     );
 }
 
@@ -250,8 +251,11 @@ fn requests_are_bounded_at_128_mib() {
 fn expanding(length: usize) -> (Value, usize) {
     // `{"ok":true,"result":[` + items joined by commas + `]}`
     let budget = length - r#"{"ok":true,"result":[]}"#.len() + 1;
-    let (wide, rest) = (budget / 19, budget % 19);
-    assert_eq!(rest % 2, 0, "pad with `1,` items");
+    let (mut wide, mut rest) = (budget / 19, budget % 19);
+    // Pad with `1,` items: an odd rest takes one wide item's 19 bytes too.
+    if rest % 2 == 1 {
+        (wide, rest) = (wide - 1, rest + 19);
+    }
     let items = std::iter::repeat_n("1e15", wide).chain(std::iter::repeat_n("1", rest / 2));
     let raw = format!("[{}]", items.collect::<Vec<_>>().join(","));
     assert!(raw.len() <= MAX_JSON_BYTES);
@@ -259,7 +263,7 @@ fn expanding(length: usize) -> (Value, usize) {
 }
 
 #[test]
-fn responses_are_bounded_at_64_mib() {
+fn responses_are_bounded_at_384_mib() {
     let (at_limit, count) = expanding(MAX_RESPONSE_BYTES);
     let response = request(&at_limit);
     assert_eq!(response["ok"], true);
@@ -269,6 +273,6 @@ fn responses_are_bounded_at_64_mib() {
     let (over, _) = expanding(MAX_RESPONSE_BYTES + 2);
     assert_eq!(
         request(&over),
-        diagnostic_response("response-size-limit", "Engine response exceeds 64 MiB")
+        diagnostic_response("response-size-limit", "Engine response exceeds 384 MiB")
     );
 }

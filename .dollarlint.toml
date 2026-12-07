@@ -180,6 +180,15 @@ schema = "https://schemas.projections.githubnext.com/comparator/v0.json"
 file = "*.comparator.test.yaml"
 schema = "https://schemas.projections.githubnext.com/comparator-tests/v0.json"
 
+# Structural rules files and their tests.
+[[schemas.associations]]
+file = "*.rules.yaml"
+schema = "https://schemas.projections.githubnext.com/rules/v0.json"
+
+[[schemas.associations]]
+file = "*.rules.test.yaml"
+schema = "https://schemas.projections.githubnext.com/rule-tests/v0.json"
+
 # Swagger 2.0 documents in YAML, as openapi-spec's tests read them: SchemaStore's catalog matches only `swagger.json`.
 [[schemas.associations]]
 file = "packages/extractors/openapi-spec/tests/fixtures/*/*/swagger.yaml"

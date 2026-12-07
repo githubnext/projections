@@ -4,7 +4,7 @@ use super::api::{canonicalize, normalize, vary};
 use super::comparison::check;
 use super::extraction::read;
 use super::fields::{fields, object, text};
-use crate::{ABI_VERSION, Failure, MAX_EXTRACTION_BYTES, MAX_JSON_BYTES, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, fail};
+use crate::{ABI_VERSION, Failure, MAX_EXTRACTION_BYTES, MAX_JSON_BYTES, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, fail, mib};
 use serde_json::{Value, json};
 
 fn execute(request: &Value) -> Result<Value, Failure> {
@@ -18,10 +18,18 @@ fn execute(request: &Value) -> Result<Value, Failure> {
             fields(request, &["version", "operation", "json"], "")?;
             let raw = text(&request["json"], "/json", false)?;
             if operation == "decode" && raw.len() > MAX_EXTRACTION_BYTES {
-                return Err(fail("extraction-size-limit", "/json", "Extractor JSON exceeds 8 MiB"));
+                return Err(fail(
+                    "extraction-size-limit",
+                    "/json",
+                    &format!("Extractor JSON exceeds {}", mib(MAX_EXTRACTION_BYTES)),
+                ));
             }
             if operation == "parse-json" && raw.len() > MAX_JSON_BYTES {
-                return Err(fail("json-size-limit", "/json", "Artifact JSON exceeds 32 MiB"));
+                return Err(fail(
+                    "json-size-limit",
+                    "/json",
+                    &format!("Artifact JSON exceeds {}", mib(MAX_JSON_BYTES)),
+                ));
             }
             let parsed = super::json::parse(raw)?;
             if operation == "parse-json" {
@@ -88,7 +96,7 @@ fn response(result: Result<Value, Failure>) -> Value {
 /// Handles one engine request: UTF-8 JSON in, a JSON response out.
 pub fn handle(input: &[u8]) -> Value {
     if input.len() > MAX_REQUEST_BYTES {
-        return diagnostic_response("request-size-limit", "Engine request exceeds 128 MiB");
+        return diagnostic_response("request-size-limit", &format!("Engine request exceeds {}", mib(MAX_REQUEST_BYTES)));
     }
     let result = std::str::from_utf8(input)
         .map_err(|_| fail("invalid-unicode", "", "Request must be valid UTF-8"))
@@ -96,7 +104,10 @@ pub fn handle(input: &[u8]) -> Value {
         .and_then(|request| execute(&request));
     let response = response(result);
     if super::fields::length(&response) > MAX_RESPONSE_BYTES {
-        diagnostic_response("response-size-limit", "Engine response exceeds 64 MiB")
+        diagnostic_response(
+            "response-size-limit",
+            &format!("Engine response exceeds {}", mib(MAX_RESPONSE_BYTES)),
+        )
     } else {
         response
     }

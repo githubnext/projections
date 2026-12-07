@@ -58,13 +58,18 @@ input belongs in the definition's
 [`execution.buildOutputs`](execution.md#build-outputs).
 
 Because prepare steps run repository code, they execute only with `--trust` and
-are allowed to access the network. On timeout or cancellation, the runner stops
-the entire process tree. Projections reads the environment file from the
-definition's revision. By default that is the commit being examined, just as CI
-uses each commit's own workflow. When `--definition-revision` is set,
-Projections reads it from that revision instead (for example `working-tree`, to
-try an uncommitted environment on past commits). The runner records the steps
-and keys that ran in `provenance.execution.prepared`.
+are allowed to access the network. Without `--trust`, a toolchain extractor in a
+workspace runs without them: the extraction is approximate and not cached, a
+limitation names the steps that didn't run, and if it fails, the error says they
+didn't run before the extractor's own words. `projections explore` marks such a
+proposal `requiresTrust`, naming the steps in `prepares`. On timeout or
+cancellation, the runner stops the entire process tree. Projections reads the
+environment file from the definition's revision. By default that is the commit
+being examined, just as CI uses each commit's own workflow. When
+`--definition-revision` is set, Projections reads it from that revision instead
+(for example `working-tree`, to try an uncommitted environment on past commits).
+The runner records the steps and keys that ran in
+`provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
 you, just as it does for tests. You can run prepare steps on demand with
@@ -120,6 +125,9 @@ Projections picks the workspace strategy in this precedence order:
 In `config.json`, `"ci": true` enables `--ci` by default, and
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
 `--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
+`"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
+Go build cache Projections keeps (see
+[toolchain caches](caches.md#toolchain-caches)).
 
 Each strategy keeps up to four workspace slots per repository, guarded by OS
 file locks so concurrent runs never step on each other. Use

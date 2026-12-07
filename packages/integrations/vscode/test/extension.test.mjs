@@ -51,7 +51,10 @@ test('the bridge sends /api/ requests to the backend and relays status and body'
     '/api/missing': {status: 404, contentType: 'application/json; charset=utf-8', body: {diagnostics: [{message: 'Not found'}]}},
     '/api/sweep/thumbnail': {status: 200, contentType: 'image/png', body: {base64: 'AQID'}},
     '/api/text': {status: 200, contentType: 'text/plain', body: 'hello'},
-    '/api/huge': {status: 200, contentType: 'image/png', body: {base64: 'A'.repeat(90 * 1024 * 1024)}},
+    // Over the 64 MiB the bridge once relayed, as a comparison of large extractions is: relayed.
+    '/api/large': {status: 200, contentType: 'image/png', body: {base64: 'A'.repeat(90 * 1024 * 1024)}},
+    // Over the CLI's own limit: refused, measured by the reply line's length.
+    '/api/huge': {status: 200, contentType: 'application/json', body: {}, size: 337 * 1024 * 1024},
     '/api/broken': new Error('The Projections backend exited (1)'),
   })
   const replies = []
@@ -75,10 +78,20 @@ test('the bridge sends /api/ requests to the backend and relays status and body'
   bridge.receive({tag: transportTag, type: 'request', id: 8, method: 'GET', path: '/api/text'})
   bridge.receive({tag: transportTag, type: 'request', id: 9, method: 'GET', path: '/api/huge', responseType: 'blob'})
   bridge.receive({tag: transportTag, type: 'request', id: 10, method: 'GET', path: '/api/broken'})
-  await settled(7)
+  bridge.receive({tag: transportTag, type: 'request', id: 11, method: 'GET', path: '/api/large', responseType: 'blob'})
+  await settled(8)
   assert.deepEqual(
     runner.seen.map(request => request.path),
-    ['/api/definitions?ref=working-tree', '/api/jobs', '/api/missing', '/api/sweep/thumbnail', '/api/text', '/api/huge', '/api/broken'],
+    [
+      '/api/definitions?ref=working-tree',
+      '/api/jobs',
+      '/api/missing',
+      '/api/sweep/thumbnail',
+      '/api/text',
+      '/api/huge',
+      '/api/broken',
+      '/api/large',
+    ],
   )
   assert.deepEqual(runner.seen[0], {method: 'GET', path: '/api/definitions?ref=working-tree'})
   assert.deepEqual(runner.seen[1], {method: 'POST', path: '/api/jobs', body: {projectionId: 'x'}})
@@ -91,6 +104,8 @@ test('the bridge sends /api/ requests to the backend and relays status and body'
   assert.deepEqual(byId[8], {tag: transportTag, id: 8, type: 'failure', message: 'The backend returned invalid JSON'})
   assert.deepEqual(byId[9], {tag: transportTag, id: 9, type: 'failure', message: 'The backend response exceeds the bridge limit'})
   assert.match(byId[10].message, /exited \(1\)/u)
+  assert.equal(byId[11].type, 'response')
+  assert.equal(byId[11].body.base64.length, 90 * 1024 * 1024)
   bridge.dispose()
 })
 

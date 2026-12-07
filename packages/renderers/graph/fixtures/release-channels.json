@@ -1,0 +1,249 @@
+{
+  "protocolVersion": 0,
+  "schema": "dag/v0",
+  "entities": [
+    {
+      "id": "flag:ARCHIVE_EXPORT_WRITE_ACCESS_RESTORE",
+      "kind": "feature-flag",
+      "label": "ARCHIVE_EXPORT_WRITE_ACCESS_RESTORE"
+    },
+    {
+      "id": "flag:AUDIT_LOG_DIRECT_STREAM_IDENTITIES",
+      "kind": "feature-flag",
+      "label": "AUDIT_LOG_DIRECT_STREAM_IDENTITIES"
+    },
+    {
+      "id": "flag:BATCH_JOB_COMPONENT_BUILD",
+      "kind": "feature-flag",
+      "label": "BATCH_JOB_COMPONENT_BUILD"
+    },
+    {
+      "id": "flag:BILLING_TOOLS",
+      "kind": "feature-flag",
+      "label": "BILLING_TOOLS"
+    },
+    {
+      "id": "flag:BOARD_SNAPSHOT",
+      "kind": "feature-flag",
+      "label": "BOARD_SNAPSHOT"
+    },
+    {
+      "id": "flag:CACHE_VISIBILITY_ENFORCED_ON_PUBLIC_KEY",
+      "kind": "feature-flag",
+      "label": "CACHE_VISIBILITY_ENFORCED_ON_PUBLIC_KEY"
+    },
+    {
+      "id": "flag:CALENDAR_SYNC_FIELD_PICKER",
+      "kind": "feature-flag",
+      "label": "CALENDAR_SYNC_FIELD_PICKER"
+    },
+    {
+      "id": "flag:COMPACT_SIDEBAR_MODE",
+      "kind": "feature-flag",
+      "label": "COMPACT_SIDEBAR_MODE"
+    },
+    {
+      "id": "flag:DARK_MODE_PREVIEW",
+      "kind": "feature-flag",
+      "label": "DARK_MODE_PREVIEW"
+    },
+    {
+      "id": "flag:EMAIL_DIGESTS",
+      "kind": "feature-flag",
+      "label": "EMAIL_DIGESTS"
+    },
+    {
+      "id": "flag:FOLDER_TREE_NESTING",
+      "kind": "feature-flag",
+      "label": "FOLDER_TREE_NESTING"
+    },
+    {
+      "id": "flag:GUEST_INVITE_REMINDERS",
+      "kind": "feature-flag",
+      "label": "GUEST_INVITE_REMINDERS"
+    },
+    {
+      "id": "flag:HOTKEY_PALETTE",
+      "kind": "feature-flag",
+      "label": "HOTKEY_PALETTE"
+    },
+    {
+      "id": "flag:INLINE_TIPS",
+      "kind": "feature-flag",
+      "label": "INLINE_TIPS"
+    },
+    {
+      "id": "flag:JOB_QUEUE_PAUSE",
+      "kind": "feature-flag",
+      "label": "JOB_QUEUE_PAUSE"
+    },
+    {
+      "id": "flag:KANBAN_WIP_LIMITS",
+      "kind": "feature-flag",
+      "label": "KANBAN_WIP_LIMITS"
+    },
+    {
+      "id": "flag:LEGAL_HOLD_RETENTION",
+      "kind": "feature-flag",
+      "label": "LEGAL_HOLD_RETENTION"
+    },
+    {
+      "id": "flag:METRICS_EXPORT_API_NEW_FORMAT_ROUTE",
+      "kind": "feature-flag",
+      "label": "METRICS_EXPORT_API_NEW_FORMAT_ROUTE"
+    },
+    {
+      "id": "flag:NOTES_TEMPLATES",
+      "kind": "feature-flag",
+      "label": "NOTES_TEMPLATES"
+    },
+    {
+      "id": "flag:OFFLINE_CONDITIONAL_SYNC_WINDOW",
+      "kind": "feature-flag",
+      "label": "OFFLINE_CONDITIONAL_SYNC_WINDOW"
+    },
+    {
+      "id": "flag:PROFILE_THEME_PICKER",
+      "kind": "feature-flag",
+      "label": "PROFILE_THEME_PICKER"
+    },
+    {
+      "id": "surface:internal",
+      "kind": "surface",
+      "label": "Internal console"
+    },
+    {
+      "id": "surface:preview",
+      "kind": "surface",
+      "label": "Preview (open)"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "shows:ARCHIVE_EXPORT_WRITE_ACCESS_RESTORE",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:ARCHIVE_EXPORT_WRITE_ACCESS_RESTORE"
+    },
+    {
+      "id": "shows:AUDIT_LOG_DIRECT_STREAM_IDENTITIES",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:AUDIT_LOG_DIRECT_STREAM_IDENTITIES"
+    },
+    {
+      "id": "shows:BATCH_JOB_COMPONENT_BUILD",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:BATCH_JOB_COMPONENT_BUILD"
+    },
+    {
+      "id": "shows:BILLING_TOOLS",
+      "kind": "shows",
+      "from": "surface:preview",
+      "to": "flag:BILLING_TOOLS"
+    },
+    {
+      "id": "shows:BOARD_SNAPSHOT",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:BOARD_SNAPSHOT"
+    },
+    {
+      "id": "shows:CACHE_VISIBILITY_ENFORCED_ON_PUBLIC_KEY",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:CACHE_VISIBILITY_ENFORCED_ON_PUBLIC_KEY"
+    },
+    {
+      "id": "shows:CALENDAR_SYNC_FIELD_PICKER",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:CALENDAR_SYNC_FIELD_PICKER"
+    },
+    {
+      "id": "shows:COMPACT_SIDEBAR_MODE",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:COMPACT_SIDEBAR_MODE"
+    },
+    {
+      "id": "shows:DARK_MODE_PREVIEW",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:DARK_MODE_PREVIEW"
+    },
+    {
+      "id": "shows:EMAIL_DIGESTS",
+      "kind": "shows",
+      "from": "surface:preview",
+      "to": "flag:EMAIL_DIGESTS"
+    },
+    {
+      "id": "shows:FOLDER_TREE_NESTING",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:FOLDER_TREE_NESTING"
+    },
+    {
+      "id": "shows:GUEST_INVITE_REMINDERS",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:GUEST_INVITE_REMINDERS"
+    },
+    {
+      "id": "shows:HOTKEY_PALETTE",
+      "kind": "shows",
+      "from": "surface:preview",
+      "to": "flag:HOTKEY_PALETTE"
+    },
+    {
+      "id": "shows:INLINE_TIPS",
+      "kind": "shows",
+      "from": "surface:preview",
+      "to": "flag:INLINE_TIPS"
+    },
+    {
+      "id": "shows:JOB_QUEUE_PAUSE",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:JOB_QUEUE_PAUSE"
+    },
+    {
+      "id": "shows:KANBAN_WIP_LIMITS",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:KANBAN_WIP_LIMITS"
+    },
+    {
+      "id": "shows:LEGAL_HOLD_RETENTION",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:LEGAL_HOLD_RETENTION"
+    },
+    {
+      "id": "shows:METRICS_EXPORT_API_NEW_FORMAT_ROUTE",
+      "kind": "shows",
+      "from": "surface:preview",
+      "to": "flag:METRICS_EXPORT_API_NEW_FORMAT_ROUTE"
+    },
+    {
+      "id": "shows:NOTES_TEMPLATES",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:NOTES_TEMPLATES"
+    },
+    {
+      "id": "shows:OFFLINE_CONDITIONAL_SYNC_WINDOW",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:OFFLINE_CONDITIONAL_SYNC_WINDOW"
+    },
+    {
+      "id": "shows:PROFILE_THEME_PICKER",
+      "kind": "shows",
+      "from": "surface:internal",
+      "to": "flag:PROFILE_THEME_PICKER"
+    }
+  ]
+}

@@ -1312,6 +1312,106 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     );
 }
 
+/// The custom renderer an exported page holds (its document, inflated), and the built-in renderers it offers.
+fn exported(page: &Path) -> (Option<String>, Vec<String>) {
+    use std::io::Read;
+    let html = fs::read_to_string(page).unwrap();
+    let data = html
+        .split(r#"<script type="application/json" id="projections-export">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</script>").next())
+        .expect("the page holds its data");
+    let data: serde_json::Value = serde_json::from_str(data).unwrap();
+    let custom = data["custom"].as_str().map(|packed| {
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(&browser::base64_decode(packed).unwrap()[..])
+            .read_to_string(&mut text)
+            .unwrap();
+        text
+    });
+    let names = data["renderers"]["catalog"]["renderers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|manifest| manifest["name"].as_str().unwrap().to_owned())
+        .collect();
+    (custom, names)
+}
+
+/// `--html` holds a custom renderer under the same trust rule as `--png`: the default branch's runs without --trust;
+/// one that differs is left out without it, with a note, for the built-in renderer of its schema, and held with it;
+/// and `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
+#[test]
+fn html_pages_hold_custom_renderers_under_the_trust_rule() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping html pages: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    // The built-in file-packing renderer as a custom bundle, marked with its version.
+    let bundle = |version: &str| {
+        let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+        fs::create_dir_all(path.join("ui")).unwrap();
+        let marked = html.replacen("</head>", &format!("<meta name=\"test-renderer\" content=\"{version}\"></head>"), 1);
+        fs::write(path.join("ui/index.html"), marked).unwrap();
+        fs::copy(assets().join("renderers/file-packing/renderer.json"), path.join("ui/renderer.json")).unwrap();
+    };
+    bundle("merged");
+    fs::write(
+        path.join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": "ui"}})).unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "custom renderer"]);
+    let merged = git(path, &["rev-parse", "HEAD"]);
+    git(path, &["update-ref", "refs/remotes/origin/main", &merged]);
+    git(path, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+    git(path, &["checkout", "--quiet", "-b", "side"]);
+    bundle("changed");
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "changed renderer"]);
+    let changed = git(path, &["rev-parse", "HEAD"]);
+    git(path, &["checkout", "--quiet", &merged]);
+    let output = tempfile::tempdir().unwrap();
+    let export = |name: &str, args: &[&str]| {
+        let page = output.path().join(name);
+        let result = cli(
+            path,
+            Path::new("no-browser"),
+            &[args, &["--html", &page.to_string_lossy()]].concat(),
+        );
+        succeeded(&result);
+        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
+        assert!(stderr.contains(&format!("Wrote {} (", page.display())), "{stderr}");
+        (exported(&page), stderr)
+    };
+    let marked = |custom: &Option<String>, version: &str| {
+        custom
+            .as_deref()
+            .is_some_and(|html| html.contains(&format!("content=\"{version}\"")))
+    };
+    let ((custom, _), notes) = export("merged.html", &["show", &merged, "-p", "files"]);
+    assert!(!notes.contains("note:"), "{notes}");
+    assert!(marked(&custom, "merged"), "the default branch's renderer runs without --trust");
+    let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    assert!(custom.is_none(), "a changed renderer is left out without --trust");
+    assert_eq!(builtins, ["graph"], "the built-in renderer for its schema (graph/v0) draws instead");
+    let ((custom, builtins), notes) = export("trusted.html", &["show", &changed, "-p", "files", "--trust"]);
+    assert!(!notes.contains("note:"), "{notes}");
+    assert!(marked(&custom, "changed"));
+    // A custom renderer may present any built-in one, so the page holds them all.
+    assert!(builtins.len() > 1, "{builtins:?}");
+    let ((custom, _), _) = export(
+        "definition.html",
+        &["show", &merged, "-p", "files", "--definition-revision", &changed, "--trust"],
+    );
+    assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
+}
+
 /// A saved document's custom renderer draws where the document's commit (or its definition there) is missing, as when
 /// a trial's documents are replayed: from the working tree's definition, from a projections folder beside the
 /// documents, or from one --projections names. It never waits out the renderer frame's timeout.

@@ -65,10 +65,14 @@ jobs:
       - id: release
         shell: bash
         env:
-          PLAN: ${{ inputs.plan }}
-          TAG: ${{ inputs.tag }}
+          # Only the tag: the whole plan carries the release notes twice and can exceed the 128 KiB limit on one
+          # environment variable.
+          TAG: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
         run: |
-          if [ -z "$TAG" ]; then TAG=$(jq -r '.announcement_tag' <<< "$PLAN"); fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Not a release tag::$TAG is not a release tag such as v0.2.0."
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6.1.0
         with:

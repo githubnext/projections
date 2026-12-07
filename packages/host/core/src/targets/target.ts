@@ -102,20 +102,63 @@ export function targetItem(subject: ViewSubject, target: ProjectionTarget): Enti
   return extraction ? (extraction[collectionOf(target.kind)] as (Entity | Relationship)[]).find(item => item.id === target.id) : undefined
 }
 
-/** Finds the row that presents a target in `rows` (from `subjectRows(subject)`). */
-export function resolveTarget(subject: ViewSubject, rows: readonly Row[], target: ProjectionTarget): TargetResolution {
+/** How a resolution finds a target's row and item: by scanning, for one target, or through indexes, for many. */
+interface TargetLookup {
+  row: (collection: Row['collection'], side: 'before' | 'after', id: string) => Row | undefined
+  item: (target: ProjectionTarget) => Entity | Relationship | undefined
+}
+
+function resolveWith(subject: ViewSubject, target: ProjectionTarget, lookup: TargetLookup): TargetResolution {
   if (!isProjectionTarget(target)) return {status: 'absent', reason: 'item'}
   if (subject.mode === 'extraction' && target.side === 'before') return {status: 'absent', reason: 'side'}
-  const collection = collectionOf(target.kind)
-  const row = rows.find(
-    candidate =>
-      candidate.collection === collection &&
-      (subject.mode === 'extraction' || target.side === 'after' ? candidate.after : candidate.before).includes(target.id),
-  )
-  const item = targetItem(subject, target)
+  const side = subject.mode === 'extraction' || target.side === 'after' ? 'after' : 'before'
+  const row = lookup.row(collectionOf(target.kind), side, target.id)
+  const item = lookup.item(target)
   if (!row || !item) return {status: 'absent', reason: 'item'}
   if (target.path !== undefined && readPointer(item.data ?? {}, target.path) === undefined) {
     return {status: 'absent', reason: 'property', rowId: row.id}
   }
   return {status: 'present', rowId: row.id}
+}
+
+/** Finds the row that presents a target in `rows` (from `subjectRows(subject)`). */
+export function resolveTarget(subject: ViewSubject, rows: readonly Row[], target: ProjectionTarget): TargetResolution {
+  return resolveWith(subject, target, {
+    row: (collection, side, id) => rows.find(candidate => candidate.collection === collection && candidate[side].includes(id)),
+    item: candidate => targetItem(subject, candidate),
+  })
+}
+
+const indexKey = (collection: string, side: string, id: string) => `${collection}\u0000${side}\u0000${id}`
+
+/**
+ * Resolves many targets as `resolveTarget` does, through indexes of the rows and the subject's items built once, so
+ * resolving a target costs no scan of either.
+ */
+export function targetResolver(subject: ViewSubject, rows: readonly Row[]): (target: ProjectionTarget) => TargetResolution {
+  const rowIndex = new Map<string, Row>()
+  for (const row of rows) {
+    for (const side of sides) {
+      for (const id of row[side]) {
+        const key = indexKey(row.collection, side, id)
+        // The first row that presents an item is its row, as `resolveTarget` finds it.
+        if (!rowIndex.has(key)) rowIndex.set(key, row)
+      }
+    }
+  }
+  const itemIndex = new Map<string, Entity | Relationship>()
+  for (const side of sides) {
+    const extraction = targetExtraction(subject, side)
+    for (const collection of ['entities', 'relationships'] as const) {
+      for (const item of (extraction?.[collection] ?? []) as (Entity | Relationship)[]) {
+        const key = indexKey(collection, side, item.id)
+        if (!itemIndex.has(key)) itemIndex.set(key, item)
+      }
+    }
+  }
+  const lookup: TargetLookup = {
+    row: (collection, side, id) => rowIndex.get(indexKey(collection, side, id)),
+    item: target => itemIndex.get(indexKey(collectionOf(target.kind), target.side, target.id)),
+  }
+  return target => resolveWith(subject, target, lookup)
 }

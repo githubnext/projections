@@ -61,7 +61,8 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
   const statusOf = (node: TransitionNode) => props.describeStatus?.(node)
   // The comparison's own status word, then a domain's wording of it, for assistive technology: "Modified, Replace".
   const describe = (node: TransitionNode) => {
-    const generic = describeChange(node)
+    // A card holding changes (`holdsChanges`) isn't changed itself: its own word is unchanged, then what it holds.
+    const generic = describeChange(props.holdsChanges?.(node.id) ? {...node, status: 'unchanged', renamed: false} : node)
     const worded = statusOf(node)
       ?.map(part => part.label)
       .join(', ')

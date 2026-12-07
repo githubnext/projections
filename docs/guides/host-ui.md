@@ -340,6 +340,11 @@ props:
 
 - `annotations?: readonly TargetAnnotation[]` and
   `onAnnotationActivate?: (activation: AnnotationActivation) => void`.
+- `verification?: Verification`, a `projections.verification` document: the view
+  marks the items that break a structural rule, the summary bar counts the
+  violations as a filter toggle and opens the whole verification
+  (`VerificationPanel`, with the exceptions to update), and the detail card and
+  `RawDetails` list the rules the selected item breaks (`RuleViolations`).
 - `onSelectionChange?: (id: string | null, selection: ProjectionSelection | null) => void`
   fires on every selection change, including property paths.
 - `renderDetails?: (selection, projection) => ReactNode` appends custom content

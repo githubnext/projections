@@ -195,18 +195,20 @@ because the container image doesn't include the Projections executable.
 Every saved extraction records its definition and `definitionDigest`: the
 SHA-256 of the RFC 8785 canonical definition, followed (for nested projects) by
 its project directory, followed by the repository path and bytes of every file
-under each declared `sources` path across the extractor, comparator, and
-renderer (plus the comparator file itself) from the definition revision in
-sorted order. Two extractions can be compared only if their digests match;
-otherwise the error tells you whether the definition itself or its declared
-component sources differ.
+under each declared `sources` path of the extractor and comparator (plus the
+comparator file itself) from the definition revision in sorted order. The
+renderer's `sources` aren't included: a renderer only draws extractions and
+comparisons, so editing it, even while a comparison runs, never makes them
+incomparable. Two extractions can be compared only if their digests match;
+otherwise the error tells you whether the definition itself or its extractor's
+or comparator's declared sources differ.
 
 If the other revision defines the projection differently, the comparison still
 runs and surfaces a **notice** explaining whether the other revision changed the
-definition, changed its declared component sources, or doesn't define the
-projection, and suggesting `--definition head` (or `base`) to run that
-revision's code. Text output prints notices ahead of the steps, and comparison
-documents include them in `notices`.
+definition, changed its extractor's or comparator's declared sources, or doesn't
+define the projection, and suggesting `--definition head` (or `base`) to run
+that revision's code. Text output prints notices ahead of the steps, and
+comparison documents include them in `notices`.
 
 ### Comparators
 
@@ -242,10 +244,11 @@ regular file, not behind a symlink, and at most 64 MiB) and executes it inside
 the embedded `rules.wasm` interpreter running on `wasmi`. The interpreter
 validates the file (reporting every issue with its YAML line and column),
 computes the default baseline, and applies the rules within a fuel budget, a 256
-MiB memory cap, 32 MiB input/output caps, and the comparator's deterministic
-cost budget. Any invalid file, exhausted budget, failed check or expression, or
-Engine validation failure produces an explicit error—the baseline is never
-silently substituted.
+MiB memory cap, 32 MiB input/output caps (each grown in proportion for larger
+extractions, up to a 320 MiB input and 4 GiB of memory), and the comparator's
+deterministic cost budget. Any invalid file, exhausted budget, failed check or
+expression, or Engine validation failure produces an explicit error—the baseline
+is never silently substituted.
 
 Each comparison records
 `comparator: {id: <comparator file path>, digest: <comparator digest>}`, where
@@ -278,27 +281,31 @@ The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
 `PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, a
 private temporary directory the runner removes when they end (`TMPDIR`, `TMP`
-and `TEMP`), and variables explicitly listed in `execution.environment` (see
-[process](../contracts/extractors.md#process)). `HOME`, tokens, proxies, loader
-hooks, and other ambient variables are never forwarded automatically. If a
-built-in extractor needs user caches or tool configuration—such as Go's module
-cache, the NuGet packages folder, or a JDK via `JAVA_HOME`—the definition must
-grant those variable names explicitly. The definitions `projections adopt` and
-`projections init` write for a built-in that runs a toolchain (Cargo, Go, a JDK
-or `dotnet`), and for a Go starter, already grant the variables that locate it,
-and `projections doctor` names any such variable your shell sets that a
-definition doesn't grant. Allowlisted values are never written to provenance,
-cache keys, or manifests, though extractors should still avoid printing secrets
-since stdout becomes extraction data and raw stderr is shown in local errors and
-the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
-environment plus allowlist.
+and `TEMP`), Projections' own Go build cache (`GOCACHE`, see
+[toolchain caches](caches.md#toolchain-caches)), and variables explicitly listed
+in `execution.environment` (see [process](../contracts/extractors.md#process)).
+`HOME`, tokens, proxies, loader hooks, and other ambient variables are never
+forwarded automatically. If a built-in extractor needs user caches or tool
+configuration—such as Go's module cache, the NuGet packages folder, or a JDK via
+`JAVA_HOME`—the definition must grant those variable names explicitly. The
+definitions `projections adopt` and `projections init` write for a built-in that
+runs a toolchain (Cargo, Go, a JDK or `dotnet`), and for a Go starter, already
+grant the variables that locate it, and `projections doctor` names any such
+variable your shell sets that a definition doesn't grant. Allowlisted values are
+never written to provenance, cache keys, or manifests, though extractors should
+still avoid printing secrets since stdout becomes extraction data and raw stderr
+is shown in local errors and the Inspector. Django `inputs.env` is rejected in
+favor of the per-invocation environment plus allowlist.
 
-Extractors have an 8 MiB stdout limit, a 64 KiB stderr limit and a timeout (up
-to 300 seconds). A custom extractor gets 30 seconds by default. Each built-in
-extractor declares its own default in the extractor catalog: 30 seconds for one
-that reads files, and three to five minutes for one that runs a toolchain (a
-compiler, a build, a package manager or a cloud CLI), enough for a first run on
-a cold cache; [the extractor reference](../reference/extractors.md) lists each.
+Extractors have a size limit and a timeout (up to 300 seconds). Stdout, the
+extraction, may be 64 MiB and hold 50,000 entities unless the definition raises
+`execution.maxOutputBytes` (up to 128 MiB) or `execution.maxEntities` (up to
+250,000); see [extraction size](#extraction-size). Stderr has no limit. A custom
+extractor gets 30 seconds by default. Each built-in extractor declares its own
+default in the extractor catalog: 30 seconds for one that reads files, and three
+to five minutes for one that runs a toolchain (a compiler, a build, a package
+manager or a cloud CLI), enough for a first run on a cold cache;
+[the extractor reference](../reference/extractors.md) lists each.
 `projections doctor` and `projections explore` show the timeout that applies,
 and a definition's `execution.timeoutMs` always takes precedence. Because the
 timeout covers the extractor and every tool it spawns, built-in extractors that
@@ -324,6 +331,38 @@ files (definition directories, declared sources, and command paths) when a scope
 is declared and records that in provenance; without a scope, the run fails and
 names `execution.scope`. Revisions read in place or from Git objects have no
 copy cap.
+
+## Extraction size
+
+One extraction's size bounds the memory the CLI, the comparator and a viewer
+spend on it, so each has a limit that its definition may raise:
+
+| Setting                    | Default               | At most             |
+| -------------------------- | --------------------- | ------------------- |
+| `execution.maxOutputBytes` | 67108864 (64 MiB)     | 134217728 (128 MiB) |
+| `execution.maxEntities`    | 50000                 | 250000              |
+| Relationships              | 500,000, not settable | 500,000             |
+
+```json
+{"execution": {"maxOutputBytes": 100000000, "maxEntities": 120000}}
+```
+
+An extraction over a limit fails with an error naming its setting and the value
+it needed, such as `set execution.maxEntities to at least 60123`, and
+`projections doctor` warns about a projection whose latest extraction on this
+machine came within 80% of one. Past the ceilings, narrow what the projection
+extracts (its inputs or `execution.scope`) or split it into several projections.
+Larger extractions cost memory: the CLI uses roughly 20 to 60 times an
+extraction's size while it extracts and compares, more for many small entities
+than for a few large ones (about 700 MB to compare two 9 MiB extractions of
+50,000 entities each). The graph renderers draw at most 500 entities at once and
+fold the rest, so drawing a large graph costs little more than drawing a small
+one.
+
+What an extractor writes to stderr never fails it, however long. The runner
+keeps the last 1 MiB, which errors show, and writes all of it to a log under the
+per-user cache's `logs/` directory, which keeps the latest 32; an error names
+the log.
 
 ## Scopes
 

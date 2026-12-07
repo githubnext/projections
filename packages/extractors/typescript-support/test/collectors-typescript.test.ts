@@ -308,8 +308,13 @@ test('an indexed access through a named type is written as it is, so a change at
   const boxed = before.entities.filter(node => node.label === 'boxed').map(node => stringData(node, 'signature'))
   assert.ok(boxed.includes('boxed(): Array<string>') && !boxed.some(text => text.includes('Box<T>')), boxed.join(', '))
   // A reference in a contract is opaque: no primitive of what it resolves to.
-  const grouped = JSON.stringify(before.entities.find(node => node.label === 'grouped')?.data?.contract)
-  assert.ok(grouped.includes('"union":[{"text":"ClientOptions[\\"options\\"]"},{"text":"null","primitive":"null"}]'), grouped)
+  assert.deepEqual(before.entities.find(node => node.label === 'grouped')?.data?.contract, {
+    declaration: 'property',
+    term: 'property',
+    visibility: 'public',
+    optional: true,
+    type: {text: 'ClientOptions["options"] | null', union: [{text: 'ClientOptions["options"]'}, {text: 'null', primitive: 'null'}]},
+  })
   const after = await collectTypeScript(await fixture(t, {'index.ts': source('url: string; vhost?: string')}, 'typescript-public-api'))
   const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
   assert.ok(!modified.some(label => ['getOptionsProp', 'connect', 'maybe', 'current'].includes(label ?? '')), modified.join(', '))

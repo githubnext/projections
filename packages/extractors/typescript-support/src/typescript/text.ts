@@ -362,8 +362,10 @@ export function typeText(
     return named !== undefined && spelled(named)
   }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as it writes it (see `writtenOf`). */
+  let writer: ReturnType<typeof writtenOf> | undefined
   function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {
-    return writtenOf(checker, {type, operand, byName}).written(node, seen)
+    writer ??= writtenOf(checker, {type, operand, byName})
+    return writer.written(node, seen)
   }
   return {
     type,

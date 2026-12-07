@@ -12,7 +12,7 @@ import {
   placingContext,
   scopedModel,
 } from '../dist/index.js'
-import {subsetContext} from '../dist/scope-context.js'
+import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
 
 const ids = items => items.map(entry => (entry.type === 'fold' ? `[${entry.items.join(' ')}]` : entry.item))
 
@@ -312,4 +312,29 @@ test('what a subset shows beyond the whole Changes scope: the items it names, th
   assert.deepEqual(subsetContext(upgraded, whole, undefined, 'graph'), ['project'])
   const shown = {changes: whole.changes, shown: new Set([...whole.shown, 'project', 'project>json'])}
   assert.deepEqual(subsetContext(upgraded, shown, dependents, 'dependencies'), [])
+  // What the host is told is drawn: the subset's rows beyond the scope, the relationship it keeps between them too.
+  assert.deepEqual(drawnBeyondScope(upgraded, 'omit', undefined, 'graph').toSorted(), ['project', 'project>json'])
+})
+
+test("what a subset draws beyond the scope follows its parts: kept whole they are drawn, folded or left out they aren't", () => {
+  // `orders` gains a column: the table is its owner, and its other columns are its parts.
+  const drawn = parts => drawnBeyondScope(schemaModel, parts, undefined, 'database').toSorted()
+  const scope = changesScope(schemaModel, {query: '', changesOnly: true, ids: null})
+  for (const id of drawn('whole')) assert.equal(scope.shown.has(id), false, id)
+  assert.ok(drawn('whole').includes('orders.id'))
+  assert.equal(drawn('omit').includes('orders.id'), false)
+  assert.equal(drawn('fold').includes('orders.id'), false)
+  assert.equal(
+    drawn('fold').some(id => id.startsWith('pk-fold:')),
+    false,
+  )
+  assert.deepEqual(
+    drawnBeyondScope(
+      comparisonModel(schemaBefore, schemaBefore, {protocolVersion: 0, changes: [], steps: []}),
+      'omit',
+      undefined,
+      'database',
+    ),
+    [],
+  )
 })

@@ -5,7 +5,7 @@ import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
 import {changesScope, isFold, scopedModel, type ScopeView} from '../../scope.js'
-import {subsetContext} from '../../scope-context.js'
+import {drawnBeyondScope, subsetContext} from '../../scope-context.js'
 import type {DocumentModel} from './document.js'
 import type {MountOptions} from './props.js'
 
@@ -74,12 +74,10 @@ export function useScopeView(
   return {scope, document: shownDocument}
 }
 
-/** The whole Changes scope, whatever the host shows now: what the host counts what it hides against. */
-const wholeScope: FilterPayload = {query: '', changesOnly: true, ids: null}
-
 /**
- * Tells the host what a `subset` renderer shows beyond the host's Changes scope, as context (`subsetContext` of the
- * whole scope, whichever scope shows now), so the host doesn't count it as hidden. Sent again only when it changes.
+ * Tells the host what a `subset` renderer draws beyond the host's Changes scope (`drawnBeyondScope` of the whole scope,
+ * whichever scope shows now), so the host doesn't count it as hidden. Each client reports once, then only changes: a
+ * renderer reconnecting on the same channel replaces what it reported before, even with nothing.
  */
 export function useScopeContextReport(
   client: RendererClient | undefined,
@@ -87,19 +85,19 @@ export function useScopeContextReport(
   options: MountOptions['scope'],
   renderer = '',
 ): void {
-  const named = options?.layout === 'subset' ? options.context : undefined
-  const subset = options?.layout === 'subset'
-  const context = useMemo(() => {
-    const scope = subset ? changesScope(resolved, wholeScope) : undefined
-    return scope && resolved ? subsetContext(resolved, scope, named, renderer) : []
-  }, [subset, resolved, named, renderer])
+  const subset = options?.layout === 'subset' ? options : undefined
+  const named = subset?.context
+  const parts = subset?.parts ?? 'omit'
+  const context = useMemo(
+    () => (subset && resolved ? drawnBeyondScope(resolved, parts, named, renderer) : []),
+    [subset, resolved, parts, named, renderer],
+  )
   const sent = useRef<{client: RendererClient; key: string}>(undefined)
   useEffect(() => {
-    if (!client) return
+    if (!client || !subset) return
     const key = context.join('\n')
-    // Nothing sent yet is nothing beyond the host's scope.
-    if (sent.current?.client === client ? sent.current.key === key : !context.length) return
+    if (sent.current?.client === client && sent.current.key === key) return
     sent.current = {client, key}
     client.scope(context)
-  }, [client, context])
+  }, [client, subset, context])
 }

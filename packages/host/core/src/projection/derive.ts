@@ -258,7 +258,9 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const summaryItems = reporting.find(pane => pane.summary)?.summary
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
-    const drawnContext = scopeContextOf(reporting.find(pane => pane.scopeContext)?.scopeContext)
+    // Each pane's own, together: a pane may draw context the other doesn't.
+    const reported = reporting.flatMap(pane => pane.scopeContext ?? [])
+    const drawnContext = scopeContextOf(reported.length ? [...new Set(reported)].toSorted() : undefined)
     const {
       visibleRows,
       filter,

@@ -123,6 +123,9 @@ test('what the renderer draws beyond the Changes scope, to place its changes, is
   assert.deepEqual(snapshot().scopeHidden, [])
   assert.equal(snapshot().scopeCounts.hidden, 0)
   assert.equal(scopeHiddenShort(snapshot().scopeHidden), undefined)
+  // In side by side, each pane's report counts: what only the before pane draws isn't hidden either.
+  snapshot().stage.onPaneState.after(ready({capabilities: honoring, scopeContext: ['gone']}))
+  assert.deepEqual(snapshot().scopeHidden, [])
   // A pane state without the report draws nothing beyond the scope.
   report(snapshot, ready({capabilities: honoring}))
   assert.equal(snapshot().scopeCounts.hidden, 1)

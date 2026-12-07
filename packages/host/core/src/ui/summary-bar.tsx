@@ -22,6 +22,8 @@ import {
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
+import {figureButton, figureButtonBase} from './summary-button.js'
+import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
   added: 'pj:text-added',
@@ -31,11 +33,6 @@ const deltaTone: Record<SummaryDelta, string> = {
 
 /** Between two figures: a small muted dot, drawn by components.css (`.ph-summary-separator`), not part of either. */
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
-
-/** A figure's button. Pressed (a filter on) and keyboard focus are drawn by projector.css (`.ph-summary-button`). */
-const figureButtonBase =
-  'ph-summary-button pj:inline-flex pj:h-5 pj:shrink-0 pj:items-center pj:rounded-sm pj:px-1 pj:whitespace-nowrap pj:transition-colors pj:focus-visible:outline-hidden'
-const figureButton = `${figureButtonBase} pj:hover:bg-accent pj:hover:text-foreground`
 
 /**
  * A figure's row: inline in the bar, or in the "…" popover (`menu`) a full-width row of its grid, highlighted as a
@@ -274,7 +271,8 @@ function PresenceLead({change, text, separated}: {change: string; text: string; 
  * its items within the scope, receding the rest and moving nothing; pressed again, every item returns. The count of items that varied within
  * tolerance sits at its end as the same kind of toggle, and so does the count of items whose generated values were
  * regenerated from the same inputs ("N regenerated"), after what the Changes scope hides ("57 unchanged tables hidden ·
- * Show all"). Figures that don't fit move into a "…" popover.
+ * Show all") and, with a verification, the structural rule violations (`VerificationFigure`). Figures that don't fit
+ * move into a "…" popover.
  */
 export function SummaryBar({
   projection: p,
@@ -295,10 +293,11 @@ export function SummaryBar({
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
   const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
   const lead = presenceLabel(p.presence)
+  const rules = verificationFitKey(p)
   const shown = useSummaryFit(
     bar,
     figures.length,
-    `${sentence}|${within}|${regenerated}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
+    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
     room,
   )
   const hidden = figures.slice(shown)
@@ -381,6 +380,7 @@ export function SummaryBar({
         )}
       >
         <ScopeHiddenFigure projection={p} />
+        <VerificationFigure projection={p} />
         {regenerated > 0 && (
           <span data-summary-fixed="" className="pj:flex pj:shrink-0">
             <button

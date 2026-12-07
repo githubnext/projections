@@ -1,5 +1,5 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
-import type {Definition, ExtractionDocument} from '@githubnext/projections-schemas'
+import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
 import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
@@ -161,6 +161,7 @@ export function PresentedView({
   rendererNotice,
   onOpen,
   controllers,
+  verification,
   running,
   toolbarStart,
   utilityArea,
@@ -183,6 +184,8 @@ export function PresentedView({
   rendererNotice: ComparisonPair['resolution']['notice']
   onOpen: ((path: string, line?: number) => void) | undefined
   controllers: ControllerStore
+  /** What enforcing the projection's structural rules found in the extraction shown, when it has a rules file. */
+  verification?: Verification | undefined
   /** What the shown pair's job is doing (`null` while none runs), for a host UI's view; none for the default UI's. */
   running?: InspectorRunning | null
   /** What a one-revision view shows, at its toolbar's start (`InspectorAppProps.toolbarStart`); a comparison has its modes there. */
@@ -221,6 +224,7 @@ export function PresentedView({
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}
+        {...(verification ? {verification} : {})}
         // The docked Details panel presents the selection, so the view draws no detail card of its own.
         details="none"
         controllerRef={controllers.set}

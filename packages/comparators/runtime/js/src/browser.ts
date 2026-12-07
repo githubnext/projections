@@ -1,7 +1,15 @@
 import {abortable} from './abi.js'
 import {run} from './browser-worker.js'
 import {settings, type RunComparatorOptions} from './host.js'
-import {cachedChecks, checkedRules, compareRequest, inspectRequest, loadRulesInterpreter, type RulesRuntime} from './rules.js'
+import {
+  cachedChecks,
+  checkedRules,
+  scaledDeadline,
+  compareRequest,
+  inspectRequest,
+  loadRulesInterpreter,
+  type RulesRuntime,
+} from './rules.js'
 
 export {ComparatorRuntimeError, limits, type ComparatorErrorCode} from './abi.js'
 export type {RunComparatorOptions} from './host.js'
@@ -61,7 +69,7 @@ export function createRulesRuntime(options: BrowserComparatorOptions = {}): Rule
     async compare(rules, input, call) {
       const loaded = await abortable(interpreter(), call?.signal)
       const request = compareRequest(loaded, rules, input, resolved.maxInputBytes, resolved.maxMemoryPages, resolved.maxOutputBytes)
-      return run(request, resolved.deadlineMs, options.workerUrl, call?.signal)
+      return run(request, scaledDeadline(resolved.deadlineMs, request, resolved.maxInputBytes), options.workerUrl, call?.signal)
     },
   }
 }

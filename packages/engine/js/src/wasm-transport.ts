@@ -1,4 +1,4 @@
-import {EngineTransportError, limits} from './transport.js'
+import {EngineTransportError, limits, mib} from './transport.js'
 
 /**
  * Where the engine's WebAssembly module comes from: `module`, a compiled `WebAssembly.Module` or its bytes (for offline
@@ -38,7 +38,7 @@ export async function createWasmTransport(options: WasmEngineOptions): Promise<(
     module instanceof WebAssembly.Module ? await WebAssembly.instantiate(module, {}) : (await WebAssembly.instantiate(module, {})).instance
   const exports = exportsOf(instance)
   return input => {
-    if (input.length > limits.requestBytes) throw new EngineTransportError('Wasm request exceeds 128 MiB')
+    if (input.length > limits.requestBytes) throw new EngineTransportError(`Wasm request exceeds ${mib(limits.requestBytes)}`)
     let inputPointer = 0
     let outputPointer = 0
     let outputLength = 0

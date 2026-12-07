@@ -1211,6 +1211,8 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
 
     let (cells, swept) = counted_sweep(&runner, &two, None);
     assert_eq!((cells.len(), runs("a"), runs("b")), (4, 3, 3), "{cells:?}");
+    // A failed cell isn't kept, so nothing below would be reused: say why (such as an unbuilt default comparator).
+    assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
     assert!(swept.reuse.is_empty());
     let results = super::Results::new(&swept.digests, &cells);
     let reuse = |swept: &super::Swept, id: &str| swept.reuse.iter().find(|reuse| reuse.projection == id).cloned().unwrap();

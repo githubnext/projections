@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {chmod, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
 import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
+import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
@@ -58,6 +59,9 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'source-tarball'), 'false', 'A source tarball would publish the whole repository')
   assert.equal(setting(toml, 'github-attestations'), 'true')
   assert.equal(setting(toml, 'github-release'), '"announce"')
+  // release-approval.yml drafts the release with notes read from a file; dist's create step reads them from the
+  // environment, which long notes put over Linux's 128 KiB limit (v0.3.5).
+  assert.equal(setting(toml, 'create-release'), 'false')
   assert.equal(setting(toml, 'install-updater'), 'false')
   assert.equal(setting(toml, 'installers'), '["shell", "powershell"]')
   assert.equal(setting(toml, 'install-path'), '["$PROJECTIONS_INSTALL_DIR/", "~/.projections/bin"]')
@@ -96,7 +100,17 @@ test('the generated workflow pins every action and announces only after every pr
   assert.deepEqual(release.jobs['custom-release-approval'].needs, ['plan', 'host'])
   assert.deepEqual(release.jobs.announce.needs, ['plan', 'host', 'custom-release-approval'])
   assert.match(release.jobs.announce.if, /needs\.custom-release-approval\.result == 'success'/u)
-  assert.deepEqual(release.jobs['custom-release-approval'].permissions, {actions: 'read', attestations: 'write', 'id-token': 'write'})
+  // contents: write drafts the release once approved; announce publishes that draft with its assets.
+  assert.deepEqual(release.jobs['custom-release-approval'].permissions, {
+    actions: 'read',
+    attestations: 'write',
+    contents: 'write',
+    'id-token': 'write',
+  })
+  const announce = release.jobs.announce.steps.find(step => step.name === 'Create GitHub Release')
+  assert.deepEqual(Object.keys(announce.env).toSorted(), ['PRERELEASE_FLAG', 'RELEASE_COMMIT'])
+  assert.match(announce.run, /gh release upload "\$\{\{ needs\.plan\.outputs\.tag \}\}" artifacts\/\*/u)
+  assert.match(announce.run, /gh release edit "\$\{\{ needs\.plan\.outputs\.tag \}\}" .*--draft=false/u)
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
   // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
@@ -196,18 +210,140 @@ test("only a stable release that is its major version's newest moves the major v
   for (const step of job.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
 })
 
-test('no release step takes the whole plan through its environment', async () => {
-  // The plan carries the release notes twice; long notes put one variable over Linux's 128 KiB limit, and bash
-  // can't start (v0.3.4). Steps read the fields they need through expressions instead.
-  for (const file of ['release-proof.yml', 'publish-npm.yml', 'move-major-tag.yml']) {
+/** Whether a workflow expression can be as long as the release notes: the whole plan or manifest, or its notes. */
+function takesNotes(expression) {
+  const source = /inputs\.plan|needs\.(?:plan|host)\.outputs\.val|steps\.[\w-]+\.outputs\.manifest/gu
+  for (const match of expression.matchAll(source)) {
+    const before = expression.slice(0, match.index)
+    const after = expression.slice(match.index + match[0].length)
+    const field = /^\)\.(?:announcement_tag|announcement_title|announcement_is_prerelease|publish_prereleases)\b/u
+    if (/fromJson\($/u.test(before) && field.test(after)) continue
+    // Truthiness and comparisons evaluate to booleans.
+    if (/^\s*(?:&&|[!=]=)/u.test(after)) continue
+    return true
+  }
+  return false
+}
+
+test('no release step takes the plan, the manifest or the release notes through its environment', async () => {
+  // The plan and dist-manifest.json carry the release notes twice, and a variable over Linux's 128 KiB limit stops
+  // the step's shell from starting: the release proof's PLAN failed v0.3.4, announce's ANNOUNCEMENT_BODY v0.3.5. A
+  // step's environment, and the inputs of an action it uses (which reach it as INPUT_* variables), take only short
+  // fields; release-approval.yml reads the notes from dist-manifest.json.
+  assert.equal(takesNotes('${{ fromJson(needs.host.outputs.val).announcement_github_body }}'), true)
+  assert.equal(takesNotes('${{ inputs.plan }}'), true)
+  assert.equal(takesNotes("${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}"), false)
+  const release = await workflow('release.yml')
+  const files = [
+    'release.yml',
+    ...Object.values(release.jobs).flatMap(job => (job.uses ? [job.uses.replace('$/.github/workflows/', '')] : [])),
+  ]
+  assert.ok(files.includes('publish-schemas.yml') && files.includes('release-approval.yml'))
+  for (const file of files) {
     for (const [name, job] of Object.entries((await workflow(file)).jobs)) {
-      for (const step of job.steps ?? []) {
-        for (const value of Object.values(step.env ?? {})) {
-          assert.doesNotMatch(String(value), /^\$\{\{\s*inputs\.plan\s*\}\}$/u, `${file} ${name}: pass fields of the plan, not the plan`)
-        }
+      const values = [
+        ...Object.entries(job.env ?? {}),
+        ...(job.steps ?? []).flatMap(step => [...Object.entries(step.env ?? {}), ...(step.uses ? Object.entries(step.with ?? {}) : [])]),
+      ]
+      for (const [key, value] of values) {
+        assert.equal(takesNotes(String(value)), false, `${file} ${name} ${key}: pass short fields of the plan, never the plan or its notes`)
       }
     }
   }
+})
+
+test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then all of them', () => {
+  const url = 'https://github.com/o/r/blob/v1.0.0/CHANGELOG.md#fixes'
+  const section = 'https://github.com/o/r/blob/v1.0.0/CHANGELOG.md#v100'
+  const tail = '## Install x 1.0.0\n\n```sh\ncurl … | sh\n```\n'
+  const body = (fixes, rest = 'An intro.') => `## Release Notes\n\n${rest}\n\n### Fixes\n\n${fixes}\n\n${tail}`
+  const short = body('- **A fix** (#1).')
+  assert.deepEqual(fitReleaseBody(short, {fixesUrl: url}), {body: short, shortened: undefined})
+
+  // A heading-like line in fenced code inside Fixes doesn't end it.
+  const fixes = ['- **A fix** (#1).', '  ```sh', '  # not a heading', '  ```', `- ${'f'.repeat(2000)}`].join('\n')
+  const fitted = fitReleaseBody(body(fixes), {fixesUrl: url, limit: 1000})
+  assert.equal(fitted.shortened, 'fixes')
+  assert.ok(fitted.body.length <= 1000)
+  assert.match(
+    fitted.body,
+    /### Fixes\n\nThis release's fixes are in \[CHANGELOG\.md\]\(https:\/\/github\.com\/o\/r\/blob\/v1\.0\.0\/CHANGELOG\.md#fixes\)/u,
+  )
+  assert.doesNotMatch(fitted.body, /not a heading|f{2000}/u)
+  assert.ok(fitted.body.startsWith('## Release Notes\n\nAn intro.\n\n') && fitted.body.endsWith(tail), 'the rest stays')
+
+  // Fixes aren't enough: the notes become the link, and dist's sections stay.
+  const notes = fitReleaseBody(body('- **A fix** (#1).', 'i'.repeat(400)), {fixesUrl: url, notesUrl: section, limit: 300})
+  assert.equal(notes.shortened, 'notes')
+  assert.equal(
+    notes.body,
+    `## Release Notes\n\nThis release's notes are in [CHANGELOG.md](${section}): they're longer than the 300 characters GitHub allows a release.\n\n${tail}`,
+  )
+  assert.throws(
+    () => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}),
+    /is \d+ characters with its notes a link, over the 10 characters/u,
+  )
+})
+
+test("a code fence in the notes that never closes can't pair with one in dist's sections and take them", () => {
+  // dist's installer section is fenced: a stray fence in the notes must not close against it.
+  const changelog = `- **A fix** (#1).\n  \x60\x60\x60sh\n${'i'.repeat(400)}\n\n### Fixes\n\n${'f'.repeat(400)}`
+  const tail = '## Install x 1.0.0\n\n### Install prebuilt binaries via shell script\n\n\x60\x60\x60sh\ncurl … | sh\n\x60\x60\x60\n'
+  const body = `## Release Notes\n\n${changelog}\n\n${tail}`
+  for (const known of [changelog, undefined]) {
+    const fixes = fitReleaseBody(body, {changelog: known, fixesUrl: 'f', notesUrl: 'n', limit: 700})
+    assert.equal(fixes.shortened, 'fixes', String(known === undefined))
+    assert.ok(
+      fixes.body.endsWith(
+        `[CHANGELOG.md](f): with them, these notes are longer than the 700 characters GitHub allows a release.\n\n${tail}`,
+      ),
+    )
+    const notes = fitReleaseBody(body, {changelog: known, fixesUrl: 'f', notesUrl: 'n', limit: 300})
+    assert.equal(notes.shortened, 'notes')
+    assert.ok(notes.body.endsWith(`\n\n${tail}`), notes.body)
+  }
+})
+
+test("a release's Fixes link points at its own section of CHANGELOG.md, a prerelease's at its base version's", () => {
+  const changelog = [
+    '# Changelog',
+    '## v0.4.0',
+    '### Fixes',
+    '```md',
+    '### Fixes',
+    '```',
+    '## v0.3.0',
+    '### Highlights',
+    '### Fixes',
+    '## v0.2.0',
+    '### Highlights',
+  ].join('\n')
+  assert.deepEqual(changelogAnchors(changelog, 'v0.4.0'), {section: 'v040', fixes: 'fixes'})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.4.0-beta.1'), {section: 'v040', fixes: 'fixes'})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.3.0'), {section: 'v030', fixes: 'fixes-1'}, 'code blocks define no anchor')
+  assert.deepEqual(changelogAnchors(changelog, 'v0.2.0'), {section: 'v020', fixes: ''})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.1.0'), {section: '', fixes: ''})
+  // A stray fence in one release can't pair with a fence in another and hide the headings between.
+  const stray = ['## v0.5.0', '- x', '```', '## v0.4.0', '### Fixes', '```sh', 'y', '```'].join('\n')
+  assert.deepEqual(changelogAnchors(stray, 'v0.4.0'), {section: 'v040', fixes: 'fixes'})
+})
+
+test('the release pull request fails when its notes would be too long for a GitHub release, saying what to shorten', () => {
+  const manifest = (fixes, intro = releaseBodyLimit - 100) => ({
+    announcement_tag: 'v1.0.0',
+    announcement_github_body: `## Release Notes\n\n${'i'.repeat(intro)}\n\n### Fixes\n\n${fixes}\n\n## Install\n`,
+  })
+  assert.equal(checkReleaseBody({announcement_tag: 'v1.0.0', announcement_github_body: 'short'}), undefined)
+  const enough = checkReleaseBody(manifest('f'.repeat(1000), releaseBodyLimit - 500))
+  assert.match(enough, /v1\.0\.0's GitHub release body would be [\d,]+ characters, \d+ over the 125,000 GitHub allows/u)
+  assert.match(enough, /moving its Fixes section \(1,0\d\d characters\) to a link to CHANGELOG\.md is enough/u)
+  assert.match(enough, /the release still publishes/u)
+  // Longer than the excess, but not once the link takes their place.
+  assert.match(checkReleaseBody(manifest('f'.repeat(500))), /its Fixes section is only 5\d\d characters, so trim other sections too/u)
+  assert.match(
+    checkReleaseBody(manifest('f'.repeat(50), releaseBodyLimit)),
+    /its Fixes section is only \d+ characters, so trim other sections too/u,
+  )
 })
 
 test('every release attaches the package tarball, proved with the release CLI in a scaffolded renderer and without React', async () => {
@@ -339,4 +475,116 @@ test('a release waits for a person to approve the release environment, which mus
     assert.match(failed.output, message, why)
     assert.match(failed.output, /Nothing was published/u, why)
   }
+})
+
+/** Runs the release approval's draft step with a fake gh, the release being `state` (none, draft or published). */
+async function draftRelease(t, state, body, prerelease = false) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-draft-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const files = {
+    'tools/scripts/release-notes.mjs': await read('tools/scripts/release-notes.mjs'),
+    'CHANGELOG.md': '# Changelog\n\n## v1.0.0\n\n### Fixes\n\n- **A fix** (#1).\n',
+    'manifest/dist-manifest.json': JSON.stringify({
+      announcement_tag: 'v1.0.0',
+      announcement_title: 'v1.0.0',
+      announcement_is_prerelease: prerelease,
+      announcement_github_body: body,
+    }),
+    'bin/gh': `#!/usr/bin/env node
+const {appendFileSync, readFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+const notes = args.includes('--notes-file') ? readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8') : undefined
+appendFileSync(${JSON.stringify(path.join(directory, 'calls.jsonl'))}, JSON.stringify({args, notes}) + '\\n')
+if (args[1] === 'view') {
+  if (${JSON.stringify(state)} === 'none') process.exit(1)
+  process.stdout.write(${JSON.stringify(state)} === 'draft' ? 'true\\n' : 'false\\n')
+}
+`,
+  }
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(directory, file)), {recursive: true})
+    await writeFile(path.join(directory, file), text)
+  }
+  await chmod(path.join(directory, 'bin/gh'), 0o755)
+  await mkdir(path.join(directory, 'temp'))
+  const step = (await workflow('release-approval.yml')).jobs.draft.steps.find(
+    candidate => candidate.name === 'Draft the release with its notes',
+  )
+  const result = spawnSync('bash', ['-c', step.run], {
+    cwd: directory,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${path.join(directory, 'bin')}${path.delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'token',
+      TAG: 'v1.0.0',
+      RUNNER_TEMP: path.join(directory, 'temp'),
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'githubnext/projections',
+    },
+  })
+  const calls = (await readFile(path.join(directory, 'calls.jsonl'), 'utf8').catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
+  return {code: result.status, output: result.stdout + result.stderr, calls}
+}
+
+test('once approved, the release is drafted with notes read from dist-manifest.json, shortened to fit, for announce to publish', async t => {
+  const {draft} = (await workflow('release-approval.yml')).jobs
+  assert.equal(draft.needs, 'approve', 'nothing is drafted before a person approves')
+  assert.deepEqual(draft.permissions, {contents: 'write'})
+  for (const step of draft.steps) {
+    if (step.uses) assertLocked('release-approval.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+    if (step.uses?.startsWith('actions/checkout@')) assert.equal(step.with['persist-credentials'], false)
+  }
+  assert.ok(draft.steps.some(step => step.with?.name === 'artifacts-dist-manifest' && step.with.path === 'manifest'))
+
+  // Longer than GitHub allows a release, and than Linux allows one environment variable or argument (v0.3.5's were).
+  const body = `## Release Notes\n\nAn intro.\n\n### Fixes\n\n${'- **A fix** (#1).\n'.repeat(8000)}\n## Install projections-cli 1.0.0\n\nThe installers.\n`
+  assert.ok(Buffer.byteLength(body) > 131_072 && body.length > releaseBodyLimit)
+  const created = await draftRelease(t, 'none', body)
+  assert.equal(created.code, 0, created.output)
+  assert.match(created.output, /::warning title=Release notes shortened::v1\.0\.0's notes are [\d,]+ characters/u)
+  const create = created.calls.at(-1)
+  assert.deepEqual(create.args.slice(0, 8), [
+    'release',
+    'create',
+    'v1.0.0',
+    '--repo',
+    'githubnext/projections',
+    '--draft',
+    '--verify-tag',
+    '--title',
+  ])
+  assert.ok(create.notes.length <= releaseBodyLimit)
+  assert.match(
+    create.notes,
+    /fixes are in \[CHANGELOG\.md\]\(https:\/\/github\.com\/githubnext\/projections\/blob\/v1\.0\.0\/CHANGELOG\.md#fixes\)/u,
+  )
+  assert.match(create.notes, /## Install projections-cli 1\.0\.0\n\nThe installers\.\n$/u)
+
+  // A rerun replaces its own draft, so announce uploads to one without assets; a published release is never changed.
+  const redrafted = await draftRelease(t, 'draft', '## Release Notes\n\nShort.\n')
+  assert.equal(redrafted.code, 0, redrafted.output)
+  assert.deepEqual(
+    redrafted.calls.map(call => call.args.slice(0, 3)),
+    [
+      ['release', 'view', 'v1.0.0'],
+      ['release', 'delete', 'v1.0.0'],
+      ['release', 'create', 'v1.0.0'],
+    ],
+  )
+  assert.ok(!redrafted.calls[1].args.includes('--cleanup-tag'), 'the tag stays')
+  assert.equal(redrafted.calls.at(-1).notes, '## Release Notes\n\nShort.\n')
+  assert.ok(!create.args.includes('--prerelease'))
+  // A prerelease is drafted as one, so publishing its draft by hand keeps it a prerelease.
+  const beta = await draftRelease(t, 'none', '## Release Notes\n\nShort.\n', true)
+  assert.equal(beta.code, 0, beta.output)
+  assert.ok(beta.calls.at(-1).args.includes('--prerelease'))
+  const published = await draftRelease(t, 'published', '## Release Notes\n\nShort.\n')
+  assert.equal(published.code, 1)
+  assert.match(published.output, /v1\.0\.0 is already published/u)
+  assert.equal(published.calls.length, 1, 'only looked')
 })

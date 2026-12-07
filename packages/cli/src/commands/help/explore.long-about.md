@@ -23,3 +23,8 @@ else the whole repository), up to --last of them spread across the window. It
 reports how many it sampled of those touching it, and its signal weighs how
 often it changed on them by how often changes touch it. One that no change
 touched is quiet, and nothing is extracted for it.
+
+A few extractors are offered only when asked for, because another reads the same
+thing with less setup: where a Django project has migrations, django-migrations
+reads them without Python, and django-schema, which imports the project, is
+swept with -p django-schema or kept with projections adopt django-schema.

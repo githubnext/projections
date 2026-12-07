@@ -224,3 +224,29 @@ test('the frame-edges probe reads transparency, shadows, fitted radii, frames an
   const found = (await stage.measure<CoveredFrame[]>('frames')).map(frame => frame.element).filter(element => element.includes('.fe-'))
   expect(found.toSorted()).toEqual(['div.fe-faded', 'div.fe-frame', 'div.fe-pill', 'div.fe-shadow', 'div.fe-under'])
 })
+
+test("the frames probe finds a row that breaks the edge its frame's rows draw, unless the frame draws it", async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
+  await stage.measure('settle')
+  await stage.frame.locator('.pk').evaluate(root => {
+    const edge = 'box-shadow:inset 1px 0 0 #444'
+    const row = (drawn: boolean) => `<div style="height:20px;${drawn ? edge : ''}"></div>`
+    const rows = [row(true), row(false), row(true)].join('')
+    const fixture = document.createElement('div')
+    fixture.innerHTML = `
+      <div class="fixture-rows" style="width:200px;border-radius:6px;overflow:hidden">${rows}</div>
+      <div class="fixture-framed" style="width:200px;border-radius:6px;overflow:hidden;${edge}">${rows}</div>
+      <div class="fixture-hidden-cell" style="width:200px;border-radius:6px;overflow:hidden">${row(true)}<div style="height:20px"><div style="height:20px;visibility:hidden;${edge}"></div></div>${row(true)}</div>
+      <div class="fixture-bordered" style="position:relative;width:200px;height:40px;border:1px solid #444;margin-bottom:60px">
+        <div style="position:absolute;top:50px;left:0;width:100px;height:20px;border:1px solid #444"></div>
+      </div>`
+    root.prepend(fixture)
+  })
+  const found = (await stage.measure<CoveredFrame[]>('frames')).filter(frame => frame.element.includes('fixture-'))
+  // A hidden cell draws no edge; a bordered box below its frame meets none of its sides.
+  expect(found).toEqual([
+    {element: 'div.fixture-rows', fill: 'div', side: 'left', gap: true},
+    {element: 'div.fixture-hidden-cell', fill: 'div', side: 'left', gap: true},
+  ])
+})

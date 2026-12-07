@@ -67,7 +67,11 @@ scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
 path that pulls in a dependency, say). In diff mode, if the whole graph does not
 fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height.
+content-sized frame still matches the content's height. Where the changed region
+is larger than the view, it opens on the part that holds the most changed cards
+whole, then the most of the cards their changed relationships join, in the room
+the host's bands leave; its edges then move off cards they would cut, but never
+so far that a changed card it showed leaves the view.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once

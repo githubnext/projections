@@ -327,7 +327,9 @@ built into `dist/schemas/`), so validation works offline and needs no hosting:
   [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
   when it is installed): `*.comparator.yaml` and `*.comparator.yml` against
   `comparator/v0`, and their tests, `*.comparator.test.yaml` and
-  `*.comparator.test.yml`, against `comparator-tests/v0`.
+  `*.comparator.test.yml`, against `comparator-tests/v0`; structural rules
+  files, `*.rules.yaml` and `*.rules.yml`, against `rules/v0`, and their tests,
+  `*.rules.test.yaml` and `*.rules.test.yml`, against `rule-tests/v0`.
 
 The schemas' `$id`s name where they are published (`<base><name>/v<n>.json`);
 the build takes the base from the `$id`s rather than a fixed URL, rewrites

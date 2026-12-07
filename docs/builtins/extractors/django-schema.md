@@ -19,22 +19,40 @@ or removed, and how types, nullability, constraints, and relations shift.
 
 <!-- end generated: facts -->
 
-`projections explore` proposes it only when the project also has a `manage.py`,
-or a Python dependency manifest (`pyproject.toml`, `setup.py`, `setup.cfg`,
-`Pipfile` or a `requirements` text file) that names Django: a `models.py` alone
-may be any Python package's module. The proposal sets `inputs.settings` to the
-settings module that the project's `manage.py`, `wsgi.py` or `asgi.py` names for
-`DJANGO_SETTINGS_MODULE`, when the extractor can import it from the project's
-root. Otherwise, the proposal lists a configuration need: set `inputs.settings`.
+Where a Django project has migrations, `projections explore` proposes
+[`django-migrations`](django-migrations.md), which reads them without Python,
+and offers this extractor only when you ask for it
+(`projections explore --sweep -p django-schema`, or
+`projections adopt django-schema`). It proposes it by itself for a Django
+project without migrations (migrations only in test, fixture, example or
+vendored apps, which `django-migrations` leaves out, count as none): one with a
+`manage.py`, or a Python dependency manifest (`pyproject.toml`, `setup.py`,
+`setup.cfg`, `Pipfile` or a `requirements` text file) that names Django.
+
+The proposal sets `inputs.settings` to the settings module that the project's
+`manage.py`, `wsgi.py` or `asgi.py` names for `DJANGO_SETTINGS_MODULE`, and
+`inputs.root` to the directory it is imported from when that isn't the project's
+root (`netbox` for `netbox/manage.py` naming `netbox.settings`). A reusable
+library whose only settings are its tests' reads those, with `inputs.apps`
+keeping the apps it ships. It sets `inputs.python` to `./.venv/bin/python`
+(`./.venv/Scripts/python.exe` on Windows), or to the virtual environment a
+declared prepare step installs into, and, until your
+[environment file](../../runner/environments.md) declares a prepare step that
+installs the project's Python packages, says it needs one and proposes it (for
+`uv.lock`, `uv sync --frozen`). A proposal whose settings explore can't find, or
+whose environment isn't declared yet, isn't adopted: `projections adopt` says
+what it needs instead of writing a definition that can't extract.
 
 ## When to use it
 
-Use this extractor in a Django project when you want to review model changes as
-an entity-relationship diagram instead of reading migration files. Because it
-queries Django directly, it sees the effective schema your models
-produce—implicit primary keys, automatic many-to-many join tables, inherited
-fields, `Meta` indexes and constraints, and fields added by third-party apps.
-Moving or reformatting model files produces no noise.
+Use this extractor in a Django project when you want to review the schema
+exactly as Django's model registry builds it at runtime, or when the project has
+no migrations; otherwise [`django-migrations`](django-migrations.md) reads the
+same schema with no setup. Because it queries Django directly, it sees the
+effective schema your models produce—implicit primary keys, automatic
+many-to-many join tables, inherited fields, `Meta` indexes and constraints, and
+fields added by third-party apps. Moving or reformatting model files produces no
+noise.
 
 Keep in mind that this models what your code expects, not a live database. It
 never runs migrations, opens a database connection, or detects drift against
@@ -54,6 +72,18 @@ The helper imports your settings module (`settings`, or a granted
 are blocked before setup, so startup code that queries the database will fail
 the extraction rather than hitting a live server, though other side effects are
 not blocked.
+
+Because it imports the project, every revision it reads needs Python with the
+project's dependencies. When a sweep or comparison reads a commit other than
+your working tree, the prepare steps of your environment file install them in
+that commit's workspace; point `python` at the interpreter they install
+(`./.venv/bin/python` is found from the project's root in each workspace).
+
+For a Django project in a subdirectory, `root` names the directory its packages
+are imported from (the one holding `manage.py`). `apps` keeps only the tables of
+the app labels it lists, such as a library's own apps when its test settings
+install test apps too; a key to another app's table names that table but links
+to none.
 
 The `database` option selects which configured database alias determines column
 types (default `default`). It only looks up backend type metadata and never
@@ -78,13 +108,15 @@ from each revision being extracted, so every compared revision needs its own.
 ## Options
 
 <!-- generated: inputs -->
-
-| Input      | Meaning                                                           |
-| ---------- | ----------------------------------------------------------------- |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python`   | Python interpreter; default python3.                              |
-| `settings` | Django settings module.                                           |
-| `snapshot` | Pre-exported effective schema.                                    |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
+| `settings` | Django settings module. |
+| `snapshot` | Pre-exported effective schema. |
 
 <!-- end generated: inputs -->
 

@@ -432,8 +432,11 @@ mod tests {
             ])
         };
         let mut environment = granted();
-        let _lease = Lease::acquire(None, &mut environment);
+        let lease = Lease::acquire(None, &mut environment);
         assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
+        // Released before the next: a thread acquiring a lease while it holds one waits forever once another thread
+        // starts trimming, which waits for this one's to be released.
+        drop(lease);
         // A base that is a file can't hold the cache.
         let file = temporary.path().join("file");
         fs::write(&file, "").unwrap();

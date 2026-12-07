@@ -296,10 +296,16 @@ export interface OpeningCanvas {
   /**
    * Where its content starts: the leftmost entity of its top row, described, with its top-left corner in CSS px, and
    * whether the visible area shows the row's top left (that corner), its top centre (the row's top and the middle of
-   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side)
-   * or none of them; null when it draws none.
+   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side),
+   * the top left of what the view reaches across (a layout left to right whose top row lies beyond the view's width:
+   * the leftmost entity's left side and the top of the entities the view overlaps) or none of them; null when it draws
+   * none.
    */
-  start: {element: string; corner: [number, number]; inView: 'top-left' | 'top-centre' | 'drawing-top-left' | false} | null
+  start: {
+    element: string
+    corner: [number, number]
+    inView: 'top-left' | 'top-centre' | 'drawing-top-left' | 'reached-top-left' | false
+  } | null
   /** Cards (entities that hold no other) its visible area's left or top edge cuts through, described with their boxes (at most a few). */
   cut: string[]
   /**
@@ -408,6 +414,12 @@ export interface CoveredFrame {
   fill?: string
   /** The rule drawing in the kit frame's `::after`: its selector and what it sets there. */
   rule?: string
+  /**
+   * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
+   * box's (without `gap`).
+   */
+  side?: 'left' | 'right'
+  gap?: boolean
 }
 
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */

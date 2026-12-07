@@ -1,8 +1,11 @@
 # Proposal: structural verification
 
-Status: **proposal**. Nothing here is implemented yet. This document lays out
-the premise, boundaries and phased plan for writing rules over extractions and
-having the projection step enforce them. It absorbs the shelved
+Status: **implemented**, phases 2 to 5 of the [plan](#plan), with the deviations
+and what remains listed under [Implementation notes](#implementation-notes).
+[Structural verification](../../guides/structural-verification.md) is the guide
+and [structural rules](../../contracts/structural-rules.md) the reference. This
+document lays out the premise, boundaries and phased plan for writing rules over
+extractions and having the projection step enforce them. It absorbs the shelved
 [assertions proposal](assertions-proposal.md).
 
 **Decided.** These names are settled, and the rest of this document uses them:
@@ -1638,6 +1641,66 @@ only on the revision it projected.
    describes.
 7. **Escape hatch.** Choose Rego, GQL or Wasm rule modules based on real rules
    users couldn't express with the built-in bodies.
+
+## Implementation notes
+
+Implemented in #550 (evaluator, formats, schemas, identity versions), #558
+(`projections enforce`, `check` steps, the projection step and the verification
+document), #561 (this repository's rules, enforced in CI) and #566 (the viewer).
+Where this proposal left a choice open, or the implementation differs, it is
+recorded here.
+
+- **Where rules run.** The evaluator is a module of the rules interpreter
+  (`packages/comparators/rules/src/structural`), exported from `rules.wasm` as
+  `projections_rules_enforce` and `projections_rules_test`, so every host runs
+  it in the comparator runtime's sandbox under its fuel and memory bounds. There
+  is no cost metering inside rules beyond the sandbox's fuel; a rule that
+  reports more than 10,000 violations is an error.
+- **Completeness (plan phase 1)** is not implemented: no extractor declares it.
+  An extraction without a declaration counts as complete, and the verification
+  document records `completenessDeclared: false`. Rule test cases can declare
+  completeness, so `inconclusive` is tested.
+- **Absence in `must`.** Rather than recording, per item, whether the result
+  depended on an absent field, a failing `must` on a rule whose coverage is
+  partial is inconclusive. Coverage counts every entity kind and field when an
+  expression calls `entity(id)` or reads a relationship's `from` or `to`.
+- **Type checking.** CEL expressions are parsed when the file loads, and every
+  variable and qualified function they name is checked; fields are not typed
+  against schema families, whose extractor `data` is mostly undeclared anyway.
+- **Strictness.** An inconclusive rule's enforcement is `warn` (`fail` with
+  `--strict`), so it is visible without failing; a rule whose outcome is `error`
+  fails.
+- **The verification document** adds `exceptions` (whether the exceptions are
+  current, #460), per-rule `movedExceptions`, `pointer`, `takesExceptions`,
+  `description`, `body`, `missing` and `error`, per-violation `reason` and
+  `rejectedBy`, and each selector's `collection` and `description`.
+  `unmatchedGlobs` entries are `{field, glob}`.
+- **Identity versions and renames (#460)** are as described under
+  [Matching](#matching) and
+  [Recording and paying down](#recording-and-paying-down).
+- **Rule tests** take extractions inline only.
+- **Exit status.** `projections enforce` exits 0 for `pass` and `warn` and 1 for
+  `fail`.
+- **The projection step** is the GitHub Action: `show --all` carries each
+  verification document and the Action writes it beside the extraction, fails
+  the job (`enforce: true` by default) and annotates violations.
+- **First rules.** The layer table and crate rules moved into the rules files,
+  and `tools/scripts/check-boundaries/layers.mjs` reads them from there rather
+  than being deleted, so the fast local check and the projection step judge one
+  table. The self-topology comparator keeps its violation bookkeeping, which
+  powers the comparison view's emphasis, until the comparison surface below
+  replaces it. The Engine's untyped JSON in `src/presence`, new since this
+  proposal was written, is recorded as an exception.
+- **The viewer** (#566) verifies single-revision views: violating items are
+  marked, the summary bar counts and filters them and opens the document-level
+  violations and rules not judged, and the detail card lists an item's broken
+  rules. Violations of a `no-cycles` component or a `same-value` rule count as
+  document-level.
+- **Not yet built**: change impact for selectors and tables; violations in
+  comparisons (from both revisions, new ones emphasised) and in pull request
+  comments beyond the Action's summary; picking up a saved artifact's
+  verification document in the viewer; agents' `current_view`; VS Code support
+  beyond schema registration (plan phase 6); the escape hatch (phase 7).
 
 ## Open questions
 

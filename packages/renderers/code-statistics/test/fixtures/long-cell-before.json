@@ -1,0 +1,34 @@
+{
+  "protocolVersion": 0,
+  "schema": "metrics/v0",
+  "entities": [
+    {
+      "id": "route:health",
+      "kind": "route",
+      "label": "GET /api/health",
+      "data": {
+        "value": 1,
+        "unit": "handlers"
+      }
+    },
+    {
+      "id": "route:collections",
+      "kind": "route",
+      "label": "GET /api/collections",
+      "data": {
+        "value": 3,
+        "unit": "handlers"
+      }
+    },
+    {
+      "id": "route:router",
+      "kind": "route",
+      "label": "PocketBase router",
+      "data": {
+        "value": 9,
+        "unit": "middleware: BodyLimit(DefaultMaxBodySize), CORS(allowed origins), activityLogger(), loadAuthToken(), panicRecover(), rateLimit(), securityHeaders(), superuserIPsWhitelist()"
+      }
+    }
+  ],
+  "relationships": []
+}

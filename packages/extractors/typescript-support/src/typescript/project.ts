@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
 import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
@@ -12,17 +13,45 @@ import {buildPrograms} from './programs.js'
  * The tsconfig files `inputs.tsconfig` or `inputs.tsconfigs` select, or those nearest the entry points (with the
  * entry points each owns), or the root's.
  */
-function selectedConfigs(
-  options: ReturnType<typeof inputs>,
-  files: SourceFiles,
-  entryFiles: string[],
-): {configs: string[]; owners?: Map<string, string>} {
+function selectedConfigs(options: ReturnType<typeof inputs>, files: SourceFiles, entryFiles: string[]): Selection {
   if (options.tsconfig !== undefined && options.tsconfigs !== undefined) {
     throw new Error('Use `inputs.tsconfig` or `inputs.tsconfigs`, not both')
   }
   if (options.tsconfig !== undefined) return {configs: strings([options.tsconfig], 'inputs.tsconfig')}
-  if (options.tsconfigs !== undefined) return {configs: strings(options.tsconfigs, 'inputs.tsconfigs')}
+  if (options.tsconfigs !== undefined) {
+    const configs = strings(options.tsconfigs, 'inputs.tsconfigs')
+    return {configs, owners: selectedOwners(files.root, configs, entryFiles), adopt: true}
+  }
   return nearestConfigs(files, entryFiles)
+}
+
+/** The tsconfig files a program is built from, and the one each entry point belongs to (see `buildPrograms`). */
+interface Selection {
+  configs: string[]
+  owners?: Map<string, string>
+  adopt?: boolean
+}
+
+/**
+ * Of several selected tsconfig files (a package's each), the one each entry point belongs to: the nearest above it,
+ * as its package's, even where its `include` leaves the entry point out. One none is above goes to the first.
+ */
+function selectedOwners(root: string, configs: string[], entryFiles: string[]): Map<string, string> | undefined {
+  if (configs.length < 2) return undefined
+  const owners = new Map<string, string>()
+  const selected = configs.map(config => {
+    const resolved = path.resolve(root, config)
+    return {config: resolved, directory: path.dirname(resolved) + path.sep}
+  })
+  for (const file of entryFiles) {
+    const entry = path.resolve(root, file)
+    let nearest: (typeof selected)[number] | undefined
+    for (const item of selected) {
+      if (entry.startsWith(item.directory) && item.directory.length > (nearest?.directory.length ?? -1)) nearest = item
+    }
+    if (nearest) owners.set(entry, nearest.config)
+  }
+  return owners
 }
 
 /**
@@ -30,7 +59,7 @@ function selectedConfigs(
  * so its `paths` and `baseUrl` apply, and only it; an entry point without one gets the default options. Without entry
  * points, the root's, if any.
  */
-function nearestConfigs(files: SourceFiles, entryFiles: string[]): {configs: string[]; owners?: Map<string, string>} {
+function nearestConfigs(files: SourceFiles, entryFiles: string[]): Selection {
   if (!entryFiles.length) return {configs: files.texts.has(path.join(files.root, 'tsconfig.json')) ? ['tsconfig.json'] : []}
   const owners = new Map<string, string>()
   for (const file of entryFiles) {
@@ -84,18 +113,20 @@ async function loadTracked(context: ExtractorContext, files: SourceFiles): Promi
 function programSources(files: SourceFiles, programs: Project['programs']): Project['sources'] {
   const sources: Project['sources'] = []
   const seen = new Set<string>()
-  for (const program of programs) {
-    for (const source of program.getSourceFiles()) {
-      if (
-        seen.has(source.fileName) ||
-        !files.within(source.fileName) ||
-        native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
-      ) {
-        continue
-      }
-      seen.add(source.fileName)
-      if (sourceExtension.test(source.fileName)) sources.push({source, checker: program.getTypeChecker()})
-    }
+  // A file is read with the program it is a root of, such as an entry point's own, whose options are its package's;
+  // any other with the first program that reaches it (a bundle another package's entry point imports, say).
+  const reached = (program: ts.Program) => program.getSourceFiles().map(source => ({source, program}))
+  const roots = programs.flatMap(program =>
+    program
+      .getRootFileNames()
+      .flatMap(name => program.getSourceFile(name) ?? [])
+      .map(source => ({source, program})),
+  )
+  for (const {source, program} of [...roots, ...programs.flatMap(reached)]) {
+    const outside = !files.within(source.fileName) || native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
+    if (seen.has(source.fileName) || outside) continue
+    seen.add(source.fileName)
+    if (sourceExtension.test(source.fileName)) sources.push({source, checker: program.getTypeChecker()})
   }
   if (!sources.length) {
     throw new Error('No TypeScript/JavaScript sources found; provide tracked source files and `inputs.tsconfig` or `inputs.entrypoints`')
@@ -109,13 +140,13 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
   const files = new SourceFiles(context, root)
   await loadTracked(context, files)
   const entryFiles = selectedEntryFiles(options, context.files)
-  const {configs, owners} = selectedConfigs(options, files, entryFiles)
+  const {configs, owners, adopt} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)
     await files.load(path.join(root, file), true)
   }
   const libraries = await readLibraries()
-  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners)
+  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners, adopt)
   const packages = apiPackages(files, programs, entryFiles, configs)
   return {
     context,

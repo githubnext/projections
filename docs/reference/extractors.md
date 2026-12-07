@@ -14,7 +14,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 
 Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
 that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
-`execution.timeoutMs` (at most 300000) overrides it, and `projections doctor` and `projections explore` show the
+`execution.timeoutMs` (at most 3600000, an hour) overrides it, and `projections doctor` and `projections explore` show the
 timeout that applies.
 
 | Extractor | Schema | Default renderer | Needs `--trust` |
@@ -53,6 +53,8 @@ timeout that applies.
 | [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
+| [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
+| [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -631,6 +633,7 @@ A definition to start from:
 |---|---|
 | `exclude` | Array of globs to skip, in addition to bin and obj directories. |
 | `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+| `includeTests` | Set true to read AppHosts in test projects too (a project that sets IsTestProject or references a test SDK or framework, or a tests directory); by default they are skipped. |
 
 A definition to start from:
 
@@ -1152,6 +1155,55 @@ A definition to start from:
   "id": "rails-routes",
   "renderer": "api",
   "title": "Rails routes"
+}
+```
+
+## `ecto-schema`
+
+**Ecto schema.** Ecto schema modules: tables, fields, keys, associations and embeds, with the indexes and check constraints migrations add. See [its page](../builtins/extractors/ecto-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `migrations` | Migration directories, or false to read none; otherwise every priv/<repo>/migrations. |
+| `paths` | Directories or files to read schema modules from; otherwise every lib directory's .ex files. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "ecto-schema",
+  "id": "ecto-schema",
+  "renderer": "database",
+  "title": "Ecto schema"
+}
+```
+
+## `phoenix-routes`
+
+**Phoenix routes.** A Phoenix router: each route's verb, path, controller or LiveView action and pipelines. See [its page](../builtins/extractors/phoenix-routes.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `router` | Router file or files; otherwise discovers each application's lib/<app>_web/router.ex. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "phoenix-routes",
+  "id": "phoenix-routes",
+  "renderer": "api",
+  "title": "Phoenix routes"
 }
 ```
 

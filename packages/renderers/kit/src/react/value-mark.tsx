@@ -2,6 +2,7 @@
 import type {ReactNode} from 'react'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {useHeldPane} from './shell/frame.js'
+import {memberMark} from './changed-value.js'
 
 export const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -34,7 +35,7 @@ export function ValueMark({
   // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
   const Tag = markTags[pane ? 'unchanged' : shown] ?? 'span'
   return (
-    <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)}>
+    <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)} {...memberMark(shown, pane)}>
       <span className="sr-only">{statusLabels[shown]}: </span>
       {sign && !pane && signs[shown] && (
         <span className="pk-value-sign" aria-hidden="true">

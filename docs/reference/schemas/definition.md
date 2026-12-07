@@ -18,7 +18,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
 | `execution` | object |  |  |
-| `execution.timeoutMs` | integer |  | At least 1. At most 300000. |
+| `execution.timeoutMs` | integer |  | At least 1. At most 3600000. |
 | `execution.maxOutputBytes` | integer |  | The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728). At least 1. At most 134217728. |
 | `execution.maxEntities` | integer |  | The most entities the extraction may hold: 50,000 by default, at most 250,000. At least 1. At most 250000. |
 | `execution.environment` | array of string |  | Items are unique. |
@@ -27,6 +27,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `execution.determinism` | [`determinism`](#determinism) |  |  |
 | `execution.scope` | array of string |  | Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory. At least 1 item. At most 100 items. |
 | `execution.buildOutputs` | array of string |  | Globs, relative to the definition's project, naming files an earlier build step produces rather than files the repository tracks, such as `target/rewrite/datatables/**/*.csv`. Extracted in place, they're read from disk even when Git ignores them; elsewhere they're only there when the environment's prepare steps produce them. When a glob matches no file, the extraction fails as unavailable instead of describing a revision without them. At least 1 item. At most 50 items. Items are unique. |
+| `execution.prepare` | array of string |  | The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over. At most 50 items. Items are unique. |
 | `presentation` | [`presentation`](#presentation) |  |  |
 
 No other properties are allowed.

@@ -47,6 +47,8 @@ export type RendererFrameEvent =
   | ({type: 'legend'} & RendererLegend)
   /** The renderer's words for the host's summary bar; no items returns it to the host's words. */
   | ({type: 'summary'} & RendererSummary)
+  /** The unchanged items the renderer draws in the Changes scope beyond the host's: none are hidden. */
+  | {type: 'scope'; context: string[]}
   /** The renderer reported an error. Its frame keeps running. */
   | {type: 'error'; message: string}
   /** The host stopped the renderer: it timed out, navigated away or flooded the host. */

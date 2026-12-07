@@ -58,3 +58,15 @@ export function summaryOwner(id: string): string {
 export function isCollapseCard(entity: Entity): boolean {
   return entity.data?.expanded === true
 }
+
+/**
+ * The subject icon before a card's kind word: `package` for an installed package (and a summary card of transitive
+ * ones), `module` for a workspace member, project or project reference: the repository's own code. Other kinds draw
+ * none.
+ */
+export function kindIcon(entity: Entity): 'package' | 'module' | undefined {
+  const kind = displayKind(entity)
+  if (kind === 'package' || kind === 'transitive') return 'package'
+  if (kind === 'workspace' || kind === 'project' || kind === 'project-reference') return 'module'
+  return undefined
+}

@@ -7,6 +7,7 @@ import {selfLoopRoom} from './links.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
+import {rowShows} from './change-lines.js'
 import {analyse, type Analysis} from './diff-states.js'
 import {diffLinks} from './diff-links.js'
 import {roleSource} from './role-lines.js'
@@ -57,7 +58,7 @@ function addChangeSlots({rows, union, lines}: Analysis) {
             kind: 'change',
             word: line.word,
             before: line.before,
-            after: line.after !== undefined && shown.includes(line.after) ? undefined : line.after,
+            after: rowShows(line, value => shown.includes(value)) ? undefined : line.after,
           })
         })
         return [id, ...found.map((_, index) => lineSlot(id, index))]

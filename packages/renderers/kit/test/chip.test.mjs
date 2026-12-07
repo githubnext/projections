@@ -142,3 +142,10 @@ test('a fold says "unchanged" itself, and warns once about a noun that already d
     console.warn = warn
   }
 })
+
+test("a fold is one of the kit's marked bands, in a list and as a grid's band alike, so the surface check sees it", () => {
+  for (const as of ['div', 'li', 'tr']) {
+    const markup = html(createElement(Fold, {as, count: 28, noun: 'middleware', onToggle: () => undefined, className: 'pk-grid-band'}))
+    assert.match(markup, new RegExp(`^<${as} class="pk-fold pk-grid-band"[^>]* data-projections-surface="band"`, 'u'))
+  }
+})

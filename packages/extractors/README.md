@@ -18,6 +18,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The shared Go helper and toolchain runner for Go extractors ([Go support](go-support/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
+| `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same
@@ -71,6 +72,7 @@ with an explicit error, never a fallback.
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
 | `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
+| `phoenix-routes`, `ecto-schema` | Nothing: they read the router, schema modules and migrations, with no Elixir, Mix or database ([Phoenix routes](phoenix-routes/README.md), [Ecto schema](ecto-schema/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -86,7 +88,11 @@ annotations of Java and Kotlin entity classes itself, without a JDK or a build
 `db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
 themselves instead of booting the application, so every revision can be
 extracted without its gems ([Rails schema](rails-schema/README.md),
-[Rails routes](rails-routes/README.md)). `django-migrations` likewise reads a
+[Rails routes](rails-routes/README.md)). `phoenix-routes` and `ecto-schema` read
+a Phoenix router and Ecto schema modules and migrations the same way, instead of
+compiling the application with its dependencies
+([Phoenix routes](phoenix-routes/README.md),
+[Ecto schema](ecto-schema/README.md)). `django-migrations` likewise reads a
 Django project's committed migrations itself, replaying their operations without
 Python, so it needs neither the project's environment nor trust
 ([Django migrations](django-migrations/README.md)).

@@ -27,9 +27,11 @@ extractor targets it; any extractor writing the model can.
   the workflows no group holds.
 - **A card per workflow**: its name (or file name) and path, its engine and
   model, its lock file's state (`Lock stale`, with a warning icon) and whether
-  strict mode is off, then a row per section: **Starts on** (triggers and
-  declared roles), **Tools** (tools, GitHub toolsets, MCP servers and guards
-  such as `min-integrity`), **Repositories**, **Bash**, **Network**,
+  strict mode is off, then a row per section, each title led by its subject's
+  icon (an `event` for **Starts on**, a `plugin` for **Tools**, a `command` for
+  **Bash**, the `network` globe, a `job` for **Custom steps**): **Starts on**
+  (triggers and declared roles), **Tools** (tools, GitHub toolsets, MCP servers
+  and guards such as `min-integrity`), **Repositories**, **Bash**, **Network**,
   **Permissions**, **Writes** (safe outputs with their limits, target
   repositories and policy, such as `never pilot:*`), **Budgets**, **Custom
   steps**, **Loads** (skills and imports, with their classes, such as

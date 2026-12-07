@@ -210,10 +210,14 @@ adopt.
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
-   fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
-   four changes swept), `partial` (failed on some changes, so not judged) or
-   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   fewer, likely the structural ones), `steady` (more often than that, but
+   on fewer than four in five), `noisy` (on four in five or more), `quiet`
+   (never, or only on bot changes), `unknown` (fewer than four judged
+   changes, such as when what it describes is absent from most of them:
+   sweep more with `--last N`; one swept on every change that touches its
+   files, in a window of at least four, is judged however few), `partial`
+   (failed on some changes, so not judged) or `failed` (failed on every
+   change); any failure is counted (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
@@ -275,8 +279,9 @@ adopt.
    workflow's job, say), after those steps, so nothing installs twice, with
    that job's checkout changed to `persist-credentials: false`. A workflow
    of its own is the fallback. The step projects only the commit the job
-   checked out; comparing pull requests (`compare: true`, with
-   `fetch-depth: 0`) is opt-in.
+   checked out (a pull request's merge commit) and uploads its extractions;
+   it never compares. Reviewers compare saved extractions with
+   `projections compare --ci <before>..<after>` or a viewer.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -457,9 +462,16 @@ Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
 `overlay.json` containing absolute paths:
 `{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
 
+**If the extractor only reads the revision's files**, as the starters
+`projections init` writes do, keep `"access": "files"` in its `extractor`: other
+commits are then a quick copy, and none of the environment's prepare steps run
+for it, so another projection's install or build can neither slow it down nor
+fail it.
+
 **If the extractor needs installed dependencies** (it runs `tsc`, a build, the
-project's own code), add `.github/projections/environment.json` so a workspace
-for another commit installs that commit's own, as CI would:
+project's own code), leave `access` out and add
+`.github/projections/environment.json` so a workspace for another commit
+installs that commit's own, as CI would:
 
 ```json
 {"format": "projections.environment", "version": 0,
@@ -474,8 +486,11 @@ own packages when its JavaScript lockfile differs: with `--trust`, the runner
 installs them with scripts disabled (`npm ci --ignore-scripts` or the package
 manager's equivalent), and a failed install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
-scripts or a build. `projections prepare --trust` runs the steps in the working
-tree; `projections doctor` shows what is prepared.
+scripts or a build. When the environment declares steps other projections
+need, name the ones this one does in `execution.prepare` (`["install"]`), and
+only those run before it. `projections prepare --trust` runs the steps in the
+working tree; `projections doctor` shows what is prepared and which steps each
+projection runs.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",
@@ -597,7 +612,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 64 MiB of
+- Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 64 MiB of
   stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
   (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
@@ -924,6 +939,16 @@ tokens, but they can't tell whether it reads well:
   word like "Job" or "Service") above it and at most one muted line below.
   Everything else in the card is quieter. A count or note belongs beside a
   label, never alone on a line.
+- **An icon says what kind of thing, and only that.** A projection is mostly
+  text, so a small icon lets the eye land on what kind of thing changed before
+  reading. Use the SDK's subjects (`subjectIconNames`: `route`, `command`,
+  `package`, `table`, `schema`, `event`, `job`, `host` for a service, and the
+  rest) in two places only: before a group's title (`Group` `icon`) or before
+  a card's kind word (`EntityCard` `icon`), muted and beside the word, never in
+  place of it. Rows, values, chips, table cells and statuses get none, and a
+  card has at most one. When every card of a view is one kind, put the icon on
+  its group's title rather than on each card. Pick a subject only for a kind
+  you know; never guess one from a data field's name.
 - **Density.** Group related facts, separated by space rather than rules. Line
   values up in a column. Prefer fewer, fuller lines to many short ones.
 - **Built-ins that read well:** `database` (names and types, no pills), the
@@ -943,10 +968,13 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
+8. In the diff, does every modified item show its old and new value, not only
+   that it changed?
+9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands` and `unchecked-surfaces` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

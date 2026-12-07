@@ -293,6 +293,11 @@ fn a_few_changes_are_too_few_to_judge() {
     let tally = super::signal::tally("map", &cells, None);
     assert_eq!((tally.changed, tally.judged, tally.failed), (3, 3, 0));
     assert_eq!(tally.signal, super::signal::Signal::Unknown);
+    // An unknown projection always says why, and what would judge it.
+    assert_eq!(
+        super::signal::note(&tally).as_deref(),
+        Some("swept on only 3 changes, too few to judge (it takes 4): --last N sweeps more")
+    );
     let cells: Vec<_> = (0..5)
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
@@ -1394,7 +1399,14 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
     assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
     // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
     assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
-    assert_eq!(tally("p", &cells("p", 2, 2), touch(4, 10)).signal, Signal::Unknown);
+    let unknown = tally("p", &cells("p", 2, 2), touch(4, 10));
+    assert_eq!(unknown.signal, Signal::Unknown);
+    assert_eq!(
+        super::signal::note(&unknown).as_deref(),
+        Some(
+            "swept on only 2 changes, sampled from the 4 of 10 that touched its files, too few to judge (it takes 4): --last N sweeps more"
+        )
+    );
     // No change touched it: quiet, and said so.
     let none = tally("p", std::iter::empty(), touch(0, 10));
     assert_eq!(none.signal, Signal::Quiet);
@@ -1566,4 +1578,56 @@ fn bot_weighting_and_a_touch_window_combine() {
     assert_eq!(tally("deps", &cells(1), touch(8, 40)).signal, Signal::Rare);
     // Changing only on bot bumps is quiet however rarely changes touch it, once every change that does was swept.
     assert_eq!(tally("deps", &cells(0), touch(8, 40)).signal, Signal::Quiet);
+}
+
+#[test]
+fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(directory.path()).unwrap();
+    let git = repository(&root);
+    let write = |file: &str, text: &str| {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let commit = |message: &str| {
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", message]);
+    };
+    write(
+        "AppHost/AppHost.csproj",
+        r#"<Project Sdk="Aspire.AppHost.Sdk"><ItemGroup><ProjectReference Include="..\src\Api\Api.csproj" /></ItemGroup></Project>"#,
+    );
+    write(
+        "AppHost/AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nbuilder.AddProject<Projects.Api>(\"api\");\nbuilder.Build().Run();\n",
+    );
+    write("src/Api/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
+    write("src/Api/Program.cs", "var builder = WebApplication.CreateBuilder(args);\n");
+    commit("Add the shop");
+    write(
+        "src/Api/Program.cs",
+        "var builder = WebApplication.CreateBuilder(args);\nbuilder.Build().Run();\n",
+    );
+    commit("Run the API");
+    write(
+        "AppHost/Resources/Cache.cs",
+        "// extension(IDistributedApplicationBuilder builder)\n",
+    );
+    commit("Add a cache helper");
+    write("README.md", "# Shop\n");
+    commit("Describe the shop");
+    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let candidates = crate::explore::candidates(&runner, &root).unwrap();
+    let aspire = candidates
+        .iter()
+        .find(|candidate| candidate["extractor"] == "aspire-app-model")
+        .unwrap_or_else(|| panic!("{candidates:?}"));
+    // The AppHost project and its resource's project file, not the API's code or the rest of the repository.
+    assert_eq!(aspire["definition"]["execution"]["scope"], json!(["AppHost", "src/Api/Api.csproj"]));
+    assert!(crate::artifact::validate_definition(&aspire["definition"]).is_ok());
+    let pool = super::sample::pool(&runner, &root, 4, None).unwrap();
+    let touched = super::sample::touching(&pool, &["aspire-app-model".to_owned()], &candidates, &[]);
+    // Newest first: only the changes to the AppHost's project touch it.
+    assert_eq!(touched["aspire-app-model"], [false, true, false, true]);
 }

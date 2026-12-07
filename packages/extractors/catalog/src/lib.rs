@@ -97,6 +97,8 @@ registry!(
     projections_extractor_jpa_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_ecto_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
@@ -318,6 +320,12 @@ pub fn declares_aspire_app_host(source: &str) -> bool {
     projections_extractor_aspire_app_model::declares_app_host(source)
 }
 
+/// What a projection of the Aspire AppHosts `app_hosts` reads, as `aspire-app-model` reads them, for the
+/// `execution.scope` explore proposes: their projects and the projects they reference. `None` for the whole repository.
+pub fn aspire_app_host_scope(app_hosts: &[&str], files: &[String], read: impl Fn(&str) -> Option<String>) -> Option<Vec<String>> {
+    projections_extractor_aspire_app_model::scope(app_hosts, files, read)
+}
+
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
 /// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
 pub fn scip_document_root<'a>(
@@ -382,7 +390,7 @@ mod tests {
         for extractor in EXTRACTORS {
             let descriptor = (extractor.descriptor)();
             let id = extractor.id;
-            assert!(extractor.timeout_ms <= 300_000, "{id} exceeds the longest execution.timeoutMs");
+            assert!(extractor.timeout_ms <= 3_600_000, "{id} exceeds the longest execution.timeoutMs");
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {

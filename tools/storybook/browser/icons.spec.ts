@@ -52,19 +52,32 @@ for (const story of stories) {
     const drawn = await page.locator('[data-gallery-icon]').evaluateAll((rows): Drawn[] => {
       const urls = (value: string) => value.match(/url\(/gu)?.length ?? 0
       const probe = document.createElement('span')
+      // Each panel's color for each token, resolved once: a probe per row forces a style recalculation each time, which
+      // grows with the page until a story of every icon in every theme outlasts the test.
+      const colors = new Map<string, string>()
       const resolved = (row: Element, value: string) => {
-        row.querySelector('th')!.append(probe)
-        probe.style.color = value
-        const color = getComputedStyle(probe).color
-        probe.remove()
+        const key = `${row.closest('[data-icon-panel]')?.getAttribute('data-icon-panel') ?? ''} ${value}`
+        let color = colors.get(key)
+        if (color === undefined) {
+          row.querySelector('th')!.append(probe)
+          probe.style.color = value
+          color = getComputedStyle(probe).color
+          probe.remove()
+          colors.set(key, color)
+        }
         return color
       }
-      return rows.flatMap(row => {
+      // Every color first, then every icon's style, so reading styles never waits on a probe's change.
+      const expectedColors = rows.map(row => {
         const name = row.getAttribute('data-gallery-icon')!
         const status = row.getAttribute('data-gallery-status')!
         // The kit draws replace neutral, gray beside any status word (its diff.css).
         const token = name === 'replace' ? 'fg-muted' : status === 'unchanged' ? 'fg' : status === 'renamed' ? 'moved' : status
-        const expected = resolved(row, `var(--projections-color-${token})`)
+        return resolved(row, `var(--projections-color-${token})`)
+      })
+      return rows.flatMap((row, index) => {
+        const name = row.getAttribute('data-gallery-icon') ?? ''
+        const expected = expectedColors[index]
         // The summary bar draws each figure twice, once unseen for measuring, and a fact in its own tone. SvgIcon is below.
         const css = [...row.querySelectorAll('[data-icon]')]
           .filter(element => !element.closest('[data-summary-measure]') && !element.matches('.pk-svg-icon'))

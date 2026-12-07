@@ -4,7 +4,7 @@
 // generated from them, and the CLI's service tests check every response the Rust service writes against it.
 import Type, {type Static, type TProperties, type TSchema} from 'typebox'
 import type {ComparisonDocument, Definition, Diagnostic, ExtractionDocument, Verification} from '../index.js'
-import {Dictionary} from '../typebox/support.js'
+import {Dictionary, MaxTimeoutMs} from '../typebox/support.js'
 
 const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
 const Nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()])
@@ -91,7 +91,7 @@ export const ExploreCandidateSchema = Type.Object({
   timeoutMs: Type.Optional(
     Type.Integer({
       minimum: 1,
-      maximum: 300000,
+      maximum: MaxTimeoutMs,
       description:
         "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
     }),

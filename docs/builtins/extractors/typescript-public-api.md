@@ -65,10 +65,11 @@ chooses that lockfile; without one of those, the range its `package.json` files
 declare (with pnpm `catalog:` ranges read from `pnpm-workspace.yaml`). Each
 revision a sweep or comparison reads installs its own Node packages from its
 lockfile, so installing `@typescript/typescript6` in your working tree alone
-doesn't meet the need: it stays listed, "installed only in this working tree",
-until `package.json` and the lockfile that add it are committed. Revisions from
-before that commit still lack it; for them, declare a prepare step that installs
-it in `.github/projections/environment.json` (see
+doesn't meet the need: it stays listed, saying this working tree has the install
+but the last commit doesn't, until `package.json` and the lockfile that add it
+are committed. Revisions from before that commit still lack it; for them,
+declare a prepare step that installs it in
+`.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`.
 
@@ -100,9 +101,12 @@ has one.
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or
 configuration first keeps its own proposal, so it can't fail the extraction of
-the others, and so does each package when their tsconfigs include more than
-1,000 sources between them: a program that large outgrows Node's memory and the
-extraction's time. A pattern export that reaches more than 64 modules (such as
+the others. So does a package whose tsconfig reads more than 250 sources
+(JavaScript too, under `allowJs` or `checkJs`), and so does each package when
+their tsconfigs include more than 1,000 sources between them: read together, the
+packages' programs hold all their dependencies' declarations at once, which
+outgrows Node's memory and the extraction's time sooner than any one package
+alone. A pattern export that reaches more than 64 modules (such as
 `"./*": "./src/*"`) isn't expanded either. The proposal lists the package's
 other exports and needs you to name the modules that are its API in
 `inputs.entrypoints`. Modules a pattern reaches that are already another
@@ -136,12 +140,20 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   one `.d.ts` of `declare module "pkg" { … }` and
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
-  the subpath. Blocks for modules the package doesn't export are ignored.
-  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
-  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
-  maps a target, set `entrypoints` to the source files.
+  the subpath. Blocks for modules the package doesn't export are ignored. A
+  tsconfig's ambient `.d.ts` file that the bundle was built from, every
+  declaration of which the bundle holds as it is, is left out of its program so
+  they aren't declared twice. Unbuilt output targets such as `dist/index.d.mts`
+  map back to source files via `outDir` (or `declarationDir`) and `rootDir`, or
+  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
+  files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
-  a list). Without one, each entry point is checked under the nearest
+  a list, where each entry point is checked under the listed tsconfig nearest
+  above it, its package's, even when that tsconfig's `include` leaves it out, so
+  each package keeps its own options such as `skipLibCheck`). An entry point a
+  tsconfig doesn't include, such as a declaration bundle, is checked with that
+  tsconfig's options in a program of its own, apart from the sources it was
+  built from. Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
   defaults if there is none. Without entry points either, it uses a root
   `tsconfig.json` or a strict default program over all source files. A tsconfig
@@ -176,7 +188,15 @@ types declared in your package expand in full up to 320 characters so their
 changes still show; longer ones use their name instead. Recursive types refer
 back to themselves by name. A module's, class's or enum's own type is written
 `typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
-symbol appear as that symbol, such as `[ Symbol . iterator ]`.
+symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
+their declarations do: `flag?: boolean`, `run?: () => void` and
+`handler?(event: string): void`, with the `undefined` an optional member or
+parameter adds left out unless the declaration writes it, and only names that
+aren't identifiers quoted (`"kebab-key": number`). Union members and object
+properties are written in text order, including inside conditional and mapped
+types, so an unrelated edit that changes the order TypeScript first meets types
+in doesn't reorder them. Intersection members keep their written order, because
+it decides which overload a call resolves to.
 
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows
@@ -187,9 +207,10 @@ unresolved types reaching a signature, fail extraction rather than emitting
 `any`. A type is unresolved when the checker can't resolve its name or module.
 Without `noImplicitAny`, a name imported from a module that resolves to
 JavaScript without declarations is `any`, as TypeScript types it, not
-unresolved. Errors elsewhere, like a test whose dependency isn't installed,
-don't affect the API's types. Extraction still succeeds, printing a warning and
-listing them in its limitations.
+unresolved, and so is indexing a type that has no index signature for the key
+(`this.args[index]` of an unconstrained `T`). Errors elsewhere, like a test
+whose dependency isn't installed, don't affect the API's types. Extraction still
+succeeds, printing a warning and listing them in its limitations.
 
 ### Export conditions
 
@@ -291,12 +312,7 @@ The summary bar groups counts by severity, breaking changes first
 count filtering the list. The diff puts breaking changes at the top with their
 reasons, and **Breaking only** (`breakingOnly` in
 `presentation.rendererOptions`) hides everything else. Counts are exposed in
-`metadata.compatibility` so CI can gate pull requests on breaking changes:
-
-```sh
-projections compare main...HEAD -p api --json > api.comparison.json
-jq -e '.comparison.metadata.compatibility.counts.breaking == 0' api.comparison.json
-```
+`metadata.compatibility` for tools that report on them.
 
 See
 [API compatibility](../../models/api-compatibility.md#typescript-assignability-over-the-checkers-types)

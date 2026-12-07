@@ -32,6 +32,8 @@ export const code = (text: string): string => `\`${escape(text)}\``
 /** TypeScript spells file names with `/` on every platform; this is the native path. */
 export const native = (fileName: string): string => path.resolve(fileName)
 export const id = (...parts: string[]): string => parts.map(encodeURIComponent).join(':')
+/** A member's ID: its parent's, as it is, then its own parts encoded, so the parent's ID isn't encoded a second time. */
+export const child = (parent: string, ...parts: string[]): string => `${parent}:${id(...parts)}`
 export const sort = <T extends {id: string}>(items: T[]): T[] => items.toSorted((a, b) => compareIds(a.id, b.id))
 export const inputs = (context: ExtractorContext): Record<string, Json> => context.input.projection.definition.inputs ?? {}
 /** `value` as a nonempty array of nonempty strings, or an error naming the input `label`. */

@@ -20,13 +20,10 @@ jobs:
         with:
           # Extractors never see a token.
           persist-credentials: false
-          # With compare: true, the merge base and the head must both be in the checkout:
-          # fetch-depth: 0
       - uses: githubnext/projections@v0
         with:
           retention-days: 30
-          # Opt in to comparing each pull request's merge base with its head, and to a pull request comment:
-          # compare: true
+          # Opt in to a pull request comment listing this run's projections (needs pull-requests: write):
           # comment: true
           # trust: true would run extractors that execute repository code, including
           # a pull request's own code. See the guide before enabling it.

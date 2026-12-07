@@ -7,7 +7,8 @@ the kit's graph-based renderers.
 **Graph canvas (`GraphCanvas`).** The graph, DAG, architecture, infrastructure,
 and dependency graph renderers all share `GraphCanvas`. Alongside
 `RendererProps`, it accepts `orientation`, `compound`, `visibleIds`, `kindLine`,
-`describeStatus`, `focus`, `detail`, `prose`, `synthetic`, and `changedFields`.
+`icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`,
+`changedFields` and `changedRelationshipFields`.
 
 In diff mode, `GraphCanvas` renders one static union of both revisions (see
 [Diff mode](renderer-kit.md#diff-mode)): every card and relationship sits where
@@ -15,14 +16,21 @@ the union layout places it and carries its change mark, while the host's summary
 bar handles the change counts (see
 [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
-inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
-versions, and values wrap with `wrapText` and the card expands to hold them.
-Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
-opens an argument list, index or generic, never inside a word. Only a word
-longer than a whole line is cut with an ellipsis, and the card's tooltip has it
-whole. If a value exceeds six lines, the card notes that the full value is in
-the detail panel.
+inline. A modified relationship's changes (a dependency's version requirement, a
+call's weight) are drawn on the card it points to, after the card's own, each
+led by the card it comes from (`← checkout version`, then `2.3.1 → 2.4.0`): by
+default every data field that changed (`relationshipLines`), or what
+`changedRelationshipFields(row)` returns (`false` draws none). A relationship
+change the card's detail already shows (a dependency's resolved version) isn't
+repeated there, and a relationship whose ends changed is drawn as its old and
+new routes instead. Diff cards show their data in full (`diffCardText`): kind
+lines, names, versions, and values wrap with `wrapText` and the card expands to
+hold them. Lines break only between words: after a space or one of
+`, . _ / - :`, or before a capital that starts a word inside a camelCase name or
+a `(`, `[` or `<` that opens an argument list, index or generic, never inside a
+word. Only a word longer than a whole line is cut with an ellipsis, and the
+card's tooltip has it whole. If a value exceeds six lines, the card notes that
+the full value is in the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -34,6 +42,12 @@ Several props tailor how cards look and behave:
   optional sans `note`. The kind is the more important label: when the two don't
   fit, the note gives way first (to the card's tooltip), and a kind still too
   long is cut at its end, never its start.
+- `icon(entity)` names a subject icon before a card's kind line (and a
+  boundary's heading): one of the SDK's subjects, drawn from the host's icon
+  token as everywhere else, or one of the kit's Lucide card icons
+  (`cardIconNames`). Any other name draws nothing, so data may name it; either
+  revision's icon keeps the kind line's room. See
+  [subject icons](renderer-kit-type.md#subject-icons).
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
   (glyph, word, and matching change color) for the status footer, while keeping
   the comparison's standard wording in its accessible name
@@ -57,7 +71,9 @@ dimensions. If that fit would shrink text below the 8 px opening floor
 (`openingFloorPx`), it opens at the floor instead, anchored to the top row
 (`contentStart`)—centered horizontally for top-to-bottom graphs, or at the
 drawing's top-left corner for left-to-right graphs (`'top-left'`) so the first
-layer is never past the left edge—and scrolls. When a focus request arrives
+layer is in view—and scrolls. The top row takes priority: when the first layer's
+top card and the drawing's left edge can't both fit, it opens on the top row,
+and the first layer can start past the left edge. When a focus request arrives
 (`RendererProps.focusRequest`, from the host's `InitPayload.focus` or its
 "changes only" filter), the canvas opens on that region (`focusArea`): fitted at
 up to 1× and never below the floor unless the request specifies `fit`, centered

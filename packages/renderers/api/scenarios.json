@@ -150,11 +150,54 @@
       "after": "fixtures/openapi-swagger-after.json"
     },
     {
+      "id": "phoenix-storefront",
+      "title": "Storefront routes (Phoenix)",
+      "description": "The phoenix-routes extraction of a Phoenix storefront's router: the catalog moves from a controller to a LiveView in a new live session, the account live session gains a layout, admin routes also pipe through :require_customer, admin orders gain nested refunds and gift cards arrive behind a feature macro, the API's orders gain update, OPTIONS and HEAD routes, webhooks gain inventory and shipment routes, and the api and staff pipelines each gain a plug. A pipeline's plugs are recorded once, on it, so adding one modifies the pipeline, not its routes.",
+      "before": "fixtures/phoenix-before.json",
+      "after": "fixtures/phoenix-after.json"
+    },
+    {
       "id": "long-type-one-property",
       "title": "A long type changes one property",
       "description": "A type alias of about 2,800 characters, with nested objects and unions, where one property gains a union member: only that member is marked, not the whole type.",
       "before": "fixtures/long-type-before.json",
       "after": "fixtures/long-type-after.json"
+    },
+    {
+      "id": "long-names",
+      "title": "Long names with no parameters",
+      "description": "A client's methods whose names are one long camelCase word and which take no parameters, so nothing in their signatures breaks before the name: send keeps its first letters, and broadcastReconnectNotification arrives whole.",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {"id": "send", "kind": "function", "label": "send", "data": {"signature": "send(): Promise<void>"}},
+          {"id": "reconnect", "kind": "function", "label": "reconnect", "data": {"signature": "reconnectAfterConnectionTimeout(): void"}}
+        ],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {"id": "send", "kind": "function", "label": "send", "data": {"signature": "send(): Promise<boolean>"}},
+          {"id": "reconnect", "kind": "function", "label": "reconnect", "data": {"signature": "reconnectAfterConnectionTimeout(): void"}},
+          {
+            "id": "broadcast",
+            "kind": "function",
+            "label": "broadcastReconnectNotification",
+            "data": {"signature": "broadcastReconnectNotification(): void"}
+          }
+        ],
+        "relationships": []
+      }
+    },
+    {
+      "id": "long-operations",
+      "title": "Operations whose filters wrap",
+      "description": "List operations that take three dozen filters each, so their signatures wrap onto several lines before their response, beside short retrieve operations: each changes its count of lookups, and half gain a filter. Every row is as tall as its signature.",
+      "before": "fixtures/long-operations-before.json",
+      "after": "fixtures/long-operations-after.json"
     },
     {
       "id": "http-client-surface",

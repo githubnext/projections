@@ -103,6 +103,8 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("django-migrations").join("bookshop"), &root.join("django"));
     copy(&fixtures("rails-schema").join("storefront/db"), &root.join("rails/db"));
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
+    copy(&fixtures("ecto-schema").join("storefront/v2"), &root.join("phoenix"));
+    copy(&fixtures("phoenix-routes").join("storefront/v2/lib"), &root.join("phoenix/lib"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
@@ -167,6 +169,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
+        (
+            "ecto-schema",
+            json!({"paths": ["phoenix/lib"], "migrations": "phoenix/priv/repo/migrations"}),
+        ),
+        ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (

@@ -306,17 +306,17 @@ accept token scale steps rather than raw lengths or colors—this is how
   (card grids inside keep the band's inset)—the standard container for a titled
   table, list, or card set. Set `titleFont="code"` for code identifiers (a
   command, kind, or path) in monospace while keeping prose titles in the UI
-  font. `icon` places a muted subject icon (`file`, `workload`, or any
-  vocabulary icon) before the title, centered on its capitals—use icons on every
-  group in a view or none at all. `meta` adds muted trailing text and `actions`
-  places buttons at the end of the header band. In comparisons, `change` and
-  `emphasis` render status text in a reserved `--pk-status-width` cell, and in
-  diff mode `mark` styles the group and strikes through removed titles. Passing
-  `id`, `selected`, and `onSelect` turns the group itself into a selectable ring
-  unit whose title acts as the select button. Set `padded` for a body that isn't
-  a table (prose, chips, a short list): it is inset by the header band's own
-  inset, so it lines up with the title. Tables stay unpadded, so their rows run
-  edge to edge.
+  font. `icon` places a muted subject icon (`file`, `table`, any of
+  `subjectIconNames`) before the title, centered on its capitals—use icons on
+  every group in a view or none at all. `meta` adds muted trailing text and
+  `actions` places buttons at the end of the header band. In comparisons,
+  `change` and `emphasis` render status text in a reserved `--pk-status-width`
+  cell, and in diff mode `mark` styles the group and strikes through removed
+  titles. Passing `id`, `selected`, and `onSelect` turns the group itself into a
+  selectable ring unit whose title acts as the select button. Set `padded` for a
+  body that isn't a table (prose, chips, a short list): it is inset by the
+  header band's own inset, so it lines up with the title. Tables stay unpadded,
+  so their rows run edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
   on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
@@ -326,12 +326,12 @@ accept token scale steps rather than raw lengths or colors—this is how
   standard kit change-region styling. Its header gives the card one title:
   `label` uses the `title` role (`titleFont="code"` for code identifiers), with
   optional muted slots for `kind` above it ("Job", "Service"), a one-line
-  `subtitle` below it ("6 runs · fail-fast off"), and `aside` at the end of the
-  first line (such as a timeout). `Facts` placed directly inside a card align
-  with its title; `change` adds a status footer band, as graph cards have.
-- `RelationshipList` and `RelationshipItem` list a card's relationships, each a
-  selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
-  `changeText`.
+  `subtitle` below it ("6 runs · fail-fast off"), `aside` at the first line's
+  end (a timeout) and `icon` before the kind word. `Facts` placed directly
+  inside a card align with its title; `change` adds a status footer band.
+- `RelationshipList` and `RelationshipItem` list a card's relationships: units
+  with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
+  children are blocks (a `Stack` of lines) is padded inside its tint.
 - `Facts` and `Fact` (an item's facts as a key-value list) and `ValueList` (a
   list of values with changes marked inline, not in pills): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).

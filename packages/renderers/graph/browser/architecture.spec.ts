@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {readFileSync} from 'node:fs'
 import type {Extraction} from '@githubnext/projections-schemas'
-import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {extraction as schemaExtraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {architectureModules, capabilityUnits, emptiedBoundaries} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
@@ -275,6 +275,22 @@ test('a definition can give cards a subtitle, size them by a number and add word
   await expect(server.locator('.node-badge-text').nth(1)).toHaveAttribute('data-projections-identifier', '')
   await expect(server.locator('.node-subtitle')).not.toHaveAttribute('data-projections-identifier')
   await expect.poll(async () => (await renderer.state()).legend?.items.at(-1)).toEqual({label: 'Number on each card: lines'})
+})
+
+test("a module boundary leads with the module icon unless its data names one: a name it can't draw stays no icon", async ({page}) => {
+  const module = (id: string, icon?: string) => ({id, kind: 'module', label: id, ...(icon === undefined ? {} : {data: {icon}})})
+  const component = (id: string) => ({id, kind: 'component', label: id})
+  const contains = (from: string, to: string) => ({id: `contains:${from}:${to}`, kind: 'contains', from, to})
+  const document = schemaExtraction(
+    'architecture/v0',
+    [module('plain'), module('named', 'terminal'), module('unknown', 'not-an-icon'), component('a'), component('b'), component('c')],
+    [contains('plain', 'a'), contains('named', 'b'), contains('unknown', 'c')],
+  )
+  const renderer = await openRenderer(page, {renderer: 'architecture', extraction: document, options: {icon: '/data/icon'}})
+  const icon = (id: string) => renderer.frame.locator(`[data-entity-id="${id}"] .node-icon`).first()
+  await expect(icon('plain')).toHaveAttribute('data-card-icon', 'module')
+  await expect(icon('named')).toHaveAttribute('data-card-icon', 'terminal')
+  await expect(renderer.frame.locator('[data-entity-id="unknown"] .node-icon')).toHaveCount(0)
 })
 
 test("a field naming icons draws each before its card's kind, crossfades a changed one and ignores unknown names", async ({page}) => {

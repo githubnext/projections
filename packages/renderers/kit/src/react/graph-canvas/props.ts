@@ -119,6 +119,13 @@ export interface GraphCanvasProps extends RendererProps {
    */
   changedFields?: ((row: EntityChange<Entity>) => readonly FieldLine[] | undefined) | undefined
   /**
+   * Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the
+   * card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default
+   * every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
+   * routes instead. `false` draws none, for a renderer that shows them another way.
+   */
+  changedRelationshipFields?: ((row: EntityChange<Relationship>) => readonly FieldLine[] | undefined) | false | undefined
+  /**
    * Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for
    * each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff,
    * badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or
@@ -134,8 +141,9 @@ export interface GraphCanvasProps extends RendererProps {
   subtitle?: ((entity: Entity) => string | undefined) | undefined
   /**
    * A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity
-   * is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted
-   * text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
+   * is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which
+   * draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color,
+   * always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
    * keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step;
    * the diff shows the After revision's. Pass a stable function: a new one lays out again.
    */

@@ -1,9 +1,15 @@
 //! Atoms: names, literals and bracketed groups, and a call's arguments.
 
-use super::Expr;
 use super::lex::{Kind, Token};
 use super::parser::{Arguments, Parser};
+use super::{Comprehension, Expr};
 use anyhow::{Result, bail};
+
+/// A bracketed sequence's items and whether a comma separated them, or a comprehension's element.
+enum Sequence {
+    Items(Vec<Expr>, bool),
+    Comprehension(Expr),
+}
 
 impl Parser<'_> {
     /// A call's arguments after its `(`, through its `)`; `None` for a form
@@ -47,23 +53,29 @@ impl Parser<'_> {
     }
 
     /// The items of a bracketed sequence after its opening bracket, through
-    /// `close`, and whether a comma separated them; `None` for a comprehension
-    /// or starred item.
-    fn sequence(&mut self, close: &str) -> Result<Option<(Vec<Expr>, bool)>> {
+    /// `close`, and whether a comma separated them; a starred item is
+    /// `Expr::Starred`. A comprehension's element, with the position at its
+    /// `for`; `None` for a form read as written (`**`).
+    fn sequence(&mut self, close: &str) -> Result<Option<Sequence>> {
         let mut items = Vec::new();
         let mut comma = false;
         loop {
             if self.peek_op(close) {
                 self.position += 1;
-                return Ok(Some((items, comma)));
+                return Ok(Some(Sequence::Items(items, comma)));
             }
-            if self.peek_op("*") || self.peek_op("**") {
+            if self.peek_op("**") {
                 return Ok(None);
             }
-            items.push(self.expression()?);
+            let starred = self.peek_op("*");
+            if starred {
+                self.position += 1;
+            }
+            let item = self.expression()?;
             if self.peek_name("for") {
-                return Ok(None);
+                return Ok((items.is_empty() && !starred).then_some(Sequence::Comprehension(item)));
             }
+            items.push(if starred { Expr::Starred(Box::new(item)) } else { item });
             if self.peek_op(",") {
                 self.position += 1;
                 comma = true;
@@ -116,15 +128,25 @@ impl Parser<'_> {
                 "(" => {
                     self.position += 1;
                     match self.sequence(")")? {
-                        Some((mut items, comma)) if items.len() == 1 && !comma => Ok(items.remove(0)),
-                        Some((items, _)) => Ok(Expr::Tuple(items)),
-                        None => self.opaque_group(from),
+                        Some(Sequence::Items(mut items, comma)) if items.len() == 1 && !comma && !matches!(items[0], Expr::Starred(_)) => {
+                            Ok(items.remove(0))
+                        }
+                        Some(Sequence::Items(items, _)) => Ok(Expr::Tuple(items)),
+                        _ => self.opaque_group(from),
                     }
                 }
                 "[" => {
                     self.position += 1;
                     match self.sequence("]")? {
-                        Some((items, _)) => Ok(Expr::List(items)),
+                        Some(Sequence::Items(items, _)) => Ok(Expr::List(items)),
+                        Some(Sequence::Comprehension(element)) => match self.clauses("]") {
+                            Some(clauses) => Ok(Expr::Comprehension(Box::new(Comprehension {
+                                element,
+                                clauses,
+                                text: self.text(from),
+                            }))),
+                            None => self.opaque_group(from),
+                        },
                         None => self.opaque_group(from),
                     }
                 }
@@ -162,8 +184,8 @@ impl Parser<'_> {
         if !self.peek_op(":") {
             self.position = from + 1;
             return match self.sequence("}")? {
-                Some((items, _)) => Ok(Expr::Set(items)),
-                None => self.opaque_group(from),
+                Some(Sequence::Items(items, _)) if !items.iter().any(|item| matches!(item, Expr::Starred(_))) => Ok(Expr::Set(items)),
+                _ => self.opaque_group(from),
             };
         }
         let mut pairs = Vec::new();

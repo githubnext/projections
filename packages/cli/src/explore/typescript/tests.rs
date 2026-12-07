@@ -811,6 +811,66 @@ fn the_install_hint_names_the_repository_package_manager() {
 }
 
 #[test]
+fn a_workspace_member_installs_with_its_workspace_root_package_manager() {
+    // A Yarn workspace, one of whose members still has a bun.lockb from before it joined.
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path();
+    for member in ["packages/embeds/embed-core", "packages/embeds/embed-react", "tools/script"] {
+        std::fs::create_dir_all(project.join(member)).unwrap();
+    }
+    std::fs::write(
+        project.join("package.json"),
+        r#"{"packageManager": "yarn@4.12.0", "workspaces": ["packages/*", "packages/embeds/*", "!packages/embeds/legacy"]}"#,
+    )
+    .unwrap();
+    std::fs::write(project.join("packages/embeds/embed-core/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    assert_eq!(install_command(project, "packages/embeds/embed-react"), "yarn install");
+    // The root's lockfile, when it has one, as for any member.
+    std::fs::write(project.join("yarn.lock"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/embed-core"), "yarn install");
+    // Outside the workspaces (or excluded from them), a project's own lockfile still decides.
+    std::fs::write(project.join("tools/script/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "tools/script"), "bun install");
+    std::fs::create_dir_all(project.join("packages/embeds/legacy")).unwrap();
+    std::fs::write(project.join("packages/embeds/legacy/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(project, "packages/embeds/legacy"), "bun install");
+    // pnpm lists them in pnpm-workspace.yaml.
+    let pnpm = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(pnpm.path().join("apps/web")).unwrap();
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages:\n  - 'apps/*' # applications\n").unwrap();
+    std::fs::write(pnpm.path().join("pnpm-lock.yaml"), "").unwrap();
+    std::fs::write(pnpm.path().join("apps/web/package-lock.json"), "{}").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    std::fs::write(pnpm.path().join("pnpm-workspace.yaml"), "packages: ['apps/*']\n").unwrap();
+    assert_eq!(install_command(pnpm.path(), "apps/web"), "pnpm install");
+    // An npm workspace that says so with packageManager alone; braces and classes in its patterns.
+    let npm = tempfile::tempdir().unwrap();
+    for member in ["packages/core", "tools/a1"] {
+        std::fs::create_dir_all(npm.path().join(member)).unwrap();
+        std::fs::write(npm.path().join(member).join("bun.lockb"), "").unwrap();
+    }
+    std::fs::write(
+        npm.path().join("package.json"),
+        r#"{"packageManager": "npm@10.9.0", "workspaces": ["packages/{core,ui}", "tools/[ab]*"]}"#,
+    )
+    .unwrap();
+    assert_eq!(install_command(npm.path(), "packages/core"), "npm install");
+    assert_eq!(install_command(npm.path(), "tools/a1"), "npm install");
+    // `**/` may stand for no directory; a workspace nested in a repository with another lockfile above answers alone.
+    let nested = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(nested.path().join("tools/sdk/packages/sdk")).unwrap();
+    std::fs::write(nested.path().join("package-lock.json"), "{}").unwrap();
+    std::fs::write(
+        nested.path().join("tools/sdk/package.json"),
+        r#"{"packageManager": "yarn@4.12.0", "workspaces": ["packages/**/sdk"]}"#,
+    )
+    .unwrap();
+    std::fs::write(nested.path().join("tools/sdk/packages/sdk/bun.lockb"), "").unwrap();
+    assert_eq!(install_command(nested.path(), "tools/sdk/packages/sdk"), "yarn install");
+}
+
+#[test]
 fn a_package_exporting_no_code_needs_its_entry_points_rather_than_an_empty_map() {
     let (root, files) = repository(&[
         (
@@ -856,5 +916,126 @@ fn a_sample_named_after_a_package_never_stands_for_it() {
     assert!(
         message.contains("(packages/core/dist/index.d.ts is build output)") && message.contains("needs packages/core built first"),
         "{message}"
+    );
+}
+
+#[test]
+fn a_pattern_export_reaches_a_directory_detection_skips_by_name() {
+    // Detection leaves out `fixtures` directories, but this package's export names one.
+    let (root, tracked) = repository(&[
+        (
+            "testing/package.json",
+            r#"{"name": "testing", "exports": {"./lib/*": "./src/lib/*", "./lib/fixtures/*": "./src/lib/fixtures/*"}}"#,
+        ),
+        ("testing/tsconfig.json", r#"{"include": ["."]}"#),
+        ("testing/src/lib/types.ts", "export type T = number;"),
+        ("testing/src/lib/fixtures/fixtures.ts", "export const fixture = 1;"),
+    ]);
+    let files: Vec<String> = tracked.iter().filter(|file| !crate::explore::ignored(file)).cloned().collect();
+    assert!(files.len() < tracked.len());
+    let (proposed, _) = packages(
+        root.path(),
+        &descriptor(),
+        &files,
+        &tracked,
+        &Committed::working_tree(root.path()),
+        &[],
+    );
+    assert_eq!(proposed.len(), 1);
+    assert_eq!(proposed[0].proposal["needs"], json!([]), "{:?}", proposed[0].proposal);
+}
+
+#[test]
+fn only_files_skipped_for_their_directory_name_are_read_back_for_a_pattern() {
+    // A template's manifest under a skipped directory, beside the sources an export names below it.
+    let (root, tracked) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": "./src/*", "./t/*": "./fixtures/template/src/*"}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["."]}"#),
+        ("p/src/a.ts", "export const a = 1;"),
+        ("p/src/fixtures/b.ts", "export const b = 1;"),
+        ("p/fixtures/template/package.json", r#"{"name": "{{ name }}"}"#),
+        ("p/fixtures/template/src/c.ts", "export const c = 1;"),
+    ]);
+    let skipped = crate::explore::templates::without(
+        &crate::project::directory(root.path()),
+        tracked.iter().filter(|file| crate::explore::ignored(file)).cloned().collect(),
+    );
+    let export = |target: &str| entries::Export {
+        subpath: "./*".to_owned(),
+        conditions: Vec::new(),
+        targets: vec![target.to_owned()],
+    };
+    assert_eq!(super::exposed_by_patterns(&[export("p/src/*")], &skipped), ["p/src/fixtures/b.ts"]);
+    assert!(super::exposed_by_patterns(&[export("p/fixtures/template/src/*")], &skipped).is_empty());
+}
+
+#[test]
+fn a_subpath_its_declaration_bundle_declares_no_module_for_is_left_out() {
+    // A bundle of ambient module declarations, as dts-buddy writes, that every subpath's types name.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {
+                ".": {"types": "./types/index.d.ts", "import": "./src/index.js"},
+                "./node": {"types": "./types/index.d.ts", "import": "./src/node.js"},
+                "./internal": {"types": "./types/index.d.ts", "import": "./src/internal.js"},
+                "./internal/types": {"types": "./src/internal/types.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["src"]}"#),
+        (
+            "kit/types/index.d.ts",
+            // A global namespace after the modules, whose members are exported within it, as SvelteKit's `App` is.
+            "/// <reference types=\"svelte\" />\ndeclare module 'kit' {\n  export const kit: number;\n}\n\ndeclare module 'kit/node' {\n  export const node: number;\n}\n\ndeclare namespace App {\n  export interface Locals {}\n}\n\n//# sourceMappingURL=index.d.ts.map\n",
+        ),
+        ("kit/src/index.js", "export const kit = 1;"),
+        ("kit/src/node.js", "export const node = 1;"),
+        ("kit/src/internal.js", "export const internal = 1;"),
+        ("kit/src/internal/types.d.ts", "export type Internal = number;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["needs"], json!([]), "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".": "kit/types/index.d.ts", "./node": "kit/types/index.d.ts", "./internal/types": "kit/src/internal/types.d.ts"})
+    );
+}
+
+#[test]
+fn a_bundle_its_tsconfig_includes_still_names_the_subpaths_it_declares() {
+    // Without entry points, the extractor would read the left-out subpath from the manifest again.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        ("kit/index.d.ts", "declare module 'kit' {\n  export const kit: number;\n}\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json", "entrypoints": {".": "kit/index.d.ts"}})
+    );
+    // A declaration file that exports its own API and augments a module is no bundle: its subpaths stay.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {".": {"types": "./index.d.ts"}, "./internal": {"types": "./index.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
+        (
+            "kit/index.d.ts",
+            "declare module 'other';\n  export declare const kit: number;\ndeclare module 'kit' {\n  interface Extra {}\n}\n",
+        ),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "kit/tsconfig.json"}),
+        "{found:?}"
     );
 }

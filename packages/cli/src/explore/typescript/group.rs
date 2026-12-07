@@ -9,6 +9,10 @@ use super::{EXTRACTOR, timeout};
 
 /// The most sources (the files their tsconfigs include) the packages of one grouped proposal may have together.
 const MOST_GROUPED_SOURCES: usize = 1_000;
+/// The most sources a package grouped with others may have: a larger one keeps its own proposal. Read together, the
+/// packages' programs hold every one's dependencies' declarations at once, which outgrows Node's heap sooner than the
+/// largest package does alone, and a package that large gains little from sharing an extraction.
+const MOST_SOURCES_GROUPED: usize = MOST_GROUPED_SOURCES / 4;
 
 /// A package's proposal, with what grouping it with others needs: its package's name, its entry points' sources
 /// (subpath and file) and how many sources its tsconfig includes.
@@ -23,7 +27,8 @@ pub(super) struct Proposed {
 /// once (`inputs.tsconfigs`, with one subpath map per package in `inputs.entrypoints` when any needs entry points), so
 /// a monorepo's packages are one extraction per revision rather than one each. A package that is adopted, needs
 /// configuration or a build first (output or generated code no revision has, which would fail the whole extraction),
-/// has no entry points to name, or shares another's name keeps its own proposal, and so does every package when
+/// has no entry points to name, shares another's name or is large itself (more than [`MOST_SOURCES_GROUPED`] sources)
+/// keeps its own proposal, and so does every package when
 /// together they are too large one program (more than [`MOST_GROUPED_SOURCES`] sources).
 pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
     let mut names = BTreeSet::new();
@@ -35,7 +40,11 @@ pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
                 .into_iter()
                 .flatten()
                 .all(|need| need["kind"] != "configuration" && need["kind"] != "build");
-            item.proposal["adopted"].is_null() && ready && !item.entries.is_empty() && names.insert(item.name.clone())
+            item.proposal["adopted"].is_null()
+                && ready
+                && !item.entries.is_empty()
+                && item.sources <= MOST_SOURCES_GROUPED
+                && names.insert(item.name.clone())
         })
         .collect();
     // Read together, the packages are one program: past a size, it outgrows a machine's memory and the time an
@@ -400,10 +409,23 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(group(&descriptor(), proposed(&[400, 600])).len(), 1);
-        let found = group(&descriptor(), proposed(&[400, 601]));
-        let ids: Vec<&str> = found.iter().map(|proposal| proposal["id"].as_str().unwrap()).collect();
-        assert_eq!(ids, ["typescript-public-api-p0", "typescript-public-api-p1"]);
+        let ids = |found: Vec<Value>| -> Vec<String> { found.iter().map(|proposal| proposal["id"].as_str().unwrap().to_owned()).collect() };
+        assert_eq!(group(&descriptor(), proposed(&[250, 250, 250, 250])).len(), 1);
+        assert_eq!(
+            ids(group(&descriptor(), proposed(&[250, 250, 250, 250, 1]))),
+            [
+                "typescript-public-api-p0",
+                "typescript-public-api-p1",
+                "typescript-public-api-p2",
+                "typescript-public-api-p3",
+                "typescript-public-api-p4"
+            ]
+        );
+        // A package large itself keeps its own proposal, and the small ones are still read together.
+        assert_eq!(
+            ids(group(&descriptor(), proposed(&[440, 20, 30, 70]))),
+            ["typescript-public-api", "typescript-public-api-p0"]
+        );
     }
 
     #[test]

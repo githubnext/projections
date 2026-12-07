@@ -31,24 +31,24 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   `presentation.rendererOptions`: **Subtitle** (`subtitle`, a `/data/<field>`
   pointer to text) draws a field under each card's label in sans, **Icon**
   (`icon`, always offered with the `icon` field, and any other field naming one
-  of the kit's `cardIconNames`, Lucide names such as `terminal`) draws that icon
-  before each card's kind line and a boundary's heading (any other name draws
-  none, and the summary bar warns of it as an `unknown-icons` fact), **Size by**
-  (`sizeBy`, a numeric field) draws a bar along each card's top edge as long as
-  the square root of its share of the largest value and shows the number,
-  **Badges** (`badges`) draws a field's values as monospace pills under each
-  card's label, **Labels** (`labels`) as sans ones, **Highlights**
-  (`highlights`) first in the accent color with a shield and **Tags** (`tags`)
-  last as a quiet line of code, **Color by** (`colorBy`: `kind` or a field)
-  draws a band in a color per value along each card's leading edge (a field of
-  language names in their GitHub colors), **Relationships** (`relationships`:
-  `all` or one kind) draws one kind of relationship, and **Relationship colors**
-  (`relationshipColors`, offered when two or more relationship kinds are drawn,
-  on by default only when two cards are linked by relationships of different
-  kinds) colors each relationship kind. The host legend lists the colors and
-  what width means. Only fields the document has are offered (`src/facts.ts`);
-  the kit's `GraphCanvas` draws them (`subtitle`, `icon`, `weight`, `badges`,
-  `accent`).
+  of the kit's `cardIconNames`: the SDK's subjects such as `package` or `job`,
+  or Lucide names such as `terminal`) draws that icon before each card's kind
+  line and a boundary's heading (any other name draws none, and the summary bar
+  warns of it as an `unknown-icons` fact), **Size by** (`sizeBy`, a numeric
+  field) draws a bar along each card's top edge as long as the square root of
+  its share of the largest value and shows the number, **Badges** (`badges`)
+  draws a field's values as monospace pills under each card's label, **Labels**
+  (`labels`) as sans ones, **Highlights** (`highlights`) first in the accent
+  color with a shield and **Tags** (`tags`) last as a quiet line of code,
+  **Color by** (`colorBy`: `kind` or a field) draws a band in a color per value
+  along each card's leading edge (a field of language names in their GitHub
+  colors), **Relationships** (`relationships`: `all` or one kind) draws one kind
+  of relationship, and **Relationship colors** (`relationshipColors`, offered
+  when two or more relationship kinds are drawn, on by default only when two
+  cards are linked by relationships of different kinds) colors each relationship
+  kind. The host legend lists the colors and what width means. Only fields the
+  document has are offered (`src/facts.ts`); the kit's `GraphCanvas` draws them
+  (`subtitle`, `icon`, `weight`, `badges`, `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -62,27 +62,40 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   with its relationships joined to the card; activating it (a click, a double
   click, Enter or Space) expands it, and the kit draws an expand or collapse
   icon on such cards (`syntheticAction`'s `expanded`)
-  (`src/architecture/collapse.ts`).
+  (`src/architecture/collapse.ts`). The boundary kinds it knows draw their
+  subject icon before their heading or kind line, and so does a summary card
+  standing for one: `module`, `package`, and `host` for an Aspire `app-host`. In
+  an Aspire app model (a document with an `app-host`), so do the resource kinds
+  `aspire-app-model` writes: `host` for a project or external service,
+  `application` for an executable, `workload` for a container, `schema` for a
+  database, database server, cache or storage, `event` for a broker, queue,
+  topic or subscription, `setting` for a parameter or connection string and
+  `credential` for a secret parameter (an environment or other resource draws
+  none). An icon the **Icon** control names from the card's data comes first.
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
   (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a
   resource graph. A card's kind line is its resource type, as code
   (`aws_db_instance`, `virtualNetworks/subnets`), and its label the resource
   name. Modules, resource groups and containment-only parent resources (a
-  virtual network around its subnets) are boundaries. A change is worded as its
-  planned action, as a badge and a word in the status footer: Create, Destroy,
-  Replace (`Replace, create first` when created before destroyed), Update in
-  place, Redeploy, Read, Import, Forget and Moved, so a replacement never reads
-  like an update and a destruction never rests on red alone. An extraction of
-  what configuration declares rather than a plan (`metadata.planned: false`, as
-  `terraform-modules` writes) has no planned actions: its changes keep the plain
-  words (Added, Removed, Modified) and the summary bar counts kinds (resources,
-  variables, outputs, local values) instead of stating a plan. One revision
-  shows each pending action after its type (`aws_db_instance · Replace`). The
-  host's summary bar states the plan, each action with its count, filtering to
-  its resources (below). With the **Dependents** control (on by default),
-  selecting a resource brings forward everything with a path of `references` to
-  it and recedes the rest; the caption says how many resources depend on it.
+  virtual network around its subnets) are boundaries. The kinds of the model
+  that say what something is draw their subject icon: `module`, `namespace` for
+  a resource group and `setting` for a module's input variable (resources, whose
+  kind line is their type, data sources, outputs and local values none). A
+  change is worded as its planned action, as a badge and a word in the status
+  footer: Create, Destroy, Replace (`Replace, create first` when created before
+  destroyed), Update in place, Redeploy, Read, Import, Forget and Moved, so a
+  replacement never reads like an update and a destruction never rests on red
+  alone. An extraction of what configuration declares rather than a plan
+  (`metadata.planned: false`, as `terraform-modules` writes) has no planned
+  actions: its changes keep the plain words (Added, Removed, Modified) and the
+  summary bar counts kinds (resources, variables, outputs, local values) instead
+  of stating a plan. One revision shows each pending action after its type
+  (`aws_db_instance · Replace`). The host's summary bar states the plan, each
+  action with its count, filtering to its resources (below). With the
+  **Dependents** control (on by default), selecting a resource brings forward
+  everything with a path of `references` to it and recedes the rest; the caption
+  says how many resources depend on it.
 
 Graphs are laid out densely with ELK's layered algorithm, in level layers (each
 layer's cards share one top, or one left edge), with each card over the card it

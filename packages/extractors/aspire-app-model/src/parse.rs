@@ -3,16 +3,19 @@
 //! Anything else is kept as its text, never rejected.
 
 mod brackets;
+mod chain;
+mod construct;
 mod expr;
+mod lambda;
 mod method;
 
 use crate::lexer::Token;
-pub(crate) use brackets::{closing, find, split};
-pub(crate) use expr::{Arg, Expr, expression};
-pub(crate) use method::{Body, Method, Parameter, method};
+pub(crate) use brackets::{closing, find, parameters, split};
+pub(crate) use expr::{Arg, Arm, Expr, LambdaBody, expression};
+pub(crate) use method::{Body, Method, Parameter, extension_receiver, method, primary_constructor, property};
 
 /// A statement, or a block with the tokens before its `{` (`if (x)`, a method's signature, `namespace N`).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum Item {
     Statement(Vec<Token>),
     Block { head: Vec<Token>, body: Vec<Item> },
@@ -97,11 +100,15 @@ fn expression_brace(head: &[Token]) -> bool {
         return true;
     }
     let mut depth = 0usize;
-    for token in head {
+    for (index, token) in head.iter().enumerate() {
         if token.is("(") || token.is("[") {
             depth += 1;
         } else if token.is(")") || token.is("]") {
             depth = depth.saturating_sub(1);
+        } else if depth == 0 && token.keyword("where") {
+            // A generic declaration's constraints (`where T : IProjectMetadata, new()`): its body is a block, unless
+            // it is an expression body (`=> new Services { … }`).
+            return head[index..].iter().any(|t| t.is("=>"));
         } else if depth == 0
             && (["=", "=>", "??=", "+=", "-=", "??"].iter().any(|op| token.is(op))
                 || token.keyword("new")

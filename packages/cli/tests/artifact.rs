@@ -113,6 +113,14 @@ fn definition_accepts_exact_native_contract_and_preserves_explicit_options() {
     let mut integer_float = minimal.clone();
     integer_float["execution"] = json!({"timeoutMs": 1.0});
     assert_eq!(validate_definition(&integer_float).unwrap()["execution"]["timeoutMs"], 1);
+    // A cold toolchain may need longer than five minutes: a definition may allow up to an hour.
+    integer_float["execution"] = json!({"timeoutMs": 3_600_000});
+    assert_eq!(validate_definition(&integer_float).unwrap()["execution"]["timeoutMs"], 3_600_000);
+    integer_float["execution"] = json!({"timeoutMs": 3_600_001});
+    assert_eq!(
+        format!("{:#}", validate_definition(&integer_float).unwrap_err()),
+        "execution.timeoutMs must be a positive safe integer <= 3600000, not 3600001"
+    );
     let components = json!({
         "id": "flags", "title": "Feature flags",
         "extractor": {"command": ["python3", "tools/flags.py"], "sources": ["tools/flags.py", "tools/lib"]},
@@ -171,7 +179,7 @@ fn definition_rejects_unknown_missing_null_and_malformed_fields() {
         ("correspondence", json!({"": ["alias"]})),
         ("correspondence", json!({"old": ["alias", "alias"]})),
         ("execution", json!({"timeoutMs": 0})),
-        ("execution", json!({"timeoutMs": 300001})),
+        ("execution", json!({"timeoutMs": 3_600_001})),
         ("execution", json!({"timeoutMs": 1.5})),
         ("execution", json!({"environment": ["PATH", "PATH"]})),
         ("execution", json!({"environment": ["1BAD"]})),

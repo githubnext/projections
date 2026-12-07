@@ -7,15 +7,15 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-/// A route's ID: its application's directory, its path, then its verbs after a
-/// space, which sorts before any path character, so IDs order routes by path
+/// An entity's ID: its application's directory, its path, then what tells it from others at that path (a route's verbs,
+/// a `constraints` block's keys) after a space, which sorts before any path character, so IDs order routes by path
 /// with a resource's own routes before those nested under it.
-fn id(kind: &str, app: &str, path: &str, verbs: &str) -> String {
+fn id(kind: &str, app: &str, path: &str, qualifier: &str) -> String {
     let app = if app.is_empty() { String::new() } else { format!("{app}:") };
-    if verbs.is_empty() {
+    if qualifier.is_empty() {
         format!("{kind}:{app}{path}")
     } else {
-        format!("{kind}:{app}{path} {verbs}")
+        format!("{kind}:{app}{path} {qualifier}")
     }
 }
 
@@ -32,8 +32,8 @@ pub fn signature(route: &Route) -> String {
     if let Some(name) = &route.name {
         signature.push_str(&format!(" as {name}"));
     }
-    if !route.own_constraints.is_empty() {
-        signature.push_str(&format!(" constraints {}", route.own_constraints.join(", ")));
+    if !route.listed_constraints.is_empty() {
+        signature.push_str(&format!(" constraints {}", route.listed_constraints.join(", ")));
     }
     if !route.defaults.is_empty() {
         signature.push_str(&format!(" defaults {}", route.defaults.join(", ")));
@@ -58,16 +58,18 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved], scopes: 
         if *count == 1 { identity } else { format!("{identity} #{count}") }
     };
     let mut entities = Vec::new();
-    // Each scope's ID, by its index, numbered in the order they're declared, so a route added never renumbers them.
+    // Each scope's ID, by its index: its path, and what a `constraints` block constrains, so adding a block renumbers
+    // only the blocks identical to it declared after it, and a route added never renumbers them.
     let mut ids: BTreeMap<usize, String> = BTreeMap::new();
     for scope in scopes {
-        let identity = unique(id("scope", app, &scope.path, ""));
+        let identity = unique(id("scope", app, &scope.path, scope.identity.as_deref().unwrap_or("")));
         ids.insert(scope.index, identity.clone());
+        let constraints: Vec<&str> = scope.constraints.iter().map(|c| c.text.as_str()).collect();
         entities.push(json!({
             "id": identity, "kind": "scope", "label": scope.path, "confidence": "authoritative",
             "data": {
-                "signature": format!("constraints {}", scope.constraints.join(", ")),
-                "path": scope.path, "constraints": scope.constraints,
+                "signature": format!("constraints {}", constraints.join(", ")),
+                "path": scope.path, "constraints": constraints,
                 "scope": scope.parent.as_ref().map(|parent| &ids[&parent.index]),
             },
             "evidence": evidence(&scope.source, scope.line),
@@ -86,7 +88,7 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved], scopes: 
             "data": {
                 "signature": signature(route), "verbs": route.verbs, "path": route.path, "pattern": route.pattern,
                 "controller": route.controller, "action": route.action, "endpoint": route.endpoint, "name": route.name,
-                "constraints": route.own_constraints, "defaults": route.defaults, "conditions": route.conditions,
+                "constraints": route.listed_constraints, "defaults": route.defaults, "conditions": route.conditions,
                 "scope": route.scope.as_ref().map(|scope| &ids[&scope.index]),
             },
             "evidence": evidence(&route.source, route.line),

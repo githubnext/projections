@@ -28,3 +28,11 @@ export function facts(entity: WorkflowItem['entity'] | undefined) {
 }
 
 export const lockText = (lock: string) => lockWords[lock] ?? `Lock ${lock}`
+
+/** The messages of an entity's findings. */
+export function messagesOf(entity: WorkflowItem['entity'] | undefined): string[] {
+  const findings = dataOf(entity).findings
+  return (Array.isArray(findings) ? findings : [])
+    .map(finding => record(finding).message)
+    .filter((message): message is string => typeof message === 'string')
+}

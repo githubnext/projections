@@ -48,7 +48,7 @@ revision (see [why](../design/local-execution.md)):
 | Mode | `root` | The revision's files | When |
 |---|---|---|---|
 | `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` |
-| `materialized` | A temporary copy | Everything under `root` | A toolchain on another commit, and container isolation |
+| `materialized` | A temporary copy | Everything under `root` | A toolchain on another commit, a custom extractor declaring `access: files` on another commit, and container isolation |
 | `git-objects` | Absent | The Git tree named by `repository.git` (`directory`, `tree`) | A built-in that declares `access: files`, on a commit |
 
 Extractors read the examined revision from `repository.root`—or, when using the
@@ -134,7 +134,10 @@ extractors must not write to it. Container isolation and `git-objects` mode omit
 A built-in extractor that only reads files through the SDK declares
 `access: files` in its descriptor. The runner can then serve it directly from
 Git objects, where `Context::root` is unavailable (calling it panics and names
-the extractor). All other extractors use `access: checkout`.
+the extractor). All other extractors use `access: checkout`. A custom
+extractor's definition can declare `extractor.access: "files"` too: it then runs
+in place or in a temporary copy of another commit, never in a workspace, and
+nothing prepares it, so `repository.checkout` is absent.
 
 **Breaking changes in v0** (before any public deployment): `repository.mode` is
 now required; `repository.root` is omitted in `git-objects` mode; the working
@@ -236,16 +239,19 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of 300 seconds). Stdout, the extraction, is capped at
-64 MiB and the extraction at 50,000 entities by default; a definition raises
-them with `execution.maxOutputBytes` (up to 128 MiB) and `execution.maxEntities`
-(up to 250,000), and an extraction over either fails with an error naming the
-setting and the value it needs. Stderr is never a failure, however long: the
-runner keeps its last 1 MiB for diagnostics and writes all of it to a log in the
-per-user cache (`logs/`, the latest 32 runs), which the error names. On timeout,
-cancellation, missing tools, invalid output, or partial extraction, fail
-explicitly with a nonzero exit status and a clear message on stderr—never
-recover by emitting a valid-looking empty extraction.
+seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
+capped at 64 MiB and the extraction at 50,000 entities by default; a definition
+raises them with `execution.maxOutputBytes` (up to 128 MiB) and
+`execution.maxEntities` (up to 250,000), and an extraction over either fails
+with an error naming the setting and the value it needs. A tool run through the
+Rust SDK (`Context::run`, `execute`, `run`) is held to the same
+`execution.maxOutputBytes` on its stdout, and one over it fails with that
+advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
+for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
+the latest 32 runs), which the error names. On timeout, cancellation, missing
+tools, invalid output, or partial extraction, fail explicitly with a nonzero
+exit status and a clear message on stderr—never recover by emitting a
+valid-looking empty extraction.
 
 ## An absent subject
 

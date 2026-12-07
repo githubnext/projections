@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 41)
+  assert.equal(allChecks.length, 45)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -222,6 +222,43 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('stable-layout passes a diff that highlighting scrolls to its change, and fails one that status moves', async () => {
+  // A tall diff whose change is far below the fold: with highlighting, its scroll container shows the change, so every
+  // item's box is 3639 px higher, at the same place in what scrolls.
+  const check = async (moved, anchored = false) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    const measure = driver.measure
+    driver.measure = async call => {
+      if (call !== 'samples') return measure(call)
+      const on = loads.at(-1).highlighting === 1
+      return ['service', 'rpc'].map((id, index) => ({
+        key: id,
+        id,
+        box: [25, (on && !anchored ? -3615.5 : 23.5) + index * 40 + (on && moved && !anchored ? 4 : 0), 185.5, 15],
+        placed: [25, 23.5 + index * 40 + (on && moved ? 4 : 0)],
+        opacity: 1,
+        paint: 'plain',
+        text: id,
+        parts: [],
+        categories: {},
+      }))
+    }
+    const [result] = await runChecks(driver, subject, {checks: ['stable-layout']})
+    return result
+  }
+  const scrolled = await check(false)
+  assert.equal(scrolled.status, 'pass', scrolled.details.join('\n'))
+  const moved = await check(true)
+  assert.equal(moved.status, 'fail')
+  assert.match(
+    moved.details[0],
+    /"service" is at \[25, 23.5, 185.5, 15\] in what scrolls around it without highlighting but \[25, 27.5, 185.5, 15\] with it/u,
+  )
+  // A shift that a scroll hides (scroll anchoring keeps the moved item where it was in the viewport) still fails.
+  const anchored = await check(true, true)
+  assert.equal(anchored.status, 'fail')
+})
+
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
   // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
   // presents it; an unchanged comparison draws the same card plain and presenting nothing.
@@ -321,6 +358,43 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
   )
   // Status text the item's name doesn't hold still fails, marked or not.
   const loose = await run([{key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed Added', status: []}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
+test('quiet-endpoints reads a status word in the name of what an item relates as a name', async () => {
+  const job = 'job:send.recipient.removed.email'
+  const link = `enqueues:admin->${job}`
+  const jobs = {
+    ...extraction([]),
+    entities: [
+      {id: 'enqueuer:admin', kind: 'enqueuer', label: 'admin'},
+      {id: job, kind: 'job', label: 'Send Recipient Removed Email'},
+    ],
+    relationships: [{id: link, kind: 'enqueues', from: 'enqueuer:admin', to: job, data: {}}],
+  }
+  const related = {
+    mode: 'comparison',
+    before: jobs,
+    after: jobs,
+    comparison: {protocolVersion: 0, changes: [], steps: []},
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
+        : []
+    return (await runChecks(driver, related, {checks: ['quiet-endpoints']}))[0]
+  }
+  // A relationship row drawn with its target's name, and the enqueuer's card holding that row.
+  const named = await run([
+    {key: link, id: link, text: 'enqueues Send Recipient Removed Email'},
+    {key: 'enqueuer:admin', id: 'enqueuer:admin', text: 'admin enqueues Send Recipient Removed Email', parts: [link]},
+  ])
+  assert.equal(named.status, 'pass', named.details.join('\n'))
+  // A status word no name it draws holds still fails.
+  const loose = await run([{key: link, id: link, text: 'enqueues Send Recipient Removed Email Added'}])
   assert.equal(loose.status, 'fail')
   assert.match(loose.details[0], /shows "Added"/u)
 })
@@ -773,6 +847,33 @@ test('frame-edges fails a rounded corner whose fill is painted over its edge, in
   ])
 })
 
+test('region-insets fails text of several lines against a change region, once per region kind and side', async () => {
+  const insetDriver = flush => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'insets' ? flush : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [passing] = await runChecks(insetDriver([]), subject, {checks: ['region-insets']})
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [failing] = await runChecks(
+    insetDriver([
+      {element: 'li.pk-relationship.pk-region[data-entity-id="a"]', side: 'left', gap: 3},
+      {element: 'li.pk-relationship.pk-region[data-entity-id="b"]', side: 'left', gap: 3},
+    ]),
+    subject,
+    {checks: ['region-insets']},
+  )
+  assert.equal(failing.status, 'fail')
+  // Two regions alike, at full and phone width, are one line.
+  assert.deepEqual(failing.details, [
+    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region that holds several lines (the kit\'s `RelationshipItem` does) (4 like it)',
+  ])
+})
+
 test('label-centring fails a label off its centre, once per kind, saying which way', async () => {
   const labelDriver = labels => ({
     async load() {
@@ -797,6 +898,14 @@ test('label-centring fails a label off its centre, once per kind, saying which w
   assert.deepEqual(failing.details, [
     'span.chip[data-entity-id="a"] sets its text 0.5px high of its centre (4px above the capitals, 5px below the baseline): put the text in the kit\'s `pk-label` (2 like it)',
   ])
+  // Text in a `pk-label` already: the hint says what else sets it off.
+  const [trimmed] = await runChecks(labelDriver([{element: 'li.row[data-entity-id="c"]', above: 6, below: 5, trimmed: true}]), subject, {
+    checks: ['label-centring'],
+  })
+  assert.match(
+    trimmed.details[0],
+    /low of its centre .*: its text is in a \x60pk-label\x60 already, centred in the label's box: give the box equal room/u,
+  )
 })
 
 test('centred-pixels fails a box centred off whole pixels, once per kind, naming its gaps', async () => {
@@ -836,15 +945,15 @@ test('text-breaks allows a break before an opening bracket, never inside one or 
   assert.equal(breaksWord('g', 'o', 'r', 'e'), true)
 })
 
-test('text-breaks and kind-lines read every view, counting like findings once', async () => {
+test('text-breaks, kind-lines and label-lines read every view, counting like findings once', async () => {
   const loads = []
-  const textDriver = (breaks, cuts) => ({
+  const textDriver = (breaks, cuts, labels = []) => ({
     async load(_subject, options) {
       loads.push(options)
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
     },
     async measure(call) {
-      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : undefined
+      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : call === 'labelLines' ? labels : undefined
     },
     sleep: () => Promise.resolve(),
   })
@@ -882,6 +991,47 @@ test('text-breaks and kind-lines read every view, counting like findings once', 
   assert.equal(cuts.status, 'fail')
   assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
   assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
+  const [labels] = await runChecks(
+    textDriver(
+      [],
+      [],
+      [{element: 'li[data-entity-id="event"]', label: 'handled by', value: 'OrderCancelled DomainEventHandler', offset: -39}],
+    ),
+    subject,
+    {checks: ['label-lines']},
+  )
+  assert.equal(labels.status, 'fail')
+  assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
+})
+
+test("subject-icons reads every view, and the probe's subjects are the SDK's", async () => {
+  const {subjectIcons} = await import('../dist/src/measure/subject-icons.js')
+  const {subjectIconNames} = await import('@githubnext/projections-renderer-sdk/protocol')
+  assert.deepEqual(subjectIcons, [...subjectIconNames])
+  const iconDriver = placements => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'subjectIcons' ? placements : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(iconDriver([]), subject, {checks: ['subject-icons']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  const [misplaced] = await runChecks(
+    iconDriver([
+      {element: 'li.pk-entity-card[data-entity-id="a"]', icon: 'job', problem: 'exposed'},
+      {element: 'li.pk-entity-card[data-entity-id="b"]', icon: 'package', problem: 'wordless'},
+      {element: 'tr.row[data-entity-id="c"]', icon: 'table', problem: 'row'},
+    ]),
+    subject,
+    {checks: ['subject-icons']},
+  )
+  assert.equal(misplaced.status, 'fail')
+  assert.match(misplaced.details[0], /shows the job icon to assistive technology: mark it aria-hidden="true"/u)
+  assert.match(misplaced.details[1], /shows the package icon with no word beside it/u)
+  assert.match(misplaced.details[2], /shows the table icon in a row, cell, chip, value or status/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {
@@ -1071,6 +1221,24 @@ test('runChecks names the checks when asked for one that does not exist', async 
   )
 })
 
+test('status-text fails a row in view whose status words are drawn out of view', async () => {
+  const textDriver = texts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'statusText' ? texts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  // A table whose long cell pushed its Change column past the frame: the row says Added only past the edge.
+  const [pushed] = await runChecks(textDriver([{id: 'a', text: 'a Added', outOfView: ['Added']}]), subject, {checks: ['status-text']})
+  assert.equal(pushed.status, 'fail')
+  assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
+  const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
+  assert.equal(shown.status, 'pass', shown.details.join('\n'))
+})
+
 test('status-text expects status after a step only from what that step changes, not the ends of its relationships', async () => {
   // The scaffold's split scenario (`projections init --renderer custom`), with the steps the default comparator gives
   // it: removing checkout's call to billing touches checkout, whose own change (its owner) comes in step 2.
@@ -1139,4 +1307,84 @@ test('status-text expects status after a step only from what that step changes, 
   }
   const [result] = await runChecks(table, split, {checks: ['status-text']})
   assert.equal(result.status, 'pass', result.details.join('\n'))
+})
+
+test('changes-shown fails a modified item drawn without what changed, and passes by what no one reads', async () => {
+  const entity = (id, data, label = id) => ({id, kind: 'job', label, data})
+  const modified = id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'})
+  const changes = {
+    mode: 'comparison',
+    before: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        entity('test', {timeout: 30}),
+        entity('lint', {line: 4}),
+        entity('pinned', {version: '1.2'}),
+        entity('timed', {metrics: {duration: 10, count: 1}}),
+        entity('steady', {metrics: {duration: 10, count: 1}}),
+        entity('folded', {version: '1.0'}),
+        entity('banded', {version: '1.0'}),
+      ],
+      relationships: [],
+    },
+    after: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        entity('test', {timeout: 60}),
+        entity('lint', {line: 9}),
+        entity('pinned', {version: '1.3'}),
+        entity('timed', {metrics: {duration: 11, count: 2}}),
+        entity('steady', {metrics: {duration: 12, count: 3}}),
+        entity('folded', {version: '2.0'}),
+        entity('banded', {version: '2.0'}),
+      ],
+      relationships: [],
+    },
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        modified('test'),
+        // A difference within its tolerance isn't a change a person reads.
+        {...modified('lint'), varied: [{path: '/data/line', within: true}]},
+        modified('pinned'),
+        // A tolerated leaf doesn't excuse another that changed beyond it.
+        {...modified('timed'), varied: [{path: '/data/metrics/duration', within: true}]},
+        // A judgment on the whole object covers its leaves.
+        {...modified('steady'), varied: [{path: '/data/metrics', within: true}]},
+        // Drawn only in another item's card (a dependency folded into its dependent), or in a fold of its own.
+        modified('folded'),
+        modified('banded'),
+      ],
+      steps: [{changes: ['test', 'lint', 'pinned', 'timed', 'steady', 'folded', 'banded']}],
+    },
+  }
+  const asked = []
+  const shownDriver = shown => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call, ids) {
+      if (call !== 'changedValues') return undefined
+      asked.push(ids)
+      const through = {folded: ['test'], banded: ['pk-fold:banded']}
+      return ids.map(id => ({id, drawn: id !== 'pinned', shown: shown.includes(id), ...(through[id] ? {through: through[id]} : {})}))
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [failing] = await runChecks(shownDriver([]), changes, {checks: ['changes-shown']})
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(asked[0], ['test', 'pinned', 'timed', 'folded', 'banded'], 'only what a person reads changed')
+  // The undrawn item is diff-changes' to report.
+  assert.deepEqual(failing.details, [
+    'The modified item "test" doesn\'t show what changed (timeout): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+    'The modified item "timed" doesn\'t show what changed (metrics): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+    // A fold standing for it alone is it, drawn: its change is the fold's to show.
+    'The modified item "banded" doesn\'t show what changed (version): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+  ])
+  const [passing] = await runChecks(shownDriver(['test', 'timed', 'banded']), changes, {checks: ['changes-shown']})
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
+  assert.equal(skipped.status, 'skip')
 })

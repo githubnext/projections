@@ -1,7 +1,8 @@
 // The data table page's script (data-table.spec.ts bundles it): a `DataTable` in a `Group` on the `ContentView` stage, as
 // the kit's guide composes them, comparing packages: its first column and versions in the code font, with a renamed row,
-// a changed value, an added and an unchanged row, in the mode asked for. Under the Changes scope (`folded`) the
-// unchanged rows fold, and a second group stacks folds of unchanged cards around a card grid.
+// a changed value, an added and an unchanged row, and a long changed summary if asked, in the mode asked for. Under
+// the Changes scope (`folded`) the unchanged rows fold, and a second group stacks folds of unchanged cards around a
+// card grid.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -16,12 +17,15 @@ interface Package {
   name: string
   version: string
   files: number
+  summary?: string
 }
 
 export interface TableMode {
   diff: boolean
   progress: number
   emphasis: number
+  /** Adds a summary column, and a row whose long summary changed. */
+  long?: boolean
   /** Under the Changes scope: the unchanged rows fold, and a group of cards follows, between folds. */
   folded?: boolean
 }
@@ -54,6 +58,40 @@ const rows: TableRow<Package>[] = [
     id: 'edges',
     before: {name: 'Edges', version: '4.0.1', files: 7},
     after: {name: 'Edges', version: '4.0.1', files: 7},
+    status: 'unchanged',
+  },
+]
+
+const summary = (version: string) =>
+  `Parses workflow files, resolves every action and reusable workflow they use, checks their permissions against the repository policy and reports each violation with its line and the rule it breaks, in ${version}`
+// The summary's font follows its version: code once it names its fixes, words before.
+const longColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  {id: 'summary', label: 'Summary', value: item => item.summary, font: item => (item.summary?.includes('fixes') ? 'code' : 'text')},
+]
+const longRows: TableRow<Package>[] = [
+  ...rows,
+  {
+    id: 'linter',
+    before: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the first release')},
+    after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
+    status: 'modified',
+  },
+  // An identifier with no spaces, longer than its column, unchanged.
+  {
+    id: 'factory',
+    before: {
+      name: 'Factory',
+      version: '1.0.0',
+      files: 2,
+      summary: 'orderFulfillmentCoordinatorServiceRegistrationHandlerFactoryProviderConfiguration',
+    },
+    after: {
+      name: 'Factory',
+      version: '1.0.0',
+      files: 2,
+      summary: 'orderFulfillmentCoordinatorServiceRegistrationHandlerFactoryProviderConfiguration',
+    },
     status: 'unchanged',
   },
 ]
@@ -99,11 +137,11 @@ const models = (emphasis: number) =>
       ],
     }),
   })
-globalThis.showTable = ({diff, progress, emphasis, folded = false}) => {
+globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false}) => {
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns,
-    rows: folded ? foldedRows : rows,
+    columns: long ? longColumns : columns,
+    rows: long ? longRows : folded ? foldedRows : rows,
     comparing: true,
     diff,
     progress,

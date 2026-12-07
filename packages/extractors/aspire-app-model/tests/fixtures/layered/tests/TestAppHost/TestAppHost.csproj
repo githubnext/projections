@@ -1,0 +1,5 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Web\Web.csproj" />
+  </ItemGroup>
+</Project>

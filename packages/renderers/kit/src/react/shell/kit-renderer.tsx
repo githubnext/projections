@@ -39,7 +39,7 @@ import {
 import {focusedIds, focusRequest} from '../../focus.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
-import {useScopeView} from './scope.js'
+import {useScopeContextReport, useScopeView} from './scope.js'
 import {useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
@@ -145,6 +145,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
+  useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,

@@ -67,12 +67,18 @@ for (const width of [140, 160, 240]) {
           }
         }
         // No two of its glyph runs are drawn over each other: a name that wraps sets each line under the last.
+        // One run per text node and line: a segment cut with an ellipsis reports its whole and its shown width on one
+        // line, which is one run.
         const runs: DOMRect[] = []
         const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT)
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const range = document.createRange()
           range.selectNodeContents(node)
-          runs.push(...[...range.getClientRects()].filter(rect => rect.width > 0.5 && rect.height > 0.5))
+          const lines = new Map<number, DOMRect>()
+          for (const rect of range.getClientRects()) {
+            if (rect.width > 0.5 && rect.height > 0.5 && !lines.has(Math.round(rect.top))) lines.set(Math.round(rect.top), rect)
+          }
+          runs.push(...lines.values())
         }
         const overlap = (a: number, b: number, c: number, d: number) => Math.min(b, d) - Math.max(a, c)
         runs.forEach((run, index) => {
@@ -90,3 +96,11 @@ for (const width of [140, 160, 240]) {
     expect(problems).toEqual([])
   })
 }
+
+test('a changed row that leads its identifier with a muted note centres its capitals as one in words does', async ({page: target}) => {
+  await target.setContent(await identifierPage())
+  await target.evaluate(() => globalThis.showLeadIns())
+  await target.evaluate(() => document.fonts.ready)
+  await expect(target.locator('[data-entity-id="calls:meta"]')).toBeVisible()
+  expect(await target.evaluate(() => globalThis.offCentre())).toEqual([])
+})

@@ -31,6 +31,30 @@ element without React. Kit components apply these roles themselves: an
 band uses `heading`. Unmuted roles inherit the surrounding text color, so
 removed items stay muted.
 
+## Subject icons
+
+A projection is mostly text, so a little iconography lets the eye land on what
+kind of thing changed before reading. Use it sparingly, and only to say what
+kind of thing something is: a subject icon from the SDK's vocabulary
+(`subjectIconNames`, such as `route`, `command`, `package`, `table`, `schema`,
+`event`, `job`, `host` or `setting`) goes in one of two places:
+
+- **Before a section's title**, for the subject the section holds:
+  `Group icon="table"`. When every card in a view is one kind, this is the only
+  icon it needs.
+- **Before a card's kind word**, small and muted in the kind line's own color:
+  `EntityCard kind="Job" icon="job"`. The icon always sits beside the word,
+  never in its place; a card without a `kind` draws no icon, and a card has at
+  most one. The graph canvas does the same with its `icon` prop.
+
+Rows, values, chips, table cells and statuses get no subject icons. Icons are
+hidden from assistive technology (the word says what they mean), and a renderer
+asks for a name, never a glyph: each is the host's `icon-<name>` theme token, so
+a host can draw its own icon set. Choose a subject only for a kind the renderer
+knows; never guess one from an arbitrary data field. The built-in
+`subject-icons` check fails an icon in a row, cell, chip, value or status, one
+without its word beside it, and one exposed to assistive technology.
+
 ## Code and words
 
 Text is sans by default, and monospace only for what a person would type or

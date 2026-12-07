@@ -17,6 +17,7 @@ projections-extractor-django-migrations = { path = "../django-migrations" }
 projections-extractor-django-schema = { path = "../django-schema" }
 projections-extractor-dotnet-di = { path = "../dotnet-di" }
 projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
+projections-extractor-ecto-schema = { path = "../ecto-schema" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }
 projections-extractor-github-actions-jobs = { path = "../github-actions-jobs" }
 projections-extractor-github-agentic-workflows = { path = "../github-agentic-workflows" }
@@ -30,6 +31,7 @@ projections-extractor-nestjs-di = { path = "../nestjs-di" }
 projections-extractor-nuget-dependencies = { path = "../nuget-dependencies" }
 projections-extractor-openrewrite-data-tables = { path = "../openrewrite-data-tables" }
 projections-extractor-openapi-spec = { path = "../openapi-spec" }
+projections-extractor-phoenix-routes = { path = "../phoenix-routes" }
 projections-extractor-prisma-schema = { path = "../prisma-schema" }
 projections-extractor-python-dependencies = { path = "../python-dependencies" }
 projections-extractor-rails-routes = { path = "../rails-routes" }

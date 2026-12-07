@@ -277,3 +277,10 @@
 .aw-fold {
   grid-column: 1 / -1;
 }
+
+/* Diff mode: what changed in a modified workflow its cells don't show, beside its status. */
+.aw-matrix-changes {
+  margin-top: var(--projections-space-1);
+  font-weight: var(--projections-font-weight-normal);
+  white-space: normal;
+}

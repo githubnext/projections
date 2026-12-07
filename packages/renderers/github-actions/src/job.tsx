@@ -193,6 +193,7 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
     <EntityCard
       id={row.id}
       kind={kind(shown)}
+      icon="job"
       label={name}
       subtitle={subtitle(summary(view, before, after, frame, marked))}
       {...(entity.label !== key ? {identifier: key} : {})}

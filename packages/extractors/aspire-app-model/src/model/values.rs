@@ -35,6 +35,28 @@ impl Evaluator<'_, '_> {
         !found.is_empty()
     }
 
+    /// An expression the reader doesn't follow (`x is T t`, an operator): a call it makes on a builder to add a resource
+    /// (`.AddRedis(…)`) is listed as unresolved rather than skipped.
+    pub(super) fn unread(&mut self, text: &str) {
+        if !text.contains(".Add") {
+            return;
+        }
+        let tokens = crate::lexer::lex(text);
+        for window in tokens.windows(3) {
+            let called = window[2].is("(") || window[2].is("<");
+            if (window[0].is(".") || window[0].is("?."))
+                && called
+                && let Some(name) = window[1].ident().filter(|name| crate::kinds::adds(name))
+            {
+                let line = self.line;
+                self.unresolved(
+                    line,
+                    format!("{name}: called in an expression that isn't read statically, so what it adds isn't drawn"),
+                );
+            }
+        }
+    }
+
     pub(super) fn unresolved(&mut self, line: usize, message: String) {
         self.app.unresolved.push(Unresolved {
             file: self.file.to_owned(),

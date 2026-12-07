@@ -35,7 +35,7 @@ for the
 Builds download dependencies the first time, as the project's own builds do, so
 grant `execution.network`. A build and a JVM start outlast the 30 seconds other
 extractors get, so `spring-di` runs for up to three minutes (180000 ms) unless
-the definition sets `execution.timeoutMs` (at most 300000); give a first run,
+the definition sets `execution.timeoutMs` (at most 3600000); give a first run,
 which downloads dependencies, the most.
 
 ## How it works

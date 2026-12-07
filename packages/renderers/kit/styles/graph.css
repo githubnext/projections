@@ -169,7 +169,7 @@
   fill: var(--muted);
   font-size: var(--projections-font-size-xs);
 }
-/* A card's icon before its kind line (GraphCanvas `icon`): Lucide strokes in the kind line's muted color. */
+/* A card's icon before its kind line (GraphCanvas `icon`): a subject's token or Lucide strokes, in the kind line's muted color. */
 .node-icon {
   color: var(--muted);
 }

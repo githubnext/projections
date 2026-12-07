@@ -1,10 +1,11 @@
 // The Changes scope as the shell hands it to a renderer: the host's scope with the parts the person opened, and for a
 // canvas (`MountOptions.scope` `subset`) a model of only what it shows.
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
 import {changesScope, isFold, scopedModel, type ScopeView} from '../../scope.js'
-import {placingContext} from '../../scope-context.js'
+import {drawnBeyondScope, subsetContext} from '../../scope-context.js'
 import type {DocumentModel} from './document.js'
 import type {MountOptions} from './props.js'
 
@@ -27,11 +28,9 @@ export function useScopeView(
   const hostScope = useMemo(() => {
     const scope = changesScope(resolved, filter)
     if (!scope || !resolved || !subsetLayout) return scope
-    // What the renderer needs to place the changes, beyond their endpoints and containers: shown as context.
-    const named = more ? [...more(resolved, scope.changes, renderer)].filter(id => !scope.shown.has(id)) : []
-    const shown = named.length ? new Set([...scope.shown, ...named]) : scope.shown
-    // Each change's owner, and the containers of everything shown, so nothing laid out floats without its container.
-    const extra = [...named, ...placingContext(resolved, scope.changes, shown)]
+    // What the renderer needs to place the changes, beyond their endpoints and containers, each change's owner and the
+    // containers of everything shown, so nothing laid out floats without its container: shown as context.
+    const extra = subsetContext(resolved, scope, more, renderer)
     if (!extra.length) return scope
     return {changes: scope.changes, context: new Set([...scope.context, ...extra]), shown: new Set([...scope.shown, ...extra])}
   }, [resolved, filter, subsetLayout, more, renderer])
@@ -73,4 +72,33 @@ export function useScopeView(
     [document, narrowed],
   )
   return {scope, document: shownDocument}
+}
+
+/**
+ * Tells the host what a `subset` renderer draws beyond the host's Changes scope (`drawnBeyondScope` of the whole scope,
+ * whichever scope shows now), so the host doesn't count it as hidden; any other renderer draws nothing beyond it. Each
+ * client reports once, then only changes: a renderer reconnecting on the same channel replaces what it reported before,
+ * even with nothing.
+ */
+export function useScopeContextReport(
+  client: RendererClient | undefined,
+  resolved: ComparisonModel | undefined,
+  options: MountOptions['scope'],
+  renderer = '',
+): void {
+  const subset = options?.layout === 'subset' ? options : undefined
+  const named = subset?.context
+  const parts = subset?.parts ?? 'omit'
+  const context = useMemo(
+    () => (subset && resolved ? drawnBeyondScope(resolved, parts, named, renderer) : []),
+    [subset, resolved, parts, named, renderer],
+  )
+  const sent = useRef<{client: RendererClient; key: string}>(undefined)
+  useEffect(() => {
+    if (!client) return
+    const key = JSON.stringify(context)
+    if (sent.current?.client === client && sent.current.key === key) return
+    sent.current = {client, key}
+    client.scope(context)
+  }, [client, context])
 }

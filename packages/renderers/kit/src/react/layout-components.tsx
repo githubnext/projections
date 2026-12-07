@@ -7,12 +7,14 @@
 import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react'
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {token, type IconName, type SpaceStep, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {breakable} from './breakable.js'
+import {KindLine} from './kind-line.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
+import {cardMemberMark} from './changed-value.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
@@ -51,10 +53,11 @@ export interface GroupProps {
    */
   titleFont?: TextFont
   /**
-   * The subject the group holds, as an icon before its title (`file` for files, `workload` for workloads): muted and
-   * decorative, since the title names it. Give every group of a view one, or none.
+   * The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's
+   * `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the
+   * group holds before reading. Give every group of a view one, or none.
    */
-  icon?: IconName
+  icon?: IconName | undefined
   /** Secondary text after the title, muted: a qualifier such as a source or a kind. */
   meta?: ReactNode
   /**
@@ -194,6 +197,12 @@ export interface EntityCardProps {
   titleFont?: TextFont
   /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
   kind?: ReactNode
+  /**
+   * The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so
+   * the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of
+   * it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing.
+   */
+  icon?: SubjectIconName | undefined
   /** One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). */
   subtitle?: ReactNode
   /**
@@ -242,6 +251,7 @@ export function EntityCard({
   label,
   titleFont = 'text',
   kind,
+  icon,
   subtitle,
   subtitleFont = 'text',
   aside,
@@ -293,12 +303,13 @@ export function EntityCard({
       hidden={folded}
       data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
+      {...cardMemberMark(mark, pane)}
       style={style as CSSProperties}
     >
       <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
         {/* The first line: the kind, or else the name, with the aside at its end. */}
         <span className="pk-entity-card-top">
-          {has(kind) ? <span className="pk-entity-card-kind pk-type-kind">{kind}</span> : name}
+          {has(kind) ? <KindLine kind={kind} icon={icon} /> : name}
           {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
         </span>
         {has(kind) && name}

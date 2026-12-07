@@ -19,6 +19,7 @@ mod committed;
 mod django;
 mod dotnet;
 mod efcore;
+mod elixir;
 mod evidence;
 mod go;
 mod ids;
@@ -29,10 +30,12 @@ mod needs;
 mod nestjs;
 mod nuget;
 mod openapi;
+mod prisma;
 mod python;
 mod rust;
 mod scip;
 mod spring;
+mod steps;
 mod templates;
 mod terraform;
 mod tetragon;
@@ -64,7 +67,7 @@ const IGNORED: [&str; 10] = [
     ".github/projections",
 ];
 
-fn ignored(path: &str) -> bool {
+pub(super) fn ignored(path: &str) -> bool {
     IGNORED
         .iter()
         .any(|directory| path.starts_with(&format!("{directory}/")) || path.contains(&format!("/{directory}/")))
@@ -188,6 +191,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -201,7 +205,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
                 root,
                 descriptor,
                 &files,
-                &listed,
+                &every,
                 &committed,
                 &authored,
                 pattern,
@@ -220,6 +224,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(root, descriptor, &matched, &subjects, &authored, runner))
             .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
+            .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
         {
@@ -235,7 +240,9 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
+        aspire::scope(&mut definition, id, root, &files, &matched);
+        let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed, adopted);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
@@ -265,10 +272,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
                 definition["inputs"]["exclude"] = json!(exclusions);
             }
         }
-        let adopted = authored
-            .iter()
-            .find(|item| item["extractor"] == id || item["id"] == id)
-            .and_then(|item| item["id"].as_str());
+        let adopted = adopted.and_then(|item| item["id"].as_str());
         let mut candidate = candidate(descriptor, id, basis, adopted, definition);
         if let Some(needs) = needs {
             candidate["needs"] = json!(needs);
@@ -295,7 +299,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     named::recount(&mut specific, &definitions);
     django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
-    needs::prepare_trust(root, &mut specific);
+    steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }

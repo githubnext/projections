@@ -1,6 +1,6 @@
 //! Expressions as an AppHost writes them: fluent call chains, constant strings and what combines them.
 
-use super::{closing, find, split};
+use super::{find, split};
 use crate::lexer::{Kind, Token};
 
 /// Tokens as one line of code: a space only where two words would otherwise join.
@@ -46,8 +46,49 @@ pub(crate) enum Expr {
     Concat(Vec<Expr>),
     /// `c ? a : b`, `a ?? b`: either value.
     Either(Vec<Expr>),
-    Lambda,
+    /// `c ? a : b`: its test, read for what it calls, and its value.
+    Tested {
+        test: Box<Expr>,
+        value: Box<Expr>,
+    },
+    /// `new T(args) { A = a, … }`, `new[] { a, b }` or a collection expression `[a, b]`: what an object or
+    /// collection is made of, each with the member it sets when it names one. `type_name` is the type's own name.
+    New {
+        type_name: Option<String>,
+        args: Vec<Arg>,
+        members: Vec<(Option<String>, Expr)>,
+    },
+    /// `x => body`, `(x, y) => { … }`: its parameters' names and its body.
+    Lambda {
+        parameters: Vec<String>,
+        body: LambdaBody,
+    },
+    /// `subject switch { pattern => value, … }`: each arm's pattern (`None` for `_`) and value.
+    Switch {
+        subject: Box<Expr>,
+        arms: Vec<Arm>,
+    },
+    /// `target[key]`.
+    Index {
+        target: Box<Expr>,
+        key: Box<Expr>,
+    },
     Other(String),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum LambdaBody {
+    Expression(Box<Expr>),
+    Block(Vec<super::Item>),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Arm {
+    /// The constant it matches (`Service.Api`, `"api"`); `None` for a discard (`_`), which matches anything.
+    pub pattern: Option<Expr>,
+    /// Whether more than a constant decides it (a `when` guard, a type, `not`, `or`): whether it matches is unknown.
+    pub undecided: bool,
+    pub value: Expr,
 }
 
 #[derive(Clone, Debug)]
@@ -58,7 +99,7 @@ pub(crate) struct Arg {
 }
 
 /// The index after a generic argument list that opens at `open` (`<`), when one does.
-fn generics_end(tokens: &[Token], open: usize) -> Option<usize> {
+pub(super) fn generics_end(tokens: &[Token], open: usize) -> Option<usize> {
     if !tokens.get(open)?.is("<") {
         return None;
     }
@@ -92,13 +133,19 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
     if tokens.is_empty() {
         return Expr::Other(String::new());
     }
-    if find(tokens, "=>").is_some() {
-        return Expr::Lambda;
+    if let Some(arrow) = find(tokens, "=>") {
+        return super::lambda::lambda(&tokens[..arrow], &tokens[arrow + 1..]);
+    }
+    if let Some(switch) = super::lambda::switch_expression(tokens) {
+        return switch;
     }
     if let Some(question) = find(tokens, "?") {
         let rest = &tokens[question + 1..];
         if let Some(colon) = find(rest, ":") {
-            return Expr::Either(vec![expression(&rest[..colon]), expression(&rest[colon + 1..])]);
+            return Expr::Tested {
+                test: Box::new(expression(&tokens[..question])),
+                value: Box::new(Expr::Either(vec![expression(&rest[..colon]), expression(&rest[colon + 1..])])),
+            };
         }
     }
     let coalesced = split(tokens, "??");
@@ -109,86 +156,10 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
     if parts.len() > 1 && parts.iter().all(|part| !part.is_empty()) {
         return Expr::Concat(parts.into_iter().map(expression).collect());
     }
-    chain(tokens).unwrap_or_else(|| Expr::Other(text(tokens)))
+    super::chain::chain(tokens).unwrap_or_else(|| Expr::Other(text(tokens)))
 }
 
-/// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
-fn chain(tokens: &[Token]) -> Option<Expr> {
-    // `global::Aspire.Hosting.DistributedApplication` names what `Aspire.Hosting.DistributedApplication` does.
-    if tokens.first().is_some_and(|t| t.keyword("global")) && tokens.get(1).is_some_and(|t| t.is("::")) {
-        return chain(&tokens[2..]);
-    }
-    let first = tokens.first()?;
-    let (mut expr, mut index) = match &first.kind {
-        Kind::Str(value) => (Expr::Str(value.clone()), 1),
-        Kind::Ident => member(None, tokens, 0)?,
-        Kind::Punct if first.is("(") => {
-            let close = closing(tokens, 0)?;
-            (expression(&tokens[1..close]), close + 1)
-        }
-        _ => return None,
-    };
-    while index < tokens.len() {
-        let token = &tokens[index];
-        if token.is("!") {
-            index += 1;
-        } else if token.is(".") || token.is("?.") {
-            let (next_expr, next) = member(Some(expr), tokens, index + 1)?;
-            expr = next_expr;
-            index = next;
-        } else {
-            return None;
-        }
-    }
-    Some(expr)
-}
-
-/// The member access or call whose name is at `at`, on `target`, and the index after it.
-fn member(target: Option<Expr>, tokens: &[Token], at: usize) -> Option<(Expr, usize)> {
-    let name = tokens.get(at)?.ident()?.to_owned();
-    let line = tokens[at].line;
-    let mut index = at + 1;
-    let mut generics = Vec::new();
-    if let Some(end) = generics_end(tokens, index)
-        && tokens.get(end).is_some_and(|t| t.is("("))
-    {
-        generics = split(&tokens[index + 1..end - 1], ",").into_iter().map(text).collect();
-        index = end;
-    }
-    if tokens.get(index).is_some_and(|t| t.is("(")) {
-        let close = closing(tokens, index)?;
-        let inner = &tokens[index + 1..close];
-        let args = if inner.is_empty() {
-            Vec::new()
-        } else {
-            split(inner, ",").into_iter().map(argument).collect()
-        };
-        if target.is_none() && name == "nameof" {
-            let named = inner.last().map(|t| t.text.clone());
-            return Some((Expr::Str(named), close + 1));
-        }
-        return Some((
-            Expr::Call {
-                target: target.map(Box::new),
-                name,
-                generics,
-                args,
-                line,
-            },
-            close + 1,
-        ));
-    }
-    let expr = match target {
-        Some(target) => Expr::Member {
-            target: Box::new(target),
-            name,
-        },
-        None => Expr::Name(name),
-    };
-    Some((expr, index))
-}
-
-fn argument(tokens: &[Token]) -> Arg {
+pub(super) fn argument(tokens: &[Token]) -> Arg {
     let named = tokens.len() > 2 && tokens[0].kind == Kind::Ident && tokens[1].is(":");
     let (name, value) = if named {
         (Some(tokens[0].text.clone()), &tokens[2..])

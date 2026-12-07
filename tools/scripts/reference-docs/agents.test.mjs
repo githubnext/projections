@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import test from 'node:test'
 import {agentText, danglingLeadIns} from './agents.mjs'
+import {root} from './shared.mjs'
 
 test('a prompt block stays in the agent text, so the sentence leading into it is complete', () => {
   const page = '# Start\n\nPaste this into your coding agent:\n\n```prompt Copy setup prompt\nExplore this repository.\n```\n\n## Next\n'
@@ -20,4 +23,32 @@ test('a sentence ending with a colon and followed by nothing is reported', () =>
   }
   assert.deepEqual(danglingLeadIns('A line that wraps:\nand continues.\n'), [])
   assert.deepEqual(danglingLeadIns('```yaml\nkey:\n\nother: 1\n```\n'), [])
+})
+
+/** The `enum` of the first `signal` property anywhere in `schema`. */
+const signalEnum = schema =>
+  Array.isArray(schema?.properties?.signal?.enum)
+    ? schema.properties.signal.enum
+    : typeof schema === 'object' && schema !== null
+      ? Object.values(schema).reduce((found, value) => found ?? signalEnum(value), undefined)
+      : undefined
+
+test('the setup page lists every signal the sweep gives, best first, and the sweep schemas allow each one', async () => {
+  const read = file => readFile(join(root, file), 'utf8')
+  // The enum's variants in the order they rank the sweep, each by the name `Signal::name` gives it.
+  const source = await read('packages/cli/src/sweep/signal.rs')
+  const names = Object.fromEntries([...source.matchAll(/Self::(\w+) => "(\w+)"/gu)].map(match => [match[1], match[2]]))
+  const variants = [...(/pub enum Signal \{([^}]*)\}/u.exec(source)?.[1].matchAll(/^\s*(\w+),/gmu) ?? [])].map(match => match[1])
+  const signals = variants.map(variant => names[variant])
+  assert.ok(signals.length > 0 && signals.every(Boolean), `signal.rs: ${variants.join(', ')}`)
+  const page = await read('docs/setup/quick-start.md')
+  const list = page.slice(page.indexOf('Each projection gets one of these signals')).split('\n\n')[1] ?? ''
+  assert.deepEqual(
+    [...list.matchAll(/^- \x60(\w+)\x60:/gmu)].map(match => match[1]),
+    signals,
+  )
+  for (const schema of ['sweep', 'sweep-line']) {
+    const allowed = signalEnum(JSON.parse(await read(`packages/schemas/schemas/cli/${schema}/v0.json`)))
+    assert.deepEqual((allowed ?? []).toSorted(), signals.toSorted(), schema)
+  }
 })

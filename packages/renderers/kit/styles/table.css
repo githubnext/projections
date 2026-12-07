@@ -44,6 +44,8 @@
   background: var(--raised);
 }
 .pk .pk-table {
+  /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
+  --pk-table-fit-max: 24rem;
   display: grid;
   width: max-content;
   min-width: 100%;
@@ -198,13 +200,23 @@
   padding: 0 var(--projections-space-3);
   white-space: nowrap;
 }
+/*
+ * A cell longer than its column's widest (`--pk-table-fit-max`) wraps between its words. It keeps the cell's padding, so
+ * a one-line cell is the row's height whatever it holds, and a row never grows when its change is marked; and a sliver
+ * above and below, so the descenders of a wrapped value's last line stay inside its row.
+ */
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) {
+  padding-block: calc(var(--projections-space-1) / 2);
+  white-space: normal;
+}
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
 }
 /*
  * The frozen first column: the row's heading stays in view when the table scrolls sideways, on the row's own surface
- * and tint, with one line between it and the cells passing under it. It sits under the row's paint (in the row's
+ * and tint, with one line between it and the cells passing under it. In a comparison the Change column is frozen at the
+ * other side the same way, so a row's status is always in view. It sits under the row's paint (in the row's
  * stacking context, below zero), so it never covers the row's ring, and the other cells sit under it.
  */
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell {
@@ -219,6 +231,26 @@
   box-shadow:
     inset var(--stroke) 0 0 var(--pk-table-edge),
     inset calc(-1 * var(--stroke)) 0 0 var(--border);
+}
+.pk .pk-table[data-frozen] > .pk-table-row > .pk-table-status:last-child {
+  position: sticky;
+  z-index: -1;
+  right: 0;
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  box-shadow:
+    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
+    inset var(--stroke) 0 0 var(--border);
+}
+/* The frozen Change column follows the frame's right corners, as the first column follows its left. */
+.pk .pk-table[data-frozen] > .pk-table-row:last-child > .pk-table-status:last-child {
+  border-bottom-right-radius: var(--projections-radius);
+}
+.pk .pk-table[data-frozen] > .pk-table-head > .pk-table-status:last-child {
+  border-top-right-radius: var(--projections-radius);
+  background: color-mix(in srgb, var(--band) 45%, var(--raised));
+  box-shadow:
+    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
+    inset var(--stroke) 0 0 var(--divider);
 }
 .pk .pk-table[data-frozen] > .pk-table-head > .pk-table-cell:first-child {
   background: color-mix(in srgb, var(--band) 45%, var(--raised));
@@ -333,14 +365,33 @@
   flex-wrap: nowrap;
   margin-inline-start: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
 }
-.pk .pk-table-cell .pk-change-pill {
+.pk .pk-table-cell :is(.pk-change-pill, .pk-table-value-room) {
   flex: none;
   gap: var(--projections-space-1);
   max-width: none;
   font-size: inherit;
   overflow-wrap: normal;
 }
-.pk .pk-table-value.pk-change-pill {
+/*
+ * In a cell that wraps (see the cells), a long change wraps too: its old and new values each on lines of their own
+ * when they don't fit beside each other, and each between its words.
+ */
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+  flex-wrap: wrap;
+  /* As wide as the cell and the padding its pills reach into. */
+  max-width: calc(100% + var(--projections-label-padding-x) + var(--stroke));
+}
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change > .pk-change-pill {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.pk
+  .pk-table-row
+  > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child)
+  .pk-table-value:is(.pk-change-pill, .pk-table-value-room) {
+  max-width: calc(100% + 2 * (var(--projections-label-padding-x) + var(--stroke)));
+}
+.pk .pk-table-value:is(.pk-change-pill, .pk-table-value-room) {
   margin-inline: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
   border-color: transparent;
   background: none;
@@ -376,7 +427,8 @@
   content: none;
 }
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head,
-.pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-cell:first-child {
+.pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-cell:first-child,
+.pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-status:last-child {
   border-radius: 0;
 }
 

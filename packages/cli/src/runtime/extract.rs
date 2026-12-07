@@ -25,6 +25,22 @@ impl Runner {
         })
     }
 
+    /// The prepare steps `prepared` needs that this run skips, since they run repository code and it isn't trusted:
+    /// a sweep skips such a projection, as it does one whose extractor runs repository code, rather than extract every
+    /// revision without what they prepare.
+    pub fn skipped_preparation(&self, prepared: &Prepared) -> Result<Vec<String>> {
+        self.skipped_steps(&prepared.program, &prepared.definition, self.files_only(&prepared.definition))
+    }
+
+    /// Whether `definition`'s built-in extractor only reads the revision's files, served from Git objects, with no
+    /// container to run in: it needs nothing prepared.
+    fn files_only(&self, definition: &Value) -> bool {
+        self.isolation.is_none()
+            && definition["extractor"]
+                .as_str()
+                .is_some_and(|id| extractors::reads_files_only(id, &definition["inputs"]))
+    }
+
     /// A revision materialized once, to extract several projections from.
     pub fn captured(&self, reference: &str) -> Result<Captured> {
         Ok(Captured(self.capture(reference)?))
@@ -41,13 +57,14 @@ impl Runner {
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
+        // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
+        // and everything it builds on (an upstream extraction, CI's extraction it may reuse) come from there.
+        let working = self.proposal_program(program, definition)?;
+        let program = working.as_ref().unwrap_or(program);
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
-        let files_only = self.isolation.is_none()
-            && definition["extractor"]
-                .as_str()
-                .is_some_and(|id| extractors::reads_files_only(id, &definition["inputs"]));
+        let files_only = self.files_only(definition);
         // A toolchain's run on the working tree also depends on ignored files
         // (installed dependencies, generated code) its identity can't see.
         // An observed extraction is never reused silently.
@@ -55,29 +72,55 @@ impl Runner {
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
         // Nor is a run that skips its prepare steps, for want of --trust.
-        let skips = self.skips_preparation(program, files_only)?;
+        let skips = self.skips_preparation(program, definition, files_only)?;
         let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.
-        if examined.is_commit()
-            && self.same_environment(examined, program)?
-            && let Some(mut document) = self.artifacts.find(
+        let mut unprojected = None;
+        if examined.is_commit() && self.same_environment(examined, program)? {
+            match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),
                 definition["id"].as_str().unwrap_or_default(),
                 &definition_digest,
-            )?
-        {
-            Self::restamp(&mut document, examined, definition);
-            let document = artifact::validate_extraction(&document)?;
-            // Not cached: whether CI's extraction is official depends on the
-            // artifact policy, which is checked again on every run.
-            self.harvest(definition, &document, crate::generation_store::Source::Ci);
-            return Ok(document);
+            )? {
+                crate::ci_artifacts::Lookup::Found(mut document) => {
+                    Self::restamp(&mut document, examined, definition);
+                    let document = artifact::validate_extraction(&document)?;
+                    // Not cached: whether CI's extraction is official depends on the
+                    // artifact policy, which is checked again on every run.
+                    self.harvest(definition, &document, crate::generation_store::Source::Ci);
+                    return Ok(document);
+                }
+                // Why CI hasn't projected it, said whether it is extracted here instead or that fails too.
+                crate::ci_artifacts::Lookup::Missing(reason) => unprojected = reason,
+            }
         }
+        let document = self.extract_here(examined, definition, program, definition_digest, key, files_only);
+        match (&unprojected, document) {
+            (Some(reason), Ok(document)) => {
+                self.artifacts.extracted_instead(reason);
+                Ok(document)
+            }
+            (Some(reason), Err(error)) => Err(error.context(reason.clone())),
+            (None, document) => document,
+        }
+    }
+
+    /// [`Runner::extract`] once CI's artifacts had no extraction: from the
+    /// persistent cache under `key`, else by running the extractor.
+    fn extract_here(
+        &self,
+        examined: &Revision,
+        definition: &Value,
+        program: &Revision,
+        definition_digest: String,
+        key: Option<String>,
+        files_only: bool,
+    ) -> Result<Value> {
         if let Some(key) = &key
             && let Some(document) = self.cached(key, examined, definition, &definition_digest)
         {
@@ -121,6 +164,7 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.cacheable()
+            && !super::freshness::upstream_approximate(&upstream_runs)
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.
@@ -439,8 +483,9 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
     ))
 }
 
-/// The longest `execution.timeoutMs` a definition may set.
-pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
+/// The longest `execution.timeoutMs` a definition may set, and so the longest any extractor runs: an hour, since a
+/// toolchain's first run on a cold cache can take many minutes on a small machine.
+pub(crate) const MAX_TIMEOUT_MS: u64 = 3_600_000;
 
 /// How long a custom extractor may run when its definition doesn't say.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
@@ -554,6 +599,10 @@ mod tests {
         assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
         assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
         assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+        // A definition may give a cold toolchain longer than any default, up to an hour.
+        let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
+        assert_eq!(timeout_ms(&go), 3_600_000);
+        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 240_000);
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");

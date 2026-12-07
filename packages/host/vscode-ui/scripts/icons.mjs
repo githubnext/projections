@@ -43,6 +43,17 @@ const map = {
   bytecode: 'file-binary',
   namespace: 'layers',
   application: 'window',
+  route: 'globe',
+  command: 'debug-console',
+  package: 'package',
+  table: 'table',
+  schema: 'database',
+  event: 'broadcast',
+  job: 'github-action',
+  symbol: 'code',
+  page: 'browser',
+  plugin: 'plug',
+  setting: 'settings',
   other: 'ellipsis',
   extractor: 'part:extractor',
   comparator: 'part:comparator',
@@ -53,23 +64,28 @@ const custom = {
   sparkle:
     '<path d="M8 2.5C8.35 5.6 10.4 7.65 13.5 8C10.4 8.35 8.35 10.4 8 13.5C7.65 10.4 5.6 8.35 2.5 8C5.6 7.65 7.65 5.6 8 2.5Z" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>',
 }
-/** A codicon's drawing: its SVG's children, filled black (the renderer draws the icon as a mask in `currentColor`). */
+/**
+ * A codicon's drawing: its SVG's children, filled black (the renderer draws the icon as a mask in `currentColor`), and
+ * the box they are drawn in, its own `viewBox` (most codicons are 16 units, newer ones 24), so none is cropped.
+ */
 function drawing(name) {
-  if (custom[name]) return custom[name]
+  if (custom[name]) return {viewBox: '0 0 16 16', body: custom[name]}
   if (name.startsWith('part:')) {
     const part = readFileSync(new URL(`../../../../brand/parts/${name.slice('part:'.length)}.svg`, import.meta.url), 'utf8')
-    return /<svg[^>]*>([\s\S]*)<\/svg>/u.exec(part)[1].replaceAll('currentColor', '#000')
+    return {viewBox: '0 0 16 16', body: /<svg[^>]*>([\s\S]*)<\/svg>/u.exec(part)[1].replaceAll('currentColor', '#000')}
   }
   const svg = readFileSync(join(codicons, `${name}.svg`), 'utf8')
   const inner = /<svg[^>]*>([\s\S]*)<\/svg>/u.exec(svg)?.[1]
-  if (!inner) throw new Error(`Unreadable codicon ${name}`)
-  return `<g fill="#000">${inner.trim()}</g>`
+  const viewBox = /<svg[^>]*viewBox="([\d. ]+)"/u.exec(svg)?.[1]
+  if (!inner || !viewBox) throw new Error(`Unreadable codicon ${name}`)
+  return {viewBox, body: `<g fill="#000">${inner.trim()}</g>`}
 }
 const badges = defaultThemeTokens('dark')
 const lines = iconNames.map(name => {
   if (badgeIconNames.includes(name)) return `  'icon-${name}': ${JSON.stringify(badges[iconToken(name)])},`
   if (!map[name]) throw new Error(`No codicon for ${name}`)
-  const value = svgIconValue(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${drawing(map[name])}</svg>`)
+  const {viewBox, body} = drawing(map[name])
+  const value = svgIconValue(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`)
   return `  'icon-${name}': ${JSON.stringify(value)},`
 })
 const version = require('@vscode/codicons/package.json').version

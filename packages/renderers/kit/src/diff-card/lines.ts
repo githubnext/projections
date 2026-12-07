@@ -2,6 +2,7 @@ import type {FieldLine} from '../diff/lines.js'
 import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
+import {markOf, shownFields} from './of.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -143,10 +144,22 @@ export function writeDetail(card: CardLines, kind: KindLine, beside: boolean): v
   }
 }
 
-/** Lays out a card's field changes, at most `fieldLineLimit`, then how many more there are. */
+/** Lays out a card's field changes, at most `fieldLineLimit` of each item's, then how many more there are. */
 export function writeFields(card: CardLines, fields: readonly FieldLine[]): void {
   const m = diffCardMetrics
-  fields.slice(0, m.fieldLineLimit).forEach((field, index) => {
+  shownFields(fields, m.fieldLineLimit).forEach((entry, index) => {
+    if ('more' in entry) {
+      card.lines.push({
+        x: card.left,
+        y: nextLine(card, m.fieldGap),
+        className: 'node-field-key',
+        identifier: false,
+        spans: [{text: `and ${entry.more} more ${entry.more === 1 ? 'change' : 'changes'}`, tone: 'note'}],
+      })
+      return
+    }
+    const {field} = entry
+    const start = card.lines.length
     if (field.summary) {
       card.lines.push({
         x: card.left,
@@ -169,17 +182,8 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
       })
     })
     writeFieldValue(card, field, index)
+    markOf(card.lines.slice(start), field.of)
   })
-  if (fields.length > m.fieldLineLimit) {
-    const more = fields.length - m.fieldLineLimit
-    card.lines.push({
-      x: card.left,
-      y: nextLine(card, m.fieldGap),
-      className: 'node-field-key',
-      identifier: false,
-      spans: [{text: `and ${more} more ${more === 1 ? 'change' : 'changes'}`, tone: 'note'}],
-    })
-  }
 }
 
 /**

@@ -83,6 +83,8 @@
   vertical-align: baseline;
   /* Its text's own height and no more, inside the line's, so it never makes its line taller, even by a fraction of a pixel. */
   line-height: normal;
+  /* Its text is a block that clips: a hanging indent of the text around it (a wrapped signature's) would shift its first line out of its box. */
+  text-indent: 0;
 }
 .pk .pk-unbreakable-text {
   display: block;
@@ -91,6 +93,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: var(--pk-text-decoration, none);
+  /* Its own line starts at its start: a hanging indent around it (a signature's) would pull its first letters out of sight. */
+  text-indent: 0;
 }
 .pk :is(del, s) {
   --pk-text-decoration: line-through;

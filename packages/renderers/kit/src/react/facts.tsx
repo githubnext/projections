@@ -3,6 +3,7 @@
 import {use, type ReactNode} from 'react'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
+import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
@@ -10,7 +11,7 @@ import {separatorInside, ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
-import {codeValue, ValueFontContext} from './value-font.js'
+import {codeValue, LabelFontContext, labelIn, ValueFontContext} from './value-font.js'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 
 const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
@@ -29,7 +30,10 @@ export function Facts({
   className,
 }: {
   children: ReactNode
-  /** `text` (the default) for human labels ("Runs on"); `code` for data keys (`timeoutMinutes`), in monospace. */
+  /**
+   * `text` (the default) for human labels ("Runs on"); `code` for data keys (`timeoutMinutes`), in monospace, a text
+   * label wrapping between its words (`BreakableText`).
+   */
   labelFont?: TextFont
   /** `text` (the default) for values in words; `code` for values that are code (`ubuntu-latest`, `>= 18`), in monospace. */
   valueFont?: TextFont
@@ -39,7 +43,9 @@ export function Facts({
 }) {
   return (
     <dl className={className ? `pk-facts ${className}` : 'pk-facts'} data-label-font={labelFont} aria-label={label}>
-      <ValueFontContext value={valueFont}>{children}</ValueFontContext>
+      <LabelFontContext value={labelFont}>
+        <ValueFontContext value={valueFont}>{children}</ValueFontContext>
+      </LabelFontContext>
     </dl>
   )
 }
@@ -70,6 +76,7 @@ export function Fact({
 }) {
   const listFont = use(ValueFontContext)
   const value = (font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children
+  const name = labelIn(use(LabelFontContext), label)
   const pane = useHeldPane()
   const shown = paneChange(change, pane)
   const changed = shown !== 'unchanged'
@@ -79,12 +86,12 @@ export function Fact({
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown}>
+          <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
             <span className="sr-only">{statusLabels[shown]}: </span>
-            {label}
+            {name}
           </Label>
         ) : (
-          label
+          name
         )}
       </dt>
       <dd>
@@ -236,26 +243,31 @@ export function ValueList({
           )
         return (
           <li key={item.key} className="pk-value-item">
-            {id !== undefined && onSelect && selectable ? (
-              <button
-                type="button"
-                className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
-                data-entity-id={id}
-                aria-pressed={id === selectedId}
-                onClick={event => {
-                  event.stopPropagation()
-                  onSelect(id)
-                }}
-              >
-                {value}
-              </button>
-            ) : id !== undefined && onSelect ? (
-              // Not selectable here, still the item the host's filter and annotations find.
-              <span data-entity-id={id}>{value}</span>
-            ) : (
-              <span className="pk-value-text">{value}</span>
-            )}
-            {!inline && separated}
+            <span className="pk-value-body" data-select={id !== undefined && onSelect && selectable ? '' : undefined}>
+              {id !== undefined && onSelect && selectable ? (
+                <button
+                  type="button"
+                  className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
+                  data-entity-id={id}
+                  {...memberMark(change, pane)}
+                  aria-pressed={id === selectedId}
+                  onClick={event => {
+                    event.stopPropagation()
+                    onSelect(id)
+                  }}
+                >
+                  {value}
+                </button>
+              ) : id !== undefined && onSelect ? (
+                // Not selectable here, still the item the host's filter and annotations find.
+                <span data-entity-id={id} {...memberMark(change, pane)}>
+                  {value}
+                </span>
+              ) : (
+                <span className="pk-value-text">{value}</span>
+              )}
+              {!inline && separated}
+            </span>
           </li>
         )
       })}

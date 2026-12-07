@@ -19,8 +19,12 @@ pub struct Output {
     pub stderr: String,
 }
 
-/// The most stdout a tool may write: the extraction limit.
-pub const MAX_STDOUT: usize = 128 * 1024 * 1024;
+/// What a tool may write to stdout unless the definition's
+/// `execution.maxOutputBytes` raises it: what the extractor itself may write.
+pub const DEFAULT_STDOUT: usize = 64 * 1024 * 1024;
+/// The most a tool may write to stdout: the Engine's extraction limit, the most
+/// `execution.maxOutputBytes` may allow.
+pub const MAX_STDOUT: usize = projections_engine::MAX_EXTRACTION_BYTES;
 /// How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
 pub const MAX_STDERR: usize = 64 * 1024;
 
@@ -82,11 +86,75 @@ impl std::fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+/// A tool that wrote more to stdout than the extraction may read: not a missing
+/// or broken tool, so its error says which setting raises the limit.
+#[derive(Debug)]
+pub struct TooMuchOutput {
+    /// The tool, as its argv names it.
+    pub tool: String,
+    /// The limit it was held to, in bytes.
+    pub limit: usize,
+    /// How much it wrote, or `None` when that was more than [`MAX_STDOUT`].
+    pub written: Option<usize>,
+}
+
+impl std::fmt::Display for TooMuchOutput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.written {
+            Some(written) => write!(
+                formatter,
+                "{} wrote {written} bytes ({}) to stdout, more than the extraction's limit of {} bytes ({}), which \
+                 execution.maxOutputBytes sets: set execution.maxOutputBytes to at least {written} (it may be up to \
+                 {MAX_STDOUT}, {})",
+                self.tool,
+                size_text(written),
+                self.limit,
+                size_text(self.limit),
+                size_text(MAX_STDOUT)
+            ),
+            None => write!(
+                formatter,
+                "{} wrote more than {MAX_STDOUT} bytes ({}) to stdout, the most execution.maxOutputBytes may allow: \
+                 narrow what the projection extracts (its inputs or execution.scope) or split it into several",
+                self.tool,
+                size_text(MAX_STDOUT)
+            ),
+        }
+    }
+}
+
+impl std::error::Error for TooMuchOutput {}
+
+/// `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
+fn size_text(bytes: usize) -> String {
+    const MIB: usize = 1024 * 1024;
+    match bytes {
+        _ if bytes >= MIB && bytes % MIB == 0 => format!("{} MiB", bytes / MIB),
+        _ if bytes >= MIB => format!("{:.1} MiB", bytes as f64 / MIB as f64),
+        _ if bytes >= 1024 => format!("{} KiB", bytes / 1024),
+        _ => format!("{bytes} bytes"),
+    }
+}
+
 /// Runs `argv` without a shell in `cwd` with exactly `environment`, writing
 /// `stdin` to it. Stdout is bounded to [`MAX_STDOUT`]: exceeding it, a nonzero
 /// exit or non-UTF-8 stdout fails. Only the last [`MAX_STDERR`] bytes of stderr
 /// are kept, however much the tool writes.
 pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output> {
+    spawn_bounded(argv, cwd, stdin, environment, MAX_STDOUT)
+}
+
+/// [`spawn`] with stdout bounded to `limit` bytes (at most [`MAX_STDOUT`]). A
+/// tool that writes more fails with [`TooMuchOutput`], saying how much it
+/// wrote: the rest is read, but not kept, up to [`MAX_STDOUT`].
+pub fn spawn_bounded(
+    argv: &[String],
+    cwd: &Path,
+    stdin: Option<&str>,
+    environment: &BTreeMap<String, String>,
+    limit: usize,
+) -> Result<Output> {
+    let limit = limit.min(MAX_STDOUT);
     ensure!(
         !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
         "Extractor command must be a nonempty argv without NULs"
@@ -105,33 +173,47 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
     let bytes = stdin.unwrap_or_default().as_bytes().to_vec();
     let writer = thread::spawn(move || input.write_all(&bytes));
     let stdout = child.stdout.take().context("Missing child stdout")?;
-    let stdout = thread::spawn(move || -> (Vec<u8>, bool) {
+    // What the tool wrote, kept up to `limit`, and how much: counted past it up to the ceiling.
+    let stdout = thread::spawn(move || -> (Vec<u8>, usize) {
         let mut output = Vec::new();
+        let mut written = 0;
         let mut buffer = [0; 8192];
         let mut pipe = stdout;
         loop {
             match pipe.read(&mut buffer) {
-                Ok(0) | Err(_) => return (output, false),
-                Ok(count) if output.len() + count > MAX_STDOUT => return (output, true),
-                Ok(count) => output.extend_from_slice(&buffer[..count]),
+                Ok(0) | Err(_) => return (output, written),
+                Ok(count) => {
+                    written += count;
+                    if written > MAX_STDOUT {
+                        return (output, written);
+                    }
+                    if written <= limit {
+                        output.extend_from_slice(&buffer[..count]);
+                    }
+                }
             }
         }
     });
     let stderr = child.stderr.take().context("Missing child stderr")?;
     let stderr = thread::spawn(move || tail(stderr, MAX_STDERR));
-    let (output, stdout_overflow) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-    let mut failure = None;
-    if stdout_overflow {
+    let (output, written) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
+    if written > MAX_STDOUT {
         // The reader stopped early; stop the tool rather than wait on a full pipe.
         let _ = child.kill();
-        failure = Some(format!(
-            "{} wrote more than {MAX_STDOUT} bytes to stdout, the most an extraction may read",
-            argv[0]
-        ));
     }
     let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
     let status = child.wait()?;
-    if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
+    let input = writer.join().map_err(|_| anyhow!("Input writer panicked"))?;
+    if written > limit {
+        return Err(TooMuchOutput {
+            tool: argv[0].clone(),
+            limit,
+            written: (written <= MAX_STDOUT).then_some(written),
+        }
+        .into());
+    }
+    let mut failure = None;
+    if let Err(error) = input
         && error.kind() != std::io::ErrorKind::BrokenPipe
     {
         failure.get_or_insert(error.to_string());
@@ -151,6 +233,37 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
     match String::from_utf8(output) {
         Ok(stdout) => Ok(Output { stdout, stderr }),
         Err(_) => bail!("Extractor tool stdout is not UTF-8"),
+    }
+}
+
+/// Runs `invocation` as a child process, bounded as it says.
+pub(crate) fn run_invocation(invocation: &crate::Invocation<'_>) -> Result<Output> {
+    let crate::Invocation {
+        argv,
+        cwd,
+        stdin,
+        environment,
+        max_stdout,
+    } = invocation;
+    spawn_bounded(argv, cwd, *stdin, environment, *max_stdout)
+}
+
+/// `error` from running `tool`, in context. A tool that ran and failed said
+/// why, or wrote more than the extraction may read ([`crate::TooMuchOutput`]
+/// says which setting raises that); installing it is advice only for one that
+/// didn't start.
+pub fn tool_failure(tool: &str, error: anyhow::Error) -> anyhow::Error {
+    let started = !error.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied))
+    });
+    if started {
+        error.context(format!("Extractor tool {tool} failed"))
+    } else {
+        error.context(format!(
+            "Extractor tool {tool} failed; install the selected ecosystem's required tool explicitly"
+        ))
     }
 }
 
@@ -201,6 +314,37 @@ mod tests {
         let output = super::spawn(&argv, std::path::Path::new("/"), None, &Default::default()).unwrap();
         assert_eq!(output.stdout, "done\n");
         assert!(output.stderr.starts_with(super::OMITTED));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tool_over_its_output_limit_says_how_much_it_wrote_and_what_raises_the_limit() {
+        let run = |script: &str, limit: usize| {
+            let argv = ["/bin/sh", "-c", script].map(str::to_owned);
+            super::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), limit).unwrap_err()
+        };
+        // Counted to the end, though only the limit is kept, and reported whatever the exit status.
+        let error = run("head -c 3000 /dev/zero; exit 3", 1024);
+        let over = error.downcast_ref::<super::TooMuchOutput>().expect("an output limit error");
+        assert_eq!((over.limit, over.written), (1024, Some(3000)));
+        let message = error.to_string();
+        assert!(
+            message.starts_with("/bin/sh wrote 3000 bytes (2 KiB) to stdout, more than the extraction's limit of 1024 bytes (1 KiB)")
+                && message.contains("set execution.maxOutputBytes to at least 3000 (it may be up to 134217728, 128 MiB)"),
+            "{message}"
+        );
+        // Past the ceiling no setting helps: the tool is stopped and the projection must narrow.
+        let error = run(&format!("head -c {} /dev/zero; exec sleep 30", super::MAX_STDOUT + 1), 1024);
+        let over = error.downcast_ref::<super::TooMuchOutput>().unwrap();
+        assert_eq!(over.written, None);
+        assert!(
+            error.to_string().contains("the most execution.maxOutputBytes may allow: narrow"),
+            "{error}"
+        );
+        // Exactly the limit is fine.
+        let argv = ["/bin/sh", "-c", "head -c 1024 /dev/zero"].map(str::to_owned);
+        let output = super::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 1024).unwrap();
+        assert_eq!(output.stdout.len(), 1024);
     }
 
     fn failure(stdout: &str, stderr: &str) -> String {
@@ -259,6 +403,37 @@ mod tests {
         );
         // The runner shows the first 4,096 characters of an extractor's stderr, its error first.
         assert!(shown.chars().count() < 4096 - 512, "{}", shown.len());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tools_output_is_bounded_by_the_definitions_output_limit() {
+        let context = |execution: serde_json::Value| {
+            let request = serde_json::json!({
+                "protocolVersion": 0,
+                "projection": {"id": "t", "definition": {"id": "t", "extractor": "t", "execution": execution}},
+                "repository": {"root": "/", "revision": {"kind": "working-tree", "ref": "working-tree", "commit": "0".repeat(40), "dirty": false}},
+                "capabilities": {"trusted": true, "network": false}
+            });
+            crate::Context::new("t", request).unwrap()
+        };
+        assert_eq!(context(serde_json::json!({})).max_tool_output(), super::DEFAULT_STDOUT);
+        assert_eq!(
+            context(serde_json::json!({"maxOutputBytes": u64::MAX})).max_tool_output(),
+            super::MAX_STDOUT
+        );
+        let cx = context(serde_json::json!({"maxOutputBytes": 1000}));
+        let argv = ["/bin/sh", "-c", "head -c 2000 /dev/zero"].map(str::to_owned);
+        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false).unwrap_err();
+        let shown = format!("{error:#}");
+        // Too much output, not a missing tool.
+        assert!(
+            shown.starts_with("Extractor tool /bin/sh failed: /bin/sh wrote 2000 bytes")
+                && shown.contains("limit of 1000 bytes")
+                && shown.contains("set execution.maxOutputBytes to at least 2000"),
+            "{shown}"
+        );
+        assert!(!shown.contains("install"), "{shown}");
     }
 
     #[cfg(unix)]

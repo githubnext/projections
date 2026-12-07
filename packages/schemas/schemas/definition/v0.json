@@ -25,6 +25,10 @@
               "maxItems": 256,
               "prefixItems": [{"type": "string", "minLength": 1, "pattern": "^[^\\u0000]+$"}]
             },
+            "access": {
+              "description": "What the command reads of the revision. `files`: only its files, so another commit is a temporary copy with nothing prepared, and the environment's prepare steps never run for it. `checkout` (the default): it may read what they install or generate, so another commit is extracted in a workspace they prepare.",
+              "enum": ["files", "checkout"]
+            },
             "sources": {"$ref": "#/$defs/sources"},
             "upstream": {
               "description": "Built-in extractions the command builds on, by name. The runner extracts each from the examined revision first, with the definition's scope and timeout, and passes them in the request's `upstream`, keyed by the same names.",
@@ -72,7 +76,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 300000},
+        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 3600000},
         "maxOutputBytes": {
           "description": "The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728).",
           "type": "integer",
@@ -115,6 +119,13 @@
             "pattern": "^(?!/)(?!.*\\\\)(?!.*//)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$"
           },
           "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "prepare": {
+          "description": "The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over.",
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
           "maxItems": 50,
           "uniqueItems": true
         }

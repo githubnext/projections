@@ -58,7 +58,11 @@ Build the bundle before the tests. The checks:
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
-  its own content (`overflow` hidden or clip with more content than fits).
+  its own content (`overflow` hidden or clip with more content than fits), no
+  box that truncates with an ellipsis draws its text before its start (an
+  inherited negative `text-indent`), and no item's text is drawn past its top or
+  bottom over another item (a row that keeps a fixed height while its text
+  wraps).
 - `affordances`: Host hover, selection and keyboard focus draw inside their
   unit; nested parts are tinted, not outlined; SVG elements never take an
   outline; focus always changes what is painted.
@@ -88,12 +92,13 @@ Build the bundle before the tests. The checks:
   (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
-  entity has the same box with highlighting on and off. While an animated
-  comparison plays, a growing mark (a chip's sign growing in, marked
-  `data-projections-grows` with its growth, 0 to 1, in `--projections-grow`) may
-  change its width and slide what shares its line, but the rows, lines and cards
-  holding it keep the box they have with every mark at its widest, and nothing
-  moves up or down.
+  entity has the same box with highlighting on and off, or the same place in
+  what scrolls around it (highlighting that scrolls a change into view moves
+  nothing). While an animated comparison plays, a growing mark (a chip's sign
+  growing in, marked `data-projections-grows` with its growth, 0 to 1, in
+  `--projections-grow`) may change its width and slide what shares its line, but
+  the rows, lines and cards holding it keep the box they have with every mark at
+  its widest, and nothing moves up or down.
 - `status-text`: While a change is emphasized (in the diff, after its step, or
   in a pane that shows it: Before its removals and changes, After its additions
   and changes), its entity states its status as text (Added, Removed, Modified,
@@ -193,6 +198,12 @@ Build the bundle before the tests. The checks:
   every row across it draws the edge where the others do, and no bordered box
   inside a frame runs its border against the frame's. Checked in the primary
   view, in light and dark.
+- `region-insets`: A change region (marked `data-change`, filled and edged all
+  round, as the kit's `pk-region`) whose text runs to several lines keeps room
+  from its edge: at least 2 px above and below its lines, and 4 px before them.
+  A region of one line, centred in its height, an inline-level one (a chip or
+  pill) and text on a surface of its own inside it (a status band) aren't
+  checked. Checked in the diff (or at progress 1) at full and phone width.
 - `label-centring`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font
@@ -201,7 +212,9 @@ Build the bundle before the tests. The checks:
   below; text in SVG, and a box stretched by its row past its own line (a line
   number beside a wrapped line), aren't labels. The kit's `pk-label` passes it.
   A box with text in several sizes is centred on its main text, its largest
-  capitals. Checked at full width in the diff (or the extraction).
+  capitals; text in a `pk-label` smaller than the label's own font (a muted
+  lead-in, an identifier) is measured by the capitals the label centres, its
+  own. Checked at full width in the diff (or the extraction).
 - `centred-pixels`: A painted box centred in a bar, chip or button (an icon, a
   pill, a mark) sits at equal, whole-pixel gaps either side; a half pixel either
   side, or one more on one side, is drawn unevenly once snapped. Room is whole
@@ -221,6 +234,16 @@ Build the bundle before the tests. The checks:
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
+- `subject-icons`: A subject icon (a name in the SDK's `subjectIconNames`, such
+  as `package`, `job` or `route`) leads a section's title or a card's kind word:
+  hidden from assistive technology (`aria-hidden="true"`), with its word on the
+  same line, and never in a table row or cell, a fact's value, a relationship
+  row, a list of values, a chip or a change status. Checked where `text-breaks`
+  is.
+- `label-lines`: A name in a description list (a `dt`, as the kit's `Field` and
+  `Fact` draw theirs) drawn beside its value is on the value's first line, so a
+  value that wraps never reads as the row above's. Checked where `text-breaks`
+  is.
 - `link-routes`: Every link a renderer routes between cards (marked
   `data-projections-route`, as the kit's graph canvas marks every relationship
   it draws) goes around the cards in its way. When none can, the renderer draws
@@ -254,6 +277,17 @@ Build the bundle before the tests. The checks:
   the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
   the renderer's root. What they match passes and is listed with its reason.
   Checked at full width in the diff (or the extraction).
+- `changes-shown`: In diff mode, every modified item the renderer draws, entity
+  or relationship, shows what changed in it, not only that it changed: its old
+  and new value, or the members a list gained and lost. Fails when an item whose
+  label, kind or data changed (beyond its tolerance) has no visible part of its
+  own marked `data-projections-changed-value` (the SDK's `changedValue`, which
+  the kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`,
+  `ChangePills`, `MatrixGrid` and graph cards add), nor a `<del>` or `<ins>`. A
+  part drawn outside the item, such as a line on a card about a relationship
+  into it, names the items it shows with `changedValueOf(ids)`. Items the diff
+  doesn't draw, bare marks with no text of their own and aggregates such as a
+  fold are passed by.
 
 ### Craft notes
 

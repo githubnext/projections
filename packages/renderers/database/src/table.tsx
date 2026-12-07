@@ -1,8 +1,15 @@
 import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
-import {ChangeStatus, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {
+  ChangeStatus,
+  Icon,
+  StatusNotice,
+  ValueChange,
+  type RendererProps,
+  useSelectControl,
+} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
@@ -89,11 +96,12 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
       className={`database-column database-row database-value${marked.className}`}
       style={{top, height, opacity, ...marked.style}}
       {...marked.attributes}
+      {...(diff && ['added', 'removed'].includes(classifyChange(column)) ? changedValue : {})}
     >
       <span className="database-key" />
       <span className="database-rowtext">
         <code className={`database-value-name pk-label${text}`} {...identifier}>
-          <Breakable lines={wrap('value', version.label, fits)} />
+          <Breakable lines={wrap('value', version.label, fits)} text={version.label} />
         </code>
       </span>
       <GlyphStatus change={column} emphasis={valueEmphasis} />
@@ -134,12 +142,12 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} title={title} {...identifier}>
               <span className="pk-label">
-                <Breakable lines={wrap('key', keyRow.text, fits)} />
+                <Breakable lines={wrap('key', keyRow.text, fits)} text={keyRow.text} />
               </span>
             </button>
             {keyRow.name && (
               <code className={`pk-label${text}`} {...identifier}>
-                <Breakable lines={wrap('key', keyRow.name, fits)} />
+                <Breakable lines={wrap('key', keyRow.name, fits)} text={keyRow.name} />
               </code>
             )}
           </span>
@@ -312,7 +320,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
               <span className="pk-label">
-                <Breakable lines={wrap('column', version.label, fits)} />
+                <Breakable lines={wrap('column', version.label, fits)} text={version.label} />
               </span>
             </button>
             <code
@@ -320,7 +328,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
               title={declaredType(version) ? `${type} (${declaredType(version)})` : undefined}
               {...identifier}
             >
-              <Breakable lines={wrap('type', type, fits)} />
+              <Breakable lines={wrap('type', type, fits)} text={type} />
             </code>
           </span>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
@@ -335,7 +343,15 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   )
 }
 
-/** A card's header: its name whole (wrapping where the frame is too narrow), its kind and its status. */
+/**
+ * The subject a card is, as the icon before its name: a table, or a view, which is queried as one (its kind word says
+ * which), or an enum, a type.
+ */
+export function cardIcon(entity: Entity): 'table' | 'symbol' {
+  return entity.kind === 'enum' ? 'symbol' : 'table'
+}
+
+/** A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status. */
 function CardHeader({card, entity, header, status}: {card: Card; entity: Entity; header: number; status: number}) {
   const selectControl = useSelectControl()
   const {props, diff, wrap, change, text} = card
@@ -358,16 +374,17 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
         {...(renamed ? {title: `${entity.label} (was ${renamed})`} : {})}
         {...identifier}
       >
+        <Icon name={cardIcon(entity)} className="database-header-icon" />
         {renamed ? (
           <ValueChange
             layout={headerFits ? 'inline' : 'stacked'}
-            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} />}
-            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} />}
+            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} text={renamed} />}
+            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} text={entity.label} />}
             className="database-change-values"
           />
         ) : (
           <span className="database-name pk-label">
-            <Breakable lines={wrap('name', entity.label, headerFits)} />
+            <Breakable lines={wrap('name', entity.label, headerFits)} text={entity.label} />
           </span>
         )}
       </button>
@@ -472,9 +489,9 @@ function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][nu
         ),
       )}
       {!columns.length && (
-        <p className="database-empty" style={{top: header}}>
-          {enumCard ? 'No values at this point.' : 'No columns at this point.'}
-        </p>
+        <div className="database-empty" style={{top: header}}>
+          <StatusNotice className="database-empty-note">{enumCard ? 'No values at this point.' : 'No columns at this point.'}</StatusNotice>
+        </div>
       )}
     </section>
   )

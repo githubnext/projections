@@ -18,10 +18,11 @@ entity as a boundary around its resources.
 
 ## Inputs
 
-| Input     | Meaning                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `include` | Globs selecting the `.cs` files to read; default every `.cs` file                                  |
-| `exclude` | Globs to skip, for example `["samples/**"]`; `bin` and `obj` directories (build output) always are |
+| Input          | Meaning                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `include`      | Globs selecting the `.cs` files to read; default every `.cs` file                                  |
+| `exclude`      | Globs to skip, for example `["samples/**"]`; `bin` and `obj` directories (build output) always are |
+| `includeTests` | `true` to read AppHosts in test projects too; by default they are skipped                          |
 
 No input needs `--trust`. A revision without an AppHost is `absent`.
 
@@ -33,32 +34,83 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
 1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`
    directives are skipped. A string keeps its value when it is constant:
-   regular, verbatim, raw, or interpolated without holes.
+   regular, verbatim, raw, or interpolated without holes. `lexer/directives.rs`
+   evaluates `#if`, `#elif` and `#else` against the symbols the AppHost's
+   project defines (`<DefineConstants>` in its project file and the
+   `Directory.Build.props` and `.targets` imported around it, read by
+   `msbuild.rs`) and the file's `#define` and `#undef`, with three values: a
+   branch that is false is skipped unread, one that is true is read, and one a
+   symbol nothing defines (a template's `UsePostgreSQL`) decides is read with
+   its condition, which each line keeps.
 2. **`parse`** groups tokens into statements and blocks (a block keeps its head:
    `if (…)`, a method's signature, `class C`), recognizes method declarations
    (block- and expression-bodied, extension or not), and reads expressions as
    fluent call chains (`a.B<T>(args).C()`), constant concatenations, `nameof`,
-   conditionals and coalescing. Anything else is kept as text and evaluates to
-   nothing.
+   conditionals and coalescing, indexers, tuples, lambdas (their parameters and
+   body) and `switch` expressions (each arm's constant pattern, `_`, or one a
+   guard or type decides). Expression-bodied properties in an extension block
+   are read too, with the element names of a tuple type they return. Anything
+   else is kept as text and evaluates to nothing; an `Add*` call in it is
+   unresolved.
 3. **`model`** evaluates the statements in order. The value of
    `DistributedApplication.CreateBuilder(…)` is the builder; an `Add*` call on
    the builder or on a resource whose name argument is a constant string is a
    resource (`kinds.rs` names its kind from the method); variables hold
    builders, resources, constant strings or a resource's endpoint
-   (`api.GetEndpoint("https")`). A call to a method the same file declares is
-   followed with its parameters bound to the arguments (and defaults), up to 16
-   calls deep (a local function also sees its declaring method's locals). A
-   resource added more than once (in both branches of an `if`) is one entity.
-   Statements under `if`, `else`, `switch` or a loop mark what they add as
-   conditional, and so does what follows a `return` under a condition in a
+   (`api.GetEndpoint("https")`). A name that isn't a variable may be a `const`
+   (or `static readonly string`) string field (`Services.WebApi`, or `WebApi` in
+   its own file or through `using static`) that the AppHost's project, or a
+   project its project file references, declares (`constants.rs`),
+   concatenations of them included. A call to a method the AppHost's project
+   declares (in the same file, else in another of its `.cs` files that names
+   `IDistributedApplicationBuilder` or `IResourceBuilder`; a C# 14
+   `extension(… builder)` block's members extend its receiver) is followed, read
+   in its own file, with its parameters bound to the arguments (and defaults)
+   and its type parameters to the call's type arguments (`AddProject<TProject>`
+   in a helper called as `AddService<Projects.Api>`), up to 16 calls deep (a
+   local function also sees its declaring method's locals). A helper is followed
+   even when named like an integration (`AddService`). A call on the builder
+   that is neither an integration's `Add*` nor a helper is unresolved.
+   `new T(…) { A = … }`, `new[] { … }` and collection expressions are objects of
+   what they hold: a member is what set it (a positional record's by the
+   position of its declaration's parameter), a member nothing set (a computed
+   property, such as one listing them all) any of them when each is named, and a
+   `foreach` over one binds its variable to each element. Enum members the
+   project declares are values (`Enum.GetValues<T>()` is each), an extension
+   property on one (or on a resource builder) is followed like a helper, and a
+   `switch` on a constant is its matching arm (`model/catalogs.rs`). LINQ's
+   `Select`, `ToDictionary` and `ForEach` run their lambdas for each element of
+   a known collection; any other lambda argument is read once, conditionally,
+   with its parameters unknown. `AddResource(new T("name"))` is named by its
+   constructor's `name`. A resource added more than once (in both branches of an
+   `if`) is one entity, unless conditional compilation branches the symbols
+   don't decide add it: what a statement or call on a line of such a branch adds
+   or relates is conditional, a resource has its condition (`data.condition`),
+   and a resource is keyed by its name and condition, so the same name in two
+   branches is two entities, each labelled `name [condition]` (`graph.rs`). Each
+   branch of such a group starts from the variables as they were before it, and
+   after the group a variable is what any branch (or, without an `#else`, none)
+   left it. Statements under `if`, `else`, `switch` or a loop mark what they add
+   as conditional, and so does what follows a `return` under a condition in a
    helper. A value a condition chooses (a variable assigned in a branch,
    `a ? b : c`, a helper's different returns) is every alternative, and a
    reference to it is a conditional relationship to each. A `Main` method runs
-   as the entry point; other methods run only when called.
+   as the entry point, and so does any other method that calls
+   `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
+   test fixture's instance method); other methods run only when called. A
+   project named by its directory (`AddProject("api", "../Api")`) is the one
+   project file there, as its `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`
    relationships, each with the calls that make it in `data.via`.
+
+An AppHost in a test project is skipped unless `includeTests` is set
+(`msbuild.rs`): a project file that sets `IsTestProject` or references a test
+SDK or framework (`Microsoft.NET.Test.Sdk`, xUnit, NUnit, MSTest, TUnit,
+`Aspire.Hosting.Testing`), or a directory named `test` or `tests` (or ending
+`.Tests`, `.UnitTests` and the like). Their fixtures build throwaway
+`DistributedApplication`s that aren't the application's.
 
 What needs the program to run (a computed name, a call whose receiver or
 argument isn't traced to a resource) is recorded in `metadata.unresolved` as
@@ -73,7 +125,12 @@ AppHost.
 `projections explore` proposes `aspire-app-model` when an `AppHost.cs`,
 `apphost.cs` or `Program.cs` outside tests and examples calls
 `DistributedApplication.CreateBuilder` (`declares_app_host`, which the extractor
-uses too).
+uses too). The proposal's `execution.scope` is what those AppHosts read
+(`scope`): each AppHost project's directory (a file-based AppHost's file), its
+resource projects' project files and the directories of the projects it
+references for their code, so a sweep samples only the changes that touch them.
+An AppHost project at the repository's root, or more than 100 paths, leaves it
+unscoped.
 
 ## Tests
 
@@ -83,4 +140,16 @@ AppHost (`tests/fixtures/shop`) before and after a change that adds ordering
 through helper extension methods. Its extractions are goldens
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Aspire
 scenario. `tests/fixtures/file-based` is a file-based AppHost with `#:project`
-directives.
+directives, `tests/fixtures/shared-names` names its resources with a shared
+project's constants beside two test fixtures, `tests/fixtures/resource-helpers`
+adds every resource through extension-block helpers in other files of its
+project (generic, record-returning and looping ones), and
+`tests/fixtures/layered` is a layered solution's AppHost that names every
+resource with a referenced Shared project's `const` and `static readonly`
+fields. `tests/fixtures/templated` is a template's AppHost before and after a
+change that adds a SQLite branch to its database choice: each branch's resources
+are their own, and the symbols its `Directory.Build.props` defines decide their
+branches. `tests/fixtures/catalogs` is an AppHost before and after a refactor
+that moves its resources into helpers: services from an enum catalog added by a
+`ToDictionary` lambda, a database named from an engine catalog and custom
+resources, each named statically, so nothing is drawn added or removed.

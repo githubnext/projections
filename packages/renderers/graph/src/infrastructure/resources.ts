@@ -10,6 +10,18 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
  */
 export const boundaryKinds = ['module', 'resource-group', 'resource'] as const
 
+/**
+ * The subject icon of each infrastructure kind that has one, before its kind line or boundary heading: a module, a
+ * resource group (the scope a deployment's resources are isolated in) and a module's input variable (a setting).
+ * Resources, data sources, outputs and local values draw none: a resource's kind line is its type, an open set.
+ */
+export function infrastructureIcon(entity: Entity): 'module' | 'namespace' | 'setting' | undefined {
+  if (entity.kind === 'module') return 'module'
+  if (entity.kind === 'resource-group') return 'namespace'
+  if (entity.kind === 'variable') return 'setting'
+  return undefined
+}
+
 function field(entity: Entity | undefined, name: string): string | undefined {
   const value = entity?.data?.[name]
   return typeof value === 'string' ? value : undefined
@@ -97,5 +109,9 @@ export function attributeChanges(row: EntityChange<Entity>): FieldLine[] {
   const forcing = row.after?.data?.replacePaths
   const first = new Set(Array.isArray(forcing) ? forcing.map(String) : [])
   const rank = (line: FieldLine) => (first.has(line.key) ? 0 : line.after === unknownValue ? 2 : 1)
-  return fieldLines(row, {object: 'values'}).toSorted((a, b) => rank(a) - rank(b))
+  const lines = fieldLines(row, {object: 'values'}).toSorted((a, b) => rank(a) - rank(b))
+  // Between two plans, the action planned for it can change alone (`update` → `replace`): then it is what changed.
+  const actions = [plannedAction(row.before), plannedAction(row.after)]
+  if (lines.length || !row.before || !row.after || actions[0] === actions[1]) return lines
+  return [{key: 'action', before: actions[0] ?? 'null', after: actions[1] ?? 'null'}]
 }

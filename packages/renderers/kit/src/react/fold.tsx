@@ -2,6 +2,7 @@
 import {useCallback, useState, createElement, type ElementType} from 'react'
 import {ChevronsDownUp, ChevronsUpDown} from 'lucide'
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
+import {surfaceMark} from '../surfaces.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
@@ -38,7 +39,8 @@ export function useFolds<T>(
  * above the opened run, which folds it again. `as` sets its element (`div` by default, `tr` or `li` in tables and lists;
  * a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
  * closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
- * filter of one find it.
+ * filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
+ * however it spans its list or grid.
  */
 export function Fold({
   count,
@@ -80,6 +82,7 @@ export function Fold({
     <Element
       className={`pk-fold${className ? ` ${className}` : ''}`}
       data-fold={open ? 'open' : 'closed'}
+      {...surfaceMark('band')}
       {...(id === undefined ? {} : {'data-entity-id': id, 'data-projections-action': ''})}
       {...(id === undefined || open || presents === undefined || presents.length === 0
         ? {}

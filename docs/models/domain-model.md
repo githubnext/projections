@@ -370,8 +370,8 @@ explicit version and compatibility decision, per
 
 ## Hosted model
 
-Each repository's CI produces its own projections. The GitHub Action summarizes
-them in the job summary (and optionally a PR comment) and uploads them as an
+Each repository's CI produces its own projections. The GitHub Action lists them
+in the job summary (and optionally a PR comment) and uploads them as an
 artifact, which you can open locally via **Projections: Open Artifact…** in VS
 Code. A hosted app (a separate service outside this repo) simply views those
 artifacts — it has no extractor, runner, or collection pipeline of its own.
@@ -383,20 +383,23 @@ artifacts — it has no extractor, runner, or collection pipeline of its own.
 ```
 
 - **Producer.** The GitHub Action invokes the CLI inside the repo's workflow:
-  `compare --all <merge base>..<head> --definition base` for pull requests and
-  `show --all <commit>` for pushes. Workflow authors opt into trust via
-  `trust: true`, mirroring `--trust` locally. The uploaded artifact contains one
-  saved extraction or comparison per projection plus a manifest (see
-  [CI artifacts](../contracts/saved-documents.md#ci-artifacts)).
+  `show --all <commit> --in-place` on the commit the job checked out, for pushes
+  and pull requests alike (on a pull request, GitHub's merge commit). It never
+  compares. Workflow authors opt into trust via `trust: true`, mirroring
+  `--trust` locally. The uploaded artifact contains one saved extraction per
+  projection plus a manifest recording each projection's status (see
+  [CI artifacts](../contracts/saved-documents.md#ci-artifacts)). Consumers
+  compare saved extractions, joining the artifacts of the runs that produced
+  each side.
 - **Transport.** The hosted app fetches Actions artifacts through the Actions
   API using the viewer's own token, so people only see what they already have
   access to. Retention follows the repository's settings (an expired artifact
   renders as an explicit state, not an error or empty diff), and nothing is
   stored or cached by the hosted app.
 - **Verification.** Before rendering anything, GitHub's run and PR metadata bind
-  the artifact (repo, event, head commit, run, merge base), byte digests bind
-  the files, and the shared Engine loader validates every document. Any mismatch
-  rejects the whole artifact.
+  the artifact (repo, event, head commit, run, projected commit), byte digests
+  bind the files, and the shared Engine loader validates every document. Any
+  mismatch rejects the whole artifact.
 - **Presentation.** Every projection renders with built-in renderers in
   sandboxed frames alongside host table and text views. Artifact-supplied
   renderers are never executed, and failed projections display their

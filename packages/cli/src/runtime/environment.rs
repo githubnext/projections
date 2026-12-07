@@ -74,6 +74,20 @@ impl Runner {
         crate::environment::parse(path, std::str::from_utf8(&bytes)?).map(Some)
     }
 
+    /// The working tree, when `definition` is a proposal `program` doesn't define itself: a trial definition, which
+    /// explore made from the working tree, its `execution.prepare` naming the working tree's prepare steps. Its program
+    /// is the working tree, as an adopted definition's not yet committed is.
+    pub(super) fn proposal_program(&self, program: &Revision, definition: &Value) -> Result<Option<Revision>> {
+        // Already the working tree (a sweep's program, say): nothing to capture again.
+        let Some(id) = definition["id"].as_str().filter(|_| program.is_commit()) else {
+            return Ok(None);
+        };
+        if !self.trials.iter().any(|trial| trial["id"] == id) || self.without_trials().defines(program, id)? {
+            return Ok(None);
+        }
+        self.capture("working-tree").map(Some)
+    }
+
     /// Whether `program`, the definition's revision, declares the same
     /// environment file as `examined`: an extraction CI made of `examined` ran
     /// with the commit's own environment, so it stands for this run only then.

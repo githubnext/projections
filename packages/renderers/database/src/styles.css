@@ -103,6 +103,32 @@
   line-height: 18px;
   overflow-wrap: anywhere;
 }
+/*
+ * The card's subject icon (`table`, or `symbol` for an enum) leads its name, muted and decorative, as a section title's
+ * does (the kit's `Group` `icon`): the name's size, centred on its capitals, a space-2 gap before it (src/text.ts counts
+ * both as `headerIcon`).
+ */
+.database-table header .entity-link {
+  display: flex;
+  align-items: center;
+}
+.pk .database-header-icon {
+  flex: none;
+  margin-inline-end: var(--projections-space-2);
+  font-size: var(--projections-font-size);
+  color: var(--muted);
+}
+/*
+ * A wrapped name's icon stays on its first line, centred on its capitals: a label's first line centres them in its
+ * line height (`pk-label`), so the icon is set down by half of what that height leaves it.
+ */
+.database-table header.wrapped .entity-link {
+  align-items: flex-start;
+}
+.pk .database-table header.wrapped .database-header-icon {
+  align-self: flex-start;
+  margin-block-start: calc((1lh - 1em) / 2);
+}
 /* The names, types and keys and a pill's value are trimmed to their capitals (`pk-label`), which needs a block. */
 .database-name,
 .database-rowtext .entity-link > .pk-label,
@@ -373,13 +399,28 @@
   background: var(--accent-soft);
   box-shadow: inset var(--projections-border-width-thick) 0 0 var(--accent);
 }
+/*
+ * An empty card's note fills the body the layout gives a card with no rows (schemaMetrics.row): one row's 32px, its top
+ * rule and a 16px line included, so the card holds it in whole pixels rather than cutting off its last few. The note is
+ * the kit's `StatusNotice`, a band the renderer checks see, drawn as a row: a rule above it rather than a tinted strip
+ * with one below, and its line centred in the rest by the kit's label inset.
+ */
 .database-empty {
   position: absolute;
   left: 0;
   right: 0;
-  padding: var(--projections-space-2) var(--projections-space-3);
+  height: 32px;
+}
+.database-empty > .database-empty-note {
+  --pk-label-inset: var(--projections-space-2);
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: calc(var(--projections-space-2) - var(--projections-border-width) / 2) var(--projections-space-3);
+  line-height: 16px;
   color: var(--muted);
-  font-size: var(--projections-font-size-xs);
+  background: none;
+  border-bottom: none;
   border-top: var(--projections-border-width) solid var(--border);
 }
 
@@ -458,6 +499,17 @@
 .database-tag[data-change-hue] {
   border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis) * 100%), var(--divider));
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis) * 100%), var(--raised));
+}
+/* A modified tag's changed fields in the diff, under its name: each its name, then its old and new values. */
+.database-tag-change {
+  display: block;
+  line-height: 1.5;
+}
+.database-tag-field {
+  display: block;
+}
+.database-tag-key {
+  color: var(--muted);
 }
 .database-tag-label {
   display: inline-grid;

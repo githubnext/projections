@@ -18,10 +18,10 @@ columns, keys, and types a migration adds, drops, or alters.
 ## When to use it
 
 Use it when you want to review schema changes directly from the application's
-model (EF Core, Django, Prisma, or Rails) rather than piecing them together from
-migration scripts. It makes it easy to spot a column made required, a widened
-type, a new foreign key, or a renamed table. It covers one schema at a time and
-doesn't include row data, row counts, or query plans.
+model (EF Core, Django, Prisma, Rails, or Ecto) rather than piecing them
+together from migration scripts. It makes it easy to spot a column made
+required, a widened type, a new foreign key, or a renamed table. It covers one
+schema at a time and doesn't include row data, row counts, or query plans.
 
 The renderer also responds to `schema`, an older alias for the same renderer;
 the output is identical.
@@ -38,25 +38,27 @@ Built-in extractors that use it by default:
 | [`prisma-schema`](../extractors/prisma-schema.md)         | `database`             |
 | [`jpa-schema`](../extractors/jpa-schema.md)               | `database`             |
 | [`rails-schema`](../extractors/rails-schema.md)           | `database`             |
+| [`ecto-schema`](../extractors/ecto-schema.md)             | `database`             |
 
 <!-- end generated: extractors -->
 
 ## What it draws
 
-- **Tables** appear as cards with the table name at the top and one row per
-  column underneath. Each column shows the most specific type available (its
-  native database type like `varchar(200)` when the extractor provides it),
-  followed by `?` if nullable, with the underlying declared type in a tooltip.
-  Primary keys sort first, then foreign keys, then the remaining columns
-  alphabetically.
+- **Tables** appear as cards with the table name at the top, led by a muted
+  table icon, and one row per column underneath. Each column shows the most
+  specific type available (its native database type like `varchar(200)` when the
+  extractor provides it), followed by `?` if nullable, with the underlying
+  declared type in a tooltip. Primary keys sort first, then foreign keys, then
+  the remaining columns alphabetically.
 - **Keys.** Single-column primary and foreign keys appear inline as `PK` or `FK`
   markers on their column. Composite primary keys, unique keys, indexes, and
   check constraints appear as rows beneath the columns, showing their kind
   (`PK`, `FK`, `UK`, `IX`, `CK`), the columns they cover, and their name when it
   differs from the column list (such as `IX_Users_Email`).
-- **Views and enums.** Views render as dashed-border cards labeled _view_. Enums
-  render as cards labeled _enum_ with one row per value, and any column typed by
-  an enum connects to it with a dotted line.
+- **Views and enums.** Views render as dashed-border cards labeled _view_, with
+  the table icon, since a view is queried as one. Enums render as cards labeled
+  _enum_, led by the code icon of a type, with one row per value, and any column
+  typed by an enum connects to it with a dotted line.
 - **Foreign keys** connect the dependent column to its referenced column, routed
   cleanly around other cards. Implicit many-to-many relations (as in Prisma)
   link the two table headers without arrowheads. Referenced tables sit on the
@@ -64,10 +66,13 @@ Built-in extractors that use it by default:
   stack in a single column with links routed along the left edge.
 - **Other entities** from the extraction appear as tags beneath the cards.
 
-Names, types, keys, and enum values use a monospace font and never truncate—long
-entries wrap onto multiple lines. The diagram opens fitted to the viewport
-unless doing so would shrink the smallest text below 8 px, in which case it
-opens at 8 px on its first table (a diff on its first change) so you can scroll.
+Names, types, keys, and enum values use a monospace font. Long entries wrap onto
+multiple lines between words (after `_`, `.`, `/`, `-`, `,` or a space, and at
+case and digit changes); a single word wider than its card is cut with an
+ellipsis and shown whole in its tooltip. The diagram opens fitted to the
+viewport unless doing so would shrink the smallest text below 8 px, in which
+case it opens at 8 px on its first table (a diff on its first change) so you can
+scroll.
 
 ## Options
 

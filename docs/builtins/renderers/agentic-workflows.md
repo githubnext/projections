@@ -46,7 +46,11 @@ three parts:
 - **Header.** Shows the workflow's name (or file name), path, engine and model,
   lock file state (`Lock current`, or `Lock stale` and `Lock missing` with a
   warning icon), and a notice when strict mode is off.
-- **Capability rows.** Each section gets its own row:
+- **Capability rows.** Each section gets its own row, its title led by a muted
+  icon for what it holds: an event for **Starts on**, a plug for **Tools**, a
+  server for **Repositories**, a terminal for **Bash**, a globe for **Network**,
+  a shield for **Permissions**, a file for **Writes**, a workflow for **Custom
+  steps**, a puzzle piece for **Loads** and a key for **Secrets**:
   - **Starts on** lists triggers and any declared roles.
   - **Tools** lists tools, GitHub toolsets, MCP servers, and guards such as
     `min-integrity`.

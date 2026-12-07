@@ -78,28 +78,43 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
 
 /**
  * The status word an entity shows, if any: one in a part that states status (`EntitySample.status`), or else one in
- * its text that its own ID, label and data don't hold, so a route `/Movies/Added` or a member `Removed` is its name.
+ * its text that no name it draws holds, so a route `/Movies/Added`, a member `Removed` or a relationship drawn with its
+ * target's name ("enqueues Send Recipient Removed Email") is a name. It draws its own name, its parts' and those of the
+ * items it relates (see `ownText`).
  */
 function shownStatus(sample: EntitySample, named: (id: string) => readonly string[]): string | undefined {
   for (const text of sample.status ?? []) {
     const word = statusWords.exec(text)?.[0]
     if (word) return word
   }
+  const drawn = [sample.id, ...sample.parts]
   for (const [word] of sample.text.matchAll(new RegExp(statusWords.source, 'gu'))) {
     const whole = new RegExp(`\\b${word}\\b`, 'u')
-    if (!named(sample.id).some(text => whole.test(text))) return word
+    if (!drawn.some(id => named(id).some(text => whole.test(text)))) return word
   }
   return undefined
 }
 
 /**
- * Every string the items (entities and relationships) with an ID hold in either revision, with the ID itself: items
- * indexed once, and each one's strings collected the first time a status word asks for them.
+ * Every string the items (entities and relationships) with an ID hold in either revision, with the ID itself, and those
+ * of the items it relates: a relationship's ends, and an entity's relationships and the items at their other ends,
+ * since a renderer draws a relationship with the name of what it links to. Items are indexed once, and each one's
+ * strings collected the first time a status word asks for them.
  */
 function ownText(subject: Extract<StageSubject, {mode: 'comparison'}>): (id: string) => readonly string[] {
   const items = new Map<string, unknown[]>()
+  const related = new Map<string, Set<string>>()
+  const relate = (a: string, b: string) => related.set(a, (related.get(a) ?? new Set()).add(b))
   for (const extraction of [subject.before, subject.after]) {
     for (const item of [...extraction.entities, ...extraction.relationships]) items.set(item.id, [...(items.get(item.id) ?? []), item])
+    for (const {id, from, to} of extraction.relationships) {
+      for (const end of [from, to]) {
+        relate(id, end)
+        relate(end, id)
+      }
+      relate(from, to)
+      relate(to, from)
+    }
   }
   const collected = new Map<string, string[]>()
   return id => {
@@ -107,7 +122,7 @@ function ownText(subject: Extract<StageSubject, {mode: 'comparison'}>): (id: str
     if (texts) return texts
     texts = [id]
     // Data may nest JSON to any depth, so it is walked without recursion.
-    const pending = [...(items.get(id) ?? [])]
+    const pending = [id, ...(related.get(id) ?? [])].flatMap(item => items.get(item) ?? [])
     while (pending.length) {
       const value = pending.pop()
       if (typeof value === 'string') texts.push(value)

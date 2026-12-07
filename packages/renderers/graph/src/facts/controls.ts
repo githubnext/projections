@@ -71,7 +71,7 @@ export function factControls(fields: FactFields, kinds: readonly string[], color
   controls.push({
     id: 'icon',
     label: 'Icon',
-    description: "Show the icon a data field names (a Lucide name, such as terminal) before each card's kind",
+    description: "Show the icon a data field names (a subject such as package, or a Lucide name such as terminal) before each card's kind",
     type: 'choice',
     ...group,
     default: 'none',

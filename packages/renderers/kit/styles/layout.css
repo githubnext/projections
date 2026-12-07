@@ -149,7 +149,13 @@
   background: var(--accent-soft);
 }
 /* Hover, focus and selection rings are the SDK's, over the group's own edge. */
+/*
+ * The meta is cut at the band's end, and is the containing block of what it holds, so it cuts that too: a change's
+ * words for assistive technology (`sr-only`, positioned) would otherwise sit past the group's edge, where the group
+ * clips them and the `diff-clipping` check fails it.
+ */
 .pk .pk-group-meta {
+  position: relative;
   flex: 0 100 auto;
   min-width: 0;
   overflow: hidden;
@@ -270,6 +276,13 @@
 }
 .pk .pk-entity-card-top > :first-child {
   min-width: 0;
+}
+/*
+ * A card's subject icon (`EntityCard` `icon`) leads its kind word at the word's size and in its muted color, a small gap
+ * before the word: decorative, the word says what it is.
+ */
+.pk .pk-entity-card-kind > .pk-kind-icon {
+  margin-inline-end: var(--projections-space-1);
 }
 .pk .pk-entity-card-aside {
   flex: none;
@@ -400,9 +413,26 @@
   text-align: start;
   cursor: pointer;
 }
+/*
+ * A relationship drawn on several lines (blocks in its label, such as a `Stack` of a name, a usage line and a status)
+ * is padded inside its tint, as a card is, rather than centred as one line: its label keeps its lines' own boxes.
+ */
+.pk .pk-relationship > button:has(> .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
+  padding: var(--projections-space-1) var(--projections-space-2);
+}
+.pk .pk-relationship > button > .pk-label:has(> :is(div, p, ul, ol, dl, .pk-stack)) {
+  min-height: 0;
+  padding-block: 0;
+  text-box: none;
+}
+/*
+ * Fields (`Fields`): names in a column of their own, at most half the list's width, so a name as long as an API's key
+ * (`client_secret_expires_at`) wraps between its words (`Identifier`) instead of pushing its value past the card's edge;
+ * the values take the rest and wrap within it.
+ */
 .pk .pk-fields {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 0 var(--projections-space-2);
   margin: var(--projections-space-1) 0 0;
   padding: 0 var(--projections-space-3);

@@ -3,8 +3,8 @@
  * measured in the font it is drawn with, cards are sized to fit their text on
  * one line where the frame has room, and where it doesn't, text wraps at its
  * natural break points (after `_`, `.`, `/`, `-`, `,` or a space, and at case
- * and digit boundaries, before arbitrary characters) and its row or header
- * grows. The layout and the view share these break points: the layout counts
+ * and digit boundaries) and its row or header grows. A word wider than a whole
+ * line is cut with an ellipsis, never broken, and shown whole in its tooltip. The layout and the view share these break points: the layout counts
  * lines with `wrapText`, and the view renders `segments` joined by `<wbr>`, so
  * the browser breaks the same lines.
  */
@@ -24,6 +24,8 @@ export interface TextChrome {
   edge: number
   headerPad: number
   headerGap: number
+  /** The subject icon before a card's name (`table`, `symbol`) and the gap after it. */
+  headerIcon: number
   /** A status part's icon and the gap after it, and the gap between parts. */
   statusIcon: number
   statusGap: number
@@ -43,6 +45,7 @@ export const defaultChrome: TextChrome = {
   edge: 1,
   headerPad: 12,
   headerGap: 12,
+  headerIcon: 22,
   statusIcon: 15.6,
   statusGap: 8,
   rowPadLeft: 8,
@@ -111,12 +114,15 @@ export function subsegments(piece: string): string[] {
 /**
  * Greedy lines of `text` within `room`: pieces (`segments`) fill a line while
  * they fit; a piece wider than a line breaks at its case and digit changes
- * (`subsegments`), and a part still wider between characters.
+ * (`subsegments`). A part still wider than a whole line is never broken inside
+ * a word: it starts a line, cut short with an ellipsis, and the text ends there
+ * (`wrapCut`), its whole in a tooltip.
  */
 export function wrapText(text: string, room: number, width: (text: string) => number): string[] {
   if (!text) return ['']
   const lines: string[] = []
   let line = ''
+  let offset = 0
   const push = (piece: string) => {
     if (!line || width(line + piece) <= room) {
       line += piece
@@ -126,26 +132,31 @@ export function wrapText(text: string, room: number, width: (text: string) => nu
     line = piece
   }
   for (const piece of segments(text)) {
-    if (width(piece) <= room) {
-      push(piece)
-      continue
-    }
-    for (const part of subsegments(piece)) {
-      if (width(part) <= room) {
-        push(part)
-        continue
-      }
-      for (const character of part) {
-        if (line && width(line + character) > room) {
-          lines.push(line)
-          line = ''
+    const parts = width(piece) <= room ? [piece] : subsegments(piece)
+    for (const part of parts) {
+      if (width(part) > room) {
+        if (line) lines.push(line)
+        // The start of the rest that fits with its ellipsis, a character at least: grown a code point at a time, so a
+        // symbol outside the BMP stays whole and only the starts it could show are measured.
+        let cut = ''
+        for (const character of text.slice(offset)) {
+          if (cut && width(`${cut}${character}…`) > room) break
+          cut += character
         }
-        line += character
+        lines.push(`${cut}…`)
+        return lines
       }
+      push(part)
+      offset += part.length
     }
   }
   if (line) lines.push(line)
   return lines
+}
+
+/** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */
+export function wrapCut(text: string, lines: readonly string[]): boolean {
+  return lines.join('') !== text
 }
 
 /** What a card row draws, in each version it has. */
@@ -180,8 +191,9 @@ export interface TextSizer {
   /** The header's status cell: room for the status words this card shows, none for a card the comparison doesn't change. */
   status: (card: string) => number
   /**
-   * The lines a card `width` wide draws `text` in: one when its header or row fits on one line, else as wrapped in
-   * its area (a header's name, a row's part, a value pill), exactly as the heights above count them.
+   * The lines a card `width` wide draws `text` in: the text whole when its header or row fits on one line and the text
+   * fits its area, else as wrapped (or cut) in its area (a header's name, a row's part, a value pill), exactly as the
+   * heights above count them.
    */
   lines: (role: TextRole, text: string, width: number, fits: boolean, area?: TextArea) => string[]
 }
@@ -207,8 +219,8 @@ export function createTextSizer(
   const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece) + slack)
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
   const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
-  /** A header's padding and the card's edges, across. */
-  const headerChrome = 2 * (chrome.edge + chrome.headerPad)
+  /** A header's padding, its subject icon and the card's edges, across. */
+  const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
   const pill = (text: string) => width('type', text) + chrome.pillPad
   const arrow = () => width('kind', '→') + 2 * chrome.valueGap
   /** One line's width for a row's text (the columns and the name of a key, a column's name and type). */
@@ -303,7 +315,10 @@ export function createTextSizer(
         )
       }),
     status,
-    lines: (role, text, cardWidth, fits, area = role === 'name' ? 'header' : 'row') =>
-      fits ? [text] : wrapped(role, text, rooms(cardWidth)[area]),
+    lines: (role, text, cardWidth, fits, area = role === 'name' ? 'header' : 'row') => {
+      const room = rooms(cardWidth)[area]
+      // A row of one word wider than its line is one line tall too: that word is still drawn cut.
+      return fits && width(role, text) + slack <= room ? [text] : wrapped(role, text, room)
+    },
   }
 }

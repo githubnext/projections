@@ -2,7 +2,7 @@ import {useMemo} from 'react'
 import {createStagedTimeline, current, isChanged} from '@githubnext/projections-sdk/kit'
 import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections-sdk/kit/react'
 import type {RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
-import {DiffView} from './diff.js'
+import {DiffView, kindIcons} from './diff.js'
 
 // The kit's shell, which the build mounts `View` in, connects to the host,
 // builds the comparison model, keeps selection, reports steps and height, and
@@ -117,7 +117,7 @@ function TimelineView(props: RendererProps) {
     // The host shows the title and counts, so the content starts at the top of the frame.
     <ContentView>
       {groups.map(([kind, rows]) => (
-        <Group key={kind} title={kind} titleFont="code">
+        <Group key={kind} title={kind} titleFont="code" icon={kindIcons[kind]}>
           <CardGrid>
             {rows.map(row => {
               const entity = current(row, timeline.local(row.id, progress))

@@ -247,7 +247,12 @@ fn need(message: String) -> Value {
 /// The tsconfig a package's proposal reads (the one covering the most entry points, then including the fewest
 /// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
-    let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package.exports.iter().partition(|export| !export.wildcard());
+    let name = package.manifest["name"].as_str().unwrap_or_default();
+    let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
+        .exports
+        .iter()
+        .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
+        .partition(|export| !export.wildcard());
     let (_, config, found, mut expanded, covered) = tsconfigs(project, files, package.directory)
         .into_iter()
         .filter(|config| !config.solution())
@@ -278,7 +283,9 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
     // broader than the entry points would check its tests and scripts too, which may not compile on their own.
+    // A subpath left out (`undeclared`) is one the extractor would otherwise read from the manifest by itself.
     let explicit = package.skipped
+        || fixed.len() + patterns.len() != package.exports.len()
         || found.iter().any(|sources| !sources.alone)
         || expanded.iter().any(|expansion| !expansion.alone)
         || broader(&config, &covered, &found, &expanded);
@@ -440,7 +447,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     Some(Plan {
         inputs,
         needs,
-        sources: covered.len(),
+        sources: config.program_size(files),
         entries,
         subpaths,
     })

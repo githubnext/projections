@@ -220,3 +220,313 @@ fn a_revision_without_an_app_host_is_absent() {
     let excluded = try_extract("shop/after", json!({"exclude": ["src/Shop.AppHost/**"]})).unwrap();
     assert_eq!(excluded["presence"], "absent");
 }
+
+/// `shared-names` names its resources with `const` fields of a shared project the AppHost references, names one
+/// project by its directory, adds some through helpers in another file of its project, and has two test fixtures that
+/// build throwaway AppHosts in instance methods.
+#[test]
+fn names_from_referenced_constants_and_test_fixtures() {
+    let extraction = extract("shared-names");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    assert_eq!(extraction["metadata"]["appHosts"], 1, "test projects' AppHosts are skipped");
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "billing-worker",
+            "shop-bus",
+            "shop-postgres",
+            "shop-worker",
+            "shopdb",
+            "webapi",
+            "webfrontend"
+        ]
+    );
+    // Added by helpers another file of the AppHost's project declares (one in a C# 14 extension block), and read there.
+    let worker = entity(&extraction, &id("billing-worker"));
+    assert_eq!(worker["evidence"][0]["source"], "src/AppHost/Resources/Messaging.cs");
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("webapi")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert_eq!(
+        entity(&extraction, &id("shop-bus"))["data"]["calls"],
+        json!(["WithManagementPlugin"])
+    );
+    assert!(relationship(&extraction, "references", &id("webapi"), &id("shopdb")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("webfrontend"), &id("webapi")).is_some());
+    assert!(relationship(&extraction, "references", &id("shop-worker"), &id("webapi")).is_some());
+    // A project named by its directory is its project file, as one named by its `Projects` type is.
+    assert_eq!(entity(&extraction, &id("webapi"))["data"]["project"], "src/Web/Web.csproj");
+    assert_eq!(
+        entity(&extraction, &id("shop-worker"))["data"]["project"],
+        "src/Worker/Worker.csproj"
+    );
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["src/AppHost/Program.cs:22: AddRedis: the resource's name `Names.Cache` isn't a constant string"])
+    );
+
+    // Read back in, each fixture is an AppHost with the resources its instance method adds.
+    let all = try_extract("shared-names", json!({"includeTests": true})).unwrap();
+    assert_eq!(all["metadata"]["appHosts"], 3);
+    for (host, resource) in [
+        ("src/AppHost.Specs", "fixture-cache"),
+        ("src/AppHost.Specs", "fixture-postgres"),
+        ("tests/Integration", "integration-broker"),
+    ] {
+        let resource = format!("{host}:{resource}");
+        assert!(
+            relationship(&all, "contains", &format!("app-host:{host}"), &resource).is_some(),
+            "{resource}"
+        );
+    }
+    assert!(try_extract("shared-names", json!({"includeTests": "yes"})).is_err());
+}
+
+/// `resource-helpers` adds every resource through helpers in other files of its project (`AppHost/Resources/*.cs`),
+/// each a member of a C# 14 extension block: a generic one constrained `where TProject : IProjectMetadata, new()`
+/// called with `Projects.*` type arguments, one that returns a record of the databases it adds in an object
+/// initializer, another a positional record of the services, and one that loops over the databases.
+#[test]
+fn resources_added_by_helpers_in_other_files_of_the_project() {
+    let extraction = extract("resource-helpers");
+    let id = |name: &str| format!("AppHost:{name}");
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host" && e["data"]["method"] != "AddResourceGroup")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "accountsdb",
+            "api",
+            "cache",
+            "identity",
+            "mail",
+            "ordersdb",
+            "postgres",
+            "postgres-password",
+            "storage",
+            "storage-setup",
+            "web"
+        ]
+    );
+    // `AddService<TProject>` is a helper, not an integration, and its `AddProject<TProject>` is the type it was given.
+    let api = entity(&extraction, &id("api"));
+    assert_eq!(api["kind"], "project");
+    assert_eq!(api["data"]["project"], "src/Api/Api.csproj");
+    assert_eq!(api["evidence"][0]["source"], "AppHost/Resources/ServiceResources.cs");
+    assert_eq!(
+        entity(&extraction, &id("identity"))["data"]["project"],
+        "src/Identity/Identity.csproj"
+    );
+    // Databases an object initializer adds under a condition, each referenced in a loop over the record's members.
+    assert_eq!(entity(&extraction, &id("ordersdb"))["data"]["conditional"], true);
+    for service in ["api", "identity"] {
+        for database in ["ordersdb", "accountsdb"] {
+            assert!(
+                relationship(&extraction, "references", &id(service), &id(database)).is_some(),
+                "{service} references {database}"
+            );
+            assert!(
+                relationship(&extraction, "waits-for", &id(service), &id(database)).is_some(),
+                "{service} waits for {database}"
+            );
+        }
+    }
+    // A positional record's property is the argument in its position; an extension property is its resource's.
+    assert!(relationship(&extraction, "references", &id("web"), &id("api")).is_some());
+    assert!(relationship(&extraction, "references", &id("web"), &id("identity")).is_none());
+    assert!(relationship(&extraction, "references", &id("identity"), &id("mail")).is_some());
+    assert!(relationship(&extraction, "references", &id("postgres"), &id("postgres-password")).is_some());
+    assert!(relationship(&extraction, "parent", &id("cache"), &id("backing-services")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("storage-setup"), &id("storage")).is_some());
+    // A helper no file of the project declares is reported, not silently dropped.
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["AppHost/AppHost.cs:18: ConfigureTelemetry: not a helper the AppHost's project declares, so what it adds isn't drawn"])
+    );
+}
+
+/// `layered` is a layered solution's AppHost: every resource is named by a `const string` field of a static class in a
+/// Shared project its project file references for its code, one by a `static readonly string` field there, the
+/// template's `#if` branches each add their own database, and a test AppHost beside it is skipped.
+#[test]
+fn names_from_a_referenced_shared_project() {
+    let extraction = extract("layered");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    assert_eq!(extraction["metadata"]["appHosts"], 1);
+    assert_eq!(extraction["metadata"]["unresolved"], json!([]));
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    // Each `#if` branch's database is its own.
+    let (postgres, sqlite) = ("LayeredDb [UsePostgreSQL]", "LayeredDb [!UsePostgreSQL]");
+    assert_eq!(
+        names,
+        [sqlite, postgres, "aca-env", "dbserver", "layered-cache", "webapi", "webfrontend"]
+    );
+    assert_eq!(entity(&extraction, &id("webapi"))["data"]["project"], "src/Web/Web.csproj");
+    for (from, to) in [
+        ("webapi", postgres),
+        ("webapi", sqlite),
+        ("webapi", "layered-cache"),
+        ("webfrontend", "webapi"),
+    ] {
+        assert!(
+            relationship(&extraction, "references", &id(from), &id(to)).is_some(),
+            "{from} references {to}"
+        );
+    }
+    assert!(relationship(&extraction, "waits-for", &id("webapi"), &id(sqlite)).is_some());
+    assert!(relationship(&extraction, "parent", &id(postgres), &id("dbserver")).is_some());
+    assert!(relationship(&extraction, "parent", &id(sqlite), &id("dbserver")).is_none());
+    assert_eq!(entity(&extraction, &id("dbserver"))["data"]["condition"], "UsePostgreSQL");
+    assert_eq!(entity(&extraction, &id("webfrontend"))["data"]["conditional"], true);
+}
+
+/// `templated` is a `dotnet new` template's AppHost before and after a change that adds a SQLite branch to its
+/// database choice and makes its frontend optional. The template's options are symbols nothing defines, so each branch
+/// they decide is read as conditional code; the `UseTelemetry` its `Directory.Build.props` defines, an
+/// `Optimized` only a Release build defines and an `#if false` are decided or not as the compiler would.
+#[test]
+fn conditional_compilation_branches_are_each_their_own() {
+    let base = extract("templated/before");
+    let head = extract("templated/after");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    let labels = |extraction: &Value| -> Vec<String> {
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] != "app-host")
+            .map(|e| e["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Each branch's database is its own, under its own server; neither is the first branch's.
+    let postgres = "TemplateDb [UsePostgres]";
+    let sql = "TemplateDb [!UsePostgres && UseSqlServer]";
+    let sqlite = "TemplateDb [!UsePostgres && !UseSqlServer]";
+    assert_eq!(
+        labels(&head),
+        [
+            sqlite,
+            sql,
+            postgres,
+            "api",
+            "cache",
+            "collector",
+            "dbserver [!UsePostgres && UseSqlServer]",
+            "dbserver [UsePostgres]",
+            "frontend",
+            "profiler"
+        ]
+    );
+    let database = entity(&head, &id(sql));
+    assert_eq!(database["kind"], "database");
+    assert_eq!(database["data"]["conditional"], true);
+    assert_eq!(database["data"]["condition"], "!UsePostgres && UseSqlServer");
+    assert_eq!(entity(&head, &id(sqlite))["data"]["method"], "AddSqlite");
+    assert!(relationship(&head, "parent", &id(postgres), &id("dbserver [UsePostgres]")).is_some());
+    assert!(relationship(&head, "parent", &id(sql), &id("dbserver [UsePostgres]")).is_none());
+    for database in [postgres, sql, sqlite] {
+        for kind in ["references", "waits-for"] {
+            let edge = relationship(&head, kind, &id("api"), &id(database)).unwrap_or_else(|| panic!("api {kind} {database}"));
+            assert_eq!(edge["data"]["conditional"], true, "{kind} {database}");
+        }
+    }
+    // A call between `#if` and `#endif` in a chain is conditional; what isn't in a branch isn't.
+    assert_eq!(entity(&head, &id("cache"))["data"]["condition"], "UseRedis");
+    assert_eq!(
+        relationship(&head, "references", &id("api"), &id("cache")).unwrap()["data"]["conditional"],
+        true
+    );
+    assert!(entity(&head, &id("api"))["data"].get("conditional").is_none());
+    // Symbols the project defines decide their branches; one only a conditioned property group defines doesn't.
+    assert!(entity(&head, &id("collector"))["data"].get("conditional").is_none());
+    assert_eq!(entity(&head, &id("profiler"))["data"]["condition"], "Optimized");
+    assert_eq!(head["metadata"]["unresolved"], json!([]));
+
+    // The comparison: the SQLite branch's database arrives, and the frontend becomes conditional.
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    let entity_status = |name: &str| status(&comparison, "entities", |item| item == &json!(id(name)));
+    assert_eq!(entity_status(sqlite), "added");
+    assert_eq!(entity_status("frontend"), "modified");
+    for unchanged in [postgres, sql, "api", "cache", "collector"] {
+        assert_eq!(entity_status(unchanged), "unchanged", "{unchanged}");
+    }
+    let edge = relationship(&head, "references", &id("api"), &id(sqlite)).unwrap()["id"].clone();
+    assert_eq!(status(&comparison, "relationships", |item| item == &edge), "added");
+}
+
+/// `catalogs` is an AppHost before and after a refactor that moves its resources into helpers: an enum of services
+/// whose names an extension property's `switch` gives, added by a lambda `ToDictionary` runs for each member, a
+/// database named from an engine's catalog, and custom resources (`AddResource(new GroupResource(name))`). Every name
+/// is known statically, so the refactor draws no resource added or removed.
+#[test]
+fn names_from_catalogs_lambdas_and_custom_resources() {
+    let base = extract("catalogs/before");
+    let head = extract("catalogs/after");
+    let id = |name: &str| format!("AppHost:{name}");
+    let labels = |extraction: &Value| -> Vec<String> {
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] != "app-host")
+            .map(|e| e["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let expected = [
+        "api",
+        "identity",
+        "mail",
+        "postgres",
+        "postgres-password",
+        "postgres-vault",
+        "seeder",
+        "services",
+        "tools",
+        "web",
+    ];
+    assert_eq!(labels(&base), expected);
+    assert_eq!(labels(&head), expected);
+    assert_eq!(head["metadata"]["unresolved"], json!([]));
+    let group = entity(&head, &id("services"));
+    assert_eq!(group["data"]["method"], "AddResource");
+    assert_eq!(group["data"]["type"], "GroupResource");
+    assert!(entity(&head, &id("api"))["data"].get("conditional").is_none());
+    for service in ["api", "identity"] {
+        for (kind, to) in [
+            ("references", "postgres-vault"),
+            ("waits-for", "postgres-vault"),
+            ("references", "mail"),
+            ("parent", "services"),
+        ] {
+            assert!(relationship(&head, kind, &id(service), &id(to)).is_some(), "{service} {kind} {to}");
+        }
+    }
+    // The dictionary's entry for `Service.Api`, not every service.
+    assert!(relationship(&head, "references", &id("web"), &id("api")).is_some());
+    assert!(relationship(&head, "references", &id("web"), &id("identity")).is_none());
+    assert!(relationship(&head, "parent", &id("seeder"), &id("tools")).is_some());
+
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    for name in expected {
+        let status = status(&comparison, "entities", |item| item == &json!(id(name)));
+        assert!(status != "added" && status != "removed", "{name} {status}");
+    }
+}

@@ -1,6 +1,7 @@
-// The checks that text wraps between words, never inside one, and that a card's kind label outranks its note (probe
-// calls `textBreaks` and `kindLines`).
-import type {KindLineCut, StageSubject, WordBreak} from '../types.js'
+// The checks that text wraps between words, never inside one, that a card's kind label outranks its note, that a
+// subject icon leads its word, never a row, and that a name sits on its value's first line (probe calls `textBreaks`,
+// `kindLines`, `subjectIcons` and `labelLines`).
+import type {KindLineCut, LabelLine, StageSubject, SubjectIconPlacement, WordBreak} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {limit, progressModes, type Checks, type Settings} from './support.js'
 
@@ -55,7 +56,7 @@ async function collect<T>(
   return lines.length > limit ? [...lines.slice(0, limit), `… and ${lines.length - limit} more.`] : lines
 }
 
-export const textChecks: Pick<Checks, 'text-breaks' | 'kind-lines'> = {
+export const textChecks: Pick<Checks, 'text-breaks' | 'kind-lines' | 'subject-icons' | 'label-lines'> = {
   'text-breaks': (driver, subject, settings) =>
     collect(
       driver,
@@ -75,5 +76,27 @@ export const textChecks: Pick<Checks, 'text-breaks' | 'kind-lines'> = {
         cut === 'start'
           ? `${where}: ${element} cuts its kind at its start ("${kind}"): cut a kind at its end, where it is least read (the kit's \`kindText\`)`
           : `${where}: ${element} cuts its kind ("${kind}") while its note ("${note ?? ''}") still shows: the kind is the more important label, so drop the note (to the tooltip) before cutting the kind`,
+    ),
+  'label-lines': (driver, subject, settings) =>
+    collect(
+      driver,
+      subject,
+      settings,
+      () => driver.measure<LabelLine[]>('labelLines'),
+      (where, {element, label, value, offset}) =>
+        `${where}: ${element} draws the name "${label}" ${Math.abs(offset)}px ${offset < 0 ? 'below' : 'above'} the first line of its value "${value}": line a name up with its value's first line (an inline block's baseline is its last line; the kit's \`ValueList\` items take their first)`,
+    ),
+  'subject-icons': (driver, subject, settings) =>
+    collect(
+      driver,
+      subject,
+      settings,
+      () => driver.measure<SubjectIconPlacement[]>('subjectIcons'),
+      (where, {element, icon, problem}) =>
+        problem === 'exposed'
+          ? `${where}: ${element} shows the ${icon} icon to assistive technology: mark it aria-hidden="true" (the kit's \`Icon\` does), since its word says what it is`
+          : problem === 'wordless'
+            ? `${where}: ${element} shows the ${icon} icon with no word beside it: a subject icon leads a section's title or a card's kind word, never stands in for it`
+            : `${where}: ${element} shows the ${icon} icon in a row, cell, chip, value or status: put a subject icon only before a section's title (\`Group\` \`icon\`) or a card's kind word (\`EntityCard\` \`icon\`)`,
     ),
 }

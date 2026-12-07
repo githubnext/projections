@@ -185,6 +185,39 @@
 [data-icon='application'] {
   --projections-icon: var(--projections-icon-application);
 }
+[data-icon='route'] {
+  --projections-icon: var(--projections-icon-route);
+}
+[data-icon='command'] {
+  --projections-icon: var(--projections-icon-command);
+}
+[data-icon='package'] {
+  --projections-icon: var(--projections-icon-package);
+}
+[data-icon='table'] {
+  --projections-icon: var(--projections-icon-table);
+}
+[data-icon='schema'] {
+  --projections-icon: var(--projections-icon-schema);
+}
+[data-icon='event'] {
+  --projections-icon: var(--projections-icon-event);
+}
+[data-icon='job'] {
+  --projections-icon: var(--projections-icon-job);
+}
+[data-icon='symbol'] {
+  --projections-icon: var(--projections-icon-symbol);
+}
+[data-icon='page'] {
+  --projections-icon: var(--projections-icon-page);
+}
+[data-icon='plugin'] {
+  --projections-icon: var(--projections-icon-plugin);
+}
+[data-icon='setting'] {
+  --projections-icon: var(--projections-icon-setting);
+}
 [data-icon='other'] {
   --projections-icon: var(--projections-icon-other);
 }

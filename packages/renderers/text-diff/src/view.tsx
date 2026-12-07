@@ -1,6 +1,6 @@
 import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {EmptyDomain, Fold, StatusNotice, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
@@ -175,6 +175,8 @@ function region(kind: string, previous: string | undefined, next: string | undef
   if (kind === 'equal') return {}
   return {
     'data-change': kind === 'delete' ? 'removed' : 'added',
+    // A removed line is old text and an added one new text: what changed in the item.
+    ...changedValue,
     'data-run-start': previous === kind ? undefined : '',
     'data-run-end': next === kind ? undefined : '',
   }
@@ -249,11 +251,14 @@ function OutputSection({
   props,
   layout,
   diffs,
+  commands,
 }: {
   row: EntityChange<Entity>
   props: RendererProps
   layout: TextDiffLayout
   diffs: Map<string, OutputDiff>
+  /** Every output is formatted, so each is a command's and its title bar leads with the `command` icon. */
+  commands: boolean
 }) {
   const {selectedId, onSelect, comparing} = props
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
@@ -289,6 +294,7 @@ function OutputSection({
       onSelect={onSelect}
       title={output.label}
       titleFont={output.presentation === 'formatted' ? 'code' : 'text'}
+      {...(commands ? {icon: 'command' as const} : {})}
       {...(comparing ? {change: row, emphasis, mark: row} : {})}
     >
       {body}
@@ -337,6 +343,12 @@ export function TextDiffView(props: RendererProps<typeof accepts>) {
     return outputOrder(model)
   }, [model])
   const diffs = diffCache.get(model) ?? diffCache.set(model, new Map()).get(model)!
+  // A formatted output's label is its command: when every output is one, each title bar leads with the `command` icon
+  // (one for every output of a view, or none).
+  const commands = useMemo(
+    () => rows.every(row => [row.before, row.after].every(entity => !entity || readOutput(entity).presentation === 'formatted')),
+    [rows],
+  )
   // Two columns or one is a host-drawn control, offered only when there is a comparison to lay out.
   const offered = comparing && rows.length > 0
   useEffect(() => declareControls(offered ? textDiffControls : []), [offered, declareControls])
@@ -368,7 +380,7 @@ export function TextDiffView(props: RendererProps<typeof accepts>) {
               onToggle={() => (entry.open ? collapse : expand)(entry.key)}
             />
           ) : (
-            <OutputSection key={entry.item.id} row={entry.item} props={props} layout={layout} diffs={diffs} />
+            <OutputSection key={entry.item.id} row={entry.item} props={props} layout={layout} diffs={diffs} commands={commands} />
           ),
         )
       )}

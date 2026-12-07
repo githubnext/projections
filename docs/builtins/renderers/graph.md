@@ -121,7 +121,16 @@ resources) has only `contains` relationships to children that have no other
 parent, it renders as a dashed boundary labeled along its top edge instead of a
 separate card with arrows. All other relationships remain arrows crossing those
 boundaries. Boundary containment edges are left out of the summary bar, as are
-modules, packages or AppHosts when every one of them renders as a boundary.
+modules, packages or AppHosts when every one of them renders as a boundary. A
+boundary's label, and the kind line of a module, package or AppHost card or of
+the summary card that stands for one, leads with a small muted icon for what it
+is (a puzzle piece for a module, a box for a package, a server for an AppHost).
+In an Aspire app model each resource's kind line does too: a server for a
+project or external service, a window for an executable, a container, a cylinder
+for a database, database server, cache or storage, a radio tower for a broker,
+queue, topic or subscription, and a gear for a parameter or connection string (a
+key for a secret parameter). A card's data can name another through the **Icon**
+control.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -150,10 +159,13 @@ Draws cloud resources following the
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries. An extraction of
-what configuration declares rather than a plan (`metadata.planned: false`, as
-`terraform-modules` writes) keeps the plain change words (Added, Removed,
-Modified) and states no plan in the summary bar.
+as a virtual network around its subnets) render as boundaries. A module (its
+boundary label or card), a resource group and a module's input variable lead
+with a small muted icon for what they are: a puzzle piece, a stack of layers and
+a gear. A resource's kind line is its type, an open set, so it draws none. An
+extraction of what configuration declares rather than a plan
+(`metadata.planned: false`, as `terraform-modules` writes) keeps the plain
+change words (Added, Removed, Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is
@@ -172,7 +184,10 @@ A left-to-right package dependency graph starting from workspace members
 (`data.workspaceMember`), NuGet projects and target frameworks, or Swift targets
 and products, showing direct and transitive dependencies. Each card displays its
 kind (Workspace, Package, or an extractor-specific kind like Project) above the
-package name and version in monospace. A long dotted package name
+package name and version in monospace. A small muted icon before the kind says
+what kind of thing it is at a glance: a package box for packages (and their
+summary cards), and the `module` icon for workspace members, projects and
+project references, the repository's own code. A long dotted package name
 (`Microsoft.Extensions.Logging.Abstractions`) wraps after its dots onto up to
 three lines instead of being cut short, so cards stay narrow and names whole.
 
@@ -251,26 +266,34 @@ the canvas:
 - **Subtitle** renders a text field (such as a short description) beneath the
   card's label in the body font, wrapping up to three lines with an ellipsis and
   showing the full text on hover. Cards grow taller to fit each line.
-- **Icon** places a small muted icon before each card's kind line (and before
-  boundary headings) so system components are easy to scan. The field holds an
-  icon name—never raw markup or a URL, since extraction data is untrusted and
-  renderers run sandboxed. Only this fixed set of
-  [Lucide](https://lucide.dev/icons) icon names is supported:
+- **Icon** places a small muted icon before each card's kind word (and before
+  boundary headings) so the eye lands on what kind of thing changed before
+  reading. It always sits beside the word, never in place of it. The field holds
+  an icon name—never raw markup or a URL, since extraction data is untrusted and
+  renderers run sandboxed. Only this fixed set of names is supported: the
+  subjects of the [renderer icon vocabulary](../../guides/renderer-sdk.md#icons)
+  (`route`, `command`, `package`, `table`, `schema`, `event`, `job`, `symbol`,
+  `page`, `plugin`, `setting`, `host`, `workload`, `credential`, `module` and
+  the rest, and `settings`), drawn as the host draws them everywhere else, and
+  [Lucide](https://lucide.dev/icons) icon names for other parts of a system. A
+  name in both sets is the subject, so one name means one icon in every view:
 
   <!-- card-icons -->
 
-  `activity`, `app-window`, `binary`, `blocks`, `book-open`, `bot`, `box`,
-  `boxes`, `braces`, `brain`, `cable`, `chart-bar`, `cloud`, `code`, `code-xml`,
-  `component`, `container`, `cpu`, `database`, `file`, `file-code`, `file-text`,
+  `activity`, `app-window`, `application`, `binary`, `blocks`, `book-open`,
+  `bot`, `box`, `boxes`, `braces`, `brain`, `bytecode`, `cable`, `chart-bar`,
+  `cloud`, `code`, `code-xml`, `command`, `component`, `container`, `cpu`,
+  `credential`, `database`, `event`, `file`, `file-code`, `file-text`,
   `flask-conical`, `folder`, `folder-tree`, `gauge`, `git-branch`,
   `git-compare`, `git-merge`, `git-pull-request`, `globe`, `hammer`,
-  `hard-drive`, `key-round`, `layers`, `layout-dashboard`, `library`,
-  `list-tree`, `lock`, `mail`, `message-square`, `monitor`, `network`,
-  `package`, `palette`, `panel-right`, `pickaxe`, `play`, `plug`, `puzzle`,
-  `rocket`, `route`, `scan`, `scan-search`, `search`, `server`, `settings`,
-  `shapes`, `shield`, `smartphone`, `sparkles`, `square-terminal`, `table`,
-  `terminal`, `test-tube`, `user`, `users`, `webhook`, `workflow`, `wrench`,
-  `zap`
+  `hard-drive`, `host`, `job`, `key-round`, `layers`, `layout-dashboard`,
+  `library`, `list-tree`, `lock`, `mail`, `message-square`, `module`, `monitor`,
+  `namespace`, `network`, `other`, `package`, `page`, `palette`, `panel-right`,
+  `pickaxe`, `play`, `plug`, `plugin`, `policy`, `process`, `puzzle`, `rocket`,
+  `route`, `scan`, `scan-search`, `schema`, `search`, `server`, `setting`,
+  `settings`, `shapes`, `shield`, `smartphone`, `sparkles`, `square-terminal`,
+  `symbol`, `table`, `terminal`, `test-tube`, `user`, `users`, `webhook`,
+  `workflow`, `workload`, `wrench`, `zap`
 
   <!-- end card-icons -->
 

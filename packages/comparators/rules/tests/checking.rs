@@ -505,3 +505,32 @@ metadata:
     assert!(!value.iter().any(|(name, _)| name == "n"), "{value:?}");
     assert_eq!(names("/variables/0/expression").len(), 5);
 }
+
+/// The messages about one metadata value, read with its position: the
+/// expression starts at line 5, column 9.
+fn placed(expression: &str) -> Vec<String> {
+    let text = format!("format: projections.comparator\nversion: 0\nmetadata:\n  values:\n    x: \"{expression}\"\n");
+    match Comparator::from_yaml(&text) {
+        Ok(_) => Vec::new(),
+        Err(failure) => failure.into_iter().map(|diagnostic| diagnostic.message).collect(),
+    }
+}
+
+#[test]
+fn a_call_is_placed_at_its_name() {
+    assert_eq!(
+        placed("jsno(1)"),
+        ["Line 5, column 9: Undeclared function `jsno`; did you mean `json`?"]
+    );
+    assert_eq!(
+        placed("1 + jsno(1)"),
+        ["Line 5, column 13: Undeclared function `jsno`; did you mean `json`?"]
+    );
+    assert_eq!(
+        placed("[1] + lists.zip([1])"),
+        ["Line 5, column 21: `lists.zip` takes 2 arguments, not 1"]
+    );
+    assert_eq!(placed("'a'.frobnicate()"), ["Line 5, column 13: Undeclared function `frobnicate`"]);
+    // Where the name isn't right before the parenthesis, the parenthesis.
+    assert_eq!(placed("json (1, 2)"), ["Line 5, column 14: `json` takes 1 argument, not 2"]);
+}

@@ -53,6 +53,9 @@ exclude_re = [
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',
+  # The rules library's `graph.components` union-find: likewise, looping while
+  # a node is its own parent walks the first root's self-loop forever.
+  '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',
 ]
 
 # The comparator module tests build a release Wasm module from source: the

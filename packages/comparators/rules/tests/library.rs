@@ -345,3 +345,27 @@ fn variables_hold_maps_with_any_key_and_other_values() {
     let comparison = comparator(body).compare(&empty(), &empty(), &json!({})).unwrap();
     assert_eq!(comparison["metadata"], json!({"x": ["two", "no", "first"], "y": 4, "z": 15}));
 }
+
+#[test]
+fn graph_depths_are_longest_paths_from_the_roots() {
+    // `a` reaches `c` directly and through `b`: the longer path counts.
+    assert_eq!(
+        value("graph.depths(['a', 'b', 'c'], [['a', 'b'], ['b', 'c'], ['a', 'c']])"),
+        json!({"a": 0, "b": 1, "c": 2})
+    );
+    // A self-loop is ignored, so `a` is still a root.
+    assert_eq!(value("graph.depths(['a', 'b'], [['a', 'a'], ['a', 'b']])"), json!({"a": 0, "b": 1}));
+    // Edges from or to unknown nodes are ignored.
+    assert_eq!(
+        value("graph.depths(['a', 'b', 'c'], [['x', 'b'], ['a', 'b'], ['b', 'c'], ['c', 'y']])"),
+        json!({"a": 0, "b": 1, "c": 2})
+    );
+}
+
+#[test]
+fn graph_components_group_connected_nodes() {
+    assert_eq!(
+        value("graph.components(['a', 'b', 'c', 'd', 'e'], [['d', 'b'], ['c', 'e'], ['e', 'b'], ['a', 'x']])"),
+        json!([["a"], ["b", "c", "d", "e"]])
+    );
+}

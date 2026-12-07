@@ -330,3 +330,11 @@ fn a_misused_macro_stands_in_as_null() {
     let ty = scopes["/metadata/values/x"].names()["variables.v"].to_string();
     assert_eq!(ty, "null");
 }
+
+#[test]
+fn template_field_names_are_identifiers() {
+    assert_eq!(value("template('{_x}{a_1}', {'_x': 1, 'a_1': 2})"), json!("12"));
+    let first = |expression: &str| errors(&format!("metadata:\n  values:\n    x: \"{expression}\"\n")).remove(0);
+    assert!(first("template('{1a}', {'1a': 1})").contains("`{1a}` isn't a field name"));
+    assert!(first("template('{a-b}', {'a-b': 1})").contains("`{a-b}` isn't a field name"));
+}

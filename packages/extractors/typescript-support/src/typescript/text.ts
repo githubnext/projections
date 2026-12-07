@@ -3,7 +3,7 @@ import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
-import {canonicalTypeText, propertyKey, textOrder, withoutOptionality} from './printing.js'
+import {canonicalTypeText, enumOf, enumValue, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
@@ -103,9 +103,18 @@ export function typeText(
    */
   const union = (types: readonly ts.Type[], next: Trail): string => {
     const booleans = types.filter(item => item.flags & ts.TypeFlags.BooleanLiteral).length === 2
+    // The checker writes an enum in a union (`order?: AssetOrder`) as its members: one whose members are all there is
+    // the enum, by its name.
+    const enums = [...new Set(types.map(item => enumOf(checker, item)).filter(item => item !== undefined))].filter(item =>
+      item.types.every(member => types.includes(member)),
+    )
+    const enumMembers = new Set(enums.flatMap(item => item.types))
     return [
       ...(booleans ? ['boolean'] : []),
-      ...types.filter(item => !booleans || !(item.flags & ts.TypeFlags.BooleanLiteral)).map(item => operand(type(item, next))),
+      ...enums.map(item => type(item, next)),
+      ...types
+        .filter(item => (!booleans || !(item.flags & ts.TypeFlags.BooleanLiteral)) && !enumMembers.has(item))
+        .map(item => operand(type(item, next))),
     ]
       .toSorted(textOrder)
       .join(' | ')
@@ -151,6 +160,8 @@ export function typeText(
       const defined = optional && value.isUnion() ? value.types.filter(item => !(item.flags & ts.TypeFlags.Undefined)) : [value]
       const calls = defined.length === 1 && defined[0] ? defined[0].getCallSignatures() : []
       const prefix = `${modifiers(symbol)} ${propertyKey(symbol)}${optional ? '?' : ''}`.trim()
+      const own = enumValue(symbol, value)
+      if (own !== undefined) return `${prefix}: ${own}`
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
         : `${prefix}: ${optional ? asWritten(value, at, seen) : type(value, seen)}`
@@ -290,6 +301,10 @@ export function typeText(
     if (value.isUnion()) return union(value.types, next)
     if (value.isIntersection()) return value.types.map(item => operand(type(item, next))).join(' & ')
     if (value.flags & ts.TypeFlags.TypeParameter) return symbolOf(value)?.name ?? 'unknown'
+    // One member of an enum is written as code writes it: `AssetOrder.Asc`, not its value.
+    const owner = enumOf(checker, value)
+    const enumMember = owner && symbolOf(value)
+    if (owner && enumMember) return `${type(owner, next)}.${enumMember.name}`
     if (value.flags & ts.TypeFlags.StringLiteral) return JSON.stringify((value as ts.StringLiteralType).value)
     if (value.flags & ts.TypeFlags.NumberLiteral) return String((value as ts.NumberLiteralType).value)
     if (checker.isTupleType(value)) return tuple(value, next)

@@ -216,6 +216,34 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('Mixed'), 'type Mixed = [boolean, ...(number | string)[]]')
   }
 })
+test('an enum is written by its name wherever it is used, and by its values where it is declared', async t => {
+  const source = `export enum AssetOrder { Asc = 'asc', Desc = 'desc' }
+    export enum Level { Low, High }
+    enum Hidden { One = 'one', Two = 'two' }
+    export interface Options {
+      order: AssetOrder;
+      maybe?: AssetOrder;
+      either: AssetOrder | null;
+      both: AssetOrder | Level;
+      one?: AssetOrder.Asc;
+      partial: AssetOrder.Asc | null;
+      hidden?: Hidden;
+    }`
+  const state = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature('order'), 'order: AssetOrder')
+  assert.equal(signature('maybe'), 'maybe?: AssetOrder')
+  assert.equal(signature('either'), 'either: AssetOrder | null')
+  assert.equal(signature('both'), 'both: AssetOrder | Level')
+  assert.equal(signature('one'), 'one?: AssetOrder.Asc')
+  assert.equal(signature('partial'), 'partial: AssetOrder.Asc | null')
+  assert.equal(signature('hidden'), 'hidden?: Hidden')
+  assert.equal(signature('AssetOrder'), 'AssetOrder: { Asc: "asc"; Desc: "desc" }')
+})
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
   const after = await fixture(t, {'index.ts': api.replace('count: number', 'count: number | null')}, 'typescript-public-api')

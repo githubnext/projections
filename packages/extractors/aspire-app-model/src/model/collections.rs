@@ -152,10 +152,12 @@ impl Evaluator<'_, '_> {
                 .insert(parameter.clone(), arguments.get(index).cloned().unwrap_or(Value::Unknown));
         }
         self.frames.push(frame);
+        let line = self.line;
         let result = match body {
             LambdaBody::Expression(expr) => Some(self.eval(expr)),
             LambdaBody::Block(items) => self.items(items),
         };
+        self.line = line;
         let frame = self.frames.pop().unwrap_or_default();
         self.conditional -= frame.diverged;
         self.conditional -= usize::from(conditional);

@@ -639,6 +639,14 @@ fn catalogs_collections_and_captured_variables() {
         messages.iter().any(|message| message.contains("`Service.Api.Name`")),
         "{messages:?}"
     );
+    // What follows a block-bodied lambda in its statement is reported on the statement's line.
+    let mut lines = AppHost::default();
+    evaluate(
+        &mut lines,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nbuilder.Configure(c =>\n{\n    c.Run();\n}, builder.AddRedis(\"x\") is null);\n",
+    );
+    assert_eq!(lines.unresolved.iter().map(|item| item.line).collect::<Vec<_>>(), [2, 2]);
 }
 
 #[test]

@@ -108,6 +108,37 @@ test('moves, formatting, member/export reordering and implementation-only edits 
   )
   assert.equal((await compareExtractions(await collectTypeScript(before), await collectTypeScript(after))).changed, false)
 })
+test('unrelated code that changes the order the checker meets types in does not reorder printed types', async t => {
+  // The checker orders a union by type IDs, and a resolved mapped type's properties by its keys' union: both follow
+  // the order the checker first meets the types in. The conditional and mapped types are printed by the compiler.
+  const source = (unrelated: string) => `${unrelated}
+    export interface LoaderArgs { loader: true }
+    export interface ActionArgs { action: true }
+    type Data<T> = T extends (...args: infer Args) => unknown ? Args extends [LoaderArgs | ActionArgs] ? "client" : "server" : T;
+    export declare function useData<T>(): Data<T>;
+    export declare const state: { [K in "location" | "action"]: K extends "action" ? number | false | null : string } | null;`
+  const before = await fixture(t, {'index.ts': source('')}, 'typescript-public-api')
+  const after = await fixture(
+    t,
+    {'index.ts': source('declare function unrelated(args: ActionArgs, key: "action"): typeof unrelated;')},
+    'typescript-public-api',
+  )
+  const left = await collectTypeScript(before)
+  const right = await collectTypeScript(after)
+  const signature = (extraction: Extraction, label: string): string =>
+    stringData(
+      extraction.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(
+    signature(left, 'useData'),
+    'useData<T>(): T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? "client" : "server" : T',
+  )
+  assert.equal(signature(left, 'state'), 'state: null | { action: false | null | number; location: string; }')
+  const data = (extraction: Extraction) => extraction.entities.map(({id, data: value}) => ({id, data: value}))
+  assert.deepEqual(data(right), data(left))
+  assert.equal((await compareExtractions(left, right)).changed, false)
+})
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
   const after = await fixture(t, {'index.ts': api.replace('count: number', 'count: number | null')}, 'typescript-public-api')

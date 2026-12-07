@@ -13,6 +13,63 @@ const MAX_DEPTH = 24
 /** Characters a declared type that has no public name may expand to; a longer one is spelled by name. */
 export const EXPANSION_BUDGET = 320
 
+/** Text in code-unit order: the order union constituents and object members are written in. */
+const textOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Nodes in the order of their keys' text; nodes with the same key keep their order. */
+const byKey = <T>(nodes: readonly T[], key: (node: T) => string): T[] =>
+  nodes
+    .map(node => ({node, key: key(node)}))
+    .toSorted((a, b) => textOrder(a.key, b.key))
+    .map(({node}) => node)
+
+/** A printer as `typeToString` uses one: given no source file, it spells nodes by their own text, never a file's. */
+interface TypePrinter {
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- a method's parameters are bivariant, so `ts.Printer` is one
+  printNode(hint: ts.EmitHint, node: ts.Node, sourceFile: ts.SourceFile | undefined): string
+}
+let typePrinter: TypePrinter | undefined
+/** A node as the checker's `typeToString` prints one, without a declaration to print it in. */
+function printNode(node: ts.Node): string {
+  typePrinter ??= ts.createPrinter({removeComments: true})
+  return typePrinter.printNode(ts.EmitHint.Unspecified, node, undefined)
+}
+
+/**
+ * A printed type node with what the checker orders by type ID in text order: a union's constituents, and an object
+ * type's properties and methods, which follow its keys' union when the type is a mapped one resolved (`Pick<T, K>`).
+ * Type IDs follow the order the checker first meets types in, so unrelated code shifts them. Intersection operands,
+ * overloads and call, construct and index signatures keep their order, which overload resolution depends on.
+ */
+function canonicalNode(node: ts.Node): ts.Node {
+  const visited = ts.visitEachChild(node, canonicalNode, undefined)
+  if (ts.isUnionTypeNode(visited)) {
+    return ts.factory.updateUnionTypeNode(visited, ts.factory.createNodeArray(byKey(visited.types, printNode)))
+  }
+  if (ts.isTypeLiteralNode(visited)) {
+    const signatures = visited.members.filter(member => member.name === undefined)
+    const named = visited.members.filter(member => member.name !== undefined)
+    const ordered = byKey(named, member => (member.name ? printNode(member.name) : ''))
+    return ts.factory.updateTypeLiteralNode(visited, ts.factory.createNodeArray([...signatures, ...ordered]))
+  }
+  return visited
+}
+
+/**
+ * A type as the compiler's type printer writes it, with union constituents and object members in text order, so the
+ * text is the same however unrelated code shifts the checker's type IDs.
+ */
+function canonicalTypeText(checker: ts.TypeChecker, value: ts.Type): string {
+  const node = checker.typeToTypeNode(
+    value,
+    undefined,
+    ts.NodeBuilderFlags.NoTruncation | ts.NodeBuilderFlags.InTypeAlias | ts.NodeBuilderFlags.IgnoreErrors,
+  )
+  return node
+    ? printNode(canonicalNode(node))
+    : checker.typeToString(value, undefined, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias)
+}
+
 /**
  * Renders types, signatures and members as stable declaration text. A type is spelled by name when it is exported,
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
@@ -178,16 +235,14 @@ export function typeText(
     const constructs = value.getConstructSignatures().map(call => `new ${signature(call, next)}`)
     return `{ ${[...parts.toSorted(), ...calls, ...constructs].join('; ')} }`
   }
-  // The compiler printer handles conditional/mapped/template-literal and primitive types.
-  // It is tokenized to erase formatting; quoted import paths are normalized separately.
+  // The compiler printer handles conditional/mapped/template-literal and primitive types, in canonical order (see
+  // `canonicalNode`); quoted import paths are normalized separately.
   const printed = (value: ts.Type): string =>
-    checker
-      .typeToString(value, undefined, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias)
-      .replaceAll(
-        /import\("([^"]+)"\)/gu,
-        (_match, module: string) =>
-          `import(${JSON.stringify(path.isAbsolute(module) ? path.basename(module).replace(/\.[cm]?[jt]sx?$/u, '') : module)})`,
-      )
+    canonicalTypeText(checker, value).replaceAll(
+      /import\("([^"]+)"\)/gu,
+      (_match, module: string) =>
+        `import(${JSON.stringify(path.isAbsolute(module) ? path.basename(module).replace(/\.[cm]?[jt]sx?$/u, '') : module)})`,
+    )
   /** An object type's members, or the checker's text for any other type (and for a mapped type, which it keeps whole). */
   const structure = (value: ts.Type, next: Trail): string =>
     value.flags & ts.TypeFlags.Object && !((value as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped)
@@ -232,10 +287,11 @@ export function typeText(
   }
   /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */
   function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
+    // The checker orders a union by type IDs, which unrelated code shifts: its constituents are written in text order.
     if (value.isUnion()) {
       return value.types
         .map(item => type(item, next))
-        .toSorted()
+        .toSorted(textOrder)
         .join(' | ')
     }
     if (value.isIntersection()) return value.types.map(item => type(item, next)).join(' & ')

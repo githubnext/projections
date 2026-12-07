@@ -210,12 +210,14 @@ adopt.
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
-   fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
-   four judged changes, such as when what it describes is absent from most of
-   them: sweep more with `--last N`), `partial` (failed on some changes, so
-   not judged) or `failed` (failed on every change); any failure is counted
-   (`failed 13/20`).
+   fewer, likely the structural ones), `steady` (more often than that, but
+   on fewer than four in five), `noisy` (on four in five or more), `quiet`
+   (never, or only on bot changes), `unknown` (fewer than four judged
+   changes, such as when what it describes is absent from most of them:
+   sweep more with `--last N`; one swept on every change that touches its
+   files, in a window of at least four, is judged however few), `partial`
+   (failed on some changes, so not judged) or `failed` (failed on every
+   change); any failure is counted (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of

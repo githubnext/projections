@@ -2,7 +2,14 @@ import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
-import {ChangeStatus, Icon, StatusNotice, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {
+  ChangeStatus,
+  Icon,
+  StatusNotice,
+  ValueChange,
+  type RendererProps,
+  useSelectControl,
+} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'

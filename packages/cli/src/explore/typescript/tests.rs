@@ -947,24 +947,27 @@ fn a_pattern_export_reaches_a_directory_detection_skips_by_name() {
 
 #[test]
 fn only_files_skipped_for_their_directory_name_are_read_back_for_a_pattern() {
-    let root = tempfile::tempdir().unwrap();
-    let export = entries::Export {
+    // A template's manifest under a skipped directory, beside the sources an export names below it.
+    let (root, tracked) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": "./src/*", "./t/*": "./fixtures/template/src/*"}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["."]}"#),
+        ("p/src/a.ts", "export const a = 1;"),
+        ("p/src/fixtures/b.ts", "export const b = 1;"),
+        ("p/fixtures/template/package.json", r#"{"name": "{{ name }}"}"#),
+        ("p/fixtures/template/src/c.ts", "export const c = 1;"),
+    ]);
+    let skipped = crate::explore::templates::without(
+        &crate::project::directory(root.path()),
+        tracked.iter().filter(|file| crate::explore::ignored(file)).cloned().collect(),
+    );
+    let export = |target: &str| entries::Export {
         subpath: "./*".to_owned(),
         conditions: Vec::new(),
-        targets: vec!["p/src/*".to_owned()],
+        targets: vec![target.to_owned()],
     };
-    // `gen.ts` was left out for a `.gitattributes` mark, not a directory name, and a template's path has a placeholder.
-    let tracked: Vec<String> = [
-        "p/src/a.ts",
-        "p/src/gen.ts",
-        "p/src/fixtures/b.ts",
-        "p/src/fixtures/{{ name }}.ts",
-        "q/fixtures/c.ts",
-    ]
-    .map(String::from)
-    .to_vec();
-    assert_eq!(
-        super::exposed_by_patterns(root.path(), &[export], &tracked),
-        ["p/src/fixtures/b.ts"]
-    );
+    assert_eq!(super::exposed_by_patterns(&[export("p/src/*")], &skipped), ["p/src/fixtures/b.ts"]);
+    assert!(super::exposed_by_patterns(&[export("p/fixtures/template/src/*")], &skipped).is_empty());
 }

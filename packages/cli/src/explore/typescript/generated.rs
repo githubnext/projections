@@ -224,7 +224,8 @@ fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
     let mut moved = String::new();
     let mut rest = command;
     while !rest.trim().is_empty() {
-        let (token, after) = word(rest);
+        // An opening shell group (`(cd packages/x && …)`) is no part of the word after it.
+        let (token, after) = word(rest.trim_start().trim_start_matches('('));
         rest = after.trim_start_matches([';', '&', '|', ')']);
         if token == "cd" {
             let (directory, after) = word(rest);
@@ -259,22 +260,20 @@ fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
 /// Whether `command`, run in `directory` (project-relative), may write `path` (an import, resolved as the compiler
 /// resolves it): unless it sends its output to some other file, by a redirect or an output flag.
 fn writes_only(command: &str, directory: &str, path: &str) -> bool {
-    let files = candidates(path).unwrap_or_else(|| vec![path.to_owned()]);
+    let mut resolved = candidates(path).unwrap_or_default();
+    resolved.push(path.to_owned());
     let writes = |target: &String| {
         let written = join(directory, target);
-        files.contains(&written) || written == path
+        resolved.contains(&written)
+    };
+    // A directory it writes into holds the import when it holds any file the import may resolve to (the root holds all).
+    let holds = |target: &String| {
+        let written = join(directory, target);
+        written.is_empty() || resolved.iter().any(|file| file.starts_with(&format!("{written}/")))
     };
     let (named, into) = outputs(command);
-    // A directory it writes into holds the import when it holds any file the import may resolve to (the root holds all).
-    redirects(command).iter().chain(&named).all(writes)
-        && into.iter().all(|target| {
-            let written = join(directory, target);
-            written.is_empty()
-                || files
-                    .iter()
-                    .chain(std::iter::once(&path.to_owned()))
-                    .any(|file| file.starts_with(&format!("{written}/")))
-        })
+    // An output flag may name a file or a directory (`-o src/api` for a generator writing several files).
+    redirects(command).iter().all(writes) && named.iter().all(|target| writes(target) || holds(target)) && into.iter().all(holds)
 }
 
 /// Whether `command` names `needle` (a package's name or directory) as one to run in: not only after `!` or as what
@@ -449,6 +448,17 @@ mod tests {
         ));
         assert!(writes_only("codegen --out-dir src/generated", x, "packages/x/src/generated/types"));
         assert!(!writes_only("codegen --outDir dist", x, "packages/x/src/generated/types"));
+        // `-o` naming a generator's output directory; a `cd` inside a shell group.
+        assert!(writes_only(
+            "openapi-generator-cli generate -i api.yaml -o src/generated",
+            x,
+            "packages/x/src/generated/api"
+        ));
+        assert!(writes_only(
+            "(cd packages/x && graphql-codegen --output generated/types.ts)",
+            "",
+            "packages/x/generated/types"
+        ));
         // A directory holding the import's `index.ts`, the root, and an output a `cd` moved.
         assert!(writes_only(
             "codegen --out-dir src/generated/types",

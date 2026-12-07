@@ -76,7 +76,8 @@ for (const [name, entry] of [
     target: 'chrome120',
   })
 }
-await cp(client, `${root}dist/inspector`, {recursive: true})
+// Not the CLI's HTML export page (`export/`): only `projections --html` writes it into a file.
+await cp(client, `${root}dist/inspector`, {recursive: true, filter: source => !source.startsWith(`${client}export`)})
 const vscodeUi = fileURLToPath(new URL('./', import.meta.resolve('@githubnext/projections-host-vscode/package.json')))
 for (const [from, to] of [
   ['src/inspector.css', 'inspector.css'],

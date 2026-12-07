@@ -25,6 +25,9 @@ pub(super) struct ContainerRun<'a> {
     /// The Node extractor module's directory, mounted read-only at
     /// [`crate::node::CONTAINER_DIRECTORY`] and preloaded into a bare `node`.
     pub(super) node: Option<&'a Path>,
+    /// What the extractor may write: stdout to the definition's limit, and
+    /// stderr to its log.
+    pub(super) bounds: super::process::Bounds<'a>,
 }
 
 impl Runner {
@@ -77,7 +80,7 @@ impl Runner {
             .as_object_mut()
             .expect("request repository")
             .remove("checkout");
-        self.run_argv(
+        self.run_bounded(
             &[
                 engine.into(),
                 "start".into(),
@@ -89,6 +92,7 @@ impl Runner {
             Some(&serde_json::to_string(&request)?),
             run.timeout,
             host_environment,
+            &run.bounds,
         )
     }
 }

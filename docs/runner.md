@@ -27,6 +27,8 @@ Each page below covers one part of the runner:
 
 - [Commands](runner/commands.md) covers every subcommand, error handling, output
   formats, and image rendering.
+- [HTML pages](runner/html-pages.md) covers `--html`: a projection as one
+  self-contained interactive page that opens from disk with no network.
 - [Definitions and execution](runner/execution.md) explains where definitions
   live, where each revision is extracted, how comparators run, and how scopes
   work.

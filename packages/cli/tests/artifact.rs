@@ -355,7 +355,10 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     error_contains(validate_comparison(&extra), "unknown field");
     let mut redefined = after.clone();
     redefined["provenance"]["definitionDigest"] = json!(format!("sha256:{}", "e".repeat(64)));
-    error_contains(compare_extractions(&before, &redefined), "declared component sources differ");
+    error_contains(
+        compare_extractions(&before, &redefined),
+        "declared sources of the definition's extractor or comparator differ",
+    );
     redefined["provenance"]["definition"]["description"] = json!("Changed");
     error_contains(compare_extractions(&before, &redefined), "projection definition itself differs");
     let mut custom = after.clone();

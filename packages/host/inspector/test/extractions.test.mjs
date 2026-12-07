@@ -173,3 +173,16 @@ test('a completion arriving after its row was asked for again, or dropped, publi
   assert.deepEqual(reports, [])
   assert.equal(extractions.getSnapshot().active, undefined)
 })
+
+test("another projection's extractor extracts for this one, and this one's rules judge it", async () => {
+  const {api, calls} = controlledApi()
+  const {extractions} = coordinator()
+  extractions.connect(api)
+  extractions.extract('p', ['HEAD'], {definition: 'wt', runAs: 'other'})
+  assert.deepEqual(calls[0].args[0], {projectionId: 'other', before: 'HEAD', definitionRevision: 'wt', rulesProjectionId: 'p'})
+  const own = controlledApi()
+  const {extractions: others} = coordinator()
+  others.connect(own.api)
+  others.extract('p', ['main'], {definition: 'wt', runAs: 'p'})
+  assert.deepEqual(own.calls[0].args[0], {projectionId: 'p', before: 'main', definitionRevision: 'wt'})
+})

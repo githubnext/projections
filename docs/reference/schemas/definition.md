@@ -19,6 +19,8 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `correspondence` | map of array of string |  |  |
 | `execution` | object |  |  |
 | `execution.timeoutMs` | integer |  | At least 1. At most 300000. |
+| `execution.maxOutputBytes` | integer |  | The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728). At least 1. At most 134217728. |
+| `execution.maxEntities` | integer |  | The most entities the extraction may hold: 50,000 by default, at most 250,000. At least 1. At most 250000. |
 | `execution.environment` | array of string |  | Items are unique. |
 | `execution.network` | boolean |  |  |
 | `execution.reproducibility` | [`reproducibility`](#reproducibility) |  |  |
@@ -107,7 +109,7 @@ Type: map of [`kindPresentation`](#kindpresentation). At most 64 properties.
 
 ### `presentation`
 
-Initial host and renderer settings for viewers. Viewers can still change them.
+Initial host and renderer settings for viewers, and how a sweep ranks the projection. Viewers can still change them.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
@@ -117,5 +119,6 @@ Initial host and renderer settings for viewers. Viewers can still change them.
 | `durationMs` | integer |  | Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps. At least 500. At most 120000. |
 | `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
 | `kinds` | [`kinds`](#kinds) |  |  |
+| `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |
 
 No other properties are allowed.

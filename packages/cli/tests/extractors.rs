@@ -196,6 +196,10 @@ fn data_only_ecosystem_collectors_consume_existing_native_export_fixtures() {
     assert_eq!(cargo["entities"].as_array().unwrap().len(), 2);
     assert_eq!(cargo["relationships"].as_array().unwrap().len(), 1);
     assert_eq!(cargo["relationships"][0]["data"]["name"], "example_support");
+    // Each package records its name, which local packages' IDs encode, so rules can select by name.
+    for package in cargo["entities"].as_array().unwrap() {
+        assert_eq!(package["data"]["name"], package["label"]);
+    }
     assert!(!cargo.to_string().contains("/fixture/checkout"));
     let nuget = ecosystem("nuget-dependencies", json!({"assetsPaths":["nuget/project.assets.json"]}));
     assert_eq!(
@@ -692,6 +696,14 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["prisma/a.prisma", "prisma/models"],
         ),
         ("prisma-schema", snapshot.clone(), false, vec!["exports/state.json"]),
+        (
+            "jpa-schema",
+            json!({"sources":["services/api/src/main/java"]}),
+            false,
+            vec!["services/api/src/main/java"],
+        ),
+        ("jpa-schema", json!({}), false, vec!["**/*.java", "**/*.kt"]),
+        ("jpa-schema", snapshot.clone(), false, vec!["exports/state.json"]),
         (
             "rails-schema",
             json!({"schema":"web/db/schema.rb"}),

@@ -23,7 +23,7 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 
 /// The checks for one definition, whose paths are relative to its project in
 /// the checkout at `root`.
-fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value]) -> Value {
+fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value], sizes: &Value) -> Value {
     let id = definition["id"].as_str().unwrap_or_default();
     let project = crate::project::directory(root);
     let mut items = Vec::new();
@@ -34,6 +34,9 @@ fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Va
         items.push(command_extractor(&project, command));
     }
     items.push(timeout(definition));
+    if let Some(near) = crate::runtime::sizes::near(definition, sizes) {
+        items.push(item("warn", "Extraction size", near));
+    }
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     items.extend(toolchains::environment(definition, variable));
     items.extend(toolchains::rustup_toolchain(
@@ -264,11 +267,12 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                     .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
             valid.clone_from(&definitions);
+            let sizes = crate::runtime::sizes::read(runner);
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog, &candidates));
+                projections.push(projection(&root, definition, &catalog, &candidates, &sizes));
             }
         }
     }
@@ -278,6 +282,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
     }
     items.extend(needs::node_installs(&root, &valid, environment.as_ref().ok()));
     items.extend(needs::renderer_sdk(&valid));
+    items.extend(crate::toolchain_caches::doctor_items(runner.cache_base(), toolchains));
     items.push(match browser::find(None) {
         Ok(path) => match browser::sandbox_caveat(browser::Sandbox::from_environment()) {
             Some(caveat) => item("warn", "Browser", format!("{} {caveat}", path.display())),
@@ -316,11 +321,20 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
             let log = step["last"]["log"].as_str().unwrap_or_default();
             items.push(match step["state"].as_str() {
                 Some("current") => item("pass", &title, "prepared in the working tree; its key files are unchanged since"),
-                Some("stale") => item(
-                    "warn",
-                    &title,
-                    "its key files changed since it last ran in the working tree; run projections prepare --trust",
-                ),
+                Some("stale") => match step["after"].as_str() {
+                    Some(earlier) => item(
+                        "warn",
+                        &title,
+                        format!(
+                            "{earlier}, before it, is due, and what that writes may undo what this step did, so it runs again after it; run projections prepare --trust"
+                        ),
+                    ),
+                    None => item(
+                        "warn",
+                        &title,
+                        "its key files changed since it last ran in the working tree; run projections prepare --trust",
+                    ),
+                },
                 Some("failed") => item(
                     "warn",
                     &title,

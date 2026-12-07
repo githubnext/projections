@@ -54,6 +54,7 @@ impl Draft<'_> {
             }
             Extractor::Command(command) => {
                 self.definition["extractor"] = json!({"command": command});
+                replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
@@ -65,6 +66,7 @@ impl Draft<'_> {
                 self.files.push((program.clone(), fill(language.template(), self.values)));
                 let declared = self.declared(&program);
                 self.definition["extractor"] = json!({"command": language.command(&declared), "sources": [declared]});
+                replace_version_attributes(&mut self.definition, &Value::Null);
                 if let Some(execution) = language.execution() {
                     merge_execution(&mut self.definition["execution"], &execution);
                 }
@@ -85,10 +87,11 @@ impl Draft<'_> {
         for (key, value) in template.as_object().context("Invalid extractor template")? {
             if key == "execution" {
                 merge_execution(&mut self.definition["execution"], value);
-            } else if key != "id" && key != "title" && (key != "renderer" || !self.existing) {
+            } else if key != "id" && key != "title" && key != "presentation" && (key != "renderer" || !self.existing) {
                 self.definition[key] = value.clone();
             }
         }
+        replace_version_attributes(&mut self.definition, &template);
         Ok(())
     }
 
@@ -145,6 +148,23 @@ impl Draft<'_> {
             fill(COMPARATOR_TESTS, self.values),
         ));
         self.definition["comparator"] = json!(self.declared(&file));
+    }
+}
+
+/// A new extractor's `presentation.versionAttributes` (from a built-in's template, or none for a command or starter)
+/// in place of the definition's, which described another extractor's data; the definition's other presentation
+/// settings stay.
+fn replace_version_attributes(definition: &mut Value, template: &Value) {
+    if let Some(presentation) = definition.get_mut("presentation").and_then(Value::as_object_mut) {
+        presentation.remove("versionAttributes");
+        if presentation.is_empty()
+            && let Some(fields) = definition.as_object_mut()
+        {
+            fields.remove("presentation");
+        }
+    }
+    if let Some(attributes) = template["presentation"].get("versionAttributes") {
+        definition["presentation"]["versionAttributes"] = attributes.clone();
     }
 }
 

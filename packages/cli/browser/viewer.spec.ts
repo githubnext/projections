@@ -772,13 +772,17 @@ test('the person pins the projections pane from the title, and closes it back to
   const trigger = header.getByRole('button', {name: 'Package map, switch projection'})
   await expect(trigger).toBeVisible({timeout: 30_000})
 
-  // The menu's last option, after its projections, pins the pane: the arrow keys reach it.
+  // The menu's last option, after its projections, pins the pane: the arrow keys reach it. The search takes focus a
+  // frame after the menu opens; until then the keys reach the title, where Enter closes the menu again.
   await trigger.focus()
   await page.keyboard.press('ArrowDown')
   const dialog = page.getByRole('dialog', {name: 'Switch projection'})
-  for (let step = 0; step < 3 && (await dialog.locator('[data-pin-pane][aria-selected="true"]').count()) === 0; step++) {
+  await expect(dialog.getByRole('combobox', {name: 'Find a projection'})).toBeFocused()
+  const pin = dialog.getByRole('option', {name: 'Pin projections pane'})
+  for (let step = 0; step < 3 && (await pin.getAttribute('aria-selected')) !== 'true'; step++) {
     await page.keyboard.press('ArrowDown')
   }
+  await expect(pin).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
 
   // A navigation landmark at the page's start, 240px wide, its current projection focused; the title is the title alone.

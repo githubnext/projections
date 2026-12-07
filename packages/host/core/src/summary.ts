@@ -54,6 +54,8 @@ export interface SummaryFilter {
   kinds: SummaryKind[]
   ids?: string[]
   status?: SummaryDelta
+  /** The items that break a structural rule (`violationsFilter`), which the controller resolves to their `ids`. */
+  violations?: true
 }
 
 const matchesKind = (counted: SummaryCount, kind: SummaryKind) =>
@@ -129,6 +131,7 @@ export function sameSummaryFilter(a: SummaryFilter | null | undefined, b: Summar
       .toSorted()
       .join('\n')
   const ids = (filter: SummaryFilter) => (filter.ids ? filter.ids.toSorted().join('\n') : undefined)
+  if (a.violations || b.violations) return a.violations === b.violations
   return a.status === b.status && kinds(a) === kinds(b) && ids(a) === ids(b)
 }
 

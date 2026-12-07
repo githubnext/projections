@@ -1,14 +1,13 @@
 //! Which per-project candidates `explore --sweep` tries. An extractor that reads one project (or one file) at a time
 //! and can't show several in one picture is proposed once per project, and a monorepo can have dozens: each would be
 //! extracted on every change swept. So of each extractor's candidates, the sweep tries the [`PER_EXTRACTOR`] whose files
-//! the most of the swept changes touched (a pre-signal from Git alone, extracting nothing), and lists the rest as not
-//! swept, with their counts, for `--all` or `-p` to include.
+//! the most of the window's changes touched (a pre-signal from Git alone, extracting nothing, as each candidate's own
+//! sample is drawn: [`crate::sweep::sample`]), and lists the rest as not swept, with their counts, for `--all` or `-p`
+//! to include.
 
-use crate::{runtime::Runner, sweep::Change};
-use anyhow::Result;
+use crate::sweep::sample::{scope, touches};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
 
 /// Candidates of one extractor swept at most: as many as `explore` lists before summarizing the rest, so the sweep
 /// covers the projects the list shows. At the default 20 changes that is at most 100 extractions an extractor, a few
@@ -40,7 +39,7 @@ impl Capped {
         }
         let left: Vec<String> = counts.iter().map(|(extractor, count)| format!("{count} {extractor}")).collect();
         Some(format!(
-            "Swept {PER_EXTRACTOR} candidates per extractor, those whose files the most of these {changes} changes touched; \
+            "Swept {PER_EXTRACTOR} candidates per extractor, those whose files the most of the {changes} changes sampled from touched; \
              not swept: {} (listed with their counts). Sweep them all with --all, or name some with -p <id>",
             left.join(", ")
         ))
@@ -53,7 +52,7 @@ impl Capped {
         }
         let width = self.ids().iter().map(|id| id.len()).max().unwrap_or(0);
         let mut text = format!(
-            "\nNot swept: of each extractor's per-project candidates, the sweep tried the {PER_EXTRACTOR} whose files the most of these {changes} changes touched.\n"
+            "\nNot swept: of each extractor's per-project candidates, the sweep tried the {PER_EXTRACTOR} whose files the most of the {changes} changes sampled from touched.\n"
         );
         for row in &self.not_swept {
             let touched = row["touched"].as_u64().unwrap_or(0);
@@ -86,22 +85,11 @@ pub fn hint(candidates: &[Value]) -> String {
     )
 }
 
-/// The directory (or file) a candidate reads: its project, else the one file it reads. `None` for a candidate of the
-/// whole repository.
-fn scope(candidate: &Value) -> Option<&str> {
-    let basis = &candidate["basis"];
-    basis["project"].as_str().or_else(|| basis["file"].as_str())
-}
-
-/// Whether `path` is `scope` or within it; the empty scope (the root) holds everything.
-fn within(path: &str, scope: &str) -> bool {
-    scope.is_empty() || path == scope || path.strip_prefix(scope).is_some_and(|rest| rest.starts_with('/'))
-}
-
-/// The candidates to leave out of a sweep of `changes`: of each extractor with more than [`PER_EXTRACTOR`] candidates
-/// that aren't adopted, all but the most touched (ties in explore's order). `changed` holds the files (relative to the
-/// project) each swept change touched.
+/// The candidates to leave out of a sweep: of each extractor with more than [`PER_EXTRACTOR`] candidates that aren't
+/// adopted, all but those the most of the window's changes touched (ties in explore's order). `changed` holds the files
+/// (relative to the project) each of the window's changes touched.
 pub fn select(candidates: &[Value], changed: &[Vec<String>]) -> Capped {
+    let touched = touches(candidates, changed);
     let mut by_extractor = BTreeMap::<&str, Vec<&Value>>::new();
     for candidate in candidates.iter().filter(|candidate| candidate["adopted"].is_null()) {
         if scope(candidate).is_some() {
@@ -116,24 +104,14 @@ pub fn select(candidates: &[Value], changed: &[Vec<String>]) -> Capped {
         if group.len() <= PER_EXTRACTOR {
             continue;
         }
-        let scopes: Vec<&str> = group.iter().filter_map(|candidate| scope(candidate)).collect();
-        let mut counts = vec![0usize; group.len()];
-        for files in changed {
-            let mut hit = vec![false; group.len()];
-            for file in files {
-                // A file is its innermost project's (every candidate's that reads that project): a nested project's
-                // change isn't the one around it's.
-                let innermost = scopes.iter().filter(|scope| within(file, scope)).map(|scope| scope.len()).max();
-                for (index, scope) in scopes.iter().enumerate() {
-                    if innermost == Some(scope.len()) && within(file, scope) {
-                        hit[index] = true;
-                    }
-                }
-            }
-            for (count, hit) in counts.iter_mut().zip(hit) {
-                *count += usize::from(hit);
-            }
-        }
+        let counts: Vec<usize> = group
+            .iter()
+            .map(|candidate| {
+                touched
+                    .get(candidate["id"].as_str().unwrap_or_default())
+                    .map_or(0, |hits| hits.iter().filter(|hit| **hit).count())
+            })
+            .collect();
         let mut ranked: Vec<usize> = (0..group.len()).collect();
         ranked.sort_by_key(|index| std::cmp::Reverse(counts[*index]));
         for (rank, index) in ranked.into_iter().enumerate() {
@@ -147,32 +125,6 @@ pub fn select(candidates: &[Value], changed: &[Vec<String>]) -> Capped {
         }
     }
     capped
-}
-
-/// The files each of `changes` touched, relative to the project at `root` (those outside it left out): one `git diff`
-/// per change, which reads no file and extracts nothing.
-pub fn changed_files(runner: &Runner, root: &Path, changes: &[Change]) -> Result<Vec<Vec<String>>> {
-    let prefix = crate::project::prefix();
-    changes
-        .iter()
-        .map(|change| {
-            let listed = runner.git(
-                root,
-                &["diff", "--name-only", "--no-renames", "-z", &change.before, &change.after],
-                None,
-                64 * 1024 * 1024,
-            )?;
-            Ok(listed
-                .split(|byte| *byte == 0)
-                .filter(|path| !path.is_empty())
-                .map(|path| String::from_utf8_lossy(path).into_owned())
-                .filter_map(|path| match prefix {
-                    "" => Some(path),
-                    prefix => path.strip_prefix(&format!("{prefix}/")).map(str::to_owned),
-                })
-                .collect())
-        })
-        .collect()
 }
 
 #[cfg(test)]

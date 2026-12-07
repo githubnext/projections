@@ -50,6 +50,13 @@ export const wrapped = (key: string) => ({[wrapAttribute]: key}) as const
 export const kindAttribute = 'data-projections-kind'
 /** Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`). */
 export const kindNoteAttribute = 'data-projections-kind-note'
+/**
+ * Marks text that describes the view around an item rather than the item: a count of what else the view shows or
+ * leaves out (`+3 dependents`), which differs between views of one revision as what they show differs. It is not the
+ * item's change, so the renderer checks that compare an item's text across views (neutral endpoints, unchanged items
+ * neutral in the diff) leave it out.
+ */
+export const contextAttribute = 'data-projections-context'
 
 /**
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked

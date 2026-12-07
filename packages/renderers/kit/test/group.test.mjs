@@ -94,6 +94,9 @@ test("a padded group insets its body by the band's inset; by default the body is
   )
   assert.match(html({title: 'Notes'}), /<\/header><table class="body"><\/table><\/section>$/u)
   const css = readFileSync(new URL('../styles/layout.css', import.meta.url), 'utf8')
-  assert.match(css, /\.pk \.pk-group > :is\(\.pk-card-grid, \.pk-group-body\) \{\n {2}padding: var\(--projections-space-3\);/u)
+  assert.match(
+    css,
+    /\.pk \.pk-group > :is\(\.pk-card-grid, \.pk-group-body\),\n\.pk \.pk-group > \.pk-stack > \.pk-card-grid \{\n {2}padding: var\(--projections-space-3\);/u,
+  )
   assert.match(css, /\.pk \.pk-group-header \{[^}]*padding: var\(--projections-space-1\) var\(--projections-space-3\);/u)
 })

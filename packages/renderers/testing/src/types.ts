@@ -275,6 +275,12 @@ export interface IdentifierMeasurement {
 export interface EntityText {
   id: string
   text: string
+  /**
+   * The visible text of each status part (its words, see `EntitySample.status`) drawn out of view while the entity
+   * itself is in view: scrolled or clipped past the edge of a box around it, as a table's status column pushed past
+   * its frame by a long cell.
+   */
+  outOfView?: string[]
 }
 
 /** Where the renderer's content starts: the top of its first entity, canvas or marked content region, and which element it is. */

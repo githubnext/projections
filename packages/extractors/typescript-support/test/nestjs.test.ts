@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {existsSync, rmSync} from 'node:fs'
-import {cp, mkdir, rm, writeFile} from 'node:fs/promises'
+import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {test, type TestContext} from 'node:test'
@@ -285,30 +285,141 @@ export class AppModule {}
   assert.match(error.stderr, /imports AppModule from @acme\/app, which is neither a relative path nor a tsconfig/u)
 })
 
-test('an application that runs as native ES modules says it is not supported', async t => {
-  // Code only an ES module accepts (import.meta) makes Node run the module, transpiled to CommonJS, as one.
+test('an application that runs as native ES modules is imported as one', async t => {
+  // What only an ES module accepts: import.meta, top-level await, and its own require and __dirname bindings.
+  const esm = {
+    'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module', imports: {'#tokens': './src/orders/tokens.ts'}}),
+    'src/optional.ts': `throw new Error('an optional feature that is not configured');\n`,
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {
+        module: 'nodenext',
+        moduleResolution: 'nodenext',
+        target: 'ES2022',
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+        isolatedModules: true,
+        paths: {'src/*': ['./src/*']},
+      },
+    }),
+    'src/paths.mts': `import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const { requiredUrl } = require('./required.js');
+export const here = { dirname: __dirname, metaDirname: import.meta.dirname, filename: import.meta.filename, metadata: require.resolve('reflect-metadata'), required: requiredUrl };
+`,
+    // Required, it still runs as the ES module its package makes it.
+    'src/required.ts': `export const requiredUrl: string = import.meta.url;\n`,
+    // The application's own JavaScript, and a CommonJS source that assigns its exports.
+    'src/plain.mjs': `export class PlainService {}\n`,
+    'src/legacy.cts': `import { Injectable } from '@nestjs/common';
+@Injectable() class LegacyService {}
+const api = { LegacyService };
+export = api;
+`,
+    'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module.js';
+import { OrdersModule } from 'src/orders/orders.module.js';
+import { here } from './paths.mjs';
+import { CLOCK } from '#tokens';
+import { PlainService } from './plain.mjs';
+import legacy from './legacy.cjs';
+// An optional import that fails, which the application catches, doesn't stop it loading.
+await import('./optional.js').catch(() => undefined);
+if (typeof CLOCK !== 'symbol') throw new Error('#tokens does not name the revision source');
+const settled = await Promise.resolve(here.dirname === here.metaDirname);
+if (!settled || !here.filename.endsWith('paths.mts') || !here.required.endsWith('required.ts')) throw new Error('import.meta does not describe the module');
+@Module({ imports: [ConfigModule, OrdersModule], providers: [PlainService, legacy.LegacyService] })
+export class AppModule {}
+`,
+  }
+  const root = await revision(t, {files: esm})
+  const state = await collect(root)
+  assert.equal(state.metadata?.rootModule, 'AppModule')
+  assert.equal(entity(state, 'implementation:PaymentsModule:class:PaymentGateway').label, 'StripeGateway')
+  assert.ok(edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').length > 0)
+  // The same application as CommonJS composes the same graph, and the application's JavaScript and CommonJS classes
+  // are its own.
+  const commonjs = await collect(await revision(t))
+  const ids = new Set(state.entities.map(item => item.id))
+  assert.deepEqual(
+    commonjs.entities.map(item => item.id).filter(id => !ids.has(id)),
+    [],
+  )
+  assert.deepEqual(entity(state, 'implementation:AppModule:class:PlainService').evidence, [{kind: 'nestjs', source: 'src/plain.mjs'}])
+  assert.deepEqual(entity(state, 'implementation:AppModule:class:LegacyService').evidence, [{kind: 'nestjs', source: 'src/legacy.cts'}])
+
+  // Node.js without module.registerHooks can't import it, and says which Node.js can.
+  const older = await runHelper('nestjs-di', request(root), await checkout(), {
+    args: ['--import', "data:text/javascript,import m from 'node:module'; delete m.registerHooks"],
+  })
+  assert.equal(older.status, 1)
+  assert.match(
+    older.stderr,
+    /loads src\/app\.module\.ts as a native ES module, as Node runs it \(package\.json sets "type": "module"\), which needs Node\.js 22\.15 or newer/u,
+  )
+
+  // A type a decorated signature names, imported as a value, has no export at run time: the error says what to change.
+  await writeFile(
+    path.join(root, 'src/orders/tokens.ts'),
+    `${await readFile(path.join(root, 'src/orders/tokens.ts'), 'utf8')}export interface Ledger { total(): number }\n`,
+  )
+  await writeFile(
+    path.join(root, 'src/orders/orders.repository.ts'),
+    `import { Inject, Injectable } from '@nestjs/common';\nimport { Ledger } from './tokens.js';\n@Injectable()\nexport class OrdersRepository { constructor(@Inject('LEDGER') readonly ledger: Ledger) {} save(order: string): void { void order; } }\n`,
+  )
+  const typed = await runHelper('nestjs-di', request(root), await checkout())
+  assert.equal(typed.status, 1)
+  assert.match(typed.stderr, /as a native ES module \(package\.json sets "type": "module"\)/u)
+  assert.match(typed.stderr, /does not provide an export named 'Ledger'/u)
+  assert.match(typed.stderr, /import it with \x60import type\x60/u)
+
+  // A package installed in the checkout resolves its own imports inside it, never from a directory above it.
+  const installed = path.join(await checkout(), 'node_modules/esm-only-dependency')
+  const above = path.join(scratch, 'node_modules/outside-only')
+  t.after(() =>
+    Promise.all([rm(installed, {recursive: true, force: true}), rm(path.join(scratch, 'node_modules'), {recursive: true, force: true})]),
+  )
+  await mkdir(installed, {recursive: true})
+  await mkdir(above, {recursive: true})
+  await writeFile(
+    path.join(installed, 'package.json'),
+    JSON.stringify({name: 'esm-only-dependency', type: 'module', exports: './index.js'}),
+  )
+  await writeFile(path.join(installed, 'index.js'), `export * from 'outside-only';\n`)
+  await writeFile(path.join(above, 'package.json'), JSON.stringify({name: 'outside-only', type: 'module', exports: './index.js'}))
+  await writeFile(path.join(above, 'index.js'), `export const outside = true;\n`)
+  await writeFile(
+    path.join(root, 'src/app.module.ts'),
+    `import { Module } from '@nestjs/common';\nimport 'esm-only-dependency';\n@Module({})\nexport class AppModule {}\n`,
+  )
+  const escaped = await runHelper('nestjs-di', request(root), await checkout())
+  assert.equal(escaped.status, 1)
+  assert.match(escaped.stderr, /Cannot find package 'outside-only' imported from .*esm-only-dependency.*outside the repository checkout/u)
+
+  // A package the application imports resolves from the checkout, and a missing one says so.
+  await writeFile(path.join(root, 'src/app.module.ts'), `import '@acme/missing';\nexport class AppModule {}\n`)
+  const missing = await runHelper('nestjs-di', request(root), await checkout())
+  assert.match(missing.stderr, /Cannot load the root module src\/app\.module\.ts as a native ES module/u)
+  assert.match(missing.stderr, /Cannot find package '@acme\/missing'/u)
+})
+
+test("a package's own imports resolve as the revision's package.json maps them", async t => {
   const root = await revision(t, {
     files: {
-      'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module'}),
+      'package.json': JSON.stringify({name: 'imports-fixture', private: true, imports: {'#tokens': './src/orders/tokens.ts'}}),
       'src/app.module.ts': `import { Module } from '@nestjs/common';
-import { ConfigModule } from './config/config.module.js';
-import { OrdersModule } from './orders/orders.module.js';
-export const here = import.meta.url;
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+import { CLOCK } from '#tokens';
+if (typeof CLOCK !== 'symbol') throw new Error('#tokens does not name the revision source');
 @Module({ imports: [ConfigModule, OrdersModule] })
 export class AppModule {}
 `,
     },
   })
-  const result = await runHelper('nestjs-di', request(root), await checkout())
-  assert.equal(result.status, 1)
-  assert.match(result.stderr, /exports is not defined in ES module scope/u)
-  assert.match(result.stderr, /package\.json sets "type": "module", so Node runs it as a native ES module/u)
-  assert.match(result.stderr, /docs\/builtins\/extractors\/nestjs-di\.md#limitations/u)
-  // A failure that isn't about ES modules, in the same package, keeps its own message.
-  await writeFile(path.join(root, 'src/app.module.ts'), `import '@acme/missing';\nexport class AppModule {}\n`)
-  const missing = await runHelper('nestjs-di', request(root), await checkout())
-  assert.match(missing.stderr, /Cannot load the root module src\/app\.module\.ts: Cannot find module '@acme\/missing'/u)
-  assert.doesNotMatch(missing.stderr, /native ES module/u)
+  assert.equal((await collect(root)).metadata?.rootModule, 'AppModule')
 })
 
 test('a bootstrap file is required when none is conventional', async t => {

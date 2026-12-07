@@ -92,6 +92,23 @@ sampled of those touching each one (`sampled 5 of 49 touching`), and judges it
 by both: a projection that changes whenever its rarely touched files do is still
 rare. A projection that no change touched is quiet, and isn't extracted at all.
 
+Each projection gets one of these signals, listed best first:
+
+- `rare`: changed on a quarter of the changes or fewer, likely the structural
+  ones. Worth a look.
+- `steady`: changed more often than a rare projection but less often than a
+  noisy one. Also worth a look.
+- `unknown`: not judged, because fewer than 4 of its changes could be: what it
+  describes was added, removed or absent on most of them, or it was swept on
+  fewer than 4. A projection swept on every change that touches its files is
+  judged however few there were, as long as the window holds at least 4 changes:
+  one that changed on both of the 2 changes to its files among 20 is `rare`.
+- `partial`: failed on some changes, so not judged.
+- `noisy`: changed on four in five changes or more, likely noise.
+- `quiet`: never changed apart from versions, changed only on bot changes (once
+  4 changes people made were judged), or no change touched its files.
+- `failed`: failed on every change it was swept on, or before the first.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` gives each projection up to 20 of the

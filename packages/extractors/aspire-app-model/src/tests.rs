@@ -324,6 +324,173 @@ fn what_a_condition_chooses_between_is_every_alternative() {
 }
 
 #[test]
+fn conditional_compilation_reads_the_branches_symbols_decide() {
+    let source = r#"
+        #define Local
+        #undef Cloud
+        var builder = DistributedApplication.CreateBuilder(args);
+        #if (UseRedis || UseValkey) && !Cloud
+        var cache = builder.AddRedis("cache");
+            #if Local
+        builder.AddContainer("local-only", "busybox");
+            #elif Mirror
+        builder.AddContainer("mirror", "busybox");
+            #endif
+        #elif Defined
+        builder.AddContainer("defined", "busybox");
+        #else
+        builder.AddContainer("fallback", "busybox");
+        #endif
+        #if Defined && Other
+        builder.AddContainer("other", "busybox");
+        #elif Cloud
+        builder.AddContainer("cloud", "busy"box);
+        #endif
+        #if !Defined
+        builder.AddContainer("never", "busybox");
+        #endif
+        #if Defined == Local
+        builder.AddContainer("both", "busybox");
+        #endif
+    "#;
+    let mut app = AppHost {
+        directory: "AppHost".into(),
+        symbols: crate::lexer::Symbols::new(["Defined".to_owned()]),
+        ..AppHost::default()
+    };
+    evaluate(&mut app, "AppHost/AppHost.cs", source);
+    let conditions: Vec<(&str, Option<&str>)> = app
+        .resources
+        .values()
+        .map(|resource| (resource.name.as_str(), resource.condition.as_deref()))
+        .collect();
+    assert_eq!(
+        conditions,
+        [
+            ("both", None),
+            ("cache", Some("(UseRedis || UseValkey)")),
+            ("defined", Some("!(UseRedis || UseValkey)")),
+            ("local-only", Some("(UseRedis || UseValkey)")),
+            ("other", Some("Other")),
+        ]
+    );
+    for resource in app.resources.values() {
+        assert_eq!(resource.conditional, resource.condition.is_some(), "{}", resource.name);
+    }
+    // A symbol a branch that may not be read defines or undefines is unknown after it.
+    let mut set = AppHost::default();
+    evaluate(
+        &mut set,
+        "AppHost.cs",
+        "#if DEBUG\n#define USE_REDIS\n#else\n#undef USE_REDIS\n#endif\nvar builder = DistributedApplication.CreateBuilder(args);\n#if USE_REDIS\nbuilder.AddRedis(\"cache\");\n#endif\n",
+    );
+    assert_eq!(set.resources["cache [USE_REDIS]"].condition.as_deref(), Some("USE_REDIS"));
+    // Each branch starts from the variables before the group: one doesn't see another's.
+    let mut branches = AppHost::default();
+    evaluate(
+        &mut branches,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\n#if A\nvar server = builder.AddPostgres(\"server\");\nvar db = server.AddDatabase(\"db\");\n#else\nvar server = builder.AddSqlServer(\"server\");\nvar db = server.AddDatabase(\"db\");\n#endif\nbuilder.AddProject<Projects.Api>(\"api\").WithReference(db);\n",
+    );
+    // An assignment in a branch replaces what the variable held before the group, there.
+    let mut assigned = AppHost::default();
+    evaluate(
+        &mut assigned,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nvar server = builder.AddPostgres(\"pg\");\n#if A\nserver = builder.AddSqlServer(\"sql\");\nserver.AddDatabase(\"db\");\n#endif\n",
+    );
+    assert_eq!(edges(&assigned, "parent"), [pair("db [A]", "sql [A]")]);
+    // An `#else` with no statements keeps what the variable held before the group.
+    let mut empty = AppHost::default();
+    evaluate(
+        &mut empty,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nvar cache = builder.AddRedis(\"local\");\n#if A\ncache = builder.AddRedis(\"cloud\");\n#else\n// nothing\n#endif\nbuilder.AddProject<Projects.Api>(\"api\").WithReference(cache);\n",
+    );
+    assert_eq!(edges(&empty, "references"), [pair("api", "cloud [A]"), pair("api", "local")]);
+    let parents = edges(&branches, "parent");
+    assert_eq!(parents, [pair("db [!A]", "server [!A]"), pair("db [A]", "server [A]")]);
+    assert_eq!(edges(&branches, "references"), [pair("api", "db [!A]"), pair("api", "db [A]")]);
+    // Nothing reads the branches the symbols rule out, nor every branch of an undecided group.
+    let mut every = AppHost::default();
+    evaluate(
+        &mut every,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\n#if A\nbuilder.AddRedis(\"a\");\n#elif B\nbuilder.AddRedis(\"a\");\n#else\nbuilder.AddRedis(\"a\");\n#endif\n",
+    );
+    let keys: Vec<&str> = every.resources.keys().map(String::as_str).collect();
+    assert_eq!(keys, ["a [!A && !B]", "a [!A && B]", "a [A]"]);
+}
+
+#[test]
+fn constants_are_read_with_their_projects_symbols() {
+    let names = "static class Names {\n#if !Cloud\n    public const string Cache = \"local\";\n#else\n    public const string Cache = \"cloud\";\n#endif\n}\n";
+    let cloud = crate::lexer::Symbols::new(["Cloud".to_owned()]);
+    let constants = Constants::read_with([("AppHost/Names.cs", names)], |_| Some(&cloud));
+    assert_eq!(constants.qualified("Names.Cache").as_deref(), Some("cloud"));
+}
+
+#[test]
+fn define_constants_are_read_from_unconditioned_property_groups() {
+    let props = r#"<Project>
+      <PropertyGroup><DefineConstants>Replacing</DefineConstants></PropertyGroup>
+      <PropertyGroup Label="Build">
+        <DefineConstants>$(DefineConstants);First;Second</DefineConstants>
+        <DefineConstants Condition="'$(X)' == 'y'">$(DefineConstants);Conditioned</DefineConstants>
+      </PropertyGroup>
+      <PropertyGroup Condition="'$(Configuration)' == 'Release'"><DefineConstants>Release</DefineConstants></PropertyGroup>
+      <!-- <PropertyGroup><DefineConstants>Commented</DefineConstants></PropertyGroup> -->
+    </Project>"#;
+    let project = "<Project><PropertyGroup><DefineConstants>$(DefineConstants),Third</DefineConstants></PropertyGroup>\
+        <Choose><When Condition=\"'$(X)' == 'y'\"><PropertyGroup><DefineConstants>$(DefineConstants);Chosen</DefineConstants></PropertyGroup></When></Choose>\
+        <Target Name=\"T\"><PropertyGroup><DefineConstants>$(DefineConstants);Targeted</DefineConstants></PropertyGroup></Target>\
+        <Target Name=\"BeforeBuild\" /><PropertyGroup><DefineConstants>$(DefineConstants);Fourth</DefineConstants></PropertyGroup></Project>";
+    assert_eq!(
+        msbuild::defined_symbols([
+            "<Project><PropertyGroup><DefineConstants>Gone</DefineConstants></PropertyGroup></Project>",
+            props,
+            project
+        ]),
+        ["Replacing", "First", "Second", "Third", "Fourth"]
+    );
+    let files: Vec<String> = ["Directory.Build.props", "src/Directory.Build.props", "src/AppHost/AppHost.csproj"]
+        .map(str::to_owned)
+        .to_vec();
+    let read = |nested: &'static str| {
+        move |file: &str| {
+            Some(match file {
+                "src/Directory.Build.props" => nested.to_owned(),
+                _ => "<Project><PropertyGroup><DefineConstants>Outer</DefineConstants></PropertyGroup></Project>".to_owned(),
+            })
+        }
+    };
+    // An empty `<DefineConstants />` clears them.
+    assert!(msbuild::defined_symbols([props, "<Project><PropertyGroup><DefineConstants /></PropertyGroup></Project>"]).is_empty());
+    // MSBuild imports the nearest one, and the one above it only when that imports it, unconditionally.
+    assert_eq!(
+        msbuild::imported(&files, "src/AppHost", "Directory.Build.props", read("<Project />")).len(),
+        1
+    );
+    let chained = msbuild::imported(
+        &files,
+        "src/AppHost",
+        "Directory.Build.props",
+        read(
+            "<Project><Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /></Project>",
+        ),
+    );
+    assert_eq!(chained.len(), 2);
+    assert!(chained[0].contains("Outer"));
+    let conditioned = msbuild::imported(
+        &files,
+        "src/AppHost",
+        "Directory.Build.props",
+        read("<Project><Import Project=\"../Directory.Build.props\" Condition=\"false\" /></Project>"),
+    );
+    assert_eq!(conditioned.len(), 1);
+}
+
+#[test]
 fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
     let initialize = r#"
             public async Task InitializeAsync()

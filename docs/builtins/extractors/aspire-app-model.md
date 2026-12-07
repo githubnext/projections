@@ -77,7 +77,7 @@ xUnit, NUnit, MSTest, TUnit or `Aspire.Hosting.Testing`), and anything under a
   | `container` | `AddContainer` (with `data.image`), `AddDockerfile` (with `data.build`) |
   | `executable` | `AddExecutable`, `AddDotnetTool`, `AddNpmApp`, `AddViteApp`, `AddPythonApp` and other `Add*App` methods |
   | `database-server` | `AddPostgres`, `AddSqlServer`, `AddMySql`, `AddMongoDB`, `AddOracle`, `AddAzureCosmosDB` and similar |
-  | `database` | `AddDatabase` and other `Add*Database` methods |
+  | `database` | `AddDatabase` and other `Add*Database` methods, and `AddSqlite` |
   | `cache` | `AddRedis`, `AddGarnet`, `AddValkey`, `AddAzureManagedRedis` |
   | `broker` | `AddRabbitMQ`, `AddKafka`, `AddNats`, `AddAzureServiceBus`, `AddAzureEventHubs` |
   | `queue`, `topic`, `subscription` | `AddServiceBusQueue`, `AddServiceBusTopic`, `AddServiceBusSubscription`, `AddHub` and similar |
@@ -140,6 +140,24 @@ conditional `return`, are marked `data.conditional`, as are relationships only
 made there. A variable assigned under a condition, a conditional expression
 (`a ? b : c`) or a helper that returns different resources on different paths
 may be any of them: a reference to it is a conditional relationship to each.
+
+Conditional compilation is read as the compiler would where the project decides
+it. `#if`, `#elif` and `#else` are evaluated against the symbols the AppHost's
+project defines: `<DefineConstants>` in its project file and the
+`Directory.Build.props` and `Directory.Build.targets` MSBuild imports around it
+(outside any `Condition`), and the file's own `#define` and `#undef`. A branch
+they rule out is skipped and one they select is read as ordinary code. Any other
+symbol, such as `DEBUG` or a `dotnet new` template's options (`UsePostgreSQL`),
+may be either, so every branch it decides is read as conditional code: what a
+branch adds, and the relationships its calls make (including a
+`.WithReference(cache)` between `#if` and `#endif` in a chain), are marked
+`data.conditional`, and a resource has its branch's condition in
+`data.condition` (`!UsePostgreSQL && UseSqlServer` for an `#elif UseSqlServer`
+after `#if UsePostgreSQL`). Branches don't merge: when several add a resource of
+the same name (`#if UsePostgreSQL … #elif UseSqlServer … #else … #endif`, each
+adding the database), each is its own resource, labelled and identified by its
+name and condition (`AppDb [UsePostgreSQL]`), so a change in any branch shows. A
+resource only one branch adds keeps its plain name.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource
@@ -207,6 +225,12 @@ collapses unchanged parts of it.
   for it in `data.project` instead.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
+  Conditional compilation symbols the project doesn't define are unknown, not
+  false: each branch they decide is drawn, with its condition. Within one
+  statement, branches are read in order: a fluent chain that `#if` and `#else`
+  split into alternative calls (`.AddPostgres(…)` or `.AddSqlServer(…)`, then a
+  shared `.AddDatabase(…)`) is read as one chain, and a helper declared once in
+  each branch is followed only as the first declaration.
 - Kinds come from method names. An integration that isn't in the table above is
   a `resource`, with its method in `data.method`.
 - Parameter and connection-string values are never read; only whether a

@@ -363,7 +363,7 @@ struct Capture {
     projection: String,
     /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
     hug: bool,
-    /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
+    /// Grows a hugging card's page to the height its content asks for (see `hugging::open`).
     grow: bool,
     /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
     fit_width: bool,
@@ -473,7 +473,7 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::fit`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
+/// for (`hugging::open`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
 /// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
 /// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
 /// the content too small to read or cuts it off at its width, top or bottom.
@@ -493,13 +493,12 @@ fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> 
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::fit`): the PNG, whether two consecutive captures matched, and a notice when the image cuts the
-/// content's height off, suggesting `--focus changes` only where it opens on something else (`hugging::focusable`).
+/// for, where its renderer draws it (`hugging::open`): the PNG, whether two consecutive captures matched, and a notice
+/// when the image cuts the content's height off, suggesting `--focus changes` only where it opens on something else
+/// (`hugging::focusable`).
 fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
-    navigate(browser, session, &options.url, deadline)?;
-    wait_ready(browser, session, options, deadline)?;
-    let cropped = hugging::fit(browser, session, options, deadline)?;
+    let cropped = hugging::open(browser, session, options, deadline)?;
     let (png, settled) = stable_capture(browser, session, options, deadline)?;
     let notice = cropped
         .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))

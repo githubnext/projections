@@ -65,22 +65,28 @@ impl Evaluator<'_, '_> {
         }
     }
 
+    /// A call: its receiver, then the call itself under the conditional compilation branches enclosing its line, so
+    /// `.WithReference(cache)` between `#if` and `#endif` in a chain is conditional, and what it is called on isn't.
     pub(super) fn call(&mut self, target: Option<&Expr>, name: &str, generics: &[String], args: &[Arg], line: usize) -> Value {
         let generics = &self.types(generics);
         // `this.Method()` calls the same instance's method, as `Method()` does.
         let target = target.filter(|target| !matches!(target, Expr::Name(name) if name == "this"));
         let Some(target) = target else {
+            let entered = self.enter(line);
             let values = self.values(args);
-            return match self.helper(name, false, args) {
+            let value = match self.helper(name, false, args) {
                 Some(method) => self.inline(method, None, args, values, generics, line),
                 None => Value::Unknown,
             };
+            self.leave(entered);
+            return value;
         };
         if name == "CreateBuilder" && distributed_application(target) {
             self.values(args);
             return Value::Builder;
         }
         let receiver = self.eval(target);
+        let entered = self.enter(line);
         let values = self.values(args);
         let call = Call {
             target,
@@ -89,7 +95,9 @@ impl Evaluator<'_, '_> {
             args,
             line,
         };
-        self.dispatch(receiver, &call, &values)
+        let value = self.dispatch(receiver, &call, &values);
+        self.leave(entered);
+        value
     }
 
     /// A call on `receiver`: a helper the file declares, an integration method, or each of the resources a condition
@@ -194,6 +202,7 @@ impl Evaluator<'_, '_> {
         let mut frame = Frame {
             closure: method.local,
             entry: self.conditional,
+            compiled: self.compiled,
             types: method.generics.iter().cloned().zip(generics.iter().cloned()).collect(),
             ..Frame::default()
         };

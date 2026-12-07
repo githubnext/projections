@@ -4,7 +4,8 @@ import {selectTypeScript} from './compiler.js'
 import {loadTypeScript, resolvePackage, startDirectory} from './toolchain.js'
 import {sourcePath, type ExtractorContext} from './shared.js'
 import {composeApplication} from './nestjs/application.js'
-import {compilerOptions, installLoader, quietly} from './nestjs/loader.js'
+import {installModuleHooks, MODULE_HOOKS} from './nestjs/hooks.js'
+import {compilerOptions, installLoader, moduleFormat, quietly} from './nestjs/loader.js'
 import {MINIMUM_NEST, nearest, optionalString, slash} from './nestjs/model.js'
 import {rootModule} from './nestjs/root.js'
 
@@ -51,12 +52,28 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
     )
   }
   const options = compilerOptions(root, tsconfig, path.dirname(moduleFile))
-  const restore = installLoader(root, context.toolchain.checkout, options)
+  // An application that runs as native ES modules is imported as one, through module hooks only newer Node.js has; its
+  // `require` calls (`createRequire(import.meta.url)`) still resolve packages as the CommonJS loader does.
+  const format = moduleFormat(root, moduleFile)
+  const hooks = format.kind === 'module' ? installModuleHooks(root, context.toolchain.checkout, options) : undefined
+  if (format.kind === 'module' && !hooks) {
+    throw new Error(
+      `nestjs-di loads ${slash(path.relative(root, moduleFile))} as a native ES module, as Node runs it (${format.reason}), ` +
+        `which needs ${MODULE_HOOKS} (module.registerHooks); this is Node.js ${process.versions.node}.`,
+    )
+  }
+  const loader = installLoader(root, context.toolchain.checkout, options, !hooks)
+  const restore = (): void => {
+    loader()
+    hooks?.restore()
+  }
   const workingDirectory = process.cwd()
   // Configuration modules read files relative to the project, as when the application starts.
   process.chdir(project)
   try {
-    return await quietly(() => composeApplication({root, core, moduleFile, moduleName, entry, include}))
+    return await quietly(() =>
+      composeApplication({root, core, moduleFile, moduleName, entry, include, format, loaded: hooks?.loaded ?? []}),
+    )
   } finally {
     process.chdir(workingDirectory)
     restore()

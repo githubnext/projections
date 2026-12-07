@@ -32,7 +32,14 @@ impl Evaluator<'_, '_> {
             }
         };
         let conditional = self.conditional > 0;
-        if let Some(existing) = self.app.resources.get_mut(&name) {
+        // One added under a conditional compilation branch is that branch's: another branch may add another of the
+        // same name (`#if UsePostgreSQL … #else … #endif`).
+        let condition = (!self.directives.is_empty()).then(|| self.directives.join(" && "));
+        let key = match &condition {
+            Some(condition) => format!("{name} [{condition}]"),
+            None => name.clone(),
+        };
+        if let Some(existing) = self.app.resources.get_mut(&key) {
             existing.conditional &= conditional;
         } else {
             let kind = kinds::kind(method);
@@ -40,9 +47,10 @@ impl Evaluator<'_, '_> {
             data.insert("method".into(), json!(method));
             self.describe(&mut data, kind, method, generics, args, values, at);
             self.app.resources.insert(
-                name.clone(),
+                key.clone(),
                 Resource {
                     name: name.clone(),
+                    condition,
                     kind,
                     data,
                     endpoints: BTreeMap::new(),
@@ -54,7 +62,7 @@ impl Evaluator<'_, '_> {
             );
         }
         if let Some(parent) = parent {
-            self.edge("parent", &name, parent, method.to_owned());
+            self.edge("parent", &key, parent, method.to_owned());
         }
         // Resources passed to it, such as a server's password parameter.
         for (index, (arg, value)) in args.iter().zip(values).enumerate() {
@@ -62,9 +70,9 @@ impl Evaluator<'_, '_> {
                 continue;
             }
             let label = arg.name.clone().unwrap_or_else(|| format!("argument {}", index + 1));
-            self.link("references", &name, value, |_| format!("{method}({label})"));
+            self.link("references", &key, value, |_| format!("{method}({label})"));
         }
-        Value::Resource(name)
+        Value::Resource(key)
     }
 
     /// What an `Add*` call's arguments say about the resource it adds.

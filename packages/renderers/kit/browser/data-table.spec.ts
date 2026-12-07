@@ -85,6 +85,55 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
   }
 })
 
+test('a long value, changed or one identifier with no spaces, wraps within its column, in the diff and while it changes', async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, long: true},
+    {diff: false, progress: 0.25, emphasis: 0.5, long: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    for (const id of ['linter', 'factory']) {
+      const cell = target.locator(`[data-entity-id="${id}"] > .pk-table-cell`).nth(3)
+      await expect(cell).toBeVisible()
+      const measured = await cell.evaluate(element => {
+        const box = element.getBoundingClientRect()
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+        // The table's own limit (`--pk-table-fit-max`), in rem.
+        const fit = Number.parseFloat(getComputedStyle(element.closest('.pk-table') ?? element).getPropertyValue('--pk-table-fit-max'))
+        const parts = [...element.querySelectorAll('.pk-change-pill, .pk-table-reserve')].map(part => part.getBoundingClientRect())
+        return {width: box.width, limit: fit * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
+      })
+      // Its column grows to the table's limit, the cell's padding beside it, and no further: its values wrap inside it.
+      expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
+      expect(measured.outside, JSON.stringify(mode)).toBe(0)
+    }
+  }
+})
+
+test('a long changed value keeps every row in place whether it is marked or not, and as it switches version', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  const rows = async (mode: TableMode) => {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await expect(target.locator('[data-entity-id="linter"]')).toBeVisible()
+    return target.locator('.pk-table > .pk-table-row').evaluateAll(each =>
+      each.map(row => {
+        const box = row.getBoundingClientRect()
+        return [row.getAttribute('data-entity-id'), box.top, box.height, box.width].join(' ')
+      }),
+    )
+  }
+  for (const progress of [0.25, 0.75]) {
+    const marked = await rows({diff: false, progress, emphasis: 1, long: true})
+    expect(await rows({diff: false, progress, emphasis: 0, long: true}), `at ${progress}`).toEqual(marked)
+  }
+  // Each version is reserved in its own font, so the switch from Before to After moves nothing.
+  expect(await rows({diff: false, progress: 0.6, emphasis: 0, long: true})).toEqual(
+    await rows({diff: false, progress: 0.4, emphasis: 0, long: true}),
+  )
+})
+
 test("a fold keeps the frame's left edge when a table with a frozen column scrolls sideways", async ({page: target}, info) => {
   test.skip(!info.project.name.endsWith('desktop'), "A phone's wide layout viewport doesn't scroll this table the same way.")
   await target.setViewportSize({width: 600, height: 500})

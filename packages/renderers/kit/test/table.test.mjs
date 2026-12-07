@@ -163,10 +163,59 @@ test('a value only one version has is one pill, and a changed cell reserves both
   const moving = renderToStaticMarkup(
     createElement(DataTable, {label: 'Files', columns, rows: [shrunk], comparing: true, progress: 0.8, emphasis: () => 0}),
   )
+  // The version shown, the other unseen, and both as the pills emphasis draws them, unmarked, so marking the cell moves
+  // nothing.
   assert.match(
     moving,
-    /<span class="pk-table-reserve"><span class="pk-table-text">1<\/span><span class="pk-table-reserve-other" aria-hidden="true">1,000,000<\/span><\/span>/u,
+    /<span class="pk-table-reserve"><span class="pk-table-text">1<\/span><span class="pk-table-reserve-other" aria-hidden="true">1,000,000<\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1<\/span><\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1,000,000<\/span><\/span><\/span><\/span>/u,
   )
+})
+
+test('a column whose font differs between versions sets each side of a change in its own font', () => {
+  const summary = [
+    ...columns,
+    {id: 'summary', label: 'Summary', value: item => item.summary, font: item => (item.summary === 'run()' ? 'code' : 'text')},
+  ]
+  const changed = {
+    id: 's',
+    before: {name: 's', owner: 'x', summary: 'Runs it'},
+    after: {name: 's', owner: 'x', summary: 'run()'},
+    status: 'modified',
+  }
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Jobs', columns: summary, rows: [changed], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  // The old words in the text font, the new code marked as code.
+  assert.match(
+    diff,
+    /<del class="pk-change-pill" data-change="removed"[^>]*><span class="sr-only">was <\/span><span class="pk-label"><span class="pk-breakable">Runs /u,
+  )
+  assert.match(
+    diff,
+    /<ins class="pk-change-pill" data-change="added"[^>]*>(?:(?!<\/ins>).)*<span data-projections-identifier="">(?:(?!<\/ins>).)*run(?:<[^>]+>)*\(\)/u,
+  )
+})
+
+test('a code side of a mixed-font change breaks between its words, and a missing code side draws no pill', () => {
+  const summary = [
+    ...columns,
+    {id: 'summary', label: 'Summary', value: item => item.summary ?? '', font: item => (item.summary === 'Runs it' ? 'text' : 'code')},
+  ]
+  const long = {
+    id: 'l',
+    before: {name: 'l', owner: 'x', summary: 'Runs it'},
+    after: {name: 'l', owner: 'x', summary: 'orderFulfillmentCoordinatorService.run()'},
+    status: 'modified',
+  }
+  const gained = {id: 'g', before: {name: 'g', owner: 'x'}, after: {name: 'g', owner: 'x', summary: 'Runs it'}, status: 'modified'}
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Jobs', columns: summary, rows: [long, gained], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  // The code is marked as code and set as breakable text.
+  assert.match(diff, /<span data-projections-identifier=""><span class="pk-breakable">/u)
+  // The row that gains a summary in words, its missing old one in the code font, shows only the added pill.
+  const row = diff.slice(diff.indexOf('data-entity-id="g"'))
+  assert.doesNotMatch(row.slice(0, row.indexOf('pk-table-status')), /<del/u)
 })
 
 test('the progress modes show the version reached and nothing changed at the endpoints', () => {
@@ -240,4 +289,24 @@ test('useTableProps changes each row in its own step: nothing while the host hol
   const last = stepHolds(schedule).at(-1)
   assert.match(at((last.start + last.end) / 2), /data-entity-id="r"[^>]*inert/u)
   assert.doesNotMatch(at(1), /data-entity-id="a"[^>]*inert/u)
+})
+
+test('a value a modified row gains, its column giving an empty string before, is one added pill', () => {
+  // As a renderer's column gives a field one version lacks: an empty string.
+  const login = [...columns, {id: 'login', label: 'Login method', value: item => item.login ?? ''}]
+  const gained = {
+    id: 'g',
+    before: {name: 'app id', owner: 'x'},
+    after: {name: 'app id', owner: 'x', login: 'instagram_login'},
+    status: 'modified',
+  }
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Settings', columns: login, rows: [gained], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  assert.doesNotMatch(diff, /<del/u, 'no empty was pill')
+  assert.match(
+    diff,
+    // Its words break where an identifier may (`BreakableText`).
+    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label"><span class="pk-breakable">instagram_<span class="pk-wbr"><\/span>login<\/span><\/span><\/ins>/u,
+  )
 })

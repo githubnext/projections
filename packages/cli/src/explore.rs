@@ -241,7 +241,8 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
         aspire::scope(&mut definition, id, root, &files, &matched);
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
+        let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed, adopted);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
@@ -271,10 +272,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
                 definition["inputs"]["exclude"] = json!(exclusions);
             }
         }
-        let adopted = authored
-            .iter()
-            .find(|item| item["extractor"] == id || item["id"] == id)
-            .and_then(|item| item["id"].as_str());
+        let adopted = adopted.and_then(|item| item["id"].as_str());
         let mut candidate = candidate(descriptor, id, basis, adopted, definition);
         if let Some(needs) = needs {
             candidate["needs"] = json!(needs);

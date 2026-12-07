@@ -1184,6 +1184,24 @@ test('runChecks names the checks when asked for one that does not exist', async 
   )
 })
 
+test('status-text fails a row in view whose status words are drawn out of view', async () => {
+  const textDriver = texts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'statusText' ? texts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  // A table whose long cell pushed its Change column past the frame: the row says Added only past the edge.
+  const [pushed] = await runChecks(textDriver([{id: 'a', text: 'a Added', outOfView: ['Added']}]), subject, {checks: ['status-text']})
+  assert.equal(pushed.status, 'fail')
+  assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
+  const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
+  assert.equal(shown.status, 'pass', shown.details.join('\n'))
+})
+
 test('status-text expects status after a step only from what that step changes, not the ends of its relationships', async () => {
   // The scaffold's split scenario (`projections init --renderer custom`), with the steps the default comparator gives
   // it: removing checkout's call to billing touches checkout, whose own change (its owner) comes in step 2.

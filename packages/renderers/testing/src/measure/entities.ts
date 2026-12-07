@@ -1,6 +1,7 @@
 // Entities as drawn: samples, texts, fonts, the content's top and legends.
 import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
 import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
+import {hiddenWithin, outOfViewStatus} from './in-view.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
@@ -69,23 +70,19 @@ const statusMarks = '[data-change-status], .badge, .pk-status-text, .pk-status-t
  * element itself is never one, whatever its class: its text is its name; nor is a nested entity.
  */
 function statusTexts(element: Element, opacities: OpacityCache): string[] {
-  return [...element.querySelectorAll(statusMarks)]
-    .filter(
-      part =>
-        !part.hasAttribute('data-entity-id') &&
-        part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
-        !hiddenWithin(part, element),
-    )
+  return statusParts(element)
     .map(part => paintOf(part, opacities).text)
     .filter(text => text !== '')
 }
 
-/** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
-function hiddenWithin(part: Element, element: Element): boolean {
-  for (let node: Element | null = part; node && node !== element; node = node.parentElement) {
-    if (visuallyHidden(node, getComputedStyle(node))) return true
-  }
-  return visuallyHidden(element, getComputedStyle(element))
+/** An entity element's status parts, outermost only and not its nested entities', that aren't for assistive technology. */
+function statusParts(element: Element): Element[] {
+  return [...element.querySelectorAll(statusMarks)].filter(
+    part =>
+      !part.hasAttribute('data-entity-id') &&
+      part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
+      !hiddenWithin(part, element),
+  )
 }
 
 /**
@@ -170,7 +167,12 @@ export function entityTexts(root: Element = document.body): EntityText[] {
       node.getAttribute('aria-label'),
       node.getAttribute('title'),
     ])
-    return {id: element.getAttribute('data-entity-id') ?? '', text: [...labels.filter(Boolean), ...words].join(' ')}
+    const outOfView = outOfViewStatus(element, statusParts(element))
+    return {
+      id: element.getAttribute('data-entity-id') ?? '',
+      text: [...labels.filter(Boolean), ...words].join(' '),
+      ...(outOfView.length ? {outOfView} : {}),
+    }
   })
 }
 

@@ -61,7 +61,8 @@
   column-gap: var(--projections-space-2);
   row-gap: 0;
 }
-.pk .pk-change-pill {
+/* A pill's room (`pk-table-value-room`) takes its geometry, unseen and unmarked (table.css). */
+.pk :is(.pk-change-pill, .pk-table-value-room) {
   appearance: none;
   display: inline-flex;
   align-items: baseline;

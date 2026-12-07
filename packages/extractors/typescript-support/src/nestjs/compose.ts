@@ -15,11 +15,13 @@ export interface Composition {
   graph: Graph
   modules: NestModule[]
   coreProviders: Set<unknown>
+  /** The exports of each repository source loaded as an ES module, which CommonJS's module cache doesn't hold. */
+  esModules: Map<string, unknown>
 }
 
 /** The composed container as an `architecture/v0` extraction. */
 export function compose(input: Composition): Extraction {
-  const classes = applicationClasses(input.root)
+  const classes = applicationClasses(input.root, input.esModules)
   const tokens = tokenIdentities(input.modules, classes)
   const keys = moduleKeys(input.modules, input.coreProviders, tokens.tokenLabel)
   const items = new ArchitectureItems(classes, keys, tokens)

@@ -15,6 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod msbuild;
 mod runtime;
 
 pub(crate) use runtime::runtime_need;

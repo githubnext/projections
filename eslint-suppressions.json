@@ -130,7 +130,7 @@
   },
   "packages/extractors/typescript-support/src/nestjs/application.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/nestjs/entities.ts": {
@@ -2494,11 +2494,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/kit/src/react/data-table-row.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/react/data-table.tsx": {

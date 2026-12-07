@@ -174,6 +174,13 @@ function missingStatus(
     if (!drawn.some(text => statusWords.test(text.text))) {
       failures.push(`${where}, the ${word.toLowerCase()} "${id}" states no status as text (expected "${word}" or another status word).`)
     }
+    // Words drawn for the eye but out of its view say nothing to it: the item shows, its status doesn't.
+    const hidden = drawn.flatMap(text => text.outOfView ?? [])
+    if (hidden.length) {
+      failures.push(
+        `${where}, the ${word.toLowerCase()} "${id}" is in view but its status ("${hidden[0]}") is drawn out of view, past the edge of a box that scrolls or clips it: keep its status in view, as the kit's DataTable keeps its Change column.`,
+      )
+    }
   }
   return failures
 }

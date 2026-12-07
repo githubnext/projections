@@ -359,7 +359,7 @@ fn resources_added_by_helpers_in_other_files_of_the_project() {
 
 /// `layered` is a layered solution's AppHost: every resource is named by a `const string` field of a static class in a
 /// Shared project its project file references for its code, one by a `static readonly string` field there, the
-/// template's `#if` branches each add the database, and a test AppHost beside it is skipped.
+/// template's `#if` branches each add their own database, and a test AppHost beside it is skipped.
 #[test]
 fn names_from_a_referenced_shared_project() {
     let extraction = extract("layered");
@@ -373,18 +373,101 @@ fn names_from_a_referenced_shared_project() {
         .filter(|e| e["kind"] != "app-host")
         .map(|e| e["label"].as_str().unwrap())
         .collect();
+    // Each `#if` branch's database is its own.
+    let (postgres, sqlite) = ("LayeredDb [UsePostgreSQL]", "LayeredDb [!UsePostgreSQL]");
     assert_eq!(
         names,
-        ["LayeredDb", "aca-env", "dbserver", "layered-cache", "webapi", "webfrontend"]
+        [sqlite, postgres, "aca-env", "dbserver", "layered-cache", "webapi", "webfrontend"]
     );
     assert_eq!(entity(&extraction, &id("webapi"))["data"]["project"], "src/Web/Web.csproj");
-    for (from, to) in [("webapi", "LayeredDb"), ("webapi", "layered-cache"), ("webfrontend", "webapi")] {
+    for (from, to) in [
+        ("webapi", postgres),
+        ("webapi", sqlite),
+        ("webapi", "layered-cache"),
+        ("webfrontend", "webapi"),
+    ] {
         assert!(
             relationship(&extraction, "references", &id(from), &id(to)).is_some(),
             "{from} references {to}"
         );
     }
-    assert!(relationship(&extraction, "waits-for", &id("webapi"), &id("LayeredDb")).is_some());
-    assert!(relationship(&extraction, "parent", &id("LayeredDb"), &id("dbserver")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("webapi"), &id(sqlite)).is_some());
+    assert!(relationship(&extraction, "parent", &id(postgres), &id("dbserver")).is_some());
+    assert!(relationship(&extraction, "parent", &id(sqlite), &id("dbserver")).is_none());
+    assert_eq!(entity(&extraction, &id("dbserver"))["data"]["condition"], "UsePostgreSQL");
     assert_eq!(entity(&extraction, &id("webfrontend"))["data"]["conditional"], true);
+}
+
+/// `templated` is a `dotnet new` template's AppHost before and after a change that adds a SQLite branch to its
+/// database choice and makes its frontend optional. The template's options are symbols nothing defines, so each branch
+/// they decide is read as conditional code; the `UseTelemetry` its `Directory.Build.props` defines, an
+/// `Optimized` only a Release build defines and an `#if false` are decided or not as the compiler would.
+#[test]
+fn conditional_compilation_branches_are_each_their_own() {
+    let base = extract("templated/before");
+    let head = extract("templated/after");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    let labels = |extraction: &Value| -> Vec<String> {
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] != "app-host")
+            .map(|e| e["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Each branch's database is its own, under its own server; neither is the first branch's.
+    let postgres = "TemplateDb [UsePostgres]";
+    let sql = "TemplateDb [!UsePostgres && UseSqlServer]";
+    let sqlite = "TemplateDb [!UsePostgres && !UseSqlServer]";
+    assert_eq!(
+        labels(&head),
+        [
+            sqlite,
+            sql,
+            postgres,
+            "api",
+            "cache",
+            "collector",
+            "dbserver [!UsePostgres && UseSqlServer]",
+            "dbserver [UsePostgres]",
+            "frontend",
+            "profiler"
+        ]
+    );
+    let database = entity(&head, &id(sql));
+    assert_eq!(database["kind"], "database");
+    assert_eq!(database["data"]["conditional"], true);
+    assert_eq!(database["data"]["condition"], "!UsePostgres && UseSqlServer");
+    assert_eq!(entity(&head, &id(sqlite))["data"]["method"], "AddSqlite");
+    assert!(relationship(&head, "parent", &id(postgres), &id("dbserver [UsePostgres]")).is_some());
+    assert!(relationship(&head, "parent", &id(sql), &id("dbserver [UsePostgres]")).is_none());
+    for database in [postgres, sql, sqlite] {
+        for kind in ["references", "waits-for"] {
+            let edge = relationship(&head, kind, &id("api"), &id(database)).unwrap_or_else(|| panic!("api {kind} {database}"));
+            assert_eq!(edge["data"]["conditional"], true, "{kind} {database}");
+        }
+    }
+    // A call between `#if` and `#endif` in a chain is conditional; what isn't in a branch isn't.
+    assert_eq!(entity(&head, &id("cache"))["data"]["condition"], "UseRedis");
+    assert_eq!(
+        relationship(&head, "references", &id("api"), &id("cache")).unwrap()["data"]["conditional"],
+        true
+    );
+    assert!(entity(&head, &id("api"))["data"].get("conditional").is_none());
+    // Symbols the project defines decide their branches; one only a conditioned property group defines doesn't.
+    assert!(entity(&head, &id("collector"))["data"].get("conditional").is_none());
+    assert_eq!(entity(&head, &id("profiler"))["data"]["condition"], "Optimized");
+    assert_eq!(head["metadata"]["unresolved"], json!([]));
+
+    // The comparison: the SQLite branch's database arrives, and the frontend becomes conditional.
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    let entity_status = |name: &str| status(&comparison, "entities", |item| item == &json!(id(name)));
+    assert_eq!(entity_status(sqlite), "added");
+    assert_eq!(entity_status("frontend"), "modified");
+    for unchanged in [postgres, sql, "api", "cache", "collector"] {
+        assert_eq!(entity_status(unchanged), "unchanged", "{unchanged}");
+    }
+    let edge = relationship(&head, "references", &id("api"), &id(sqlite)).unwrap()["id"].clone();
+    assert_eq!(status(&comparison, "relationships", |item| item == &edge), "added");
 }

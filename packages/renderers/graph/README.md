@@ -62,27 +62,40 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   with its relationships joined to the card; activating it (a click, a double
   click, Enter or Space) expands it, and the kit draws an expand or collapse
   icon on such cards (`syntheticAction`'s `expanded`)
-  (`src/architecture/collapse.ts`).
+  (`src/architecture/collapse.ts`). The boundary kinds it knows draw their
+  subject icon before their heading or kind line, and so does a summary card
+  standing for one: `module`, `package`, and `host` for an Aspire `app-host`. In
+  an Aspire app model (a document with an `app-host`), so do the resource kinds
+  `aspire-app-model` writes: `host` for a project or external service,
+  `application` for an executable, `workload` for a container, `schema` for a
+  database, database server, cache or storage, `event` for a broker, queue,
+  topic or subscription, `setting` for a parameter or connection string and
+  `credential` for a secret parameter (an environment or other resource draws
+  none). An icon the **Icon** control names from the card's data comes first.
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
   (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a
   resource graph. A card's kind line is its resource type, as code
   (`aws_db_instance`, `virtualNetworks/subnets`), and its label the resource
   name. Modules, resource groups and containment-only parent resources (a
-  virtual network around its subnets) are boundaries. A change is worded as its
-  planned action, as a badge and a word in the status footer: Create, Destroy,
-  Replace (`Replace, create first` when created before destroyed), Update in
-  place, Redeploy, Read, Import, Forget and Moved, so a replacement never reads
-  like an update and a destruction never rests on red alone. An extraction of
-  what configuration declares rather than a plan (`metadata.planned: false`, as
-  `terraform-modules` writes) has no planned actions: its changes keep the plain
-  words (Added, Removed, Modified) and the summary bar counts kinds (resources,
-  variables, outputs, local values) instead of stating a plan. One revision
-  shows each pending action after its type (`aws_db_instance · Replace`). The
-  host's summary bar states the plan, each action with its count, filtering to
-  its resources (below). With the **Dependents** control (on by default),
-  selecting a resource brings forward everything with a path of `references` to
-  it and recedes the rest; the caption says how many resources depend on it.
+  virtual network around its subnets) are boundaries. The kinds of the model
+  that say what something is draw their subject icon: `module`, `namespace` for
+  a resource group and `setting` for a module's input variable (resources, whose
+  kind line is their type, data sources, outputs and local values none). A
+  change is worded as its planned action, as a badge and a word in the status
+  footer: Create, Destroy, Replace (`Replace, create first` when created before
+  destroyed), Update in place, Redeploy, Read, Import, Forget and Moved, so a
+  replacement never reads like an update and a destruction never rests on red
+  alone. An extraction of what configuration declares rather than a plan
+  (`metadata.planned: false`, as `terraform-modules` writes) has no planned
+  actions: its changes keep the plain words (Added, Removed, Modified) and the
+  summary bar counts kinds (resources, variables, outputs, local values) instead
+  of stating a plan. One revision shows each pending action after its type
+  (`aws_db_instance · Replace`). The host's summary bar states the plan, each
+  action with its count, filtering to its resources (below). With the
+  **Dependents** control (on by default), selecting a resource brings forward
+  everything with a path of `references` to it and recedes the rest; the caption
+  says how many resources depend on it.
 
 Graphs are laid out densely with ELK's layered algorithm, in level layers (each
 layer's cards share one top, or one left edge), with each card over the card it

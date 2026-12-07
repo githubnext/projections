@@ -23,6 +23,7 @@ import {markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
+import {fittingIds} from './client/scope.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -81,6 +82,13 @@ export interface RendererClient {
    * is invalid.
    */
   summary: (summary: RendererSummary) => void
+  /**
+   * Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the
+   * context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none.
+   * The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs
+   * are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`).
+   */
+  scope: (context: readonly string[]) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */
   height: (px: number) => void
   /**
@@ -242,6 +250,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       }
       post({type: 'summary', items: summary.items})
     },
+    scope: context => post({type: 'scope', context: fittingIds(context)}),
     height: px => post({type: 'height', px: clamp(px)}),
     aspect: ratio =>
       post({

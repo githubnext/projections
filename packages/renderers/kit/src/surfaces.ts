@@ -5,8 +5,8 @@ import {sampleSpline, type Spline} from './splines.js'
 
 /**
  * What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
- * group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
- * view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+ * group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, a notice across a
+ * view, or a fold of unchanged items), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
  * relationship's line and its arrowhead). The renderer checks read
  * these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
  */

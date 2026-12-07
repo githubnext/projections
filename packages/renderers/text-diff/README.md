@@ -40,14 +40,16 @@ For a comparison with output, the renderer declares one control the host draws,
 ## Comparisons
 
 Each output is a titled panel (the kit's `Group`): its label in a header band
-inside the panel's edge, then its lines. An extraction shows each output as
-plain numbered lines. A comparison shows every output of both revisions in
-extraction order. Its header states its status as text (`+ Added`, `− Removed`,
-`~ Modified`) in a fixed-width cell at the header's end that every output
-reserves, so status never moves the label (a long label ends in an ellipsis,
-with the full label as its tooltip), and a removed output's label is struck
-through; an output whose text didn't change leaves that cell empty and shows as
-plain numbered lines, exactly as in the extraction alone.
+inside the panel's edge, then its lines. A formatted output's label is its
+command, so when every output is formatted each header leads with the `command`
+icon; a prose output (or a view mixing the two) draws none. An extraction shows
+each output as plain numbered lines. A comparison shows every output of both
+revisions in extraction order. Its header states its status as text (`+ Added`,
+`− Removed`, `~ Modified`) in a fixed-width cell at the header's end that every
+output reserves, so status never moves the label (a long label ends in an
+ellipsis, with the full label as its tooltip), and a removed output's label is
+struck through; an output whose text didn't change leaves that cell empty and
+shows as plain numbered lines, exactly as in the extraction alone.
 
 - **Two columns**: before on the left, after on the right, each with its own
   line numbers. A changed line sits beside its replacement; a line on one side

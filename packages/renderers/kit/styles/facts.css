@@ -1,13 +1,15 @@
 /*
  * Facts (`Facts`, `Fact`, and `Fields` on the same rules): a key-value list, the labels muted in a column of their own
- * so every value starts at the same place, each row on one baseline. Value lists (`ValueList`) and text value changes
+ * so every value starts at the same place, each row on one baseline. The labels' column is at most half the list's
+ * width, so a long label (a field name such as `stripeSubscriptionId`) wraps between its words instead of pushing its
+ * value past a card's edge. Value lists (`ValueList`) and text value changes
  * (`ValueChange variant="text"`): values as text, a changed one marked inline in its change's hue (`--pk-change-ink`)
  * with its sign, struck through when it leaves. The hue and strike fade with `--emphasis`, so a change at an endpoint
  * reads plain; the sign stays, muted. No value is boxed.
  */
 .pk .pk-facts {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: var(--projections-space-1) var(--projections-space-3);
   align-items: baseline;
   margin: 0;

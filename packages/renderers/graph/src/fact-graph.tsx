@@ -2,7 +2,7 @@
 import {useEffect, useMemo} from 'react'
 import {GraphCanvas, graphCanvasControls, useLegend, type GraphCanvasProps} from '@githubnext/projections-renderer-kit/react'
 import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
-import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererControl, SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardChanges, cardFacts, drawnKinds, factControls, factFields, parallelKinds, pointerField, withRelationships} from './facts.js'
@@ -18,9 +18,14 @@ export function FactGraph(
     document?: ComparisonModel
     /** The presentation's own controls, declared after the canvas's and before the card facts'. */
     extraControls?: readonly RendererControl[] | undefined
+    /**
+     * The subject icon for a kind the presentation knows (an architecture's `module` boundary), for a card or boundary
+     * whose data names none through the **Icon** control.
+     */
+    kindIcon?: ((entity: Entity) => SubjectIconName | undefined) | undefined
   },
 ) {
-  const {document, extraControls, ...canvas} = props
+  const {document, extraControls, kindIcon, ...canvas} = props
   const {rendererName, declareControls, controls, colorMode} = canvas
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
@@ -58,6 +63,18 @@ export function FactGraph(
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)
+  // The icon a card's data names, else, where its data names none (the field absent or empty), the one its kind has. A
+  // name the kit doesn't draw stays no icon, as the summary bar warns.
+  const cardIcon = useMemo(() => {
+    const named = facts.icon
+    const field = pointerField(icon)
+    if (!kindIcon) return named
+    if (!named || field === undefined) return kindIcon
+    return (entity: Entity) => {
+      const value = entity.data?.[field]
+      return value === undefined || value === null || value === '' ? kindIcon(entity) : named(entity)
+    }
+  }, [facts.icon, kindIcon, icon])
   // A synthetic card (a collapsed boundary's summary) carries the facts its presentation gives it in its `data`.
   return (
     <GraphCanvas
@@ -67,7 +84,7 @@ export function FactGraph(
       badges={facts.badges}
       accent={facts.accent}
       subtitle={facts.subtitle}
-      icon={facts.icon}
+      icon={cardIcon}
       detail={facts.detail ?? canvas.detail}
       relationshipColor={facts.relationshipColor}
     />

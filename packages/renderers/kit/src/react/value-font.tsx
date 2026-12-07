@@ -8,6 +8,17 @@ import type {TextFont} from './type.js'
 /** The font of the values in the `Facts` (or `Fields`) around a row: its `valueFont`. */
 export const ValueFontContext = createContext<TextFont>('text')
 
+/** The font of the labels in the `Facts` around a row: its `labelFont`. */
+export const LabelFontContext = createContext<TextFont>('text')
+
+/**
+ * A row's label in its list's font: a code label (a data key, `stripeSubscriptionId`) wraps between its words
+ * (`BreakableText`), as a code value does, so a long one gives way in the labels' column rather than pushing its value
+ * out of the card.
+ */
+export const labelIn = (font: TextFont, label: ReactNode): ReactNode =>
+  font === 'code' && typeof label === 'string' ? <BreakableText text={label} /> : label
+
 /**
  * A value set as code: marked as an identifier, in the monospace font, and, as text, wrapping only between its words
  * and separators (`BreakableText`), never inside a word.

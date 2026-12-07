@@ -65,10 +65,11 @@ chooses that lockfile; without one of those, the range its `package.json` files
 declare (with pnpm `catalog:` ranges read from `pnpm-workspace.yaml`). Each
 revision a sweep or comparison reads installs its own Node packages from its
 lockfile, so installing `@typescript/typescript6` in your working tree alone
-doesn't meet the need: it stays listed, "installed only in this working tree",
-until `package.json` and the lockfile that add it are committed. Revisions from
-before that commit still lack it; for them, declare a prepare step that installs
-it in `.github/projections/environment.json` (see
+doesn't meet the need: it stays listed, saying this working tree has the install
+but the last commit doesn't, until `package.json` and the lockfile that add it
+are committed. Revisions from before that commit still lack it; for them,
+declare a prepare step that installs it in
+`.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`.
 
@@ -100,9 +101,12 @@ has one.
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or
 configuration first keeps its own proposal, so it can't fail the extraction of
-the others, and so does each package when their tsconfigs include more than
-1,000 sources between them: a program that large outgrows Node's memory and the
-extraction's time. A pattern export that reaches more than 64 modules (such as
+the others. So does a package whose tsconfig reads more than 250 sources
+(JavaScript too, under `allowJs` or `checkJs`), and so does each package when
+their tsconfigs include more than 1,000 sources between them: read together, the
+packages' programs hold all their dependencies' declarations at once, which
+outgrows Node's memory and the extraction's time sooner than any one package
+alone. A pattern export that reaches more than 64 modules (such as
 `"./*": "./src/*"`) isn't expanded either. The proposal lists the package's
 other exports and needs you to name the modules that are its API in
 `inputs.entrypoints`. Modules a pattern reaches that are already another
@@ -146,14 +150,17 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list, where each entry point is checked under the listed tsconfig nearest
   above it, its package's, even when that tsconfig's `include` leaves it out, so
-  each package keeps its own options such as `skipLibCheck`). Without one, each
-  entry point is checked under the nearest `tsconfig.json` above it, so `paths`
-  and `baseUrl` apply, or under strict defaults if there is none. Without entry
-  points either, it uses a root `tsconfig.json` or a strict default program over
-  all source files. A tsconfig in a package selects only that package. Entry
-  points add to the tsconfig's ambient `.d.ts` files instead of replacing them.
-  Imports of referenced projects read their sources without a build; a solution
-  tsconfig (`"files": []` with `references`) covers those projects.
+  each package keeps its own options such as `skipLibCheck`). An entry point a
+  tsconfig doesn't include, such as a declaration bundle, is checked with that
+  tsconfig's options in a program of its own, apart from the sources it was
+  built from. Without one, each entry point is checked under the nearest
+  `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
+  defaults if there is none. Without entry points either, it uses a root
+  `tsconfig.json` or a strict default program over all source files. A tsconfig
+  in a package selects only that package. Entry points add to the tsconfig's
+  ambient `.d.ts` files instead of replacing them. Imports of referenced
+  projects read their sources without a build; a solution tsconfig
+  (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also

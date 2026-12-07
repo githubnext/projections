@@ -12,6 +12,7 @@ import {
   placingContext,
   scopedModel,
 } from '../dist/index.js'
+import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
 
 const ids = items => items.map(entry => (entry.type === 'fold' ? `[${entry.items.join(' ')}]` : entry.item))
 
@@ -280,4 +281,60 @@ test('a subset holds the containers of everything shown, though the scope it was
   // Containers of shown context climb too, and nothing already shown is named again.
   assert.deepEqual([...placingContext(all, new Set(), new Set(['package/module']))], ['package'])
   assert.deepEqual([...placingContext(all, changes, new Set(['package', 'package/module', 'package/module/fn']))], [])
+})
+
+test('what a subset shows beyond the whole Changes scope: the items it names, their owners and containers, never the scope', () => {
+  // A project whose package changed version, as a dependency graph draws it: the project is its root card.
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'project', kind: 'project', label: 'pwsh'},
+      {id: 'json', kind: 'package', label: 'json', data: {version}},
+      {id: 'xml', kind: 'package', label: 'xml'},
+    ],
+    relationships: [
+      {id: 'project>json', kind: 'depends-on', from: 'project', to: 'json'},
+      {id: 'project>xml', kind: 'depends-on', from: 'project', to: 'xml'},
+    ],
+  })
+  const upgraded = comparisonModel(graph('1'), graph('2'), {
+    protocolVersion: 0,
+    changes: [{id: 'json', collection: 'entities', before: ['json'], after: ['json'], status: 'modified', correspondence: 'exact'}],
+    steps: [{changes: ['json']}],
+  })
+  const whole = changesScope(upgraded, {query: '', changesOnly: true, ids: null})
+  // The project isn't the change's context in the comparison, so the host would count it as hidden.
+  assert.deepEqual([...whole.shown], ['json'])
+  const dependents = all => followContext(all, new Set(['json']), {incoming: () => true})
+  assert.deepEqual(subsetContext(upgraded, whole, dependents, 'dependencies').toSorted(), ['project', 'project>json'])
+  // Without a renderer's own context, the package's owner is still shown; what the scope shows is never named again.
+  assert.deepEqual(subsetContext(upgraded, whole, undefined, 'graph'), ['project'])
+  const shown = {changes: whole.changes, shown: new Set([...whole.shown, 'project', 'project>json'])}
+  assert.deepEqual(subsetContext(upgraded, shown, dependents, 'dependencies'), [])
+  // What the host is told is drawn: the subset's rows beyond the scope, the relationship it keeps between them too.
+  assert.deepEqual(drawnBeyondScope(upgraded, 'omit', undefined, 'graph').toSorted(), ['project', 'project>json'])
+})
+
+test("what a subset draws beyond the scope follows its parts: kept whole they are drawn, folded or left out they aren't", () => {
+  // `orders` gains a column: the table is its owner, and its other columns are its parts.
+  const drawn = parts => drawnBeyondScope(schemaModel, parts, undefined, 'database').toSorted()
+  const scope = changesScope(schemaModel, {query: '', changesOnly: true, ids: null})
+  for (const id of drawn('whole')) assert.equal(scope.shown.has(id), false, id)
+  assert.ok(drawn('whole').includes('orders.id'))
+  assert.equal(drawn('omit').includes('orders.id'), false)
+  assert.equal(drawn('fold').includes('orders.id'), false)
+  assert.equal(
+    drawn('fold').some(id => id.startsWith('pk-fold:')),
+    false,
+  )
+  assert.deepEqual(
+    drawnBeyondScope(
+      comparisonModel(schemaBefore, schemaBefore, {protocolVersion: 0, changes: [], steps: []}),
+      'omit',
+      undefined,
+      'database',
+    ),
+    [],
+  )
 })

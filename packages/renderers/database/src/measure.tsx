@@ -48,6 +48,7 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
         edge: Number.parseFloat(getComputedStyle(element).getPropertyValue('--projections-border-width')) || 1,
         headerPad: px('header', 'padding-left'),
         headerGap: px('header', 'column-gap'),
+        headerIcon: width('.database-header-icon') + px('.database-header-icon', 'margin-inline-end'),
         // A status part: an icon 1em square, 0.3em before its word (the kit's .pk-status-part); parts are a gap apart.
         statusIcon: 1.3 * Number.parseFloat(status.fontSize),
         statusGap: Number.parseFloat(status.columnGap) || 8,
@@ -77,6 +78,7 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
     <div ref={root} className="database-measure" aria-hidden="true" inert>
       <div className="database-measure-card">
         <header className="database-measure-header">
+          <span className="database-header-icon" data-icon="table" />
           <span className="entity-link" data-measure="name" {...identifier}>
             M
           </span>

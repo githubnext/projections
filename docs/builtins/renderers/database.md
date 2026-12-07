@@ -44,20 +44,21 @@ Built-in extractors that use it by default:
 
 ## What it draws
 
-- **Tables** appear as cards with the table name at the top and one row per
-  column underneath. Each column shows the most specific type available (its
-  native database type like `varchar(200)` when the extractor provides it),
-  followed by `?` if nullable, with the underlying declared type in a tooltip.
-  Primary keys sort first, then foreign keys, then the remaining columns
-  alphabetically.
+- **Tables** appear as cards with the table name at the top, led by a muted
+  table icon, and one row per column underneath. Each column shows the most
+  specific type available (its native database type like `varchar(200)` when the
+  extractor provides it), followed by `?` if nullable, with the underlying
+  declared type in a tooltip. Primary keys sort first, then foreign keys, then
+  the remaining columns alphabetically.
 - **Keys.** Single-column primary and foreign keys appear inline as `PK` or `FK`
   markers on their column. Composite primary keys, unique keys, indexes, and
   check constraints appear as rows beneath the columns, showing their kind
   (`PK`, `FK`, `UK`, `IX`, `CK`), the columns they cover, and their name when it
   differs from the column list (such as `IX_Users_Email`).
-- **Views and enums.** Views render as dashed-border cards labeled _view_. Enums
-  render as cards labeled _enum_ with one row per value, and any column typed by
-  an enum connects to it with a dotted line.
+- **Views and enums.** Views render as dashed-border cards labeled _view_, with
+  the table icon, since a view is queried as one. Enums render as cards labeled
+  _enum_, led by the code icon of a type, with one row per value, and any column
+  typed by an enum connects to it with a dotted line.
 - **Foreign keys** connect the dependent column to its referenced column, routed
   cleanly around other cards. Implicit many-to-many relations (as in Prisma)
   link the two table headers without arrowheads. Referenced tables sit on the

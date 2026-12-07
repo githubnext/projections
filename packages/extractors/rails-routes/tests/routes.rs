@@ -313,40 +313,45 @@ end
         .filter(|e| e["kind"] == "scope")
         .map(|e| (e["id"].as_str().unwrap(), e["label"].as_str().unwrap()))
         .collect();
-    // Every constrained block, in the order they're declared, the second at `/` numbered after the first.
+    // Every constrained block, in the order they're declared: a `constraints` block by its path and keys, the second
+    // with the same keys at `/` numbered after the first, and a namespace by its path.
     assert_eq!(
         scopes,
         [
-            ("scope:web:/", "/"),
-            ("scope:web:/photos", "/photos"),
-            ("scope:web:/ #2", "/"),
+            ("scope:web:/ subdomain", "/"),
+            ("scope:web:/photos format", "/photos"),
+            ("scope:web:/ subdomain #2", "/"),
             ("scope:web:/admin", "/admin"),
         ]
     );
     assert_eq!(
-        row(&before, "scope:web:/"),
+        row(&before, "scope:web:/ subdomain"),
         ("constraints subdomain: \"api\"".into(), Value::Null, 2)
     );
     assert_eq!(
         row(&before, "scope:web:/admin"),
-        ("constraints ip: /10\\./".into(), "scope:web:/ #2".into(), 11)
+        ("constraints ip: /10\\./".into(), "scope:web:/ subdomain #2".into(), 11)
     );
     // A resource's constraint stays its routes' own, inside a constrained block too.
     assert_eq!(
         row(&before, "route:web:/photos/:id GET"),
-        ("photos#show as photo constraints id: /\\d+/".into(), "scope:web:/".into(), 3)
+        (
+            "photos#show as photo constraints id: /\\d+/".into(),
+            "scope:web:/ subdomain".into(),
+            3
+        )
     );
     assert_eq!(
         row(&before, "route:web:/photos/:id/preview GET"),
         (
             "photos#preview as preview_photo constraints id: /\\d+/".into(),
-            "scope:web:/photos".into(),
+            "scope:web:/photos format".into(),
             5
         )
     );
     assert_eq!(
         row(&before, "route:web:/status GET"),
-        ("status#show as status".into(), "scope:web:/".into(), 8)
+        ("status#show as status".into(), "scope:web:/ subdomain".into(), 8)
     );
     assert_eq!(row(&before, "route:web:/admin/users GET").1, Value::from("scope:web:/admin"));
     assert_eq!(row(&before, "route:web:/about GET").1, Value::Null);
@@ -360,8 +365,100 @@ end
             .map(|(old, _)| old["id"].as_str().unwrap().to_owned())
             .collect()
     };
-    assert_eq!(changed(draw("api2", "admin")), ["scope:web:/"]);
-    assert_eq!(changed(draw("api", "staff")), ["scope:web:/ #2"]);
+    assert_eq!(changed(draw("api2", "admin")), ["scope:web:/ subdomain"]);
+    assert_eq!(changed(draw("api", "staff")), ["scope:web:/ subdomain #2"]);
+}
+
+/// A scope's ID comes from what it is, not where it's declared: a `constraints` block is identified by its path and the
+/// keys it constrains (or a constraint object), a `scope`, `namespace` or `controller` block by its path. Wrapping the
+/// routes in a new constrained block, or adding a block before the others, leaves every other scope's ID as it was.
+#[test]
+fn a_new_constrained_block_keeps_the_other_scopes_ids() {
+    let inflections = Inflections::default();
+    let none = |_: &str| Ok(None);
+    let draw = |outer: &str, first: &str| {
+        let source = format!(
+            r#"Rails.application.routes.draw do
+  scope format: "html"{outer} do
+{first}    constraints id: DOMAINS do
+      get "/domains/:id" => "domains#show"
+    end
+    constraints identifier: ORIGINS do
+      get "/origins/:identifier" => "origins#show"
+    end
+    constraints AdminConstraint.new(role: :admin) do
+      get "/admin" => "admin#index"
+    end
+    namespace :mod do
+      constraints id: DOMAINS do
+        patch "/domains/:id" => "domains#update"
+      end
+    end
+    get "/~:user" => "users#show"
+  end
+end
+"#
+        );
+        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+            .unwrap()
+            .0
+    };
+    let scopes = |entities: &[Value]| -> Vec<(String, Value)> {
+        entities
+            .iter()
+            .filter(|e| e["kind"] == "scope")
+            .map(|e| (e["id"].as_str().unwrap().to_owned(), e["data"]["scope"].clone()))
+            .collect()
+    };
+    let before = draw("", "");
+    assert_eq!(
+        scopes(&before),
+        [
+            ("scope:web:/ id".into(), Value::Null),
+            ("scope:web:/ identifier".into(), Value::Null),
+            ("scope:web:/ AdminConstraint.new".into(), Value::Null),
+            ("scope:web:/mod id".into(), Value::Null),
+        ]
+    );
+    // An enclosing constrained block and a new `constraints` block before the others: each existing scope keeps its
+    // ID, now inside the new block.
+    let after = draw(
+        ",\n    constraints: {\n      user: USERNAME\n    }",
+        "    constraints format: :json do\n      get \"/feed\" => \"feeds#show\"\n    end\n",
+    );
+    let outer = Value::from("scope:web:/");
+    assert_eq!(
+        scopes(&after),
+        [
+            ("scope:web:/".into(), Value::Null),
+            ("scope:web:/ format".into(), outer.clone()),
+            ("scope:web:/ id".into(), outer.clone()),
+            ("scope:web:/ identifier".into(), outer.clone()),
+            ("scope:web:/ AdminConstraint.new".into(), outer.clone()),
+            ("scope:web:/mod id".into(), outer.clone()),
+        ]
+    );
+    // Each existing scope's constraints stay its own, not another's.
+    let constraints = |entities: &[Value], id: &str| entities.iter().find(|e| e["id"] == id).unwrap()["data"]["constraints"].clone();
+    for id in [
+        "scope:web:/ id",
+        "scope:web:/ identifier",
+        "scope:web:/ AdminConstraint.new",
+        "scope:web:/mod id",
+    ] {
+        assert_eq!(constraints(&before, id), constraints(&after, id), "{id}");
+    }
+    // A route in an existing block still names that block.
+    let scope_of = |entities: &[Value]| entities.iter().find(|e| e["id"] == "route:web:/admin GET").unwrap()["data"]["scope"].clone();
+    assert_eq!(scope_of(&before), Value::from("scope:web:/ AdminConstraint.new"));
+    assert_eq!(scope_of(&after), scope_of(&before));
+    // A key the enclosing block gains, or a new value for a block's key, changes no scope's ID.
+    let ids = |entities: &[Value]| -> Vec<String> { scopes(entities).into_iter().map(|(id, _)| id).collect() };
+    let grown = draw(
+        ",\n    constraints: {\n      page: /\\d+/,\n      user: USERNAME\n    }",
+        "    constraints format: :xml do\n      get \"/feed\" => \"feeds#show\"\n    end\n",
+    );
+    assert_eq!(ids(&grown), ids(&after));
 }
 
 /// A scope's shared requirements reach only the routes with those segments, as Rails applies them, so editing one key of

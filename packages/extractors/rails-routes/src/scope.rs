@@ -43,6 +43,27 @@ pub struct Constraint {
     pub own: bool,
 }
 
+/// A `constraints` block's (`keyed`) identity: the keys it constrains, sorted, then each constraint object or lambda as written up
+/// to its arguments or block (`AdminConstraint.new`, `lambda`), so changing a value modifies the block rather than
+/// replacing it, and adding another block doesn't renumber it.
+pub fn identity(constraints: &[Constraint], keyed: bool) -> Option<String> {
+    if !keyed {
+        return None;
+    }
+    let mut keys: Vec<&str> = constraints.iter().filter_map(|c| c.key.as_deref()).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let objects = constraints.iter().filter(|c| c.key.is_none()).map(|c| {
+        // Grouping parentheses, `((AdminConstraint.new(role: :admin)))`, aren't part of the object.
+        let text = c.text.trim().trim_start_matches(|ch: char| ch == '(' || ch.is_whitespace());
+        match text.split(|ch: char| ch.is_whitespace() || matches!(ch, '(' | ')' | '{')).next() {
+            Some(head) if !head.is_empty() => head,
+            _ => c.text.trim(),
+        }
+    });
+    Some(keys.into_iter().chain(objects).collect::<Vec<_>>().join(", "))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Frame {
     pub path: String,
@@ -153,7 +174,37 @@ impl Frame {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_path;
+    use super::{Constraint, identity, normalize_path};
+
+    #[test]
+    fn identifies_a_constraints_block_by_its_keys_or_objects() {
+        let constraint = |key: Option<&str>, text: &str| Constraint {
+            key: key.map(str::to_owned),
+            text: text.to_owned(),
+            regexp: false,
+            own: false,
+        };
+        let of = |constraints: &[Constraint]| identity(constraints, true).unwrap();
+        assert_eq!(
+            of(&[
+                constraint(Some("subdomain"), "subdomain: \"api\""),
+                constraint(Some("id"), "id: /\\d+/")
+            ]),
+            "id, subdomain"
+        );
+        for (text, head) in [
+            ("AdminConstraint.new(role: :admin)", "AdminConstraint.new"),
+            ("((AdminConstraint.new(role: :staff)))", "AdminConstraint.new"),
+            ("lambda { |request| request.ssl? }", "lambda"),
+            ("(->(request) { request.ssl? })", "->"),
+            ("((AdminConstraint.new))", "AdminConstraint.new"),
+            ("DOMAINS", "DOMAINS"),
+            ("(DOMAINS)", "DOMAINS"),
+        ] {
+            assert_eq!(of(&[constraint(None, text)]), head, "{text}");
+        }
+        assert_eq!(identity(&[constraint(Some("ip"), "ip: /10\\./")], false), None);
+    }
 
     #[test]
     fn normalizes_paths_as_actiondispatch_does() {

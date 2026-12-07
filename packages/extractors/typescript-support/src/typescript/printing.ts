@@ -105,6 +105,25 @@ export function withoutOptionality(checker: ts.TypeChecker, value: ts.Type, at: 
   return rest.length < value.types.length ? rest : undefined
 }
 
+/**
+ * A parameter's name as a declaration file writes it: an identifier, or a destructuring pattern (`{ id, name }`,
+ * `[first, ...rest]`) without its default values, which are its implementation's.
+ */
+export function parameterName(name: ts.BindingName): string {
+  if (ts.isIdentifier(name)) return name.text
+  const element = (item: ts.ArrayBindingElement): string => {
+    if (ts.isOmittedExpression(item)) return ''
+    const property = item.propertyName ? `${printNode(item.propertyName)}: ` : ''
+    return `${item.dotDotDotToken ? '...' : ''}${property}${parameterName(item.name)}`
+  }
+  const elements = name.elements.map(element)
+  // A trailing hole needs its comma: `[first, ,]` takes two elements, `[first, ]` one.
+  const last = name.elements.at(-1)
+  const hole = last !== undefined && ts.isOmittedExpression(last)
+  if (ts.isArrayBindingPattern(name)) return `[${elements.join(', ')}${hole ? ',' : ''}]`
+  return elements.length ? `{ ${elements.join(', ')} }` : '{}'
+}
+
 /** An enum member's own value, as its enum's declaration is written: never spelled by the enum's name. */
 export function enumValue(symbol: ts.Symbol, value: ts.Type): string | undefined {
   if (!(symbol.flags & ts.SymbolFlags.EnumMember)) return undefined

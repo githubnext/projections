@@ -2,7 +2,14 @@ import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
-import {ChangeStatus, StatusNotice, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {
+  ChangeStatus,
+  Icon,
+  StatusNotice,
+  ValueChange,
+  type RendererProps,
+  useSelectControl,
+} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
@@ -336,7 +343,15 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   )
 }
 
-/** A card's header: its name whole (wrapping where the frame is too narrow), its kind and its status. */
+/**
+ * The subject a card is, as the icon before its name: a table, or a view, which is queried as one (its kind word says
+ * which), or an enum, a type.
+ */
+export function cardIcon(entity: Entity): 'table' | 'symbol' {
+  return entity.kind === 'enum' ? 'symbol' : 'table'
+}
+
+/** A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status. */
 function CardHeader({card, entity, header, status}: {card: Card; entity: Entity; header: number; status: number}) {
   const selectControl = useSelectControl()
   const {props, diff, wrap, change, text} = card
@@ -359,6 +374,7 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
         {...(renamed ? {title: `${entity.label} (was ${renamed})`} : {})}
         {...identifier}
       >
+        <Icon name={cardIcon(entity)} className="database-header-icon" />
         {renamed ? (
           <ValueChange
             layout={headerFits ? 'inline' : 'stacked'}

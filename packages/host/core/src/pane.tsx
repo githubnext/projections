@@ -45,6 +45,11 @@ export interface PaneState {
   legend?: RendererLegend
   /** The renderer's words for the summary bar (its `summary`), when it sent any. */
   summary?: SummaryItem[]
+  /**
+   * The unchanged items the renderer draws in the Changes scope beyond the host's (its `scope`), which the host doesn't
+   * count as hidden; absent when it reported none.
+   */
+  scopeContext?: string[]
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**
@@ -159,6 +164,7 @@ export function RendererPane(props: RendererPaneProps) {
         case 'height':
         case 'legend':
         case 'summary':
+        case 'scope':
         case 'error':
           send(event)
           break

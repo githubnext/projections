@@ -4,8 +4,12 @@ import type {AccentFamily, ChangeFamily, PaneMark} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {familyHues, paintsOf} from './accents/hues.js'
 import {edgeHues} from './accents/edges.js'
+import {inlineRun} from './text-runs.js'
 
-/** A status shown on screen: a text node that is only a status word, so a name that contains one isn't status. */
+/**
+ * A status shown on screen: text that is only a status word, in a run of text that is only that word too (see
+ * `inlineRun`), so a name that contains one isn't status, even where it is set a word to a text node (`BreakableText`).
+ */
 const shownStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\s*$/u
 /** A status said to assistive technology: hidden text that starts with one ("Added: ", "Renamed and modified"). */
 const saidStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\b/u
@@ -55,7 +59,8 @@ export function paneMarks(): PaneMark[] {
         continue
       }
       const word = visible(parent) ? shownStatus.exec(text)?.[1] : undefined
-      if (!word) continue
+      // A word in a status mark (`data-change-status`) is status; elsewhere, only a word that is its whole run.
+      if (!word || !(parent.closest('[data-change-status]') || shownStatus.test(inlineRun(node, unit)))) continue
       shown.push(word)
       const range = document.createRange()
       range.selectNodeContents(node)

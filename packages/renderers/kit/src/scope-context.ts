@@ -2,6 +2,7 @@
 // relationships its domain draws them along.
 import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
+import {changesScope, isFold, scopedModel, type ScopedParts} from './scope.js'
 import {sides} from './scope-parts.js'
 
 /** Which relationships `followContext` follows, by kind: to an item's sources (`incoming`), or its targets (`outgoing`). */
@@ -112,4 +113,38 @@ export function placingContext(model: ComparisonModel, changes: ReadonlySet<stri
     for (const parent of containers.get(id) ?? []) if (!shown.has(parent) && !found.has(parent)) stack.push(parent)
   }
   return found
+}
+
+/** What a subset renderer names to place its changes (`MountOptions.scope` `context`). */
+export type NamedContext = (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
+
+/**
+ * What a subset canvas shows beyond a Changes scope, as context: the items the renderer names (`named`) that the scope
+ * doesn't show, then what places them and the scope's own (`placingContext`). Returns their row IDs, none the scope
+ * shows.
+ */
+export function subsetContext(
+  model: ComparisonModel,
+  scope: {changes: ReadonlySet<string>; shown: ReadonlySet<string>},
+  named: NamedContext | undefined,
+  renderer: string,
+): string[] {
+  const more = named ? [...new Set(named(model, scope.changes, renderer))].filter(id => !scope.shown.has(id)) : []
+  const shown = more.length ? new Set([...scope.shown, ...more]) : scope.shown
+  return [...more, ...placingContext(model, scope.changes, shown)]
+}
+
+/**
+ * What a subset canvas draws of the whole Changes scope beyond the scope itself, as the host should count it: every row
+ * of its model (`scopedModel` of the scope and its `subsetContext`, with the renderer's `parts` policy) the scope doesn't
+ * show, entities and relationships alike, but not the folds standing for parts it leaves out. Empty outside a
+ * comparison.
+ */
+export function drawnBeyondScope(model: ComparisonModel, parts: ScopedParts, named: NamedContext | undefined, renderer: string): string[] {
+  const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+  if (!scope) return []
+  const extra = subsetContext(model, scope, named, renderer)
+  const shown = extra.length ? new Set([...scope.shown, ...extra]) : scope.shown
+  const drawn = scopedModel(model, shown, parts).model
+  return [...drawn.entities, ...drawn.relationships].map(row => row.id).filter(id => !scope.shown.has(id) && !isFold(id))
 }

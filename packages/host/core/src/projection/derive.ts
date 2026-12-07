@@ -15,7 +15,7 @@ import {themeStyle} from '../theme.js'
 import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
 import {createHostEnvironment, noMedia, type Media} from './environment.js'
-import {createRowFilter, filterActions, filterState} from './filtering.js'
+import {bothPanesDrawn, createRowFilter, filterActions, filterState} from './filtering.js'
 import {initialInteraction, type Interaction, type InteractionEvent} from './interaction.js'
 import {createMemos} from './memo.js'
 import {paintState, type PaintState} from './paint.js'
@@ -210,6 +210,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const violatingOf = byValue<string[]>()
   const resolvedFilterOf = memo(resolveSummaryFilter)
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
+  const drawnOf = memo(bothPanesDrawn)
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
@@ -253,9 +254,18 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const annotationMarks = marksOf(mergedOf(placed.marks, verified.marks))
     const violatingRows = violatingOf(verified.marks.filter(mark => mark.tone === 'attention').map(mark => mark.id))
     const rowFilters = {...filters, summaryFilter: resolvedFilterOf(filters.summaryFilter, verification, violatingRows)}
-    const summaryItems = twoPaneMode(mode) ? (panes.after.summary ?? panes.before.summary) : panes.main.summary
+    const reporting = twoPaneMode(mode) ? [panes.after, panes.before] : [panes.main]
+    const summaryItems = reporting.find(pane => pane.summary)?.summary
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
-    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, rowFilters, summary, changesScope)
+    // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
+    // Each pane's own, together: a pane may draw context the other doesn't.
+    const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
+    const {
+      visibleRows,
+      filter,
+      counts: scopeCounts,
+      hidden: scopeHidden,
+    } = rowFilter(rows, subject, rowFilters, summary, changesScope, drawnContext)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls

@@ -987,7 +987,8 @@ fn a_subpath_its_declaration_bundle_declares_no_module_for_is_left_out() {
         ("kit/tsconfig.json", r#"{"include": ["src"]}"#),
         (
             "kit/types/index.d.ts",
-            "declare module 'kit' {\n  export const kit: number;\n}\n\ndeclare module 'kit/node' {\n  export const node: number;\n}\n",
+            // A global namespace after the modules, whose members are exported within it, as SvelteKit's `App` is.
+            "/// <reference types=\"svelte\" />\ndeclare module 'kit' {\n  export const kit: number;\n}\n\ndeclare module 'kit/node' {\n  export const node: number;\n}\n\ndeclare namespace App {\n  export interface Locals {}\n}\n\n//# sourceMappingURL=index.d.ts.map\n",
         ),
         ("kit/src/index.js", "export const kit = 1;"),
         ("kit/src/node.js", "export const node = 1;"),

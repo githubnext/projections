@@ -27,7 +27,6 @@ import {
   Plug,
   Puzzle,
   RadioTower,
-  Route,
   Settings,
   Sparkle,
   Server,
@@ -363,9 +362,11 @@ type PartIconName = keyof typeof partIconSvgs
 
 /**
  * The Lucide icon (ISC license) drawn for each outline icon by default, the default UI's icon set. The subjects follow
- * Primer Octicons' metaphors in Lucide's drawing (a host can send Octicons themselves): `route` Lucide's route, since
- * `network` is the globe; `module` the puzzle piece, since `namespace` is the stack; `setting` the gear, and `settings`
- * (the note) too, as the graph card icon and the VS Code codicon of that name are.
+ * Primer Octicons' metaphors in Lucide's drawing (a host can send Octicons themselves): `route` the globe, an endpoint
+ * reached over the web, as `network` is (two names may share a glyph when no view needs them told apart, and none
+ * does: routes are an API's, a network a workflow's or a policy's); `module` the puzzle piece, since `namespace` is
+ * the stack; `setting` the gear, and `settings` (the note) too, as the graph card icon and the VS Code codicon of that
+ * name are.
  */
 const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconNode> = {
   warning: TriangleAlert,
@@ -398,7 +399,7 @@ const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconN
   bytecode: Binary,
   namespace: Layers,
   application: AppWindow,
-  route: Route,
+  route: Globe,
   command: Terminal,
   package: Package,
   table: Table,

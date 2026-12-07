@@ -291,15 +291,15 @@ function secrets(data: Data): Value[] {
 
 /** The card's sections, in the order a reviewer reads a workflow: what starts it, what it reaches, what it writes, what it may spend, what it loads. */
 export const sectionSpecs: readonly SectionSpec[] = [
-  {id: 'triggers', title: 'Starts on', icon: 'process', empty: 'nothing', read: triggers},
-  {id: 'tools', title: 'Tools', icon: 'settings', empty: 'none', read: tools},
+  {id: 'triggers', title: 'Starts on', icon: 'event', empty: 'nothing', read: triggers},
+  {id: 'tools', title: 'Tools', icon: 'plugin', empty: 'none', read: tools},
   {id: 'repos', title: 'Repositories', icon: 'host', empty: 'no GitHub tool', read: repos},
-  {id: 'bash', title: 'Bash', icon: 'process', empty: 'off', read: bash},
+  {id: 'bash', title: 'Bash', icon: 'command', empty: 'off', read: bash},
   {id: 'network', title: 'Network', icon: 'network', empty: 'none', read: network},
   {id: 'permissions', title: 'Permissions', icon: 'policy', empty: 'GitHub’s defaults', read: permissions},
   {id: 'outputs', title: 'Writes', icon: 'file', empty: 'nothing', read: outputs},
   {id: 'budgets', title: 'Budgets', icon: 'agent', empty: 'gh-aw’s defaults', read: budgets},
-  {id: 'custom', title: 'Custom steps', icon: 'process', empty: 'none', read: custom},
+  {id: 'custom', title: 'Custom steps', icon: 'job', empty: 'none', read: custom},
   {id: 'loads', title: 'Loads', icon: 'module', empty: 'nothing', read: loads},
   {id: 'secrets', title: 'Secrets', icon: 'credential', empty: 'none', read: secrets},
   {id: 'other', title: 'Also changed', icon: 'changed', empty: 'nothing', read: otherChanges},

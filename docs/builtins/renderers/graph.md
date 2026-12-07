@@ -121,7 +121,16 @@ resources) has only `contains` relationships to children that have no other
 parent, it renders as a dashed boundary labeled along its top edge instead of a
 separate card with arrows. All other relationships remain arrows crossing those
 boundaries. Boundary containment edges are left out of the summary bar, as are
-modules, packages or AppHosts when every one of them renders as a boundary.
+modules, packages or AppHosts when every one of them renders as a boundary. A
+boundary's label, and the kind line of a module, package or AppHost card or of
+the summary card that stands for one, leads with a small muted icon for what it
+is (a puzzle piece for a module, a box for a package, a server for an AppHost).
+In an Aspire app model each resource's kind line does too: a server for a
+project or external service, a window for an executable, a container, a cylinder
+for a database, database server, cache or storage, a radio tower for a broker,
+queue, topic or subscription, and a gear for a parameter or connection string (a
+key for a secret parameter). A card's data can name another through the **Icon**
+control.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -150,10 +159,13 @@ Draws cloud resources following the
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries. An extraction of
-what configuration declares rather than a plan (`metadata.planned: false`, as
-`terraform-modules` writes) keeps the plain change words (Added, Removed,
-Modified) and states no plan in the summary bar.
+as a virtual network around its subnets) render as boundaries. A module (its
+boundary label or card), a resource group and a module's input variable lead
+with a small muted icon for what they are: a puzzle piece, a stack of layers and
+a gear. A resource's kind line is its type, an open set, so it draws none. An
+extraction of what configuration declares rather than a plan
+(`metadata.planned: false`, as `terraform-modules` writes) keeps the plain
+change words (Added, Removed, Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is

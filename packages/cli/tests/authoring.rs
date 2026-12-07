@@ -3028,8 +3028,7 @@ fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
         )
         .unwrap();
     }
-    let note =
-        "installed only in this working tree: every revision a sweep or comparison reads installs its own Node packages from its lockfile";
+    let note = "this working tree has the install, but the last commit doesn't";
     let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
     assert!(listed.to_string().contains(note), "explore says it: {listed}");
 

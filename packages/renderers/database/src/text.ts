@@ -24,6 +24,8 @@ export interface TextChrome {
   edge: number
   headerPad: number
   headerGap: number
+  /** The subject icon before a card's name (`table`, `symbol`) and the gap after it. */
+  headerIcon: number
   /** A status part's icon and the gap after it, and the gap between parts. */
   statusIcon: number
   statusGap: number
@@ -43,6 +45,7 @@ export const defaultChrome: TextChrome = {
   edge: 1,
   headerPad: 12,
   headerGap: 12,
+  headerIcon: 22,
   statusIcon: 15.6,
   statusGap: 8,
   rowPadLeft: 8,
@@ -216,8 +219,8 @@ export function createTextSizer(
   const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece) + slack)
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
   const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
-  /** A header's padding and the card's edges, across. */
-  const headerChrome = 2 * (chrome.edge + chrome.headerPad)
+  /** A header's padding, its subject icon and the card's edges, across. */
+  const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
   const pill = (text: string) => width('type', text) + chrome.pillPad
   const arrow = () => width('kind', '→') + 2 * chrome.valueGap
   /** One line's width for a row's text (the columns and the name of a key, a column's name and type). */

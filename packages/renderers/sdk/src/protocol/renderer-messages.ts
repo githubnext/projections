@@ -67,6 +67,17 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     const items = parseSummaryItems(message.items)
     return items ? {type: 'summary', items} : undefined
   },
+  scope(message) {
+    if (!keys(message, [...envelopeKeys, 'context'])) return undefined
+    const {context} = message
+    if (!Array.isArray(context) || context.length > rendererLimits.filterIds) return undefined
+    const ids: string[] = []
+    for (const id of context) {
+      if (!text(id) || !id) return undefined
+      ids.push(id)
+    }
+    return {type: 'scope', context: ids}
+  },
   height(message) {
     if (!keys(message, [...envelopeKeys, 'px']) || !finite(message.px) || message.px < 0) return undefined
     return {type: 'height', px: message.px}

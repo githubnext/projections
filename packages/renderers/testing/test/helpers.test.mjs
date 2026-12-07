@@ -362,6 +362,43 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
   assert.match(loose.details[0], /shows "Added"/u)
 })
 
+test('quiet-endpoints reads a status word in the name of what an item relates as a name', async () => {
+  const job = 'job:send.recipient.removed.email'
+  const link = `enqueues:admin->${job}`
+  const jobs = {
+    ...extraction([]),
+    entities: [
+      {id: 'enqueuer:admin', kind: 'enqueuer', label: 'admin'},
+      {id: job, kind: 'job', label: 'Send Recipient Removed Email'},
+    ],
+    relationships: [{id: link, kind: 'enqueues', from: 'enqueuer:admin', to: job, data: {}}],
+  }
+  const related = {
+    mode: 'comparison',
+    before: jobs,
+    after: jobs,
+    comparison: {protocolVersion: 0, changes: [], steps: []},
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
+        : []
+    return (await runChecks(driver, related, {checks: ['quiet-endpoints']}))[0]
+  }
+  // A relationship row drawn with its target's name, and the enqueuer's card holding that row.
+  const named = await run([
+    {key: link, id: link, text: 'enqueues Send Recipient Removed Email'},
+    {key: 'enqueuer:admin', id: 'enqueuer:admin', text: 'admin enqueues Send Recipient Removed Email', parts: [link]},
+  ])
+  assert.equal(named.status, 'pass', named.details.join('\n'))
+  // A status word no name it draws holds still fails.
+  const loose = await run([{key: link, id: link, text: 'enqueues Send Recipient Removed Email Added'}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
 test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
   const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
   const run = async units => {

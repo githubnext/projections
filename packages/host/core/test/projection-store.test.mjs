@@ -2,7 +2,7 @@
 // controlled settings, the modes and controls a renderer declares.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createProjection} from '../dist/index.js'
+import {createProjection, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -108,6 +108,46 @@ test('a renderer that ignores the Changes scope opens on All, and nothing is sai
   assert.equal(honoring.snapshot().changesScope, true)
   assert.equal(honoring.snapshot().scope, 'changes')
   assert.equal(honoring.snapshot().scopeCounts.hidden, 1)
+})
+
+test('what the renderer draws beyond the Changes scope, to place its changes, is not said to be hidden', () => {
+  const {snapshot} = started()
+  const honoring = capabilities({filter: true, changesScope: true})
+  report(snapshot, ready({capabilities: honoring}))
+  assert.deepEqual(
+    snapshot().scopeHidden.map(hidden => hidden.count),
+    [1],
+  )
+  // The renderer draws the unchanged `web` as context (a subset renderer's own, say): nothing is left out.
+  report(snapshot, ready({capabilities: honoring, scopeContext: ['web', 'gone']}))
+  assert.deepEqual(snapshot().scopeHidden, [])
+  assert.equal(snapshot().scopeCounts.hidden, 0)
+  // The host's own views list it too; the renderer, which draws it already, is sent the scope as it was.
+  assert.deepEqual(
+    snapshot().visibleRows.map(row => row.id),
+    ['api', 'web'],
+  )
+  assert.deepEqual(snapshot().stage.filter.scope, ['api'])
+  assert.equal(scopeHiddenShort(snapshot().scopeHidden), undefined)
+  // In side by side, each pane's report counts: what only the before pane draws isn't hidden either.
+  snapshot().stage.onPaneState.after(ready({capabilities: honoring, scopeContext: ['gone']}))
+  assert.deepEqual(snapshot().scopeHidden, [])
+  // A pane state without the report draws nothing beyond the scope.
+  report(snapshot, ready({capabilities: honoring}))
+  assert.equal(snapshot().scopeCounts.hidden, 1)
+})
+
+test("the bar's short words for what is hidden name its kind, or items when kinds mix; the tooltip names each", () => {
+  const noun = (singular, plural = `${singular}s`) => ({singular, plural})
+  assert.equal(scopeHiddenShort([{noun: noun('table'), count: 57}]), '57 unchanged tables hidden')
+  assert.equal(scopeHiddenShort([{noun: noun('project'), count: 1}]), '1 unchanged project hidden')
+  const mixed = [
+    {noun: noun('condition filter'), count: 3},
+    {noun: noun('action executor'), count: 4},
+  ]
+  assert.equal(scopeHiddenShort(mixed), '7 unchanged items hidden')
+  assert.equal(scopeHiddenText(mixed), 'Hiding 3 unchanged condition filters and 4 action executors')
+  assert.equal(scopeHiddenShort([]), undefined)
 })
 
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {

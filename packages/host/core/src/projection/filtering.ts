@@ -77,7 +77,14 @@ export interface RowFilter {
  * changes, and every item of both revisions, so All is more than Changes whenever Changes hides any.
  */
 export function createRowFilter(): Selector<
-  [rows: readonly Row[], subject: ViewSubject, state: FilterState, summary: readonly SummaryFigure[], changesScope?: boolean],
+  [
+    rows: readonly Row[],
+    subject: ViewSubject,
+    state: FilterState,
+    summary: readonly SummaryFigure[],
+    changesScope?: boolean,
+    drawnContext?: readonly string[],
+  ],
   RowFilter
 > {
   return selector(({memo}) => {
@@ -89,6 +96,13 @@ export function createRowFilter(): Selector<
       if (scope !== 'changes' || subject.mode !== 'comparison') return kept
       const {shown} = changeContext(rows, subject)
       return rows.filter(row => shown.has(row.id))
+    })
+    // What the host's own views list of it: with what the renderer draws besides to place the changes (its `scope`
+    // report), which the renderer already lays out, so it isn't sent back in the filter.
+    const listedOf = memo((rows: readonly Row[], scoped: readonly Row[], scope: ViewScope, drawn: readonly string[] | undefined) => {
+      if (scope !== 'changes' || drawn === undefined || drawn.length === 0) return scoped
+      const listed = new Set([...scoped.map(row => row.id), ...drawn])
+      return rows.filter(row => listed.has(row.id))
     })
     const keptOf = memo(
       (summaryFilter: FilterState['summaryFilter'], query: string) => (row: Row) =>
@@ -118,11 +132,13 @@ export function createRowFilter(): Selector<
         }
       },
     )
-    // What the Changes scope leaves out, whatever the scope shown now: the scope switch and the view say so.
-    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, unchanged: boolean) => {
+    // What the Changes scope leaves out, whatever the scope shown now: the scope switch and the view say so. What the
+    // renderer draws besides, to place the changes (its `scope` report), isn't left out.
+    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, unchanged: boolean, drawn: readonly string[] | undefined) => {
       if (subject.mode !== 'comparison' || unchanged) return []
       const {shown} = changeContext(rows, subject)
-      return rows.filter(row => !shown.has(row.id))
+      const context = new Set(drawn)
+      return rows.filter(row => !shown.has(row.id) && !context.has(row.id))
     })
     const hiddenOf = memo(scopeHidden)
     const countsOf = memo((rows: readonly Row[], summary: readonly SummaryFigure[], hidden: ScopeHidden[]): ScopeCounts => {
@@ -139,17 +155,18 @@ export function createRowFilter(): Selector<
       counts,
       hidden,
     }))
-    return (rows, subject, state, summary, changesScope = true) => {
+    return (rows, subject, state, summary, changesScope, drawnContext) => {
       const {variedOnly, regeneratedOnly, summaryFilter, search} = state
       const query = search.trim().toLocaleLowerCase()
       const unchanged = unchangedOf(rows)
       const scope = state.scope === 'changes' && unchanged ? 'all' : state.scope
+      const drawn = changesScope !== false ? drawnContext : undefined
       const scopedRows = scopedOf(rows, subject, scope, variedOnly, regeneratedOnly)
       const kept = keptOf(summaryFilter, query)
-      const visibleRows = visibleOf(scopedRows, kept)
+      const visibleRows = visibleOf(listedOf(rows, scopedRows, scope, drawn), kept)
       const filter = filterOf(query, search, scope, summaryFilter, rows, kept, visibleRows, scopedRows)
       // A renderer that ignores the Changes scope shows everything, so nothing is said to be hidden.
-      const hidden = hiddenOf(changesScope ? hiddenRowsOf(rows, subject, unchanged) : none, summary)
+      const hidden = hiddenOf(changesScope !== false ? hiddenRowsOf(rows, subject, unchanged, drawn) : none, summary)
       return resultOf(visibleRows, filter, countsOf(rows, summary, hidden), hidden)
     }
   })
@@ -170,6 +187,11 @@ function scopeHidden(rows: readonly Row[], summary: readonly SummaryFigure[]): S
   const kinds = new Map<string, number>()
   for (const row of rows) kinds.set(row.kind, (kinds.get(row.kind) ?? 0) + 1)
   return [...kinds].map(([kind, count]) => ({noun: humanizeKind(kind), count}))
+}
+
+/** What the panes report they draw beyond the Changes scope (`PaneState.scopeContext`), together. */
+export function bothPanesDrawn(first: string[] | undefined, second: string[] | undefined): string[] | undefined {
+  return first && second ? [...new Set([...first, ...second])] : (first ?? second)
 }
 
 type FilterActions = Pick<

@@ -4,7 +4,7 @@ import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.
 import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
 import {annotation, writtenOf} from './written.js'
-import {canonicalTypeText, enumValue, propertyKey, textOrder, withoutOptionality} from './printing.js'
+import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import type {UntypedModule} from './untyped.js'
 
@@ -150,7 +150,9 @@ export function typeText(
             parameterDeclaration?.questionToken !== undefined ||
             parameterDeclaration?.initializer !== undefined
           const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
-          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
+          // A destructured parameter is written by its pattern, as its declaration writes it, not the compiler's `__0`.
+          const name = parameterDeclaration ? parameterName(parameterDeclaration.name) : parameter.name
+          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${name}${optional ? '?' : ''}: ${within(at, () => written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
         })
         .join(', ')})${separator}${returnType}`
     })
@@ -247,7 +249,8 @@ export function typeText(
     // Property order is irrelevant, but overload order controls resolution and inference.
     const calls = callSignatures.map(call => signature(call, next))
     const constructs = constructSignatures.map(call => `new ${signature(call, next)}`)
-    return `{ ${[...parts.toSorted(), ...calls, ...constructs].join('; ')} }`
+    const members = [...parts.toSorted(), ...calls, ...constructs]
+    return members.length ? `{ ${members.join('; ')} }` : '{}'
   }
   // The compiler printer handles conditional/mapped/template-literal and primitive types, in canonical order (see
   // `canonicalNode`); quoted import paths are normalized separately.

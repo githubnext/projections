@@ -103,6 +103,32 @@
   line-height: 18px;
   overflow-wrap: anywhere;
 }
+/*
+ * The card's subject icon (`table`, or `symbol` for an enum) leads its name, muted and decorative, as a section title's
+ * does (the kit's `Group` `icon`): the name's size, centred on its capitals, a space-2 gap before it (src/text.ts counts
+ * both as `headerIcon`).
+ */
+.database-table header .entity-link {
+  display: flex;
+  align-items: center;
+}
+.pk .database-header-icon {
+  flex: none;
+  margin-inline-end: var(--projections-space-2);
+  font-size: var(--projections-font-size);
+  color: var(--muted);
+}
+/*
+ * A wrapped name's icon stays on its first line, centred on its capitals: a label's first line centres them in its
+ * line height (`pk-label`), so the icon is set down by half of what that height leaves it.
+ */
+.database-table header.wrapped .entity-link {
+  align-items: flex-start;
+}
+.pk .database-table header.wrapped .database-header-icon {
+  align-self: flex-start;
+  margin-block-start: calc((1lh - 1em) / 2);
+}
 /* The names, types and keys and a pill's value are trimmed to their capitals (`pk-label`), which needs a block. */
 .database-name,
 .database-rowtext .entity-link > .pk-label,

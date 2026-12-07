@@ -104,15 +104,20 @@ guessed:
   the path. Data as a route's, with the application in `endpoint`.
 - `scope`: a `scope`, `namespace`, `controller` or `constraints` block that
   gives the routes inside it constraints, identified by application and path
-  (`scope:/admin`; `scope:/admin #2` for the second declared at that path); its
-  label is the path. Data: `signature` (`constraints subdomain: "admin"`),
-  `path`, `constraints` (those it adds, as written) and `scope` (the constrained
-  scope it is in, or `null`). Its request constraints are recorded here rather
-  than on each route, so changing one modifies the scope alone, not the routes
-  or scopes inside it. A requirement it gives a segment is also listed on each
-  route with that segment, so changing it modifies the scope and those routes,
-  and moving an identical requirement between the block and a route or resource
-  modifies neither route.
+  (`scope:/admin`). A `constraints` block adds the keys it constrains, sorted,
+  or a constraint object as written up to its arguments (`scope:/ subdomain`,
+  `scope:/ AdminConstraint.new`). Only a block identical to an earlier one at
+  its path is numbered (`scope:/ subdomain #2`), so adding a block leaves the
+  other scopes' IDs as they were, and a new value, or a new key in a `scope`,
+  `namespace` or `controller` block's constraints, modifies a scope rather than
+  replacing it. Its label is the path. Data: `signature`
+  (`constraints subdomain: "admin"`), `path`, `constraints` (those it adds, as
+  written) and `scope` (the constrained scope it is in, or `null`). Its request
+  constraints are recorded here rather than on each route, so changing one
+  modifies the scope alone, not the routes or scopes inside it. A requirement it
+  gives a segment is also listed on each route with that segment, so changing it
+  modifies the scope and those routes, and moving an identical requirement
+  between the block and a route or resource modifies neither route.
 - `unresolved`: identified by application, file and first line of source. Data:
   `signature` (the reason), `text`, `reason`, `conditions`.
 

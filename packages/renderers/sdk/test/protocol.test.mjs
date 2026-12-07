@@ -769,6 +769,27 @@ test('connectRenderer posts valid hover, anchor and viewport messages', () => {
   )
 })
 
+test('a scope report names the context a renderer draws beyond the host scope, and the client fits it to one message', () => {
+  assert.deepEqual(parseRendererMessage(envelope({type: 'scope', context: []}), channel), {type: 'scope', context: []})
+  assert.deepEqual(parseRendererMessage(envelope({type: 'scope', context: ['a', 'b']}), channel), {type: 'scope', context: ['a', 'b']})
+  for (const context of [undefined, 'a', [''], [3], ['x'.repeat(rendererLimits.textLength + 1)]]) {
+    assert.equal(parseRendererMessage(envelope({type: 'scope', context}), channel), undefined, JSON.stringify(context)?.slice(0, 40))
+  }
+  assert.equal(parseRendererMessage(envelope({type: 'scope', context: ['a'], ids: ['b']}), channel), undefined)
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  client.scope(['a', '', 'b'])
+  // More IDs than one message holds: as many as fit, in order, so the host still accepts it.
+  const many = Array.from({length: 20_000}, (_, index) => `entity:${'x'.repeat(40)}:${index}`)
+  client.scope(many)
+  const [, small, large] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
+  assert.deepEqual(small, {type: 'scope', context: ['a', 'b']})
+  assert.ok(large.context.length > 0 && large.context.length < many.length)
+  assert.deepEqual(large.context, many.slice(0, large.context.length))
+  assert.ok(JSON.stringify(fake.posted[2].data).length <= rendererLimits.messageBytes)
+})
+
 test('connectRenderer targets any origin only when the host origin is opaque', () => {
   const fake = fakeWindow(rendererFragment(channel, 'null'))
   const received = []

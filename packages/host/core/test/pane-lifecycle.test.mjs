@@ -18,6 +18,8 @@ const events = [
   {type: 'legend', items: []},
   {type: 'summary', items: [{kind: 'service'}]},
   {type: 'summary', items: []},
+  {type: 'scope', context: ['web']},
+  {type: 'scope', context: []},
   {type: 'error', message: 'oops'},
   {type: 'rejected'},
   {type: 'reinit'},
@@ -79,6 +81,7 @@ test('a report repeating what the pane knows, in a new copy, keeps its state', (
     {type: 'steps', ends: [0.5], slots: 3},
     {type: 'legend', items: [{label: 'Added', shape: 'swatch', token: 'color-added-muted'}]},
     {type: 'summary', items: []},
+    {type: 'scope', context: ['web']},
   )
   const repeated = send(
     reported,
@@ -88,6 +91,7 @@ test('a report repeating what the pane knows, in a new copy, keeps its state', (
     {type: 'steps', ends: [0.5], slots: 3},
     {type: 'legend', items: [{label: 'Added', shape: 'swatch', token: 'color-added-muted'}]},
     {type: 'summary', items: []},
+    {type: 'scope', context: ['web']},
   )
   assert.equal(repeated, reported)
   // The same progress painted for another document is news.

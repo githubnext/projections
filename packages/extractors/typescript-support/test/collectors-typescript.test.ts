@@ -187,6 +187,9 @@ test('signatures write members as their declarations do: `boolean`, function typ
       either: (() => void) | string;
     }
     export declare function configure(options?: Options, retries?: number): void;
+    export interface Sign { pdf: string; options: { level: number } }
+    export function sign({ pdf, options: { level: depth = 1 } }: Sign, [first, , ...rest]: string[] = [], [, ]: number[] = []): number { return pdf.length + depth + first.length + rest.length }
+    export type Loose = 'a' | (string & {});
     export interface Factory { "new"(): void }
     interface Box<T, U> { value?: T & U }
     export declare const box: Box<string | undefined, string | undefined>;
@@ -205,6 +208,10 @@ test('signatures write members as their declarations do: `boolean`, function typ
         'signature',
       )
     assert.equal(signature('customPreview'), 'customPreview?: boolean')
+    // A member's ID is its parent's as it is, then its own parts: never its parent's encoded a second time.
+    const options = state.entities.find(node => node.label === 'Options')
+    assert.equal(state.entities.find(node => node.label === 'customPreview')?.id, `${options?.id}:instance:customPreview`)
+    assert.ok(state.relationships.some(edge => edge.to === `${options?.id}:instance:customPreview` && edge.from === options?.id))
     assert.equal(signature('emulate'), 'emulate?: () => Promise<number>')
     assert.equal(signature('explicit'), 'explicit?: string | undefined', 'an `undefined` the declaration writes stays')
     assert.equal(signature('unstable'), 'unstable?: never', 'a member declared `never` stays `never`')
@@ -212,6 +219,12 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('kebab-key'), '"kebab-key": number')
     assert.equal(signature('either'), 'either: (() => void) | string')
     assert.equal(signature('configure'), 'configure(options?: Options, retries?: number): void')
+    // A destructured parameter by its pattern, without its defaults, and an empty object type as code writes it.
+    assert.equal(
+      signature('sign'),
+      'sign({ pdf, options: { level: depth } }: Sign, [first, , ...rest]?: Array<string>, [,]?: Array<number>): number',
+    )
+    assert.equal(signature('Loose'), 'type Loose = "a" | string & {}')
     assert.equal(signature('new'), '"new"(): void', 'a method named `new` is not a construct signature')
     assert.equal(signature('box'), 'box: { value?: string | undefined }', 'a generic type keeps its `undefined`')
     assert.equal(signature('Callbacks'), 'type Callbacks = [number, ((() => number) | undefined)?, ...(() => number)[]]')
@@ -845,14 +858,14 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
     labels({...files, 'types/index.d.ts': bundle({bundle: ['export const main: number;']})}),
     /\x60types\/index\.d\.ts\x60 declares \x60bundle\x60, but not \x60bundle\/compiler\x60, the module its subpath \x60\.\/compiler\x60 stands for/u,
   )
-  // Read with the package's tsconfig, which leaves the bundle out but includes the ambient declarations it was built
-  // from, the bundle stands for them: it copies them, so they would declare its modules twice (TS6200).
-  const tsconfig = JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, include: ['src']})
-  const read = async (ambient: string): Promise<string[]> =>
+  // Read with the package's tsconfig, which includes the ambient declarations the bundle was built from, the bundle
+  // stands for them: it copies them, so they would declare its modules twice (TS6200). Whether the tsconfig includes the
+  // bundle too (`types`) or not, which reads the bundle apart from the sources.
+  const read = async (ambient: string, include = ['src']): Promise<string[]> =>
     labels(
       {
         ...files,
-        'tsconfig.json': tsconfig,
+        'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, include}),
         'src/ambient.d.ts': ambient,
         'src/globals.d.ts': 'declare const VERSION: string;',
         'src/internal.d.ts': 'export type Internal = number;',
@@ -874,10 +887,11 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
     '}',
   ].join('\n')
   assert.deepEqual(await read(source), [...expected, './internal Internal: type Internal = number'].toSorted())
-  // A file that holds anything the bundle doesn't copy is kept, and merges into its modules as TypeScript merges it:
-  // here a block that adds to `Component`, beside the copy, whose `mount` then reads as a second overload.
+  assert.deepEqual(await read(source, ['src', 'types']), [...expected, './internal Internal: type Internal = number'].toSorted())
+  // The bundle, which the tsconfig doesn't include, is read as those importing the package read it: its sources'
+  // declarations never merge into it, whatever they add.
   const merged = await read(`${source}\ndeclare module 'bundle' {\n  export interface Component { extra(): void }\n}`)
-  assert.ok(merged.includes('. mount: mount(target: string): Component; mount(target: string): Component'), merged.join('\n'))
+  assert.deepEqual(merged, [...expected, './internal Internal: type Internal = number'].toSorted())
 })
 test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
   const options = {strict: false, noImplicitAny: false, skipLibCheck: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
@@ -1459,6 +1473,59 @@ test('grouped packages are each checked under their own tsconfig, even one whose
   )
   const state = await collectTypeScript(context)
   assert.ok(['plain', 'run', 'solved'].every(label => state.entities.some(node => node.label === label)))
+})
+test("a declaration bundle its tsconfig doesn't include is read apart from the sources it was built from", async t => {
+  // As SvelteKit's: a dts-buddy bundle beside the package's sources, which import the ambient file it copies.
+  const options = {strict: true, types: [], noEmit: true, allowJs: true, module: 'nodenext', moduleResolution: 'nodenext'}
+  const ambient =
+    "declare module '$app/types' {\n  export type RouteId = string;\n}\ndeclare namespace App {\n  export interface Locals {}\n}"
+  const files = {
+    'package.json': JSON.stringify({name: 'workspace', private: true}),
+    'packages/kit/package.json': JSON.stringify({
+      name: 'kit',
+      exports: {'.': {types: './types/index.d.ts'}, './internal/types': {types: './src/exports/internal/types.d.ts'}},
+    }),
+    'packages/kit/tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src/**/*']}),
+    'packages/kit/src/types/ambient.d.ts': ambient,
+    'packages/kit/src/exports/public.d.ts': "import '../types/ambient.js';\nexport interface Config { name: string }",
+    'packages/kit/src/exports/internal/types.d.ts': 'export type Internal = number;',
+    'packages/kit/types/index.d.ts': `declare module 'kit' {\n  export interface Config { name: string; label: string | null }\n}\n${ambient}`,
+    'packages/adapter/package.json': JSON.stringify({name: 'adapter', types: './index.d.ts'}),
+    // Its own entry point included, and without `strict`: kit's bundle, which it imports, is still read with kit's options.
+    'packages/adapter/tsconfig.json': JSON.stringify({
+      compilerOptions: {...options, strict: false, paths: {kit: ['../kit/types/index']}},
+      include: ['index.js', 'index.d.ts'],
+    }),
+    'packages/adapter/index.js': 'export default () => ({name: "adapter"});',
+    'packages/adapter/index.d.ts': "import type {Config} from 'kit';\nexport default function adapter(): Config;",
+  }
+  const kit = {'.': 'packages/kit/types/index.d.ts', './internal/types': 'packages/kit/src/exports/internal/types.d.ts'}
+  const labels = async (inputs: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => node.label)
+      .toSorted()
+  assert.deepEqual(await labels({tsconfig: 'packages/kit/tsconfig.json', entrypoints: kit}), ['Config', 'Internal'])
+  assert.deepEqual(
+    await labels({
+      tsconfigs: ['packages/kit/tsconfig.json', 'packages/adapter/tsconfig.json'],
+      entrypoints: [kit, {'.': 'packages/adapter/index.d.ts'}],
+    }),
+    ['Config', 'Internal', 'default'],
+  )
+  const grouped = await collectTypeScript(
+    await fixture(t, files, 'typescript-public-api', {
+      tsconfigs: ['packages/adapter/tsconfig.json', 'packages/kit/tsconfig.json'],
+      entrypoints: [{'.': 'packages/adapter/index.d.ts'}, kit],
+    }),
+  )
+  assert.equal(
+    stringData(
+      grouped.entities.find(node => node.label === 'label'),
+      'signature',
+    ),
+    'label: null | string',
+  )
 })
 test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {
   const compilerOptions = {

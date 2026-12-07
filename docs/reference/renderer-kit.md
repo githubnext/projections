@@ -1711,7 +1711,7 @@ The space `padding` keeps above the content and the space it keeps above and bel
 ### `fitScale`
 
 ```ts
-fitScale(size: { height: number; width: number }, stage: { height: number; width: number }, __2?: Pick<FitOptions, "maxScale" | "padding">): { scale: number; widthFirst: number }
+fitScale(size: { height: number; width: number }, stage: { height: number; width: number }, { padding, maxScale }?: Pick<FitOptions, "maxScale" | "padding">): { scale: number; widthFirst: number }
 ```
 
 The scale at which content of `size` fits a stage of `stage` (CSS px) with `padding` around it, in both
@@ -3405,7 +3405,7 @@ to show more of it.
 ### `scrolledPadding`
 
 ```ts
-scrolledPadding(__0: { height: number; inset: { bottom: number; top: number }; own: { top: number; y: number }; view: number }): { top: number; y: number }
+scrolledPadding({ own, inset, height, view }: { height: number; inset: { bottom: number; top: number }; own: { top: number; y: number }; view: number }): { top: number; y: number }
 ```
 
 The top and bottom (`y`) padding of a drawing drawn larger than its fit, CSS px, so it clears bands of `inset.top`
@@ -4011,8 +4011,8 @@ type SurfaceKind = "band" | "card" | "chip" | "group" | "route" | "status" | "ta
 ```
 
 What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
-group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
-view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, a notice across a
+view, or a fold of unchanged items), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
 relationship's line and its arrowhead). The renderer checks read
 these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
 
@@ -4567,7 +4567,7 @@ legible size.
 ### `AbsentDomain`
 
 ```ts
-AbsentDomain(__0: { noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
+AbsentDomain({ presence, side, noun }: { noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
 ```
 
 The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
@@ -4585,7 +4585,7 @@ their file names, each with its full path as a tooltip.
 ### `Badge`
 
 ```ts
-Badge(__0: { emphasis?: number; renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Element | null
+Badge({ status, renamed, varied, emphasis }: { emphasis?: number; renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Element | null
 ```
 
 Change badges, faded by emphasis. At zero emphasis they render nothing, so
@@ -4594,7 +4594,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { next?: string | undefined; suffix?: ReactNode; text: string }): Element | string
+BreakableText({ text, next, suffix }: { next?: string | undefined; suffix?: ReactNode; text: string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -4610,7 +4610,7 @@ collapses white space and still ends the line where text keeps it.
 ### `CardChangeMarks`
 
 ```ts
-CardChangeMarks(__0: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
+CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
 ```
 
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
@@ -4636,7 +4636,7 @@ The corner radius a graph card's shape is drawn with, in card units, where the t
 ### `CardGrid`
 
 ```ts
-CardGrid(__0: { children: ReactNode; label?: string }): Element
+CardGrid({ children, label }: { children: ReactNode; label?: string }): Element
 ```
 
 Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
@@ -4662,7 +4662,7 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter(__0: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
+ChangeFooter({ change, emphasis, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
@@ -4675,7 +4675,7 @@ the change; give them the same fade.
 ### `ChangeGlyph`
 
 ```ts
-ChangeGlyph(__0: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; description?: string | undefined; emphasis: number }): Element
+ChangeGlyph({ change, emphasis, description, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; description?: string | undefined; emphasis: number }): Element
 ```
 
 A change-status cell holding only the icon of the change's last status part, for rows too narrow for a word (a
@@ -4685,7 +4685,7 @@ default its status) is its tooltip and what assistive technology hears.
 ### `ChangePills`
 
 ```ts
-ChangePills(__0: { className?: string; items: Array<PillItem>; label: string; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined }): Element
+ChangePills({ items, label, onSelect, selectedId, className }: { className?: string; items: Array<PillItem>; label: string; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined }): Element
 ```
 
 A list whose items arrive, leave or change, as chips (`Chip`): added ones with `+` in the added hue, removed ones
@@ -4695,7 +4695,7 @@ context. Each says its change to assistive technology. Pills with an `entityId` 
 ### `ChangeStatus`
 
 ```ts
-ChangeStatus(__0: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; emphasis: number }): Element
+ChangeStatus({ change, emphasis, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; emphasis: number }): Element
 ```
 
 A change-status cell of fixed width, for table-like rows that keep their
@@ -4705,7 +4705,7 @@ emphasized. `width` defaults to room for one part (`~ Modified`).
 ### `Chip`
 
 ```ts
-Chip(__0: ChipProps): Element
+Chip({ label, font, change: own, paint, sign: given, emphasis, status, dot, category, tone, children, id, selected, onSelect, unit, description, className }: ChipProps): Element
 ```
 
 One small item as a pill: an optional category dot, its label (monospace by default) and trailing content, in a
@@ -4745,7 +4745,7 @@ Props of `Chip`.
 ### `Chips`
 
 ```ts
-Chips(__0: { children: ReactNode; className?: string | undefined; label: string; tabs?: boolean | undefined }): Element
+Chips({ children, label, tabs, className }: { children: ReactNode; className?: string | undefined; label: string; tabs?: boolean | undefined }): Element
 ```
 
 Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room under every line, so nothing moves
@@ -4760,7 +4760,7 @@ where they are in the list, so one that has focus keeps it as the lines are meas
 ### `Code`
 
 ```ts
-Code(__0: { children: ReactNode; className?: string }): Element
+Code({ children, className }: { children: ReactNode; className?: string }): Element
 ```
 
 Code inside running text or a value: an expression, a path, a version. Set in the monospace font in the color of the
@@ -4769,7 +4769,7 @@ text around it, with no fill or edge, so it adds one treatment, not three. `Iden
 ### `ContentView`
 
 ```ts
-ContentView(__0: { children: ReactNode; scroll?: string }): Element
+ContentView({ children, scroll }: { children: ReactNode; scroll?: string }): Element
 ```
 
 The renderer's content root: scrolls as the host's main view (`data-projections-scroll`) and starts at the top of
@@ -4780,7 +4780,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>(__0: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -4845,7 +4845,7 @@ Props of `DataTable`.
 ### `EdgeArrowMarker`
 
 ```ts
-EdgeArrowMarker(__0: { color: string; highlight?: boolean; id: string }): Element
+EdgeArrowMarker({ id, color, highlight }: { color: string; highlight?: boolean; id: string }): Element
 ```
 
 The kit's arrowhead (see `arrowHead`) as an SVG marker, for paths that end
@@ -4881,7 +4881,7 @@ The radius of an edge's origin dot, in the drawing's units.
 ### `EdgeOrigins`
 
 ```ts
-EdgeOrigins(__0: { edges: Array<EdgeOrigin> }): Element
+EdgeOrigins({ edges }: { edges: Array<EdgeOrigin> }): Element
 ```
 
 The edges' origin dots, over the cards like their arrowheads: one at each start point, in its edges' color when they
@@ -4893,7 +4893,7 @@ shares it.
 ### `EmptyDomain`
 
 ```ts
-EmptyDomain(__0: { children: ReactNode; title?: string }): Element
+EmptyDomain({ title, children }: { children: ReactNode; title?: string }): Element
 ```
 
 A domain renderer's empty state, announced as a status: `title` as its heading (`No visible entities` by default)
@@ -4902,7 +4902,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard(__0: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -4943,7 +4943,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 ### `Fact`
 
 ```ts
-Fact(__0: { change?: ChangeClassification; children?: ReactNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
+Fact({ label, children, meta, font, change, emphasis }: { change?: ChangeClassification; children?: ReactNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
 ```
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
@@ -4955,7 +4955,7 @@ list's `valueFont`); the note stays in the UI font.
 ### `Facts`
 
 ```ts
-Facts(__0: { children: ReactNode; className?: string; label?: string; labelFont?: TextFont; valueFont?: TextFont }): Element
+Facts({ children, labelFont, valueFont, label, className }: { children: ReactNode; className?: string; label?: string; labelFont?: TextFont; valueFont?: TextFont }): Element
 ```
 
 A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
@@ -4966,7 +4966,7 @@ expressions), and a row's own `font` sets one.
 ### `Field`
 
 ```ts
-Field(__0: { children: ReactNode; font?: TextFont; name: string }): Element
+Field({ name, font, children }: { children: ReactNode; font?: TextFont; name: string }): Element
 ```
 
 One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
@@ -4975,7 +4975,7 @@ list's `valueFont` (code in `Fields`).
 ### `Fields`
 
 ```ts
-Fields(__0: { children: ReactNode; valueFont?: TextFont }): Element
+Fields({ children, valueFont }: { children: ReactNode; valueFont?: TextFont }): Element
 ```
 
 Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
@@ -4987,14 +4987,15 @@ one `Field`.
 ### `Fold`
 
 ```ts
-Fold(__0: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; noun: string; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined }): Element
+Fold({ count, noun, open, onToggle, as: Element, columns, className, id, presents }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; noun: string; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
 above the opened run, which folds it again. `as` sets its element (`div` by default, `tr` or `li` in tables and lists;
 a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
 closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
-filter of one find it.
+filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
+however it spans its list or grid.
 
 ### `GeneratedMark`
 
@@ -5008,7 +5009,7 @@ summary is never mistaken for an extracted fact. A field label, never a change b
 ### `GeneratedText`
 
 ```ts
-GeneratedText(__0: { after?: unknown; bases?: { after?: Readonly<Record<string, string>>; before?: Readonly<Record<string, string>> }; before?: unknown; entry?: Pick<Varied, "because" | "generated" | "reason" | "within"> | undefined; name: string }): Element
+GeneratedText({ name, before, after, entry, bases }: { after?: unknown; bases?: { after?: Readonly<Record<string, string>>; before?: Readonly<Record<string, string>> }; before?: unknown; entry?: Pick<Varied, "because" | "generated" | "reason" | "within"> | undefined; name: string }): Element
 ```
 
 A generated field: its name, the Generated mark and its value, in the form its change calls for.
@@ -5155,7 +5156,7 @@ Most entities a graph lays out; beyond this the canvas asks for a narrower view.
 ### `Group`
 
 ```ts
-Group(__0: GroupProps): Element
+Group({ title, titleFont, icon, meta, change, emphasis, mark, actions, id, selected, onSelect, level, holdsChanges, className, style, padded, children }: GroupProps): Element
 ```
 
 A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
@@ -5208,7 +5209,7 @@ value as that side has it, in its change's hue, with no signs and nothing struck
 ### `Icon`
 
 ```ts
-Icon(__0: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
+Icon({ name, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
 ```
 
 An icon from the host's icon vocabulary (the SDK's `iconNames`): a
@@ -5219,7 +5220,7 @@ assistive technology: always put the word it stands for beside it.
 ### `Identifier`
 
 ```ts
-Identifier(__0: HTMLAttributes<HTMLSpanElement> & { truncate?: boolean }): Element
+Identifier({ children, truncate, className, title, ...rest }: HTMLAttributes<HTMLSpanElement> & { truncate?: boolean }): Element
 ```
 
 Text that is a code identifier or symbol (see the SDK's `identifier`):
@@ -5231,7 +5232,7 @@ name that shrinks to an ellipsis on one line; its full text becomes the title.
 ### `IdentifierText`
 
 ```ts
-IdentifierText(__0: { text: string }): Element
+IdentifierText({ text }: { text: string }): Element
 ```
 
 A human label whose identifiers (`GET /api/cart`, `main.js`, `Client.request`) draw in mono while its prose stays sans.
@@ -5239,7 +5240,7 @@ A human label whose identifiers (`GET /api/cart`, `main.js`, `Client.request`) d
 ### `Inline`
 
 ```ts
-Inline(__0: { align?: "baseline" | "center" | "end" | "start" | "stretch"; as?: ElementType; children: ReactNode; gap?: SpaceStep }): Element
+Inline({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end" | "start" | "stretch"; as?: ElementType; children: ReactNode; gap?: SpaceStep }): Element
 ```
 
 Children in a row that wraps, `gap` steps of the space scale apart.
@@ -5247,7 +5248,7 @@ Children in a row that wraps, `gap` steps of the space scale apart.
 ### `KindLegend`
 
 ```ts
-KindLegend(__0: { kinds: Array<string>; label?: string }): Element | null
+KindLegend({ kinds, label }: { kinds: Array<string>; label?: string }): Element | null
 ```
 
 Distinct entity kinds, as a legend the host draws once beside every pane.
@@ -5256,7 +5257,7 @@ Outside a kit renderer it draws them as compact chips.
 ### `KitRenderer`
 
 ```ts
-KitRenderer(__0: { component: ComponentType<RendererProps<undefined>>; options: MountOptions }): Element
+KitRenderer({ component: Renderer, options }: { component: ComponentType<RendererProps<undefined>>; options: MountOptions }): Element
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
@@ -5310,7 +5311,7 @@ What one cell holds: whether something is there, its change, and anything its he
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid(__0: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; present?: string; rows: MatrixAxis; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; present?: string; rows: MatrixAxis; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -5354,7 +5355,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
-| `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
@@ -5374,7 +5375,7 @@ effects would connect to the host, and post `ready`, twice.
 ### `NameLine`
 
 ```ts
-NameLine(__0: { badges?: ReactNode; children: ReactNode; className?: string }): Element
+NameLine({ children, badges, className }: { badges?: ReactNode; children: ReactNode; className?: string }): Element
 ```
 
 One line holding a name and its change badges: the name takes the room
@@ -5384,7 +5385,7 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `Notice`
 
 ```ts
-Notice(__0: { children?: ReactNode; noun: string; shown: number; total: number }): Element | null
+Notice({ shown, total, noun, children }: { children?: ReactNode; noun: string; shown: number; total: number }): Element | null
 ```
 
 A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
@@ -5409,7 +5410,7 @@ One pill of a `ChangePills` list.
 ### `Prose`
 
 ```ts
-Prose(__0: { children: string }): Element
+Prose({ children }: { children: string }): Element
 ```
 
 Human-readable protocol text (a reason, summary, notice, diagnostic or
@@ -5421,7 +5422,7 @@ inserted as HTML. For a title, label or assistive text, use `plainProse`.
 ### `RelationshipItem`
 
 ```ts
-RelationshipItem(__0: { changeText?: string; children: ReactNode; emphasis?: number; font?: TextFont; id: string; mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }; onSelect: (id: string) => void; presence?: number; selected: boolean }): Element
+RelationshipItem({ id, selected, onSelect, font, presence, mark, emphasis, changeText, children }: { changeText?: string; children: ReactNode; emphasis?: number; font?: TextFont; id: string; mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }; onSelect: (id: string) => void; presence?: number; selected: boolean }): Element
 ```
 
 A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
@@ -5432,7 +5433,7 @@ for a label that mixes words and code, leave it in the UI font and wrap the code
 ### `RelationshipList`
 
 ```ts
-RelationshipList(__0: { children: ReactNode; label?: string }): Element
+RelationshipList({ children, label }: { children: ReactNode; label?: string }): Element
 ```
 
 A card's relationships, one selectable row each (`RelationshipItem`).
@@ -5547,7 +5548,7 @@ What `useSelectControl` returns for one control: spread after the element's own 
 ### `SlantedHeading`
 
 ```ts
-SlantedHeading(__0: { children: ReactNode }): Element
+SlantedHeading({ children }: { children: ReactNode }): Element
 ```
 
 A column heading slanted at 45°, reading up and to the right from its column's bottom centre, so a column is only
@@ -5559,7 +5560,7 @@ its right for the last one's: its following columns, or the space beside it.
 ### `Slot`
 
 ```ts
-Slot(__0: { children: ReactNode; title?: string }): Element
+Slot({ children, title }: { children: ReactNode; title?: string }): Element
 ```
 
 A named blank in a template, such as a matrix value a run's name is spelled from (`Build on os`): its name as code,
@@ -5568,7 +5569,7 @@ muted, with no brackets or accent color. `title` says what fills it, for a point
 ### `Stack`
 
 ```ts
-Stack(__0: { align?: "baseline" | "center" | "end" | "start" | "stretch"; as?: ElementType; children: ReactNode; gap?: SpaceStep }): Element
+Stack({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end" | "start" | "stretch"; as?: ElementType; children: ReactNode; gap?: SpaceStep }): Element
 ```
 
 Children in a column, `gap` steps of the space scale apart.
@@ -5576,7 +5577,7 @@ Children in a column, `gap` steps of the space scale apart.
 ### `StatusNotice`
 
 ```ts
-StatusNotice(__0: { children: ReactNode; className?: string }): Element
+StatusNotice({ children, className }: { children: ReactNode; className?: string }): Element
 ```
 
 A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
@@ -5585,7 +5586,7 @@ renderer checks see (`surfaceMark`).
 ### `StatusTab`
 
 ```ts
-StatusTab(__0: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; measure?: boolean }): Element
+StatusTab({ change, emphasis, measure }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; measure?: boolean }): Element
 ```
 
 A pill's or chip's status as a tab hanging off its bottom edge: the icon and
@@ -5611,7 +5612,7 @@ assistive technology.
 ### `SvgChangeStatus`
 
 ```ts
-SvgChangeStatus(__0: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
+SvgChangeStatus({ change, emphasis, x, y, anchor, room, parts: worded, band }: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
 ```
 
 `StatusText` for SVG cards: one line at `x`, `y` (the text baseline) with
@@ -5624,7 +5625,7 @@ line is centred exactly from its first frame. Empty at zero emphasis.
 ### `SvgFooterRow`
 
 ```ts
-SvgFooterRow(__0: { children: ReactNode; className?: string | undefined; x?: number; y: number }): Element
+SvgFooterRow({ x, y, className, children }: { children: ReactNode; className?: string | undefined; x?: number; y: number }): Element
 ```
 
 One row of an SVG card's footer band, such as a change line (`Lifetime Scoped → Singleton`) above the status:
@@ -5636,7 +5637,7 @@ row's `tspan`s (spacing between them with `dx` is centred with them). Lay its te
 ### `SvgIcon`
 
 ```ts
-SvgIcon(__0: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; x: number; y: number }): Element
+SvgIcon({ name, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; x: number; y: number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,
@@ -5649,7 +5650,7 @@ badge is its disc with the glyph cut out.
 ### `SvgValueChange`
 
 ```ts
-SvgValueChange(__0: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
+SvgValueChange({ before: wholeBefore, after: wholeAfter, x, y, anchor, limit, className, ...rest }: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
 ```
 
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
@@ -5661,7 +5662,7 @@ side's value, in the modified hue.
 ### `Swatch`
 
 ```ts
-Swatch(__0: { category: string; color: string; size?: "md" | "sm" }): Element
+Swatch({ category, color, size }: { category: string; color: string; size?: "md" | "sm" }): Element
 ```
 
 A category's color as a small dot, marked `data-projections-category` so the renderer checks read it as a
@@ -5692,7 +5693,7 @@ What `useTableProps` reads from a kit renderer's props.
 ### `Tag`
 
 ```ts
-Tag(__0: { children: ReactNode; code?: boolean; font?: TextFont; title?: string }): Element
+Tag({ children, font, code, title }: { children: ReactNode; code?: boolean; font?: TextFont; title?: string }): Element
 ```
 
 A quiet categorical label (a lifetime, a kind, a mode): a recessed fill with no edge, in the `label` role. Unlike a
@@ -5701,7 +5702,7 @@ A quiet categorical label (a lifetime, a kind, a mode): a recessed fill with no 
 ### `Text`
 
 ```ts
-Text(__0: { as?: ElementType; children: ReactNode; size?: FontSizeStep; tone?: "default" | "flag" | "muted" | "quiet" | "subtle"; variant?: TypeRole; weight?: FontWeightStep }): Element
+Text({ children, variant, size, weight, tone, as: As }: { as?: ElementType; children: ReactNode; size?: FontSizeStep; tone?: "default" | "flag" | "muted" | "quiet" | "subtle"; variant?: TypeRole; weight?: FontWeightStep }): Element
 ```
 
 Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, `label`, `value`, `code`, `meta`,
@@ -5732,7 +5733,7 @@ The border widths in effect on a rendered element, read when it mounts (before i
 ### `useCategories`
 
 ```ts
-useCategories<T>(rows: Array<CategorizedRow<T>>, key: (item: T) => Category | string | undefined, __2: CategoriesOptions<T>): CategoriesView
+useCategories<T>(rows: Array<CategorizedRow<T>>, key: (item: T) => Category | string | undefined, { colorMode, title, limit, weight, distinct, pinned }: CategoriesOptions<T>): CategoriesView
 ```
 
 `categoriesOf` (the categories of comparison rows, ranked over both revisions), computed once per document and
@@ -5879,7 +5880,7 @@ legend never changes while scrubbing.
 ### `useMassFolds`
 
 ```ts
-useMassFolds<P extends Pick<RendererProps<undefined>, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, __2?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
+useMassFolds<P extends Pick<RendererProps<undefined>, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbours }?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
 ```
 
 Folds a renderer's mass changes (`foldMassChanges`) as the graph canvas and card grid do, for a renderer that lays out
@@ -6095,7 +6096,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange(__0: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
+ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -6144,7 +6145,7 @@ One item of a `ValueList`.
 ### `ValueList`
 
 ```ts
-ValueList(__0: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
+ValueList({ items, label, layout, separator, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
 ```
 
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
@@ -6159,7 +6160,7 @@ items a reader picks out or selects, such as tools or services, `display="chips"
 ### `ValueMark`
 
 ```ts
-ValueMark(__0: { change?: ChangeClassification; children: ReactNode; emphasis?: number; sign?: boolean }): Element
+ValueMark({ change, sign, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; sign?: boolean }): Element
 ```
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
@@ -6170,7 +6171,7 @@ sign and nothing struck through, whatever `sign` says.
 ### `ValueText`
 
 ```ts
-ValueText(__0: { after?: ReactNode; before?: ReactNode; className?: string }): Element | null
+ValueText({ before, after, className }: { after?: ReactNode; before?: ReactNode; className?: string }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
@@ -6181,7 +6182,7 @@ words (`BreakableText`).
 ### `VariedMarker`
 
 ```ts
-VariedMarker(__0: { change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis?: number }): Element | null
+VariedMarker({ emphasis, change }: { change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis?: number }): Element | null
 ```
 
 The volatile marker: a `modified` change with a volatile value beyond its

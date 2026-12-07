@@ -22,9 +22,11 @@
 //! (`official: false`), because nothing confirms the run its manifest names.
 
 mod github;
+mod index;
 
 use crate::{artifact, runtime::Runner};
 use anyhow::{Context, Result, ensure};
+use index::{Index, extractions};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -44,41 +46,6 @@ pub(crate) struct Origin {
     run: u64,
     workflow: Option<String>,
     authentication: Option<&'static str>,
-}
-
-/// One extraction an artifact holds.
-#[derive(Clone)]
-struct Held {
-    commit: String,
-    id: String,
-    digest: String,
-    document: Value,
-    origin: Origin,
-}
-
-/// A projection an artifact records at a commit without a document: a run
-/// that didn't produce it (`not-produced`) or in which it failed (`error`).
-#[derive(Clone)]
-struct Unproduced {
-    commit: String,
-    id: String,
-    status: String,
-    reason: String,
-    origin: Origin,
-}
-
-/// What the artifacts hold.
-#[derive(Default)]
-struct Index {
-    held: Vec<Held>,
-    unproduced: Vec<Unproduced>,
-}
-
-impl Index {
-    fn extend(&mut self, other: Index) {
-        self.held.extend(other.held);
-        self.unproduced.extend(other.unproduced);
-    }
 }
 
 /// What CI's artifacts hold for one projection at one commit.
@@ -237,17 +204,8 @@ impl Artifacts {
     /// active definition: what a run recorded for it, another definition, or
     /// what GitHub's API said about the commit's runs.
     fn missing(&self, index: &Index, commit: &str, id: &str) -> String {
-        let run = |origin: &Origin| format!("run {}", origin.run);
-        if let Some(unproduced) = index.unproduced.iter().find(|entry| entry.commit == commit && entry.id == id) {
-            let what = if unproduced.status == "not-produced" {
-                "didn't produce it"
-            } else {
-                "failed to project it"
-            };
-            return format!("{} {what} ({})", run(&unproduced.origin), unproduced.reason);
-        }
-        if let Some(held) = index.held.iter().find(|held| held.commit == commit && held.id == id) {
-            return format!("{} projected it with another definition", run(&held.origin));
+        if let Some(reason) = index.recorded(commit, id) {
+            return reason;
         }
         if let Some(reason) = self.absent.lock().expect("absent").get(commit) {
             return reason.clone();
@@ -384,76 +342,6 @@ fn load(directory: &Path, origin: Option<Origin>) -> Result<Index> {
         return Ok(Index::default());
     };
     extractions(directory, &manifest(directory)?, &origin)
-}
-
-/// The extractions an artifact directory holds, each checked against the
-/// manifest's SHA-256 and its own digest, and the projections its run
-/// recorded at the commit it projected without a document.
-fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Index> {
-    let manifest_path = directory.join(MANIFEST);
-    let path = regex::Regex::new(r"^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\.json$")?;
-    let mut held = Vec::new();
-    let mut unproduced = Vec::new();
-    // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.
-    let projected = manifest["subject"]["revision"].as_str();
-    for entry in manifest["projections"].as_array().into_iter().flatten() {
-        if let (Some(commit), Some(id), Some(status @ ("not-produced" | "error"))) =
-            (projected, entry["id"].as_str(), entry["status"].as_str())
-        {
-            let reason = entry["diagnostics"]
-                .as_array()
-                .and_then(|diagnostics| diagnostics.first())
-                .map(|diagnostic| {
-                    let message: String = diagnostic["message"].as_str().unwrap_or_default().chars().take(300).collect();
-                    format!("{}: {message}", diagnostic["code"].as_str().unwrap_or("RUNNER_ERROR"))
-                })
-                .unwrap_or_else(|| status.to_owned());
-            unproduced.push(Unproduced {
-                commit: commit.to_owned(),
-                id: id.to_owned(),
-                status: status.to_owned(),
-                reason,
-                origin: origin.clone(),
-            });
-            continue;
-        }
-        let (Some(file), Some(sha256), Some(id)) = (entry["path"].as_str(), entry["sha256"].as_str(), entry["id"].as_str()) else {
-            continue;
-        };
-        ensure!(path.is_match(file), "Invalid document path {file} in {}", manifest_path.display());
-        let bytes = artifact::read_artifact(&directory.join(file), artifact::MAX_DOCUMENT_BYTES)?;
-        if artifact::byte_sha256(&bytes) != sha256 {
-            // A document that fails its own checks is skipped, never used.
-            continue;
-        }
-        let Ok(document) = artifact::parse(std::str::from_utf8(&bytes)?) else {
-            continue;
-        };
-        let sides = match document["format"].as_str() {
-            Some("projections.extraction") => vec![document],
-            Some("projections.comparison") => {
-                vec![document["before"].clone(), document["after"].clone()]
-            }
-            _ => continue,
-        };
-        for side in sides {
-            let Ok(side) = artifact::validate_extraction(&side) else {
-                continue;
-            };
-            let revision = &side["provenance"]["revision"];
-            if revision["kind"] != "commit" || revision["dirty"] != false || side["projection"]["id"] != id {
-                continue;
-            }
-            held.push(Held {
-                commit: revision["commit"].as_str().unwrap_or_default().to_owned(),
-                id: id.to_owned(),
-                digest: side["provenance"]["definitionDigest"].as_str().unwrap_or_default().to_owned(),
-                document: side,
-                origin: origin.clone(),
-            });
-        }
-    }
-    Ok(Index { held, unproduced })
 }
 
 /// The GitHub host and `OWNER/REPO` of this checkout's `origin` remote.

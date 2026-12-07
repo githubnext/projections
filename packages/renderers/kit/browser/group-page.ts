@@ -152,10 +152,11 @@ globalThis.groupRing = async (id, state) => {
 globalThis.groupFrames = () => coveredFrames()
 
 // Each item's control (a card's button, a selectable title, a table row's cell) that a click at its centre doesn't reach:
-// something drawn over it takes the click.
+// something drawn over it takes the click. Each is scrolled into view first: a point outside the viewport hits nothing.
 globalThis.groupUnreachable = () => {
   const controls = [...document.querySelectorAll('[data-entity-id] :is(button, .pk-table-cell)')]
   const missed = controls.flatMap(control => {
+    control.scrollIntoView({block: 'center', inline: 'center'})
     const box = control.getBoundingClientRect()
     if (box.width <= 0 || box.height <= 0) return []
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)

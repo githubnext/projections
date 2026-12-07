@@ -1,11 +1,11 @@
-import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
-import {withoutBom} from '../json/parse.js'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {Extraction} from '../types.js'
 import type {ResolvedPackage} from '../toolchain.js'
 import {compose} from './compose.js'
-import {describe, nearest, slash, type NestModule, type SerializedGraph} from './model.js'
+import type {Format} from './loader.js'
+import {describe, slash, type NestModule, type SerializedGraph} from './model.js'
 
 const LIMITATIONS = 'https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/nestjs-di.md#limitations'
 
@@ -27,27 +27,10 @@ export interface Application {
   moduleName: string
   entry: string | undefined
   include: string
-}
-
-/**
- * How Node runs `file`: as a native ES module (an `.mts` file, or one in a package whose `package.json` sets
- * `"type": "module"`), as CommonJS, or unknown when that `package.json` can't be read.
- */
-type Format = {kind: 'module'; reason: string} | {kind: 'commonjs'} | {kind: 'unread'; problem: string}
-function moduleFormat(root: string, file: string): Format {
-  if (file.endsWith('.mts')) return {kind: 'module', reason: 'it is an .mts file'}
-  const manifest = nearest(root, path.dirname(file), 'package.json')
-  if (!manifest) return {kind: 'commonjs'}
-  const relative = slash(path.relative(root, manifest))
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(withoutBom(readFileSync(manifest, 'utf8')))
-  } catch (error) {
-    return {kind: 'unread', problem: `${relative} cannot be read: ${describe(error)}`}
-  }
-  return typeof parsed === 'object' && parsed !== null && 'type' in parsed && parsed.type === 'module'
-    ? {kind: 'module', reason: `${relative} sets "type": "module"`}
-    : {kind: 'commonjs'}
+  /** How Node runs the root module: an ES module is imported, anything else required. */
+  format: Format
+  /** The URLs of the repository sources the module hooks compiled, filled in as the root module loads. */
+  loaded: string[]
 }
 
 /** Whether loading failed because Node ran code as a native ES module, not for an unrelated reason such as a missing package. */
@@ -60,29 +43,57 @@ function esModuleFailure(error: unknown): boolean {
   )
 }
 
+/**
+ * Why an ES module source failed to link: TypeScript, compiling one file at a time, keeps an import of a type that a
+ * decorated signature names, and the module that declares it has no such export at run time.
+ */
+function typeImport(error: unknown): string {
+  return error instanceof SyntaxError && error.message.includes('does not provide an export named')
+    ? ". If that export is a type (an interface or type alias) that a decorated constructor or property names, import it with `import type`: compiled one file at a time, as Nest's own isolatedModules builds are, TypeScript can't tell it isn't a value"
+    : ''
+}
+
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
-export async function composeApplication({root, core, moduleFile, moduleName, entry, include}: Application): Promise<Extraction> {
+export async function composeApplication({
+  root,
+  core,
+  moduleFile,
+  moduleName,
+  entry,
+  include,
+  format,
+  loaded,
+}: Application): Promise<Extraction> {
   const load = createRequire(path.join(core.directory, 'package.json'))
   const nest = load(core.directory) as NestCore
-  let exported: Record<string, unknown>
-  try {
-    exported = createRequire(moduleFile)(moduleFile) as Record<string, unknown>
-  } catch (error) {
-    const relative = slash(path.relative(root, moduleFile))
-    const format = moduleFormat(root, moduleFile)
-    if (format.kind === 'module' && esModuleFailure(error)) {
+  const relative = slash(path.relative(root, moduleFile))
+  let exported: unknown
+  if (format.kind === 'module') {
+    try {
+      exported = await import(pathToFileURL(moduleFile).href)
+    } catch (error) {
       throw new Error(
-        `nestjs-di cannot load ${relative}: ${format.reason}, so Node runs it as a native ES module, and nestjs-di loads applications only as CommonJS (${describe(error)}). ` +
-          `Applications that run as native ES modules are not supported; see ${LIMITATIONS}`,
-        {cause: error},
+        `Cannot load the root module ${relative} as a native ES module (${format.reason}): ${describe(error)}${typeImport(error)}`,
+        {
+          cause: error,
+        },
       )
     }
-    const unread = format.kind === 'unread' ? ` (${format.problem})` : ''
-    throw new Error(`Cannot load the root module ${relative}: ${describe(error)}${unread}`, {cause: error})
+  } else {
+    try {
+      exported = createRequire(moduleFile)(moduleFile)
+    } catch (error) {
+      const unread = format.kind === 'unread' ? ` (${format.problem})` : ''
+      // The application runs as CommonJS, so the ES module is a package it requires, or a source Node took for one.
+      const esModule = esModuleFailure(error)
+        ? `. ${relative} runs as CommonJS, and Node loaded an ES module it requires as one: requiring an ES module package needs Node.js 20.19, 22.12 or newer, and one with top-level await can't be required at all; see ${LIMITATIONS}`
+        : ''
+      throw new Error(`Cannot load the root module ${relative}: ${describe(error)}${unread}${esModule}`, {cause: error})
+    }
   }
-  const rootClass = exported[moduleName]
+  const rootClass: unknown = typeof exported === 'object' && exported !== null ? Reflect.get(exported, moduleName) : undefined
   if (typeof rootClass !== 'function') {
-    throw new TypeError(`${slash(path.relative(root, moduleFile))} does not export the module class ${moduleName}.`)
+    throw new TypeError(`${relative} does not export the module class ${moduleName}.`)
   }
   let application: ApplicationContext
   try {
@@ -100,6 +111,16 @@ export async function composeApplication({root, core, moduleFile, moduleName, en
   const container = application.container
   if (!container) throw new Error('This @nestjs/core does not expose its container to the application context.')
   const coreProviders = new Set([nest.ModuleRef, nest.ApplicationConfig])
+  // Importing a source already loaded returns its namespace without running it again; one that failed, which the
+  // application caught (an optional import), exports nothing.
+  const esModules = new Map<string, unknown>()
+  for (const url of loaded) {
+    try {
+      esModules.set(fileURLToPath(url), await import(url))
+    } catch {
+      continue
+    }
+  }
   return compose({
     root,
     rootName: moduleName,
@@ -109,5 +130,6 @@ export async function composeApplication({root, core, moduleFile, moduleName, en
     graph,
     modules: [...container.getModules().values()],
     coreProviders,
+    esModules,
   })
 }

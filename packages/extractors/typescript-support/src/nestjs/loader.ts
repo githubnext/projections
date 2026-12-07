@@ -1,8 +1,10 @@
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
+import type * as NodeModule from 'node:module'
 import path from 'node:path'
 import ts from 'typescript'
-import {nearest, slash, sourceFile, within} from './model.js'
+import {withoutBom} from '../json/parse.js'
+import {describe, nearest, slash, sourceFile, within} from './model.js'
 
 /**
  * Compiler options for loading the application: the project's tsconfig, emitting
@@ -43,42 +45,98 @@ interface ModuleClass {
   _extensions: Record<string, (module: {_compile: (code: string, file: string) => void}, file: string) => void>
   _nodeModulePaths: (directory: string) => string[]
   isBuiltin: (request: string) => boolean
+  registerHooks?: typeof NodeModule.registerHooks
+}
+
+/** Node's module loader, whose internals the CommonJS loader replaces, and whose hooks the ES module loader adds. */
+export const Module = createRequire(import.meta.url)('node:module') as ModuleClass
+
+/**
+ * How Node runs `file`: as a native ES module (an `.mts` file, or one in a package whose `package.json` sets
+ * `"type": "module"`), as CommonJS, or as CommonJS when that `package.json` can't be read, with the problem.
+ */
+export type Format = {kind: 'module'; reason: string} | {kind: 'commonjs'} | {kind: 'unread'; problem: string}
+export function moduleFormat(root: string, file: string): Format {
+  if (file.endsWith('.mts')) return {kind: 'module', reason: 'it is an .mts file'}
+  if (file.endsWith('.cts')) return {kind: 'commonjs'}
+  const manifest = nearest(root, path.dirname(file), 'package.json')
+  if (!manifest) return {kind: 'commonjs'}
+  const relative = slash(path.relative(root, manifest))
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(withoutBom(readFileSync(manifest, 'utf8')))
+  } catch (error) {
+    return {kind: 'unread', problem: `${relative} cannot be read: ${describe(error)}`}
+  }
+  return typeof parsed === 'object' && parsed !== null && 'type' in parsed && parsed.type === 'module'
+    ? {kind: 'module', reason: `${relative} sets "type": "module"`}
+    : {kind: 'commonjs'}
 }
 
 /**
- * Loads repository TypeScript with the repository's own compiler. Revisions are
- * materialized without `node_modules`, so packages resolve from the same relative
- * location in the repository checkout, and never above it.
+ * How repository sources name each other and their packages. Revisions are materialized without `node_modules`, so
+ * packages resolve from the same relative location in the repository checkout, and never above it.
  */
-export function installLoader(root: string, checkout: string, options: ts.CompilerOptions): () => void {
-  const Module = createRequire(import.meta.url)('node:module') as ModuleClass
+export function resolution(root: string, checkout: string, options: ts.CompilerOptions) {
+  return {
+    bare: (request: string): boolean => !request.startsWith('.') && !path.isAbsolute(request) && !request.startsWith('file:'),
+    /** Where a repository source sits in the checkout, whose `node_modules` its packages resolve from. */
+    inCheckout: (file: string): string | undefined => {
+      if (within(checkout, file)) return file
+      if (within(root, file)) return path.join(checkout, path.relative(root, file))
+      return undefined
+    },
+    /** The repository source `request` names as TypeScript resolves it: a `.js` specifier, an alias or a directory. */
+    viaCompiler: (request: string, parent: string): string | undefined => {
+      const resolved = ts.resolveModuleName(request, parent, options, ts.sys).resolvedModule?.resolvedFileName
+      if (!resolved || resolved.endsWith('.d.ts') || !sourceFile.test(resolved)) return undefined
+      const file = path.resolve(resolved)
+      return within(root, file) && !file.split(path.sep).includes('node_modules') ? file : undefined
+    },
+    aliases: options.paths !== undefined || options.baseUrl !== undefined,
+    /** Whether `file` is one of the application's own sources rather than an installed package. */
+    source: (file: string): boolean => within(root, file) && !file.split(path.sep).includes('node_modules'),
+  }
+}
+
+/**
+ * Loads repository TypeScript with the repository's own compiler, as CommonJS. Revisions are materialized without
+ * `node_modules`, so packages resolve from the same relative location in the repository checkout, and never above it.
+ * Without `compile`, only `require` resolution changes, and the ES module hooks compile each source as Node runs it.
+ */
+export function installLoader(root: string, checkout: string, options: ts.CompilerOptions, compile = true): () => void {
   const original = Module._resolveFilename
   const previous = Module._extensions['.ts']
-  const bare = (request: string): boolean => !request.startsWith('.') && !path.isAbsolute(request)
-  const inCheckout = (file: string): string | undefined => {
-    if (within(checkout, file)) return file
-    if (within(root, file)) return path.join(checkout, path.relative(root, file))
-    return undefined
-  }
-  const viaCompiler = (request: string, parent: string): string | undefined => {
-    const resolved = ts.resolveModuleName(request, parent, options, ts.sys).resolvedModule?.resolvedFileName
-    if (!resolved || resolved.endsWith('.d.ts') || !sourceFile.test(resolved)) return undefined
-    const file = path.resolve(resolved)
-    return within(root, file) && !file.split(path.sep).includes('node_modules') ? file : undefined
-  }
+  const {bare, inCheckout, viaCompiler, aliases} = resolution(root, checkout, options)
   Module._resolveFilename = function (this: unknown, request, parent, isMain, resolveOptions) {
     const from = (parent as {filename?: string} | undefined)?.filename
     if (!from || Module.isBuiltin(request)) return original.call(this, request, parent, isMain, resolveOptions)
     if (bare(request)) {
-      // Path aliases (tsconfig `paths`, or modules under `baseUrl`) name repository sources.
-      if ((options.paths || options.baseUrl !== undefined) && within(root, from)) {
+      const own = request.startsWith('#')
+      // Path aliases (tsconfig `paths`, or modules under `baseUrl`) and the package's own imports (`#config`) name
+      // repository sources.
+      if ((aliases || own) && within(root, from)) {
         const aliased = viaCompiler(request, from)
         if (aliased) return aliased
+      }
+      // As the revision's own package.json maps it, not the checkout's; failing that, as the checkout's does.
+      let unmapped: unknown
+      if (own && within(root, from)) {
+        try {
+          const resolved = original.call(this, request, parent, isMain, resolveOptions)
+          if (within(root, resolved)) return resolved
+        } catch (error) {
+          unmapped = error
+        }
       }
       const mapped = inCheckout(from)
       if (mapped) {
         const paths = Module._nodeModulePaths(path.dirname(mapped)).filter(directory => within(checkout, directory))
-        return original.call(this, request, {id: mapped, filename: mapped, paths}, isMain, resolveOptions)
+        try {
+          return original.call(this, request, {id: mapped, filename: mapped, paths}, isMain, resolveOptions)
+        } catch (error) {
+          throw unmapped ?? error
+        }
       }
       return original.call(this, request, parent, isMain, resolveOptions)
     }
@@ -91,12 +149,15 @@ export function installLoader(root: string, checkout: string, options: ts.Compil
       throw error
     }
   }
-  Module._extensions['.ts'] = (module, file) => {
-    const output = ts.transpileModule(readFileSync(file, 'utf8'), {compilerOptions: options, fileName: file, reportDiagnostics: false})
-    module._compile(output.outputText, file)
+  if (compile) {
+    Module._extensions['.ts'] = (module, file) => {
+      const output = ts.transpileModule(readFileSync(file, 'utf8'), {compilerOptions: options, fileName: file, reportDiagnostics: false})
+      module._compile(output.outputText, file)
+    }
   }
   return () => {
     Module._resolveFilename = original
+    if (!compile) return
     if (previous) Module._extensions['.ts'] = previous
     else delete Module._extensions['.ts']
   }

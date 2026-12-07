@@ -1217,6 +1217,87 @@ fn a_back_edge_below_its_cards_is_not_content_cut_off() {
     }
 }
 
+/// A no-change comparison of a graph taller than the tallest snapshot, drawn by the built-in graph renderer stalled for
+/// a few seconds whenever its frame grows, as a renderer on a busy machine lays a grown frame out late. The page grows
+/// to the height the renderer asks for after it painted; captured then, the image showed the drawing it had at the
+/// height the page opened at, above a stage left blank. Opened again at its new height, the drawing fills the card.
+#[test]
+fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
+    let Some(browser) = prerequisites("snapshot of a slowly redrawn graph") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    let stall = "<script>(() => { let last = innerHeight; addEventListener('resize', () => { \
+                 if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
+                 last = innerHeight }) })()</script>";
+    let html = fs::read_to_string(assets().join("renderers/graph/index.html")).unwrap();
+    let bundle = path.join(".projections/chain/ui");
+    fs::create_dir_all(&bundle).unwrap();
+    fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{stall}"), 1)).unwrap();
+    fs::copy(assets().join("renderers/graph/renderer.json"), bundle.join("renderer.json")).unwrap();
+    fs::write(
+        path.join(".projections/chain.json"),
+        serde_json::to_vec(&json!({"id": "chain", "renderer": {"bundle": ".projections/chain/ui"},
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "slow graph renderer"]);
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let steps = 40;
+    let entities: Vec<_> = (0..steps)
+        .map(|index| json!({"id": format!("step:{index}"), "kind": "step", "label": format!("step {index}")}))
+        .collect();
+    let relationships: Vec<_> = (1..steps)
+        .map(|index| json!({"id": format!("next:{index}"), "kind": "next", "from": format!("step:{}", index - 1), "to": format!("step:{index}")}))
+        .collect();
+    let extraction = file("chain.json");
+    fs::write(
+        &extraction,
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships}))
+            .unwrap(),
+    )
+    .unwrap();
+    let png = file("compared.png");
+    let drawn = cli(
+        path,
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &extraction,
+            "--after-extraction",
+            &extraction,
+            "-p",
+            "chain",
+            "--trust",
+            "--png",
+            &png,
+        ],
+    );
+    succeeded(&drawn);
+    let notes = String::from_utf8_lossy(&drawn.stderr);
+    let summary = String::from_utf8_lossy(&drawn.stdout);
+    assert!(summary.contains("No changes"), "{summary}{notes}");
+    let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
+    assert_eq!(height, 4096, "{notes}");
+    // The graph's canvas, its background showing in every row from the card's top to its foot: the legend and the
+    // summary bar below it take a few dozen pixels.
+    let pixel = |x: u32, y: u32| {
+        let index = (y * width + x) as usize * channels;
+        &data[index..index + 3]
+    };
+    let canvas = pixel(40, 10);
+    let reach = (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap();
+    assert!(
+        reach > height - 80,
+        "the drawing ends {reach} px down a {width}x{height} image: {notes}"
+    );
+}
+
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
 /// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
 #[test]

@@ -4,13 +4,19 @@ import {compareIds} from '../values.js'
 import {declaredImportsOf} from './metadata.js'
 import {slash, within, type NestModule, type Token} from './model.js'
 
-/** Classes exported by repository sources (not packages), with the file that defines them. */
-export function applicationClasses(root: string): Map<unknown, string> {
+/**
+ * Classes exported by repository sources (not packages), with the file that defines them: those CommonJS's module
+ * cache holds, and the `esModules` (file to exports) loaded as ES modules.
+ */
+export function applicationClasses(root: string, esModules: Map<string, unknown>): Map<unknown, string> {
   const classes = new Map<unknown, string>()
   const cache = createRequire(import.meta.url).cache
-  for (const [file, module] of Object.entries(cache).toSorted(([a], [b]) => compareIds(a, b))) {
-    if (!module || !within(root, file) || file.split(path.sep).includes('node_modules')) continue
-    const exports = module.exports as unknown
+  // A source CommonJS loaded exports what it assigned, which an import's namespace only wraps.
+  const loaded = new Map<string, unknown>()
+  for (const [file, module] of Object.entries(cache)) if (module) loaded.set(file, module.exports)
+  for (const [file, exports] of esModules) if (!loaded.has(file)) loaded.set(file, exports)
+  for (const [file, exports] of [...loaded].toSorted(([a], [b]) => compareIds(a, b))) {
+    if (!within(root, file) || file.split(path.sep).includes('node_modules')) continue
     const values = typeof exports === 'function' ? [exports] : typeof exports === 'object' && exports !== null ? Object.values(exports) : []
     for (const value of values) if (typeof value === 'function' && !classes.has(value)) classes.set(value, slash(path.relative(root, file)))
   }

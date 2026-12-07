@@ -32,7 +32,12 @@ rather than a static parse of decorators.
 
 `projections explore` proposes it only when a `package.json` depends on
 `@nestjs/core` or a file beside the `*.module.ts` files calls `NestFactory`, so
-an Angular application's `@NgModule` files don't suggest it.
+an Angular application's `@NgModule` files don't suggest it. When it can't tell
+which file bootstraps the application (none beside the modules or in their
+package calls `NestFactory`, or several do), the proposal needs `inputs.entry`,
+and judges what is installed by the package that holds the modules, where the
+extractor looks once `inputs.entry` is set. An adopted definition's own
+`inputs.entry` or `inputs.module` names the application instead.
 
 Loading your application's modules executes import-time code, so extraction
 requires `--trust` (see [What it reads](#what-it-reads)). For .NET use
@@ -58,9 +63,12 @@ In most repositories, it works out of the box with no extra configuration:
   revision a comparison reads installs its own packages from its lockfile, so
   `explore` and `doctor` also judge these by the versions the last commit's
   `package.json` files and lockfile install: an upgrade made only in the working
-  tree stays a need until it is committed. Source files are transpiled to
-  CommonJS on the fly using the compiler options from `tsconfig` (defaulting to
-  the nearest one to the root module).
+  tree stays a need until it is committed. Source files are transpiled as they
+  load using the compiler options from `tsconfig` (defaulting to the nearest one
+  to the root module), and each loads as Node runs it: as CommonJS, or as a
+  native ES module in a package whose `package.json` sets `"type": "module"` (or
+  as an `.mts` file), keeping `import.meta` and top-level `await`. Loading an
+  application that runs as native ES modules needs Node.js 22.15 or newer.
 - **Nest's preview mode** composes the root module via
   `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`,
   scanning modules and resolving dependencies without instantiating providers or
@@ -151,15 +159,12 @@ zoom controls.
   module appears as a removal and an addition. Class tokens are identified by
   class name, falling back to file path only when two classes share the same
   name.
-- Applications that run as native ES modules (a `package.json` with
-  `"type": "module"`, or an `.mts` root module) are not supported. The extractor
-  loads applications as CommonJS, so code that only an ES module accepts
-  (`import.meta`, top-level `await`) makes Node fail with "exports is not
-  defined in ES module scope", and the extraction error then says that native ES
-  modules are not supported. `projections explore` still proposes an application
-  whose package sets `"type": "module"`, with a need naming this limitation.
-  Build the application as CommonJS, or export its graph and load it with
-  `snapshot`.
+- Each source file is compiled on its own, as with `isolatedModules`, so in an
+  application that runs as native ES modules, a type (an interface or type
+  alias) that a decorated constructor or property names must be imported with
+  `import type`. Otherwise Node fails with "does not provide an export named",
+  and the extraction error says how to fix it. TypeScript reports the same
+  import as an error (TS1272) when `isolatedModules` is on.
 - Yarn Plug'n'Play is not supported (use `nodeLinker: node-modules` with Yarn).
 - Nest's preview mode omits a few edge-case injections (such as property
   injection inside a request-scoped subtree); the extractor fills those in using

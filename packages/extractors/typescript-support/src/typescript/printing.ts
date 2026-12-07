@@ -123,3 +123,10 @@ export function parameterName(name: ts.BindingName): string {
   if (ts.isArrayBindingPattern(name)) return `[${elements.join(', ')}${hole ? ',' : ''}]`
   return elements.length ? `{ ${elements.join(', ')} }` : '{}'
 }
+
+/** An enum member's own value, as its enum's declaration is written: never spelled by the enum's name. */
+export function enumValue(symbol: ts.Symbol, value: ts.Type): string | undefined {
+  if (!(symbol.flags & ts.SymbolFlags.EnumMember)) return undefined
+  if (value.isStringLiteral()) return JSON.stringify(value.value)
+  return value.isNumberLiteral() ? String(value.value) : undefined
+}

@@ -89,6 +89,7 @@ export const checkTitles: Record<CheckId, string> = {
   'nested-accents': 'No change colors inside change colors',
   'dashes-removed': 'Dashes mean removed',
   'frame-edges': 'Rounded edges drawn over what fills their corners',
+  'region-insets': 'Room between a change region and its lines',
   'label-centring': 'Labels centred on their capitals',
   'centred-pixels': 'Centred on whole pixels',
   'text-breaks': 'Lines break between words',
@@ -168,6 +169,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'frame-edges':
     "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge." +
     "Its sides hold too: in a rounded frame its rows draw (a data table's, each row its stretch of the edge), a row across the frame that draws no edge where at least two others do breaks the edge off beside it, and a bordered box inside a frame whose border runs against the frame's on the same side reads with it as one thick line: set it in from the edge.",
+  'region-insets':
+    "A change region (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text runs to several lines keeps room between the edge's inside and the text's line boxes: at least 2px above and below, and 4px before its lines, so they read as set in from the tint rather than pressed against its edge. A region drawn as one row of text, whose label is centred in its height, isn't checked, nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping in its line), nor text on a surface of its own inside the region (a status band), nor a label's words, trimmed to their capitals and centred, which label-centring measures. Checked in the diff (or at progress 1) at full and phone width.",
   'label-centring':
     "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size; in a `pk-label`, at least the label's own); text in SVG is not checked. Checked at full width in the light theme.",
   'centred-pixels':

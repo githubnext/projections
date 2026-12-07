@@ -13,9 +13,11 @@
 
 mod build;
 mod fields;
+mod lists;
 mod migrations;
 mod python;
 mod state;
+mod swappable;
 
 pub use fields::Backend;
 
@@ -230,7 +232,7 @@ pub struct AppSource {
 
 const LIMITATIONS: [&str; 6] = [
     "The schema the committed migrations build on a new database, replayed without Python or a database: not a live database, and not model changes that have no migration yet (makemigrations --check finds those).",
-    "RunSQL and RunPython operations, operations Django doesn't define and custom field classes are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
+    "RunSQL and RunPython operations, operations Django doesn't define, custom field classes and operations lists built by code are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
     "type is Django's internal field type; databaseType is the column type Django's schema editor writes for inputs.backend, or null where it depends on more than the migration says.",
     "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
     "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
@@ -261,7 +263,7 @@ pub fn extract(apps: &[AppSource], options: &Options) -> Result<(Value, Vec<Stri
         };
         for (path, source) in &app.migrations {
             let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".py");
-            match migrations::read(&label, name, path, source, &swappable)? {
+            match migrations::read(&label, name, path, source, &swappable, &mut notes)? {
                 Some(migration) => read.push(migration),
                 None => notes.push(format!("{path} has no Migration class")),
             }

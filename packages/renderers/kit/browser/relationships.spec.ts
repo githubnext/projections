@@ -1,0 +1,120 @@
+import {expect, test} from '@playwright/test'
+import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
+import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
+
+/**
+ * A `RelationshipItem` whose content runs to several lines (a flag's name and type, its usage, its status) keeps room
+ * between its lines and its tint's edge, measured by the region-insets check's own probe; one-line items keep their
+ * height.
+ */
+const kit = fileURLToPath(new URL('../', import.meta.url))
+const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
+
+let page: Promise<string> | undefined
+/** The relationship page: the kit's styles and the default light theme's tokens, and `relationship-page.ts` bundled. */
+function relationshipPage() {
+  page ??= (async () => {
+    const built = await build({
+      root: kit,
+      configFile: false,
+      logLevel: 'warn',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        write: false,
+        minify: true,
+        cssCodeSplit: false,
+        lib: {entry: 'browser/relationship-page.ts', formats: ['iife'], name: 'relationshipPage', fileName: () => 'relationships.js'},
+      },
+    })
+    const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
+    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+    const css = chunks
+      .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
+      .join('\n')
+    const variables = Object.entries(defaultThemeTokens('light'))
+      .map(([name, value]) => `--projections-${name}: ${value};`)
+      .join('\n')
+    return `<!doctype html><html><head><style>:root{${variables}} ${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+  })()
+  return page
+}
+
+for (const width of [1280, 390]) {
+  test(`a relationship of several lines keeps room from its tint's edge, and one of one line its height (${width}px)`, async ({
+    page: target,
+  }) => {
+    await target.setViewportSize({width, height: 600})
+    await target.setContent(await relationshipPage())
+    await target.addScriptTag({path: probeScript})
+    await target.evaluate(() => globalThis.showRelationships(1))
+    await target.evaluate(() => document.fonts.ready)
+    // The probe answers its parent: a top-level page is its own.
+    const insets = () =>
+      target.evaluate(
+        () =>
+          new Promise<unknown>((resolve, reject) => {
+            const channel = new MessageChannel()
+            channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+              if (data.id !== 1) return
+              if (data.error) reject(new Error(data.error))
+              else resolve(data.result)
+            })
+            channel.port1.start()
+            window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+            channel.port1.postMessage({id: 1, call: 'insets'})
+          }),
+      )
+    // With the one-line padding the kit had, the probe finds the added flag's lines against its tint's left edge.
+    const buttons = target.locator('.pk-relationship > button')
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.padding = '0 var(--projections-space-1)'
+    })
+    expect(await insets()).toEqual([
+      expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'}),
+      expect.objectContaining({element: expect.stringContaining('--label'), side: 'left'}),
+    ])
+    // Lines set tighter than their font, their boxes overlapping, are still lines of their own.
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.lineHeight = '0.8'
+    })
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
+    // Drawn at a fiftieth of its size, as a renderer fitting a large drawing does, its lines are still lines.
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.lineHeight = ''
+    })
+    await target.locator('.pk-entity-card').evaluate(card => {
+      if (card instanceof HTMLElement) card.style.cssText = 'transform: scale(0.02); transform-origin: 0 0'
+    })
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
+    await buttons.evaluateAll(each => {
+      for (const button of each) button.removeAttribute('style')
+    })
+    await target.locator('.pk-entity-card').evaluate(card => card.removeAttribute('style'))
+    // A region of one line in two sizes, on one baseline, set close to its edge: one line, not checked.
+    await target.locator('.pk').evaluate(root => {
+      const region = document.createElement('div')
+      region.setAttribute('data-change', 'modified')
+      region.style.cssText = 'width:200px;padding:0 3px;background:#eef;box-shadow:inset 0 0 0 1px #446'
+      region.innerHTML = '<span style="font-size:32px">Big</span> <span style="font-size:11px">small</span>'
+      root.append(region)
+    })
+    expect(await insets()).toEqual([])
+    // One-line relationships keep the height of their line.
+    const heights = await target
+      .locator('.pk-relationship:is([data-entity-id="--body"], [data-entity-id="--web"])')
+      .evaluateAll(items => items.map(item => item.getBoundingClientRect().height))
+    const lineHeight = await target
+      .locator('.pk-relationship')
+      .first()
+      .evaluate(item => Number.parseFloat(getComputedStyle(item).lineHeight))
+    for (const height of heights) expect(height).toBeLessThanOrEqual(lineHeight + 2)
+  })
+}

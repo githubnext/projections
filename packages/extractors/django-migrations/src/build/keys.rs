@@ -6,6 +6,7 @@ use super::{Builder, column_id, table_id};
 use crate::fields;
 use crate::python::{Call, Expr};
 use crate::state::{Field, Model, Origin, reference};
+use crate::swappable::swappable_setting;
 use anyhow::Result;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -34,6 +35,8 @@ pub(super) struct Target {
     pub(super) database_type: Option<String>,
     /// Whether the extraction has the table.
     pub(super) read: bool,
+    /// The swappable setting that names the model, when one does.
+    pub(super) swappable: Option<String>,
 }
 
 impl<'a> Builder<'a> {
@@ -56,6 +59,7 @@ impl<'a> Builder<'a> {
         let to = field.call.arg(0, "to")?;
         let (app, name) = reference(to, &model.app, &model.name, self.settings.swappable)?;
         let label = format!("{app}.{name}");
+        let swappable = swappable_setting(to);
         let Some(target) = self.models.get(&(app.clone(), name.clone())).copied() else {
             return Some(match contrib(&app, &name) {
                 Some((table, column, class, length)) => {
@@ -69,6 +73,7 @@ impl<'a> Builder<'a> {
                         column: column.into(),
                         database_type: fields::related_type(class, &call, self.settings.backend),
                         read: false,
+                        swappable,
                     }
                 }
                 None => Target {
@@ -77,6 +82,7 @@ impl<'a> Builder<'a> {
                     column: "id".into(),
                     database_type: None,
                     read: false,
+                    swappable,
                 },
             });
         };
@@ -104,6 +110,7 @@ impl<'a> Builder<'a> {
             column,
             database_type,
             read: true,
+            swappable,
         })
     }
 
@@ -125,6 +132,9 @@ impl<'a> Builder<'a> {
         options.insert("references".into(), json!([target.column]));
         options.insert("databaseConstraint".into(), json!(enforced));
         options.insert("onDelete".into(), on_delete);
+        if let Some(setting) = &target.swappable {
+            options.insert("swappable".into(), json!(setting));
+        }
         let key = self.constraint(table, kind, &[column.to_owned()], None, options, origin, known)?;
         match (&target.table, target.read) {
             (Some(target_table), true) => {

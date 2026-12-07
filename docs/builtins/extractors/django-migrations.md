@@ -62,6 +62,16 @@ the ones it replaces, as on a new database), and replays the operations:
   `AlterOrderWithRespectTo`.
 - `SeparateDatabaseAndState`, whose state operations apply.
 
+A migration's operations may be a list literal or built from the module's own
+lists, as Python builds them: a module-level list it names, a concatenation
+(`A + B`), a starred item (`*A`) and a list comprehension over a literal tuple
+(`*[migrations.AddField(model_name=m, …) for m in MODELS]`), filtered by
+comparisons with literals. When a migration builds its operations any other way
+(by calling a function, say), the extractor can't read them without running
+Python: that migration applies none of its operations and is listed in
+`metadata.opaque` with why, the other migrations still apply, and a diagnostic
+names it.
+
 Each concrete model becomes a `table`, and each many-to-many field without a
 `through` model adds the table Django creates for it. Each `column` records
 Django's field type as `data.type` (`CharField`) and the column type Django
@@ -78,7 +88,11 @@ field's column keeps its name, with its class as its type; name the Django field
 class it stands for in `fields` to read it as that class.
 
 `settings.AUTH_USER_MODEL` is `auth.User` unless `userModel` names another
-model, and other swappable settings resolve through `swappable`. A key to a
+model, and other swappable settings resolve through `swappable`. A library that
+makes its models swappable with [swapper](https://pypi.org/project/swapper/)
+writes `swapper.get_model_name("app", "Model")`, which is `app.Model` unless
+`swappable` names another model for its setting (`APP_MODEL_MODEL`). A foreign
+key to a swappable model records the setting as its `swappable`. A key to a
 model outside the apps read (Django's own `auth_user`, say) names its table but
 links to nothing.
 
@@ -138,6 +152,8 @@ definition's `correspondence`.
 - `RunSQL` and `RunPython` changes aren't applied: a table a `RunSQL` creates or
   alters doesn't appear, unless the migration also declares it in
   `state_operations`.
+- A migration whose operations are built by code, rather than from the module's
+  own lists, applies none of them.
 - Custom field classes have no database type unless `fields` maps them.
 - `MIGRATION_MODULES`, database routers and settings aren't read.
 - An automatic many-to-many table's key has the class of its model's automatic

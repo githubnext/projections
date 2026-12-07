@@ -33,20 +33,66 @@ fn reads_literals_calls_and_containers() {
 }
 
 #[test]
-fn keeps_operators_lambdas_comprehensions_and_f_strings_as_written() {
+fn keeps_operators_lambdas_and_f_strings_as_written() {
     assert_eq!(
         value("models.Q(a=1) | models.Q(b=2)"),
         Expr::Opaque("models.Q(a=1) | models.Q(b=2)".into())
     );
+    assert_eq!(value("a + b * c"), Expr::Opaque("a + b * c".into()));
     assert_eq!(value("lambda: 1"), Expr::Opaque("lambda: 1".into()));
     assert_eq!(value("lambda x, y: x"), Expr::Opaque("lambda x, y: x".into()));
-    assert_eq!(value("[x for x in y]"), Expr::Opaque("[x for x in y]".into()));
+    assert_eq!(value("{x for x in y}"), Expr::Opaque("{x for x in y}".into()));
+    assert_eq!(value("(x for x in y)"), Expr::Opaque("(x for x in y)".into()));
     assert_eq!(value("f'{a}'"), Expr::Opaque("f'{a}'".into()));
     assert_eq!(value("f(*args)"), Expr::Opaque("f(*args)".into()));
     assert_eq!(value("a.b[0]"), Expr::Opaque("a.b[0]".into()));
     assert_eq!(value("not x"), Expr::Opaque("not x".into()));
-    let Expr::List(items) = value("[1 + 2, 3]") else { panic!() };
-    assert_eq!(items, vec![Expr::Opaque("1 + 2".into()), Expr::Number("3".into())]);
+    let Expr::List(items) = value("[1 - 2, 3]") else { panic!() };
+    assert_eq!(items, vec![Expr::Opaque("1 - 2".into()), Expr::Number("3".into())]);
+}
+
+#[test]
+fn reads_sums_starred_items_and_list_comprehensions() {
+    let name = |n: &str| Expr::Name(n.into());
+    assert_eq!(
+        value("(A\n + B + C)"),
+        Expr::Sum(vec![name("A"), name("B"), name("C")], "A + B + C".into())
+    );
+    assert_eq!(value("[*A, b]"), Expr::List(vec![Expr::Starred(Box::new(name("A"))), name("b")]));
+    assert_eq!(value("[*A, b]").items(), None);
+    let Expr::Comprehension(comprehension) = value("[f(m) for m, n in PAIRS if m not in ('a',) if n == 1 if m.x]") else {
+        panic!()
+    };
+    assert_eq!(comprehension.text, "[f(m) for m, n in PAIRS if m not in ('a',) if n == 1 if m.x]");
+    assert_eq!(
+        comprehension.clauses,
+        [
+            Clause::For(Target::Unpack(vec!["m".into(), "n".into()]), name("PAIRS")),
+            Clause::If(Condition::Compare(
+                name("m"),
+                Comparison::NotIn,
+                Expr::Tuple(vec![Expr::Str("a".into())])
+            )),
+            Clause::If(Condition::Compare(name("n"), Comparison::Equal, Expr::Number("1".into()))),
+            Clause::If(Condition::Opaque("m.x".into())),
+        ]
+    );
+    let target = |source: &str| match value(source) {
+        Expr::Comprehension(comprehension) => comprehension.clauses[0].clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(target("[m for (m) in A]"), Clause::For(Target::Name("m".into()), name("A")));
+    assert_eq!(
+        target("[m for (m,) in A]"),
+        Clause::For(Target::Unpack(vec!["m".into()]), name("A"))
+    );
+    assert_eq!(target("[m for m, in A]"), Clause::For(Target::Unpack(vec!["m".into()]), name("A")));
+    assert_eq!(value("[m for [m] in A]"), Expr::Opaque("[m for [m] in A]".into()));
+    // Module-level assignments are read; one that can't be is passed over.
+    let module = parse("A = [1]\nB: int = 2\nC = 1,, 2\n\nclass M:\n    x = A\n", "m.py", "app.migrations").unwrap();
+    assert_eq!(module.value("A", 6), Some((&Expr::List(vec![Expr::Number("1".into())]), 1)));
+    assert_eq!(module.value("A", 1), None);
+    assert_eq!((module.value("B", 6), module.value("C", 6)), (None, None));
 }
 
 #[test]

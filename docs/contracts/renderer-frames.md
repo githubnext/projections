@@ -102,8 +102,8 @@ handshake by sending `ready`.
   what the Changes scope hides, and add them to the `filter`'s `scope`, so a
   renderer measures against the comparison's scope and keeps reporting an ID the
   host echoes back. Each report replaces the last, and an empty list says the
-  renderer adds nothing. Kit renderers with a `subset` scope send it. A renderer
-  that doesn't honor the Changes scope hides nothing, so it has no effect there.
+  renderer adds nothing. Kit renderers send it. A renderer that doesn't honor
+  the Changes scope hides nothing, so it has no effect there.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

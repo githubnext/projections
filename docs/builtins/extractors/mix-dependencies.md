@@ -99,9 +99,14 @@ root has none.
   packages no other package depends on, and the extraction says so. A
   requirement written as code (`{:phoenix, @phoenix_version}`) is left out; the
   dependency stays.
-- `mix.lock` doesn't record what a Git dependency depends on, so packages only
-  it needs are drawn from the root project, marked indirect, and fold into its
-  summary card.
+- A locked package nothing declared reaches is never drawn as a dependency of
+  the project. When every declaration was read (each `mix.exs` and its `deps`,
+  every path dependency's project) and no Git dependency is locked, it is a
+  stale entry Mix doesn't install (left by a removed dependency, or one a
+  package stopped needing): it is left out and listed in `metadata.stale`.
+  Otherwise it may be what a Git dependency (whose dependencies `mix.lock`
+  doesn't record), a path dependency outside the project or an unreadable `deps`
+  list needs, so it is drawn unconnected and marked `unreferenced`.
 - Every dependency is included whatever its environment (`only: :test` is
   recorded on the relationship) or target.
 - Because it reads the lockfile rather than querying Hex, it doesn't include

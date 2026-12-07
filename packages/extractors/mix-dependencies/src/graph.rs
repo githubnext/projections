@@ -1,6 +1,7 @@
 //! The graph of the projects and what the lockfile locks for them: each project's declared dependencies, each locked
 //! package's own, and the locked packages nothing declared reaches.
 
+use crate::entities::{local, locked_entity, project_entity};
 use crate::mix::{Dependency, Locked};
 use crate::{Project, ROOT};
 use projections_extractor_sdk::{extraction, key};
@@ -50,8 +51,20 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
         data
     };
 
+    // Whether reading saw every declaration that can pull in a locked package: every project's manifest and deps,
+    // and every path dependency's own project. Only then is a locked package nothing reaches known to be stale.
+    let mut complete = projects.iter().all(|p| p.manifest.is_some() && p.dependencies.is_some())
+        && projects.iter().all(|project| {
+            project
+                .dependencies
+                .iter()
+                .flatten()
+                .filter_map(|d| d.path.as_deref())
+                .all(|path| local(&project.directory, path).is_some_and(|directory| project_by_directory.contains_key(&directory)))
+        });
     if let Some(limitation) = guess_root_dependencies(&mut projects, &locked) {
         limitations.push(limitation);
+        complete = false;
     }
     let mut queue: VecDeque<usize> = VecDeque::new();
     for project in &projects {
@@ -117,21 +130,21 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             }
         }
     }
-    // Locked, but reached from nothing a project declares: a Git dependency's own dependencies (mix.lock doesn't record
-    // them), or a lockfile out of date. Kept, under the root project.
-    let mut unreached = false;
+    // Locked, but reached from nothing a project declares: what a Git or path dependency needs (mix.lock doesn't
+    // record a Git dependency's dependencies; a path dependency's manifest outside the projects isn't read), or stale
+    // entries (a dependency removed, or no longer needed by the package that pulled it in), which Mix doesn't install.
+    // Neither is a dependency the project declares, so neither hangs from it: when reading saw every declaration they
+    // are stale and left out; otherwise they are kept, unconnected and marked unreferenced.
+    let complete = complete && !locked.iter().any(|l| l.scm == "git");
+    let mut stale = BTreeSet::new();
     for (index, package) in locked.iter().enumerate() {
         if reached.contains(&index) {
             continue;
         }
-        unreached = true;
-        relate(
-            &mut relationships,
-            ROOT,
-            &package_id(&package.name),
-            json!({"indirect": true}),
-            lock_evidence(package.line),
-        );
+        if complete {
+            stale.insert(package.name.clone());
+            continue;
+        }
         for dependency in &package.dependencies {
             if by_name.contains_key(dependency.name.as_str()) {
                 let mut data = declared_data(dependency);
@@ -146,12 +159,18 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             }
         }
     }
-    for package in &locked {
-        let entity = locked_entity(package, lock_evidence(package.line));
+    for (index, package) in locked.iter().enumerate() {
+        if stale.contains(&package.name) {
+            continue;
+        }
+        let mut entity = locked_entity(package, lock_evidence(package.line));
+        if !reached.contains(&index) {
+            entity["data"]["unreferenced"] = json!(true);
+        }
         entities.insert(entity["id"].as_str().unwrap_or_default().to_owned(), entity);
     }
     // An umbrella's root that declares nothing of its own is only where its applications live.
-    let root_used = unreached || relationships.values().any(|r| r["from"] == ROOT || r["to"] == ROOT);
+    let root_used = relationships.values().any(|r| r["from"] == ROOT || r["to"] == ROOT);
     for (index, project) in projects.iter().enumerate() {
         if index == 0 && projects.len() > 1 && !root_used {
             continue;
@@ -173,15 +192,29 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
     }
     if locked.iter().any(|l| l.scm == "git") {
         limitations.push(
-            "mix.lock doesn't record what a Git dependency depends on: packages only it needs are drawn from the root project, marked indirect."
-                .to_owned(),
+            "mix.lock doesn't record what a Git dependency depends on, so the packages only it needs are reached from nothing.".to_owned(),
         );
     }
     limitations.push(
         "Every dependency is included whatever its environment (`only: :test`, recorded as `only`) or target; mix.exs is read, never run."
             .to_owned(),
     );
+    if !complete && reached.len() < locked.len() {
+        limitations.push(
+            "Locked packages nothing declared reaches are drawn unconnected, marked unreferenced: a Git or path dependency, or a deps list reading can't follow, may need them, or they are stale."
+                .to_owned(),
+        );
+    }
+    if !stale.is_empty() {
+        limitations.push(
+            "Locked packages nothing declared reaches are stale entries Mix doesn't install (`mix deps.unlock --unused` removes them): they are left out and listed in metadata.stale."
+                .to_owned(),
+        );
+    }
     let mut metadata = json!({"unresolved": unresolved, "limitations": limitations});
+    if !stale.is_empty() {
+        metadata["stale"] = json!(stale);
+    }
     if !lockfile.is_empty() {
         metadata["lockfile"] = json!(lock_path);
     }
@@ -214,61 +247,4 @@ fn guess_root_dependencies(projects: &mut [Project], locked: &[&Locked]) -> Opti
         "{}'s dependencies are built by code that reading can't follow, so the project depends on the locked packages no other package depends on.",
         projects[0].manifest.as_deref().unwrap_or("mix.exs")
     ))
-}
-
-/// A locked package's entity: its version, source, Git commit and how it was asked for, Hex package and managers.
-fn locked_entity(package: &Locked, evidence: Value) -> Value {
-    let mut data = json!({});
-    if let Some(version) = &package.version {
-        data["version"] = json!(version);
-    }
-    if let Some(source) = &package.source {
-        data["source"] = json!(source);
-    }
-    if let Some(revision) = &package.revision {
-        data["revision"] = json!(revision);
-    }
-    for (option, value) in &package.git {
-        data[option] = json!(value);
-    }
-    if let Some(name) = &package.package {
-        data["package"] = json!(name);
-    }
-    if !matches!(package.scm.as_str(), "hex" | "git") {
-        data["scm"] = json!(package.scm);
-    }
-    if !package.managers.is_empty() {
-        data["managers"] = json!(package.managers);
-    }
-    json!({"id": key(&["package", &package.name]), "kind": "package", "label": package.name, "data": data, "confidence": "authoritative", "evidence": evidence})
-}
-
-fn project_entity(project: &Project) -> Value {
-    let mut data = json!({"path": project.directory});
-    if let Some(version) = &project.version {
-        data["version"] = json!(version);
-    }
-    let mut entity = json!({"id": project.id, "kind": "project", "label": project.label, "data": data, "confidence": "authoritative"});
-    if let Some(manifest) = &project.manifest {
-        entity["evidence"] = json!([{"kind": "manifest", "source": manifest}]);
-    }
-    entity
-}
-
-/// The directory relative to the root that a path dependency of the project in `directory` names, when it's inside.
-fn local(directory: &str, path: &str) -> Option<String> {
-    if path.starts_with('/') {
-        return None;
-    }
-    let mut parts: Vec<&str> = directory.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            part => parts.push(part),
-        }
-    }
-    Some(if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
 }

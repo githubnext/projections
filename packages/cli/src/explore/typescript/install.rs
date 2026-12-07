@@ -21,7 +21,8 @@ pub(in crate::explore) fn installed(project: &Path, directory: &str, committed: 
     };
     let message = need["message"].as_str().unwrap_or_default();
     need["message"] = json!(match here {
-        None => format!("{message} (installed only in this working tree: {EVERY_REVISION})"),
+        // Followed in the working tree but not committed: say so first, rather than ask for the install again.
+        None => format!("this working tree has the install, but the last commit doesn't ({message}): {EVERY_REVISION}"),
         Some(_) => format!("{message} ({EVERY_REVISION})"),
     });
     Some(need)
@@ -365,7 +366,7 @@ mod tests {
         let native = "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6";
         assert_eq!(
             propose(commit.path())[0]["needs"],
-            json!([{"kind": "install", "message": format!("{native} (installed only in this working tree: {EVERY_REVISION})")}])
+            json!([{"kind": "install", "message": format!("this working tree has the install, but the last commit doesn't ({native}): {EVERY_REVISION}")}])
         );
         // Without it in the working tree either, the need says every revision needs it too.
         std::fs::remove_dir_all(root.path().join("node_modules/@typescript")).unwrap();
@@ -424,8 +425,7 @@ mod tests {
         );
         let message = found[0]["needs"][0]["message"].as_str().unwrap();
         assert!(
-            message.starts_with("the repository's TypeScript is TypeScript 7's native compiler")
-                && message.contains("(installed only in this working tree: "),
+            message.starts_with("this working tree has the install, but the last commit doesn't (the repository's TypeScript is TypeScript 7's native compiler"),
             "{message}"
         );
     }

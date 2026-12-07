@@ -14,6 +14,7 @@ use std::path::Path;
 use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
+mod bundle;
 mod entries;
 mod generated;
 mod group;

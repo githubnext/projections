@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import type {Entity, Json, Relationship} from '../types.js'
-import {evidence, id, type Project} from './model.js'
+import {child, evidence, id, type Project} from './model.js'
 import {apiKind, facts, type Renderer} from './contracts.js'
 import {declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
@@ -48,7 +48,7 @@ export class MemberNodes {
       const count = (named.get(`${side} ${name}`) ?? 0) + 1
       named.set(`${side} ${name}`, count)
       const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
-      this.node(exportId, id(exportId, side, count > 1 ? `${name} #${count}` : name), {
+      this.node(exportId, child(exportId, side, count > 1 ? `${name} #${count}` : name), {
         label: name,
         data: {
           signature: `${member.static ? 'static ' : ''}${this.render.member(member.symbol)}`,
@@ -63,7 +63,7 @@ export class MemberNodes {
       ['construct', declared.getConstructSignatures()],
     ] as const) {
       if (!signatures.length) continue
-      this.node(exportId, id(exportId, kind), {
+      this.node(exportId, child(exportId, kind), {
         label: kind,
         data: {
           signature: signatures.map(call => `${kind === 'construct' ? 'new ' : ''}${this.render.signature(call)}`).join('; '),
@@ -76,7 +76,7 @@ export class MemberNodes {
 
   private node(exportId: string, memberId: string, entity: Pick<Entity, 'label' | 'data' | 'evidence'>): void {
     this.nodes.set(memberId, {id: memberId, kind: 'member', ...entity, confidence: 'authoritative'})
-    this.edges.push({id: id('contains', exportId, memberId), kind: 'contains', from: exportId, to: memberId})
+    this.edges.push({id: `${id('contains')}:${exportId}:${memberId}`, kind: 'contains', from: exportId, to: memberId})
   }
 
   private constructors(exportId: string, declaration: ts.Declaration, constructor: ts.Type): void {
@@ -89,7 +89,7 @@ export class MemberNodes {
       const at = signatureDeclaration(call)
       return at !== undefined && declares(at, ts.SyntaxKind.ProtectedKeyword)
     }
-    this.node(exportId, id(exportId, 'constructor'), {
+    this.node(exportId, child(exportId, 'constructor'), {
       label: 'constructor',
       data: {
         signature: constructors.map(call => `${isProtected(call) ? 'protected ' : ''}new ${this.render.signature(call)}`).join('; '),
@@ -133,7 +133,7 @@ export class MemberNodes {
 
   private indexNode(exportId: string, declaration: ts.Declaration, index: ts.IndexInfo): void {
     const key = this.render.type(index.keyType)
-    this.node(exportId, id(exportId, 'index', key), {
+    this.node(exportId, child(exportId, 'index', key), {
       label: `[${key}]`,
       data: {
         signature: `${index.isReadonly ? 'readonly ' : ''}[key: ${key}]: ${this.render.type(index.type)}`,

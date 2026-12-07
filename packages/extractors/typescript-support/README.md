@@ -132,7 +132,10 @@ Put these fields in the projection's `inputs` object:
   overlapping programs contain it (the first program wins). Each entry point is
   checked under the listed tsconfig nearest above it, even one whose `include`
   leaves it out, so a package's own options (`skipLibCheck`, `paths`, `types`)
-  apply to it; one no listed tsconfig is above goes to the first.
+  apply to it; one no listed tsconfig is above goes to the first. An entry point
+  a tsconfig checks without including it (a declaration bundle, hand-written
+  declarations) is a program of its own with that tsconfig's options, apart from
+  the sources, which may declare what it declares again.
 - `entrypoints`: nonempty array of repository-relative filenames, or an object
   mapping public subpaths to filenames. An array combines exports under `"."`
   within each owning package. Object keys preserve separate subpath identities.

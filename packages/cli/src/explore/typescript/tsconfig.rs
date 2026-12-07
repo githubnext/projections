@@ -20,6 +20,8 @@ pub(super) struct Tsconfig {
     declaration_dir: Option<String>,
     root_dir: Option<String>,
     composite: Option<bool>,
+    /// Whether it reads JavaScript as sources (`allowJs` or `checkJs`), as a package typed by JSDoc is.
+    javascript: Option<bool>,
     /// The tsconfig files it references.
     pub references: Vec<String>,
     /// The module specifiers its `compilerOptions.paths` maps (`@acme/core`, `@acme/core/*`).
@@ -128,6 +130,11 @@ impl Tsconfig {
         config.declaration_dir = option("declarationDir").or(config.declaration_dir);
         config.root_dir = option("rootDir").or(config.root_dir);
         config.composite = value["compilerOptions"]["composite"].as_bool().or(config.composite);
+        let javascript = ["allowJs", "checkJs"]
+            .iter()
+            .filter_map(|name| value["compilerOptions"][*name].as_bool())
+            .reduce(|a, b| a || b);
+        config.javascript = javascript.or(config.javascript);
         if let Some(paths) = value["compilerOptions"]["paths"].as_object() {
             config.paths = paths.keys().cloned().collect();
         }
@@ -177,6 +184,23 @@ impl Tsconfig {
 
     /// The TypeScript sources among `files` (project-relative) it includes.
     pub(super) fn covers<'a>(&self, files: &'a [String]) -> Vec<&'a String> {
+        self.covering(files, source)
+    }
+
+    /// How many files its program reads as sources: those it covers, and the JavaScript it includes when it reads
+    /// JavaScript (`allowJs`, `checkJs`), which a package typed by JSDoc is mostly made of.
+    pub(super) fn program_size(&self, files: &[String]) -> usize {
+        let script = |file: &str| [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| file.ends_with(extension));
+        let scripts = if self.javascript == Some(true) {
+            self.covering(files, script).len()
+        } else {
+            0
+        };
+        self.covers(files).len() + scripts
+    }
+
+    /// The files among `files` that `include`, `files` and `exclude` select and `kind` accepts.
+    fn covering<'a>(&self, files: &'a [String], kind: fn(&str) -> bool) -> Vec<&'a String> {
         let directory = parent(&self.path);
         let include = match (&self.include, &self.files) {
             (Some(include), _) => include.clone(),
@@ -197,7 +221,7 @@ impl Tsconfig {
         let listed = self.files.clone().unwrap_or_default();
         files
             .iter()
-            .filter(|file| source(file))
+            .filter(|file| kind(file))
             .filter(|file| listed.contains(file) || (include.is_match(file.as_str()) && !exclude.is_match(file.as_str())))
             .collect()
     }
@@ -321,6 +345,24 @@ mod tests {
         let config = Tsconfig::read(root.path(), "tsconfig.json").unwrap();
         assert_eq!(config.include, Some(vec!["src".to_owned()]));
         assert_eq!(config.out_dir.as_deref(), Some("dist"));
+    }
+
+    #[test]
+    fn a_program_that_reads_javascript_counts_it_as_sources() {
+        let root = tempfile::tempdir().unwrap();
+        let files: Vec<String> = ["src/a.js", "src/b.mjs", "src/c.ts", "src/d.d.ts"].map(String::from).to_vec();
+        for (text, size) in [
+            (r#"{"include": ["src"]}"#, 2),
+            (r#"{"include": ["src"], "compilerOptions": {"checkJs": true}}"#, 4),
+            (r#"{"include": ["src"], "compilerOptions": {"allowJs": true}}"#, 4),
+        ] {
+            std::fs::write(root.path().join("tsconfig.json"), text).unwrap();
+            assert_eq!(
+                Tsconfig::read(root.path(), "tsconfig.json").unwrap().program_size(&files),
+                size,
+                "{text}"
+            );
+        }
     }
 
     #[test]

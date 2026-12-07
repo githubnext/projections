@@ -21,7 +21,8 @@ Use the API renderer to review changes to a public surface—a removed export, a
 new parameter, or a widened return type. Because it uses a compact list rather
 than a diagram, it stays readable even across hundreds of changes. It works the
 same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as Rails
-routes ([`rails-routes`](../extractors/rails-routes.md)) and OpenAPI documents
+and Phoenix routes ([`rails-routes`](../extractors/rails-routes.md),
+[`phoenix-routes`](../extractors/phoenix-routes.md)) and OpenAPI documents
 ([`openapi-spec`](../extractors/openapi-spec.md)). Pair it with the
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
 comparator file to classify each change using that ecosystem's compatibility
@@ -42,6 +43,7 @@ Built-in extractors that use it by default:
 | [`swift-public-api`](../extractors/swift-public-api.md)           | `api`                  |
 | [`dotnet-public-api`](../extractors/dotnet-public-api.md)         | `api`                  |
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
+| [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
 | [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 
 <!-- end generated: extractors -->
@@ -50,14 +52,14 @@ Built-in extractors that use it by default:
 
 Declarations are grouped into sections, each a titled panel whose header starts
 with a muted icon for what it holds: **Routes** (a globe) holds an HTTP API's
-operations and webhooks (`openapi-spec`) or a Rails application's routes
-(`rails-routes`). The other declarations come next, with a code icon, titled
-**Components** when they are all an OpenAPI document's schemas, parameters and
-responses and **Declarations** otherwise. **Security schemes** (a key) come
-last. A nested declaration stays in its outermost container's section, so a
-schema's properties stay with the schema. The header also shows how many
-declarations the section has. A view with only one kind of declaration, such as
-a library's public API, has one section.
+operations and webhooks (`openapi-spec`), a Rails application's routes
+(`rails-routes`) or a Phoenix router's (`phoenix-routes`). The other
+declarations come next, with a code icon, titled **Components** when they are
+all an OpenAPI document's schemas, parameters and responses and **Declarations**
+otherwise. **Security schemes** (a key) come last. A nested declaration stays in
+its outermost container's section, so a schema's properties stay with the
+schema. The header also shows how many declarations the section has. A view with
+only one kind of declaration, such as a library's public API, has one section.
 
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when

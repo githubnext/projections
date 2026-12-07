@@ -12,15 +12,16 @@ definition renderer name.
 Rows are grouped into sections (the kit's `Group`), each led by the subject it
 holds, by the kind of each declaration's outermost container (`contains`):
 **Routes** (`route`) for `openapi-spec`'s `operation` and `webhook` and
-`rails-routes`' `route`, `mount`, `scope` and `unresolved`; then every other
-declaration (`symbol`), titled **Components** when they are all OpenAPI
-`schema`, `property`, `value`, `parameter` and `response` entities and
-**Declarations** otherwise; then **Security schemes** (`credential`) for
-`security-scheme`. Each header counts its declarations in the revision shown
-(After in the diff), with the definition's noun for them when it has one. A
-section exists only when it has declarations. The Changes scope folds within a
-section, never across two, and the 500-row limit and the compact density apply
-to the whole list.
+`rails-routes`' `route`, `mount`, `scope` and `unresolved`, and
+`phoenix-routes`' `route`, `forward`, `pipeline`, `live_session` and
+`unresolved`; then every other declaration (`symbol`), titled **Components**
+when they are all OpenAPI `schema`, `property`, `value`, `parameter` and
+`response` entities and **Declarations** otherwise; then **Security schemes**
+(`credential`) for `security-scheme`. Each header counts its declarations in the
+revision shown (After in the diff), with the definition's noun for them when it
+has one. A section exists only when it has declarations. The Changes scope folds
+within a section, never across two, and the 500-row limit and the compact
+density apply to the whole list.
 
 ## Extraction shape
 
@@ -112,7 +113,12 @@ is a glyph and a word.
 
 The Compatibility scenarios are real extractions of the projects in each
 extractor's `tests/fixtures/compatibility`, regenerated with
-`node scripts/fixtures.mjs <ecosystem>…` (see the script for requirements).
+`node scripts/fixtures.mjs <ecosystem>…` (see the script for requirements). The
+Phoenix scenario's `fixtures/phoenix-{before,after}.json` are `phoenix-routes`'s
+extractions of its own `tests/fixtures/storefront/{v1,v2}`; its tests check them
+and
+`PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`
+regenerates them.
 
 ## Accessibility
 

@@ -19,6 +19,7 @@ mod committed;
 mod django;
 mod dotnet;
 mod efcore;
+mod elixir;
 mod evidence;
 mod go;
 mod ids;
@@ -190,6 +191,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;

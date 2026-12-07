@@ -718,6 +718,13 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["web/config/routes.rb"],
         ),
         (
+            "phoenix-routes",
+            json!({"router":"web/lib/shop_web/router.ex"}),
+            false,
+            vec!["web/lib/shop_web/router.ex"],
+        ),
+        ("ecto-schema", json!({"paths":["web/lib"]}), false, vec!["web/lib"]),
+        (
             "openapi-spec",
             json!({"document":"api/openapi.yaml"}),
             false,

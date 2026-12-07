@@ -218,7 +218,7 @@ test('stale and loose exceptions, and exceptions recorded for another extractor,
   assert.match(panel, /Structural rules: Fails/u)
   assert.match(panel, /data-exception="stale".*matches no violation/u)
   assert.match(panel, /data-exception="moved".*Moved.*declares renamed \(<code[^>]*>cache<\/code> → <code[^>]*>store<\/code>\)/u)
-  assert.doesNotMatch(panel, /data-exception="moved"[^]*?remove it[^]*?data-exception="loose"/u)
+  assert.doesNotMatch(panel, /data-exception="moved"[\s\S]*?remove it[\s\S]*?data-exception="loose"/u)
   assert.match(panel, /data-exception="loose".*is above the violations it covers/u)
 
   const message = 'The exceptions were recorded against graph 1, and this extraction was made by graph 2.'
@@ -257,10 +257,13 @@ test('a verification the rules evaluator made reads with its moved exception and
     ],
   )
   const rejected = [...view.byItem.values()].flat().filter(violation => violation.rejected)
-  assert.deepEqual(new Set(rejected.map(violation => violation.rejected)), new Set([
-    "The entry at `/rules/0/exceptions/1` matches but doesn't accept it: a relationship of the violation is outside the entry's `via`.",
-    "The entry at `/rules/1/exceptions/0` matches but doesn't accept it: 2 violations on `api`, more than the budget of 1.",
-  ]))
+  assert.deepEqual(
+    new Set(rejected.map(violation => violation.rejected)),
+    new Set([
+      "The entry at `/rules/0/exceptions/1` matches but doesn't accept it: a relationship of the violation is outside the entry's `via`.",
+      "The entry at `/rules/1/exceptions/0` matches but doesn't accept it: 2 violations on `api`, more than the budget of 1.",
+    ]),
+  )
   const panel = renderToStaticMarkup(createElement(VerificationPanel, {verification: view}))
   assert.match(panel, /data-exception="moved".*<code[^>]*>ui-old<\/code> → <code[^>]*>ui-dashboard<\/code>.*keeping its reason/u)
   const list = renderToStaticMarkup(createElement(ViolationList, {violations: view.byItem.get('entity\u0000api'), label: 'api'}))
@@ -268,5 +271,5 @@ test('a verification the rules evaluator made reads with its moved exception and
   // Exceptions judged against another identity version find none to update, and say why.
   const outdated = verificationView(made['outdated-exceptions'])
   assert.deepEqual(outdated.exceptionProblems, [])
-  assert.match(outdated.exceptionsOutdated, /recorded against `workspace-dependencies` identity version 1/u)
+  assert.match(outdated.exceptionsOutdated, /recorded against \x60workspace-dependencies\x60 identity version 1/u)
 })

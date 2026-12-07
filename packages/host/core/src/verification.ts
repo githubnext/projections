@@ -1,7 +1,14 @@
 // A projection's structural verification as the host presents it: the violations of the extraction shown, as markers
 // on the items their evidence names, as the rules each item breaks, and as what belongs to no one item. Pure: the
 // controller derives it from the verification document an embedder passes (`ProjectionOptions.verification`).
-import {exceptionFindings, rejectionAdvice, type ExceptionFinding, type Verification, type VerificationResult, type VerificationViolation} from '@githubnext/projections-schemas'
+import {
+  exceptionFindings,
+  rejectionAdvice,
+  type ExceptionFinding,
+  type Verification,
+  type VerificationResult,
+  type VerificationViolation,
+} from '@githubnext/projections-schemas'
 import type {Row, ViewSubject} from './model.js'
 import type {SummaryFilter} from './summary.js'
 import {rowTargets, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'

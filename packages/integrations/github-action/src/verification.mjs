@@ -58,18 +58,16 @@ export function exceptionFindings(result) {
 
 /** What to do about an exception finding, as a sentence; `code` formats IDs, pointers and commands. */
 export function exceptionAdvice(finding, code = plain) {
-  switch (finding.problem) {
-    case 'moved': {
-      const renames = Object.entries(finding.renames ?? {})
-        .map(([from, to]) => `${code(from)} → ${code(to)}`)
-        .join(', ')
-      return `The exception at ${code(finding.exception)} names items the extraction declares renamed (${renames}); ${code(record)} moves it, keeping its reason.`
-    }
-    case 'stale':
-      return `The exception at ${code(finding.exception)} matches no violation: the debt it recorded is gone, so remove it (${code(record)}).`
-    case 'loose':
-      return `The budget at ${code(finding.exception)} is above the violations it covers: lower it (${code(record)}).`
+  if (finding.problem === 'moved') {
+    const renames = Object.entries(finding.renames ?? {})
+      .map(([from, to]) => `${code(from)} → ${code(to)}`)
+      .join(', ')
+    return `The exception at ${code(finding.exception)} names items the extraction declares renamed (${renames}); ${code(record)} moves it, keeping its reason.`
   }
+  if (finding.problem === 'stale') {
+    return `The exception at ${code(finding.exception)} matches no violation: the debt it recorded is gone, so remove it (${code(record)}).`
+  }
+  return `The budget at ${code(finding.exception)} is above the violations it covers: lower it (${code(record)}).`
 }
 
 /** A rule's violations no exception accepts. */

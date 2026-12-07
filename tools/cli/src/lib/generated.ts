@@ -186,7 +186,7 @@ export const generators: Generator[] = [
   },
   {
     name: 'verification-fixtures',
-    description: 'packages/schemas/fixtures/verifications.json: verification documents the rules evaluator made, for their readers\' tests',
+    description: "packages/schemas/fixtures/verifications.json: verification documents the rules evaluator made, for their readers' tests",
     outputs: ['packages/schemas/fixtures/verifications.json'],
     inputs: ['packages/comparators/rules/src/**', 'packages/comparators/rules/tests/verifications.rs'],
     generate: [

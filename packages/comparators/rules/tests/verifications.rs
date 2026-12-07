@@ -113,8 +113,12 @@ fn canonical() -> Options {
 }
 
 fn verifications() -> Value {
-    let recorded = SERVICES.replace("version: 0\n", "version: 0\nrecorded-with: {extractor: workspace-dependencies, version: '1'}\n");
-    let inconclusive = Completeness::parse(&json!({"entities": {"package": {"status": "complete", "fields": {"data.owner": "partial"}}}})).unwrap();
+    let recorded = SERVICES.replace(
+        "version: 0\n",
+        "version: 0\nrecorded-with: {extractor: workspace-dependencies, version: '1'}\n",
+    );
+    let inconclusive =
+        Completeness::parse(&json!({"entities": {"package": {"status": "complete", "fields": {"data.owner": "partial"}}}})).unwrap();
     json!({
         "description": "Verification documents the rules evaluator made (packages/comparators/rules/tests/verifications.rs), keyed by case.",
         "cases": {
@@ -160,7 +164,11 @@ fn the_fixtures_reach_every_state() {
     let results = cases["exceptions"]["results"].as_array().unwrap().clone();
     let violations: Vec<&Value> = results.iter().flat_map(|result| result["violations"].as_array().unwrap()).collect();
     assert!(violations.iter().any(|violation| violation.get("exception").is_some()));
-    assert!(violations.iter().any(|violation| violation.get("exception").is_none() && violation.get("rejectedBy").is_none()));
+    assert!(
+        violations
+            .iter()
+            .any(|violation| violation.get("exception").is_none() && violation.get("rejectedBy").is_none())
+    );
     let whys: Vec<&str> = violations
         .iter()
         .filter_map(|violation| violation["rejectedBy"]["why"].as_str())
@@ -168,7 +176,10 @@ fn the_fixtures_reach_every_state() {
     assert!(whys.iter().any(|why| why.contains("outside the entry's `via`")), "{whys:?}");
     assert!(whys.iter().any(|why| why.contains("more than the budget")), "{whys:?}");
     let all = |key: &str| -> Vec<Value> { results.iter().flat_map(|result| result[key].as_array().unwrap().clone()).collect() };
-    assert_eq!(all("staleExceptions"), [json!("/rules/0/exceptions/2"), json!("/rules/0/exceptions/3")]);
+    assert_eq!(
+        all("staleExceptions"),
+        [json!("/rules/0/exceptions/2"), json!("/rules/0/exceptions/3")]
+    );
     assert_eq!(
         all("movedExceptions"),
         [json!({"exception": "/rules/0/exceptions/3", "renames": {"ui-old": "ui-dashboard"}})]

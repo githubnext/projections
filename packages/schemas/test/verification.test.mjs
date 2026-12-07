@@ -10,7 +10,9 @@ const validate = new Ajv2020({strict: true, strictTuples: false}).compile(
 )
 
 test('the verification documents the rules evaluator made are valid verification documents', () => {
-  for (const [name, document] of Object.entries(fixtures)) assert.equal(validate(document), true, `${name}: ${JSON.stringify(validate.errors)}`)
+  for (const [name, document] of Object.entries(fixtures)) {
+    assert.equal(validate(document), true, `${name}: ${JSON.stringify(validate.errors)}`)
+  }
 })
 
 test('a verification reads as projections enforce prints it: stale, moved and loose exceptions, and why a match was rejected', () => {

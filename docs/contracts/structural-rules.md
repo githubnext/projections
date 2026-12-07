@@ -408,6 +408,16 @@ file's canonical form, so comments and layout don't change it. `missing` lists
 what a partially covered rule reads that isn't declared complete, and `error`
 says why a rule couldn't be evaluated.
 
+Every reader presents a document the same way: a stale exception that
+`movedExceptions` lists is moved by `projections enforce --record`, keeping its
+reason, rather than removed, and an unexcepted violation with `rejectedBy` names
+the entry that matched it and why it didn't accept it. The CLI prints this, the
+host's verification panel shows it and the GitHub Action annotates and
+summarizes it. `@githubnext/projections-schemas` exports this reading
+(`exceptionFindings`, `exceptionAdvice`, `unexceptedViolations` and
+`rejectionAdvice`), and its `fixtures/verifications.json` holds documents the
+rules evaluator made, for readers' tests.
+
 ## Evaluation
 
 Rules are evaluated by the rules interpreter module (`rules.wasm`), the same

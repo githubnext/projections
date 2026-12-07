@@ -1199,11 +1199,14 @@ test('the projection step writes each verification beside its extraction, annota
   const summary = summaryMarkdown(manifest, new Map(), {verifications})
   assert.match(summary, /#### Structural rules/u)
   assert.match(summary, /❌ \x60services\x60: fail, 3 rules/u)
-  assert.match(summary, /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u)
+  assert.match(
+    summary,
+    /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u,
+  )
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
 })
 
-test("the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made", async () => {
+test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {
   const action = await import('../src/verification.mjs')
   const shared = await import('@githubnext/projections-schemas')
   const code = text => `\`${text}\``
@@ -1245,12 +1248,18 @@ test('annotations and the summary say to record a moved exception, not remove it
     'The exception at /rules/0/exceptions/2 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
     'The exception at /rules/0/exceptions/3 names items the extraction declares renamed (ui-old → ui-dashboard); projections enforce --record moves it, keeping its reason.',
   ])
-  assert.match(rule('no-network')[0], /The entry at \/rules\/1\/exceptions\/0 matches but doesn't accept it: 2 violations on \x60api\x60, more than the budget of 1\.$/u)
+  assert.match(
+    rule('no-network')[0],
+    /The entry at \/rules\/1\/exceptions\/0 matches but doesn't accept it: 2 violations on \x60api\x60, more than the budget of 1\.$/u,
+  )
   assert.deepEqual(rule('few-dependencies'), [
     'The budget at /rules/2/exceptions/0 is above the violations it covers: lower it (projections enforce --record).',
   ])
   const summary = summaryMarkdown(manifest, new Map(), {verifications})
-  assert.match(summary, /The exception at \x60\/rules\/0\/exceptions\/3\x60 names items the extraction declares renamed \(\x60ui-old\x60 → \x60ui-dashboard\x60\); \x60projections enforce --record\x60 moves it/u)
+  assert.match(
+    summary,
+    /The exception at \x60\/rules\/0\/exceptions\/3\x60 names items the extraction declares renamed \(\x60ui-old\x60 → \x60ui-dashboard\x60\); \x60projections enforce --record\x60 moves it/u,
+  )
   assert.doesNotMatch(summary, /exceptions\/3\x60 matches no violation/u)
   assert.match(summary, /The entry at \x60\/rules\/0\/exceptions\/1\x60 matches but doesn't accept it/u)
 })

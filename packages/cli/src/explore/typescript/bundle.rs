@@ -10,15 +10,46 @@ static DECLARED_MODULE: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r#"(?m)^\s*declare\s+module\s+['"]([^'"]+)['"]"#).ok());
 
 /// The text at a declaration file's top level, outside every block (`declare module`, `declare namespace`,
-/// `declare global`) and comment: what makes it a module or a script.
+/// `declare global`), comment and string, whose braces and slashes are no part of its structure: what makes it a
+/// module or a script. A string is left as an empty one.
 fn top_level(text: &str) -> String {
-    let text = COMMENTS
-        .as_ref()
-        .map_or_else(|| text.to_owned(), |pattern| pattern.replace_all(text, "").into_owned());
     let mut outside = String::new();
     let mut depth = 0usize;
-    for character in text.chars() {
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
         match character {
+            '/' if characters.peek() == Some(&'/') => {
+                for next in characters.by_ref() {
+                    if next == '\n' {
+                        if depth == 0 {
+                            outside.push('\n');
+                        }
+                        break;
+                    }
+                }
+            }
+            '/' if characters.peek() == Some(&'*') => {
+                characters.next();
+                let mut previous = ' ';
+                for next in characters.by_ref() {
+                    if previous == '*' && next == '/' {
+                        break;
+                    }
+                    previous = next;
+                }
+            }
+            '"' | '\'' | '`' => {
+                while let Some(next) = characters.next() {
+                    if next == '\\' {
+                        characters.next();
+                    } else if next == character {
+                        break;
+                    }
+                }
+                if depth == 0 {
+                    outside.push_str("\"\"");
+                }
+            }
             '{' => depth += 1,
             '}' => depth = depth.saturating_sub(1),
             _ if depth == 0 => outside.push(character),
@@ -27,9 +58,6 @@ fn top_level(text: &str) -> String {
     }
     outside
 }
-
-/// Block and line comments.
-static COMMENTS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?s)/\*.*?\*/|//[^\n]*").ok());
 
 /// Whether a subpath's types are a bundle of its package's ambient module declarations (`declare module "pkg/sub"`,
 /// as dts-buddy writes) that declares no module for the subpath: the extractor finds no API for it there, so the
@@ -57,4 +85,29 @@ pub(super) fn undeclared(project: &Path, name: &str, export: &Export, module: Op
                 .collect();
             declared.iter().any(|module| own(module)) && !declared.contains(&specifier.as_str())
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_top_level_leaves_out_blocks_comments_and_strings() {
+        let module = regex::Regex::new(r"(?m)^\s*(?:import|export)\b").unwrap();
+        let exports = |text: &str| module.is_match(&top_level(text));
+        // A namespace's members are exported within it; a bundle's modules export theirs.
+        assert!(!exports(
+            "declare module 'kit' {\n  export const kit: number;\n}\ndeclare namespace App {\n  export interface Locals {}\n}\n"
+        ));
+        // A brace in a string, or a `//` in a URL, is no part of the structure.
+        assert!(exports(
+            "declare const OpenBrace: \"{\";\nexport interface Node {}\ndeclare module 'kit' {\n  interface Extra {}\n}\n"
+        ));
+        assert!(exports(
+            "declare const site: 'https://example.com';\nexport interface Node {}\ndeclare module 'kit' {}\n"
+        ));
+        assert!(!exports(
+            "/* export { kit } */\n// export const kit = 1;\ndeclare module 'kit' {\n  export const kit: `${string}}`;\n}\n"
+        ));
+    }
 }

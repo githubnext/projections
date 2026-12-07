@@ -20,8 +20,10 @@ pub(super) struct Tsconfig {
     declaration_dir: Option<String>,
     root_dir: Option<String>,
     composite: Option<bool>,
-    /// Whether it reads JavaScript as sources (`allowJs` or `checkJs`), as a package typed by JSDoc is.
-    javascript: Option<bool>,
+    /// Its `allowJs` and `checkJs`, each inherited separately: either reads JavaScript as sources, as a package typed by
+    /// JSDoc is.
+    allow_js: Option<bool>,
+    check_js: Option<bool>,
     /// The tsconfig files it references.
     pub references: Vec<String>,
     /// The module specifiers its `compilerOptions.paths` maps (`@acme/core`, `@acme/core/*`).
@@ -130,11 +132,8 @@ impl Tsconfig {
         config.declaration_dir = option("declarationDir").or(config.declaration_dir);
         config.root_dir = option("rootDir").or(config.root_dir);
         config.composite = value["compilerOptions"]["composite"].as_bool().or(config.composite);
-        let javascript = ["allowJs", "checkJs"]
-            .iter()
-            .filter_map(|name| value["compilerOptions"][*name].as_bool())
-            .reduce(|a, b| a || b);
-        config.javascript = javascript.or(config.javascript);
+        config.allow_js = value["compilerOptions"]["allowJs"].as_bool().or(config.allow_js);
+        config.check_js = value["compilerOptions"]["checkJs"].as_bool().or(config.check_js);
         if let Some(paths) = value["compilerOptions"]["paths"].as_object() {
             config.paths = paths.keys().cloned().collect();
         }
@@ -163,6 +162,8 @@ impl Tsconfig {
         self.declaration_dir = base.declaration_dir.or(self.declaration_dir.take());
         self.root_dir = base.root_dir.or(self.root_dir.take());
         self.composite = base.composite.or(self.composite.take());
+        self.allow_js = base.allow_js.or(self.allow_js.take());
+        self.check_js = base.check_js.or(self.check_js.take());
         if !base.paths.is_empty() {
             self.paths = base.paths;
         }
@@ -191,7 +192,7 @@ impl Tsconfig {
     /// JavaScript (`allowJs`, `checkJs`), which a package typed by JSDoc is mostly made of.
     pub(super) fn program_size(&self, files: &[String]) -> usize {
         let script = |file: &str| [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| file.ends_with(extension));
-        let scripts = if self.javascript == Some(true) {
+        let scripts = if self.allow_js == Some(true) || self.check_js == Some(true) {
             self.covering(files, script).len()
         } else {
             0
@@ -355,7 +356,13 @@ mod tests {
             (r#"{"include": ["src"]}"#, 2),
             (r#"{"include": ["src"], "compilerOptions": {"checkJs": true}}"#, 4),
             (r#"{"include": ["src"], "compilerOptions": {"allowJs": true}}"#, 4),
+            // Inherited, and not cancelled by a `checkJs: false` beside it.
+            (
+                r#"{"extends": "./base.json", "include": ["src"], "compilerOptions": {"checkJs": false}}"#,
+                4,
+            ),
         ] {
+            std::fs::write(root.path().join("base.json"), r#"{"compilerOptions": {"allowJs": true}}"#).unwrap();
             std::fs::write(root.path().join("tsconfig.json"), text).unwrap();
             assert_eq!(
                 Tsconfig::read(root.path(), "tsconfig.json").unwrap().program_size(&files),

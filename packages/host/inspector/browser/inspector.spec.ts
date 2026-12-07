@@ -1523,8 +1523,8 @@ test('the docked Details panel: toggled and resized like the Explorer, remembere
     await expect(dock).toHaveCount(0)
     return
   }
-  // Checkout is unchanged: every item lists it.
-  await page.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
+  // Checkout is unchanged, but the canvas draws it as the worker's owner: the Changes scope lists it, and hides nothing.
+  await expect(page.getByRole('radiogroup', {name: 'Scope'})).toHaveCount(0)
   await page.getByRole('button', {name: 'Checkout', exact: true}).click()
   await expect(raw).toContainText('checkout')
   // The worker's details are gone (its layer; the revisions' commit subjects mention the worker too).

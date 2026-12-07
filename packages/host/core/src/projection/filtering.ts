@@ -90,13 +90,24 @@ export function createRowFilter(): Selector<
   return selector(({memo}) => {
     // A comparison without changes has nothing to scope to: it shows every item (and the view says there are none).
     const unchangedOf = memo((rows: readonly Row[]) => !rows.some(isScopeChange))
-    // What the scope lays out: in Changes, the changes and their context, whatever the summary filter and find.
-    const scopedOf = memo((rows: readonly Row[], subject: ViewSubject, scope: ViewScope, variedOnly: boolean, regeneratedOnly: boolean) => {
-      const kept = rows.filter(row => inScope(row, scope, variedOnly, regeneratedOnly))
-      if (scope !== 'changes' || subject.mode !== 'comparison') return kept
-      const {shown} = changeContext(rows, subject)
-      return rows.filter(row => shown.has(row.id))
-    })
+    // What the scope lays out: in Changes, the changes and their context, whatever the summary filter and find, with
+    // what the renderer draws besides to place them (its `scope` report), so the host's own views list it too.
+    const scopedOf = memo(
+      (
+        rows: readonly Row[],
+        subject: ViewSubject,
+        scope: ViewScope,
+        variedOnly: boolean,
+        regeneratedOnly: boolean,
+        drawn: readonly string[] | undefined,
+      ) => {
+        const kept = rows.filter(row => inScope(row, scope, variedOnly, regeneratedOnly))
+        if (scope !== 'changes' || subject.mode !== 'comparison') return kept
+        const {shown} = changeContext(rows, subject)
+        const context = new Set(drawn)
+        return rows.filter(row => shown.has(row.id) || context.has(row.id))
+      },
+    )
     const keptOf = memo(
       (summaryFilter: FilterState['summaryFilter'], query: string) => (row: Row) =>
         (!summaryFilter || rowInSummary(row, summaryFilter)) && matches(row, query),
@@ -153,7 +164,7 @@ export function createRowFilter(): Selector<
       const query = search.trim().toLocaleLowerCase()
       const unchanged = unchangedOf(rows)
       const scope = state.scope === 'changes' && unchanged ? 'all' : state.scope
-      const scopedRows = scopedOf(rows, subject, scope, variedOnly, regeneratedOnly)
+      const scopedRows = scopedOf(rows, subject, scope, variedOnly, regeneratedOnly, changesScope !== false ? drawnContext : undefined)
       const kept = keptOf(summaryFilter, query)
       const visibleRows = visibleOf(scopedRows, kept)
       const filter = filterOf(query, search, scope, summaryFilter, rows, kept, visibleRows, scopedRows)

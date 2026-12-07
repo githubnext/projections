@@ -76,8 +76,9 @@ export function useScopeView(
 
 /**
  * Tells the host what a `subset` renderer draws beyond the host's Changes scope (`drawnBeyondScope` of the whole scope,
- * whichever scope shows now), so the host doesn't count it as hidden. Each client reports once, then only changes: a
- * renderer reconnecting on the same channel replaces what it reported before, even with nothing.
+ * whichever scope shows now), so the host doesn't count it as hidden; any other renderer draws nothing beyond it. Each
+ * client reports once, then only changes: a renderer reconnecting on the same channel replaces what it reported before,
+ * even with nothing.
  */
 export function useScopeContextReport(
   client: RendererClient | undefined,
@@ -94,10 +95,10 @@ export function useScopeContextReport(
   )
   const sent = useRef<{client: RendererClient; key: string}>(undefined)
   useEffect(() => {
-    if (!client || !subset) return
-    const key = context.join('\n')
+    if (!client) return
+    const key = JSON.stringify(context)
     if (sent.current?.client === client && sent.current.key === key) return
     sent.current = {client, key}
     client.scope(context)
-  }, [client, subset, context])
+  }, [client, context])
 }

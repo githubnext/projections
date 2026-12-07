@@ -263,9 +263,9 @@ test('each section is a titled panel: its title in the UI font in a band inside 
         const title = header.querySelector<HTMLElement>('.pk-group-label')!
         const table = panel.querySelector<HTMLElement>(':scope > .rp-table')!.getBoundingClientRect()
         const border = Number.parseFloat(getComputedStyle(panel).borderTopWidth)
-        // The subject's icon leads the title at the band's inset, muted, centred midway between the middle of the
-        // title's capitals and of its lowercase letters (half the font's E and x ascents above the baseline), on a whole
-        // pixel; the baseline is the text box's top plus the font's ascent.
+        // The subject's icon leads the title at the band's inset, muted, centred on the title's capitals: the cap
+        // height's middle is above the baseline by half the font's E ascent, and the baseline is the text box's top
+        // plus the font's ascent.
         const icon = header.querySelector<HTMLElement>('.pk-group-icon > [data-icon]')!
         const glyph = icon.getBoundingClientRect()
         const range = document.createRange()
@@ -274,7 +274,7 @@ test('each section is a titled panel: its title in the UI font in a band inside 
         context.font = getComputedStyle(title).font
         const metrics = context.measureText('E')
         const baseline = range.getClientRects()[0]!.top + metrics.fontBoundingBoxAscent
-        const cap = baseline - (metrics.actualBoundingBoxAscent + context.measureText('x').actualBoundingBoxAscent) / 4
+        const cap = baseline - metrics.actualBoundingBoxAscent / 2
         // The first shown main cell: phones hide the column headers.
         const cell = [...panel.querySelectorAll<HTMLElement>('.rp-main')].find(main => main.getBoundingClientRect().width > 0)!
         return {
@@ -309,7 +309,7 @@ test('each section is a titled panel: its title in the UI font in a band inside 
   for (const panel of read.panels) {
     expect(panel, panel.title).toMatchObject({banded: true, table: true, font: true, muted: true})
     expect(panel.icon.slice(1), panel.title).toEqual(['true', true])
-    expect(panel.centred, `${panel.title} icon centred between its capitals and lowercase letters`).toBeLessThan(0.75)
+    expect(panel.centred, `${panel.title} icon centred on its capitals`).toBeLessThan(0.75)
     expect(panel.inset, `${panel.title} icon at the band's inset`).toBeLessThan(0.5)
   }
   expect(read.lanes).toHaveLength(9)

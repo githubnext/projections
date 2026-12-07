@@ -354,7 +354,7 @@ A card's height: its text (one line for a file, a kind line and a label otherwis
 ### `cardIconMetrics`
 
 ```ts
-cardIconMetrics: { "gap": 4; "ink": number; "size": 14 }
+cardIconMetrics: { "gap": 5; "ink": number; "size": 14 }
 ```
 
 A card icon's box, in card units: `size` square, `gap` before the kind line's text, and `ink`, Lucide's margin

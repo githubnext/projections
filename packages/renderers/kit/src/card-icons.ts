@@ -185,7 +185,7 @@ export function cardIconNode(name: LucideCardIconName): IconNode {
  * A card icon's box, in card units: `size` square, `gap` before the kind line's text, and `ink`, Lucide's margin
  * inside its 24-unit box at that size, which the box is pulled left by so the glyph lines up with the text below it.
  */
-export const cardIconMetrics = {size: 14, gap: 4, ink: (14 * 2) / 24} as const
+export const cardIconMetrics = {size: 14, gap: 5, ink: (14 * 2) / 24} as const
 
 /** The room a card icon takes before the kind line's text: its box and the gap after it. */
 export const cardIconRoom = cardIconMetrics.size + cardIconMetrics.gap - cardIconMetrics.ink

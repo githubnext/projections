@@ -99,15 +99,6 @@
 .aw-section-title > span:first-of-type {
   margin-inline-start: calc(-1 * var(--projections-space-1));
 }
-/*
- * The section's subject icon: a space-1 from its title, about a third of its size, and centred midway between the
- * middle of the title's capitals and of its lowercase letters, as the kit's title icons are, on a whole pixel.
- */
-.aw-section-title > .aw-icon:first-child {
-  position: relative;
-  top: round(calc((1cap - 1ex) / 4), 1px);
-  margin-inline-end: calc(var(--projections-space-1) - var(--projections-space-2));
-}
 .aw-section-body {
   min-width: 0;
   margin: 0;

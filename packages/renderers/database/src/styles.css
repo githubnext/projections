@@ -105,18 +105,16 @@
 }
 /*
  * The card's subject icon (`table`, or `symbol` for an enum) leads its name, muted and decorative, as a section title's
- * does (the kit's `Group` `icon`): the name's size, a space-1 gap before it (src/text.ts counts both as `headerIcon`),
- * centred midway between the middle of the name's capitals and of its lowercase letters, on a whole pixel.
+ * does (the kit's `Group` `icon`): the name's size, centred on its capitals, a space-2 gap before it (src/text.ts counts
+ * both as `headerIcon`).
  */
 .database-table header .entity-link {
   display: flex;
   align-items: center;
 }
 .pk .database-header-icon {
-  position: relative;
-  top: round(calc((1cap - 1ex) / 4), 1px);
   flex: none;
-  margin-inline-end: var(--projections-space-1);
+  margin-inline-end: var(--projections-space-2);
   font-size: var(--projections-font-size);
   color: var(--muted);
 }

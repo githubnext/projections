@@ -61,6 +61,20 @@
 .pk .pk-value-body > :not(.pk-value-separator) {
   white-space: normal;
 }
+/*
+ * A selectable item's button is a box of its own (a button always is), whose baseline on a line would be its last
+ * line's. Its body sets it and its separator in a row instead: the row's baseline is the button's first line, and the
+ * separator sits on its last.
+ */
+.pk .pk-value-body[data-select] {
+  display: flex;
+}
+.pk .pk-value-body[data-select] > .pk-value-select {
+  min-width: 0;
+}
+.pk .pk-value-body[data-select] > .pk-value-separator {
+  align-self: flex-end;
+}
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
 }
@@ -105,10 +119,7 @@
 }
 
 /* A selectable value: a part of the unit around it (`pk-part`), plain text that underlines on hover. */
-/* An inline flex box, as its item is, so its baseline is its first line's, not the last of a value that wraps. */
 .pk .pk-value-select {
-  display: inline-flex;
-  max-width: 100%;
   appearance: none;
   margin: 0;
   padding: 0;
@@ -118,9 +129,6 @@
   font: inherit;
   text-align: inherit;
   cursor: pointer;
-}
-.pk .pk-value-select > * {
-  min-width: 0;
 }
 .pk .pk-value-select.pk-part.selected {
   background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));

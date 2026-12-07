@@ -56,6 +56,16 @@ test("a field's list of selectable items starts on its name's line", async ({pag
   await expect(target.locator('.pk-value-select').first()).toBeVisible()
   await target.evaluate(() => document.fonts.ready)
   expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
+  // Its separator follows its last line, outside the button.
+  expect(await target.locator('.pk-value-select + .pk-value-separator').count()).toBeGreaterThan(0)
+  expect(await target.evaluate(() => globalThis.offSeparators())).toEqual([])
+})
+
+test("a selectable item's label of several runs keeps the spaces between them", async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  await target.evaluate(() => globalThis.showRich())
+  const [first, second] = await Promise.all(['.first', '.second'].map(selector => target.locator(selector).boundingBox()))
+  expect((second?.x ?? 0) - ((first?.x ?? 0) + (first?.width ?? 0))).toBeGreaterThan(2)
 })
 
 test('the label-lines probe reads only the text that shows', async ({page: target}) => {

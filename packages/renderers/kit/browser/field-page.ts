@@ -1,7 +1,7 @@
 // The field page's script (fields.spec.ts bundles it): a narrow card whose `Fields` hold code `ValueList`s, inline or
 // stacked, with items longer than a line and a changed item, selectable or not, as a renderer of a domain's events draws its fields and
 // handlers. The renderer checks' text measures run on it.
-import {createElement as h} from 'react'
+import {Fragment, createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
@@ -15,6 +15,8 @@ declare global {
   var showFields: (width: number, layout: 'inline' | 'stack', selectable?: boolean) => void
   var textBreaks: () => ReturnType<typeof wordBreaks>
   var nameLines: () => ReturnType<typeof labelLines>
+  var offSeparators: () => string[]
+  var showRich: () => void
 }
 
 const fields = {
@@ -68,3 +70,38 @@ globalThis.showFields = (width, layout, selectable = false) => {
 
 globalThis.textBreaks = () => wordBreaks()
 globalThis.nameLines = () => labelLines()
+
+// Each separator after a selectable item's button that isn't on the line of the button's last character.
+globalThis.offSeparators = () =>
+  [...document.querySelectorAll('.pk-value-select + .pk-value-separator')].flatMap(separator => {
+    const button = separator.previousElementSibling
+    const walker = button ? document.createTreeWalker(button, NodeFilter.SHOW_TEXT) : undefined
+    let last: Text | undefined
+    for (let node = walker?.nextNode(); node; node = walker?.nextNode()) {
+      if (node instanceof Text && node.data.trim() !== '' && !node.parentElement?.closest('.sr-only')) last = node
+    }
+    if (!last) return []
+    const range = document.createRange()
+    const end = last.data.trimEnd().length
+    range.setStart(last, end - 1)
+    range.setEnd(last, end)
+    const character = range.getBoundingClientRect()
+    range.selectNodeContents(separator)
+    const own = range.getBoundingClientRect()
+    const middle = (box: DOMRect) => box.top + box.height / 2
+    return Math.abs(middle(own) - middle(character)) > character.height / 2 ? [`${button?.textContent ?? ''}${separator.textContent}`] : []
+  })
+
+// A selectable item whose label is runs of its own, a space between them.
+globalThis.showRich = () => {
+  const label = h(Fragment, null, h('span', {className: 'first'}, 'first'), ' ', h('span', {className: 'second'}, 'second'))
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width: 320}},
+        h(ValueList, {label: 'Runs', items: [{key: 'runs', label, entityId: 'runs'}], onSelect: () => undefined}),
+      ),
+    )
+  })
+}

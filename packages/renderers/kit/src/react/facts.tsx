@@ -236,7 +236,7 @@ export function ValueList({
           )
         return (
           <li key={item.key} className="pk-value-item">
-            <span className="pk-value-body">
+            <span className="pk-value-body" data-select={id !== undefined && onSelect && selectable ? '' : undefined}>
               {id !== undefined && onSelect && selectable ? (
                 <button
                   type="button"

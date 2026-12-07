@@ -18,14 +18,13 @@ runs:
         PROJECTIONS_TEST_EVENT_PATH: ${{ steps.fixture.outputs.event }}
         PROJECTIONS_TEST_EVENT_NAME: pull_request
         PROJECTIONS_TEST_REF: refs/pull/1/merge
+        PROJECTIONS_TEST_SHA: ${{ steps.fixture.outputs.sha }}
         # As npm run build builds the CLI, so the source build reuses it rather than building it again.
         PROJECTIONS_EMBED_HELPERS: '1'
       with:
         build-from-source: 'true'
         trust: 'true'
         working-directory: ${{ steps.fixture.outputs.repository }}
-        compare: 'true'
-        reuse-base-artifact: 'false'
         artifact-name: projections-e2e-${{ runner.os }}
         retention-days: '1'
         snapshots: teams

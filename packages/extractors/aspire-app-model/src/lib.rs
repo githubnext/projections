@@ -15,11 +15,13 @@ mod lexer;
 mod model;
 mod msbuild;
 mod parse;
+mod scope;
 
 use anyhow::{Context as _, Result};
 use constants::Constants;
 use model::AppHost;
 use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, basename, globs, parent};
+pub use scope::scope;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -117,7 +119,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         for file in &read_here {
             constant_sources
                 .entry(file)
-                .or_insert_with(|| cx.read_source(file).ok().filter(|source| source.contains("const")));
+                .or_insert_with(|| cx.read_source(file).ok().filter(|source| constants::may_declare(source)));
         }
         app.constants = Constants::read(
             read_here

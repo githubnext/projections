@@ -176,7 +176,15 @@ types declared in your package expand in full up to 320 characters so their
 changes still show; longer ones use their name instead. Recursive types refer
 back to themselves by name. A module's, class's or enum's own type is written
 `typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
-symbol appear as that symbol, such as `[ Symbol . iterator ]`.
+symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
+their declarations do: `flag?: boolean`, `run?: () => void` and
+`handler?(event: string): void`, with the `undefined` an optional member or
+parameter adds left out unless the declaration writes it, and only names that
+aren't identifiers quoted (`"kebab-key": number`). Union members and object
+properties are written in text order, including inside conditional and mapped
+types, so an unrelated edit that changes the order TypeScript first meets types
+in doesn't reorder them. Intersection members keep their written order, because
+it decides which overload a call resolves to.
 
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows

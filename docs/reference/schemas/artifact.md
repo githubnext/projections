@@ -2,7 +2,7 @@
 
 # CI artifact manifest
 
-projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run extracted or compared, and the full-byte SHA-256 of every document it uploaded. The schema is published at its ID, `https://schemas.projections.githubnext.com/artifact/v0.json`; it is generated from TypeBox
+projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run projected, and the full-byte SHA-256 of every document it uploaded. The schema is published at its ID, `https://schemas.projections.githubnext.com/artifact/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/artifact/v0.json`](../../../packages/schemas/schemas/artifact/v0.json).
 
 ## Document
@@ -23,7 +23,7 @@ definitions into [`packages/schemas/schemas/artifact/v0.json`](../../../packages
 | `run` | object | Yes |  |
 | `run.id` | [`id`](#id) | Yes |  |
 | `run.attempt` | [`id`](#id) | Yes |  |
-| `subject` | object or object or object | Yes |  |
+| `subject` | object or object | Yes |  |
 | `trust` | boolean | Yes | Whether the workflow author passed `--trust`, allowing extractors that run repository code. |
 | `projections` | array of object or object | Yes | At most 60 items. |
 

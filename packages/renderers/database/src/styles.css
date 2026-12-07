@@ -373,13 +373,28 @@
   background: var(--accent-soft);
   box-shadow: inset var(--projections-border-width-thick) 0 0 var(--accent);
 }
+/*
+ * An empty card's note fills the body the layout gives a card with no rows (schemaMetrics.row): one row's 32px, its top
+ * rule and a 16px line included, so the card holds it in whole pixels rather than cutting off its last few. The note is
+ * the kit's `StatusNotice`, a band the renderer checks see, drawn as a row: a rule above it rather than a tinted strip
+ * with one below, and its line centred in the rest by the kit's label inset.
+ */
 .database-empty {
   position: absolute;
   left: 0;
   right: 0;
-  padding: var(--projections-space-2) var(--projections-space-3);
+  height: 32px;
+}
+.database-empty > .database-empty-note {
+  --pk-label-inset: var(--projections-space-2);
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: calc(var(--projections-space-2) - var(--projections-border-width) / 2) var(--projections-space-3);
+  line-height: 16px;
   color: var(--muted);
-  font-size: var(--projections-font-size-xs);
+  background: none;
+  border-bottom: none;
   border-top: var(--projections-border-width) solid var(--border);
 }
 

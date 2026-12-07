@@ -50,6 +50,10 @@ runs:
               # Round-robin, so the slower mutants (one file's are adjacent in the list) spread across shards.
               args+=(--in-diff "$RUNNER_TEMP/mutants.diff" --sharding round-robin)
             fi
+            # A mutant that disables a limit (a cost budget, a size check) can let a test allocate without bound, which
+            # starves the runner until it drops off rather than failing the test. Capping each process's address space
+            # makes that allocation fail instead, so the mutant is caught. The suites need well under this.
+            ulimit -v $((8 * 1024 * 1024))
             # Every configuration runs, and the step fails if any found a mutant no test kills.
             status=0
             for config in $CONFIGS; do

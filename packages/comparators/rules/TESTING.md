@@ -12,9 +12,11 @@ root.
 `tests/` holds the suites, one behavior each:
 
 - Comparator files: reading and its diagnostics (`reading.rs`), the load-time
-  type checker (`checking.rs`), the standard library (`library.rs`), the macros
-  (`macros.rs`), evaluation and its context (`evaluation.rs`, `context.rs`), the
-  step operations (`steps.rs`), cost (`cost.rs`), rule coverage (`coverage.rs`),
+  type checker and the types it gives operators and functions (`checking.rs`,
+  `operators.rs`), the standard library (`library.rs`, `generated_only.rs`), the
+  macros (`macros.rs`), evaluation and its context (`evaluation.rs`,
+  `context.rs`), the step operations (`steps.rs`), cost (`cost.rs`), rule
+  coverage and its condition text (`coverage.rs`, `rule_coverage_text.rs`),
   generated values (`generated.rs`) and the module ABI's functions, natively
   (`abi.rs`).
 - Structural rules: reading (`structural_reading.rs`), evaluation and exceptions

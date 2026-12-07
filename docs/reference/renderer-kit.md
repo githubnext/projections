@@ -847,9 +847,11 @@ corridorLanes(runs: Array<CorridorRun | undefined>, spacing?: number): Array<num
 Lanes (`routeBoxEdge`'s `lane`) for drafted routes drawn together, so no
 two runs down one corridor lie on one another: runs that overlap along it
 less than `trackSpacing` apart across are spread `trackSpacing` apart about
-their common middle. Routes leaving one point share a lane, as a trunk. Runs
-entering from the left take the lanes on the left and those from the right
-the lanes on the right, each side's later entries outermost, so a run
+their common middle, moved across as a whole to lie between the corridor's
+sides (`CorridorRun.low` and `high`), so a corridor outside the cards spreads
+them over its open side. Routes leaving one point share a lane, as a trunk.
+Runs entering from the left take the lanes on the left and those from the
+right the lanes on the right, each side's later entries outermost, so a run
 entering lower never crosses one already down the corridor on its way in.
 Returns 0 for a run that shares its corridor with none, and for a route with
 no corridor run.
@@ -866,6 +868,8 @@ A drafted route's run down a corridor between cards (`BoxEdge.corridor`), for `c
 |---|---|---|
 | `bottom` | `"bottom": number` | Where the run leaves the corridor: the middle of the S out of it. |
 | `end` | `"end": Point` | Where the route ends: the arrowhead's tip. |
+| `high` | `"high": number` | The corridor's right side: the farthest right a lane may lie, clear of the card there; `Infinity` when none is. |
+| `low` | `"low": number` | The corridor's left side: the farthest left a lane may lie, clear of the card there; `-Infinity` when none is. |
 | `start` | `"start": Point` | Where the route starts. |
 | `top` | `"top": number` | Where the run starts down the corridor: the middle of the S into it. |
 | `x` | `"x": number` | The corridor's middle, across: where the run lies on lane 0. |
@@ -3164,7 +3168,11 @@ axis overlap are spread `trackSpacing` apart about their common middle,
 ordered so they cross as little as possible (of two routes heading the same
 way, the one leaving later turns first, clear of the other's first leg).
 Routes leaving one point the same way share their first stretch, as a
-trunk. Returns 0 for a run that shares its place with none.
+trunk. A run that shares its place with none turns as early as its band
+allows when it leaves within `trackSpacing` of where another run in its gap
+arrives, so its first leg ends before the other's last begins, and as late
+as it allows when it arrives beside where another leaves; otherwise it
+takes 0.
 
 ### `rowIcons`
 

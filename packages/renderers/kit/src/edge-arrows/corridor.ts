@@ -114,7 +114,7 @@ export function corridorRoute(
       // From the top of its band, so the arrows a card sends down one corridor into different gaps aren't one trunk.
       {start: {x, y: above}, end, axis, lead: true, band: [0, span - (above - start.y)]},
     ]
-    const corridor: CorridorRun = {start, end, x: middle, top: first, bottom: last}
+    const corridor: CorridorRun = {start, end, x: middle, low, high, top: first, bottom: last}
     return {d: splinePath(route.slice(0, -3).concat(lineSpline(route.at(-4)!, base).slice(1))), start, base, end, turns, corridor}
   }
   return undefined
@@ -136,6 +136,10 @@ export interface CorridorRun {
   end: Point
   /** The corridor's middle, across: where the run lies on lane 0. */
   x: number
+  /** The corridor's left side: the farthest left a lane may lie, clear of the card there; `-Infinity` when none is. */
+  low: number
+  /** The corridor's right side: the farthest right a lane may lie, clear of the card there; `Infinity` when none is. */
+  high: number
   /** Where the run starts down the corridor: the middle of the S into it. */
   top: number
   /** Where the run leaves the corridor: the middle of the S out of it. */
@@ -146,9 +150,11 @@ export interface CorridorRun {
  * Lanes (`routeBoxEdge`'s `lane`) for drafted routes drawn together, so no
  * two runs down one corridor lie on one another: runs that overlap along it
  * less than `trackSpacing` apart across are spread `trackSpacing` apart about
- * their common middle. Routes leaving one point share a lane, as a trunk. Runs
- * entering from the left take the lanes on the left and those from the right
- * the lanes on the right, each side's later entries outermost, so a run
+ * their common middle, moved across as a whole to lie between the corridor's
+ * sides (`CorridorRun.low` and `high`), so a corridor outside the cards spreads
+ * them over its open side. Routes leaving one point share a lane, as a trunk.
+ * Runs entering from the left take the lanes on the left and those from the
+ * right the lanes on the right, each side's later entries outermost, so a run
  * entering lower never crosses one already down the corridor on its way in.
  * Returns 0 for a run that shares its corridor with none, and for a route with
  * no corridor run.
@@ -189,7 +195,12 @@ export function corridorLanes(runs: readonly (CorridorRun | undefined)[], spacin
       const [p, q] = [key(a), key(b)]
       return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || p[3] - q[3]
     })
-    const centre = group.reduce((sum, item) => sum + item.run.x, 0) / group.length
+    // About their common middle, moved as a whole between the corridor's sides; centred between them if too wide.
+    const middle = group.reduce((sum, item) => sum + item.run.x, 0) / group.length
+    const low = Math.max(...group.map(item => item.run.low)),
+      high = Math.min(...group.map(item => item.run.high))
+    const reach = ((order.length - 1) / 2) * spacing
+    const centre = 2 * reach > high - low ? (low + high) / 2 : Math.max(low + reach, Math.min(high - reach, middle))
     order.forEach((bundle, position) => {
       for (const item of bundle.members) lanes[item.index] = centre + (position - (order.length - 1) / 2) * spacing - item.run.x
     })

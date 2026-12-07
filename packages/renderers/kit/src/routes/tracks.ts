@@ -1,6 +1,6 @@
 // Separate tracks for S routes whose crossing runs share a gap.
 import type {Point} from '../edge-arrows.js'
-import {sTurn} from './s-bend.js'
+import {routeRadius, sTurn} from './s-bend.js'
 import {frame} from './vector.js'
 
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
@@ -27,7 +27,11 @@ export interface TrackRun {
  * ordered so they cross as little as possible (of two routes heading the same
  * way, the one leaving later turns first, clear of the other's first leg).
  * Routes leaving one point the same way share their first stretch, as a
- * trunk. Returns 0 for a run that shares its place with none.
+ * trunk. A run that shares its place with none turns as early as its band
+ * allows when it leaves within `trackSpacing` of where another run in its gap
+ * arrives, so its first leg ends before the other's last begins, and as late
+ * as it allows when it arrives beside where another leaves; otherwise it
+ * takes 0.
  */
 export function routeTracks(runs: readonly TrackRun[], spacing = trackSpacing): number[] {
   const info = runs.map(run => {
@@ -41,6 +45,8 @@ export function routeTracks(runs: readonly TrackRun[], spacing = trackSpacing): 
       high: Math.max(f.across(run.start), f.across(run.end)),
       sign: Math.sign(turn.across),
       leaving: f.across(run.start),
+      arriving: f.across(run.end),
+      freedom: Math.max(0, (turn.band[1] - turn.band[0]) / 2 - routeRadius),
       axis: `${run.axis.x},${run.axis.y}`,
     }
   })
@@ -74,8 +80,18 @@ export function routeTracks(runs: readonly TrackRun[], spacing = trackSpacing): 
       const id = `${run.start.x.toFixed(1)},${run.start.y.toFixed(1)},${info[index]!.sign}`
       bundles.set(id, [...(bundles.get(id) ?? []), index])
     }
-    // A lone trunk still lines its members up on one run.
-    if (bundles.size < 2 && group.length < 2) continue
+    // A lone run keeps clear of the runs beside its legs; a lone trunk still lines its members up on one run.
+    if (bundles.size < 2 && group.length < 2) {
+      const [index] = group
+      const run = index === undefined ? undefined : info[index]
+      if (index === undefined || !run) continue
+      const near = (other: (typeof info)[number], from: number, to: number) =>
+        !!other && other !== run && other.axis === run.axis && Math.abs(other.along - run.along) < spacing && Math.abs(from - to) < spacing
+      const early = info.some(other => near(other, run.leaving, other?.arriving ?? Number.NaN)),
+        late = info.some(other => near(other, run.arriving, other?.leaving ?? Number.NaN))
+      if (early !== late) tracks[index] = (early ? -1 : 1) * run.freedom
+      continue
+    }
     const key = (bundle: number[]) => {
       const run = info[bundle[0]!]!
       return [run.sign > 0 ? 0 : 1, run.sign > 0 ? -run.leaving : run.leaving] as const

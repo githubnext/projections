@@ -400,7 +400,7 @@ successful Projections workflow runs and verifies it (see
 push, compare the pushed commit with its parent:
 
 ```sh
-projections compare --ci <sha>^..<sha>
+projections compare --ci --all <sha>^..<sha>
 ```
 
 A pull request run projected GitHub's merge commit, so review the pull request
@@ -410,7 +410,7 @@ projected):
 
 ```sh
 git fetch origin <merge-commit-sha>
-projections compare --ci <merge-commit-sha>^1..<merge-commit-sha>
+projections compare --ci --all <merge-commit-sha>^1..<merge-commit-sha>
 ```
 
 To find a pull request run's extraction of a merge commit, the CLI also looks at

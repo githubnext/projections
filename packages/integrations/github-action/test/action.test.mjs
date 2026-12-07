@@ -203,7 +203,7 @@ test('a batch splits into one verified document per projection, error items keep
   // How to compare it: CI's extractions of the merge commit and of the base branch commit it merged.
   assert.match(
     body,
-    new RegExp(`\x60git fetch origin ${repeatedSha('e')}\x60 and \x60projections compare --ci e{12}\\^1\\.\\.e{12}\x60`, 'u'),
+    new RegExp(`\x60git fetch origin ${repeatedSha('e')}\x60 and \x60projections compare --ci --all e{12}\\^1\\.\\.e{12}\x60`, 'u'),
   )
   // A hosted view is linked only when one is configured.
   assert.doesNotMatch(body, /https?:\/\//u)
@@ -220,7 +220,7 @@ test('a batch splits into one verified document per projection, error items keep
   assert.equal(validateManifest(shown.manifest), true, JSON.stringify(validateManifest.errors))
   const summary = summaryMarkdown(shown.manifest, new Map())
   assert.match(summary, /Projected \x60ddddddd\x60 \(\x60refs\/heads\/main\x60\): 1 extracted\./u)
-  assert.match(summary, /\x60projections compare --ci d{12}\^\.\.d{12}\x60/u)
+  assert.match(summary, /\x60projections compare --ci --all d{12}\^\.\.d{12}\x60/u)
 })
 
 test('the summary lists each extraction, escapes repository text and fits the limit', () => {

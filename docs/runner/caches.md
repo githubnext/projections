@@ -156,7 +156,7 @@ commit, which no run is listed under: runs are looked up by the commit they ran
 for, the pull request's head. So when a commit asked for is a merge commit, the
 CLI also looks at the `pull_request` runs for its second parent and uses the one
 whose artifact's manifest names that merge commit. Compare a pull request as CI
-built it with `projections compare --ci <sha>^1..<sha>`, after
+built it with `projections compare --ci --all <sha>^1..<sha>`, after
 `git fetch origin <sha>` (see
 [Comparing a pull request](../setup/ci.md#comparing-a-pull-request)).
 

@@ -253,8 +253,8 @@ export function summaryMarkdown(manifest, documents, options = {}) {
   const revision = subject.revision.slice(0, 12)
   const compare =
     subject.kind === 'pull-request'
-      ? `To compare it with the base branch commit it merged into, run ${code(`git fetch origin ${subject.revision}`)} and ${code(`projections compare --ci ${revision}^1..${revision}`)} in a clone.`
-      : `To compare it with its parent, run ${code(`projections compare --ci ${revision}^..${revision}`)} in a clone.`
+      ? `To compare it with the base branch commit it merged into, run ${code(`git fetch origin ${subject.revision}`)} and ${code(`projections compare --ci --all ${revision}^1..${revision}`)} in a clone.`
+      : `To compare it with its parent, run ${code(`projections compare --ci --all ${revision}^..${revision}`)} in a clone.`
   const tail = [
     ...(snapshots ? snapshotSection(snapshots.index, snapshots) : []),
     ...(manifest.projections.length

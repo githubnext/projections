@@ -11,6 +11,7 @@ mod projection;
 mod render;
 mod renderer;
 mod reproducibility;
+mod rules;
 mod scenarios;
 mod stage;
 mod text;

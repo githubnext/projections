@@ -81,7 +81,10 @@ fn reads_go_mod_as_the_go_command_does() {
             let package = entity(&extraction, &id).unwrap_or_else(|| panic!("no {id}"));
             assert_eq!(package["data"]["version"], require["Version"]);
             let indirect = require["Indirect"].as_bool().unwrap_or(false);
-            assert_eq!(edge(&extraction, &id).unwrap()["data"].get("indirect").is_some(), indirect, "{id}");
+            let requirement = &edge(&extraction, &id).unwrap()["data"];
+            assert_eq!(requirement.get("indirect").is_some(), indirect, "{id}");
+            // The requirement carries the version it requires, so a bump changes it too.
+            assert_eq!(requirement["version"], require["Version"], "{id}");
         }
         let excludes: Vec<String> = go["Exclude"]
             .as_array()
@@ -99,10 +102,13 @@ fn reads_go_mod_as_the_go_command_does() {
 fn direct_and_indirect_requirements_and_replacements() {
     let extraction = extract("go-cli/v2");
     golden(&committed().join("go-cli.expected.json"), &extraction);
-    assert_eq!(edge(&extraction, "package:github.com%2Fspf13%2Fcobra").unwrap()["data"], json!({}));
+    assert_eq!(
+        edge(&extraction, "package:github.com%2Fspf13%2Fcobra").unwrap()["data"],
+        json!({"version": "v1.9.1"})
+    );
     assert_eq!(
         edge(&extraction, "package:golang.org%2Fx%2Fsys").unwrap()["data"],
-        json!({"indirect": true})
+        json!({"version": "v0.31.0", "indirect": true})
     );
     // A directory replacement: the module's source is in the repository, at the version go.mod requires.
     assert_eq!(

@@ -30,11 +30,18 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["id", "version"],
-          "properties": {"id": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}}
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "version": {
+              "description": "A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
         "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"},
         "definitionDigest": {
-          "description": "`sha256:` digest of the canonical definition and its declared sources.",
+          "description": "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },

@@ -104,8 +104,9 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * recorded by key instead (`key::before`, `key::after`). Generated text counts as text. An element with marks sized
  * by a shared scale (`data-projections-scale`) or a list in the union's order (`data-projections-order`) is read
  * again as it compares across revisions (`across`): each mark's sizes by scale, its size-bearing paint without its
- * lengths, and the list's items in a canonical order. The plain reading keeps the order and paint as drawn, for
- * comparisons within one revision.
+ * lengths, and the list's items in a canonical order; so is one holding text about the view around it
+ * (`data-projections-context`), which that reading leaves out. The plain reading keeps the order, paint and context
+ * as drawn, for comparisons within one revision.
  */
 export type {ScaledMark} from './ordered.js'
 
@@ -116,14 +117,17 @@ export interface AcrossRevisions {
   scaled: ScaledMark[]
 }
 
-const marked = '[data-projections-scale], [data-projections-order]'
+const marked = '[data-projections-scale], [data-projections-order], [data-projections-context]'
 
 export function paintOf(
   element: Element,
   cache: OpacityCache = new Map(),
 ): {paint: string; text: string; categories: Record<string, string>; across?: AcrossRevisions} {
-  const plain = read(element, false, cache)
-  const across = element.matches(marked) || element.querySelector(marked) ? read(element, true, cache) : undefined
+  const plain = read(element, false, ['data-entity-id'], cache)
+  const across =
+    element.matches(marked) || element.querySelector(marked)
+      ? read(element, true, ['data-entity-id', 'data-projections-context'], cache)
+      : undefined
   return {
     paint: plain.paint,
     text: plain.text,
@@ -132,14 +136,23 @@ export function paintOf(
   }
 }
 
-function read(element: Element, acrossRevisions: boolean, cache: OpacityCache): AcrossRevisions & {categories: Record<string, string>} {
+/** `element` read within one revision or across them (see `paintOf`), leaving out the parts marked with any of `skipped`. */
+function read(
+  element: Element,
+  acrossRevisions: boolean,
+  skipped: readonly string[],
+  cache: OpacityCache,
+): AcrossRevisions & {categories: Record<string, string>} {
   // Where a part's paint, text and scaled marks go: the sample's, or (in an ordered list) its item's, to sort.
   let sink: Sink = {paint: [], text: [], scaled: []}
   const sample = sink
   const categories: Record<string, string> = {}
   const visit = (node: Element, root: boolean) => {
     const {paint, text} = sink
-    if (!root && node.hasAttribute('data-entity-id')) return
+    // A nested entity is read as its own. What describes the view around the item rather than the item (the SDK's
+    // `contextAttribute`) differs between views of one revision as what they show differs: it is read within one
+    // revision, as it holds or changes there, but not across revisions, even when it is the element read.
+    if (skipped.some(name => node.hasAttribute(name) && !(root && name === 'data-entity-id'))) return
     // Tooltips, metadata and SVG definitions aren't painted themselves.
     if (
       [

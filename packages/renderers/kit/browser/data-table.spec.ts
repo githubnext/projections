@@ -8,7 +8,7 @@ import type {TableMode} from './data-table-page.js'
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
  * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
  * changed value or a rename shows are centred on their capitals, and the group's edge is drawn as the check allows, in
- * every comparison mode, measured by the checks' own probe.
+ * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -47,6 +47,9 @@ const modes: TableMode[] = [
   {diff: false, progress: 1, emphasis: 1},
   {diff: false, progress: 0.25, emphasis: 0.5},
   {diff: false, progress: 1, emphasis: 0},
+  // Folds: a fold's band in the table draws the frame's edge as its rows do, and cards between folds in a group are
+  // set in from its edge.
+  {diff: true, progress: 1, emphasis: 1, folded: true},
 ]
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
@@ -80,4 +83,59 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
     expect(await probe('labels'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
   }
+})
+
+test("a fold keeps the frame's left edge when a table with a frozen column scrolls sideways", async ({page: target}, info) => {
+  test.skip(!info.project.name.endsWith('desktop'), "A phone's wide layout viewport doesn't scroll this table the same way.")
+  await target.setViewportSize({width: 600, height: 500})
+  await target.setContent(await tablePage())
+  await target.evaluate(() => globalThis.showTable({diff: true, progress: 1, emphasis: 1, folded: true}))
+  // Wider than its frame, scrolled past its first column.
+  await target.addStyleTag({content: '.pk .pk-table.pk-table { min-width: 1200px }'})
+  await target
+    .locator('.pk-table-scroll')
+    .first()
+    .evaluate(scroll => {
+      scroll.scrollLeft = 200
+    })
+  const box = async (selector: string) => {
+    const found = await target.locator(selector).first().boundingBox()
+    if (!found) throw new Error(`${selector} isn't shown`)
+    return found
+  }
+  const frame = await box('.pk-table-scroll')
+  const fold = await box('.pk-table-fold')
+  // The heading draws the frame's edge in its own neutral color, as a fold does.
+  const row = await box('.pk-table > .pk-table-head')
+  // A strip across the frame's left edge, at the device's scale: the darkest pixel in it beside the fold, and beside
+  // the heading, are the edge's, however a fractional scale spreads it.
+  const clip = {x: Math.floor(frame.x) - 1, y: Math.floor(frame.y), width: 3, height: Math.ceil(frame.height)}
+  const picture = await target.screenshot({clip, animations: 'disabled', scale: 'device'})
+  const [beside, besideRow] = await target.evaluate(
+    async ({url, ys}) => {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('No 2D canvas')
+      context.drawImage(image, 0, 0)
+      const scale = image.height / ys.height
+      return ys.at.map(y => {
+        const pixels = context.getImageData(0, Math.round(y * scale), image.width, 1).data
+        let darkest = 255
+        for (let index = 0; index < pixels.length; index += 4) {
+          darkest = Math.min(darkest, ((pixels[index] ?? 255) + (pixels[index + 1] ?? 255) + (pixels[index + 2] ?? 255)) / 3)
+        }
+        return darkest
+      })
+    },
+    {
+      url: `data:image/png;base64,${picture.toString('base64')}`,
+      ys: {height: clip.height, at: [fold.y + fold.height / 2 - clip.y, row.y + row.height / 2 - clip.y]},
+    },
+  )
+  expect(Math.abs((beside ?? 255) - (besideRow ?? 0))).toBeLessThan(24)
 })

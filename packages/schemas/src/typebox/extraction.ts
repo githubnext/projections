@@ -146,7 +146,7 @@ export const VolatileSchema = define(
 )
 
 /**
- * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 10,000 entities, 50,000
+ * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 250,000 entities, 500,000
  * relationships and 256 `volatile` declarations. Structure only; the engine also checks the domain schema's and
  * vocabularies' rules, endpoints and identity.
  */
@@ -164,8 +164,12 @@ export const ExtractionSchema = define(
           uniqueItems: true,
         }),
       ),
-      entities: Type.Array(EntitySchema, {maxItems: 10_000}),
-      relationships: Type.Array(RelationshipSchema, {maxItems: 50_000}),
+      entities: Type.Array(EntitySchema, {
+        maxItems: 250_000,
+        description:
+          "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
+      }),
+      relationships: Type.Array(RelationshipSchema, {maxItems: 500_000}),
       volatile: Type.Optional(
         Type.Array(VolatileSchema, {
           maxItems: 256,

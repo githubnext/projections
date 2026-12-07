@@ -145,6 +145,31 @@ test('annotations combine per presented row; unpresented targets are listed', ()
   assert.equal(placed.byRow.get('split').length, 2)
 })
 
+test('placing annotations resolves each target as resolveTarget does, for many targets at once', () => {
+  const targets = [
+    ...['queue', 'monolith', 'billing', 'legacy', 'api'].map(id => ({kind: 'entity', id, side: 'before'})),
+    ...['worker', 'payments', 'orders', 'fresh', 'api'].map(id => ({kind: 'entity', id, side: 'after'})),
+    {kind: 'relationship', id: 'calls', side: 'after'},
+    {kind: 'relationship', id: 'api', side: 'after'},
+    {kind: 'entity', id: 'api', side: 'after', path: '/ports/1'},
+  ]
+  for (const target of targets) {
+    const placed = placeAnnotations(compared, rows, [{target}])
+    const resolution = resolveTarget(compared, rows, target)
+    assert.deepEqual(placed.marks[0]?.id, resolution.rowId, JSON.stringify(target))
+  }
+  // Every item of a large extraction marked: each mark is its own row's.
+  const many = extraction(Array.from({length: 5000}, (_, index) => ({id: `e${index}`, kind: 'service', label: `E${index}`})))
+  const subject = {mode: 'extraction', extraction: many}
+  const placed = placeAnnotations(
+    subject,
+    subjectRows(subject),
+    many.entities.map(item => ({target: {kind: 'entity', id: item.id, side: 'after'}, count: 1})),
+  )
+  assert.equal(placed.marks.length, 5000)
+  assert.ok(placed.marks.every((mark, index) => mark.id === `e${index}` && mark.count === 1))
+})
+
 test('targets encode to URL-safe text and back', () => {
   for (const target of [
     {kind: 'entity', id: 'api', side: 'after'},

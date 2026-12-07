@@ -15,7 +15,7 @@ fn default_module() -> Result<&'static projections_comparator_runtime::Comparato
     MODULE
         .get_or_init(|| {
             let bytes = crate::assets::default_comparator_module().ok_or_else(|| {
-                "The default comparator module is not embedded in this build; build packages/comparators/default (npm run build) first"
+                "The default comparator module is not embedded in this build; build it first with npm run tools -- build packages/engine/js"
                     .to_owned()
             })?;
             projections_comparator_runtime::ComparatorModule::load(bytes)
@@ -42,13 +42,13 @@ pub fn custom_comparator(definition: &Value) -> Option<&str> {
 }
 
 /// The rules comparator module embedded in this executable, compiled once.
-fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
+pub fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
     use projections_comparator_runtime::ComparatorModule;
     static INTERPRETER: std::sync::OnceLock<std::result::Result<ComparatorModule, String>> = std::sync::OnceLock::new();
     INTERPRETER
         .get_or_init(|| {
             let bytes = crate::assets::rules_comparator_module().ok_or_else(|| {
-                "The rules comparator module is not embedded in this build; build packages/comparators/rules (npm run build) first"
+                "The rules comparator module is not embedded in this build; build it first with npm run tools -- build packages/comparators/runtime/js"
                     .to_owned()
             })?;
             ComparatorModule::load(bytes).map_err(|error| format!("The embedded rules comparator module is invalid: {error}"))
@@ -88,7 +88,7 @@ pub fn default_comparison(before: &Value, after: &Value, options: &Value) -> Res
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {}, "options": options});
     let comparison = default_module()?
-        .compare(&input, &Limits::default())
+        .compare_scaled(&input, &Limits::default())
         .map_err(|error| anyhow::anyhow!("Default comparator failed ({}): {error}", error.code()))?;
     projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -123,7 +123,7 @@ fn run_comparator_file(path: &str, file: &str, rules: &[u8], before: &Value, aft
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {"protocolVersion": 0, "changes": [], "steps": []}, "options": options});
     let comparison = loaded
-        .compare(&input, &Limits::rules())
+        .compare_scaled(&input, &Limits::rules())
         .map_err(|error| anyhow::anyhow!("Comparator {file} failed ({}): {error}", error.code()))?;
     let comparison = projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -188,7 +188,7 @@ pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
         Ok(Pairing::Definition(differing)) => {
             return differ(format!("the projection definition itself differs ({})", differing.join(", ")));
         }
-        Ok(Pairing::Components) => return differ("the definition's declared component sources differ".into()),
+        Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
     }
     if before["extraction"]["schema"] != after["extraction"]["schema"] {
         return Some("Compared extractions must share one domain schema".into());

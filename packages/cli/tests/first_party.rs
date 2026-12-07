@@ -100,6 +100,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     );
     copy(&fixtures("prisma-schema").join("schema.prisma"), &root.join("prisma/schema.prisma"));
     copy(&fixtures("jpa-schema").join("clinic/src/main"), &root.join("jpa"));
+    copy(&fixtures("django-migrations").join("bookshop"), &root.join("django"));
     copy(&fixtures("rails-schema").join("storefront/db"), &root.join("rails/db"));
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
@@ -163,6 +164,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
         ("jpa-schema", json!({"sources": ["jpa"]})),
+        ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),

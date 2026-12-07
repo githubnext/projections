@@ -38,13 +38,17 @@ interface Selection {
 function selectedOwners(root: string, configs: string[], entryFiles: string[]): Map<string, string> | undefined {
   if (configs.length < 2) return undefined
   const owners = new Map<string, string>()
+  const selected = configs.map(config => {
+    const resolved = path.resolve(root, config)
+    return {config: resolved, directory: path.dirname(resolved) + path.sep}
+  })
   for (const file of entryFiles) {
     const entry = path.resolve(root, file)
-    const above = configs
-      .map(config => path.resolve(root, config))
-      .filter(config => entry.startsWith(path.dirname(config) + path.sep))
-      .toSorted((a, b) => path.dirname(b).length - path.dirname(a).length)[0]
-    if (above) owners.set(entry, above)
+    let nearest: (typeof selected)[number] | undefined
+    for (const item of selected) {
+      if (entry.startsWith(item.directory) && item.directory.length > (nearest?.directory.length ?? -1)) nearest = item
+    }
+    if (nearest) owners.set(entry, nearest.config)
   }
   return owners
 }

@@ -84,15 +84,15 @@ function scopeToEntries(
   const covered = new Set<string>()
   // A solution and the projects it references share their origin: an entry point no project of its owner includes is
   // adopted by the first of them that isn't the solution, which stands only for its references.
-  const includes = (configuration: Configuration, file: string): boolean =>
-    new Set(configuration.roots.map(root => path.resolve(root))).has(file)
+  const rootSets = new Map(result.map(configuration => [configuration, new Set(configuration.roots.map(root => path.resolve(root)))]))
+  const includes = (configuration: Configuration, file: string): boolean => rootSets.get(configuration)?.has(file) ?? false
   const adopters = new Map<string, Configuration>()
   for (const configuration of result) {
     if (!configuration.solution && !adopters.has(configuration.origin)) adopters.set(configuration.origin, configuration)
   }
   const included = new Set(entries.filter(file => result.some(item => item.origin === owners?.get(file) && includes(item, file))))
   for (const configuration of result) {
-    const files = new Set(configuration.roots.map(file => path.resolve(file)))
+    const files = rootSets.get(configuration) ?? new Set<string>()
     const owned = (file: string): boolean => owners?.get(file) === configuration.origin
     const adopted = (file: string): boolean =>
       owned(file) && (files.has(file) || (!included.has(file) && adopters.get(configuration.origin) === configuration))

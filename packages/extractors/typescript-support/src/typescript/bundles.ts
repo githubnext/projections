@@ -6,7 +6,7 @@ let printer: ts.Printer | undefined
 /** A script's top-level statements as printed without comments, so formatting doesn't tell copies apart. */
 function statements(file: string, text: string | undefined): string[] | undefined {
   if (text === undefined || !/\.d\.[cm]?ts$/u.test(file)) return undefined
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false)
   // A module (one that imports or exports) declares nothing globally, and augments rather than bundles.
   if (ts.isExternalModule(source)) return undefined
   printer ??= ts.createPrinter({removeComments: true})

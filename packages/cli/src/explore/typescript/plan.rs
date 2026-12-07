@@ -185,9 +185,15 @@ fn outside_module_blocks(text: &str, pattern: &regex::Regex) -> String {
     let mut rest = text;
     while let Some(found) = pattern.find(rest) {
         outside.push_str(&rest[..found.start()]);
-        let Some(open) = rest[found.end()..].find('{').map(|offset| found.end() + offset) else {
+        // A shorthand declaration (`declare module "x";`) has no block: scanning goes on after it.
+        let Some(open) = rest[found.end()..].find(['{', ';']).map(|offset| found.end() + offset) else {
+            outside.push_str(&rest[found.start()..]);
             return outside;
         };
+        if rest[open..].starts_with(';') {
+            rest = &rest[open + 1..];
+            continue;
+        }
         let mut depth = 0usize;
         let mut end = rest.len();
         for (index, character) in rest[open..].char_indices() {

@@ -2,6 +2,7 @@
 import type {CoveredFrame} from '../types.js'
 import {cornerNames, cornerOverlaid, cornerPoint, cornerRadii, type Corner} from './frames/overlays.js'
 import {colorAlpha, describe, px, visible} from './paint.js'
+import {drawsSide, mergedEdges, undrawnSides, type Side} from './frames/sides.js'
 
 const transparent = (color: string) => colorAlpha(color) <= 0.01
 
@@ -25,43 +26,12 @@ function edgeOf(style: CSSStyleDeclaration): {width: number; by: 'border' | 'out
 }
 
 /**
- * The sides a box's inset shadows draw a sharp, visible edge along: offset toward a side, or spread all round (as a data
- * table's first cell draws the table's left edge).
- */
-function shadowSides(style: CSSStyleDeclaration): Set<string> {
-  const sides = new Set<string>()
-  for (const shadow of style.boxShadow === 'none' ? [] : style.boxShadow.split(/,(?![^(]*\))/u)) {
-    if (!/\binset\b/u.test(shadow)) continue
-    const color = /(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|transparent/u.exec(shadow)?.[0] ?? 'currentColor'
-    if (color !== 'currentColor' && transparent(color)) continue
-    const [x = 0, y = 0, blur = 0, spread = 0] = shadow
-      .replace(color, '')
-      .split(/\s+/u)
-      .filter(part => /^-?[\d.]+px$/u.test(part))
-      .map(px)
-    if (blur > 0.01) continue
-    if (x > 0.01 || spread > 0.01) sides.add('left')
-    if (x < -0.01 || spread > 0.01) sides.add('right')
-    if (y > 0.01 || spread > 0.01) sides.add('top')
-    if (y < -0.01 || spread > 0.01) sides.add('bottom')
-  }
-  return sides
-}
-
-/**
  * Whether a fill draws an edge itself, on the sides of `corner`: a visible border, or a sharp, visible inset shadow
  * along one. Such a box is the edge there, as a data table's rows are its frame, not a fill painted over it.
  */
 function drawsEdge(style: CSSStyleDeclaration, corner: Corner): boolean {
-  const sides = [corner.startsWith('top') ? 'top' : 'bottom', corner.endsWith('left') ? 'left' : 'right']
-  const shadowed = shadowSides(style)
-  return sides.some(
-    side =>
-      shadowed.has(side) ||
-      (style.getPropertyValue(`border-${side}-style`) !== 'none' &&
-        px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
-        !transparent(style.getPropertyValue(`border-${side}-color`))),
-  )
+  const sides: Side[] = [corner.startsWith('top') ? 'top' : 'bottom', corner.endsWith('left') ? 'left' : 'right']
+  return sides.some(side => drawsSide(style, side))
 }
 
 /** Whether a descendant paints under its frame's outline: outside any positioned layer, or below the frame's paint. */
@@ -114,5 +84,5 @@ export function coveredFrames(root: Element = document.body): CoveredFrame[] {
       break
     }
   }
-  return found
+  return [...found, ...undrawnSides(root), ...mergedEdges(root)]
 }

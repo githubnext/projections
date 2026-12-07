@@ -7,6 +7,7 @@
 //! resource a helper in a package returns) is recorded as unresolved.
 
 mod branches;
+mod catalogs;
 mod configure;
 mod eval;
 mod objects;
@@ -92,6 +93,8 @@ enum Value {
     Either(Vec<Value>),
     /// An object or collection the source constructs: what it holds, each with the member that holds it when named.
     Object(Vec<(Option<String>, Value)>),
+    /// A member of an enum the AppHost's project declares: the enum's name and the member's.
+    Enum(String, String),
     Unknown,
 }
 
@@ -166,8 +169,11 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
     }
     let mut records = HashMap::new();
     collect_records(&items, &mut records);
+    let mut enums = HashMap::new();
+    catalogs::collect_enums(&items, &mut enums);
     for (_, items) in &other_items {
         collect_records(items, &mut records);
+        catalogs::collect_enums(items, &mut enums);
     }
     let mut imports: HashMap<&str, Vec<String>> = HashMap::new();
     imports.insert(file, constants::imports(&tokens));
@@ -187,6 +193,8 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
         compiled: 0,
         conditions,
         directives: Vec::new(),
+        enums,
+        line: 0,
     };
     evaluator.items(&items);
     // A method of this file that creates a builder and that nothing in the file calls, such as a class's instance
@@ -290,6 +298,11 @@ fn collect_methods<'a>(items: &'a [Item], methods: &mut Vec<Method<'a>>, local: 
             Item::Statement(tokens) => {
                 if let Some(method) = parse::method(tokens, None) {
                     methods.push(add(method, is_static(tokens)));
+                } else if receiver.is_some()
+                    && let Some(property) = parse::property(tokens)
+                {
+                    // An extension block's property, such as a catalog's `string Name => service.Entry.Name`.
+                    methods.push(add(property, is_static(tokens)));
                 }
             }
             Item::Block { head, body } => match parse::method(head, Some(body)) {
@@ -330,6 +343,10 @@ struct Evaluator<'a, 'm> {
     /// The conditions of those that enclose what is being read (and the calls that led to it), each an operand of
     /// `&&`.
     directives: Vec<String>,
+    /// The members of each enum the AppHost's project declares, by the enum's name.
+    enums: HashMap<String, Vec<String>>,
+    /// The line of the statement being read, in `file`.
+    line: usize,
 }
 
 const CONDITIONS: [&str; 7] = ["if", "else", "while", "for", "foreach", "switch", "catch"];

@@ -1,0 +1,10 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\Api\Api.csproj" />
+    <ProjectReference Include="..\src\Identity\Identity.csproj" />
+    <ProjectReference Include="..\src\Web\Web.csproj" />
+  </ItemGroup>
+</Project>

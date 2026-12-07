@@ -178,7 +178,9 @@ fn helper_sources(
         .filter(|file| msbuild::project_directory(projects, file) == app.directory)
         .filter_map(|file| {
             let source = cx.read_source(file).ok()?;
-            (source.contains("IDistributedApplicationBuilder") || source.contains("IResourceBuilder")).then(|| (file.clone(), source))
+            // Or that declares an enum or extension members, which the catalogs its names come from are.
+            let read = ["IDistributedApplicationBuilder", "IResourceBuilder", "enum ", "extension("];
+            read.iter().any(|word| source.contains(word)).then(|| (file.clone(), source))
         })
         .collect()
 }

@@ -17,9 +17,10 @@ impl Evaluator<'_, '_> {
             self.branch(&mut groups, first.map_or(0, |token| token.line));
             match item {
                 Item::Statement(tokens) => {
-                    if parse::method(tokens, None).is_some() {
+                    if parse::method(tokens, None).is_some() || parse::property(tokens).is_some() {
                         continue;
                     }
+                    self.line = tokens.first().map_or(self.line, |token| token.line);
                     let entered = self.enter(tokens.first().map_or(0, |token| token.line));
                     let returned = self.statement(tokens);
                     self.leave(entered);
@@ -28,6 +29,7 @@ impl Evaluator<'_, '_> {
                     }
                 }
                 Item::Block { head, body } => {
+                    self.line = head.first().map_or(self.line, |token| token.line);
                     let entered = self.enter(head.first().map_or(0, |token| token.line));
                     let returned = self.block(head, body);
                     self.leave(entered);
@@ -80,6 +82,7 @@ impl Evaluator<'_, '_> {
         }
         let conditional = head.first().is_some_and(|t| CONDITIONS.iter().any(|word| t.keyword(word)))
             || head.iter().any(|t| t.keyword("case") || t.keyword("default"));
+        self.condition(head);
         // `x = y switch {`, a `using (var x = …)` block and the like read their head too.
         if head.first().is_some_and(|t| t.keyword("using")) {
             self.statement(head);
@@ -114,6 +117,8 @@ impl Evaluator<'_, '_> {
                 let close = parse::closing(tokens, 1)?;
                 if first.keyword("foreach") {
                     scoped.extend(self.foreach(tokens));
+                } else {
+                    self.condition(tokens);
                 }
                 conditional |= !first.keyword("using") && !first.keyword("lock") && !first.keyword("fixed");
                 tokens = &tokens[close + 1..];
@@ -203,6 +208,18 @@ impl Evaluator<'_, '_> {
             }
         }
         None
+    }
+
+    /// Reads the condition of an `if`, `else if`, `while` or `switch` head (`if (…)`), for what it calls.
+    fn condition(&mut self, head: &[Token]) {
+        let at = usize::from(head.first().is_some_and(|t| t.keyword("else")));
+        let keyword = head.get(at).is_some_and(|t| ["if", "while", "switch"].iter().any(|word| t.keyword(word)));
+        if keyword
+            && head.get(at + 1).is_some_and(|t| t.is("("))
+            && let Some(close) = parse::closing(head, at + 1)
+        {
+            self.eval(&parse::expression(&head[at + 2..close]));
+        }
     }
 
     /// Binds a `foreach` loop's variable (`foreach (var database in databases)`) to each element it iterates, for its

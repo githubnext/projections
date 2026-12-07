@@ -54,8 +54,37 @@ pub(crate) enum Expr {
         args: Vec<Arg>,
         members: Vec<(Option<String>, Expr)>,
     },
-    Lambda,
+    /// `x => body`, `(x, y) => { … }`: its parameters' names and its body.
+    Lambda {
+        parameters: Vec<String>,
+        body: LambdaBody,
+    },
+    /// `subject switch { pattern => value, … }`: each arm's pattern (`None` for `_`) and value.
+    Switch {
+        subject: Box<Expr>,
+        arms: Vec<Arm>,
+    },
+    /// `target[key]`.
+    Index {
+        target: Box<Expr>,
+        key: Box<Expr>,
+    },
     Other(String),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum LambdaBody {
+    Expression(Box<Expr>),
+    Block(Vec<super::Item>),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Arm {
+    /// The constant it matches (`Service.Api`, `"api"`); `None` for a discard (`_`), which matches anything.
+    pub pattern: Option<Expr>,
+    /// Whether more than a constant decides it (a `when` guard, a type, `not`, `or`): whether it matches is unknown.
+    pub undecided: bool,
+    pub value: Expr,
 }
 
 #[derive(Clone, Debug)]
@@ -100,8 +129,11 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
     if tokens.is_empty() {
         return Expr::Other(String::new());
     }
-    if find(tokens, "=>").is_some() {
-        return Expr::Lambda;
+    if let Some(arrow) = find(tokens, "=>") {
+        return lambda(&tokens[..arrow], &tokens[arrow + 1..]);
+    }
+    if let Some(switch) = switch_expression(tokens) {
+        return switch;
     }
     if let Some(question) = find(tokens, "?") {
         let rest = &tokens[question + 1..];
@@ -120,6 +152,78 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
     chain(tokens).unwrap_or_else(|| Expr::Other(text(tokens)))
 }
 
+/// A lambda: its parameters (`x`, `(x, y)`, `(Type x)`, `static x`, `async x`) and its body.
+fn lambda(head: &[Token], body: &[Token]) -> Expr {
+    let head: Vec<&Token> = head
+        .iter()
+        .filter(|t| !t.keyword("static") && !t.keyword("async"))
+        .collect();
+    let parameters = match head.as_slice() {
+        [name] => name.ident().map(str::to_owned).into_iter().collect(),
+        _ => {
+            let open = head.iter().position(|t| t.is("("));
+            let tokens: Vec<Token> = open.map_or_else(Vec::new, |open| head[open..].iter().map(|t| (*t).clone()).collect());
+            match closing(&tokens, 0) {
+                Some(close) if close > 1 => split(&tokens[1..close], ",")
+                    .into_iter()
+                    .filter_map(|parameter| parameter.last()?.ident().map(str::to_owned))
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+    };
+    let body = match body {
+        [open, inner @ .., _] if open.is("{") && closing(body, 0) == Some(body.len() - 1) => {
+            LambdaBody::Block(super::items(inner))
+        }
+        _ => LambdaBody::Expression(Box::new(expression(body))),
+    };
+    Expr::Lambda { parameters, body }
+}
+
+/// `subject switch { pattern => value, … }`, when `tokens` are one.
+fn switch_expression(tokens: &[Token]) -> Option<Expr> {
+    let mut depth = 0usize;
+    let at = tokens.iter().enumerate().find_map(|(index, token)| {
+        if token.is("(") || token.is("[") || token.is("{") {
+            depth += 1;
+        } else if token.is(")") || token.is("]") || token.is("}") {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 && token.keyword("switch") {
+            return Some(index);
+        }
+        None
+    })?;
+    let open = at + 1;
+    if at == 0 || !tokens.get(open)?.is("{") || closing(tokens, open)? != tokens.len() - 1 {
+        return None;
+    }
+    let arms = split(&tokens[open + 1..tokens.len() - 1], ",")
+        .into_iter()
+        .filter(|arm| !arm.is_empty())
+        .filter_map(|arm| {
+            let arrow = find(arm, "=>")?;
+            let pattern = &arm[..arrow];
+            let discard = matches!(pattern, [only] if only.keyword("_"));
+            let undecided = pattern.iter().any(|t| t.keyword("when") || is_pattern_word(t));
+            Some(Arm {
+                pattern: (!discard).then(|| expression(pattern)),
+                undecided,
+                value: expression(&arm[arrow + 1..]),
+            })
+        })
+        .collect();
+    Some(Expr::Switch {
+        subject: Box::new(expression(&tokens[..at])),
+        arms,
+    })
+}
+
+/// A word that makes a switch arm's pattern more than a constant: `not`, `or`, `and`, `var`, `is`, `null`, `_`.
+fn is_pattern_word(token: &Token) -> bool {
+    ["not", "or", "and", "var", "is", "null", "_"].iter().any(|word| token.keyword(word))
+}
+
 /// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
 fn chain(tokens: &[Token]) -> Option<Expr> {
     // `global::Aspire.Hosting.DistributedApplication` names what `Aspire.Hosting.DistributedApplication` does.
@@ -134,7 +238,28 @@ fn chain(tokens: &[Token]) -> Option<Expr> {
         Kind::Ident => member(None, tokens, 0)?,
         Kind::Punct if first.is("(") => {
             let close = closing(tokens, 0)?;
-            (expression(&tokens[1..close]), close + 1)
+            let inner = &tokens[1..close];
+            let parts = split(inner, ",");
+            if parts.len() > 1 {
+                // A tuple: `("api", true)`, `(Name: "api", Mail: true)`.
+                let members = parts
+                    .into_iter()
+                    .map(|part| match part {
+                        [name, colon, rest @ ..] if name.kind == Kind::Ident && colon.is(":") && !rest.is_empty() => {
+                            (Some(name.text.clone()), expression(rest))
+                        }
+                        _ => (None, expression(part)),
+                    })
+                    .collect();
+                let tuple = Expr::New {
+                    type_name: None,
+                    args: Vec::new(),
+                    members,
+                };
+                (tuple, close + 1)
+            } else {
+                (expression(inner), close + 1)
+            }
         }
         Kind::Punct if first.is("[") => {
             let close = closing(tokens, 0)?;
@@ -158,6 +283,14 @@ fn chain(tokens: &[Token]) -> Option<Expr> {
             let (next_expr, next) = member(Some(expr), tokens, index + 1)?;
             expr = next_expr;
             index = next;
+        } else if token.is("[") || (token.is("?") && tokens.get(index + 1).is_some_and(|t| t.is("["))) {
+            let open = if token.is("?") { index + 1 } else { index };
+            let close = closing(tokens, open)?;
+            expr = Expr::Index {
+                target: Box::new(expr),
+                key: Box::new(expression(&tokens[open + 1..close])),
+            };
+            index = close + 1;
         } else {
             return None;
         }

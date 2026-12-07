@@ -491,6 +491,51 @@ fn define_constants_are_read_from_unconditioned_property_groups() {
 }
 
 #[test]
+fn builder_calls_in_lambdas_are_read_or_reported() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var names = new[] { "orders", "billing" };
+        var queues = names.Select(name => builder.AddRabbitMQ(name)).ToList();
+        builder.AddProject<Projects.Shop_Api>("api")
+            .RunAsContainer(container => container.WithLifetime(ContainerLifetime.Persistent))
+            .WithReference(queues[0]);
+        builder.Eventing.Subscribe<BeforeStartEvent>((e, token) =>
+        {
+            builder.AddRedis("late-cache");
+            builder.AddContainer(e.Name, "busybox");
+            return Task.CompletedTask;
+        });
+        var mode = Environment.GetEnvironmentVariable("MODE");
+        var store = mode switch
+        {
+            "cloud" => builder.AddAzureStorage("cloud-store"),
+            _ => builder.AddContainer("disk-store", "busybox"),
+        };
+        var picked = Pick("cloud") switch { "cloud" => builder.AddRedis("picked"), _ => builder.AddRedis("not-picked") };
+        if (builder.AddRedis("tested") is var tested && tested is not null) { }
+
+        static string Pick(string name) => name;
+    "#);
+    // A lambda `Select` runs for each element is read for each, unconditionally; a callback, once and conditionally.
+    assert!(!app.resources["orders"].conditional);
+    assert!(!app.resources["billing"].conditional);
+    assert!(app.resources["late-cache"].conditional);
+    // A switch on what isn't known is each arm, conditionally; on a constant, the arm it matches.
+    assert!(app.resources["cloud-store"].conditional && app.resources["disk-store"].conditional);
+    assert!(!app.resources["picked"].conditional);
+    assert!(!app.resources.contains_key("not-picked"));
+    assert!(edges(&app, "references").contains(&pair("api", "orders")));
+    // Nothing is skipped silently: a name a lambda's parameter gives, and a call in an expression the reader doesn't
+    // follow, are unresolved.
+    let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
+    assert!(messages.iter().any(|message| message.starts_with("AddContainer: the resource's name `e.Name`")), "{messages:?}");
+    assert!(
+        messages.contains(&"AddRedis: called in an expression that isn't read statically, so what it adds isn't drawn"),
+        "{messages:?}"
+    );
+}
+
+#[test]
 fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
     let initialize = r#"
             public async Task InitializeAsync()

@@ -10,14 +10,28 @@ impl Evaluator<'_, '_> {
     pub(super) fn eval(&mut self, expr: &Expr) -> Value {
         match expr {
             Expr::Str(Some(text)) => Value::Str(text.clone()),
-            Expr::Str(None) | Expr::Lambda | Expr::Other(_) => Value::Unknown,
+            Expr::Str(None) => Value::Unknown,
+            Expr::Other(text) => {
+                self.unread(text);
+                Value::Unknown
+            }
+            // A lambda that isn't an argument may run later, or not: what it adds is conditional.
+            Expr::Lambda { parameters, body } => {
+                self.lambda(parameters, body, &[], true);
+                Value::Unknown
+            }
+            Expr::Switch { subject, arms } => self.switch(subject, arms),
+            Expr::Index { target, key } => self.index(target, key),
             Expr::Name(name) => match self.find(name) {
                 Some(value) => value,
                 None => self.constant(expr),
             },
             Expr::Member { target, name } => match self.eval(target) {
-                Value::Unknown => self.constant(expr),
-                value => member(value, name),
+                Value::Unknown => self.enum_member(target, name).unwrap_or_else(|| self.constant(expr)),
+                value => match self.property(&value, name) {
+                    Some(found) => found,
+                    None => member(value, name),
+                },
             },
             Expr::Concat(parts) => {
                 let values: Vec<Value> = parts.iter().map(|part| self.eval(part)).collect();
@@ -85,8 +99,15 @@ impl Evaluator<'_, '_> {
             self.values(args);
             return Value::Builder;
         }
+        if let Some(members) = self.enum_values(target, name, generics) {
+            return members;
+        }
         let receiver = self.eval(target);
         let entered = self.enter(line);
+        if let Some(value) = self.collection_call(&receiver, name, args) {
+            self.leave(entered);
+            return value;
+        }
         let values = self.values(args);
         let call = Call {
             target,
@@ -135,7 +156,7 @@ impl Evaluator<'_, '_> {
                 }
                 Value::Unknown
             }
-            Value::Str(_) | Value::Object(_) => Value::Unknown,
+            Value::Str(_) | Value::Object(_) | Value::Enum(..) => Value::Unknown,
             Value::Part(..) | Value::Unknown => {
                 if relationship(name).is_some() {
                     let receiver = match target {
@@ -163,8 +184,30 @@ impl Evaluator<'_, '_> {
         found.map_or(Value::Unknown, Value::Str)
     }
 
+    /// The values of a call's arguments. A lambda among them is run once, conditionally, with its parameters unknown:
+    /// the call may run it, later or never, and what it adds is still drawn.
     pub(super) fn values(&mut self, args: &[Arg]) -> Vec<Value> {
         args.iter().map(|arg| self.eval(&arg.value)).collect()
+    }
+
+    /// An expression the reader doesn't follow (`x is T t`, an operator): a call it makes on a builder to add a resource
+    /// (`.AddRedis(…)`) is listed as unresolved rather than skipped.
+    fn unread(&mut self, text: &str) {
+        let mut rest = text;
+        while let Some(at) = rest.find(".Add") {
+            let name: String = rest[at + 1..]
+                .chars()
+                .take_while(|character| character.is_alphanumeric() || *character == '_')
+                .collect();
+            rest = &rest[at + 4..];
+            if kinds::adds(&name) {
+                let line = self.line;
+                self.unresolved(
+                    line,
+                    format!("{name}: called in an expression that isn't read statically, so what it adds isn't drawn"),
+                );
+            }
+        }
     }
 
     /// The helper a call to `name` runs: an extension method when the call has a receiver. One the file being read
@@ -174,7 +217,7 @@ impl Evaluator<'_, '_> {
             let receiver = method.parameters.first().is_some_and(|p| p.receiver);
             let rest: Vec<&Parameter> = method.parameters.iter().filter(|p| !p.receiver).collect();
             let required = rest.iter().filter(|p| p.default.is_none()).count();
-            method.name == name && receiver == extension && args.len() <= rest.len() && args.len() >= required
+            !method.property && method.name == name && receiver == extension && args.len() <= rest.len() && args.len() >= required
         };
         let found = |own: bool| {
             self.methods
@@ -232,16 +275,19 @@ impl Evaluator<'_, '_> {
             }
         }
         self.frames.push(frame);
+        let line = self.line;
         let result = match &method.body {
             Body::Block(items) => self.items(items),
             Body::Expression(expr) => Some(self.eval(expr)),
         };
+        self.line = line;
         self.file = caller;
         let frame = self.frames.pop().unwrap_or_default();
         self.conditional -= frame.diverged;
         let mut returns = frame.returns;
         returns.extend(result);
         match returns.is_empty() {
+            false if !method.tuple.is_empty() => super::catalogs::named(merge(returns), &method.tuple),
             false => merge(returns),
             true if method.returns_void => Value::Unknown,
             true => receiver.unwrap_or(Value::Unknown),

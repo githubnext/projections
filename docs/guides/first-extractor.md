@@ -120,7 +120,10 @@ extractor in any language.
 {
   "id": "feature-flags",
   "title": "Feature flags",
-  "extractor": { "command": ["python3", "tools/extract-flags.py"] },
+  "extractor": {
+    "command": ["python3", "tools/extract-flags.py"],
+    "access": "files"
+  },
   "renderer": "graph",
   "execution": { "scope": ["flags.yaml", "tools/extract-flags.py"] }
 }
@@ -129,6 +132,12 @@ extractor in any language.
 Using `python3` works across platforms: Projections resolves a bare `python3` or
 `python` to whichever Python 3 installation is available, including `python` or
 the `py -3` launcher on Windows ([process](../contracts/extractors.md#process)).
+
+`"access": "files"` says the extractor only reads the revision's files, so
+another commit is a quick temporary copy, and none of the repository's
+[prepare steps](../runner/environments.md#which-projections-run-prepare-steps)
+(installs, builds) run before it. Leave it out for an extractor that runs a
+build or reads installed dependencies.
 
 `execution.scope` tells Projections which files the extractor reads. It's
 optional, but worth declaring early: `--workspace sparse` checks out only those
@@ -351,10 +360,10 @@ built-ins in `extractor.upstream`, each with its own `inputs`:
 
 Before invoking your extractor, Projections runs each upstream built-in on the
 same revision as `<id>.<name>` (for example, `topology.crates`), using your
-definition's `execution.scope` and `timeoutMs`. Every upstream extraction goes
-through the same trust checks, supervision, normalization, and caching as any
-other extraction. Your extractor then receives them in the request under the
-names you chose:
+definition's `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`.
+Every upstream extraction goes through the same trust checks, supervision,
+normalization, and caching as any other extraction. Your extractor then receives
+them in the request under the names you chose:
 
 ```js
 const request = JSON.parse(readFileSync(0, 'utf8'))

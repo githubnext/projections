@@ -17,8 +17,9 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 export const artifact = fileURLToPath(new URL('../dist/rules.wasm', import.meta.url))
-// Hosts bound comparator memory to 256 MiB by default; the module declares the same maximum.
-const maximumMemory = 256 * 1024 * 1024
+// Hosts bound comparator memory: 256 MiB by default, and more for a large input, up to 4 GiB, the most a 32-bit
+// module may declare.
+const maximumMemory = 4 * 1024 * 1024 * 1024
 const cargoHome = process.env.CARGO_HOME ?? join(homedir(), '.cargo')
 
 // Its own target directory: Cargo keeps one build of each workspace crate per target directory, and this build's
@@ -100,6 +101,8 @@ for (const [name, kind] of [
   ['projections_alloc', 'function'],
   ['projections_compare', 'function'],
   ['projections_rules_inspect', 'function'],
+  ['projections_rules_enforce', 'function'],
+  ['projections_rules_test', 'function'],
 ]) {
   if (exports.get(name) !== kind) throw new Error(`Comparator module must export ${kind} ${name}`)
 }

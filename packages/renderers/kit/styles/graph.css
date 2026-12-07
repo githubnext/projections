@@ -163,6 +163,7 @@
 .node-kind {
   fill: var(--muted);
   font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-medium);
 }
 .node-detail {
   fill: var(--muted);

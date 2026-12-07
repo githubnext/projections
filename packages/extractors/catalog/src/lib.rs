@@ -8,6 +8,25 @@ pub use projections_extractor_sdk::{Program, Trust};
 
 type Collect = fn(&Context) -> Result<Value>;
 
+/// Each built-in extractor's identity version, where it is not `1`: what an
+/// item's ID means. It changes, and is recorded as the extraction's
+/// `provenance.extractor.version`, whenever a release changes how the
+/// extractor writes IDs, so an ID recorded against one version (a structural
+/// rules exception, say) is never read as naming the same item under another.
+/// Raise an extractor's entry in the same change as its IDs.
+const IDENTITY_VERSIONS: &[(&str, &str)] = &[
+    // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
+    ("cargo-dependencies", "2"),
+];
+
+/// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
+pub fn identity_version(id: &str) -> &'static str {
+    IDENTITY_VERSIONS
+        .iter()
+        .find(|(extractor, _)| *extractor == id)
+        .map_or("1", |(_, version)| version)
+}
+
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
@@ -71,6 +90,7 @@ registry!(
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
     projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
     projections_extractor_efcore_schema => 300_000,
+    projections_extractor_django_migrations => STATIC_TIMEOUT_MS,
     projections_extractor_django_schema => 180_000,
     projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
@@ -280,6 +300,13 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path) && projections_extractor_jpa_schema::declares_entity(path, source)
 }
 
+/// The labels of the Django apps with migrations among `files` (sorted), outside test, fixture, example and vendored
+/// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
+/// settings.
+pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    projections_extractor_django_migrations::app_labels(files, read)
+}
+
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
 pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
@@ -289,6 +316,12 @@ pub fn jpa_discovers(path: &str) -> bool {
 /// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
 pub fn declares_aspire_app_host(source: &str) -> bool {
     projections_extractor_aspire_app_model::declares_app_host(source)
+}
+
+/// What a projection of the Aspire AppHosts `app_hosts` reads, as `aspire-app-model` reads them, for the
+/// `execution.scope` explore proposes: their projects and the projects they reference. `None` for the whole repository.
+pub fn aspire_app_host_scope(app_hosts: &[&str], files: &[String], read: impl Fn(&str) -> Option<String>) -> Option<Vec<String>> {
+    projections_extractor_aspire_app_model::scope(app_hosts, files, read)
 }
 
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
@@ -341,11 +374,21 @@ mod tests {
     }
 
     #[test]
+    fn identity_versions_name_registered_extractors() {
+        for (id, version) in IDENTITY_VERSIONS {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+            assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
+        }
+        assert_eq!(identity_version("cargo-dependencies"), "2");
+        assert_eq!(identity_version("workspace-dependencies"), "1");
+    }
+
+    #[test]
     fn extractors_that_only_read_files_keep_the_static_timeout_and_toolchains_get_minutes() {
         for extractor in EXTRACTORS {
             let descriptor = (extractor.descriptor)();
             let id = extractor.id;
-            assert!(extractor.timeout_ms <= 300_000, "{id} exceeds the longest execution.timeoutMs");
+            assert!(extractor.timeout_ms <= 3_600_000, "{id} exceeds the longest execution.timeoutMs");
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {

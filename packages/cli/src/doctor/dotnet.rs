@@ -1,6 +1,8 @@
 //! The .NET SDK a project's `global.json` pins, and whether the `dotnet` a .NET
 //! extractor runs has an SDK it accepts: without one, every .NET extraction
-//! fails with "A compatible .NET SDK was not found".
+//! fails with "A compatible .NET SDK was not found". And, for a project whose
+//! build runs the application it builds (to generate an OpenAPI document),
+//! whether it has the target framework's runtime, which a later SDK lacks.
 
 use serde_json::Value;
 use std::{
@@ -12,6 +14,10 @@ use std::{
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
+
+mod runtime;
+
+pub(crate) use runtime::runtime_need;
 
 /// The built-in extractors that run `dotnet`.
 pub(crate) const BUILTINS: [&str; 4] = ["dotnet-di", "dotnet-public-api", "efcore-schema", "nuget-dependencies"];
@@ -162,25 +168,32 @@ impl Pin {
 }
 
 /// The SDK versions `dotnet --list-sdks` reports, or `None` when it can't tell: it fails or runs past a few seconds.
-/// The host lists every installed SDK, whatever `global.json` says. Remembered for the life of the process.
+/// The host lists every installed SDK, whatever `global.json` says.
 fn listed(dotnet: &Path) -> Option<Vec<String>> {
-    type Found = Mutex<HashMap<PathBuf, Option<Vec<String>>>>;
+    Some(sdks(&host_list(dotnet, "--list-sdks")?))
+}
+
+/// What `dotnet <flag>` prints, or `None` when it fails or runs past a few seconds. Remembered for the life of the
+/// process.
+fn host_list(dotnet: &Path, flag: &'static str) -> Option<String> {
+    type Found = Mutex<HashMap<(PathBuf, &'static str), Option<String>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
-    if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("SDK lock").get(dotnet) {
+    let key = (dotnet.to_owned(), flag);
+    if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("SDK lock").get(&key) {
         return found.clone();
     }
-    let found = list_sdks(dotnet);
+    let found = run_host(dotnet, flag);
     FOUND
         .get_or_init(Found::default)
         .lock()
         .expect("SDK lock")
-        .insert(dotnet.to_owned(), found.clone());
+        .insert(key, found.clone());
     found
 }
 
-fn list_sdks(dotnet: &Path) -> Option<Vec<String>> {
+fn run_host(dotnet: &Path, flag: &str) -> Option<String> {
     let mut child = Command::new(dotnet)
-        .arg("--list-sdks")
+        .arg(flag)
         // Away from any checkout, so no global.json is in the way.
         .current_dir(std::env::temp_dir())
         .env_clear()
@@ -210,7 +223,7 @@ fn list_sdks(dotnet: &Path) -> Option<Vec<String>> {
     };
     let mut output = String::new();
     child.stdout.take()?.read_to_string(&mut output).ok()?;
-    status.success().then(|| sdks(&output))
+    status.success().then_some(output)
 }
 
 /// `dotnet --list-sdks` output, one `10.0.100 [/usr/share/dotnet/sdk]` per SDK: the versions.

@@ -54,10 +54,21 @@ pub(super) fn sources(value: &Value, normalized: &mut Value, label: &str) -> Res
 
 /// Every repository path whose content belongs to the definition's components
 /// (declared relative to its project; see [`crate::project::check`]).
-/// A custom comparator's comparator file always belongs to it, declared or not, so
-/// the definition digest identifies exactly what explains a comparison.
+/// A custom comparator's comparator file always belongs to it, declared or not.
 pub fn definition_sources(definition: &Value) -> Vec<String> {
-    let mut paths: Vec<String> = ["extractor", "comparator", "renderer"]
+    component_sources(definition, &["extractor", "comparator", "renderer"])
+}
+
+/// The [`definition_sources`] of the components that produce extractions and
+/// comparisons, the extractor and the comparator: what the definition digest
+/// covers, so it identifies exactly what explains a comparison. A renderer
+/// only draws them, so editing its sources never makes extractions incomparable.
+pub fn extraction_sources(definition: &Value) -> Vec<String> {
+    component_sources(definition, &["extractor", "comparator"])
+}
+
+fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
+    let mut paths: Vec<String> = components
         .iter()
         .filter_map(|component| definition[component]["sources"].as_array())
         .flatten()
@@ -132,7 +143,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
     Ok(if value["extractor"].is_string() {
         json!(text(&value["extractor"], "extractor")?)
     } else {
-        fields(&value["extractor"], &["command", "sources", "upstream"], "extractor")?;
+        fields(&value["extractor"], &["command", "access", "sources", "upstream"], "extractor")?;
         let command = value["extractor"]["command"]
             .as_array()
             .context("extractor.command must contain 1-256 executable argv elements")?;
@@ -148,6 +159,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
             );
         }
         let mut extractor = json!({"command": command});
+        super::prepare_fields::copy_access(&value["extractor"], &mut extractor)?;
         sources(&value["extractor"], &mut extractor, "extractor")?;
         if let Some(upstream) = value["extractor"].get("upstream") {
             extractor["upstream"] = super::upstream::normalized_upstream(upstream, value["id"].as_str().unwrap_or_default())?;
@@ -226,12 +238,15 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
             "determinism",
             "scope",
             "buildOutputs",
+            "prepare",
+            "maxOutputBytes",
+            "maxEntities",
         ],
         "execution",
     )?;
     let mut normalized = json!({});
     if let Some(timeout) = execution.get("timeoutMs") {
-        let timeout = safe_positive_integer(timeout, 300_000.0, "execution.timeoutMs")?;
+        let timeout = safe_positive_integer(timeout, crate::runtime::MAX_TIMEOUT_MS as f64, "execution.timeoutMs")?;
         normalized["timeoutMs"] = json!(timeout as u64);
     }
     if let Some(environment) = execution.get("environment") {
@@ -246,6 +261,16 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
                 name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'),
                 "Invalid environment allowlist name"
             );
+        }
+    }
+    let limits = [
+        ("maxOutputBytes", crate::runtime::limits::MAX_OUTPUT_BYTES),
+        ("maxEntities", crate::runtime::limits::MAX_ENTITIES),
+    ];
+    for (name, ceiling) in limits {
+        if let Some(value) = execution.get(name) {
+            let value = safe_positive_integer(value, ceiling as f64, &format!("execution.{name}"))?;
+            normalized[name] = json!(value as u64);
         }
     }
     if let Some(network) = execution.get("network") {
@@ -268,6 +293,7 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
     if let Some(value) = execution.get("buildOutputs") {
         normalized["buildOutputs"] = build_outputs(value)?;
     }
+    super::prepare_fields::copy_prepare(execution, &mut normalized)?;
     Ok(normalized)
 }
 

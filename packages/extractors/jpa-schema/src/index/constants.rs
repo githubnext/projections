@@ -76,7 +76,7 @@ impl<'a> Index<'a> {
     fn value_at(&self, at: &At<'a>, expr: &Expr, depth: usize) -> Option<Constant> {
         match expr {
             Expr::Str(text) => Some(Constant::Str(text.clone())),
-            Expr::Num(text) => value::integer(text).map(Constant::Int),
+            Expr::Num(text) => value::integer(text, self.unit(at.file).kotlin),
             Expr::Bool(value) => Some(Constant::Bool(*value)),
             Expr::Template(parts) => {
                 let texts = parts.iter().map(|part| self.value_at(at, part, depth).map(|value| value.display()));
@@ -89,7 +89,8 @@ impl<'a> Index<'a> {
             }
             Expr::Path(path) if depth < DEPTH => {
                 let (field, at) = self.constant(at, path)?;
-                self.value_at(&at, field.value.as_ref()?, depth + 1)
+                let value = self.value_at(&at, field.value.as_ref()?, depth + 1)?;
+                value.declared(field.ty.as_ref().map(|ty| ty.simple()))
             }
             _ => None,
         }

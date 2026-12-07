@@ -77,7 +77,7 @@ pub(crate) fn script_nonce() -> String {
     rand::rng().fill_bytes(&mut bytes);
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
-const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 /// How long a stopping viewer lets its open requests finish: a page's event streams never do on their own.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
 

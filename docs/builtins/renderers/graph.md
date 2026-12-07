@@ -202,11 +202,13 @@ what explains a change and summarizes the rest:
   that changes (arrives, leaves or moves to another version), or when it only
   moves to another version itself (a bump, or npm installing it under another
   key). The card counts it in each revision and presents it, so selecting or
-  finding the package lands there. Replacing webpack with Rspack then reads as
-  eight direct dependency changes rather than 150 transitive packages, even
-  across a pull request that also refreshes the lockfile. A transitive package
-  new to the dependency tree, or gone from it, under an unchanged dependency
-  stays visible.
+  finding the package lands there. The package that pulls it in holds that
+  change rather than changing itself: its card stays neutral, and while the
+  change is emphasized its status band says how many it holds ("1 change
+  below"). Replacing webpack with Rspack then reads as eight direct dependency
+  changes rather than 150 transitive packages, even across a pull request that
+  also refreshes the lockfile. A transitive package new to the dependency tree,
+  or gone from it, under an unchanged dependency stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into
@@ -214,8 +216,10 @@ what explains a change and summarizes the rest:
   Turn on **All packages** to show everything without summary cards.
 - **One arrow per package.** Shared packages keep only the arrow from the first
   package that pulls them in, plus any added or removed dependency; extra
-  dependents are counted on the kind line ("Package · +3 dependents"). Turn on
-  **Every dependency** to draw all edges.
+  dependents are counted on the kind line ("Package · +3 dependents"). The count
+  is of the packages this view shows, so an unchanged package's count can differ
+  between a comparison and either revision on its own; it describes the view,
+  not a change. Turn on **Every dependency** to draw all edges.
 - **Focus highlighting.** Selecting a package highlights both its dependents and
   its dependencies—whether or not every arrow is drawn—and shows the counts in
   the footer (`3 packages depend on debug; it depends on 1 package`).

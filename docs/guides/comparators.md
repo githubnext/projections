@@ -112,20 +112,19 @@ breaking changes at the top and totals each level in the summary bar:
 ![The same change with the API compatibility comparator: the summary bar reads 6 breaking changes, 9 additive changes and 1 compatible change, and each change carries its level and reason, breaking changes first](../images/comparators/api-compatibility.png)
 
 ```text
-Changed entity delay: Breaking: Became optional; code reading it must handle `undefined`.
-Changed entity createQueue: Breaking: Parameter `options` is now required.
-Changed entity add: Additive: Optional parameter `signal` was added.
-Changed entity get: Compatible: Returns the narrower `Job<T>`.
+Modified entity delay: Breaking: Became optional; code reading it must handle `undefined`.
+Modified entity createQueue: Breaking: Parameter `options` is now required.
+Modified entity add: Additive: Optional parameter `signal` was added.
+Modified entity get: Compatible: Returns the narrower `Job<T>`.
 ```
 
-Because those classifications live in the comparison itself, automation can act
-on them too. The counts are stored in `metadata.compatibility.counts`, so a CI
-job can block pull requests that introduce breaking changes:
-
-```sh
-projections compare main...HEAD -p api --trust --json > api.comparison.json
-jq -e '.comparison.metadata.compatibility.counts.breaking == 0' api.comparison.json
-```
+Because those classifications live in the comparison itself, automation can read
+them too: the counts are stored in `metadata.compatibility.counts`, for example
+to call out breaking changes in a pull request comment. They inform review
+rather than gate it: a breaking change is sometimes the right change, and a
+failing build would leave no way to say so. What a build should hold to is a
+rule about one extraction, such as "the UI never depends on the database", which
+[structural verification](structural-verification.md) enforces.
 
 See [the API compatibility design](../models/api-compatibility.md) for which
 rules each ecosystem implements and what gets flagged as unknown.
@@ -309,12 +308,11 @@ something unchanged when its data differs. See
   a browser Web Worker using `createRulesRuntime` from
   `@githubnext/projections-comparator-runtime`.
 
-A **hosted view** of CI artifacts also reruns custom comparators to verify every
-comparison. It never trusts a comparator file packaged inside the artifact;
-instead, it fetches the file from the repository at the pull request's merge
-base and head, requiring the version matching the recorded digest to reproduce
-the comparison. The **base** revision's comparator always judges the pull
-request so an author can't alter how their own PR is evaluated; if the PR edits
-the comparator file, the view flags that and lets you opt into viewing the
-head's version. On servers, comparator files run sandboxed in wasmi with the
-same fuel and memory limits as the CLI (`projections-rules`).
+A **hosted view** that compares CI artifacts' extractions runs custom
+comparators too. It never trusts a comparator file packaged inside an artifact;
+instead, it fetches the file from the repository at the pull request's base and
+head. The **base** revision's comparator always judges the pull request so an
+author can't alter how their own PR is evaluated; if the PR edits the comparator
+file, the view flags that and lets you opt into viewing the head's version. On
+servers, comparator files run sandboxed in wasmi with the same fuel and memory
+limits as the CLI (`projections-rules`).

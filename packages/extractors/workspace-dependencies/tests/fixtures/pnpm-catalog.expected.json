@@ -3,6 +3,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "catalog-demo",
         "path": ".",
         "workspaceMember": true
       },
@@ -19,6 +20,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@demo/app",
         "path": "packages/app",
         "version": "1.0.0",
         "workspaceMember": true
@@ -36,6 +38,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@demo/lib",
         "path": "packages/lib",
         "version": "1.0.0",
         "workspaceMember": true
@@ -53,6 +56,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "7.0.0"
       },
       "evidence": [
@@ -68,6 +72,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "6.0.0"
       },
       "evidence": [
@@ -83,6 +88,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-odd",
         "version": "3.0.1"
       },
       "evidence": [

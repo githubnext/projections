@@ -1,4 +1,4 @@
-import {compareIds} from '@githubnext/projections-renderer-kit'
+import {compareIds, wrapAcross, wrapRows} from '@githubnext/projections-renderer-kit'
 import {diMetrics} from './geometry.js'
 import type {DiModel} from './model.js'
 
@@ -29,14 +29,31 @@ export function layerDepths(nodes: string[], edges: {from: string; to: string}[]
 export interface DiPosition {
   x: number
   y: number
+  /** The row the unit sits in, from the top: its layer's, or one of the rows a wide layer wraps into. */
   depth: number
+  /**
+   * Whether its layer wraps into rows. Arrows leaving such a layer's upper rows run down the gaps between the cards of
+   * the rows below, where arrows to other units can share a run (see the renderer's docs).
+   */
+  wrapped: boolean
 }
+
+/**
+ * The most units a layer keeps in one row: twice the kit's `wrapAcross`, twelve cards, about 3,800 units wide, within the
+ * widest image `--png` draws at full size. A row is where a layer's arrows route best, between its cards and the next
+ * row's; a wider layer (a container's hundreds of registrations) wraps.
+ */
+const wrapLayer = 2 * wrapAcross
 
 /**
  * Layered composition layout: roots are the entry points nothing injects, and
  * each unit sits below the units that construct it. Sibling order is settled by
  * barycenter passes so shared dependencies do not drag crossings through the
- * whole graph, and parents are then centered over what they compose. Rows are `height` apart, and a row gap.
+ * whole graph, and parents are then centered over what they compose. A layer of
+ * more than `wrapLayer` units wraps into rows of about the kit's `wrapAcross`, in
+ * its order (the kit's `wrapRows`), as a graph's wide layers do, so a container of
+ * hundreds of registrations nothing links is a block of rows rather than a strip
+ * thousands of cards wide. Rows are `height` apart, and a row gap.
  */
 export function layoutDiModel(model: DiModel, height: number = diMetrics.height): Map<string, DiPosition> {
   const ids = model.units.map(unit => unit.id)
@@ -106,17 +123,21 @@ export function layoutDiModel(model: DiModel, height: number = diMetrics.height)
 
   const step = diMetrics.width + diMetrics.columnGap
   const positions = new Map<string, DiPosition>()
-  for (const [depth, layer] of layers.entries()) {
-    layer.forEach((id, position) => {
-      positions.set(id, {
-        x: (position - (layer.length - 1) / 2) * step,
-        y: depth * (height + diMetrics.rowGap),
-        depth,
-      })
-    })
+  let row = 0
+  for (const layer of layers) {
+    const rows = layer.length > wrapLayer ? wrapRows(layer.map(() => 1)).map(cells => cells.flatMap(cell => layer[cell] ?? [])) : [layer]
+    const wrapped = rows.length > 1
+    for (const cells of rows) {
+      for (const [position, id] of cells.entries()) {
+        positions.set(id, {x: (position - (cells.length - 1) / 2) * step, y: row * (height + diMetrics.rowGap), depth: row, wrapped})
+      }
+      row++
+    }
   }
   for (let depth = layers.length - 2; depth >= 0; depth--) {
     const layer = layers[depth]!
+    // A wrapped layer keeps its grid: its rows can't each be centred over what they compose.
+    if (new Set(layer.map(id => positions.get(id)?.depth)).size > 1) continue
     const desired = layer.map(id => {
       const below = children.get(id)!.filter(child => positions.has(child))
       return below.length ? below.reduce((sum, child) => sum + positions.get(child)!.x, 0) / below.length : positions.get(id)!.x

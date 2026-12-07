@@ -29,10 +29,12 @@ mod needs;
 mod nestjs;
 mod nuget;
 mod openapi;
+mod prisma;
 mod python;
 mod rust;
 mod scip;
 mod spring;
+mod steps;
 mod templates;
 mod terraform;
 mod tetragon;
@@ -130,6 +132,12 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
+    requested(runner, root, &[])
+}
+
+/// [`candidates`], with those explore offers only when asked for when `ids` names them: `django-schema`, which runs
+/// the project, where `django-migrations` reads its migrations.
+pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
     let every = files(runner, root)?;
     let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
@@ -195,7 +203,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 root,
                 descriptor,
                 &files,
-                &listed,
+                &every,
                 &committed,
                 &authored,
                 pattern,
@@ -214,6 +222,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(root, descriptor, &matched, &subjects, &authored, runner))
             .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
+            .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
         {
@@ -229,12 +238,22 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
+        aspire::scope(&mut definition, id, root, &files, &matched);
         let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(&mut definition, id, root, &files),
+            django::prepare(
+                &mut definition,
+                id,
+                root,
+                &django::Listing {
+                    files: &files,
+                    subjects: &subjects,
+                    every: &every,
+                },
+            ),
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
@@ -265,10 +284,22 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    django::named(
+        &mut specific,
+        ids,
+        root,
+        &django::Listing {
+            files: &files,
+            subjects: &subjects,
+            every: &every,
+        },
+    );
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
+    steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
@@ -392,9 +423,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
         notes.extend(openapi::same_api_note(candidate));
-        if candidate["requiresTrust"] == true {
-            notes.push("runs repository code: --trust".to_owned());
-        }
+        notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
@@ -402,6 +431,7 @@ pub fn text(candidates: &[Value]) -> String {
                 match need["kind"].as_str() {
                     Some("install") => "an install",
                     Some("build") => "a build",
+                    Some("environment") => "an environment",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

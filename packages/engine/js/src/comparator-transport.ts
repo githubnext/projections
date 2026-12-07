@@ -1,4 +1,4 @@
-import {EngineTransportError, limits, sha256, type DefaultComparator} from './transport.js'
+import {EngineTransportError, limits, mib, sha256, type DefaultComparator} from './transport.js'
 
 /** The default comparator module: bytes or a URL, never a precompiled module, so its digest is known. */
 export type ComparatorModuleOptions = {module: BufferSource; url?: never} | {url?: URL | string; module?: never}
@@ -35,7 +35,9 @@ export async function createComparatorTransport(options: ComparatorModuleOptions
   return {
     digest,
     async call(input) {
-      if (input.length > limits.comparatorInputBytes) throw new EngineTransportError('Comparator input exceeds 64 MiB')
+      if (input.length > limits.comparatorInputBytes) {
+        throw new EngineTransportError(`Comparator input exceeds ${mib(limits.comparatorInputBytes)}`)
+      }
       try {
         const instance = await WebAssembly.instantiate(module, {})
         const exports = instance.exports as ComparatorExports

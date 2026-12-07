@@ -149,6 +149,7 @@ impl Runner {
         )?;
         notices.extend(artifact::notices(&document));
         notices.extend(super::install_notices(&self.take_install_failures()));
+        notices.extend(self.take_ci_notices());
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }
@@ -192,6 +193,7 @@ impl Runner {
         )?;
         notices.extend(artifact::notices(&document));
         notices.extend(super::install_notices(&self.take_install_failures()));
+        notices.extend(self.take_ci_notices());
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }
@@ -247,7 +249,7 @@ impl Runner {
             Ok(other_digest) if other_digest == digest => None,
             _ => Some(format!(
                 "The {other_side} revision changes the component code of projection {shown} (declared sources: {}). {advice}",
-                artifact::definition_sources(definition)
+                artifact::extraction_sources(definition)
                     .iter()
                     .map(|source| code(source))
                     .collect::<Vec<_>>()

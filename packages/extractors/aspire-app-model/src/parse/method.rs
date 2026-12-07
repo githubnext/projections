@@ -1,18 +1,22 @@
 //! Method declarations: the helpers an AppHost calls, and its `Main`.
 
 use super::Expr;
-use super::{Item, closing, expression, find, split};
+use super::{Item, closing, expression, find, parameters, split};
 use crate::lexer::{Kind, Token};
 
 /// A method declaration: its name, parameters and body (a block's items, or an expression body).
 #[derive(Debug)]
 pub(crate) struct Method<'a> {
     pub name: String,
+    /// Its type parameters (`TProject` of `AddService<TProject>(…)`), bound to a call's type arguments.
+    pub generics: Vec<String>,
     pub parameters: Vec<Parameter>,
     pub returns_void: bool,
     pub body: Body<'a>,
     /// Declared inside another method's body: a local function.
     pub local: bool,
+    /// The file declaring it.
+    pub file: &'a str,
 }
 
 #[derive(Debug)]
@@ -21,7 +25,7 @@ pub(crate) enum Body<'a> {
     Expression(Expr),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Parameter {
     pub name: String,
     /// `this`: the receiver of an extension method.
@@ -63,7 +67,9 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
     let open = head.iter().position(|t| t.is("("))?;
     // The name, possibly followed by a generic parameter list.
     let mut name_at = open.checked_sub(1)?;
+    let mut generics = Vec::new();
     if head[name_at].is(">") {
+        let end = name_at;
         let mut depth = 0usize;
         loop {
             if head[name_at].is(">") {
@@ -76,6 +82,10 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
             }
             name_at = name_at.checked_sub(1)?;
         }
+        generics = split(&head[name_at + 1..end], ",")
+            .into_iter()
+            .filter_map(|parameter| parameter.last()?.ident().map(str::to_owned))
+            .collect();
         name_at = name_at.checked_sub(1)?;
     }
     let name = head[name_at].ident()?;
@@ -94,7 +104,7 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
     let parameters = if close == open + 1 {
         Vec::new()
     } else {
-        split(&head[open + 1..close], ",").into_iter().filter_map(parameter).collect()
+        parameters(&head[open + 1..close]).into_iter().filter_map(parameter).collect()
     };
     let returns_void = before.iter().any(|t| t.keyword("void")) || before.last().is_some_and(|t| t.keyword("Task"));
     let rest = &head[close + 1..];
@@ -107,11 +117,88 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
     };
     Some(Method {
         name: name.to_owned(),
+        generics,
         parameters,
         returns_void,
         body,
         local: false,
+        file: "",
     })
+}
+
+/// The receiver a C# 14 extension block's head declares (`extension(IDistributedApplicationBuilder builder)`), which
+/// each instance member inside it is an extension method of.
+pub(crate) fn extension_receiver(head: &[Token]) -> Option<Parameter> {
+    if !head.iter().any(|t| t.keyword("extension")) {
+        return None;
+    }
+    let at = head.iter().position(|t| t.keyword("extension"))?;
+    let mut open = at + 1;
+    // `extension<T>(IResourceBuilder<T> resource) where T : IResource`
+    if head.get(open)?.is("<") {
+        let mut depth = 0usize;
+        loop {
+            let token = head.get(open)?;
+            if token.is("<") {
+                depth += 1;
+            } else if token.is(">") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            open += 1;
+        }
+        open += 1;
+    }
+    if !head.get(open)?.is("(") {
+        return None;
+    }
+    let close = closing(head, open)?;
+    let mut receiver = parameter(head.get(open + 1..close)?)?;
+    receiver.receiver = true;
+    Some(receiver)
+}
+
+/// The type and parameter names of a primary constructor a declaration's head declares
+/// (`record Services(IResourceBuilder<ProjectResource> Api, …)`): a positional record's properties.
+pub(crate) fn primary_constructor(head: &[Token]) -> Option<(String, Vec<String>)> {
+    let at = head
+        .iter()
+        .position(|t| t.keyword("record") || t.keyword("class") || t.keyword("struct"))?;
+    let mut index = at + 1;
+    // `record class`, `record struct`.
+    if head.get(index).is_some_and(|t| t.keyword("class") || t.keyword("struct")) {
+        index += 1;
+    }
+    let name = head.get(index)?.ident()?.to_owned();
+    index += 1;
+    if head.get(index)?.is("<") {
+        let mut depth = 0usize;
+        loop {
+            let token = head.get(index)?;
+            if token.is("<") {
+                depth += 1;
+            } else if token.is(">") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            index += 1;
+        }
+        index += 1;
+    }
+    if !head.get(index)?.is("(") {
+        return None;
+    }
+    let close = closing(head, index)?;
+    let parameters = parameters(&head[index + 1..close])
+        .into_iter()
+        .filter_map(parameter)
+        .map(|parameter| parameter.name)
+        .collect();
+    Some((name, parameters))
 }
 
 fn parameter(tokens: &[Token]) -> Option<Parameter> {

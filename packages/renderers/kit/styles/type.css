@@ -2,8 +2,8 @@
  * Type roles (`TypeRole`, the kit's `Text variant`, or the class `pk-type-<role>` on any element): what a piece of text
  * is, each a size, weight, font and tone from the theme, so text in every card reads the same way. A card's `title` is
  * the body size, semibold; a `heading` (a section in a card, a group's band) is a step smaller; a `kind` (the muted word
- * above a title) and `meta` (a secondary fact) are the smallest step, muted; a `label` (a key beside its value) is muted
- * at its value's size; `code` is the monospace font a pixel smaller, as identifiers are; `figure` sets tabular figures.
+ * above a title) and `meta` (a secondary fact) are the smallest step, muted, the kind at medium weight so it reads as a
+ * label rather than a detail; a `label` (a key beside its value) is muted at its value's size; `code` is the monospace font a pixel smaller, as identifiers are; `figure` sets tabular figures.
  * Roles that aren't muted keep the color around them (a removed item's muted text stays muted), and roles leave
  * `line-height` to the line they sit in, except a title's, which is tight.
  */
@@ -16,7 +16,11 @@
   font-size: var(--projections-font-size-sm);
   font-weight: var(--projections-font-weight-semibold);
 }
-.pk .pk-type-kind,
+.pk .pk-type-kind {
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-medium);
+}
 .pk .pk-type-meta {
   color: var(--muted);
   font-size: var(--projections-font-size-xs);

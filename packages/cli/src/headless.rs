@@ -28,7 +28,7 @@ const CSP: &str = crate::service::INSPECTOR_CSP;
 const PAGE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Projections</title><link rel=\"stylesheet\" href=\"./mount.css\"></head><body><div id=\"root\"></div><script type=\"module\" src=\"./headless.js\"></script></body></html>";
 const SCRIPT: &str = include_str!("headless.js");
 /// The largest response answered, as the service's assets allow.
-const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 
 /// The Inspector service a headless page reads.
 pub struct Host {

@@ -1,5 +1,5 @@
-//! `doctor`, `prepare` and `workspace`: what a checkout needs to run its
-//! projections, and the workspaces Projections keeps.
+//! `doctor`, `prepare`, `workspace` and `cache`: what a checkout needs to run its
+//! projections, and the workspaces and caches Projections keeps.
 
 use std::{
     io::{self, Write},
@@ -44,6 +44,16 @@ pub enum Workspace {
     },
     /// Remove every workspace no run is using (and its Git worktree registration)
     Clean {
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum Cache {
+    /// Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first
+    Prune {
+        /// Print the projections.cache-prune document
         #[arg(long)]
         json: bool,
     },
@@ -190,4 +200,43 @@ pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `cache prune`: trims the toolchain caches to their budgets.
+pub fn cache(command: Cache) -> Result<()> {
+    let Cache::Prune { json } = command;
+    let trimmed = crate::toolchain_caches::prune(&crate::cache::base()?)?;
+    if json {
+        let caches: Vec<_> = trimmed.iter().map(crate::toolchain_caches::Trimmed::to_json).collect();
+        return output(
+            &json!({"format": "projections.cache-prune", "version": 0, "caches": caches}),
+            None,
+            1024 * 1024,
+        );
+    }
+    let gib = crate::workspaces::gib;
+    let mut text = String::new();
+    for cache in &trimmed {
+        text.push_str(&if cache.busy {
+            format!(
+                "{}: {}, left alone while another Projections process extracts with it; run this again once it's done\n",
+                cache.title,
+                gib(cache.before)
+            )
+        } else if cache.removed == 0 {
+            format!("{}: {}, within its {} budget\n", cache.title, gib(cache.before), gib(cache.budget))
+        } else {
+            format!(
+                "{}: {} to {} (its budget is {}), {} file{} removed\n",
+                cache.title,
+                gib(cache.before),
+                gib(cache.after),
+                gib(cache.budget),
+                cache.removed,
+                if cache.removed == 1 { "" } else { "s" }
+            )
+        });
+    }
+    io::stdout().lock().write_all(text.as_bytes())?;
+    Ok(())
 }

@@ -268,6 +268,7 @@ pub fn batch(document: &Value) -> String {
             }
             out.push_str(&extraction(document));
         }
+        out.push_str(&crate::verification::batch_item(result));
     }
     let failed = document["failed"].as_u64().unwrap_or_default();
     let _ = writeln!(

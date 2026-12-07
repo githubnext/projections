@@ -1,11 +1,12 @@
 // `tools version`: the release version every shipped manifest carries (docs/maintainers/releasing.md). Without a
 // version it checks them, against a release tag with --tag; with one it sets them all, assembles the changelog
-// fragments into CHANGELOG.md (changelog.d/README.md), then checks.
-import {readFragments} from '../lib/changelog.ts'
+// fragments into CHANGELOG.md (changelog.d/README.md), then checks, its release notes' length among them.
+import {changelogFile, readFragments} from '../lib/changelog.ts'
 import {releaseFragments} from '../lib/changelog-notes.ts'
 import {isVersion, readRelease, tagVersion, type VersionProblem} from '../lib/release.ts'
 import {setReleaseVersion} from '../lib/release-bump.ts'
 import {versionProblems} from '../lib/release-check.ts'
+import {releaseNotesReport} from '../lib/release-notes.ts'
 import {UsageError} from './work/change-set.ts'
 
 export interface VersionReport {
@@ -40,18 +41,23 @@ export function versionReport(root: string, options: {set?: string | undefined; 
   const changed = bumped === undefined ? undefined : [...bumped, ...notes]
   const {version, crates, workspaces} = readRelease(root)
   const problems = versionProblems(root, options.tag)
-  const next = problems.length
-    ? [`npm run tools -- version ${options.tag ? tagVersion(options.tag) : (version ?? '<version>')}  # sets every shipped manifest`]
-    : changed?.length !== undefined && changed.length > 0
-      ? [
-          ...(options.set !== undefined && !notes.length
-            ? ['# changelog.d/ had no fragments, so CHANGELOG.md has no notes for this version']
-            : ['# Review and edit CHANGELOG.md: write an intro, and check each section reads well']),
-          'npm ci',
-          'cargo check --workspace --locked',
-          'git commit -am "Release <version>"',
-        ]
-      : []
+  // The bump is the last step before tagging, so the place to find notes too long for a GitHub release.
+  const notesProblems = options.set === undefined ? [] : releaseNotesReport(root, options.set).problems
+  problems.push(...notesProblems.map(({file = changelogFile, line, message}) => ({file, ...(line === undefined ? {} : {line}), message})))
+  const next = notesProblems.length
+    ? [`# Shorten CHANGELOG.md's notes as the problem says, then check again: npm run tools -- changelog ${options.set ?? ''}`]
+    : problems.length
+      ? [`npm run tools -- version ${options.tag ? tagVersion(options.tag) : (version ?? '<version>')}  # sets every shipped manifest`]
+      : changed?.length !== undefined && changed.length > 0
+        ? [
+            ...(options.set !== undefined && !notes.length
+              ? ['# changelog.d/ had no fragments, so CHANGELOG.md has no notes for this version']
+              : ['# Review and edit CHANGELOG.md: write an intro, and check each section reads well']),
+            'npm ci',
+            'cargo check --workspace --locked',
+            'git commit -am "Release <version>"',
+          ]
+        : []
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',

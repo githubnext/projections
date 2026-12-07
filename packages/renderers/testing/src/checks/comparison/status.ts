@@ -3,7 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
-import {changedEntities, pick, touched} from './support.js'
+import {changedEntities, pick} from './support.js'
 
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
@@ -47,7 +47,9 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
     if (modes.includes('animated')) {
       const state = await driver.load(subject, {progress: 0})
       const ends = state.steps.filter(end => end > 0 && end < 1)
-      const touches = touched(subject)
+      // Each step's own changes. A relationship's step also touches its ends (`touched`), which may take its emphasis
+      // (highlight-scope allows it), but an end changed by a later step has no status to state yet.
+      const touches = subject.comparison.steps.map(step => new Set(step.changes))
       if (ends.length === touches.length) {
         for (const [index, end] of pick([...ends.entries()], 12)) {
           await driver.seek(end, {highlighting: 1})

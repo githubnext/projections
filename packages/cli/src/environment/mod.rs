@@ -37,6 +37,41 @@ pub struct Step {
     pub timeout_ms: u64,
 }
 
+/// The prepare steps of an environment's `steps` a `definition` runs, in their order: all of them, unless its
+/// `execution.prepare` names some (those it names, that this environment declares) or none, and none when its custom
+/// extractor declares `access: files`, since it only reads the revision's files.
+pub fn selected<'a>(definition: &Value, steps: &'a [Step]) -> Vec<&'a Step> {
+    if reads_files(definition) {
+        return Vec::new();
+    }
+    match definition["execution"]["prepare"].as_array() {
+        None => steps.iter().collect(),
+        Some(ids) => steps.iter().filter(|step| ids.iter().any(|id| id == step.id.as_str())).collect(),
+    }
+}
+
+/// Whether a definition's custom extractor declares that it only reads the revision's files (`access: files`): it
+/// needs nothing the environment prepares.
+pub fn reads_files(definition: &Value) -> bool {
+    definition["extractor"]["access"] == "files"
+}
+
+/// The upstream built-ins a definition's custom extractor builds on (`extractor.upstream`) that read a checkout, by
+/// name: they run the steps the definition selects, even when the command itself only reads files.
+pub fn checkout_upstreams(definition: &Value) -> Vec<(&str, &Value)> {
+    definition["extractor"]["upstream"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, entry)| {
+            entry["extractor"]
+                .as_str()
+                .is_none_or(|id| !crate::extractors::reads_files_only(id, &entry["inputs"]))
+        })
+        .map(|(name, entry)| (name.as_str(), entry))
+        .collect()
+}
+
 /// A validated environment file.
 #[derive(Clone, Debug)]
 pub struct Environment {

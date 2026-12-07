@@ -17,10 +17,14 @@ export const fillStyle = (fill: boolean, height: string) => ({
   minHeight: fill ? '0' : '',
 })
 
-/** A renderer bundle's URL for a frame: its fragment carries the channel, the host's origin and the color mode. */
+/**
+ * A renderer bundle's URL for a frame: its fragment carries the channel, the host's origin and the color mode. The
+ * origin is the page's own (`origin`), which is `null` for a page opened from disk, where `location.origin` says
+ * `file://` and a renderer addressing its messages there would never reach the page.
+ */
 export function frameUrl(options: RendererFrameOptions, view: Window, channel: string): URL {
   const url = new URL(options.url, view.location.href)
-  url.hash = rendererFragment(channel, view.location.origin, options.init.theme.colorMode)
+  url.hash = rendererFragment(channel, view.origin, options.init.theme.colorMode)
   return url
 }
 

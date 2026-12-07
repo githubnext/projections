@@ -2,7 +2,7 @@
 
 The VS Code UI (`@githubnext/projections-host-vscode`) bundles or ships the following third-party software. Apps that bundle this package should include these notices with their own.
 
-Codicons (`@vscode/codicons`) is dual-licensed: the icon font and the icon artwork (`codicon.ttf`, the SVGs that `src/icons.generated.ts` embeds as renderer icon tokens) are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0), and the code (`codicon.css`) under the MIT License, both Copyright (c) Microsoft Corporation. The icons are used unmodified; the badge icons (change kinds, planned actions and breaking) are the renderer SDK's own glyphs, not codicons.
+Codicons (`@vscode/codicons`) is dual-licensed: the icon font and the icon artwork (`codicon.ttf`, the SVGs that `src/icons.generated.ts` embeds as renderer icon tokens) are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0), and the code (`codicon.css`) under the MIT License, both Copyright (c) Microsoft Corporation. The icons are used unmodified except for scaling, and one custom glyph (the modified tilde) is drawn in their style.
 
 ## @lit-labs/ssr-dom-shim 1.6.0 (BSD-3-Clause)
 

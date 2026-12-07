@@ -4471,7 +4471,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { "next"?: string | undefined; "text": string }): Element | string
+BreakableText(__0: { "next"?: string | undefined; "suffix"?: ReactNode; "text": string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -4480,7 +4480,7 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs.
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment.
 
 ### `CardChangeMarks`
 
@@ -4805,7 +4805,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `id` | `"id": string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `"identifier"?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
 | `kind` | `"kind"?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
-| `label` | `"label": ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. |
+| `label` | `"label": ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
 | `mark` | `"mark"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
 | `onSelect` | `"onSelect": { (id: string): void }` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `"presence"?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
@@ -5035,7 +5035,8 @@ band holds the subject's `icon`, if any, the title (`titleFont="code"` when the 
 its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
 is the button that selects it.
 The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
-`padded` insets it instead, by the header band's inset, for content that isn't a table.
+`padded` insets it instead, by the header band's inset, for content that isn't a table. A group may hold groups (a
+chart's components): each sits under the outer group's paint, so the outer group's ring stays whole over them.
 
 ### `GroupProps`
 
@@ -5977,7 +5978,8 @@ default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
 arrow, then the new one in the added hue (always on one line); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
-change's hue (modified when both sides have one), struck through nowhere.
+change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
+(`BreakableText`).
 
 ### `ValueItem`
 
@@ -6029,7 +6031,8 @@ ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
 in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
-its change's hue (modified when both sides have one), struck through nowhere.
+its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
+words (`BreakableText`).
 
 ### `VariedMarker`
 

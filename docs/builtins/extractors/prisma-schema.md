@@ -39,7 +39,11 @@ use [`django-schema`](django-schema.md).
   every `.prisma` file inside it, matching Prisma's multi-file schema support.
   If neither option is set, every `.prisma` file in the repository is merged
   into one schema—so specify explicit paths if your repository contains multiple
-  independent schemas.
+  independent schemas. `projections explore` names the schema it proposes: a
+  path a `package.json` names in `prisma.schema`, else each file that declares a
+  `datasource` with the `.prisma` files nearest it (its folder when that holds
+  nothing else, otherwise the files in `schemas`). It proposes each independent
+  schema on its own.
 - `datasource` (its `provider`), `model`, `view`, `enum`, and composite `type`
   blocks, along with field types, modifiers, and database-shaping attributes:
   `@id`, `@unique`, `@default`, `@relation`, `@map`, `@updatedAt`, `@ignore`,

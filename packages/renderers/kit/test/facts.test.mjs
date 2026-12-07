@@ -123,7 +123,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
     /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
-  assert.equal(plain(markup), 'checkout@v5Added: +setup-node@v5Removed: −cache@v3Modified: was upload@v3→, now upload@v4')
+  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
 })
 
 test('a value list follows the emphasis around it unless given its own, and can be chips', () => {
@@ -184,7 +184,7 @@ test('a selectable value is a part of its unit', () => {
   )
   assert.match(
     markup,
-    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true">a<\/button>/u,
+    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable">a<\/span><\/button>/u,
   )
 })
 
@@ -216,9 +216,12 @@ test("a held pane shows each value as its side has it, in its change's hue, with
   const after = inPane('after', createElement(ValueList, {label: 'Steps', items}))
   for (const markup of [before, after]) assert.doesNotMatch(markup, /<del|<ins|pk-value-sign|→/u)
   // Before marks its removal and the change, After its addition and the change: each value as its side has it.
-  assert.equal(plain(before), 'checkout@v5setup-node@v5Removed: cache@v3Modified: upload@v3')
-  assert.equal(plain(after), 'checkout@v5Added: setup-node@v5cache@v3Modified: upload@v4')
-  assert.match(after, /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span>upload@v4<\/span>/u)
+  assert.equal(plain(before), 'checkout@v5,setup-node@v5,Removed: cache@v3,Modified: upload@v3')
+  assert.equal(plain(after), 'checkout@v5,Added: setup-node@v5,cache@v3,Modified: upload@v4')
+  assert.match(
+    after,
+    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable">upload@v4<\/span><\/span>/u,
+  )
   assert.equal(
     inPane('before', createElement(ValueMark, {change: 'removed', sign: true}, 'a')),
     '<span class="pk-value-mark" data-change="removed"><span class="sr-only">Removed: </span>a</span>',
@@ -303,8 +306,8 @@ test("a held pane marks a value list's items as the diff does, even inside an un
     )
   const before = inPane('before')
   assert.match(before, /<ul class="pk-value-list"[^>]*style="--emphasis:1"/u)
-  assert.equal(plain(before), 'Modified: ac')
-  assert.equal(plain(inPane('after')), 'Modified: bAdded: c')
+  assert.equal(plain(before), 'Modified: a,c')
+  assert.equal(plain(inPane('after')), 'Modified: b,Added: c')
 })
 
 test("a fold of added or removed cards marks itself as its cards do: a region while emphasized, on its pane's side", async () => {
@@ -335,7 +338,10 @@ test("a fold of added or removed cards marks itself as its cards do: a region wh
 test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
   // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
-  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*">abcdefghijkl<\/span>\n<span class="pk-wbr"><\/span>/u)
+  assert.match(
+    markup,
+    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n<span class="pk-wbr"><\/span>/u,
+  )
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
@@ -351,4 +357,17 @@ test('a run of a longer value breaks after itself only where the whole value may
   // Nothing follows: no break; no `next` at all: wherever the text ends in a separator.
   assert.equal(breaks('a_', ''), false)
   assert.equal(breaks('a_', undefined), true)
+})
+
+test('an empty value list item keeps its separator', () => {
+  const markup = html(
+    createElement(ValueList, {
+      label: 'x',
+      items: [
+        {key: 'a', label: ''},
+        {key: 'b', label: 'b'},
+      ],
+    }),
+  )
+  assert.equal(plain(markup), ',b')
 })

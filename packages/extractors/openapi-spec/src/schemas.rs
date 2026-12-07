@@ -37,7 +37,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
         let mut data = json!({"signature": signature(document, schema, declares_properties)});
         attributes::set(
             &mut data,
-            attributes::attributes(None, document.extensions(schema), document.take_details()),
+            attributes::attributes(None, vec![], document.extensions(schema), document.take_details()),
         );
         entities.push(json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
@@ -49,7 +49,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             let mut data = json!({"signature": member(document, property, definition, required.contains(property), 1)});
             attributes::set(
                 &mut data,
-                attributes::attributes(None, document.extensions(definition), document.take_details()),
+                attributes::attributes(None, vec![], document.extensions(definition), document.take_details()),
             );
             entities.push(json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",

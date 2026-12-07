@@ -79,6 +79,14 @@
   border: var(--projections-border-width) solid var(--divider);
   background: var(--raised);
 }
+/*
+ * A group in another's body (a chart's component in the chart) sits under that group's paint, in the stacking context
+ * its frame makes (`isolation`): browsers paint an outline under a positioned box, so it would cover the outer group's
+ * ring where it reaches the outer group's edge.
+ */
+.pk .pk-group > .pk-group {
+  z-index: -1;
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }
@@ -150,6 +158,15 @@
   font-weight: var(--projections-font-weight-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/*
+ * A change in the meta is one line, its old and new values side by side on the text's baseline, cut at the band's end:
+ * stacked, or aligned to the line's top, its glyphs would fall below the band's one line.
+ */
+.pk .pk-group-meta .pk-value-change {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  vertical-align: baseline;
 }
 .pk .pk-group-actions {
   display: flex;

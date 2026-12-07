@@ -46,6 +46,7 @@ impl Evaluator<'_, '_> {
     pub(super) fn statement(&mut self, tokens: &[Token]) -> Option<Value> {
         let mut tokens = tokens;
         let mut conditional = false;
+        let mut constant = false;
         loop {
             let first = tokens.first()?;
             if ["if", "while", "for", "foreach", "using", "lock", "fixed"]
@@ -80,13 +81,22 @@ impl Evaluator<'_, '_> {
             .iter()
             .any(|word| first.keyword(word))
             {
+                constant |= first.keyword("const");
                 tokens = &tokens[1..];
             } else {
                 break;
             }
         }
         self.conditional += usize::from(conditional);
-        let result = self.simple_statement(tokens);
+        let result = if constant {
+            // `const string A = "a", B = A + "b";` declares each in turn.
+            for declarator in parse::split(tokens, ",") {
+                self.simple_statement(declarator);
+            }
+            None
+        } else {
+            self.simple_statement(tokens)
+        };
         self.conditional -= usize::from(conditional);
         result
     }
@@ -146,16 +156,21 @@ impl Evaluator<'_, '_> {
         locals.insert(name.to_owned(), value);
     }
 
-    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's.
-    pub(super) fn lookup(&self, name: &str) -> Value {
+    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's; `None`
+    /// when no statement read binds it.
+    pub(super) fn find(&self, name: &str) -> Option<Value> {
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.locals.get(name) {
-                return value.clone();
+                return Some(value.clone());
             }
             if !frame.closure {
                 break;
             }
         }
-        self.globals.get(name).cloned().unwrap_or(Value::Unknown)
+        // The AppHost file's own variables, which a helper in another file doesn't see.
+        if self.file != self.main_file {
+            return None;
+        }
+        self.globals.get(name).cloned()
     }
 }

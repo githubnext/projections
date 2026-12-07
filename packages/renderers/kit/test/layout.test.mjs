@@ -1615,7 +1615,7 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier="">build<\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
+    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
   )
   // Given a change, it shows status in a band at its foot, framed; renamed and changed, it is drawn neutral (a region
   // whose hues `pk-mixed-change` drains).
@@ -1638,7 +1638,7 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   const plain = renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'a', selected: false, onSelect: () => undefined}))
   assert.match(
     plain,
-    /<button[^>]*><span class="pk-entity-card-top"><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title">a<\/span><\/span><\/span><\/span><\/button>/u,
+    /<button[^>]*><span class="pk-entity-card-top"><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title"><span class="pk-breakable">a<\/span><\/span><\/span><\/span><\/span><\/button>/u,
   )
 })
 

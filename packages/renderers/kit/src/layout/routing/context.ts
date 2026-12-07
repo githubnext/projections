@@ -5,7 +5,7 @@ import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
-import {clearance} from './clearance.js'
+import {clearance, routeClearance} from './clearance.js'
 
 export interface RouteBox {
   /** Centre. */
@@ -34,7 +34,7 @@ export interface RoutingInput {
   grid?: boolean
 }
 
-export {routeClearance} from './clearance.js'
+export {routeClearance}
 
 /** One ELK edge's stretch of a relationship's route. */
 export interface Segment {
@@ -207,13 +207,29 @@ export function routingContext(input: RoutingInput): RoutingContext {
     ).length
   const {clear, cardsNear} = clearance(cards, box)
   const nextLayer = new Map<string, number>()
+  // Across the layers, what a card's routes span: from its own breadth to each of their targets' whole breadth, where
+  // their ports may lie (see `assign`).
+  const reach = (id: string) => {
+    const centre = across(box(id))
+    let [low, high] = [centre - breadth(id) / 2, centre + breadth(id) / 2]
+    for (const segment of leaving.get(id) ?? []) {
+      const target = across(box(segment.to))
+      ;[low, high] = [Math.min(low, target - breadth(segment.to) / 2), Math.max(high, target + breadth(segment.to) / 2)]
+    }
+    return [low - routeClearance, high + routeClearance] as const
+  }
   const firstGap = (id: string) => {
     let value = nextLayer.get(id)
     if (value === undefined) {
       const face = along(box(id)) + depth(id) / 2
+      // Only cards across from the card's routes end the gap: in a boundary laid out on its own, a card beside it in
+      // another boundary, nowhere near its routes, starts at a place of its own.
+      const [low, high] = reach(id)
       value = Infinity
       for (const other of cards) {
         const near = along(box(other)) - depth(other) / 2
+        const side = across(box(other))
+        if (side + breadth(other) / 2 < low || side - breadth(other) / 2 > high) continue
         if (other !== id && near > face + 1) value = Math.min(value, near)
       }
       nextLayer.set(id, value)

@@ -112,9 +112,10 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario
-    #[arg(long, value_name = "SECONDS", default_value_t = 120)]
-    pub timeout: u64,
+    /// Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond
+    /// 1,000 in the scenario's larger revision (at most 900)
+    #[arg(long, value_name = "SECONDS")]
+    pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
     #[arg(long)]
     pub update: bool,
@@ -493,7 +494,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
             sandbox: browser::Sandbox::chosen(args.browser_no_sandbox),
             png: args.png,
             from: args.from,
-            timeout: Duration::from_secs(args.timeout),
+            timeout: args.timeout.map(Duration::from_secs),
             cancel: runner.cancel.clone(),
             update: args.update,
             coverage: args.coverage,

@@ -54,6 +54,7 @@ fn projection(
         toolchains::granted(definition, variable),
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
     items.extend(
         programs::missing(&project, definition, variable)
             .into_iter()

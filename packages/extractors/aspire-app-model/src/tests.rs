@@ -1,5 +1,6 @@
-use crate::model::{AppHost, evaluate, join};
-use crate::{declares_app_host, project_references};
+use crate::constants::Constants;
+use crate::model::{AppHost, evaluate, evaluate_with, join};
+use crate::{declares_app_host, msbuild, project_references};
 use serde_json::json;
 
 fn app(source: &str) -> AppHost {
@@ -320,4 +321,254 @@ fn what_a_condition_chooses_between_is_every_alternative() {
     }
     assert!(!app.edges[&("references".to_owned(), "worker".to_owned(), "db".to_owned())].conditional);
     assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
+    let initialize = r#"
+            public async Task InitializeAsync()
+            {
+                var builder = DistributedApplication.CreateBuilder(new DistributedApplicationOptions());
+                _cache = builder.AddRedis("cache");
+                builder.AddProject<Projects.Shop_Api>("api").WithReference(_cache);
+                if (Publish())
+                {
+                    Optional();
+                }
+            }
+    "#;
+    let optional = r#"
+            private void Optional()
+            {
+                var builder = global::Aspire.Hosting.DistributedApplication.CreateBuilder();
+                builder.AddContainer("optional", "shop/optional");
+            }
+    "#;
+    // Whichever is declared first, the one called under a condition runs only there, so what it adds stays conditional.
+    for (first, second) in [(initialize, optional), (optional, initialize)] {
+        let app = app(&format!(
+            "public class Fixture\n{{\n    private IResourceBuilder<RedisResource> _cache;\n{first}\n{second}\n}}\n"
+        ));
+        let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+        assert_eq!(names, ["api", "cache", "optional"]);
+        assert_eq!(edges(&app, "references"), [pair("api", "cache")]);
+        assert!(app.resources["optional"].conditional);
+        assert!(!app.resources["cache"].conditional);
+    }
+}
+
+#[test]
+fn const_fields_name_resources() {
+    let shared = r#"
+        namespace Shop.Shared
+        {
+            public static class Services
+            {
+                private const string Prefix = "shop";
+                public const string Api = Prefix + "-api", Database = Prefix + "db";
+                public const string Cache = Names.Cache;
+                public static class Queues { public const string Orders = "orders"; }
+            }
+            internal static class Names { internal const string Cache = "cache"; }
+            internal static class Other { internal const string Api = "other-api"; }
+            public static class Outer
+            {
+                public const string Prefix = "outer";
+                // Declared before the `Prefix` it names, which isn't `Outer.Prefix`.
+                public static class Nested { public const string Api = Prefix + "-api"; public const string Prefix = "inner"; }
+            }
+        }
+        namespace Other.Shop.Shared
+        {
+            public static class Services { public const string Cache = "elsewhere"; }
+        }
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Services.cs", shared)]),
+        ..AppHost::default()
+    };
+    assert_eq!(app.constants.qualified("Outer.Nested.Api").as_deref(), Some("inner-api"));
+    // `Shop.Shared.Services.Cache` is two fields with different values; `global::` names one.
+    assert_eq!(app.constants.qualified("Shop.Shared.Services.Cache"), None);
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/AppHost.cs",
+        r#"
+        using static Shop.Shared.Services;
+        var builder = DistributedApplication.CreateBuilder(args);
+        var db = builder.AddPostgres("pg").AddDatabase(Database);
+        builder.AddRedis(global::Shop.Shared.Services.Cache);
+        builder.AddRabbitMQ(Services.Queues.Orders);
+        builder.AddProject<Projects.Shop_Api>(Services.Api).WithReference(db);
+        // `using static` imports the class's own constants, not a nested class's.
+        builder.AddContainer(Orders, "image");
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["cache", "orders", "pg", "shop-api", "shopdb"]);
+    assert_eq!(edges(&app, "references"), [pair("shop-api", "shopdb")]);
+    assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
+    assert!(app.unresolved[0].message.contains("`Orders`"), "{:?}", app.unresolved);
+}
+
+#[test]
+fn a_programs_own_const_fields_name_resources() {
+    let source = r#"
+        namespace Shop.AppHost;
+
+        public static class Program
+        {
+            private const string Api = "api", Cache = Api + "-cache";
+
+            public static void Main(string[] args)
+            {
+                var builder = DistributedApplication.CreateBuilder(args);
+                builder.AddRedis(Cache);
+                builder.AddProject<Projects.Shop_Api>(Api);
+            }
+        }
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.AppHost/AppHost.cs", source)]),
+        ..AppHost::default()
+    };
+    evaluate(&mut app, "src/Shop.AppHost/AppHost.cs", source);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "api-cache"]);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn test_projects_are_recognized_by_their_project_files_and_directories() {
+    for project in [
+        "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><IsTestProject> true </IsTestProject></PropertyGroup></Project>",
+        "<Project Sdk=\"MSTest.Sdk/3.6.0\"></Project>",
+        "<Project><Sdk Name=\"MSTest.Sdk\" Version=\"3.6.0\" /></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17.0.0\" /></ItemGroup></Project>",
+        "<Project><ItemGroup><PackageReference Version=\"2.9.0\" Include=\"xunit\" /></ItemGroup></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"NUnit\" /></ItemGroup></Project>",
+    ] {
+        assert!(msbuild::test_project(project), "{project}");
+    }
+    for project in [
+        "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"xunit.analyzers.helpers\" /><ProjectReference Include=\"..\\Tests\\Tests.csproj\" /></ItemGroup></Project>",
+        "<Project><!-- <PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup> --><ItemGroup><!--<PackageReference Include=\"xunit\" />--></ItemGroup></Project>",
+    ] {
+        assert!(!msbuild::test_project(project), "{project}");
+    }
+    for file in [
+        "tests/Fixture.cs",
+        "src/test/AppHost.cs",
+        "src/Shop.AppHost.UnitTests/Fixture.cs",
+        "Shop.Tests/X.cs",
+    ] {
+        assert!(msbuild::in_test_directory(file), "{file}");
+    }
+    for file in [
+        "src/Shop.AppHost/AppHost.cs",
+        "tests.cs",
+        "src/Contests/AppHost.cs",
+        "src/LatestTests/AppHost.cs",
+    ] {
+        assert!(!msbuild::in_test_directory(file), "{file}");
+    }
+}
+
+#[test]
+fn helpers_in_other_files_are_read_in_their_own_scope() {
+    let helpers = r#"
+        namespace Shop.AppHost.Resources;
+
+        public static class Backend
+        {
+            private const string Cache = "backend";
+            private const string Bus = "bus";
+
+            public static IResourceBuilder<RedisResource> AddBackend(this IDistributedApplicationBuilder builder, string name = Cache)
+                => builder.AddRedis(name);
+
+            public static IResourceBuilder<RabbitMQServerResource> AddBus(this IDistributedApplicationBuilder builder)
+                => builder.AddRabbitMQ(Bus);
+
+            extension<T>(IResourceBuilder<T> resource) where T : IResourceWithEnvironment
+            {
+                public IResourceBuilder<T> WithBus(IResourceBuilder<RabbitMQServerResource> bus) => resource.WithReference(bus);
+            }
+        }
+    "#;
+    let source = r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        // The caller's variables aren't the helper's.
+        var Cache = "frontend";
+        var Bus = "not-the-bus";
+        var bus = builder.AddBus();
+        builder.AddBackend();
+        builder.AddProject<Projects.Shop_Api>("api").WithBus(bus);
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.AppHost/Resources/Backend.cs", helpers)]),
+        ..AppHost::default()
+    };
+    let others = [("src/Shop.AppHost/Resources/Backend.cs".to_owned(), helpers.to_owned())];
+    evaluate_with(&mut app, "src/Shop.AppHost/AppHost.cs", source, &others);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "backend", "bus"]);
+    assert_eq!(app.resources["backend"].file, "src/Shop.AppHost/Resources/Backend.cs");
+    // A generic extension block's members extend its receiver.
+    assert_eq!(edges(&app, "references"), [pair("api", "bus")]);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn this_calls_and_variables_named_like_types() {
+    let shared = "namespace Shop.Shared { public static class Services { public const string Cache = \"cache\"; } }";
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Services.cs", shared)]),
+        ..AppHost::default()
+    };
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/Fixture.cs",
+        r#"
+        public class Fixture
+        {
+            public void Initialize()
+            {
+                var builder = DistributedApplication.CreateBuilder();
+                builder.AddRedis(Services.Cache);
+                if (Publish())
+                {
+                    this.Optional(builder);
+                }
+                // A variable hides the type its name shares: its `Cache` is computed.
+                var Services = GetRuntimeNames();
+                builder.AddRedis(Services.Cache);
+            }
+
+            private void Optional(IDistributedApplicationBuilder builder)
+            {
+                var other = DistributedApplication.CreateBuilder();
+                builder.AddContainer("optional", "shop/optional");
+            }
+        }
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["cache", "optional"]);
+    assert!(app.resources["optional"].conditional);
+    assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
+    assert!(app.unresolved[0].message.contains("`Services.Cache`"), "{:?}", app.unresolved);
+}
+
+#[test]
+fn constants_name_what_their_files_import() {
+    let prefixes = "namespace Shop.Shared; public static class Prefixes { public const string Prefix = \"shop\"; }";
+    let services = "using static Shop.Shared.Prefixes;\nnamespace Shop.Names; public static class Services { public const string Api = Prefix + \"-api\"; }";
+    let constants = Constants::read([("Shared/Prefixes.cs", prefixes), ("Names/Services.cs", services)]);
+    assert_eq!(constants.qualified("Services.Api").as_deref(), Some("shop-api"));
 }

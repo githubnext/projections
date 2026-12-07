@@ -874,6 +874,68 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_each_independent_prisma_schema_on_its_own() {
+    // A monorepo's schema and an example app's, each with its own datasource: read together, they're one schema with
+    // two datasources, which Prisma refuses.
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    let datasource = "datasource db {\n  provider = \"postgresql\"\n  url = env(\"DATABASE_URL\")\n}\n";
+    for (path, model) in [("packages/prisma", "Booking"), ("apps/example/prisma", "Note")] {
+        fs::create_dir_all(root.join(path)).unwrap();
+        fs::write(
+            root.join(path).join("schema.prisma"),
+            format!("{datasource}\nmodel {model} {{\n  id Int @id\n}}\n"),
+        )
+        .unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let prisma: Vec<&Value> = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["extractor"] == "prisma-schema")
+        .collect();
+    let read: Vec<(&str, &str)> = prisma
+        .iter()
+        .map(|item| {
+            (
+                item["id"].as_str().unwrap(),
+                item["definition"]["inputs"]["schema"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("prisma-schema-example-prisma", "apps/example/prisma/schema.prisma"),
+            ("prisma-schema-packages-prisma", "packages/prisma/schema.prisma")
+        ]
+    );
+    // Each trial reads its own schema, and only it.
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(prisma.iter().map(|item| item["definition"].clone()).collect())
+        .unwrap();
+    for (id, model) in [
+        ("prisma-schema-example-prisma", "Note"),
+        ("prisma-schema-packages-prisma", "Booking"),
+    ] {
+        let shown = runner.show(id, "HEAD", None).unwrap();
+        let tables: Vec<&str> = shown["extraction"]["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entity| entity["kind"] == "table")
+            .map(|entity| entity["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(tables, [model], "{id}");
+    }
+}
+
+#[test]
 fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
     let repo = repository(None);
     let root = repo.path();
@@ -1082,6 +1144,61 @@ fn typescript_helper() -> bool {
             .arg("--version")
             .output()
             .is_ok_and(|output| output.status.success())
+}
+
+/// Code a package's API imports from its own committed test fixtures is listed by Git, so it needs nothing generated;
+/// and a root script that writes something else isn't proposed as a generated file's prepare step.
+#[test]
+fn explore_reads_committed_fixtures_as_listed_and_proposes_only_a_plausible_generator() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "package.json",
+        r#"{"private": true, "workspaces": ["packages/*"], "scripts": {"i-gen-env": "infisical secrets generate-example-env --tags=app > .env.app.example"}}"#,
+    );
+    write(".gitignore", "node_modules/\npackages/db/generated/\n");
+    write(
+        "packages/testing/package.json",
+        r#"{"name": "@acme/testing", "exports": {".": "./src/index.ts"}}"#,
+    );
+    write("packages/testing/tsconfig.json", "{}");
+    write("packages/testing/src/index.ts", "export * from './lib/scenario/test';\n");
+    write(
+        "packages/testing/src/lib/scenario/test.ts",
+        "export { booking } from '../fixtures/fixtures';\n",
+    );
+    write("packages/testing/src/lib/fixtures/fixtures.ts", "export const booking = 1;\n");
+    write(
+        "packages/db/package.json",
+        r#"{"name": "@acme/db", "exports": {".": "./index.ts"}}"#,
+    );
+    write("packages/db/tsconfig.json", "{}");
+    write("packages/db/index.ts", "export type { User } from './generated/types';\n");
+    write("packages/db/generated/types.ts", "export type User = { id: string };\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Packages"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap_or_else(|| panic!("{listed}"));
+    let needs: Vec<&str> = candidates
+        .iter()
+        .flat_map(|candidate| candidate["needs"].as_array().into_iter().flatten())
+        .filter_map(|need| need["message"].as_str())
+        .collect();
+    assert!(!needs.iter().any(|need| need.contains("fixtures")), "{needs:#?}");
+    let db = needs
+        .iter()
+        .find(|need| need.contains("packages/db/generated/types"))
+        .unwrap_or_else(|| panic!("{needs:#?}"));
+    assert!(
+        db.contains("generated only in this working tree") && !db.contains("i-gen-env"),
+        "{db}"
+    );
 }
 
 /// A package whose public API imports gitignored generated code (a Prisma client) keeps its own proposal with what it

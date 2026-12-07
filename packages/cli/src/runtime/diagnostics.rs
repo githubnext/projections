@@ -279,12 +279,15 @@ impl Runner {
             Ok(mut failure) if failure.timed_out => {
                 let id = definition["id"].as_str().unwrap_or_default();
                 let proposed = self.trials.iter().any(|trial| trial["id"] == definition["id"]);
+                let timeout = super::timeout_ms(definition);
                 failure.message.push_str(&if proposed {
                     format!(
-                        ". {id} is a proposed definition: adopt it (projections adopt {id}), then give it longer with execution.timeoutMs in the definition that writes (at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
+                        ". {id} is a proposed definition: adopt it (projections adopt {id}), then give it longer with execution.timeoutMs in the definition that writes (now {timeout}, at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
                     )
                 } else {
-                    format!(". Give it longer with the definition's execution.timeoutMs (at most {MAX_TIMEOUT_MS}), or read less with execution.scope")
+                    format!(
+                        ". Give it longer with the definition's execution.timeoutMs (now {timeout}, at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
+                    )
                 });
                 failure.into()
             }
@@ -343,10 +346,15 @@ mod tests {
         let authored = Runner::new(root.path().into(), false);
         let message = format!("{:#}", authored.timeout_advice(&definition, timed_out()));
         assert!(
-            message
-                .ends_with("Give it longer with the definition's execution.timeoutMs (at most 300000), or read less with execution.scope"),
+            message.ends_with(
+                "Give it longer with the definition's execution.timeoutMs (now 180000, at most 3600000), or read less with execution.scope"
+            ),
             "{message}"
         );
+        let mut longer = definition.clone();
+        longer["execution"] = json!({"timeoutMs": 900_000});
+        let message = format!("{:#}", authored.timeout_advice(&longer, timed_out()));
+        assert!(message.contains("execution.timeoutMs (now 900000, at most 3600000)"), "{message}");
         let trying = Runner::new(root.path().into(), false)
             .with_trials(vec![definition.clone()])
             .unwrap();

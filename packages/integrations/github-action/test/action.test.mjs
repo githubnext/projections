@@ -1490,3 +1490,78 @@ test("the Action's presence reading gives the engine's answer on the shared corp
     assert.equal(presenceChange(request.before, request.after), expectedResult.change, id)
   }
 })
+
+test('the projection step writes each verification beside its extraction, annotates its violations and fails only when it fails', async () => {
+  const {failedVerifications, verificationAnnotations} = await import('../src/verification.mjs')
+  const violation = {
+    from: 'a',
+    to: 'b',
+    message: '`a` uses `b`: `ui` never reaches `db` (no-db).',
+    evidence: {entities: ['a', 'b'], relationships: []},
+  }
+  const result = (rule, enforcement, extra = {}) => ({
+    rule,
+    level: 'required',
+    outcome: enforcement === 'pass' ? 'pass' : 'violation',
+    enforcement,
+    violations: enforcement === 'pass' ? [] : [violation],
+    staleExceptions: [],
+    looseExceptions: [],
+    ...extra,
+  })
+  const verification = {
+    format: 'projections.verification',
+    version: 0,
+    projection: 'services',
+    rules: {path: '.github/projections/services.rules.yaml', digest: 'sha256:x'},
+    exceptions: {current: true, recordedWith: null, extractor: null},
+    enforcement: 'fail',
+    results: [
+      result('no-db', 'fail'),
+      result('layers', 'pass', {staleExceptions: []}),
+      result('tidy', 'fail', {violations: [], staleExceptions: ['/rules/2/exceptions/0']}),
+    ],
+  }
+  const extraction = {format: 'projections.extraction'}
+  const batch = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: [
+      {id: 'services', status: 'extracted', extraction, verification},
+      {
+        id: 'flags',
+        status: 'extracted',
+        extraction,
+        verificationDiagnostics: [{code: 'RUNNER_ERROR', message: 'flags.rules.yaml is invalid'}],
+      },
+      {id: 'routes', status: 'extracted', extraction},
+    ],
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const {manifest, files} = splitBatch(batch, options)
+  assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+  assert.ok(files.has('projections/services.verification.json'))
+  assert.deepEqual(manifest.projections[0].verification, {
+    path: 'projections/services.verification.json',
+    sha256: sha256(files.get('projections/services.verification.json')),
+    enforcement: 'fail',
+  })
+  assert.equal(manifest.projections[1].verification.enforcement, 'fail')
+  assert.equal(manifest.projections[2].verification, undefined)
+  assert.equal(failedVerifications(manifest), 2)
+  const verifications = new Map([['services', verification]])
+  const annotations = verificationAnnotations(manifest, verifications)
+  assert.deepEqual(annotations, [
+    '::error file=.github/projections/services.rules.yaml,title=Rule no-db (services)::`a` uses `b`: `ui` never reaches `db` (no-db).',
+    '::error file=.github/projections/services.rules.yaml,title=Rule tidy (services)::The exception at /rules/2/exceptions/0 matches no violation: remove it (projections enforce --record).',
+    '::error title=Structural rules of flags::flags.rules.yaml is invalid',
+  ])
+  const summary = summaryMarkdown(manifest, new Map(), {verifications})
+  assert.match(summary, /#### Structural rules/u)
+  assert.match(summary, /❌ \x60services\x60: fail, 3 rules/u)
+  assert.match(summary, /Stale exception \x60\/rules\/2\/exceptions\/0\x60: remove it/u)
+  assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
+})

@@ -6,7 +6,7 @@
  * comparator file is checked once per content.
  * Portable: no Node or DOM-only APIs.
  */
-import {ComparatorRuntimeError, RULES_INSPECT_EXPORT, abortable, cancelled, errors, limits} from './abi.js'
+import {ComparatorRuntimeError, PAGE_BYTES, RULES_INSPECT_EXPORT, abortable, cancelled, errors, limits} from './abi.js'
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest} from './execute.js'
@@ -127,7 +127,27 @@ export function inspectRequest(
   return {module: interpreter.module, input: new Uint8Array(rules), entry: RULES_INSPECT_EXPORT, maxMemoryPages, maxOutputBytes}
 }
 
-/** The request that compares two extractions with a rules file; the interpreter computes the default baseline itself. */
+/**
+ * The largest input a comparison grows its bounds for, as the Rust runtime's `Limits::for_input` does: two
+ * extractions at the Engine's 128 MiB ceiling, and 64 MiB more.
+ */
+const maxScaledInputBytes = 320 * 1024 * 1024
+/** The largest output a grown comparison may return. */
+const maxScaledOutputBytes = 256 * 1024 * 1024
+
+/** How many times over `maxInputBytes` an input of `bytes` is, at least 1. */
+const scale = (bytes: number, maxInputBytes: number) => Math.max(1, Math.ceil(bytes / maxInputBytes))
+
+/** A deadline grown, like the request's other bounds, for an input over `maxInputBytes`. */
+export function scaledDeadline(deadlineMs: number, request: ExecuteRequest, maxInputBytes: number): number {
+  return Math.min(deadlineMs * scale(request.input.length, maxInputBytes), limits.maxDeadlineMs)
+}
+
+/**
+ * The request that compares two extractions with a rules file; the interpreter computes the default baseline itself.
+ * An input over `maxInputBytes`, up to 320 MiB, grows the bounds as the Rust runtime does: output in proportion and
+ * memory to twelve times the input, up to 4 GiB.
+ */
 export function compareRequest(
   interpreter: RulesInterpreter,
   rules: Uint8Array,
@@ -141,7 +161,17 @@ export function compareRequest(
   const options = envelope && typeof envelope === 'object' ? (envelope.options ?? {}) : {}
   const wrapped =
     envelope && typeof envelope === 'object' ? {...envelope, options: {rules: new TextDecoder().decode(rules), options}} : envelope
-  return {module: interpreter.module, input: encodeInput(wrapped, maxInputBytes), maxMemoryPages, maxOutputBytes}
+  const encoded = encodeInput(wrapped, Math.max(maxInputBytes, maxScaledInputBytes))
+  if (encoded.length > maxInputBytes) {
+    const pages = Math.ceil((encoded.length * 12) / PAGE_BYTES)
+    return {
+      module: interpreter.module,
+      input: encoded,
+      maxMemoryPages: Math.min(Math.max(maxMemoryPages, pages), limits.maxMemoryPages),
+      maxOutputBytes: Math.min(Math.max(maxOutputBytes, maxOutputBytes * scale(encoded.length, maxInputBytes)), maxScaledOutputBytes),
+    }
+  }
+  return {module: interpreter.module, input: encoded, maxMemoryPages, maxOutputBytes}
 }
 
 /** Reads the interpreter's check: the checked rules' digest, or a `RulesError`. */

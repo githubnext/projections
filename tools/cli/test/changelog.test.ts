@@ -5,6 +5,8 @@ import {join} from 'node:path'
 import test from 'node:test'
 import {changelogProblems, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
+import {changelogReport} from '../src/commands/changelog.ts'
+import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'
 
 const fragment = (section: string, ...lines: string[]) => `---\nsection: ${section}\n---\n\n${lines.join('\n')}\n`
 
@@ -190,4 +192,85 @@ test("a final release that adds a section after the prerelease's last keeps one 
   const beta = assembleChangelog(changelog, readFragmentsOf({'8.md': fragment('behaviour-changes', '- **Changed** (#8).')}), '0.3.2-beta.1')
   const final = assembleChangelog(beta, readFragmentsOf({'9.md': fragment('fixes', '- **Fix** (#9).')}), '0.3.2')
   assert.ok(final.includes('### Fixes\n\n- **Fix** (#9).\n\n## v0.3.1'), final)
+})
+
+test("a release's notes too long for a GitHub release fail before tagging, saying what to shorten", t => {
+  // One line of fixes, long enough that the notes leave no room for dist's install and download sections.
+  const fix = (length: number) => `- **Fix** (#1). ${'x'.repeat(length)}`
+  const budget = releaseBodyLimit - distAllowance
+  const root = repository({'2.md': fragment('fixes', fix(budget))})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  // Before the bump: the fragments' notes as 0.3.2's.
+  const before = changelogReport(root, {version: '0.3.2'})
+  assert.equal(before.status, 'fail')
+  assert.ok(before.length !== undefined && before.length > budget)
+  assert.match(before.problems[0]?.message ?? '', /v0\.3\.2's release notes are [\d,]+ characters/u)
+  // The notes are still fragments, so that's what to shorten.
+  assert.equal(before.problems[0]?.file, 'changelog.d')
+  assert.match(before.problems[0].message, /trimming the fixes fragments in changelog\.d\/ .* is enough/u)
+  assert.match(before.next[0] ?? '', /notes in changelog\.d .*npm run tools -- changelog 0\.3\.2/u)
+  // Without a version it only checks the fragments, so a released version's long notes never fail it.
+  assert.equal(changelogReport(root, {}).status, 'pass')
+
+  // After the bump the section is in CHANGELOG.md, and the problem points at its heading.
+  releaseFragments(root, '0.3.2')
+  const after = changelogReport(root, {version: '0.3.2'})
+  assert.equal(after.problems[0]?.file, 'CHANGELOG.md')
+  assert.match(after.problems[0].message, /moving its Fixes section \([\d,]+ characters\) to a link to CHANGELOG\.md is enough/u)
+  assert.equal(readFileSync(join(root, 'CHANGELOG.md'), 'utf8').split('\n')[(after.problems[0].line ?? 0) - 1], '## v0.3.2')
+
+  // Notes within the budget pass.
+  const short = repository({'2.md': fragment('fixes', fix(1000))})
+  t.after(() => rmSync(short, {recursive: true, force: true}))
+  assert.equal(changelogReport(short, {version: '0.3.2'}).status, 'pass')
+})
+
+test("a heading in fenced code neither ends a version's notes nor its Fixes, and linking Fixes must leave room for the link", () => {
+  const text = [
+    '## v0.3.2',
+    '',
+    '### Fixes',
+    '',
+    '- **Fix** (#1).',
+    '```md',
+    '## Example',
+    '### Other',
+    '```',
+    '- **More** (#2).',
+    '',
+    '## v0.3.1',
+    '',
+    '- Old.',
+  ].join('\n')
+  assert.match(versionNotes(text, '0.3.2')?.notes ?? '', /- \*\*More\*\* \(#2\)\.$/u)
+  assert.equal(versionNotes(text, '0.3.1')?.notes, '- Old.')
+  const budget = releaseBodyLimit - distAllowance
+  const notes = (fixes: number, room = 100) => `${'i'.repeat(budget - room)}\n\n### Fixes\n\n${'f'.repeat(fixes)}`
+  // Fixes a little longer than the excess, but not by the link that would replace them.
+  assert.match(notesLengthProblems(notes(600), '0.3.2')[0]?.message ?? '', /its Fixes section is only [\d,]+ characters/u)
+  assert.match(notesLengthProblems(notes(2000, 1000), '0.3.2')[0]?.message ?? '', /moving its Fixes section .* is enough/u)
+  // The Fixes section runs past a heading in fenced code.
+  const fenced = `${'i'.repeat(budget - 1000)}\n\n### Fixes\n\n\x60\x60\x60\n### Not a heading\n\x60\x60\x60\n${'f'.repeat(2000)}`
+  assert.match(notesLengthProblems(fenced, '0.3.2')[0]?.message ?? '', /moving its Fixes section .* is enough/u)
+})
+
+test("a prerelease's notes are checked where dist reads them: its own section if CHANGELOG.md has one, else its base version's", t => {
+  const long = `- **Fix** (#1). ${'x'.repeat(releaseBodyLimit - distAllowance)}`
+  const own = repository({}, `# Changelog\n\n## v0.4.0-beta.1\n\n### Fixes\n\n${long}\n\n## v0.4.0\n\n- Short.\n`)
+  t.after(() => rmSync(own, {recursive: true, force: true}))
+  assert.equal(changelogReport(own, {version: '0.4.0-beta.1'}).status, 'fail')
+  assert.equal(changelogReport(own, {version: '0.4.0'}).status, 'pass')
+  const base = repository({}, `# Changelog\n\n## v0.4.0\n\n### Fixes\n\n${long}\n`)
+  t.after(() => rmSync(base, {recursive: true, force: true}))
+  assert.equal(changelogReport(base, {version: '0.4.0-beta.1'}).status, 'fail')
+})
+
+test("a code fence that never closes doesn't carry a version's notes into older releases", () => {
+  const text = ['## v0.3.2', '', '- **Fix** (#1).', '  ```sh', '', '## v0.3.1', '', '- Old.'].join('\n')
+  assert.equal(versionNotes(text, '0.3.2')?.notes, '- **Fix** (#1).\n  ```sh')
+  assert.equal(versionNotes(text, '0.3.1')?.notes, '- Old.')
+  // Nor pair with a fence in an older release and hide its heading.
+  const paired = ['## v0.3.2', '- x', '```', '## v0.3.1', '- Old.', '```sh', 'y', '```'].join('\n')
+  assert.equal(versionNotes(paired, '0.3.2')?.notes, '- x\n```')
+  assert.equal(versionNotes(paired, '0.3.1')?.notes, '- Old.\n```sh\ny\n```')
 })

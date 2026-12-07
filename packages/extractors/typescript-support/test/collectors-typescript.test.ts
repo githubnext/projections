@@ -7,7 +7,7 @@ import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
 import {inRange} from '../src/typescript/versions.ts'
-import type {Entity, Json} from '../src/types.js'
+import type {Entity, Extraction, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
 type Fixture = HelperContext & {input: HelperContext['input'] & {repository: Repository & {root: string}}}
@@ -586,6 +586,128 @@ test('a wildcard export skips files that are not modules, such as an ambient glo
     [['one', './one']],
   )
 })
+test('a bundle of ambient module declarations, as dts-buddy writes, gives each subpath its own block', async t => {
+  const bundle = (blocks: Record<string, string[]>): string =>
+    [
+      ...Object.entries(blocks).flatMap(([name, lines]) => [
+        `declare module '${name}' {`,
+        ...lines.map(line => `\t${line}`),
+        '\texport {};',
+        '}',
+        '',
+      ]),
+      '//# sourceMappingURL=index.d.ts.map',
+    ].join('\n')
+  const files = {
+    'package.json': JSON.stringify({
+      name: 'bundle',
+      type: 'module',
+      exports: {
+        '.': {types: './types/index.d.ts', default: './src/index.js'},
+        './compiler': {types: './types/index.d.ts', default: './src/compiler/index.js'},
+        './package.json': './package.json',
+      },
+    }),
+    'types/index.d.ts': bundle({
+      bundle: ['export function mount(target: string): Component;', 'export interface Component { destroy(): void }'],
+      'bundle/compiler': ["import type { Component } from 'bundle';", 'export function compile(source: string): Component;'],
+      // A module the package doesn't export isn't its API.
+      'bundle/internal': ['export const hidden: number;'],
+    }),
+  }
+  const labels = async (contents: Record<string, string>, inputs?: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, contents, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}: ${stringData(node, 'signature')}`)
+      .toSorted()
+  const expected = [
+    '. Component: interface Component',
+    '. mount: mount(target: string): Component',
+    './compiler compile: compile(source: string): Component',
+  ]
+  assert.deepEqual(await labels(files), expected)
+  // Named in `inputs.entrypoints`, each subpath reads its own block of the one file.
+  assert.deepEqual(await labels(files, {entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts'}}), expected)
+  // A subpath the bundle declares no module for says which it declares.
+  await assert.rejects(
+    labels({...files, 'types/index.d.ts': bundle({bundle: ['export const main: number;']})}),
+    /\x60types\/index\.d\.ts\x60 declares \x60bundle\x60, but not \x60bundle\/compiler\x60, the module its subpath \x60\.\/compiler\x60 stands for/u,
+  )
+})
+test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
+  const options = {strict: false, noImplicitAny: false, skipLibCheck: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src']}),
+    'src/index.ts': [
+      'import * as untyped from "untyped";',
+      'import {make} from "untyped";',
+      'export function create(): untyped.Thing { return make(); }',
+      'export const made = make();',
+      'export function read(value: import("untyped").Value, count): string { return String(value) + count; }',
+      'export function counted(count = 0): untyped.Thing { return {count}; }',
+    ].join('\n'),
+    'node_modules/untyped/package.json': '{"name":"untyped","main":"index.js"}',
+    'node_modules/untyped/index.js': 'exports.make = function () { return {}; };',
+  }
+  const collect = async (contents: Record<string, string>): Promise<Extraction> => {
+    const context = await fixture(t, contents, 'typescript-public-api')
+    context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+    return collectTypeScript(context)
+  }
+  assert.deepEqual((await collect(files)).entities.map(node => `${node.label}: ${stringData(node, 'signature')}`).toSorted(), [
+    // The return type as written: the checker types it `any`.
+    'counted: counted(count?: number): Thing',
+    'create: create(): Thing',
+    'made: made: any',
+    'read: read(value: any, count: any): string',
+  ])
+  // A declaration file the compiler skips still names what doesn't resolve: a missing module's, or an undeclared name.
+  await assert.rejects(
+    collect({
+      ...files,
+      'src/index.ts': 'export * from "./types.js";',
+      'src/types.d.ts': [
+        'import type {Thing} from "not-installed";',
+        'import type {Made} from "untyped";',
+        'export declare function make(options: Missing, made: Made): Thing;',
+      ].join('\n'),
+    }),
+    (error: Error) => {
+      assert.match(error.message, /didn't resolve: \x60Missing\x60 \(src\/types\.d\.ts:3\), \x60Thing\x60 \(src\/types\.d\.ts:3\)\./u)
+      return true
+    },
+  )
+  // An untyped module's name beside an inferred type doesn't hide that type's own failure, here a helper's.
+  await assert.rejects(
+    collect({
+      ...files,
+      'src/index.ts': [
+        'import * as untyped from "untyped";',
+        'import {helper} from "./helper.js";',
+        'export function both(value: untyped.Thing) { return helper(); }',
+      ].join('\n'),
+      'src/helper.ts': 'import type {Thing} from "not-installed"; export const helper = (): Thing => null!;',
+    }),
+    /didn't resolve: \x60the type of both\x60 \(src\/index\.ts:3\)[\s\S]*src\/helper\.ts:1: TS2307/u,
+  )
+  // JavaScript the compiler reads (`allowJs`) is typed: a member it doesn't export is unresolved.
+  await assert.rejects(
+    collect({
+      ...files,
+      'tsconfig.json': JSON.stringify({compilerOptions: {...options, allowJs: true}, include: ['src']}),
+      'src/index.ts': 'export * from "./types.js";',
+      'src/types.d.ts': 'import type {Absent} from "./lib.js"; export declare function use(value: Absent): void;',
+      'src/lib.js': 'export const present = 1;',
+    }),
+    /didn't resolve: \x60Absent\x60 \(src\/types\.d\.ts:1\)/u,
+  )
+  // With it, the compiler reports the untyped module.
+  await assert.rejects(
+    collect({...files, 'tsconfig.json': JSON.stringify({compilerOptions: {...options, noImplicitAny: true}, include: ['src']})}),
+    /TS7016/u,
+  )
+})
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
   const context = await fixture(
     t,
@@ -633,8 +755,9 @@ test('a wildcard subpath reports each declaration once, and leaves out tests and
       .toSorted()
   const expected = ['. Button', '. Reexported', './a a', './internal/deep deep']
   assert.deepEqual(await labels(), expected)
-  // The same pattern in `inputs.entrypoints` is one entry for every module it matches.
+  // The same pattern in `inputs.entrypoints` is one entry for every module it matches, written as any path to it.
   assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './*': 'src/*.ts'}}), expected)
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './*': './src/./*.ts'}}), expected)
   await assert.rejects(
     collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints: ['src/*.ts']})),
     /pattern \x60src\/\*\.ts\x60 needs a subpath key with exactly one \x60\*\x60/u,

@@ -38,6 +38,7 @@ Every input is optional.
 | `snapshots-commit-message` | `Update Projections snapshots` | Commit message for snapshots-commit. |
 | `snapshots-branch` |  | On pull requests from this repository, commit the snapshots (with compare, before and after) to this dedicated branch (created without history when missing) under pull/<number>/, so the comment can show them. Needs contents: write. Empty, or a pull request from a fork, links the snapshots artifact instead. |
 | `fail-on-error` | `false` | Fail the job when any projection fails. By default failures are reported per projection and the job succeeds. |
+| `enforce` | `true` | Fail the job when a projection's structural rules fail (.github/projections/<id>.rules.yaml: a required rule with an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each verification is in the artifact beside its extraction, and its violations are annotations either way. 'false' reports them without failing. |
 | `token` | `${{ github.token }}` | Token for downloading and verifying the CLI release and for the comment. |
 
 ## Outputs
@@ -48,6 +49,7 @@ Every input is optional.
 | `manifest` | Path of projections.artifact.json. |
 | `projections` | Number of projections. |
 | `failed` | Number of projections that failed. |
+| `verification-failed` | Number of projections whose structural rules failed. |
 | `artifact-id` | ID of the uploaded Actions artifact. |
 | `attestation-url` | URL of the artifact manifest's attestation, when attest is true. |
 | `cli-version` | The CLI's --version output. |

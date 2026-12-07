@@ -230,3 +230,56 @@ class Ticket(models.Model):
         assert!(limitations.iter().any(|item| item == expected), "{expected} not in {limitations:?}");
     }
 }
+
+#[test]
+fn native_django_imports_a_project_in_a_subdirectory_and_keeps_the_apps_named() {
+    if !selected(&["PROJECTIONS_NATIVE_TESTS"]) && std::env::var("PROJECTIONS_DJANGO_PYTHON").is_err() {
+        return;
+    }
+    let python = tool("PROJECTIONS_DJANGO_PYTHON", "python3");
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    // The Django project is in `site/`, which its own modules are imported from.
+    let site = root.join("site");
+    copy(&fixtures("django-schema").join("django"), &site, &["__pycache__"]);
+    fs::create_dir_all(site.join("extras")).unwrap();
+    fs::write(site.join("extras/__init__.py"), "").unwrap();
+    fs::write(
+        site.join("extras/models.py"),
+        "from django.db import models\n\n\nclass Badge(models.Model):\n    author = models.ForeignKey(\"schemaapp.Author\", on_delete=models.CASCADE)\n",
+    )
+    .unwrap();
+    let settings = fs::read_to_string(site.join("settings.py")).unwrap();
+    fs::write(
+        site.join("settings.py"),
+        settings.replace("INSTALLED_APPS = [\"schemaapp\"]", "INSTALLED_APPS = [\"schemaapp\", \"extras\"]"),
+    )
+    .unwrap();
+    let inputs = |apps: Value| json!({"settings": "settings", "root": "site", "apps": apps, "python": python});
+    let state = collect(root, &definition("django-schema", inputs(json!(["extras"])), json!({})), true).unwrap();
+    let tables: Vec<&str> = items(&state, "entities")
+        .iter()
+        .filter(|n| n["kind"] == "table")
+        .map(|n| n["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(tables, ["extras_badge"]);
+    // The key to the other app's table names it, but links to nothing.
+    let key = items(&state, "entities")
+        .iter()
+        .find(|n| n["data"]["type"] == "foreign-key")
+        .unwrap();
+    assert_eq!(key["data"]["target"], "table:authors");
+    assert!(!items(&state, "relationships").iter().any(|r| r["kind"] == "references"));
+    assert!(
+        state["metadata"]["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l.as_str().unwrap().starts_with("Only the apps inputs.apps names (extras)"))
+    );
+    let error = collect(root, &definition("django-schema", inputs(json!(["shop"])), json!({})), true).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("inputs.apps names shop, which no installed app is labelled"),
+        "{error:#}"
+    );
+}

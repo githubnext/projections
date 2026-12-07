@@ -57,8 +57,9 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
 /// shipped helper source runs with `go run` using the repository's Go
 /// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
-/// uses the user's own module and build caches, a private `GOPATH`, a private
-/// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOCACHE`, `GOPATH`, `GOMODCACHE`,
+/// uses the user's own module cache, the build cache the runner gives every
+/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private `GOPATH`, a private
+/// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
 /// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`.
 pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Value> {
     cx.require_trust()?;
@@ -118,6 +119,8 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
         );
         env.insert("GOMODCACHE".into(), cache.unwrap());
     }
+    // The runner gives every extractor its own build cache; without one (run by
+    // hand, or by another host), the user's, else a private one.
     if !env.contains_key("GOCACHE") {
         // The build cache only speeds builds up, so a private one is a safe fallback.
         let cache = user_setting(cx, &helper, &executable, &env, "GOCACHE")?
@@ -210,10 +213,11 @@ fn user_setting(cx: &Context, helper: &Path, executable: &str, env: &BTreeMap<St
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))
 }
 
-/// A private GOPATH, the user's module and build caches (resolved later unless
-/// granted), `GOTOOLCHAIN=local` so Go never downloads another toolchain,
-/// and any of GOCACHE, GOPATH, GOMODCACHE, GOTOOLCHAIN and GOFLAGS the definition
-/// grants through `execution.environment`.
+/// A private GOPATH, the build cache the runner gives the extractor, the user's
+/// module cache (resolved later unless granted), `GOTOOLCHAIN=local` so Go never
+/// downloads another toolchain, and any of GOCACHE, GOPATH, GOMODCACHE,
+/// GOTOOLCHAIN and GOFLAGS the definition grants through `execution.environment`
+/// (the runner's `GOCACHE` replaces a granted one).
 fn go_environment(d: &Value, cx: &Context, scratch: &Path, executable: &str) -> Result<BTreeMap<String, String>> {
     let mut env = BTreeMap::from([
         ("GOPATH".into(), scratch.join("gopath").to_string_lossy().into_owned()),
@@ -494,6 +498,20 @@ mod tests {
         let runs = go.runs.lock().unwrap();
         assert_eq!(runs.len(), 2, "granted caches need no query");
         assert_eq!(runs[1].1["GOCACHE"], "/ci/build");
+    }
+
+    #[test]
+    fn the_build_cache_the_runner_gives_is_used_without_a_grant() {
+        let runner = "/home/dev/.cache/projections/toolchains/go-build";
+        let go = fake(Some("go1.27.1"), &[("HOME", FAKE_HOME), ("GOCACHE", runner)]);
+        collect_with(&go, &["HOME"]).unwrap();
+        let runs = go.runs.lock().unwrap();
+        assert!(
+            runs.iter().all(|(argv, _)| argv[1..] != ["env", "GOCACHE"]),
+            "the user's build cache isn't asked for"
+        );
+        let (_, env) = runs.last().unwrap();
+        assert_eq!(env["GOCACHE"], runner);
     }
 
     #[test]

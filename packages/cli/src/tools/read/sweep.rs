@@ -91,8 +91,16 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
             ""
         }
     );
+    let bots = changes.iter().filter(|change| change["bot"] == true).count();
+    if let Some(note) = crate::sweep::bots::note(bots, total) {
+        let _ = writeln!(out, "{note}.");
+    }
     let mut projections = Vec::new();
-    let ranked = signal::ranked(rows.iter().copied(), &cells);
+    let ranked = signal::ranked(
+        rows.iter().copied(),
+        &cells,
+        sweep["window"].as_u64().and_then(|window| usize::try_from(window).ok()),
+    );
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
@@ -125,7 +133,7 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         .collect();
     Outcome::new(
         out,
-        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "projections": projections, "busiest": busiest}),
+        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "busiest": busiest}),
     )
 }
 

@@ -20,6 +20,30 @@ use crate::supervision::Group;
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
 
+/// How much of a process's stderr is kept in memory: its end, as a tool says
+/// why it failed last. The rest goes to the run's log, when it has one.
+const STDERR_TAIL: usize = 1024 * 1024;
+
+/// What a process may write: up to `stdout` bytes on stdout, counting on past
+/// that to `drain` bytes to say how much it wrote, and stderr of any length,
+/// its end kept and all of it written to `log`, if any, once it's longer.
+pub(super) struct Bounds<'a> {
+    pub(super) stdout: usize,
+    pub(super) drain: usize,
+    pub(super) log: Option<&'a Path>,
+}
+
+impl Bounds<'_> {
+    /// At most `stdout` bytes on stdout, and no log.
+    fn stdout(stdout: usize) -> Self {
+        Self {
+            stdout,
+            drain: stdout,
+            log: None,
+        }
+    }
+}
+
 impl Runner {
     pub fn run_argv(
         &self,
@@ -29,7 +53,20 @@ impl Runner {
         timeout_ms: u64,
         environment: &BTreeMap<String, String>,
     ) -> Result<ProcessOutput> {
-        let output = match self.run_bytes(argv, cwd, input.map(str::as_bytes), timeout_ms, environment, 8 * 1024 * 1024) {
+        self.run_bounded(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(8 * 1024 * 1024))
+    }
+
+    /// [`Runner::run_argv`] within `bounds`.
+    pub(super) fn run_bounded(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        input: Option<&str>,
+        timeout_ms: u64,
+        environment: &BTreeMap<String, String>,
+        bounds: &Bounds<'_>,
+    ) -> Result<ProcessOutput> {
+        let output = match self.run_within(argv, cwd, input.map(str::as_bytes), timeout_ms, environment, bounds) {
             Ok(output) => output,
             Err(error) => {
                 if let Some(output) = error.downcast_ref::<ProcessFailure>() {
@@ -66,6 +103,18 @@ impl Runner {
         environment: &BTreeMap<String, String>,
         maximum: usize,
     ) -> Result<(Vec<u8>, Vec<u8>)> {
+        self.run_within(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(maximum))
+    }
+
+    fn run_within(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        input: Option<&[u8]>,
+        timeout_ms: u64,
+        environment: &BTreeMap<String, String>,
+        bounds: &Bounds<'_>,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
         self.check_cancelled()?;
         ensure!((1..=300_000).contains(&timeout_ms), "Timeout must be 1-300000 ms");
         ensure!(
@@ -97,8 +146,8 @@ impl Runner {
         let stdout = child.0.stdout.take().context("Missing child stdout")?;
         let stderr = child.0.stderr.take().context("Missing child stderr")?;
         let (sender, receiver) = mpsc::channel();
-        let stdout = read_bounded(Box::new(stdout), maximum, sender.clone());
-        let stderr = read_bounded(Box::new(stderr), 64 * 1024, sender);
+        let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, bounds.drain, sender);
+        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf));
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
@@ -127,9 +176,9 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let (output, output_failure) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-        let (diagnostic, diagnostic_failure) = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
-        for message in [output_failure, diagnostic_failure].into_iter().flatten() {
+        let (output, output_failure, overflow) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
+        let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
+        if let Some(message) = output_failure {
             failure.get_or_insert(anyhow!(message));
         }
         if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
@@ -147,6 +196,7 @@ impl Runner {
                 stdout: output,
                 stderr: diagnostic,
                 timed_out,
+                overflow,
             }
             .into());
         }
@@ -322,6 +372,9 @@ pub struct ProcessFailure {
     pub(super) stderr: Vec<u8>,
     /// Whether it was stopped for running past its timeout.
     pub(super) timed_out: bool,
+    /// When it wrote more to stdout than it may, how much it wrote, if no more
+    /// than the runner counted.
+    pub(super) overflow: Option<Option<u64>>,
 }
 
 impl ProcessFailure {
@@ -334,6 +387,7 @@ impl ProcessFailure {
             stdout: Vec::new(),
             stderr: Vec::new(),
             timed_out: true,
+            overflow: None,
         }
     }
     /// Whether the process was Git, which the runner runs itself, rather
@@ -354,6 +408,33 @@ impl ProcessFailure {
         String::from_utf8_lossy(&self.stderr).into_owned()
     }
 
+    /// The process's stderr in at most about `maximum` bytes: all of it, or its
+    /// start (where the runner names the log holding all of it, and a built-in
+    /// extractor puts its error) and its end (where a tool says why it failed),
+    /// each cut at a line.
+    pub fn stderr_shown(&self, maximum: usize) -> String {
+        let stderr = self.stderr();
+        if stderr.len() <= maximum {
+            return stderr;
+        }
+        let half = maximum / 2;
+        let mut head = half;
+        while !stderr.is_char_boundary(head) {
+            head -= 1;
+        }
+        let head = stderr[..head].rfind('\n').map_or(&stderr[..head], |newline| &stderr[..=newline]);
+        let mut tail = stderr.len() - half;
+        while !stderr.is_char_boundary(tail) {
+            tail += 1;
+        }
+        let tail = &stderr[tail..];
+        let tail = tail
+            .split_once('\n')
+            .filter(|(_, rest)| !rest.is_empty())
+            .map_or(tail, |(_, rest)| rest);
+        format!("{head}[…]\n{tail}")
+    }
+
     /// A process `program` that exited (or timed out) with `message`, having written `stderr`.
     #[cfg(test)]
     pub(crate) fn exited(program: &str, message: &str, stderr: &str, timed_out: bool) -> Self {
@@ -363,16 +444,16 @@ impl ProcessFailure {
             stdout: Vec::new(),
             stderr: stderr.as_bytes().to_vec(),
             timed_out,
+            overflow: None,
         }
     }
 }
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let stderr = String::from_utf8_lossy(&self.stderr);
-        if stderr.trim().is_empty() {
+        if String::from_utf8_lossy(&self.stderr).trim().is_empty() {
             return write!(formatter, "{}", self.message);
         }
-        write!(formatter, "{}: {}", self.message, stderr.chars().take(4096).collect::<String>())
+        write!(formatter, "{}: {}", self.message, self.stderr_shown(4096))
     }
 }
 impl std::error::Error for ProcessFailure {}
@@ -393,36 +474,6 @@ impl Drop for ChildGuard {
 
 fn stop_child_group(child: &mut ChildGuard) -> Result<()> {
     child.2.stop(&mut child.0)
-}
-
-/// Reads `pipe` to its end on a thread, keeping at most `maximum` bytes; on a
-/// read failure or overflow it stops and tells `sender`, so the process is stopped.
-fn read_bounded(
-    mut pipe: Box<dyn Read + Send>,
-    maximum: usize,
-    sender: mpsc::Sender<&'static str>,
-) -> thread::JoinHandle<(Vec<u8>, Option<String>)> {
-    thread::spawn(move || -> (Vec<u8>, Option<String>) {
-        let mut output = Vec::new();
-        let mut buffer = [0; 8192];
-        loop {
-            let count = match pipe.read(&mut buffer) {
-                Ok(count) => count,
-                Err(error) => {
-                    let _ = sender.send("Process output reader failed");
-                    return (output, Some(error.to_string()));
-                }
-            };
-            if count == 0 {
-                return (output, None);
-            }
-            if output.len() + count > maximum {
-                let _ = sender.send("Process output exceeded its byte limit");
-                return (output, Some(format!("Process output exceeded {maximum} bytes")));
-            }
-            output.extend_from_slice(&buffer[..count]);
-        }
-    })
 }
 
 /// How a failure names a process: a built-in extractor by its ID, anything else

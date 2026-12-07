@@ -47,7 +47,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
       transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
       {...mark(node, emphasis)}
       opacity={node.opacity}
-      className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}`}
+      className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}${props.holdsChanges?.(node.id) ? ' pk-holds-changes' : ''}`}
       aria-label={action ? action.label : label(node, entity)}
       {...(action || drawing.selectable
         ? {

@@ -10,15 +10,20 @@ import type {Diagnostic} from '@githubnext/projections-schemas'
  * not a latency or memory guarantee.
  */
 export const limits = Object.freeze({
-  entities: 10_000,
-  relationships: 50_000,
+  entities: 250_000,
+  relationships: 500_000,
   extractionDepth: 50,
-  extractionBytes: 8 * 1024 * 1024,
-  artifactBytes: 32 * 1024 * 1024,
-  requestBytes: 128 * 1024 * 1024,
-  responseBytes: 64 * 1024 * 1024,
-  comparatorInputBytes: 64 * 1024 * 1024,
+  extractionBytes: 128 * 1024 * 1024,
+  artifactBytes: 320 * 1024 * 1024,
+  requestBytes: 641 * 1024 * 1024,
+  responseBytes: 384 * 1024 * 1024,
+  comparatorInputBytes: 320 * 1024 * 1024,
 })
+
+/** `bytes` in whole mebibytes, for messages: `128 MiB`. */
+export function mib(bytes: number): string {
+  return `${bytes / (1024 * 1024)} MiB`
+}
 
 /**
  * A semantic failure: the engine rejected the input (invalid extraction, unsupported version, ambiguous identity, a

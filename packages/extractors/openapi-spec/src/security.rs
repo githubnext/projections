@@ -2,7 +2,7 @@
 //! and the requirements each operation is under.
 
 use crate::document::{Document, Specification};
-use crate::{evidence, id_part};
+use crate::{attributes, evidence, id_part};
 use serde_json::{Map, Value, json};
 
 /// Every security scheme: `components.securitySchemes`, or Swagger's `securityDefinitions`.
@@ -17,12 +17,14 @@ pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
         .flatten()
         .filter_map(|(name, scheme)| {
             let scheme = document.resolve(scheme)?;
+            let mut data = json!({"signature": signature(scheme)});
+            attributes::set(&mut data, attributes::attributes(None, document.extensions(scheme), vec![]));
             Some(json!({
                 "id": format!("security:{}", id_part(name)),
                 "kind": "security-scheme",
                 "label": name,
                 "confidence": "authoritative",
-                "data": {"signature": signature(scheme)},
+                "data": data,
                 "evidence": evidence(source),
             }))
         })

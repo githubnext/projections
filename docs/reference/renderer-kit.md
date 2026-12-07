@@ -285,7 +285,7 @@ card's bottom for another's top.
 ### `busiestWindow`
 
 ```ts
-busiestWindow(focus: FocusCards, size: { "height": number; "width": number }, orientation: "horizontal" | "vertical"): { "x": number; "y": number }
+busiestWindow(focus: FocusCards, size: { height: number; width: number }, orientation: "horizontal" | "vertical"): { x: number; y: number }
 ```
 
 The top left corner, content units, of a window of `size` that holds the most of the changed cards whole
@@ -1701,8 +1701,8 @@ opening that can't hold every card holds as many of as it can first.
 
 | Member | Signature | Description |
 |---|---|---|
-| `cards` | `"cards": Array<ContentBox>` | Every card the view opens on. |
-| `changed` | `"changed"?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
+| `cards` | `cards: Array<ContentBox>` | Every card the view opens on. |
+| `changed` | `changed?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
 
 ### `focusedIds`
 
@@ -1716,7 +1716,7 @@ when it names none (`all`, or no request); in diff mode without a request, the c
 ### `focusStart`
 
 ```ts
-focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { "top"?: number; "x": number; "y": number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
+focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
 The opening on part of the content, `focus.cards` (a diff's changes, or what a host focuses on): `contentStart`'s on

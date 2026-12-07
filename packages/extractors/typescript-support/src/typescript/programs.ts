@@ -132,6 +132,7 @@ function configurations(
   const {root, texts, aliases, within} = files
   const result: Configuration[] = []
   const visited = new Set<string>()
+  const selected = new Set(configs.map(file => path.resolve(root, file)))
   const parseConfig = (file: string, origin: string): void => {
     if (visited.has(file)) return
     visited.add(file)
@@ -152,7 +153,11 @@ function configurations(
     const solution = !parsed.fileNames.length && references.length > 0
     result.push({origin, roots: parsed.fileNames, options: uncomposite(parsed.options, path.dirname(file)), references, solution})
     if (!parsed.fileNames.length) {
-      for (const reference of references) parseConfig(ts.resolveProjectReferencePath(reference), origin)
+      // A referenced project that is selected too is its own origin: it is parsed when its turn comes.
+      for (const reference of references) {
+        const referenced = ts.resolveProjectReferencePath(reference)
+        if (!selected.has(path.resolve(referenced))) parseConfig(referenced, origin)
+      }
     }
   }
   for (const file of configs) parseConfig(path.resolve(root, file), path.resolve(root, file))

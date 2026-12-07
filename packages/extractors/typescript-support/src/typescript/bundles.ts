@@ -1,67 +1,34 @@
 // A bundle of ambient module declarations (as dts-buddy writes) among a program's entry points, and the ambient
-// sources it is built from, which would declare everything it declares a second time (TS6200).
+// sources it was built from, which it copies: kept beside it, they would declare everything a second time (TS6200).
 import ts from 'typescript'
 
-/** What a script, a source that isn't a module, declares at its top level: modules by name, and global names. */
-interface Declared {
-  modules: Set<string>
-  globals: Set<string>
-  /** Whether it holds a statement of another kind, which no bundle stands for. */
-  other: boolean
-}
-
-/** What a source declares at its top level, unless it is a module (it imports or exports), which declares no globals. */
-function declared(file: string, text: string | undefined): Declared | undefined {
+let printer: ts.Printer | undefined
+/** A script's top-level statements as printed without comments, so formatting doesn't tell copies apart. */
+function statements(file: string, text: string | undefined): string[] | undefined {
   if (text === undefined || !/\.d\.[cm]?ts$/u.test(file)) return undefined
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false)
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  // A module (one that imports or exports) declares nothing globally, and augments rather than bundles.
   if (ts.isExternalModule(source)) return undefined
-  const found: Declared = {modules: new Set(), globals: new Set(), other: false}
-  for (const statement of source.statements) {
-    if (ts.isModuleDeclaration(statement)) {
-      ;(ts.isStringLiteral(statement.name) ? found.modules : found.globals).add(statement.name.text)
-    } else if (
-      (ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement) ||
-        ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      statement.name
-    ) {
-      found.globals.add(statement.name.text)
-    } else if (ts.isVariableStatement(statement)) {
-      for (const variable of statement.declarationList.declarations) {
-        if (ts.isIdentifier(variable.name)) found.globals.add(variable.name.text)
-        else found.other = true
-      }
-    } else {
-      found.other = true
-    }
-  }
-  return found
+  printer ??= ts.createPrinter({removeComments: true})
+  const print = printer
+  return source.statements.map(statement => print.printNode(ts.EmitHint.Unspecified, statement, source))
 }
 
 /**
- * The ambient sources among `roots` that a bundle among the `entries` supersedes: scripts that declare some of its
- * modules and nothing it doesn't declare too, as the sources it is built from do. Keeping them would declare its
- * modules twice; one that declares anything else is kept, so what the bundle uses from it still resolves.
+ * The ambient sources among `roots` a bundle among the `entries` was built from: scripts each of whose top-level
+ * statements (a `declare module` block, a global namespace) the bundle holds as they are, at least one of them a module
+ * declaration. A source that holds anything else, such as a block that merges more into a module, is kept.
  */
 export function superseded(roots: readonly string[], entries: ReadonlySet<string>, texts: ReadonlyMap<string, string>): Set<string> {
-  const bundles = roots
-    .filter(file => entries.has(file))
-    .flatMap(file => declared(file, texts.get(file)) ?? [])
-    .filter(bundle => bundle.modules.size > 0)
-  const modules = new Set(bundles.flatMap(bundle => [...bundle.modules]))
-  const globals = new Set(bundles.flatMap(bundle => [...bundle.globals]))
+  const bundled = roots.filter(file => entries.has(file)).flatMap(file => statements(file, texts.get(file)) ?? [])
+  if (!bundled.some(statement => statement.startsWith('declare module'))) return new Set()
+  const copies = new Set(bundled)
   return new Set(
     roots.filter(file => {
       if (entries.has(file)) return false
-      const source = declared(file, texts.get(file))
+      const own = statements(file, texts.get(file))
       return (
-        source !== undefined &&
-        !source.other &&
-        source.modules.size > 0 &&
-        [...source.modules].every(name => modules.has(name)) &&
-        [...source.globals].every(name => globals.has(name))
+        own !== undefined && own.some(statement => statement.startsWith('declare module')) && own.every(statement => copies.has(statement))
       )
     }),
   )

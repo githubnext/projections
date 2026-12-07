@@ -632,16 +632,16 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
   await assert.rejects(
     labels({...files, 'types/index.d.ts': bundle({bundle: ['export const main: number;']})}),
     /\x60types\/index\.d\.ts\x60 declares \x60bundle\x60, but not \x60bundle\/compiler\x60, the module its subpath \x60\.\/compiler\x60 stands for/u,
-  ) // Read with the package's tsconfig, which leaves the bundle out but includes the ambient declarations it is built
-  // from, the bundle stands for them: they would declare its modules twice (TS6200).
+  )
+  // Read with the package's tsconfig, which leaves the bundle out but includes the ambient declarations it was built
+  // from, the bundle stands for them: it copies them, so they would declare its modules twice (TS6200).
   const tsconfig = JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, include: ['src']})
-  assert.deepEqual(
-    await labels(
+  const read = async (ambient: string): Promise<string[]> =>
+    labels(
       {
         ...files,
         'tsconfig.json': tsconfig,
-        'src/ambient.d.ts':
-          "declare module 'bundle' {\n  export interface Component { destroy(): void }\n  export const mount: unknown;\n}",
+        'src/ambient.d.ts': ambient,
         'src/globals.d.ts': 'declare const VERSION: string;',
         'src/internal.d.ts': 'export type Internal = number;',
       },
@@ -649,26 +649,23 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
         tsconfig: 'tsconfig.json',
         entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts', './internal': 'src/internal.d.ts'},
       },
-    ),
-    [...expected, './internal Internal: type Internal = number'].toSorted(),
-  )
-  // One that declares anything the bundle doesn't is kept, so what the bundle uses from it still resolves.
-  await assert.rejects(
-    labels(
-      {
-        ...files,
-        'tsconfig.json': tsconfig,
-        'src/ambient.d.ts':
-          "declare module 'bundle' {\n  export interface Component { destroy(): void }\n  export const mount: unknown;\n}\ntype Extra = string;",
-        'src/internal.d.ts': 'export type Internal = number;',
-      },
-      {
-        tsconfig: 'tsconfig.json',
-        entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts', './internal': 'src/internal.d.ts'},
-      },
-    ),
-    /TS2451/u,
-  )
+    )
+  // The source the bundle copied, formatted and commented differently.
+  const source = [
+    "declare module 'bundle' {",
+    '  // Mounts a component.',
+    '  export function mount(target: string): Component;',
+    '  export interface Component {',
+    '    destroy(): void',
+    '  }',
+    '  export {};',
+    '}',
+  ].join('\n')
+  assert.deepEqual(await read(source), [...expected, './internal Internal: type Internal = number'].toSorted())
+  // A file that holds anything the bundle doesn't copy is kept, and merges into its modules as TypeScript merges it:
+  // here a block that adds to `Component`, beside the copy, whose `mount` then reads as a second overload.
+  const merged = await read(`${source}\ndeclare module 'bundle' {\n  export interface Component { extra(): void }\n}`)
+  assert.ok(merged.includes('. mount: mount(target: string): Component; mount(target: string): Component'), merged.join('\n'))
 })
 test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
   const options = {strict: false, noImplicitAny: false, skipLibCheck: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
@@ -751,6 +748,8 @@ test('without `noImplicitAny`, indexing a type that has no index signature is `a
     '  constructor(protected readonly args: T) {}',
     '  getArg(index: number) { return this.args[index]; }',
     '}',
+    // A signature for another kind of key doesn't apply: a `string` key on a number index is `any` too.
+    'export function numbered(values: {[n: number]: string}, key: string) { return values[key]; }',
   ].join('\n')
   const collect = async (compilerOptions: Json): Promise<Extraction> =>
     collectTypeScript(
@@ -768,19 +767,34 @@ test('without `noImplicitAny`, indexing a type that has no index signature is `a
     ),
     /getArg"?\(index: number\): any$/u,
   )
+  assert.match(
+    stringData(
+      state.entities.find(node => node.label === 'numbered'),
+      'signature',
+    ),
+    /\): any$/u,
+  )
   // With it, the compiler reports the index (TS7053).
   await assert.rejects(collect({...options, noImplicitAny: true}), /TS7053/u)
-  // An index signature the access finds, whose own type didn't resolve, is unresolved, not `any`.
+  // An index signature that applies to the key, whose own type didn't resolve, is unresolved, not `any`.
   const unresolved = await fixture(
     t,
     {
-      'index.ts': 'import {values} from "./values.js"; export function pick(key: string) { return values[key]; }',
-      'values.d.ts': 'export declare const values: {[key: string]: Missing};',
+      'index.ts': [
+        'import {named, values} from "./values.js";',
+        'export function pick(key: string) { return values[key]; }',
+        'export function pickNamed(key: "a" | "b") { return named[key]; }',
+      ].join('\n'),
+      'values.d.ts': 'export declare const values: {[key: string]: Missing}; export declare const named: {a: Missing; b: Missing};',
       'tsconfig.json': JSON.stringify({compilerOptions: {...options, skipLibCheck: true}, include: ['index.ts']}),
     },
     'typescript-public-api',
   )
-  await assert.rejects(collectTypeScript(unresolved), /didn't resolve: \x60the type of pick\x60/u)
+  // So is a property a literal key names, whose type didn't resolve.
+  await assert.rejects(
+    collectTypeScript(unresolved),
+    /didn't resolve: \x60the type of pick\x60 \(index\.ts:2\), \x60the type of pickNamed\x60 \(index\.ts:3\)/u,
+  )
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
   const context = await fixture(
@@ -1215,8 +1229,9 @@ test('grouped packages are each checked under their own tsconfig, even one whose
         'interface Twice { value: string }',
         'interface Twice { value: number }',
       ].join('\n'),
-      // A repository-wide tsconfig, listed first and named longer, is above every package but nearest to none.
-      'tsconfig.workspace-declarations-build.json': JSON.stringify({compilerOptions, include: []}),
+      // A repository-wide solution, listed first and named longer, is above every package but nearest to none, and a
+      // project it references that is listed too keeps its own options.
+      'tsconfig.workspace-declarations-build.json': JSON.stringify({files: [], references: [{path: './packages/lenient'}]}),
     },
     'typescript-public-api',
     {

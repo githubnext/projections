@@ -975,7 +975,7 @@ fn a_bundle_its_tsconfig_includes_still_names_the_subpaths_it_declares() {
         ("kit/tsconfig.json", r#"{"include": ["index.d.ts"]}"#),
         (
             "kit/index.d.ts",
-            "export declare const kit: number;\ndeclare module 'kit' {\n  interface Extra {}\n}\n",
+            "  export declare const kit: number;\ndeclare module 'kit' {\n  interface Extra {}\n}\n",
         ),
     ]);
     let found = proposals(root.path(), &files);

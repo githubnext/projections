@@ -137,8 +137,8 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
   the subpath. Blocks for modules the package doesn't export are ignored. A
-  tsconfig's ambient `.d.ts` file that the bundle was built from, one whose
-  modules and globals the bundle all declares, is left out of its program so
+  tsconfig's ambient `.d.ts` file that the bundle was built from, every
+  declaration of which the bundle holds as it is, is left out of its program so
   they aren't declared twice. Unbuilt output targets such as `dist/index.d.mts`
   map back to source files via `outDir` (or `declarationDir`) and `rootDir`, or
   `typesVersions`. When nothing maps a target, set `entrypoints` to the source

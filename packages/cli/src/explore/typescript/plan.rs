@@ -179,9 +179,35 @@ fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BT
 static DECLARED_MODULE: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r#"(?m)^\s*declare\s+module\s+['"]([^'"]+)['"]"#).ok());
 
-/// A top-level line that imports or exports something, which makes a declaration file a module rather than a bundle.
-static TOP_LEVEL_MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^(?:import|export)\b").ok());
+/// The text outside a declaration file's `declare module` blocks: what it declares at its top level.
+fn outside_module_blocks(text: &str, pattern: &regex::Regex) -> String {
+    let mut outside = String::new();
+    let mut rest = text;
+    while let Some(found) = pattern.find(rest) {
+        outside.push_str(&rest[..found.start()]);
+        let Some(open) = rest[found.end()..].find('{').map(|offset| found.end() + offset) else {
+            return outside;
+        };
+        let mut depth = 0usize;
+        let mut end = rest.len();
+        for (index, character) in rest[open..].char_indices() {
+            match character {
+                '{' => depth += 1,
+                '}' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        end = open + index + 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        rest = &rest[end..];
+    }
+    outside.push_str(rest);
+    outside
+}
 
 /// Whether a subpath's types are a bundle of its package's ambient module declarations (`declare module "pkg/sub"`,
 /// as dts-buddy writes) that declares no module for the subpath: the extractor finds no API for it there, so the
@@ -189,7 +215,7 @@ static TOP_LEVEL_MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
 /// A declaration file that is a module (it imports or exports at its top level) exports its own API, whatever modules
 /// it augments, so it is no bundle.
 fn undeclared(project: &Path, name: &str, export: &Export) -> bool {
-    let (Some(pattern), Some(module)) = (DECLARED_MODULE.as_ref(), TOP_LEVEL_MODULE_SYNTAX.as_ref()) else {
+    let (Some(pattern), Some(module)) = (DECLARED_MODULE.as_ref(), MODULE_SYNTAX.as_ref()) else {
         return false;
     };
     let own = |module: &str| module == name || module.strip_prefix(name).is_some_and(|rest| rest.starts_with('/'));
@@ -199,7 +225,7 @@ fn undeclared(project: &Path, name: &str, export: &Export) -> bool {
             let Ok(text) = std::fs::read_to_string(project.join(target)) else {
                 return false;
             };
-            if module.is_match(&text) {
+            if module.is_match(&outside_module_blocks(&text, pattern)) {
                 return false;
             }
             let declared: Vec<&str> = pattern

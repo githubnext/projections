@@ -1660,7 +1660,11 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(cell(1)["counts"]["added"].as_u64().map(|count| count > 0), Some(true));
     assert!(cell(1)["steps"].as_u64().unwrap() >= 1);
     let text = succeed(cli(root, &["explore", "--sweep", "-p", "prisma-schema"]));
-    assert!(text.contains("prisma-schema: changed in 1 of 2: #7 ("), "{text}");
+    // #8 only touched the README: outside its relevance hints, it checks them rather than counting toward its signal.
+    assert!(
+        text.contains("prisma-schema: changed in 1 of 1 (sampled 1 of 1 touching, 1 outside its relevance hints): #7 ("),
+        "{text}"
+    );
 
     // A projection that runs repository code is skipped without --trust; the others still sweep.
     succeed(cli(root, &["init", "tool", "--language", "node"]));
@@ -1729,19 +1733,22 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     succeed(output);
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
 
-    // Adopt looks for bookmarks across the latest sweep's range: here only #8, which didn't change the schema.
+    // Adopt looks for bookmarks across the latest sweep's range: here only #8, which touched none of the schema's
+    // relevance hints. The sweep checked them on it; adopt has nothing to bookmark there, so extracts nothing.
     succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "prisma-schema"]));
-    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
         notes.contains("Bookmarks are from the 1 change the latest sweep swept (--last 1)"),
         "{notes}"
     );
-    assert!(notes.contains("showed no change in the last 1 change,"), "{notes}");
     assert!(
-        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
+        notes.contains("prisma-schema has no bookmarks: none of the last 1 change touched its files"),
         "{notes}"
     );
+    assert!(!stderr.contains("Swept "), "{stderr}");
     // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
     // only the changes it sweeps.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
@@ -1992,7 +1999,20 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         ],
     );
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
-    assert_eq!(swept["changes"].as_array().unwrap().len(), 1, "{swept}");
+    // #7, the one change of the window that touched the schema, and #8 outside its relevance hints, to check them.
+    let numbers: Vec<&Value> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| &change["number"])
+        .collect();
+    assert_eq!(numbers, [8, 7], "{swept}");
+    let row = &swept["projections"][0];
+    assert_eq!(
+        (&row["sampled"], &row["touching"], &row["outsideHints"]),
+        (&json!(1), &json!(1), &json!(1)),
+        "{swept}"
+    );
     let note = swept["notes"][0].as_str().unwrap();
     assert!(
         note.starts_with("Each projection sampled up to 1 of the 2 changes since 20")
@@ -2003,14 +2023,14 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
-        notes.contains("Bookmarks are from the 1 change the latest sweep swept, since 20")
+        notes.contains("Bookmarks are from the 2 changes the latest sweep swept, since 20")
             && notes.contains("(--since 1d, resolved when it swept)"),
         "{notes}"
     );
-    // The change it showed nothing on was sampled from the window, and said so, not as the last one.
+    // It bookmarks the change sampled from the window that changed it, reusing the sweep's results.
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
     assert!(
-        notes.contains("prisma-schema showed no change in the 1 change sampled from the 2 changes since 20")
-            && notes.contains("Z (--since 1d), so nothing was bookmarked"),
+        notes.contains("results for prisma-schema on all 2 changes, extracting nothing again"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
@@ -3437,23 +3457,31 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     };
     // `a`: 2 of the 3 changes that touch it, spread across them (the newest and the oldest).
     assert_eq!((row("a")["sampled"].as_u64(), row("a")["touching"].as_u64()), (Some(2), Some(3)));
-    assert_eq!(numbers("a"), [1, 6]);
+    // And one of the 3 that touch none of its relevance hints (#5, the newest), to check them.
+    assert_eq!(row("a")["outsideHints"].as_u64(), Some(1));
+    assert_eq!(numbers("a"), [1, 5, 6]);
     // `b`: fewer touch it than --last, so all of them; having swept every one, it is judged: 1 of 6 changes changed it.
     assert_eq!((row("b")["sampled"].as_u64(), row("b")["touching"].as_u64()), (Some(1), Some(1)));
-    assert_eq!(numbers("b"), [4]);
+    assert_eq!(numbers("b"), [4, 6]);
     assert_eq!(row("b")["signal"], "rare", "{}", row("b"));
-    // `c`: no change touches it, so it is quiet without being extracted.
+    // `c`: no change touches it, so it is quiet; it is extracted only on one change outside its relevance hints, which
+    // checks them and didn't change it.
     assert_eq!((row("c")["sampled"].as_u64(), row("c")["touching"].as_u64()), (Some(0), Some(0)));
+    assert_eq!(
+        (row("c")["outsideHints"].as_u64(), row("c")["changedOutsideHints"].as_u64()),
+        (Some(1), Some(0))
+    );
     assert_eq!(row("c")["signal"], "quiet");
-    assert!(numbers("c").is_empty());
-    // The changes are those some candidate sampled, newest first; none only touched the README.
+    assert_eq!(numbers("c"), [6]);
+    // The changes are those some candidate sampled, newest first: #5 only touched the README, and `a` checked its
+    // hints on it; #2, which also only touched the README, none sampled.
     let changes: Vec<u64> = swept["changes"]
         .as_array()
         .unwrap()
         .iter()
         .map(|change| change["number"].as_u64().unwrap())
         .collect();
-    assert_eq!(changes, [6, 4, 1]);
+    assert_eq!(changes, [6, 5, 4, 1]);
     let notes = swept["notes"].to_string();
     assert!(
         notes.contains("Each projection sampled up to 2 of the 6 changes since 20"),
@@ -3463,23 +3491,24 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     // In text, each says what it sampled.
     let text = succeed(sweep(None));
     assert!(
-        text.contains("  github-actions-jobs-a: changed in 2 of 2 (sampled 2 of 3 touching)"),
+        text.contains("  github-actions-jobs-a: changed in 2 of 2 (sampled 2 of 3 touching, 1 outside its relevance hints)"),
         "{text}"
     );
-    assert!(text.contains("  github-actions-jobs-c: sampled 0 of 0 touching\n"), "{text}");
     assert!(
-        text.contains("none of these 6 changes touched its files, so it wasn't extracted"),
+        text.contains("  github-actions-jobs-c: sampled 0 of 0 touching, 1 outside its relevance hints\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("none of these 6 changes touched its relevance hints, and it didn't change on the 1 sampled outside them"),
         "{text}"
     );
 
-    // Streamed, `c` is finished at once, and every projection line carries its sample.
+    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample.
     let streamed = succeed(sweep(Some("--json-lines")));
     let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(lines[0]["window"], 6);
-    assert_eq!(
-        (lines[1]["type"].as_str(), lines[1]["projection"].as_str()),
-        (Some("projection"), Some("github-actions-jobs-c"))
-    );
+    let first = lines.iter().find(|line| line["type"] == "projection").unwrap();
+    assert_eq!(first["projection"], "github-actions-jobs-c", "{streamed}");
     let finished: Vec<&Value> = lines.iter().filter(|line| line["type"] == "projection").collect();
     assert_eq!(finished.len(), 3, "{streamed}");
     assert!(

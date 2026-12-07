@@ -243,7 +243,7 @@ pub struct Sample {
 impl Sample {
     /// How many of its changes touch what it reads.
     pub fn sampled(&self) -> usize {
-        self.commits.len() - self.outside.as_ref().map_or(0, Vec::len)
+        self.commits.len().saturating_sub(self.outside.as_ref().map_or(0, Vec::len))
     }
 }
 

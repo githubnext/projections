@@ -261,6 +261,11 @@ pub fn adopt_changes(
             sample.commits.clone_from(commits);
         }
     }
+    // A projection no change touched has nothing to bookmark, so adopt extracts none of its changes outside its hints.
+    for sample in sampling.samples.values_mut().filter(|sample| sample.touching == 0) {
+        sample.commits.clear();
+        sample.outside = sample.outside.as_ref().map(|_| Vec::new());
+    }
     let mut commits = sampling.commits(&pool);
     for commit in sampling.samples.values().flat_map(|sample| &sample.commits) {
         if !commits.contains(commit) {

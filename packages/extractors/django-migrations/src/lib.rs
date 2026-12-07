@@ -17,6 +17,7 @@ mod lists;
 mod migrations;
 mod python;
 mod state;
+mod swappable;
 
 pub use fields::Backend;
 

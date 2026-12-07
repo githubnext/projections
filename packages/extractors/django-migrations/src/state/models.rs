@@ -1,8 +1,8 @@
 //! Operations on models: creating, deleting and renaming them, and altering their options.
 
 use super::{Item, Model, Op, Origin, State, calls, field_of, reference, text, together};
-use crate::migrations::swappable_setting;
 use crate::python::Expr;
+use crate::swappable::swappable_setting;
 
 impl State {
     pub(super) fn create_model(&mut self, op: Op) {

@@ -5,8 +5,9 @@ mod fields;
 mod items;
 mod models;
 
-use crate::migrations::{Migration, model_label, path};
+use crate::migrations::{Migration, path};
 use crate::python::{Call, Expr, render};
+use crate::swappable::model_label;
 use std::collections::BTreeMap;
 
 /// An operation's call, its migration's app and where it is.

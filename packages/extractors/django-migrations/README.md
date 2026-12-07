@@ -68,12 +68,15 @@ them, without calling anything: a list or tuple the module assigns at its top
 level before the class (`operations = OPERATIONS`), a concatenation
 (`A + B + C`), a starred item (`*A`) and a list comprehension over literal items
 (`*[migrations.AddField(model_name=m, …) for m in MODELS if m != "site"]`),
-filtered by `==`, `!=`, `in` and `not in` comparisons with literals. A list
-built any other way, by a function's result, say, can't be read statically, and
-never fails the extraction: a migration whose `operations` can't be read applies
-none of them and is listed in `metadata.opaque` as `operations`, with why, and
-an item of `dependencies`, `replaces` or `run_before` that isn't a pair is
-passed over. Each is reported as a diagnostic.
+filtered by `==`, `!=`, `in` and `not in` comparisons with literals, which
+compare as Python's do (`True == 1`; integers exactly). A list built any other
+way (by a function's result, a comparison with a name, or from a module-level
+list a later statement may change, such as `OPS += …` or an assignment in an
+`if` block) can't be read statically, nor can one whose reading takes more than
+100,000 steps. That never fails the extraction: a migration whose `operations`
+can't be read applies none of them and is listed in `metadata.opaque` as
+`operations`, with why, and an item of `dependencies`, `replaces` or
+`run_before` that isn't a pair is passed over. Each is reported as a diagnostic.
 
 Migrations apply in their dependency order across apps: each after the
 migrations its `dependencies` name (`__first__` and `__latest__` included, and

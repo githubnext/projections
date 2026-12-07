@@ -3,7 +3,7 @@
 
 use super::lex::{Kind, Token};
 use super::parser::Parser;
-use super::{Clause, Comparison, Condition, Expr};
+use super::{Clause, Comparison, Condition, Expr, Target};
 
 impl Parser<'_> {
     /// A comprehension's clauses from its first `for`, through `close`; `None`
@@ -17,13 +17,13 @@ impl Parser<'_> {
             }
             if self.peek_name("for") {
                 self.position += 1;
-                let names = self.targets()?;
+                let target = self.target()?;
                 if !self.peek_name("in") {
                     return None;
                 }
                 self.position += 1;
                 let iterable = self.clause_part(close);
-                clauses.push(Clause::For(names, iterable));
+                clauses.push(Clause::For(target, iterable));
             } else if self.peek_name("if") {
                 self.position += 1;
                 clauses.push(Clause::If(self.condition(close)));
@@ -33,13 +33,15 @@ impl Parser<'_> {
         }
     }
 
-    /// The names a `for` binds: `name`, `a, b` or `(a, b)`.
-    fn targets(&mut self) -> Option<Vec<String>> {
+    /// What a `for` binds: `name` (or `(name)`), or the names it unpacks
+    /// each item into (`a, b`, `(a, b)`, `(a,)`); `None` for another target.
+    fn target(&mut self) -> Option<Target> {
         let bracketed = self.peek_op("(");
         if bracketed {
             self.position += 1;
         }
         let mut names = Vec::new();
+        let mut comma = false;
         while let Some(Token {
             kind: Kind::Name, text, ..
         }) = self.peek()
@@ -53,6 +55,7 @@ impl Parser<'_> {
                 break;
             }
             self.position += 1;
+            comma = true;
         }
         if bracketed {
             if !self.peek_op(")") {
@@ -60,7 +63,11 @@ impl Parser<'_> {
             }
             self.position += 1;
         }
-        (!names.is_empty()).then_some(names)
+        match (names.len(), comma) {
+            (0, _) => None,
+            (1, false) => names.pop().map(Target::Name),
+            _ => Some(Target::Unpack(names)),
+        }
     }
 
     /// Whether the position is at the end of a comprehension's clause: its

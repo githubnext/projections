@@ -6,13 +6,16 @@
 //! Nothing is called: anything else (a function's result, a condition on
 //! something other than literals) can't be read statically, and says why.
 
-use crate::python::{Clause, Comparison, Comprehension, Condition, Expr, Module, render};
+use crate::python::{Clause, Comparison, Comprehension, Condition, Expr, Module, Target, render};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 /// Nested names, concatenations and comprehensions a list is read through, at most.
 const DEPTH: usize = 32;
 /// Items a list is read to, at most.
 const LIMIT: usize = 10_000;
+/// Steps (items read, a comprehension's bindings tried) reading a list takes, at most.
+const BUDGET: usize = 100_000;
 
 type Bindings = BTreeMap<String, Expr>;
 
@@ -20,15 +23,39 @@ type Bindings = BTreeMap<String, Expr>;
 /// sees the module's assignments before it); else why they can't be read.
 pub fn read(value: &Expr, module: &Module, line: usize) -> Result<Vec<Expr>, String> {
     let mut items = Vec::new();
-    Reader { module }.sequence(value, &Bindings::new(), line, 0, &mut items)?;
+    let reader = Reader {
+        module,
+        steps: Cell::new(0),
+    };
+    reader.sequence(value, &Bindings::new(), line, 0, &mut items)?;
     Ok(items)
 }
 
 struct Reader<'a> {
     module: &'a Module,
+    steps: Cell<usize>,
 }
 
 impl Reader<'_> {
+    fn step(&self) -> Result<(), String> {
+        self.steps.set(self.steps.get() + 1);
+        if self.steps.get() > BUDGET {
+            return Err(format!("reading it takes more than {BUDGET} steps"));
+        }
+        Ok(())
+    }
+
+    /// The value the module's top-level assignment gives `name` before `line`, and that assignment's line.
+    fn lookup(&self, name: &str, line: usize) -> Result<Option<(&Expr, usize)>, String> {
+        let Some((value, at)) = self.module.value(name, line) else {
+            return Ok(None);
+        };
+        match self.module.changed(name, at, line) {
+            Some(changed) => Err(format!("{name} may be changed at line {changed}, after it is assigned")),
+            None => Ok(Some((value, at))),
+        }
+    }
+
     /// Appends the items `value` lists to `items`.
     fn sequence(&self, value: &Expr, bound: &Bindings, line: usize, depth: usize, items: &mut Vec<Expr>) -> Result<(), String> {
         if depth > DEPTH {
@@ -37,6 +64,7 @@ impl Reader<'_> {
         match value {
             Expr::List(list) | Expr::Tuple(list) | Expr::Set(list) => {
                 for item in list {
+                    self.step()?;
                     match item {
                         Expr::Starred(inner) => self.sequence(inner, bound, line, depth + 1, items)?,
                         other => push(items, substitute(other, bound))?,
@@ -52,7 +80,7 @@ impl Reader<'_> {
             }
             Expr::Name(name) => match bound.get(name) {
                 Some(value) => self.sequence(value, &Bindings::new(), line, depth + 1, items),
-                None => match self.module.value(name, line) {
+                None => match self.lookup(name, line)? {
                     Some((value, at)) => self.sequence(value, &Bindings::new(), at, depth + 1, items),
                     None => Err(format!("{name} isn't a list the module assigns before using it")),
                 },
@@ -74,18 +102,19 @@ impl Reader<'_> {
         depth: usize,
         items: &mut Vec<Expr>,
     ) -> Result<(), String> {
+        self.step()?;
         match clauses.split_first() {
             None => push(items, substitute(&comprehension.element, &bound)),
-            Some((Clause::For(names, iterable), rest)) => {
+            Some((Clause::For(target, iterable), rest)) => {
                 let mut values = Vec::new();
                 self.sequence(iterable, &bound, line, depth + 1, &mut values)?;
                 for value in values {
                     let mut inner = bound.clone();
-                    match names.as_slice() {
-                        [name] => {
+                    match target {
+                        Target::Name(name) => {
                             inner.insert(name.clone(), value);
                         }
-                        _ => match value.items() {
+                        Target::Unpack(names) => match value.items() {
                             Some(parts) if parts.len() == names.len() => {
                                 inner.extend(names.iter().cloned().zip(parts.iter().cloned()));
                             }
@@ -114,12 +143,19 @@ impl Reader<'_> {
         match comparison {
             Comparison::Equal | Comparison::NotEqual => {
                 let right = self.literal(right, bound, line)?;
-                Ok(equal(&left, &right) == (*comparison == Comparison::Equal))
+                Ok(equal(&left, &right)? == (*comparison == Comparison::Equal))
             }
             Comparison::In | Comparison::NotIn => {
                 let mut values = Vec::new();
                 self.sequence(right, bound, line, depth + 1, &mut values)?;
-                let found = values.iter().any(|value| equal(&left, value));
+                let mut found = false;
+                for value in &values {
+                    // Each member must be a literal where the list is built.
+                    if Literal::of(value).is_none() {
+                        return Err(format!("{} isn't a literal", render(value)));
+                    }
+                    found |= equal(&left, value)?;
+                }
                 Ok(found == (*comparison == Comparison::In))
             }
         }
@@ -130,16 +166,13 @@ impl Reader<'_> {
         let value = match expr {
             Expr::Name(name) => match bound.get(name) {
                 Some(value) => value.clone(),
-                None => self
-                    .module
-                    .value(name, line)
-                    .map_or_else(|| expr.clone(), |(value, _)| value.clone()),
+                None => self.lookup(name, line)?.map_or_else(|| expr.clone(), |(value, _)| value.clone()),
             },
             other => other.clone(),
         };
-        match value {
-            Expr::Str(_) | Expr::Number(_) | Expr::Bool(_) | Expr::None => Ok(value),
-            _ => Err(format!("{} isn't a literal", render(expr))),
+        match Literal::of(&value) {
+            Some(_) => Ok(value),
+            None => Err(format!("{} isn't a literal", render(expr))),
         }
     }
 }
@@ -152,14 +185,59 @@ fn push(items: &mut Vec<Expr>, item: Expr) -> Result<(), String> {
     Ok(())
 }
 
-fn equal(left: &Expr, right: &Expr) -> bool {
-    match (left, right) {
-        (Expr::Number(a), Expr::Number(b)) => match (a.replace('_', "").parse::<f64>(), b.replace('_', "").parse::<f64>()) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => a == b,
-        },
-        _ => left == right,
+/// A literal's value, as Python compares it: `True` and `False` are the integers 1 and 0.
+#[derive(PartialEq)]
+enum Literal<'a> {
+    Str(&'a str),
+    Int(i128),
+    Float(f64),
+    None,
+}
+
+impl<'a> Literal<'a> {
+    /// The literal `expr` is; `None` for anything else, or a number it can't read exactly (a complex number).
+    fn of(expr: &'a Expr) -> Option<Self> {
+        Some(match expr {
+            Expr::Str(text) => Literal::Str(text),
+            Expr::Bool(value) => Literal::Int(i128::from(*value)),
+            Expr::None => Literal::None,
+            Expr::Number(text) => {
+                let plain = text.replace('_', "").to_lowercase();
+                let (sign, digits) = match plain.strip_prefix('-') {
+                    Some(rest) => (-1, rest.to_owned()),
+                    None => (1, plain.clone()),
+                };
+                let radix = |prefix: &str, radix: u32| digits.strip_prefix(prefix).map(|d| i128::from_str_radix(d, radix));
+                if let Some(parsed) = radix("0x", 16).or_else(|| radix("0o", 8)).or_else(|| radix("0b", 2)) {
+                    Literal::Int(sign * parsed.ok()?)
+                } else if digits.contains(['.', 'e']) || digits.contains("inf") || digits.contains("nan") {
+                    Literal::Float(plain.parse().ok()?)
+                } else if digits.ends_with('j') {
+                    return None;
+                } else {
+                    Literal::Int(sign * digits.parse::<i128>().ok()?)
+                }
+            }
+            _ => return None,
+        })
     }
+}
+
+/// Whether two literals are equal, as Python's `==` says; an error where that can't be established exactly.
+fn equal(left: &Expr, right: &Expr) -> Result<bool, String> {
+    let unreadable = |expr: &Expr| format!("{} can't be compared exactly", render(expr));
+    let a = Literal::of(left).ok_or_else(|| unreadable(left))?;
+    let b = Literal::of(right).ok_or_else(|| unreadable(right))?;
+    Ok(match (&a, &b) {
+        (Literal::Int(i), Literal::Float(f)) | (Literal::Float(f), Literal::Int(i)) => {
+            // Integers beyond 2^53 don't convert to a float exactly.
+            if i.unsigned_abs() > 1 << 53 {
+                return Err(format!("{} and {} can't be compared exactly", render(left), render(right)));
+            }
+            *i as f64 == *f
+        }
+        _ => a == b,
+    })
 }
 
 /// `expr` with the names a comprehension binds replaced by their values.
@@ -197,8 +275,8 @@ fn substitute(expr: &Expr, bound: &Bindings) -> Expr {
         Expr::Comprehension(comprehension) => {
             let mut inner = bound.clone();
             for clause in &comprehension.clauses {
-                if let Clause::For(names, _) = clause {
-                    for name in names {
+                if let Clause::For(target, _) = clause {
+                    for name in target.names() {
                         inner.remove(name);
                     }
                 }
@@ -268,5 +346,69 @@ mod tests {
             operations("class Migration:\n    operations = OPS\n\nOPS = []\n").unwrap_err(),
             "OPS isn't a list the module assigns before using it"
         );
+    }
+
+    #[test]
+    fn compares_literals_as_python_does_and_unpacks_as_the_target_is_written() {
+        let one = |value: &str| operations(&format!("SKIP = 'site'\n\nclass Migration:\n    operations = {value}\n"));
+        assert_eq!(one("[op(m) for m in (1, 2) if m == True]").unwrap(), ["op(1)"]);
+        assert_eq!(
+            one("[op(m) for m in (0x10, 1.5) if m in (16.0, 3/2)]").unwrap_err(),
+            "3/2 isn't a literal"
+        );
+        assert_eq!(
+            one("[op(m) for m in (0x10, 1.5) if m in (16.0, 1.5)]").unwrap(),
+            ["op(0x10)", "op(1.5)"]
+        );
+        assert_eq!(
+            one("[op(m) for m in (9007199254740993,) if m == 9007199254740992]").unwrap(),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            one("[op(m) for m in (9007199254740993,) if m == 9007199254740992.0]").unwrap_err(),
+            "9007199254740993 and 9007199254740992.0 can't be compared exactly"
+        );
+        // A member must be a literal: a name isn't resolved where the list is built.
+        assert_eq!(
+            one("[op(m) for m in ('site',) if m not in (SKIP,)]").unwrap_err(),
+            "SKIP isn't a literal"
+        );
+        assert_eq!(one("[op(m) for m in ('site', 'rack') if m != SKIP]").unwrap(), [r#"op("rack")"#]);
+        assert_eq!(one("[op(m) for (m,) in [('Region',)]]").unwrap(), [r#"op("Region")"#]);
+        assert_eq!(one("[op(m) for (m) in ['Region']]").unwrap(), [r#"op("Region")"#]);
+        assert_eq!(one("[op(m) for m, in ['ab']]").unwrap_err(), r#""ab" doesn't unpack into m"#);
+    }
+
+    #[test]
+    fn a_list_the_module_changes_after_assigning_it_isn_t_read() {
+        let changed = |change: &str| operations(&format!("OPS = [op('a')]\n{change}\n\nclass Migration:\n    operations = OPS\n"));
+        for (change, line) in [
+            ("OPS += [op('b')]", 2),
+            ("OPS.append(op('b'))", 2),
+            ("OPS[0] = op('b')", 2),
+            ("A = OPS = []", 2),
+            ("del OPS", 2),
+            ("if FLAG: OPS = []", 2),
+            ("if FLAG:\n    pass\nelse:\n    OPS = []", 5),
+            ("for OPS in ([],):\n    pass", 2),
+        ] {
+            assert_eq!(
+                changed(change).unwrap_err(),
+                format!("OPS may be changed at line {line}, after it is assigned"),
+                "{change}"
+            );
+        }
+        // A reassignment reads the value it is built from.
+        assert_eq!(changed("OPS = OPS + [op('b')]").unwrap(), [r#"op("a")"#, r#"op("b")"#]);
+    }
+
+    #[test]
+    fn reading_a_list_takes_a_bounded_number_of_steps() {
+        let models: Vec<String> = (0..100).map(|n| format!("'m{n}'")).collect();
+        let source = format!(
+            "N = ({},)\n\nclass Migration:\n    operations = [op(a) for a in N for b in N for c in N if a == 'absent']\n",
+            models.join(", ")
+        );
+        assert_eq!(operations(&source).unwrap_err(), "reading it takes more than 100000 steps");
     }
 }

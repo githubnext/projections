@@ -5,6 +5,7 @@
 
 use crate::lists;
 use crate::python::{Call, Expr, Module, parse, render};
+use crate::swappable::{self, model_label};
 use anyhow::{Result, bail};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,50 +98,6 @@ pub fn path(expr: &Expr) -> Option<&str> {
     }
 }
 
-/// The model label a resolved reference names: a `"app.Model"` string, a
-/// swappable setting (`settings.AUTH_USER_MODEL`) an input names, or
-/// `swapper.get_model_name("app", "Model")`, which is its setting's model
-/// when an input names one, else `app.Model` (as swapper's default).
-pub fn model_label(expr: &Expr, swappable: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    match expr {
-        Expr::Str(label) => Some(label.clone()),
-        Expr::Call(call) if path(&call.function) == Some("swapper.get_model_name") => swapper_label(call, swappable),
-        other => swappable(setting(other)?),
-    }
-}
-
-/// The swappable setting a resolved reference reads, if it reads one:
-/// `settings.AUTH_USER_MODEL`'s, or `APP_MODEL_MODEL` for
-/// `swapper.get_model_name("app", "Model")` or `swapper.swappable_setting("app", "Model")`.
-pub fn swappable_setting(expr: &Expr) -> Option<String> {
-    match expr {
-        Expr::Call(call) if matches!(path(&call.function), Some("swapper.get_model_name" | "swapper.swappable_setting")) => {
-            let (app, model) = swapper_model(call)?;
-            Some(swapper_setting(&app, &model))
-        }
-        other => setting(other).map(str::to_owned),
-    }
-}
-
-/// The app label and model name a `swapper` call names.
-fn swapper_model(call: &Call) -> Option<(String, String)> {
-    let app = call.arg(0, "app_label")?.as_str()?;
-    let model = call.arg(1, "model")?.as_str()?;
-    Some((app.to_owned(), model.to_owned()))
-}
-
-/// The model a `swapper` call's app label and model name resolve to: its
-/// setting's model when an input names one, else `app.Model`.
-fn swapper_label(call: &Call, swappable: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    let (app, model) = swapper_model(call)?;
-    Some(swappable(&swapper_setting(&app, &model)).unwrap_or_else(|| format!("{app}.{model}")))
-}
-
-/// The setting swapper reads for a model: `<APP>_<MODEL>_MODEL`.
-fn swapper_setting(app: &str, model: &str) -> String {
-    format!("{}_{}_MODEL", app.to_uppercase(), model.to_uppercase())
-}
-
 /// Reads the migration `name` of `app` from `source`, at `path`. A module
 /// without a `Migration` class isn't a migration: `None`. What can't be read
 /// statically (an operations list built by code, a dependency that isn't a
@@ -207,15 +164,7 @@ pub fn read(
                 }
             }
             // `swapper.dependency("app", "Model")`: the first migration of the model's app, or the version it names.
-            Expr::Call(call) if path_of(&call.function) == Some("swapper.dependency") => {
-                let model = swapper_label(call, swappable);
-                model.as_deref().and_then(|label| label.split_once('.')).map(|(app, _)| {
-                    match call.arg(2, "version").and_then(Expr::as_str) {
-                        Some(version) => Dependency::Migration(app.to_owned(), version.to_owned()),
-                        None => Dependency::First(app.to_owned()),
-                    }
-                })
-            }
+            Expr::Call(call) if path_of(&call.function) == Some("swapper.dependency") => swappable::dependency(call, swappable),
             _ => None,
         };
         match dependency {

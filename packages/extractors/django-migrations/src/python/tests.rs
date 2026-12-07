@@ -67,7 +67,7 @@ fn reads_sums_starred_items_and_list_comprehensions() {
     assert_eq!(
         comprehension.clauses,
         [
-            Clause::For(vec!["m".into(), "n".into()], name("PAIRS")),
+            Clause::For(Target::Unpack(vec!["m".into(), "n".into()]), name("PAIRS")),
             Clause::If(Condition::Compare(
                 name("m"),
                 Comparison::NotIn,
@@ -77,6 +77,17 @@ fn reads_sums_starred_items_and_list_comprehensions() {
             Clause::If(Condition::Opaque("m.x".into())),
         ]
     );
+    let target = |source: &str| match value(source) {
+        Expr::Comprehension(comprehension) => comprehension.clauses[0].clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(target("[m for (m) in A]"), Clause::For(Target::Name("m".into()), name("A")));
+    assert_eq!(
+        target("[m for (m,) in A]"),
+        Clause::For(Target::Unpack(vec!["m".into()]), name("A"))
+    );
+    assert_eq!(target("[m for m, in A]"), Clause::For(Target::Unpack(vec!["m".into()]), name("A")));
+    assert_eq!(value("[m for [m] in A]"), Expr::Opaque("[m for [m] in A]".into()));
     // Module-level assignments are read; one that can't be is passed over.
     let module = parse("A = [1]\nB: int = 2\nC = 1,, 2\n\nclass M:\n    x = A\n", "m.py", "app.migrations").unwrap();
     assert_eq!(module.value("A", 6), Some((&Expr::List(vec![Expr::Number("1".into())]), 1)));

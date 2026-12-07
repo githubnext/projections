@@ -58,9 +58,27 @@ pub struct Comprehension {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Clause {
-    /// `for name in iterable`, or `for a, b in iterable`: the names each item binds.
-    For(Vec<String>, Expr),
+    /// `for target in iterable`.
+    For(Target, Expr),
     If(Condition),
+}
+
+/// What a comprehension's `for` binds each item to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    /// `for name in …`: the item.
+    Name(String),
+    /// `for a, b in …` or `for (a,) in …`: the item's parts, one name each.
+    Unpack(Vec<String>),
+}
+
+impl Target {
+    pub fn names(&self) -> &[String] {
+        match self {
+            Target::Name(name) => std::slice::from_ref(name),
+            Target::Unpack(names) => names,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,6 +161,9 @@ pub struct Module {
     /// The module's own `name = value` statements at its top level, in
     /// order, with their lines; those it couldn't read are left out.
     pub assignments: Vec<(String, Expr, usize)>,
+    /// The names other statements may rebind or change (`OPS += …`,
+    /// `OPS.append(…)`, an assignment in an `if` block), with their lines.
+    pub changes: Vec<(String, usize)>,
     pub classes: Vec<Class>,
 }
 
@@ -172,6 +193,14 @@ impl Module {
             .rev()
             .find(|(key, _, at)| key == name && *at < line)
             .map(|(_, value, at)| (value, *at))
+    }
+
+    /// The line of a statement that may change `name` after line `after` and before line `before`.
+    pub fn changed(&self, name: &str, after: usize, before: usize) -> Option<usize> {
+        self.changes
+            .iter()
+            .find(|(key, at)| key == name && *at > after && *at < before)
+            .map(|(_, at)| *at)
     }
 
     /// The dotted path a name or attribute path refers to: its first name
@@ -210,16 +239,70 @@ pub fn parse(source: &str, path: &str, package: &str) -> Result<Module> {
                 }
                 module.classes.push(class(line, &lines[body_start..index], source, path)?);
             }
-            // A module-level value a class may name; one that can't be read is passed over.
-            (Kind::Name, _) => {
-                if let Ok(Some(assignment)) = assignment(line, source, path) {
-                    module.assignments.push(assignment);
+            (Kind::Name, "def" | "async") | (Kind::Op, "@") => {}
+            // A block may rebind or change any name its statements do.
+            (Kind::Name, "if" | "elif" | "else" | "for" | "while" | "try" | "except" | "finally" | "with" | "match") => {
+                module.changes.extend(touched(line));
+                while index < lines.len() && lines[index].indent > 0 {
+                    module.changes.extend(touched(&lines[index]));
+                    index += 1;
                 }
             }
+            // A module-level value a class may name; one that can't be read only changes what it names.
+            (Kind::Name, _) => match assignment(line, source, path) {
+                Ok(Some(assignment)) => module.assignments.push(assignment),
+                _ => module.changes.extend(touched(line)),
+            },
             _ => {}
         }
     }
     Ok(module)
+}
+
+/// The names a statement may rebind or change, with its line: those it
+/// assigns to (`a = b = …`, `a += …`, `a[0] = …`), deletes or loops over,
+/// and one whose method it calls (`a.append(…)`).
+fn touched(line: &Line) -> Vec<(String, usize)> {
+    let tokens = &line.tokens;
+    let at = tokens[0].line;
+    let names = |tokens: &[lex::Token]| -> Vec<(String, usize)> {
+        tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Name)
+            .map(|t| (t.text.clone(), at))
+            .collect()
+    };
+    match tokens[0].text.as_str() {
+        "del" => return names(&tokens[1..]),
+        "for" | "async" => {
+            let end = tokens
+                .iter()
+                .position(|t| t.kind == Kind::Name && t.text == "in")
+                .unwrap_or(tokens.len());
+            return names(&tokens[..end]);
+        }
+        _ => {}
+    }
+    // The targets before the last assignment at the statement's own depth.
+    let mut depth = 0usize;
+    let mut last = None;
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != Kind::Op {
+            continue;
+        }
+        match token.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "==" | "<=" | ">=" | "!=" => {}
+            text if depth == 0 && text.ends_with('=') => last = Some(index),
+            _ => {}
+        }
+    }
+    let mut touched = last.map_or_else(Vec::new, |last| names(&tokens[..last]));
+    if tokens[0].kind == Kind::Name && tokens.get(1).is_some_and(|t| t.kind == Kind::Op && t.text == ".") {
+        touched.push((tokens[0].text.clone(), at));
+    }
+    touched
 }
 
 /// A `name = value` statement's name, value and line; `None` for another statement.

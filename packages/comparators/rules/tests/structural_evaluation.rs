@@ -866,3 +866,62 @@ fn table_rows_are_visible_to_expressions_as_optional_values() {
     assert!(misuse("tables.owners.row({\"id\": 1}).hasValue()").ends_with("row takes an entity"));
     assert!(misuse("entity(1) == null").ends_with("entity takes an ID"));
 }
+
+#[test]
+fn a_pair_names_each_end_once_and_says_whether_it_takes_exceptions() {
+    let extraction = extraction(
+        vec![entity("a", "package", json!({})), entity("b", "package", json!({}))],
+        vec![relationship("a", "a", "uses"), relationship("a", "b", "uses")],
+    );
+    let rules = file(
+        "rules:\n  - id: direct\n    description: d\n    enforcement: required\n    never: {select: {from: {id: a}}, reach: direct}\n  - id: transitive\n    description: d\n    enforcement: required\n    never: {select: {from: {id: b}}, reach: transitive}\n  - id: cycles\n    description: d\n    enforcement: required\n    no-cycles: {select: {}}\n",
+    );
+    let verification = verify(&rules, &extraction);
+    let direct = result(&verification, "direct");
+    assert_eq!(direct["violations"][0]["evidence"]["entities"], json!(["a"]));
+    assert_eq!(direct["violations"][1]["evidence"]["entities"], json!(["a", "b"]));
+    let takes = |id: &str| result(&verification, id)["takesExceptions"].clone();
+    assert_eq!(
+        (takes("direct"), takes("transitive"), takes("cycles")),
+        (json!(true), json!(false), json!(true))
+    );
+}
+
+#[test]
+fn a_budget_over_its_from_says_how_many_violations_it_found() {
+    let extraction = extraction(
+        vec![
+            entity("app", "package", json!({})),
+            entity("a", "package", json!({})),
+            entity("b", "package", json!({})),
+        ],
+        vec![relationship("app", "a", "uses"), relationship("app", "b", "uses")],
+    );
+    let rules = rule("never: {select: {from: {id: app}}, reach: direct}\n    exceptions:\n      - {from: app, max: 1, reason: Counted.}");
+    let found = verify(&rules, &extraction);
+    assert_eq!(
+        only(&found)["violations"][0]["rejectedBy"]["why"],
+        "2 violations on `app`, more than the budget of 1"
+    );
+}
+
+#[test]
+fn without_exceptions_another_extractor_version_changes_nothing() {
+    let rules = file(
+        "recorded-with: {extractor: x, version: '1'}\nrules:\n  - id: r\n    description: d\n    enforcement: required\n    never: {select: {}, reach: direct}\n",
+    );
+    let other = Options {
+        extractor: Some(projections_comparator_rules::structural::Recorded {
+            extractor: "x".into(),
+            version: "2".into(),
+        }),
+        ..canonical()
+    };
+    let extraction = extraction(vec![entity("a", "package", json!({}))], vec![]);
+    let verification = Rules::from_yaml(&rules)
+        .unwrap()
+        .enforce(&extraction, Completeness::default(), other)
+        .unwrap();
+    assert_eq!(verification["exceptions"]["current"], false);
+    assert_eq!(verification["enforcement"], "pass");
+}

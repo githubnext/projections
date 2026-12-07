@@ -65,6 +65,9 @@ fn rules_list_their_ids_in_the_files_order() {
 fn a_request_out_of_bounds_is_an_error() {
     let output: Value = serde_json::from_slice(&enforce(&vec![b' '; MAX_INPUT_BYTES + 1])).unwrap();
     assert_eq!(output, json!({"error": "input-size-limit at /: Input exceeds 64 MiB"}));
+    // At the limit exactly, the input is read: these bytes are no JSON.
+    let output: Value = serde_json::from_slice(&enforce(&vec![b' '; MAX_INPUT_BYTES])).unwrap();
+    assert!(output["error"].as_str().unwrap().starts_with("invalid-json at /: "), "{output}");
     let output = call(&request(json!({"protocolVersion": 1})));
     assert_eq!(
         output,

@@ -60,6 +60,44 @@ exclude_re = [
   # The rules library's `graph.components` union-find: likewise, looping while
   # a node is its own parent walks the first root's self-loop forever.
   '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',
+  # Equivalent. Whenever an operand can't be compared, the operands' types differ
+  # and aren't both numeric, so the operator's last condition already reports it.
+  "^packages/comparators/rules/src/check/operators\\.rs:78:69: replace \\|\\| with && in Walker<'_>::operator$",
+  # Equivalent. Every `@` name is one the macros bind as a comprehension variable,
+  # so it is found among the bound names first; source can't write `@`.
+  "^packages/comparators/rules/src/check/walker\\.rs:\\d+:\\d+: replace match guard name\\.starts_with\\('@'\\) with false in Walker<'_>::ident$",
+  # Equivalent. Rule coverage walks a comprehension's steps only for the five
+  # built-in macros, which accumulate into `@result` exactly where these guards look.
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace is_accumulator -> bool with true$",
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace match guard is_accumulator\\(&found\\.args\\[0\\]\\) with true in Walk<'_, '_>::comprehension$",
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace match guard is_accumulator\\(&found\\.args\\[2\\]\\) with true in Walk<'_, '_>::comprehension$",
+  # Equivalent. A function's name is an identifier, so the only expression under
+  # `/functions/<name>` ending in `/body` is its body.
+  "^packages/comparators/rules/src/coverage/instrument\\.rs:\\d+:\\d+: replace match guard !name\\.contains\\('/'\\) with true in Builder::instrument$",
+  # Equivalent. Probe nodes would share IDs, which nothing reads: checking and the
+  # condition text use the parsed expression, and cel doesn't use node IDs to run.
+  "^packages/comparators/rules/src/coverage/instrument\\.rs:\\d+:\\d+: replace \\+= with \\*= in Walk<'_, '_>::node$",
+  # Equivalent. A condition's text is extended past what the parser's spans miss:
+  # `stop` is always a token's end, at least 1; the identifier checks only matter
+  # where valid CEL never puts an identifier character; and a list's, map's or
+  # message's own token comes before its children, whose ends already reach its
+  # closing bracket.
+  "^packages/comparators/rules/src/coverage/source\\.rs:123:21: replace > with >= in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:126:44: replace - with / in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:129: replace - with \\+ in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:129: replace - with / in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:33: replace == with != in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:41: replace && with \\|\\| in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: replace \\+ with \\* in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: replace \\+ with - in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::List\\(items\\) in span$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::Map\\(map\\) in span$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::Struct\\(structure\\) in span$",
+  # Equivalent. A baseline's metadata is always null, so its object arm never runs.
+  "^packages/comparators/rules/src/interpret/finish\\.rs:\\d+:\\d+: delete match arm Value::Object\\(metadata\\) in Comparator::metadata$",
+  # Equivalent. Inconclusive items are counted only when the data has gaps, which
+  # decide the outcome first.
+  "^packages/comparators/rules/src/structural/evaluate/mod\\.rs:210:74: replace > with < in Subject<'_>::evaluate$",
 ]
 
 # The comparator module tests build a release Wasm module from source: the

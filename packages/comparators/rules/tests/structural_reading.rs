@@ -651,3 +651,28 @@ fn must_same_value_and_no_cycles_entries_have_their_own_keys() {
         )],
     );
 }
+
+#[test]
+fn namespaces_are_not_values_and_a_has_test_names_no_namespace() {
+    let must = |expression: &str| {
+        rule(&format!(
+            "must: {{select: {{kind: a}}, expression: '{expression}', message: \"'m'\"}}"
+        ))
+    };
+    let at = "/rules/0/must/expression";
+    expect(&must("prose == 1"), &[(at, "`prose` is a namespace of functions, not a value")]);
+    expect(&must("tables == 1"), &[(at, "`tables` is a namespace of functions, not a value")]);
+    // `has(nope.x)` is a test of a variable's field, not a function `nope.x.size`.
+    expect(
+        &must("has(nope.x).size() > 0"),
+        &[(at, "Unknown variable `nope`; this expression can see `item`")],
+    );
+}
+
+#[test]
+fn no_cycles_takes_only_a_selection_and_a_message() {
+    expect(
+        &rule("no-cycles: {select: {}, field: data.x}"),
+        &[("/rules/0/no-cycles/field", "Unknown field `field`; expected one of select, message")],
+    );
+}

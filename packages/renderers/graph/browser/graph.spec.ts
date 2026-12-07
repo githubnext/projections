@@ -285,7 +285,7 @@ test('a wide fan-out wraps into a block whose relationships enter and leave its 
 })
 
 test('16 reports removed together fold into one card that presents them to the host and opens in place', async ({page}) => {
-  const fold = 'pk-mass:removed:report:'
+  const fold = 'pk-mass:removed:report:report:chargebacks'
   for (const comparisonMode of ['animated', 'diff'] as const) {
     const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', comparisonMode, progress: 0})
     const card = renderer.frame.locator(`.graph-node[data-entity-id="${fold}"]`)

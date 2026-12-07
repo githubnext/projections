@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
-const fold = 'pk-mass:removed:table:'
+const fold = 'pk-mass:removed:table:table:/Bounty'
 
 test('14 tables removed together fold into one card that presents them to the host and opens in place', async ({page}) => {
   for (const comparisonMode of ['animated', 'diff'] as const) {

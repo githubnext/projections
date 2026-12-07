@@ -23,7 +23,10 @@ export type MassStatus = 'removed' | 'added'
 
 /** One fold of sibling items removed or added together. */
 export interface MassFold {
-  /** The fold card's row ID (`massFoldPrefix`). */
+  /**
+   * The fold card's row ID: `massFoldPrefix`, the status, the kind and the container's row ID, or for items with no
+   * container, its first item's (`pk-mass:removed:table:legacy`, `pk-mass:added:item:a1`).
+   */
   id: string
   /** Whether its items were removed or added: the card's status, and so its style. */
   status: MassStatus

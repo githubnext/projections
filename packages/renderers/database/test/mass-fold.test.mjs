@@ -15,7 +15,7 @@ const load = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, impo
 const before = load('prisma-partners-before.json'),
   after = load('prisma-partners-after.json')
 const model = comparisonModel(before, after, await engine.compare(before, after))
-const fold = `${massFoldPrefix}removed:table:`
+const fold = `${massFoldPrefix}removed:table:table:/Bounty`
 const noun = kind => ({singular: kind, plural: kind === 'index' ? 'indexes' : `${kind}s`})
 
 test('tables removed together are drawn as one header-only card, their foreign keys once from it', () => {

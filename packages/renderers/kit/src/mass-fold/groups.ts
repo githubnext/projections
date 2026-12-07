@@ -124,9 +124,13 @@ export function foldGroups<X extends Extraction>(
   const rows = new Map(model.entities.map(row => [row.id, row]))
   const folding: Folding<X> = {folds: new Map(), hidden: new Map(), rows: [], links: [], stands: new Map(), holders: new Map()}
   for (const {status, parent, kind, items} of groups) {
-    if (items.length < minimum) continue
+    const [first] = items
+    if (first === undefined || items.length < minimum) continue
     const side = sideOf(status)
-    const id = `${massFoldPrefix}${status}:${kind}:${parent ?? ''}`
+    // Named by its container, or at the top level (where neighbourhoods can split one status and kind into several
+    // folds) by its first item, as `CardGrid`'s are. A container is in both revisions and the item in one, so the two
+    // never meet.
+    const id = `${massFoldPrefix}${status}:${kind}:${parent ?? first}`
     const opened = open.has(id)
     // The items and every part they hold that leaves (or arrives) with them.
     const members: string[] = []

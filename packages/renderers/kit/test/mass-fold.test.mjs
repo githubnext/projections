@@ -1,6 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {comparisonModel, extractionModel, foldMassChanges, foldMassSteps, kindNoun, massFoldMinimum} from '../dist/index.js'
+import {
+  comparisonModel,
+  createGraphTransition,
+  extractionModel,
+  foldMassChanges,
+  foldMassSteps,
+  graphCardsWidth,
+  kindNoun,
+  massFoldMinimum,
+  scheduleSteps,
+} from '../dist/index.js'
+import {compare} from './engine.mjs'
 
 // A schema in a database: `users` stays; `legacy` and its 14 tables (each with a column and a key to `users`) go.
 const db = (entities, relationships) => ({protocolVersion: 0, schema: 'database/v0', entities, relationships})
@@ -193,4 +204,96 @@ test('a relationship rewired from a folded item to one that stays keeps its new 
   assert.equal(feed.before, undefined)
   assert.deepEqual([feed.after.from, feed.after.to, feed.status], ['web', 'db', 'added'])
   assert.equal(hidden.has('feed'), false)
+})
+
+// Two parents, each with a dozen children reached by a relationship that isn't containment (#620): the children are
+// top-level items, and each parent's are a fold of their own.
+const family = spec => {
+  const entities = [item('root', 'group')]
+  const relationships = []
+  for (const [parent, children] of Object.entries(spec)) {
+    entities.push(item(parent, 'parent'))
+    relationships.push(edge('root', parent, 'has'))
+    for (let number = 1; number <= children; number++) {
+      entities.push(item(`${parent}${number}`, 'item'))
+      relationships.push(edge(parent, `${parent}${number}`, 'has'))
+    }
+  }
+  return graph(entities, relationships)
+}
+const changed = (from, to) => {
+  const ids = side => new Set([...side.entities, ...side.relationships].map(row => row.id))
+  const [was, is] = [ids(from), ids(to)]
+  const change = (id, collection) =>
+    was.has(id) ? removed(id, collection) : {id, collection, before: [], after: [id], status: 'added', correspondence: 'none'}
+  const rows = (side, collection) => side[collection].map(row => row.id).filter(id => was.has(id) !== is.has(id))
+  return comparisonModel(from, to, {
+    protocolVersion: 0,
+    changes: ['entities', 'relationships'].flatMap(collection =>
+      [...new Set([...rows(from, collection), ...rows(to, collection)])].map(id => change(id, collection)),
+    ),
+    steps: [],
+  })
+}
+
+test('two folds of one status and kind in different neighbourhoods have IDs of their own', () => {
+  const cases = [
+    ['each parent gains a dozen', family({a: 0, b: 0}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
+    ['both parents arrive with a dozen', family({}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
+    ['one gains a dozen and another arrives with a dozen', family({a: 0}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
+    ['each parent loses a dozen', family({a: 12, b: 12}), family({a: 0, b: 0}), ['12 items removed', '12 items removed']],
+    ['one gains a dozen and another arrives with 11', family({a: 0}), family({a: 12, b: 11}), ['12 items added']],
+  ]
+  for (const [name, from, to, labels] of cases) {
+    const {model: folded, folds} = foldMassChanges(changed(from, to))
+    const ids = folded.entities.map(row => row.id)
+    assert.equal(new Set(ids).size, ids.length, name)
+    const links = folded.relationships.map(row => row.id)
+    assert.equal(new Set(links).size, links.length, name)
+    assert.deepEqual(
+      [...folds.values()].map(card => card.label),
+      labels,
+      name,
+    )
+    for (const [id, card] of folds) {
+      assert.ok(ids.includes(id), name)
+      // Each card stands for its own parent's children, and links to that parent alone.
+      const [parent] = card.items[0]
+      assert.ok(
+        card.items.every(child => child.startsWith(parent)),
+        name,
+      )
+      assert.deepEqual(
+        folded.relationships.filter(row => (row.before ?? row.after).to === id).map(row => (row.before ?? row.after).from),
+        [parent],
+        name,
+      )
+    }
+  }
+  assert.deepEqual(
+    [...foldMassChanges(changed(family({a: 0, b: 0}), family({a: 12, b: 12}))).folds.keys()],
+    ['pk-mass:added:item:a1', 'pk-mass:added:item:b1'],
+  )
+})
+
+test("each fold lays out as a card of its own, as the graph canvas draws two parents' children (#620)", async () => {
+  const cases = [
+    [family({a: 0, b: 0}), family({a: 12, b: 12}), 2],
+    [family({}), family({a: 12, b: 12}), 2],
+    [family({a: 0}), family({a: 12, b: 12}), 2],
+    [family({a: 12, b: 12}), family({a: 0, b: 0}), 2],
+    [family({a: 0, b: 0}), family({a: 11, b: 11}), 0],
+    [family({a: 0}), family({a: 12, b: 11}), 1],
+    [family({a: 0, b: 0}), family({a: 12, b: 0}), 1],
+  ]
+  for (const [from, to, count] of cases) {
+    const compared = comparisonModel(from, to, await compare(from, to))
+    const folding = foldMassChanges(compared)
+    const width = graphCardsWidth(folding.model.entities, {comparing: true})
+    const widths = new Map(folding.model.entities.map(row => [row.id, width]))
+    const transition = await createGraphTransition(folding.model, foldMassSteps(scheduleSteps(compared), folding), {widths})
+    const drawn = transition.diff.nodes.map(node => node.id)
+    assert.equal(folding.folds.size, count)
+    for (const id of folding.folds.keys()) assert.equal(drawn.filter(each => each === id).length, 1, id)
+  }
 })

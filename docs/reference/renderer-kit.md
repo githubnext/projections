@@ -2475,7 +2475,7 @@ One fold of sibling items removed or added together.
 
 | Member | Signature | Description |
 |---|---|---|
-| `id` | `id: string` | The fold card's row ID (`massFoldPrefix`). |
+| `id` | `id: string` | The fold card's row ID: `massFoldPrefix`, the status, the kind and the container's row ID, or for items with no container, its first item's (`pk-mass:removed:table:legacy`, `pk-mass:added:item:a1`). |
 | `items` | `items: Array<string>` | The sibling entity rows it folds, in the model's order. |
 | `kind` | `kind: string` | The folded items' kind, which the card takes. |
 | `label` | `label: string` | The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. |

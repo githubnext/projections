@@ -90,6 +90,7 @@ function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFi
     docsOnly,
     paths: files.map(file => file.path),
     mutants: facts.mutants,
+    coverageWatch: facts.coverageWatch,
     touched,
     reached: reach(facts.units, touched, tested),
   }

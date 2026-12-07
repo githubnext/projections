@@ -187,8 +187,10 @@ test('the facts come from the repository', () => {
   for (const suite of Object.keys(rules.browser.suites)) assert.ok(suites.includes(suite), suite)
   assert.ok(facts.browserSuites.find(suite => suite.path === 'packages/host/core')?.uses.includes('tools/storybook'))
   assert.ok(facts.harnessRenderers.includes('database') && !facts.harnessRenderers.includes('kit'))
-  assert.deepEqual(facts.coverage, ['packages/engine', 'packages/comparators/default'])
+  assert.deepEqual(facts.coverage, ['packages/engine', 'packages/comparators/default', 'packages/comparators/rules'])
+  assert.ok(facts.coverageWatch.includes('packages/cli/src/record.rs'))
   assert.ok(facts.mutants.examine.includes('packages/engine/src/**/*.rs'))
+  assert.ok(facts.mutants.examine.includes('packages/cli/src/verification.rs'))
 })
 
 test('TOML arrays skip comments and read either quote', () => {

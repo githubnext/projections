@@ -24,10 +24,12 @@ export interface RepoFacts {
   browserSuites: BrowserSuite[]
   /** packages/renderers/<name> directories with a scenarios.json: the renderers the harness runs. */
   harnessRenderers: string[]
-  /** .cargo/mutants.toml's examine_globs and exclude_globs. */
+  /** The examine_globs and exclude_globs of the cargo-mutants configurations (.cargo/mutants*.toml). */
   mutants: {examine: string[]; exclude: string[]}
-  /** The crates `npm run test:rust:coverage` measures (its `-p` arguments). */
+  /** The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them: those without `watch`. */
   coverage: string[]
+  /** The files whose change runs a coverage gate: the `watch` globs of .cargo/coverage.json. */
+  coverageWatch: string[]
   generators: Generator[]
   /**
    * Files and directories read by path that the manifests don't declare: what crates read at build or test time
@@ -46,6 +48,10 @@ export interface FileInput {
 
 interface Manifest {
   scripts?: Record<string, string>
+}
+
+interface CoverageConfig {
+  gates: {packages: string[]; watch?: string[]}[]
 }
 
 /** The workspaces a script names with `--workspace <name>`. */
@@ -130,8 +136,12 @@ export function repoFacts(root: string): RepoFacts {
     .filter(entry => entry.isDirectory() && existsSync(join(renderers, entry.name, 'scenarios.json')))
     .map(entry => entry.name)
     .toSorted()
-  const mutants = readText(root, '.cargo/mutants.toml') ?? ''
-  const coverage = [...script('.', 'test:rust:coverage').matchAll(/-p (\S+)/gu)].flatMap(match => findUnit(units, match[1]!)?.path ?? [])
+  const mutants = readdirSync(join(root, '.cargo'))
+    .filter(name => /^mutants.*\.toml$/u.test(name))
+    .toSorted()
+    .map(name => readText(root, `.cargo/${name}`) ?? '')
+  const gates = readJson<CoverageConfig>(root, '.cargo/coverage.json')?.gates ?? []
+  const coverage = gates.filter(gate => !gate.watch).flatMap(gate => gate.packages.flatMap(name => findUnit(units, name)?.path ?? []))
   return {
     units,
     browserSuites: units
@@ -141,8 +151,12 @@ export function repoFacts(root: string): RepoFacts {
         uses: [...workspacesNamed(units, script(unit.path, 'test:browser')), ...underTestDir(root, units, unit.path)],
       })),
     harnessRenderers,
-    mutants: {examine: tomlStrings(mutants, 'examine_globs'), exclude: tomlStrings(mutants, 'exclude_globs')},
+    mutants: {
+      examine: mutants.flatMap(text => tomlStrings(text, 'examine_globs')),
+      exclude: mutants.flatMap(text => tomlStrings(text, 'exclude_globs')),
+    },
     coverage,
+    coverageWatch: gates.flatMap(gate => gate.watch ?? []),
     generators,
     fileInputs: [...crateFileInputs(root, units), ...scenarioInputs(root, harnessRenderers)],
   }

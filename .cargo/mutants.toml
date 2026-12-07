@@ -1,9 +1,11 @@
-# cargo-mutants configuration for the core Rust Engine and the default
-# comparator. Policy (packages/engine/TESTING.md): kill every viable mutant with a
-# behavioral test; exclude only equivalent or natively untestable mutants, each
-# with a reason.
+# cargo-mutants configuration for the core Rust Engine, the default comparator
+# and the rules comparator. Policy (packages/engine/TESTING.md): kill every
+# viable mutant with a behavioral test; exclude only equivalent or natively
+# untestable mutants, each with a reason. The CLI's structural verification has
+# its own configuration, .cargo/mutants-cli.toml, since its tests need other
+# arguments.
 
-examine_globs = ["packages/engine/src/**/*.rs", "packages/comparators/default/src/**/*.rs"]
+examine_globs = ["packages/engine/src/**/*.rs", "packages/comparators/default/src/**/*.rs", "packages/comparators/rules/src/**/*.rs"]
 
 exclude_globs = [
   # Compiled only for wasm32, so native tests cannot reach them. The Engine ABI
@@ -11,7 +13,12 @@ exclude_globs = [
   # runtime's tests against the built module.
   "packages/engine/src/wasm.rs",
   "packages/comparators/default/src/wasm.rs",
+  "packages/comparators/rules/src/wasm.rs",
 ]
+
+# The rules comparator's `editing` feature (what the editor's module links) is
+# tested natively too. The other crates' only feature, `abi`, is on by default.
+all_features = true
 
 # packages/engine/verified is not examined here: Verus proves it for every input, and
 # its own mutation check (packages/engine/verified/scripts/mutants.mjs) plants a bug in
@@ -40,7 +47,18 @@ exclude_re = [
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',
 ]
 
-# The comparator module test builds a release Wasm module from source to inspect
-# its imports and exports; it does not observe behavior and only reaches
-# wasm.rs, which is excluded above.
-additional_cargo_test_args = ["--", "--skip", "module_has_zero_imports_and_the_comparator_abi_exports"]
+# The comparator module tests build a release Wasm module from source: the
+# default comparator's inspects its imports and exports, and the rules
+# comparator's run it in the sandbox and compare it with the native result, so
+# a mutant changes both sides. They only add wasm.rs, which is excluded above.
+additional_cargo_test_args = [
+  "--",
+  "--skip",
+  "module_has_zero_imports_and_the_comparator_abi_exports",
+  "--skip",
+  "the_module_runs_the_rules_in_the_sandbox",
+  "--skip",
+  "rules_stay_within_their_sandboxed_regression_ceilings",
+  "--skip",
+  "structural_rules_run_in_the_sandbox",
+]

@@ -39,7 +39,7 @@
     "test:rust:nextest": "cargo nextest run --locked --workspace --no-fail-fast && cargo test --locked --workspace --doc && npm run test:rust:checks",
     "test:rust:checks": "npm run test:rust:rules-coverage && cargo fmt --all -- --check && cargo clippy --all-targets --locked -- -D warnings",
     "test:rust:rules-coverage": "node tools/scripts/rules-coverage.mjs",
-    "test:rust:coverage": "cargo llvm-cov --locked -p projections-engine -p projections-comparator-default --fail-under-lines 98 --fail-under-regions 98 --show-missing-lines -- --skip module_has_zero_imports_and_the_comparator_abi_exports",
+    "test:rust:coverage": "node --test tools/scripts/rust-coverage.test.mjs && node tools/scripts/rust-coverage.mjs",
     "test:rust:mutants": "cargo mutants",
     "typecheck": "node tools/scripts/workspaces.mjs typecheck",
     "lint": "node tools/scripts/lint.mjs --quiet",

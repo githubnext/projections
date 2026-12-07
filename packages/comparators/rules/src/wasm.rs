@@ -71,6 +71,21 @@ pub unsafe extern "C" fn projections_rules_enforce(pointer: i32, length: i32) ->
     ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
 }
 
+/// Records structural rules' exceptions from one extraction: the input and
+/// output, packed as `projections_compare`'s, are [`structural::record`]'s.
+///
+/// # Safety
+/// As `projections_compare`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn projections_rules_record(pointer: i32, length: i32) -> i64 {
+    let input = match usize::try_from(length) {
+        Ok(length) if pointer != 0 => unsafe { std::slice::from_raw_parts(pointer as u32 as *const u8, length) },
+        _ => &[],
+    };
+    let output = Box::leak(structural::record(input).into_boxed_slice());
+    ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
+}
+
 /// Runs structural rules' tests: the input and output, packed as
 /// `projections_compare`'s, are [`structural::test`]'s.
 ///

@@ -15,7 +15,8 @@
 //! `projections_rules_inspect`, which checks a rules file, and
 //! `projections_rules_cover`, which compares with rule coverage
 //! ([`ComparatorModule::compare_with_coverage`]), and the structural rules
-//! entry points `projections_rules_enforce` and `projections_rules_test`
+//! entry points `projections_rules_enforce`, `projections_rules_record` and
+//! `projections_rules_test`
 //! ([`ComparatorModule::structural`]).
 //!
 //! Every run uses a fresh instance in a fresh store with no host functions, a
@@ -110,6 +111,8 @@ pub const RULES_INSPECT_EXPORT: &str = "projections_rules_inspect";
 pub const RULES_COVER_EXPORT: &str = "projections_rules_cover";
 /// The rules interpreter's export that enforces structural rules against one extraction.
 pub const RULES_ENFORCE_EXPORT: &str = "projections_rules_enforce";
+/// The rules interpreter's export that records structural rules' exceptions from one extraction.
+pub const RULES_RECORD_EXPORT: &str = "projections_rules_record";
 /// The rules interpreter's export that runs structural rules' tests.
 pub const RULES_TEST_EXPORT: &str = "projections_rules_test";
 

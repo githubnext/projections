@@ -7,8 +7,9 @@
 //! `docs/contracts/structural-rules.md`.
 //!
 //! The rules interpreter module (`rules.wasm`) exports this as
-//! `projections_rules_enforce` and `projections_rules_test`, so every host
-//! runs structural rules in the same sandbox as comparator rules.
+//! `projections_rules_enforce`, `projections_rules_record` and
+//! `projections_rules_test`, so every host runs structural rules, and records
+//! their exceptions, in the same sandbox as comparator rules.
 
 mod cel;
 mod evaluate;
@@ -16,6 +17,7 @@ mod except;
 mod glob;
 mod model;
 mod read;
+pub mod recording;
 mod suite;
 
 pub use evaluate::{Completeness, MAX_VIOLATIONS};
@@ -118,6 +120,24 @@ fn respond(result: Result<Value, (bool, Failure)>) -> Vec<u8> {
     serde_json::to_vec(&output).expect("JSON values serialize")
 }
 
+fn completeness(request: &Value) -> Result<Completeness, Failure> {
+    match request.get("completeness") {
+        None | Some(Value::Null) => Ok(Completeness::default()),
+        Some(value) => Completeness::parse(value).map_err(|message| fail("invalid-input", "/completeness", &message)),
+    }
+}
+
+/// The extractor and identity version a request names, as `{id, version}`.
+fn extractor(request: &Value) -> Option<Recorded> {
+    match (request["extractor"]["id"].as_str(), request["extractor"]["version"].as_str()) {
+        (Some(id), Some(version)) => Some(Recorded {
+            extractor: id.to_owned(),
+            version: version.to_owned(),
+        }),
+        _ => None,
+    }
+}
+
 /// `projections_rules_enforce`: the input is
 /// `{"protocolVersion": 0, "rules": "<YAML>", "extraction", "canonicalInputs"?, "strict"?, "completeness"?, "extractor"?: {id, version}}`,
 /// the output `{"verification": {completenessDeclared, selectors, enforcement, results, rulesDigest}}`,
@@ -126,17 +146,8 @@ pub fn enforce(input: &[u8]) -> Vec<u8> {
     respond((|| {
         let request = request(input).map_err(|failure| (false, failure))?;
         let rules = Rules::from_yaml(rules_text(&request).map_err(|failure| (false, failure))?).map_err(|failure| (true, failure))?;
-        let completeness = match request.get("completeness") {
-            None | Some(Value::Null) => Completeness::default(),
-            Some(value) => Completeness::parse(value).map_err(|message| (false, fail("invalid-input", "/completeness", &message)))?,
-        };
-        let extractor = match (request["extractor"]["id"].as_str(), request["extractor"]["version"].as_str()) {
-            (Some(id), Some(version)) => Some(Recorded {
-                extractor: id.to_owned(),
-                version: version.to_owned(),
-            }),
-            _ => None,
-        };
+        let completeness = completeness(&request).map_err(|failure| (false, failure))?;
+        let extractor = extractor(&request);
         let options = Options {
             canonical_inputs: request["canonicalInputs"].as_bool().unwrap_or(false),
             strict: request["strict"].as_bool().unwrap_or(false),
@@ -146,6 +157,31 @@ pub fn enforce(input: &[u8]) -> Vec<u8> {
             .enforce(&request["extraction"], completeness, options)
             .map_err(|failure| (false, failure))?;
         Ok(json!({"verification": verification}))
+    })())
+}
+
+/// `projections_rules_record`: the input is
+/// `{"protocolVersion": 0, "rules": "<YAML>", "extraction", "canonicalInputs": true, "completeness"?, "extractor"?: {id, version}, "add"?}`,
+/// the output `{"recording": {text, removed, moved, lowered, added, undecided}}` ([`recording::record`]),
+/// `{"diagnostics"}` or `{"error"}`. Only an extraction made with the definition's canonical inputs is recorded from.
+pub fn record(input: &[u8]) -> Vec<u8> {
+    respond((|| {
+        let request = request(input).map_err(|failure| (false, failure))?;
+        let text = rules_text(&request).map_err(|failure| (false, failure))?;
+        if request["canonicalInputs"] != true {
+            return Err((
+                false,
+                fail(
+                    "invalid-input",
+                    "/canonicalInputs",
+                    "Recording needs an extraction made with the definition's own inputs",
+                ),
+            ));
+        }
+        let completeness = completeness(&request).map_err(|failure| (false, failure))?;
+        let extractor = extractor(&request);
+        let recording = recording::record(text, &request["extraction"], completeness, extractor.as_ref(), request["add"] == true)?;
+        Ok(json!({"recording": recording.to_json()}))
     })())
 }
 

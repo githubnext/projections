@@ -102,6 +102,7 @@ for (const [name, kind] of [
   ['projections_compare', 'function'],
   ['projections_rules_inspect', 'function'],
   ['projections_rules_enforce', 'function'],
+  ['projections_rules_record', 'function'],
   ['projections_rules_test', 'function'],
 ]) {
   if (exports.get(name) !== kind) throw new Error(`Comparator module must export ${kind} ${name}`)

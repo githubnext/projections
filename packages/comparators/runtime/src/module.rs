@@ -4,7 +4,7 @@ use super::error::ComparatorError;
 use super::limiter::Limiter;
 use super::{
     ALLOC_EXPORT, COMPARE_EXPORT, DEFAULT_MAX_INPUT_BYTES, LISTED_IMPORTS, Limits, MAX_TABLE_ELEMENTS, MEMORY_EXPORT, RULES_COVER_EXPORT,
-    RULES_ENFORCE_EXPORT, RULES_INSPECT_EXPORT, RULES_TEST_EXPORT,
+    RULES_ENFORCE_EXPORT, RULES_INSPECT_EXPORT, RULES_RECORD_EXPORT, RULES_TEST_EXPORT,
 };
 use serde_json::{Map, Value};
 use std::fmt;
@@ -252,14 +252,14 @@ impl ComparatorModule {
     }
 
     /// Runs one of the rules interpreter's structural rules entry points
-    /// (`projections_rules_enforce` or `projections_rules_test`) on JSON input,
+    /// (`projections_rules_enforce`, `projections_rules_record` or `projections_rules_test`) on JSON input,
     /// in the same sandbox and under the same limits as a comparison. The
     /// module must be the interpreter itself ([`ComparatorModule::load`]); its
     /// `{"error"}` becomes [`ComparatorError::Comparator`], and any other
     /// output object (the result, or the rules file's `{"diagnostics"}`) is
     /// returned.
     pub fn structural(&self, export: &'static str, input: &Value, limits: &Limits) -> Result<Map<String, Value>, ComparatorError> {
-        if export != RULES_ENFORCE_EXPORT && export != RULES_TEST_EXPORT {
+        if ![RULES_ENFORCE_EXPORT, RULES_RECORD_EXPORT, RULES_TEST_EXPORT].contains(&export) {
             return Err(ComparatorError::MissingExport(export));
         }
         if !matches!(self.kind, Kind::WebAssembly) {

@@ -19,7 +19,8 @@
 //!
 //! The same module evaluates structural rules ([`structural`]): rules over one
 //! extraction, which the projection step enforces, exported as
-//! `projections_rules_enforce` and `projections_rules_test`.
+//! `projections_rules_enforce`, `projections_rules_record` and
+//! `projections_rules_test`.
 
 #[doc(hidden)]
 pub mod check;

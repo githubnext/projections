@@ -63,7 +63,10 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let sources = named_or(inputs, &["sources"], under(".", &["**/*.java", "**/*.kt"]));
+    let mut sources = globs(inputs, &["sources"]);
+    if sources.is_empty() {
+        sources = under(".", &["**/*.java", "**/*.kt"]);
+    }
     named_or(inputs, &["snapshot"], sources)
 }
 

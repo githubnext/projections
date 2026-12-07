@@ -61,7 +61,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let include = named(inputs, &["include"]);
+    let include = globs(inputs, &["include"]);
     if !include.is_empty() {
         return include;
     }

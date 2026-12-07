@@ -34,7 +34,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
     // Every file is on the map, unless it names those it maps.
-    named(inputs, &["include"])
+    globs(inputs, &["include"])
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

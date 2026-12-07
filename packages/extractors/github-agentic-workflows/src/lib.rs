@@ -65,12 +65,18 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let paths = named(inputs, &["paths"]);
+    let mut paths = globs(inputs, &["paths"]);
     if paths.is_empty() {
-        under(".", &[".github/workflows/**/*.md"])
-    } else {
-        paths
+        paths = under(".", &[".github/workflows/**/*.md"]);
     }
+    // Each workflow's compiled lock file beside it, which it reads too.
+    let locks: Vec<String> = paths
+        .iter()
+        .filter_map(|path| path.strip_suffix(".md"))
+        .map(|path| format!("{path}.lock.yml"))
+        .collect();
+    paths.extend(locks);
+    paths
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

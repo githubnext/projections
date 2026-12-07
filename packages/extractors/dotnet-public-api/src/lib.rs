@@ -46,7 +46,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if !snapshot.is_empty() {
         return snapshot;
     }
-    let directory = inputs["project"].as_str().map_or_else(|| ".".to_owned(), parent);
+    let directory = path(inputs, "project").map_or_else(|| ".".to_owned(), |project| parent(&project));
     let mut hints = under(&directory, &["**/*.cs", "**/*.csproj"]);
     hints.extend(under(".", &["**/Directory.Build.props", "**/Directory.Packages.props"]));
     hints

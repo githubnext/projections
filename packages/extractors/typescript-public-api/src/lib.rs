@@ -48,10 +48,10 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if configurations.is_empty() {
         return under(".", SOURCES);
     }
-    // Each configuration's directory: its project's sources, packages and configuration.
+    // Each configuration, whatever it is called, and its directory: its project's sources, packages and configuration.
     configurations
         .iter()
-        .flat_map(|tsconfig| under(&parent(tsconfig), SOURCES))
+        .flat_map(|tsconfig| [vec![tsconfig.clone()], under(&parent(tsconfig), SOURCES)].concat())
         .collect()
 }
 

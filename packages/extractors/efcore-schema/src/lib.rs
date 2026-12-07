@@ -56,6 +56,13 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if !snapshot.is_empty() {
         return snapshot;
     }
+    // Without a project to build, it reads the assembly the inputs name.
+    if inputs.get("project").is_none() {
+        let assembly = named(inputs, &["assembly"]);
+        if !assembly.is_empty() {
+            return assembly;
+        }
+    }
     // Its model is the context's, built from entities that often live in other projects than the application's, so
     // the hints follow EF Core's conventions across the project rather than the application's directory.
     under(

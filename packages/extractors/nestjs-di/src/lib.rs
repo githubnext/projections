@@ -43,10 +43,10 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
         return snapshot;
     }
     // The application's directory: its tsconfig's, else the one holding its bootstrap file's `src`.
-    let directory = match (inputs["tsconfig"].as_str(), inputs["entry"].as_str()) {
-        (Some(tsconfig), _) => parent(tsconfig),
+    let directory = match (path(inputs, "tsconfig"), path(inputs, "entry")) {
+        (Some(tsconfig), _) => parent(&tsconfig),
         (None, Some(entry)) => {
-            let directory = parent(entry);
+            let directory = parent(&entry);
             if directory == "src" {
                 ".".to_owned()
             } else {

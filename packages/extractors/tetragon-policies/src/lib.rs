@@ -77,13 +77,14 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     );
     let rendered = ["helm", "kustomize"]
         .iter()
-        .filter_map(|tool| inputs[*tool][if *tool == "helm" { "chart" } else { "path" }].as_str())
-        .map(str::to_owned)
+        .filter_map(|tool| path(&inputs[*tool], if *tool == "helm" { "chart" } else { "path" }))
         .collect::<Vec<_>>();
     if inputs.get("paths").is_none() && inputs.get("renderedManifestsPath").is_none() && rendered.is_empty() {
         hints.extend(under(".", &["**/*.yaml", "**/*.yml"]));
     }
     hints.extend(rendered);
+    // The values files a Helm chart is rendered with.
+    hints.extend(named(&inputs["helm"], &["values"]));
     hints
 }
 

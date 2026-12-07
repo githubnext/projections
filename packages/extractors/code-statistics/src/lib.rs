@@ -80,7 +80,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
     // Every file counts, unless it names those it counts.
-    named(inputs, &["include"])
+    globs(inputs, &["include"])
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

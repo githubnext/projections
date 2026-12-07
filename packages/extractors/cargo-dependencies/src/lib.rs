@@ -38,7 +38,7 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let manifest = parent(inputs["manifestPath"].as_str().unwrap_or("Cargo.toml"));
+    let manifest = parent(&path(inputs, "manifestPath").unwrap_or_else(|| "Cargo.toml".to_owned()));
     named_or(inputs, &["metadataPath"], under(&manifest, &["**/Cargo.toml", "Cargo.lock"]))
 }
 

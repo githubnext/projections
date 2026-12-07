@@ -4,11 +4,31 @@
 //! `projections explore --sweep` samples the changes that touch them, and a few that don't, so a hint that misses
 //! files the extractor reads shows. Each built-in declares its own default from its inputs, beside its descriptor, and a
 //! definition's `relevance` replaces it.
+//!
+//! A path an input names is a literal, and an input's globs are the SDK's ([`crate::paths::glob`]: only `*`, `**` and
+//! `?` are special), while hints are globs where `[`, `]`, `{` and `}` are special too: [`named`], [`path`] and
+//! [`under_input`] escape what an input names ([`literal`]), and [`globs`] what it matches ([`glob`]).
 
 use serde_json::Value;
 
-/// `patterns` within `directory`, a path relative to the project: the patterns themselves for the project (`.` or
-/// empty).
+/// `path` as a hint naming exactly it: each of `*?[]{}` in a one-character class.
+pub fn literal(path: &str) -> String {
+    escape(path, &['*', '?', '[', ']', '{', '}'])
+}
+
+/// An SDK glob ([`crate::paths::glob`]) as a hint matching the same paths: `[]{}`, literal there, escaped.
+pub fn glob(pattern: &str) -> String {
+    escape(pattern, &['[', ']', '{', '}'])
+}
+
+fn escape(text: &str, special: &[char]) -> String {
+    text.chars()
+        .map(|c| if special.contains(&c) { format!("[{c}]") } else { c.to_string() })
+        .collect()
+}
+
+/// `patterns` within `directory`, a path relative to the project already escaped as a hint ([`literal`], [`path`],
+/// [`parent`] of either): the patterns themselves for the project (`.` or empty).
 pub fn under(directory: &str, patterns: &[&str]) -> Vec<String> {
     let directory = normalize(directory);
     patterns
@@ -25,11 +45,28 @@ pub fn under(directory: &str, patterns: &[&str]) -> Vec<String> {
 
 /// `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it.
 pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String> {
-    under(inputs[name].as_str().unwrap_or("."), patterns)
+    under(&path(inputs, name).unwrap_or_default(), patterns)
 }
 
-/// The paths `inputs` names under `names`, in order, each a string or an array of strings.
+/// The path the input `name` names, as a hint naming exactly it ([`literal`]).
+pub fn path(inputs: &Value, name: &str) -> Option<String> {
+    inputs[name].as_str().map(|path| literal(&normalize(path)))
+}
+
+/// The globs `inputs` names under `names` ([`crate::paths::glob`]), as hints matching the same paths ([`glob`]).
+pub fn globs(inputs: &Value, names: &[&str]) -> Vec<String> {
+    strings(inputs, names).iter().map(|pattern| glob(&normalize(pattern))).collect()
+}
+
+/// The paths `inputs` names under `names`, in order, each a string or an array of strings, as hints naming exactly
+/// them ([`literal`]).
 pub fn named(inputs: &Value, names: &[&str]) -> Vec<String> {
+    strings(inputs, names).iter().map(|path| literal(&normalize(path))).collect()
+}
+
+/// The strings `inputs` holds under `names`, in order, each a string or an array of strings, those naming nothing
+/// (the project itself) left out.
+fn strings(inputs: &Value, names: &[&str]) -> Vec<String> {
     names
         .iter()
         .flat_map(|name| match &inputs[*name] {
@@ -37,8 +74,7 @@ pub fn named(inputs: &Value, names: &[&str]) -> Vec<String> {
             Value::Array(paths) => paths.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
             _ => Vec::new(),
         })
-        .map(|path| normalize(&path))
-        .filter(|path| !path.is_empty())
+        .filter(|path| !normalize(path).is_empty())
         .collect()
 }
 
@@ -96,5 +132,16 @@ mod tests {
         assert_eq!(named_or(&inputs, &["missing"], under(".", &["x"])), ["x"]);
         assert_eq!(parent("db/schema.rb"), "db");
         assert_eq!(parent("Gemfile.lock"), ".");
+    }
+
+    #[test]
+    fn what_inputs_name_is_escaped_as_hints() {
+        // A literal path names exactly itself; an SDK glob keeps its `*`, `**` and `?`, and nothing else.
+        let inputs = json!({"page": "app/[id]/page.tsx", "include": ["src/{a,b}/**/*.ts?"], "root": "web/[slug]"});
+        assert_eq!(named(&inputs, &["page"]), ["app/[[]id[]]/page.tsx"]);
+        assert_eq!(literal("a*b?.{c}"), "a[*]b[?].[{]c[}]");
+        assert_eq!(globs(&inputs, &["include"]), ["src/[{]a,b[}]/**/*.ts?"]);
+        assert_eq!(under_input(&inputs, "root", &["mix.exs"]), ["web/[[]slug[]]/mix.exs"]);
+        assert_eq!(path(&inputs, "page").map(|page| parent(&page)).as_deref(), Some("app/[[]id[]]"));
     }
 }

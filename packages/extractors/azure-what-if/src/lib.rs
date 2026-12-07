@@ -69,7 +69,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
         .filter(|path| !path.contains('='))
         .collect();
     if inputs.get("whatIfJsonPath").is_none() {
-        let directory = inputs["templateFile"].as_str().map_or_else(|| ".".to_owned(), parent);
+        let directory = path(inputs, "templateFile").map_or_else(|| ".".to_owned(), |file| parent(&file));
         hints.extend(under(&directory, &["**/*.bicep", "**/*.bicepparam"]));
     }
     hints

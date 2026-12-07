@@ -1591,6 +1591,71 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
     // Scope still wins over hints.
     schema["execution"] = json!({"scope": ["db/schema.rb"]});
     assert!(matches!(footprint(&schema), Footprint::Scope(_)));
+    // Hints that all leave the repository still hint, and no change in it touches them.
+    let mut beyond = builtin("go-dependencies", json!({}));
+    beyond["relevance"] = json!(["../shared/**"]);
+    assert!(matches!(footprint(&beyond), Footprint::Hints(_)));
+    assert!(touching(&beyond, &["go.mod", "shared/a.go"]).is_empty());
+    // What inputs name is matched as they mean it: a literal `[id]` directory, an SDK glob's `[` and `{`.
+    let routes = ["src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/{a}/x.rs"];
+    assert_eq!(
+        touching(
+            &builtin("code-statistics", json!({"include": ["src/app/[id]/**", "lib/{a}/*.rs"]})),
+            &routes
+        ),
+        ["src/app/[id]/page.tsx", "lib/{a}/x.rs"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("efcore-schema", json!({"snapshot": "src/[db]/model.json"})),
+            &["src/[db]/model.json", "src/d/model.json"]
+        ),
+        ["src/[db]/model.json"]
+    );
+    // Inputs that change what an extractor reads: an assembly read without a project, an agentic workflow's lock
+    // file, a TypeScript configuration of any name, a Helm chart's values.
+    assert_eq!(
+        touching(
+            &builtin("dotnet-di", json!({"assembly": "artifacts/App.dll"})),
+            &["artifacts/App.dll", "src/App.cs"]
+        ),
+        ["artifacts/App.dll"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("efcore-schema", json!({"assembly": "artifacts/App.dll"})),
+            &["artifacts/App.dll", "Data/AppContext.cs"]
+        ),
+        ["artifacts/App.dll"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("github-agentic-workflows", json!({})),
+            &[
+                ".github/workflows/triage.md",
+                ".github/workflows/triage.lock.yml",
+                ".github/workflows/ci.yml"
+            ]
+        ),
+        [".github/workflows/triage.md", ".github/workflows/triage.lock.yml"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("typescript-public-api", json!({"tsconfig": "config/build.json"})),
+            &["config/build.json", "config/other.json"]
+        ),
+        ["config/build.json"]
+    );
+    assert_eq!(
+        touching(
+            &builtin(
+                "tetragon-policies",
+                json!({"helm": {"chart": "charts/policies", "values": ["environments/prod.yaml"]}})
+            ),
+            &["charts/policies/values.yaml", "environments/prod.yaml", "environments/dev.yaml"]
+        ),
+        ["charts/policies/values.yaml", "environments/prod.yaml"]
+    );
     // Hints that hold every file are none.
     let mut everything = builtin("go-dependencies", json!({}));
     everything["relevance"] = json!(["**"]);

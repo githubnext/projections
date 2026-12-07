@@ -74,7 +74,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
         return rustdoc;
     }
     under(
-        &parent(inputs["manifestPath"].as_str().unwrap_or("Cargo.toml")),
+        &parent(&path(inputs, "manifestPath").unwrap_or_else(|| "Cargo.toml".to_owned())),
         &["**/*.rs", "**/Cargo.toml"],
     )
 }

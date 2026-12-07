@@ -63,9 +63,9 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let root = inputs["root"].as_str().unwrap_or(".");
+    let root = path(inputs, "root").unwrap_or_default();
     let mut hints = under(
-        root,
+        &root,
         &[
             "**/pyproject.toml",
             "uv.lock",
@@ -80,7 +80,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
         ],
     );
     for requirements in named(inputs, &["requirements"]) {
-        hints.extend(under(root, &[&requirements]));
+        hints.extend(under(&root, &[&requirements]));
     }
     hints
 }

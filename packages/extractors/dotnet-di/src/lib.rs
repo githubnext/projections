@@ -55,7 +55,14 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if !snapshot.is_empty() {
         return snapshot;
     }
-    let directory = inputs["project"].as_str().map_or_else(|| ".".to_owned(), parent);
+    // Without a project to build, it reads the assembly the inputs name.
+    if inputs.get("project").is_none() {
+        let assembly = named(inputs, &["assembly"]);
+        if !assembly.is_empty() {
+            return assembly;
+        }
+    }
+    let directory = path(inputs, "project").map_or_else(|| ".".to_owned(), |project| parent(&project));
     let mut hints = under(&directory, &["**/*.cs", "**/*.csproj", "**/appsettings*.json"]);
     hints.extend(under(".", &["**/Directory.Build.props", "**/Directory.Packages.props"]));
     hints

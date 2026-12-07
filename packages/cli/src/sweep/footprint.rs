@@ -31,8 +31,8 @@ impl Footprint {
 
 /// What a projection of `definition` reads ([`Footprint`]): its `execution.scope`; else its relevance hints, the
 /// definition's `relevance` or, without it, its built-in extractor's default for its inputs
-/// ([`crate::extractors::relevance`]); else anywhere. Hints that leave the repository name nothing in it, and one
-/// that holds the whole repository is no hint.
+/// ([`crate::extractors::relevance`]); else anywhere. Hints that leave the repository name nothing in it (so hints
+/// that all do are touched by no change), and one that holds the whole repository is no hint.
 pub fn footprint(definition: &Value) -> Footprint {
     if let Some(scope) = crate::runtime::definition_scope(definition) {
         return scope
@@ -45,8 +45,12 @@ pub fn footprint(definition: &Value) -> Footprint {
         Some(hints) => hints.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
         None => crate::extractors::relevance(definition),
     };
+    if hints.is_empty() {
+        return Footprint::Anywhere;
+    }
+    // Hints that all leave the repository still hint: no change in it touches them.
     let hints: Vec<String> = hints.iter().filter_map(|hint| crate::project::resolve(hint).ok()).collect();
-    if hints.is_empty() || hints.iter().any(|hint| hint.is_empty() || hint == "**") {
+    if hints.iter().any(|hint| hint.is_empty() || hint == "**") {
         return Footprint::Anywhere;
     }
     let mut set = globset::GlobSetBuilder::new();

@@ -41,12 +41,12 @@ inputs:
       on pull requests from forks, which can't attest.
     default: 'false'
   summary:
-    description: Write each projection's result, steps and changes to the job summary
+    description: Write what the run projected, each projection's result and how to compare them to the job summary
     default: 'true'
   comment:
     description: >-
       Also post the summary as one pull request comment, updated on each run (needs pull-requests write). Like the
-      summary, it reports only this run's projections of the merge commit it checked out.
+      summary, it reports only this run's own projections.
     default: 'false'
   hosted-url:
     description: >-

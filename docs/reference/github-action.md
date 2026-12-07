@@ -2,7 +2,7 @@
 
 # GitHub Action reference
 
-Project the commit the job checked out (or, opted in, compare a pull request with its merge base) in CI, report each projection in the job summary and upload them as an artifact. The Action is `githubnext/projections`, a composite action; see
+Project the commit the job checked out in CI, report each projection in the job summary and upload them as an artifact, for viewers and projections compare --ci to compare. The Action is `githubnext/projections`, a composite action; see
 [Add Projections to CI](../setup/ci.md) for how to set it up.
 
 ```yaml
@@ -20,24 +20,22 @@ Every input is optional.
 | `trust` | `false` | Pass --trust, allowing extractors that run repository code (custom commands and toolchain-based built-ins). On pull requests this runs code from the pull request's head. Leave false unless every projection you need requires it and the workflow has no secrets or write permissions. |
 | `version` |  | CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest. |
 | `cli-repository` | `githubnext/projections` | Repository whose releases publish the CLI. |
-| `compare` | `false` | On pull requests, compare the merge base with the head (projections compare <merge-base>..<head> --definition base) instead of projecting only the commit the job checked out. Runs Git to find the merge base, so the checkout needs full history (actions/checkout with fetch-depth 0); snapshots then render both sides. Pushes always project the pushed commit. |
-| `reuse-base-artifact` | `true` | With compare, reuse the merge base's own projections artifact (from the newest successful run of this workflow file for that commit, for a push or a pull request from this repository, never a fork's) instead of extracting the base again. The CLI verifies every reused extraction; without one, the base is extracted here, in a workspace prepared by the repository's environment file when trust is true. |
 | `build-from-source` | `false` | Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions). |
 | `working-directory` | `.` | The checkout to examine. |
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |
 | `attest` | `false` | Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped on pull requests from forks, which can't attest. |
-| `summary` | `true` | Write each projection's result, steps and changes to the job summary. |
-| `comment` | `false` | Also post the summary as one pull request comment, updated on each run (needs pull-requests write). It reports the comparison with compare, else the checked-out merge commit's projections. |
+| `summary` | `true` | Write what the run projected, each projection's result and how to compare them to the job summary. |
+| `comment` | `false` | Also post the summary as one pull request comment, updated on each run (needs pull-requests write). Like the summary, it reports only this run's own projections. |
 | `hosted-url` |  | Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the summary and the comment. Empty links none. |
-| `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome). The projected commit is rendered; only with compare are a pull request's merge base and head both rendered. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |
+| `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome), of the projected commit. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |
 | `browser` |  | Chrome, Chromium or Edge executable for snapshots. Empty finds one on PATH or in its usual install location. |
 | `browser-no-sandbox` | `false` | Draw snapshots with the browser's sandbox off, for a job that runs as root (in a container, say), where Chrome won't start with it. Custom renderers from the repository then run without the browser's process isolation, so turn it on only where the job itself is isolated. 'true' turns it off; anything else keeps it. |
 | `snapshots-commit` | `false` | On pushes to the default branch, commit the snapshots to snapshots-path, for example to embed them in a README. Skipped when they are unchanged or the branch moved on. Needs contents: write. |
 | `snapshots-path` | `.github/projections/snapshots` | Repository directory for committed snapshots (<id>.light.png and <id>.dark.png). |
 | `snapshots-commit-message` | `Update Projections snapshots` | Commit message for snapshots-commit. |
-| `snapshots-branch` |  | On pull requests from this repository, commit the snapshots (with compare, before and after) to this dedicated branch (created without history when missing) under pull/<number>/, so the comment can show them. Needs contents: write. Empty, or a pull request from a fork, links the snapshots artifact instead. |
-| `fail-on-error` | `false` | Fail the job when any projection fails. By default failures are reported per projection and the job succeeds. |
+| `snapshots-branch` |  | On pull requests from this repository, commit the snapshots to this dedicated branch (created without history when missing) under pull/<number>/, so the comment can show them. Needs contents: write. Empty, or a pull request from a fork, links the snapshots artifact instead. |
+| `fail-on-error` | `false` | Fail the job when any projection fails. By default failures are reported per projection and the job succeeds. A projection whose build outputs this job didn't produce is reported as not produced, which never fails the job. |
 | `enforce` | `true` | Fail the job when a projection's structural rules fail (.github/projections/<id>.rules.yaml: a required rule with an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each verification is in the artifact beside its extraction, and its violations are annotations either way. 'false' reports them without failing. |
 | `token` | `${{ github.token }}` | Token for downloading and verifying the CLI release and for the comment. |
 
@@ -49,6 +47,7 @@ Every input is optional.
 | `manifest` | Path of projections.artifact.json. |
 | `projections` | Number of projections. |
 | `failed` | Number of projections that failed. |
+| `not-produced` | Number of projections not produced because this job didn't produce their build outputs. |
 | `verification-failed` | Number of projections whose structural rules failed. |
 | `artifact-id` | ID of the uploaded Actions artifact. |
 | `attestation-url` | URL of the artifact manifest's attestation, when attest is true. |

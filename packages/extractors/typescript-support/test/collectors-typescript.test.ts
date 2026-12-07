@@ -74,14 +74,14 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
       state.entities.find(node => node.label === 'result'),
       'signature',
     ),
-    /"count": number; "name": string/u,
+    /count: number; name: string/u,
   )
   assert.match(
     stringData(
       state.entities.find(node => node.label === 'run'),
       'signature',
     ),
-    /"run"\(input: number\): number/u,
+    /run\(input: number\): number/u,
   )
   assert.ok(!state.entities.some(node => node.label === 'secret'))
   assert.ok(state.entities.every(node => typeof node.data?.signature === 'string'))
@@ -175,6 +175,37 @@ test("a printed object type's properties are sorted, but its overloads and signa
   assert.notEqual(await extract(swap(members, 2)), original, 'method overloads swapped')
   assert.notEqual(await extract(swap(members, 4)), original, 'call signatures swapped')
   assert.notEqual(await extract(swap(members, 6)), original, 'construct signatures swapped')
+})
+test('signatures write members as their declarations do: `boolean`, function types and optionality', async t => {
+  const source = `export interface Options {
+      customPreview?: boolean;
+      emulate?: () => Promise<number>;
+      explicit?: string | undefined;
+      handler?(event: string): void;
+      "kebab-key": number;
+      either: (() => void) | string;
+    }
+    export declare function configure(options?: Options, retries?: number): void;`
+  for (const compilerOptions of [{strict: true}, {strict: true, exactOptionalPropertyTypes: true}]) {
+    const context = await fixture(
+      t,
+      {'index.ts': source, 'tsconfig.json': JSON.stringify({compilerOptions, include: ['index.ts']})},
+      'typescript-public-api',
+    )
+    const state = await collectTypeScript(context)
+    const signature = (label: string): string =>
+      stringData(
+        state.entities.find(node => node.label === label),
+        'signature',
+      )
+    assert.equal(signature('customPreview'), 'customPreview?: boolean')
+    assert.equal(signature('emulate'), 'emulate?: () => Promise<number>')
+    assert.equal(signature('explicit'), 'explicit?: string | undefined', 'an `undefined` the declaration writes stays')
+    assert.equal(signature('handler'), 'handler?(event: string): void')
+    assert.equal(signature('kebab-key'), '"kebab-key": number')
+    assert.equal(signature('either'), 'either: (() => void) | string')
+    assert.equal(signature('configure'), 'configure(options?: Options, retries?: number): void')
+  }
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
@@ -342,7 +373,7 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
       before.entities.find(node => node.label === 'spread'),
       'signature',
     ),
-    'spread: { "[ Symbol . asyncIterator ]": number; "[ captureRejection ]": number; "plain": number }',
+    'spread: { [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }',
   )
   assert.equal(
     stringData(
@@ -393,11 +424,11 @@ test("a member's own type is its signature, and a value's type is spelled typeof
       'signature',
     )
   assert.doesNotMatch(await canonicalize(state), /__@/u)
-  assert.equal(signature('[ Emitter . captureRejection ]'), '"[ Emitter . captureRejection ]"?: undefined | { (error: Error): void }')
+  assert.equal(signature('[ Emitter . captureRejection ]'), '[ Emitter . captureRejection ]?(error: Error): void')
   assert.equal(signature('target'), 'target(): typeof globalThis')
   assert.equal(signature('Constructor'), 'Constructor: typeof Stream')
   // An unexported class's constructor is expanded while short, so its changes show; a namespace by its import.
-  assert.equal(signature('getCtor'), 'getCtor(): { "make"(): Hidden; "prototype": Hidden; new (value: number): Hidden }')
+  assert.equal(signature('getCtor'), 'getCtor(): { make(): Hidden; prototype: Hidden; new (value: number): Hidden }')
   assert.equal(signature('ns'), 'ns(): typeof import("helpers")')
   // More symbols declared first shift the compiler's ids, which must not change the API.
   const shifted = await collect('declare const a: unique symbol; declare const b: unique symbol;')
@@ -431,7 +462,7 @@ test('recursive generic instantiations are spelled by reference instead of expan
     )
   assert.equal(
     signature('watch'),
-    'watch(): { "pipe"<A>(operator: { (source: Observable<string>): Observable<A> }): Observable<A>; "window"(): Observable<Observable<string>> }',
+    'watch(): { pipe<A>(operator: (source: Observable<string>) => Observable<A>): Observable<A>; window(): Observable<Observable<string>> }',
   )
   assert.equal(signature('parse'), 'parse(text: string): Array<Json> | number | string | { [key: string]: Json }')
   assert.equal(signature('nested'), 'nested: Array<Nested>')
@@ -473,7 +504,7 @@ test("another package's declared types are named, and unexported ones expand onl
   )
   const state = await collectTypeScript(context)
   const create = state.entities.find(node => node.label === 'create')
-  assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { "id": number }')
+  assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { id: number }')
   // The budget holds for an alias of a union too.
   assert.equal(
     stringData(
@@ -1515,7 +1546,7 @@ test('a namespace that declares types alone is its exports, its imports through 
   assert.equal(jsx?.kind, 'type')
   // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
   const members =
-    'type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown }'
+    'type ContentPart = string | { url: string }; interface IntrinsicElements extends { div: { id?: string } } { [key: string]: unknown; div: { id?: string } }'
   assert.equal(stringData(jsx, 'signature'), `namespace JSX { ${members} }`)
   // Its members are a contract fact, so changing one is a contract change.
   assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public', native: {members}})
@@ -1523,7 +1554,7 @@ test('a namespace that declares types alone is its exports, its imports through 
   // Exported under two names, it is named by the first in name order, whichever the entry point gives first.
   assert.ok(stringData(byLabel.get('pick'), 'signature').includes('Forms.Left'), stringData(byLabel.get('pick'), 'signature'))
   // A namespace with values is its value, as before.
-  assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
+  assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { answer: 42 }')
   // A namespace merged with an interface is the interface, with its members.
   assert.deepEqual(byLabel.get('Api')?.data?.contract, {declaration: 'interface', term: 'interface', visibility: 'public'})
   assert.equal(byLabel.get('value')?.kind, 'member')

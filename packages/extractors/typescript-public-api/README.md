@@ -119,13 +119,18 @@ name. Anonymous object types are expanded. A value's own type is written
 constructor) and expanded for a function or member, never written as the value's
 name. Members keyed by a unique symbol use the symbol (`[ Symbol . iterator ]`)
 rather than the compiler's internal symbol ID, which changes after unrelated
-edits. Private fields, private methods, `#private` members and all
-implementation bodies are excluded. Class export entities retain
-`data.contract.native.nominalBrand` and `staticNominalBrand` markers for private
-instance/static members, including `#private`, so adding nominal branding
-changes the API without revealing private names, types or bodies. Protected
-members remain because they affect subclass consumers. Source evidence can
-change without semantic equality changing.
+edits. Members are written as their declarations write them: `boolean` rather
+than `false | true`, a type that is only one call or construct signature as a
+function type (`() => void`), an optional method as a method
+(`handler?(event: string): void`), an optional member's or parameter's type
+without the `undefined` its optionality adds unless its annotation writes one,
+and keys quoted only when they aren't identifiers. Private fields, private
+methods, `#private` members and all implementation bodies are excluded. Class
+export entities retain `data.contract.native.nominalBrand` and
+`staticNominalBrand` markers for private instance/static members, including
+`#private`, so adding nominal branding changes the API without revealing private
+names, types or bodies. Protected members remain because they affect subclass
+consumers. Source evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

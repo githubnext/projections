@@ -47,6 +47,10 @@ exclude_re = [
   # pairs the file's own identity passes made, whose items are two-sided while
   # the baseline had those IDs as one-sided additions and removals.
   '^packages/comparators/rules/src/steps\.rs:\d+:\d+: replace && with \|\| in rebase$',
+  # Equivalent. The rules convert only normalized extractions, whose items
+  # always carry `data` as an object, so converting their items generically
+  # gives what `item_to_cel` gives.
+  '^packages/comparators/rules/src/value\.rs:\d+:\d+: delete match arm \("entities" \| "relationships", Json::Array\(items\)\) in extraction_to_cel$',
   # Compiled only without the `editing` feature, which this configuration turns
   # on, so no test here runs it; the editing build's `placeholder` is tested.
   "^packages/comparators/rules/src/rules/reader\\.rs:136:9: replace Reader<'_>::placeholder -> Option<Expression> with Some\\(Default::default\\(\\)\\)$",

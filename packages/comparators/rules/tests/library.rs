@@ -369,3 +369,13 @@ fn graph_components_group_connected_nodes() {
         json!([["a"], ["b", "c", "d", "e"]])
     );
 }
+
+#[test]
+fn the_extractions_items_always_carry_data() {
+    let body = "metadata:\n  values:\n    x: \"after.entities.map(e, e.data)\"\n    y: \"before.relationships.map(r, r.data)\"\n";
+    let entities = json!([{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B", "data": {"n": 1}}]);
+    let relationships = json!([{"id": "a>b", "kind": "calls", "from": "a", "to": "b"}]);
+    let side = extraction(entities, relationships);
+    let comparison = comparator(body).compare(&side, &side, &json!({})).unwrap();
+    assert_eq!(comparison["metadata"], json!({"x": [{}, {"n": 1}], "y": [{}]}));
+}

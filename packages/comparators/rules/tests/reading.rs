@@ -499,3 +499,16 @@ metadata:
         assert_eq!(reading.sites.len(), 2);
     }
 }
+
+#[test]
+fn functions_cannot_take_library_or_cel_names() {
+    for name in ["json", "size", "matches", "_helper", "collect"] {
+        assert_eq!(
+            errors(json!({"functions": {name: {"body": "1"}}})),
+            [format!(
+                "invalid-rules at /functions/{name}: `{name}` is a CEL or library function, or a macro"
+            )],
+            "{name}"
+        );
+    }
+}

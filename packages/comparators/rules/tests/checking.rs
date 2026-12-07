@@ -534,3 +534,45 @@ fn a_call_is_placed_at_its_name() {
     // Where the name isn't right before the parenthesis, the parenthesis.
     assert_eq!(placed("json (1, 2)"), ["Line 5, column 14: `json` takes 1 argument, not 2"]);
 }
+
+#[test]
+fn records_join_field_by_field_or_become_maps() {
+    let record = |fields: &[(&str, Ty)]| Ty::Record(fields.iter().map(|(key, ty)| (key.to_string(), ty.clone())).collect());
+    let map = types::map;
+    // The same fields: a record, each field joined.
+    assert_eq!(
+        join(
+            &record(&[("a", Ty::Int), ("b", Ty::Null)]),
+            &record(&[("a", Ty::Null), ("b", Ty::String)])
+        ),
+        record(&[("a", Ty::Int), ("b", Ty::String)])
+    );
+    // Other fields: a map of strings to the join of every field.
+    assert_eq!(
+        join(&record(&[("a", Ty::Int)]), &record(&[("b", Ty::Int)])),
+        map(Ty::String, Ty::Int)
+    );
+    assert_eq!(
+        join(&record(&[("a", Ty::Int)]), &record(&[("b", Ty::String)])),
+        map(Ty::String, Ty::Dyn)
+    );
+    // With a map, either way round.
+    assert_eq!(
+        join(&record(&[("a", Ty::Int)]), &map(Ty::String, Ty::Null)),
+        map(Ty::String, Ty::Int)
+    );
+    assert_eq!(
+        join(&map(Ty::String, Ty::Int), &record(&[("a", Ty::Int)])),
+        map(Ty::String, Ty::Int)
+    );
+    assert_eq!(join(&map(Ty::Int, Ty::Int), &record(&[("a", Ty::String)])), map(Ty::Dyn, Ty::Dyn));
+    // As the checker sees list literals.
+    assert_eq!(
+        about("[{'a': 1}, {'a': null}][0].a + 'x'"),
+        ["No overload for `+` on (int, string)"]
+    );
+    assert_eq!(
+        about("[{'a': 1}, {'b': 2}] + 1"),
+        ["No overload for `+` on (list<map<string, int>>, int)"]
+    );
+}

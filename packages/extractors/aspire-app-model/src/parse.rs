@@ -9,7 +9,7 @@ mod method;
 use crate::lexer::Token;
 pub(crate) use brackets::{closing, find, split};
 pub(crate) use expr::{Arg, Expr, expression};
-pub(crate) use method::{Body, Method, Parameter, method};
+pub(crate) use method::{Body, Method, Parameter, extension_receiver, method};
 
 /// A statement, or a block with the tokens before its `{` (`if (x)`, a method's signature, `namespace N`).
 #[derive(Debug)]

@@ -11,6 +11,7 @@
 
 mod attributes;
 mod document;
+mod headers;
 mod json;
 mod media;
 mod messages;
@@ -68,7 +69,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 const LIMITATIONS: [&str; 4] = [
     "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
     "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
-    "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
+    "Callbacks, links, servers and parameter serialization (style, explode) aren't described.",
     "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline.",
 ];
 

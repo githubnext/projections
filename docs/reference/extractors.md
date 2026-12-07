@@ -631,6 +631,7 @@ A definition to start from:
 |---|---|
 | `exclude` | Array of globs to skip, in addition to bin and obj directories. |
 | `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+| `includeTests` | Set true to read AppHosts in test projects too (a project that sets IsTestProject or references a test SDK or framework, or a tests directory); by default they are skipped. |
 
 A definition to start from:
 

@@ -85,10 +85,13 @@ fn an_openapi_3_document_is_its_operations_schemas_and_security_schemes() {
     assert_eq!(list["label"], "GET /pets");
     assert_eq!(list["data"]["path"], "/pets");
     assert_eq!(list["data"]["tags"], json!(["pets"]));
-    // The security an operation is under (the document's, here) is an attribute of it.
+    // The security an operation is under (the document's, here) is an attribute of it, as its responses' headers are.
     assert_eq!(
         list["data"]["attributes"],
-        json!([{"name": "security", "value": "petstore_auth(read:pets)"}])
+        json!([
+            {"name": "security", "value": "petstore_auth(read:pets)"},
+            {"name": "200 header x-next", "value": "string"},
+        ])
     );
     // A shared parameter and response read as their names, as schemas do; each is a declaration of its own.
     assert_eq!(
@@ -495,6 +498,122 @@ fn a_swagger_release_reads_as_its_few_changes() {
         json!([
             {"name": "security", "value": "oauth(inventory:write, inventory:audit)"},
             {"name": "x-acme-permission", "value": "suppliers.write"},
+        ])
+    );
+}
+
+#[test]
+fn response_headers_are_attributes_so_adding_one_is_a_change() {
+    // Twenty operations whose 500 response gains an X-Correlation-Id header, one whose 200 header turns required and
+    // retyped, and a shared response that gains one: each operation with the header in place changes, and the shared
+    // response changes once, not on the operations that refer to it.
+    let document = |correlation: bool, required: bool, retry: &str| {
+        let mut failure = json!({"description": "failed", "content": {"application/json": {"schema": {"type": "string"}}}});
+        if correlation {
+            failure["headers"] = json!({"X-Correlation-Id": {"description": "trace it", "schema": {"type": "string", "format": "uuid"}}});
+        }
+        let mut paths = serde_json::Map::new();
+        for index in 0..20 {
+            paths.insert(
+                format!("/items{index}"),
+                json!({"get": {"operationId": format!("get{index}"), "responses": {"200": {"description": "ok"}, "500": failure.clone(), "503": {"$ref": "#/components/responses/Busy"}}}}),
+            );
+        }
+        paths.insert(
+            "/page".to_owned(),
+            json!({"get": {"operationId": "page", "responses": {"200": {"description": "ok", "headers": {
+                "Content-Type": {"schema": {"type": "string"}},
+                "X-Total": {"description": "how many", "required": required, "schema": {"type": "integer"}},
+            }}}}}),
+        );
+        let busy = json!({"description": "busy", "headers": {"Retry-After": {"schema": {"type": retry}}}});
+        json!({"openapi": "3.0.3", "info": {"title": "Headers", "version": "1"}, "paths": paths, "components": {"responses": {"Busy": busy}}})
+    };
+    let (base, head, comparison) = compare_documents(&document(false, false, "integer"), &document(true, true, "string"), &[]);
+    let mut changed = modified(&comparison);
+    changed.sort();
+    let mut expected: Vec<String> = (0..20).map(|index| format!("modified operation:get{index}")).collect();
+    expected.extend(["modified operation:page".to_owned(), "modified response:Busy".to_owned()]);
+    expected.sort();
+    assert_eq!(changed, expected);
+    assert_eq!(
+        entity(&head, "operation:get3")["data"]["attributes"],
+        json!([
+            {"name": "500 header X-Correlation-Id", "value": "string"},
+            {"name": "500 header X-Correlation-Id format", "value": "uuid", "quiet": true},
+        ])
+    );
+    // Content-Type is the media type's, not a header the response declares.
+    assert_eq!(
+        entity(&base, "operation:page")["data"]["attributes"],
+        json!([{"name": "200 header X-Total", "value": "integer"}])
+    );
+    assert_eq!(
+        entity(&head, "operation:page")["data"]["attributes"],
+        json!([{"name": "200 header X-Total", "value": "required integer"}])
+    );
+    assert_eq!(
+        entity(&head, "response:Busy")["data"]["attributes"],
+        json!([{"name": "header Retry-After", "value": "string"}])
+    );
+    // A header in another file, which isn't read, is still a header: by the name its reference points at.
+    let mut external = document(false, false, "integer");
+    external["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+        json!({"X-Correlation-Id": {"$ref": "common.yaml#/components/headers/CorrelationId"}});
+    let (_, head, comparison) = compare_documents(&document(false, false, "integer"), &external, &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Correlation-Id", "value": "CorrelationId"}])
+    );
+    // Through a header component to another file: the name at the end of the chain, so retargeting it is a change.
+    let chained = |target: &str| {
+        let mut chained = document(false, false, "integer");
+        chained["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+            json!({"X-Correlation-Id": {"$ref": "#/components/headers/Correlation"}});
+        chained["components"]["headers"] = json!({"Correlation": {"$ref": format!("common.yaml#/components/headers/{target}")}});
+        chained
+    };
+    let (_, head, comparison) = compare_documents(&chained("CorrelationId"), &chained("OtherId"), &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Correlation-Id", "value": "OtherId"}])
+    );
+    // A header described by its content keeps its media type, so moving it to another is a change.
+    let described_by = |media: &str| {
+        let mut described_by = document(false, false, "integer");
+        described_by["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+            json!({"X-Trace": {"content": {media: {"schema": {"type": "string"}}}}});
+        described_by
+    };
+    let (_, head, comparison) = compare_documents(&described_by("application/json"), &described_by("text/plain"), &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Trace", "value": "string (text/plain)"}])
+    );
+    // A description alone is documentation, which changes nothing.
+    let mut described = document(true, true, "string");
+    described["paths"]["/page"]["get"]["responses"]["200"]["headers"]["X-Total"]["description"] = json!("the total");
+    assert_eq!(
+        modified(&compare_documents(&document(true, true, "string"), &described, &[]).2),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn swagger_response_headers_are_attributes_too() {
+    let document = json!({"swagger": "2.0", "info": {"title": "Headers", "version": "1"}, "paths": {"/items": {"get": {
+        "operationId": "list",
+        "responses": {"200": {"description": "ok", "headers": {"X-Rate-Limit": {"type": "integer", "format": "int32"}}}},
+    }}}});
+    let (_, head, _) = compare_documents(&document, &document, &[]);
+    assert_eq!(
+        entity(&head, "operation:list")["data"]["attributes"],
+        json!([
+            {"name": "200 header X-Rate-Limit", "value": "integer"},
+            {"name": "200 header X-Rate-Limit format", "value": "int32", "quiet": true},
         ])
     );
 }

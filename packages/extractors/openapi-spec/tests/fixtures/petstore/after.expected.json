@@ -97,6 +97,10 @@
           {
             "name": "security",
             "value": "petstore_auth(read:pets)"
+          },
+          {
+            "name": "200 header x-next",
+            "value": "string"
           }
         ],
         "method": "GET",
@@ -554,7 +558,7 @@
     "limitations": [
       "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
       "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
-      "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
+      "Callbacks, links, servers and parameter serialization (style, explode) aren't described.",
       "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline."
     ],
     "specification": "OpenAPI",

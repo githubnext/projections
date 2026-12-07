@@ -19,6 +19,15 @@ const BUDGET: usize = 100_000;
 
 type Bindings = BTreeMap<String, Expr>;
 
+/// Where a name is read: the module's assignments before `line` give its
+/// value, and the statements before `until` may have changed that value (a
+/// list's alias sees what changes the list until the alias is used).
+#[derive(Clone, Copy)]
+struct At {
+    line: usize,
+    until: usize,
+}
+
 /// The items `value` lists, in a class defined at `line` of `module` (which
 /// sees the module's assignments before it); else why they can't be read.
 pub fn read(value: &Expr, module: &Module, line: usize) -> Result<Vec<Expr>, String> {
@@ -27,7 +36,7 @@ pub fn read(value: &Expr, module: &Module, line: usize) -> Result<Vec<Expr>, Str
         module,
         steps: Cell::new(0),
     };
-    reader.sequence(value, &Bindings::new(), line, 0, &mut items)?;
+    reader.sequence(value, &Bindings::new(), At { line, until: line }, 0, &mut items)?;
     Ok(items)
 }
 
@@ -45,19 +54,23 @@ impl Reader<'_> {
         Ok(())
     }
 
-    /// The value the module's top-level assignment gives `name` before `line`, and that assignment's line.
-    fn lookup(&self, name: &str, line: usize) -> Result<Option<(&Expr, usize)>, String> {
-        let Some((value, at)) = self.module.value(name, line) else {
+    /// The value the module's top-level assignment gives `name`, and where
+    /// what it names is read: through an alias (`ALIAS = OPS`), the same list,
+    /// changed until `at.until`; through anything else, a new value.
+    fn lookup(&self, name: &str, at: At) -> Result<Option<(&Expr, At)>, String> {
+        let Some((value, assigned)) = self.module.value(name, at.line) else {
             return Ok(None);
         };
-        match self.module.changed(name, at, line) {
-            Some(changed) => Err(format!("{name} may be changed at line {changed}, after it is assigned")),
-            None => Ok(Some((value, at))),
+        if let Some(changed) = self.module.changed(name, assigned, at.until) {
+            return Err(format!("{name} may be changed at line {changed}, after it is assigned"));
         }
+        let until = if matches!(value, Expr::Name(_)) { at.until } else { assigned };
+        Ok(Some((value, At { line: assigned, until })))
     }
 
     /// Appends the items `value` lists to `items`.
-    fn sequence(&self, value: &Expr, bound: &Bindings, line: usize, depth: usize, items: &mut Vec<Expr>) -> Result<(), String> {
+    fn sequence(&self, value: &Expr, bound: &Bindings, at: At, depth: usize, items: &mut Vec<Expr>) -> Result<(), String> {
+        self.step()?;
         if depth > DEPTH {
             return Err(format!("{} nests too deeply", render(value)));
         }
@@ -66,7 +79,7 @@ impl Reader<'_> {
                 for item in list {
                     self.step()?;
                     match item {
-                        Expr::Starred(inner) => self.sequence(inner, bound, line, depth + 1, items)?,
+                        Expr::Starred(inner) => self.sequence(inner, bound, at, depth + 1, items)?,
                         other => push(items, substitute(other, bound))?,
                     }
                 }
@@ -74,19 +87,19 @@ impl Reader<'_> {
             }
             Expr::Sum(operands, _) => {
                 for operand in operands {
-                    self.sequence(operand, bound, line, depth + 1, items)?;
+                    self.sequence(operand, bound, at, depth + 1, items)?;
                 }
                 Ok(())
             }
             Expr::Name(name) => match bound.get(name) {
-                Some(value) => self.sequence(value, &Bindings::new(), line, depth + 1, items),
-                None => match self.lookup(name, line)? {
+                Some(value) => self.sequence(value, &Bindings::new(), at, depth + 1, items),
+                None => match self.lookup(name, at)? {
                     Some((value, at)) => self.sequence(value, &Bindings::new(), at, depth + 1, items),
                     None => Err(format!("{name} isn't a list the module assigns before using it")),
                 },
             },
             Expr::Comprehension(comprehension) => {
-                self.comprehension(comprehension, &comprehension.clauses, bound.clone(), line, depth + 1, items)
+                self.comprehension(comprehension, &comprehension.clauses, bound.clone(), at, depth + 1, items)
             }
             other => Err(format!("{} isn't a list", render(other))),
         }
@@ -98,7 +111,7 @@ impl Reader<'_> {
         comprehension: &Comprehension,
         clauses: &[Clause],
         bound: Bindings,
-        line: usize,
+        at: At,
         depth: usize,
         items: &mut Vec<Expr>,
     ) -> Result<(), String> {
@@ -107,8 +120,12 @@ impl Reader<'_> {
             None => push(items, substitute(&comprehension.element, &bound)),
             Some((Clause::For(target, iterable), rest)) => {
                 let mut values = Vec::new();
-                self.sequence(iterable, &bound, line, depth + 1, &mut values)?;
+                self.sequence(iterable, &bound, at, depth + 1, &mut values)?;
                 for value in values {
+                    // A name binds only what is known statically: literals, and containers of them.
+                    if !fixed(&value) {
+                        return Err(format!("{} isn't a literal", render(&value)));
+                    }
                     let mut inner = bound.clone();
                     match target {
                         Target::Name(name) => {
@@ -121,33 +138,33 @@ impl Reader<'_> {
                             _ => return Err(format!("{} doesn't unpack into {}", render(&value), names.join(", "))),
                         },
                     }
-                    self.comprehension(comprehension, rest, inner, line, depth, items)?;
+                    self.comprehension(comprehension, rest, inner, at, depth, items)?;
                 }
                 Ok(())
             }
             Some((Clause::If(condition), rest)) => {
-                if self.holds(condition, &bound, line, depth)? {
-                    self.comprehension(comprehension, rest, bound, line, depth, items)?;
+                if self.holds(condition, &bound, at, depth)? {
+                    self.comprehension(comprehension, rest, bound, at, depth, items)?;
                 }
                 Ok(())
             }
         }
     }
 
-    fn holds(&self, condition: &Condition, bound: &Bindings, line: usize, depth: usize) -> Result<bool, String> {
+    fn holds(&self, condition: &Condition, bound: &Bindings, at: At, depth: usize) -> Result<bool, String> {
         let (left, comparison, right) = match condition {
             Condition::Compare(left, comparison, right) => (left, comparison, right),
             Condition::Opaque(text) => return Err(format!("the condition {text} isn't a comparison with a literal")),
         };
-        let left = self.literal(left, bound, line)?;
+        let left = self.literal(left, bound, at)?;
         match comparison {
             Comparison::Equal | Comparison::NotEqual => {
-                let right = self.literal(right, bound, line)?;
+                let right = self.literal(right, bound, at)?;
                 Ok(equal(&left, &right)? == (*comparison == Comparison::Equal))
             }
             Comparison::In | Comparison::NotIn => {
                 let mut values = Vec::new();
-                self.sequence(right, bound, line, depth + 1, &mut values)?;
+                self.sequence(right, bound, at, depth + 1, &mut values)?;
                 let mut found = false;
                 for value in &values {
                     // Each member must be a literal where the list is built.
@@ -162,11 +179,11 @@ impl Reader<'_> {
     }
 
     /// A comparison's operand as the literal it is or names.
-    fn literal(&self, expr: &Expr, bound: &Bindings, line: usize) -> Result<Expr, String> {
+    fn literal(&self, expr: &Expr, bound: &Bindings, at: At) -> Result<Expr, String> {
         let value = match expr {
             Expr::Name(name) => match bound.get(name) {
                 Some(value) => value.clone(),
-                None => self.lookup(name, line)?.map_or_else(|| expr.clone(), |(value, _)| value.clone()),
+                None => self.lookup(name, at)?.map_or_else(|| expr.clone(), |(value, _)| value.clone()),
             },
             other => other.clone(),
         };
@@ -220,6 +237,15 @@ impl<'a> Literal<'a> {
             }
             _ => return None,
         })
+    }
+}
+
+/// Whether `expr` is known statically: a literal, or a container of them.
+fn fixed(expr: &Expr) -> bool {
+    match expr {
+        Expr::List(items) | Expr::Tuple(items) | Expr::Set(items) => items.iter().all(fixed),
+        Expr::Dict(pairs) => pairs.iter().all(|(key, value)| fixed(key) && fixed(value)),
+        other => Literal::of(other).is_some(),
     }
 }
 
@@ -403,12 +429,40 @@ mod tests {
     }
 
     #[test]
+    fn a_comprehension_binds_only_literals_and_an_alias_sees_its_list_s_changes() {
+        let one = |value: &str| operations(&format!("class Migration:\n    operations = {value}\n"));
+        assert_eq!(one("[op(n) for n in [make_name()]]").unwrap_err(), "make_name() isn't a literal");
+        assert_eq!(
+            one("[op(n) for n, m in [('a', make())]]").unwrap_err(),
+            r#"("a", make()) isn't a literal"#
+        );
+        let source = |change: &str| {
+            operations(&format!(
+                "OPS = [op('a')]\nALIAS = OPS\nCOPY = [*OPS]\n{change}\n\nclass Migration:\n    operations = ALIAS + COPY\n"
+            ))
+        };
+        assert_eq!(
+            source("OPS.append(op('b'))").unwrap_err(),
+            "OPS may be changed at line 4, after it is assigned"
+        );
+        // Rebinding the name leaves the list the alias holds as it was.
+        assert_eq!(source("OPS = []").unwrap(), [r#"op("a")"#, r#"op("a")"#]);
+    }
+
+    #[test]
     fn reading_a_list_takes_a_bounded_number_of_steps() {
         let models: Vec<String> = (0..100).map(|n| format!("'m{n}'")).collect();
         let source = format!(
             "N = ({},)\n\nclass Migration:\n    operations = [op(a) for a in N for b in N for c in N if a == 'absent']\n",
             models.join(", ")
         );
+        assert_eq!(operations(&source).unwrap_err(), "reading it takes more than 100000 steps");
+        // Empty lists concatenated: every list read is a step.
+        let mut lines = vec!["A0 = []".to_owned()];
+        for n in 1..8 {
+            lines.push(format!("A{n} = {}", vec![format!("A{}", n - 1); 10].join(" + ")));
+        }
+        let source = format!("{}\n\nclass Migration:\n    operations = A7\n", lines.join("\n"));
         assert_eq!(operations(&source).unwrap_err(), "reading it takes more than 100000 steps");
     }
 }

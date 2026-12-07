@@ -54,7 +54,13 @@ fn swapper_setting(app: &str, model: &str) -> String {
 pub fn dependency(call: &Call, swappable: &dyn Fn(&str) -> Option<String>) -> Option<Dependency> {
     let label = swapper_label(call, swappable)?;
     let (app, _) = label.split_once('.')?;
-    Some(match call.arg(2, "version").and_then(Expr::as_str) {
+    // A version that isn't a string literal names a migration that can't be known statically.
+    let version = match call.arg(2, "version") {
+        None | Some(Expr::None) => None,
+        Some(Expr::Str(version)) => Some(version.as_str()),
+        Some(_) => return None,
+    };
+    Some(match version {
         Some("__latest__") => Dependency::Latest(app.to_owned()),
         Some(version) if !version.is_empty() && version != "__first__" => Dependency::Migration(app.to_owned(), version.to_owned()),
         _ => Dependency::First(app.to_owned()),
@@ -76,6 +82,7 @@ mod tests {
             "        swapper.dependency('pages', 'Page', ''),\n",
             "        swapper.dependency('pages', 'Page', '0002_slug'),\n",
             "        swapper.dependency('blog', 'Post'),\n",
+            "        swapper.dependency('pages', 'Page', version=TARGET),\n",
             "    ]\n",
         );
         let app = App {
@@ -105,6 +112,12 @@ mod tests {
                 Dependency::First("news".into()),
             ]
         );
-        assert!(notes.is_empty(), "{notes:?}");
+        // A version that isn't a literal is passed over, never guessed.
+        assert_eq!(
+            notes,
+            [
+                "links/migrations/0001_initial.py:4: dependencies lists swapper.dependency(\"pages\", \"Page\", version=TARGET), not an (app, migration) pair; it is passed over"
+            ]
+        );
     }
 }

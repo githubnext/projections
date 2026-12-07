@@ -92,11 +92,13 @@ pub fn constraints(value: &Expr) -> Vec<Constraint> {
             .map(|(k, v)| Constraint {
                 key: k.name().map(str::to_owned),
                 text: pair_text(k.name().unwrap_or(&k.text), v),
+                regexp: matches!(v.kind, Kind::Regex(_)),
             })
             .collect(),
         _ => vec![Constraint {
             key: None,
             text: value.text.clone(),
+            regexp: false,
         }],
     }
 }
@@ -106,6 +108,7 @@ pub fn requirement(key: &str, value: &Expr) -> Constraint {
     Constraint {
         key: Some(key.to_owned()),
         text: pair_text(key, value),
+        regexp: matches!(value.kind, Kind::Regex(_)),
     }
 }
 

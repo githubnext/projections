@@ -452,6 +452,37 @@ end
     assert_eq!(changed(draw("USERNAME", true, "")), ["scope:web:/"]);
 }
 
+/// As Rails' `nested_options`, a resource's parameter requirement constrains its nested routes' parent parameter.
+#[test]
+fn a_nested_resource_takes_its_parent_s_parameter_requirement() {
+    let inflections = Inflections::default();
+    let none = |_: &str| Ok(None);
+    let source = r#"Rails.application.routes.draw do
+  resources :posts, only: [], constraints: { id: /\d+/ } do
+    resources :comments, only: :index
+  end
+  resources :tags, only: [], param: :slug, constraints: { slug: /[a-z]+/ } do
+    resources :stories, only: :index
+  end
+  resources :users, only: [], constraints: { id: USER_ID } do
+    resources :hats, only: :index
+  end
+end
+"#;
+    let (routes, unresolved) = evaluate(&application(source, &inflections, &none)).unwrap();
+    assert!(unresolved.is_empty(), "{unresolved:#?}");
+    let rows: Vec<(&str, Vec<String>)> = routes.iter().map(|r| (r.path.as_str(), r.listed_constraints.clone())).collect();
+    assert_eq!(
+        rows,
+        [
+            ("/posts/:post_id/comments", vec!["post_id: /\\d+/".to_owned()]),
+            ("/tags/:tag_slug/stories", vec!["tag_slug: /[a-z]+/".to_owned()]),
+            // Only a regular expression is taken over, as in Rails.
+            ("/users/:user_id/hats", vec![]),
+        ]
+    );
+}
+
 #[test]
 fn discovered_or_declared_routes_files_are_the_subject_and_a_revision_without_them_is_absent() {
     use projections_extractor_sdk::testing;

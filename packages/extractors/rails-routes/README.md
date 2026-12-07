@@ -95,9 +95,11 @@ guessed:
   of each of its segments (`id: /\d+/` for `:id`), in path order, wherever it's
   declared, then the request constraints it or its resource declares (a request
   attribute such as `subdomain`, `host` or `format`, or a constraint object). A
-  key for a segment the route doesn't have is dropped, as Rails drops it.
-  `scope` is the ID of the innermost scope that gives it request constraints, or
-  `null`.
+  key for a segment the route doesn't have is dropped, as Rails drops it. A
+  nested resource's routes take a regular expression its parent's parameter must
+  match for their parent segment (`post_id: /\d+/` for
+  `resources :posts, constraints: { id: /\d+/ }`). `scope` is the ID of the
+  innermost scope that gives it request constraints, or `null`.
 - `mount`: identified by application and path (`mount:/sidekiq`); its label is
   the path. Data as a route's, with the application in `endpoint`.
 - `scope`: a `scope`, `namespace`, `controller` or `constraints` block that

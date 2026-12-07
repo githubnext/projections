@@ -41,7 +41,11 @@ const endsInBreak = /[_./\-,:\s]$/u
  * break there already, and CSS removes a collapsible line break next to a zero-width space (`pk-wbr`), so the words on
  * either side would run together.
  */
-const endsInLineBreak = /[\n\r]\s*$/u
+function endsInLineBreak(text: string): boolean {
+  // The white space it ends in, found in linear time rather than by a backtracking pattern.
+  const trailing = text.slice(text.trimEnd().length)
+  return trailing.includes('\n') || trailing.includes('\r')
+}
 
 /**
  * Whether a line may break right after `text`: with `next`, the text that follows it in the same value, where
@@ -66,7 +70,7 @@ function breaksAfter(text: string, next: string | undefined): boolean {
  */
 export function BreakableText({text, next, suffix}: {text: string; next?: string | undefined; suffix?: ReactNode}) {
   const segments = textSegments(text)
-  const trailing = breaksAfter(text, next) && !endsInLineBreak.test(text) ? <Break /> : null
+  const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
   if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   // What follows the text and stays on its last line, such as a list's separator: inside a last segment set whole, so
   // that segment, cut short, leaves it room; else straight after the text.
@@ -86,7 +90,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
     <span className="pk-breakable">
       {keyed(segments, segment => segment).map(([key, segment], index) => (
         <Fragment key={key}>
-          {index > 0 && !endsInLineBreak.test(segments[index - 1] ?? '') && <Break />}
+          {index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />}
           {segment.trim().length >= longSegment ? (
             <Unbreakable segment={segment} title={text} {...(inside && index === segments.length - 1 ? {suffix} : {})} />
           ) : (

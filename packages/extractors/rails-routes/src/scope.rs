@@ -37,6 +37,8 @@ pub enum Format {
 pub struct Constraint {
     pub key: Option<String>,
     pub text: String,
+    /// Whether its value is a regular expression literal, which a nested resource's parameter takes over.
+    pub regexp: bool,
 }
 
 #[derive(Clone, Debug, Default)]

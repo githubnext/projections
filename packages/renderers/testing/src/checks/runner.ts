@@ -10,6 +10,7 @@ import {interactionChecks} from './interaction.js'
 import {accentChecks} from './accents.js'
 import {dashChecks} from './dashes.js'
 import {edgeChecks} from './edges.js'
+import {insetChecks} from './insets.js'
 import {labelChecks} from './labels.js'
 import {craftChecks} from './craft.js'
 import {surfaceChecks} from './surfaces.js'
@@ -30,6 +31,7 @@ const run: Checks = {
   ...accentChecks,
   ...dashChecks,
   ...edgeChecks,
+  ...insetChecks,
   ...labelChecks,
   ...textChecks,
   ...craftChecks,

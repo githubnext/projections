@@ -91,6 +91,17 @@ fn packages(
     let workspace = workspace_packages(&project, &manifests);
     // Packages left out because their entry points export nothing: the repository has an API, just none to read.
     let mut empty = 0;
+    // Tracked files detection left out only for the name of a directory they are in (`fixtures`, `test`): never one
+    // left out for another reason, a scaffolding template's (judged with every manifest) or one `.gitattributes` marks,
+    // which isn't under such a directory, nor an installed package.
+    let name_skipped = super::templates::without(
+        &project,
+        tracked
+            .iter()
+            .filter(|file| super::ignored(file) && !file.contains("node_modules/"))
+            .cloned()
+            .collect(),
+    );
     let found: Vec<Proposed> = manifests
         .into_iter()
         .filter_map(|manifest| {
@@ -113,7 +124,18 @@ fn packages(
                 tables: versions::Tables::of(text.as_bytes()),
                 version: version(&project, directory),
             };
-            let plan = plan(&project, files, &listed, &package)?;
+            // A pattern export names its directory itself, so the files under it are the package's even where detection
+            // leaves a directory of that name out (`./lib/fixtures/*` to `src/lib/fixtures/*`).
+            let named = exposed_by_patterns(&exports, &name_skipped);
+            let (planned, planned_listed): (std::borrow::Cow<[String]>, std::borrow::Cow<BTreeSet<&str>>) = if named.is_empty() {
+                (std::borrow::Cow::Borrowed(files), std::borrow::Cow::Borrowed(&listed))
+            } else {
+                (
+                    std::borrow::Cow::Owned(files.iter().chain(&named).cloned().collect()),
+                    std::borrow::Cow::Owned(listed.iter().copied().chain(named.iter().map(String::as_str)).collect()),
+                )
+            };
+            let plan = plan(&project, &planned, &planned_listed, &package)?;
             // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
             // the extractor nothing to read, however long it takes.
             if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
@@ -139,7 +161,15 @@ fn packages(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory, committed));
-            needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
+            needs.extend(unbuilt(
+                &project,
+                &planned,
+                tracked,
+                &workspace,
+                directory,
+                &value,
+                tsconfig.as_str(),
+            ));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {
@@ -151,6 +181,23 @@ fn packages(
         })
         .collect();
     (found, empty)
+}
+
+/// The files among those detection skipped by directory name (`skipped`) that a package's pattern exports name by
+/// their targets' fixed start: the package exposes their directory itself.
+fn exposed_by_patterns(exports: &[entries::Export], skipped: &[String]) -> Vec<String> {
+    let starts: Vec<&str> = exports
+        .iter()
+        .filter(|export| export.wildcard())
+        .flat_map(|export| &export.targets)
+        .filter_map(|target| target.find('*').map(|star| &target[..star]))
+        .filter(|start| !start.is_empty())
+        .collect();
+    skipped
+        .iter()
+        .filter(|file| starts.iter().any(|start| file.starts_with(start)))
+        .cloned()
+        .collect()
 }
 
 /// The repository's packages that another of its packages depends on, in any kind of dependency: names a workspace

@@ -1,11 +1,13 @@
 // The Action's end-to-end check (the windows-integration job in .github/workflows/ci.yml): makes a small repository
 // with a pull request, whose projections are extracted by a Python extractor run as `python3` (a Windows machine names
 // it python or py) and a Node one, and the event file the Action reads in place of the workflow's own
-// (PROJECTIONS_TEST_EVENT_PATH). Its checkout has CRLF line endings, as a Windows checkout usually does.
+// (PROJECTIONS_TEST_EVENT_PATH). The checkout is the pull request's merge commit, as GitHub checks it out, and has CRLF
+// line endings, as a Windows checkout usually does. A third projection reads build outputs no step produced.
 //
 //   node packages/integrations/github-action/test/e2e/fixture.mjs DIRECTORY
 //
-// Writes `repository` and `event` to GITHUB_OUTPUT (and prints them); verify.mjs checks what the Action produced.
+// Writes `repository`, `event` and `sha` (the merge commit) to GITHUB_OUTPUT (and prints them); verify.mjs checks
+// what the Action produced.
 import {execFileSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -77,6 +79,17 @@ const entities = names.map(name => ({id: \`service:\${name}\`, kind: 'service', 
 process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities, relationships: []}))
 `,
 )
+// Data tables a skipped step would have written: nothing in this job produces them.
+write(
+  '.github/projections/tables.json',
+  JSON.stringify({
+    id: 'tables',
+    title: 'Tables',
+    renderer: 'graph',
+    extractor: {command: ['node', '.github/projections/services/extract.mjs'], sources: ['.github/projections/services/extract.mjs']},
+    execution: {buildOutputs: ['build/tables/*.csv']},
+  }),
+)
 write('teams.txt', 'mu\nalpha\n')
 write('services.txt', 'orders\npayments\n')
 git('add', '.')
@@ -88,10 +101,14 @@ write('teams.txt', 'mu\nalpha\nzeta\n')
 write('services.txt', 'orders\n')
 git('commit', '--quiet', '-am', 'Add zeta; retire payments')
 const head = git('rev-parse', 'HEAD')
+// GitHub's merge commit (refs/pull/1/merge), which the job checks out.
+git('switch', '--quiet', '--detach', base)
+git('merge', '--quiet', '--no-ff', '--no-edit', head)
+const sha = git('rev-parse', 'HEAD')
 
 const event = path.join(directory, 'event.json')
 writeFileSync(event, JSON.stringify({pull_request: {number: 1, base: {sha: base}, head: {sha: head}}}))
-for (const [name, value] of Object.entries({repository, event})) {
+for (const [name, value] of Object.entries({repository, event, sha})) {
   console.log(`${name}=${value}`)
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`)
 }

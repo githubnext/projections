@@ -187,6 +187,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'labelLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -195,6 +196,11 @@ export interface EntitySample {
   key: string
   id: string
   box: [number, number, number, number]
+  /**
+   * Where its box's corner sits in what scrolls around it: its left and top with the scroll of every container around
+   * it (the document's included) added back, so `stable-layout` tells a box that only scrolled from one that moved.
+   */
+  placed?: [number, number]
   opacity: number
   paint: string
   text: string
@@ -462,6 +468,17 @@ export interface WordBreak {
   text: string
 }
 
+/** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
+export interface LabelLine {
+  /** The entity (or element) holding the name, described. */
+  element: string
+  /** The name and the start of its value, as drawn. */
+  label: string
+  value: string
+  /** How far the middle of the value's first character is below the name's (negative: above), in CSS px. */
+  offset: number
+}
+
 /** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
 export interface KindLineCut {
   /** The entity holding the kind label, described. */
@@ -480,6 +497,8 @@ export interface OffCentreLabel {
   /** The room between its inner top edge and the capitals' top, and between the baseline and its inner bottom edge, in CSS px. */
   above: number
   below: number
+  /** Its text is in a box trimmed to its capitals and baseline (`text-box`, the kit's `pk-label`) already. */
+  trimmed?: boolean
 }
 
 /** A dashed stroke or border on something not marked removed (probe call `dashes`). */
@@ -624,6 +643,7 @@ export type CheckId =
   | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
+  | 'label-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

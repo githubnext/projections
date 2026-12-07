@@ -472,24 +472,31 @@ test('artifact manifest binds one run to a PR or push and records every document
     producer: {cli: 'projections 0.0.0', action: 'githubnext/projections@v0'},
     repository: {provider: 'github', id: 1, owner: 'octo-org', name: 'delivery'},
     run: {id: 10, attempt: 1},
-    subject: {kind: 'pull-request', number: 5, base: sha, head: 'b'.repeat(40), mergeBase: sha, definition: 'base'},
+    // The pull request's merge commit, which the job checked out.
+    subject: {kind: 'pull-request', number: 5, base: sha, head: 'b'.repeat(40), revision: 'c'.repeat(40)},
     trust: false,
     projections: [
-      {id: 'services', status: 'changed', path: 'projections/services.json', sha256: 'c'.repeat(64)},
+      {id: 'services', status: 'extracted', path: 'projections/services.json', sha256: 'c'.repeat(64)},
       {id: 'flags', status: 'error', diagnostics: [{severity: 'error', code: 'TRUST_REQUIRED', path: '', message: 'Pass --trust'}]},
+      {
+        id: 'tables',
+        status: 'not-produced',
+        diagnostics: [{severity: 'error', code: 'BUILD_OUTPUTS_UNAVAILABLE', path: '', message: 'Build outputs unavailable'}],
+      },
     ],
   }
   assert.equal(validate('artifact', manifest), true)
   assert.equal(validate('artifact', {...manifest, subject: {kind: 'push', ref: 'refs/heads/main', revision: sha}}), true)
-  // A pull request's projected commit (without compare): the merge commit, with no merge base.
-  const projected = {kind: 'pull-request', number: 5, base: sha, head: 'b'.repeat(40), revision: 'c'.repeat(40)}
-  assert.equal(validate('artifact', {...manifest, subject: projected}), true)
   assert.equal(validate('artifact', {...manifest, projections: []}), true)
   for (const invalid of [
     {...manifest, version: 1},
     {...manifest, subject: {...manifest.subject, head: 'main'}},
-    {...manifest, subject: {...manifest.subject, revision: sha}},
-    {...manifest, subject: {...projected, revision: 'HEAD'}},
+    {...manifest, subject: {...manifest.subject, revision: 'HEAD'}},
+    // A run projects one commit: a comparison's subject and statuses aren't an artifact's.
+    {...manifest, subject: {kind: 'pull-request', number: 5, base: sha, head: 'b'.repeat(40), mergeBase: sha, definition: 'base'}},
+    {...manifest, projections: [{...manifest.projections[0], status: 'changed'}]},
+    {...manifest, projections: [{...manifest.projections[0], status: 'head-only'}]},
+    {...manifest, projections: [{...manifest.projections[2], path: 'projections/tables.json'}]},
     {...manifest, subject: {kind: 'push', ref: 'main', revision: sha}},
     {...manifest, projections: [{...manifest.projections[0], path: '../escape.json'}]},
     {...manifest, projections: [{...manifest.projections[0], path: 'projections/a/b.json'}]},

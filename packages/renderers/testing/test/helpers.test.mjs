@@ -222,6 +222,43 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('stable-layout passes a diff that highlighting scrolls to its change, and fails one that status moves', async () => {
+  // A tall diff whose change is far below the fold: with highlighting, its scroll container shows the change, so every
+  // item's box is 3639 px higher, at the same place in what scrolls.
+  const check = async (moved, anchored = false) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    const measure = driver.measure
+    driver.measure = async call => {
+      if (call !== 'samples') return measure(call)
+      const on = loads.at(-1).highlighting === 1
+      return ['service', 'rpc'].map((id, index) => ({
+        key: id,
+        id,
+        box: [25, (on && !anchored ? -3615.5 : 23.5) + index * 40 + (on && moved && !anchored ? 4 : 0), 185.5, 15],
+        placed: [25, 23.5 + index * 40 + (on && moved ? 4 : 0)],
+        opacity: 1,
+        paint: 'plain',
+        text: id,
+        parts: [],
+        categories: {},
+      }))
+    }
+    const [result] = await runChecks(driver, subject, {checks: ['stable-layout']})
+    return result
+  }
+  const scrolled = await check(false)
+  assert.equal(scrolled.status, 'pass', scrolled.details.join('\n'))
+  const moved = await check(true)
+  assert.equal(moved.status, 'fail')
+  assert.match(
+    moved.details[0],
+    /"service" is at \[25, 23.5, 185.5, 15\] in what scrolls around it without highlighting but \[25, 27.5, 185.5, 15\] with it/u,
+  )
+  // A shift that a scroll hides (scroll anchoring keeps the moved item where it was in the viewport) still fails.
+  const anchored = await check(true, true)
+  assert.equal(anchored.status, 'fail')
+})
+
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
   // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
   // presents it; an unchanged comparison draws the same card plain and presenting nothing.
@@ -824,6 +861,14 @@ test('label-centring fails a label off its centre, once per kind, saying which w
   assert.deepEqual(failing.details, [
     'span.chip[data-entity-id="a"] sets its text 0.5px high of its centre (4px above the capitals, 5px below the baseline): put the text in the kit\'s `pk-label` (2 like it)',
   ])
+  // Text in a `pk-label` already: the hint says what else sets it off.
+  const [trimmed] = await runChecks(labelDriver([{element: 'li.row[data-entity-id="c"]', above: 6, below: 5, trimmed: true}]), subject, {
+    checks: ['label-centring'],
+  })
+  assert.match(
+    trimmed.details[0],
+    /low of its centre .*: its text is in a \x60pk-label\x60 already, centred in the label's box: give the box equal room/u,
+  )
 })
 
 test('centred-pixels fails a box centred off whole pixels, once per kind, naming its gaps', async () => {
@@ -863,15 +908,15 @@ test('text-breaks allows a break before an opening bracket, never inside one or 
   assert.equal(breaksWord('g', 'o', 'r', 'e'), true)
 })
 
-test('text-breaks and kind-lines read every view, counting like findings once', async () => {
+test('text-breaks, kind-lines and label-lines read every view, counting like findings once', async () => {
   const loads = []
-  const textDriver = (breaks, cuts) => ({
+  const textDriver = (breaks, cuts, labels = []) => ({
     async load(_subject, options) {
       loads.push(options)
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
     },
     async measure(call) {
-      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : undefined
+      return call === 'textBreaks' ? breaks : call === 'kindLines' ? cuts : call === 'labelLines' ? labels : undefined
     },
     sleep: () => Promise.resolve(),
   })
@@ -909,6 +954,17 @@ test('text-breaks and kind-lines read every view, counting like findings once', 
   assert.equal(cuts.status, 'fail')
   assert.match(cuts.details[0], /cuts its kind at its start \("…dency"\)/u)
   assert.match(cuts.details[1], /cuts its kind \("Depend…"\) while its note \("Inferred"\) still shows/u)
+  const [labels] = await runChecks(
+    textDriver(
+      [],
+      [],
+      [{element: 'li[data-entity-id="event"]', label: 'handled by', value: 'OrderCancelled DomainEventHandler', offset: -39}],
+    ),
+    subject,
+    {checks: ['label-lines']},
+  )
+  assert.equal(labels.status, 'fail')
+  assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
 })
 
 test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {

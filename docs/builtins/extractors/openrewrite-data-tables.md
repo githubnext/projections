@@ -113,24 +113,25 @@ Projections reads declared build output wherever it extracts a commit in place:
 the commit a CI job checked out and built, or your working tree. Each file and
 its digest go in the extraction's provenance. Anywhere else, such as an older
 commit read from Git objects, the tables don't exist. There the extraction fails
-as unavailable (`BUILD_OUTPUTS_UNAVAILABLE`) instead of drawing an empty graph,
-and `projections compare --ci` reuses the extraction that commit's CI run made.
+as unavailable (`BUILD_OUTPUTS_UNAVAILABLE`) instead of drawing an empty graph.
 
 The [GitHub Action](../../setup/ci.md) extracts the commit the job checked out
 in place, on pushes and pull requests alike (on a pull request, GitHub's merge
-commit), so it reads the tables your build step wrote. Only with `compare: true`
-does a pull request run compare the merge base with the head instead, and
-neither is the commit the job built: the merge base can reuse its push run's
-extraction, but the head is read from Git objects and is reported unavailable.
-To compare a pull request's tables, compare saved extractions of each side
-yourself:
+commit), so it reads the tables your recipe step wrote and uploads that commit's
+extraction. If the recipe step didn't run, because an `if:` condition skipped
+it, say, the run reports the projection as
+[not produced](../../setup/ci.md#not-produced), naming the globs, rather than
+failing.
+
+To review a change, compare the extractions CI produced for each side instead of
+generating the tables yourself. `projections compare --ci` downloads them from
+each commit's run, including a pull request run's extraction of its merge
+commit, and says when CI hasn't produced one yet (see
+[Comparing a pull request](../../setup/ci.md#comparing-a-pull-request)):
 
 ```sh
-# In a checkout of the base, after generating its tables
-projections show -p test-api-usage --json > before.json
-# In a checkout of the head, after generating its tables
-projections show -p test-api-usage --json > after.json
-projections compare --before-extraction before.json --after-extraction after.json
+git fetch origin <merge-commit-sha>
+projections compare --ci <merge-commit-sha>^1..<merge-commit-sha> -p test-api-usage
 ```
 
 ### Commit them

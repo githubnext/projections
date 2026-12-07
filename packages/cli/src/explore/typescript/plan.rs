@@ -175,6 +175,74 @@ fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BT
     found
 }
 
+/// A `declare module "name"` block's name.
+static DECLARED_MODULE: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r#"(?m)^\s*declare\s+module\s+['"]([^'"]+)['"]"#).ok());
+
+/// The text outside a declaration file's `declare module` blocks: what it declares at its top level.
+fn outside_module_blocks(text: &str, pattern: &regex::Regex) -> String {
+    let mut outside = String::new();
+    let mut rest = text;
+    while let Some(found) = pattern.find(rest) {
+        outside.push_str(&rest[..found.start()]);
+        // A shorthand declaration (`declare module "x";`) has no block: scanning goes on after it.
+        let Some(open) = rest[found.end()..].find(['{', ';']).map(|offset| found.end() + offset) else {
+            outside.push_str(&rest[found.start()..]);
+            return outside;
+        };
+        if rest[open..].starts_with(';') {
+            rest = &rest[open + 1..];
+            continue;
+        }
+        let mut depth = 0usize;
+        let mut end = rest.len();
+        for (index, character) in rest[open..].char_indices() {
+            match character {
+                '{' => depth += 1,
+                '}' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        end = open + index + 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        rest = &rest[end..];
+    }
+    outside.push_str(rest);
+    outside
+}
+
+/// Whether a subpath's types are a bundle of its package's ambient module declarations (`declare module "pkg/sub"`,
+/// as dts-buddy writes) that declares no module for the subpath: the extractor finds no API for it there, so the
+/// proposal leaves it out. A types-only subpath the bundle doesn't declare is one the package's types don't describe.
+/// A declaration file that is a module (it imports or exports at its top level) exports its own API, whatever modules
+/// it augments, so it is no bundle.
+fn undeclared(project: &Path, name: &str, export: &Export) -> bool {
+    let (Some(pattern), Some(module)) = (DECLARED_MODULE.as_ref(), MODULE_SYNTAX.as_ref()) else {
+        return false;
+    };
+    let own = |module: &str| module == name || module.strip_prefix(name).is_some_and(|rest| rest.starts_with('/'));
+    let specifier = format!("{name}{}", export.subpath.strip_prefix('.').unwrap_or(&export.subpath));
+    !name.is_empty()
+        && export.targets.iter().all(|target| {
+            let Ok(text) = std::fs::read_to_string(project.join(target)) else {
+                return false;
+            };
+            if module.is_match(&outside_module_blocks(&text, pattern)) {
+                return false;
+            }
+            let declared: Vec<&str> = pattern
+                .captures_iter(&text)
+                .filter_map(|found| found.get(1))
+                .map(|found| found.as_str())
+                .collect();
+            declared.iter().any(|module| own(module)) && !declared.contains(&specifier.as_str())
+        })
+}
+
 /// A line that imports or exports something.
 static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
@@ -247,7 +315,12 @@ fn need(message: String) -> Value {
 /// The tsconfig a package's proposal reads (the one covering the most entry points, then including the fewest
 /// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
-    let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package.exports.iter().partition(|export| !export.wildcard());
+    let name = package.manifest["name"].as_str().unwrap_or_default();
+    let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
+        .exports
+        .iter()
+        .filter(|export| export.wildcard() || !undeclared(project, name, export))
+        .partition(|export| !export.wildcard());
     let (_, config, found, mut expanded, covered) = tsconfigs(project, files, package.directory)
         .into_iter()
         .filter(|config| !config.solution())
@@ -278,7 +351,9 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
     // broader than the entry points would check its tests and scripts too, which may not compile on their own.
+    // A subpath left out (`undeclared`) is one the extractor would otherwise read from the manifest by itself.
     let explicit = package.skipped
+        || fixed.len() + patterns.len() != package.exports.len()
         || found.iter().any(|sources| !sources.alone)
         || expanded.iter().any(|expansion| !expansion.alone)
         || broader(&config, &covered, &found, &expanded);

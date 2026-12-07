@@ -74,14 +74,14 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
       state.entities.find(node => node.label === 'result'),
       'signature',
     ),
-    /"count": number; "name": string/u,
+    /count: number; name: string/u,
   )
   assert.match(
     stringData(
       state.entities.find(node => node.label === 'run'),
       'signature',
     ),
-    /"run"\(input: number\): number/u,
+    /run\(input: number\): number/u,
   )
   assert.ok(!state.entities.some(node => node.label === 'secret'))
   assert.ok(state.entities.every(node => typeof node.data?.signature === 'string'))
@@ -107,6 +107,114 @@ test('moves, formatting, member/export reordering and implementation-only edits 
     'typescript-public-api',
   )
   assert.equal((await compareExtractions(await collectTypeScript(before), await collectTypeScript(after))).changed, false)
+})
+test('unrelated code that changes the order the checker meets types in does not reorder printed types', async t => {
+  // The checker orders a union by type IDs, and a resolved mapped type's properties by its keys' union: both follow
+  // the order the checker first meets the types in. The conditional and mapped types are printed by the compiler.
+  const source = (unrelated: string) => `${unrelated}
+    export interface LoaderArgs { loader: true }
+    export interface ActionArgs { action: true }
+    type Data<T> = T extends (...args: infer Args) => unknown ? Args extends [LoaderArgs | ActionArgs] ? "client" : "server" : T;
+    export declare function useData<T>(): Data<T>;
+    export declare const state: { [K in "location" | "action"]: K extends "action" ? number | false | null : string } | null;`
+  const before = await fixture(t, {'index.ts': source('')}, 'typescript-public-api')
+  const after = await fixture(
+    t,
+    {'index.ts': source('declare function unrelated(args: ActionArgs, key: "action"): typeof unrelated;')},
+    'typescript-public-api',
+  )
+  const left = await collectTypeScript(before)
+  const right = await collectTypeScript(after)
+  const signature = (extraction: Extraction, label: string): string =>
+    stringData(
+      extraction.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(
+    signature(left, 'useData'),
+    'useData<T>(): T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? "client" : "server" : T',
+  )
+  assert.equal(signature(left, 'state'), 'state: null | { action: false | null | number; location: string; }')
+  const data = (extraction: Extraction) => extraction.entities.map(({id, data: value}) => ({id, data: value}))
+  assert.deepEqual(data(right), data(left))
+  assert.equal((await compareExtractions(left, right)).changed, false)
+})
+test("a printed object type's properties are sorted, but its overloads and signatures keep their order", async t => {
+  const literal = (members: string[]) => `
+    type Shape<T> = T extends string ? { ${members.join('; ')} } : never;
+    export declare function shape<T>(): Shape<T>;`
+  const members = [
+    'z: 1',
+    'a: 2',
+    'm(x: string): 1',
+    'm(x: number): 2',
+    '(x: string): 1',
+    '(x: number): 2',
+    'new (x: string): 3',
+    'new (x: number): 4',
+  ]
+  /** The members with the one at `first` and the one after it swapped. */
+  const swap = (values: string[], first: number): string[] => [
+    ...values.slice(0, first),
+    ...values.slice(first, first + 2).toReversed(),
+    ...values.slice(first + 2),
+  ]
+  const extract = async (variant: string[]) =>
+    stringData(
+      (await collectTypeScript(await fixture(t, {'index.ts': literal(variant)}, 'typescript-public-api'))).entities.find(
+        node => node.label === 'shape',
+      ),
+      'signature',
+    )
+  const original = await extract(members)
+  assert.equal(
+    original,
+    'shape<T>(): T extends string ? { (x: string): 1; (x: number): 2; new (x: string): 3; new (x: number): 4; a: 2; m(x: string): 1; m(x: number): 2; z: 1; } : never',
+  )
+  assert.equal(await extract(swap(members, 0)), original, 'properties reordered')
+  assert.notEqual(await extract(swap(members, 2)), original, 'method overloads swapped')
+  assert.notEqual(await extract(swap(members, 4)), original, 'call signatures swapped')
+  assert.notEqual(await extract(swap(members, 6)), original, 'construct signatures swapped')
+})
+test('signatures write members as their declarations do: `boolean`, function types and optionality', async t => {
+  const source = `export interface Options {
+      customPreview?: boolean;
+      emulate?: () => Promise<number>;
+      explicit?: string | undefined;
+      handler?(event: string): void;
+      "kebab-key": number;
+      either: (() => void) | string;
+    }
+    export declare function configure(options?: Options, retries?: number): void;
+    export interface Factory { "new"(): void }
+    interface Box<T, U> { value?: T & U }
+    export declare const box: Box<string | undefined, string | undefined>;
+    export type Callbacks = [number, (() => number)?, ...(() => number)[]];
+    export type Mixed = [boolean, ...(string | number)[]];`
+  for (const compilerOptions of [{strict: true}, {strict: true, exactOptionalPropertyTypes: true}]) {
+    const context = await fixture(
+      t,
+      {'index.ts': source, 'tsconfig.json': JSON.stringify({compilerOptions, include: ['index.ts']})},
+      'typescript-public-api',
+    )
+    const state = await collectTypeScript(context)
+    const signature = (label: string): string =>
+      stringData(
+        state.entities.find(node => node.label === label),
+        'signature',
+      )
+    assert.equal(signature('customPreview'), 'customPreview?: boolean')
+    assert.equal(signature('emulate'), 'emulate?: () => Promise<number>')
+    assert.equal(signature('explicit'), 'explicit?: string | undefined', 'an `undefined` the declaration writes stays')
+    assert.equal(signature('handler'), 'handler?(event: string): void')
+    assert.equal(signature('kebab-key'), '"kebab-key": number')
+    assert.equal(signature('either'), 'either: (() => void) | string')
+    assert.equal(signature('configure'), 'configure(options?: Options, retries?: number): void')
+    assert.equal(signature('new'), '"new"(): void', 'a method named `new` is not a construct signature')
+    assert.equal(signature('box'), 'box: { value?: string | undefined }', 'a generic type keeps its `undefined`')
+    assert.equal(signature('Callbacks'), 'type Callbacks = [number, ((() => number) | undefined)?, ...(() => number)[]]')
+    assert.equal(signature('Mixed'), 'type Mixed = [boolean, ...(number | string)[]]')
+  }
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
@@ -274,7 +382,7 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
       before.entities.find(node => node.label === 'spread'),
       'signature',
     ),
-    'spread: { "[ Symbol . asyncIterator ]": number; "[ captureRejection ]": number; "plain": number }',
+    'spread: { [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }',
   )
   assert.equal(
     stringData(
@@ -325,11 +433,11 @@ test("a member's own type is its signature, and a value's type is spelled typeof
       'signature',
     )
   assert.doesNotMatch(await canonicalize(state), /__@/u)
-  assert.equal(signature('[ Emitter . captureRejection ]'), '"[ Emitter . captureRejection ]"?: undefined | { (error: Error): void }')
+  assert.equal(signature('[ Emitter . captureRejection ]'), '[ Emitter . captureRejection ]?(error: Error): void')
   assert.equal(signature('target'), 'target(): typeof globalThis')
   assert.equal(signature('Constructor'), 'Constructor: typeof Stream')
   // An unexported class's constructor is expanded while short, so its changes show; a namespace by its import.
-  assert.equal(signature('getCtor'), 'getCtor(): { "make"(): Hidden; "prototype": Hidden; new (value: number): Hidden }')
+  assert.equal(signature('getCtor'), 'getCtor(): { make(): Hidden; prototype: Hidden; new (value: number): Hidden }')
   assert.equal(signature('ns'), 'ns(): typeof import("helpers")')
   // More symbols declared first shift the compiler's ids, which must not change the API.
   const shifted = await collect('declare const a: unique symbol; declare const b: unique symbol;')
@@ -363,7 +471,7 @@ test('recursive generic instantiations are spelled by reference instead of expan
     )
   assert.equal(
     signature('watch'),
-    'watch(): { "pipe"<A>(operator: { (source: Observable<string>): Observable<A> }): Observable<A>; "window"(): Observable<Observable<string>> }',
+    'watch(): { pipe<A>(operator: (source: Observable<string>) => Observable<A>): Observable<A>; window(): Observable<Observable<string>> }',
   )
   assert.equal(signature('parse'), 'parse(text: string): Array<Json> | number | string | { [key: string]: Json }')
   assert.equal(signature('nested'), 'nested: Array<Nested>')
@@ -405,7 +513,7 @@ test("another package's declared types are named, and unexported ones expand onl
   )
   const state = await collectTypeScript(context)
   const create = state.entities.find(node => node.label === 'create')
-  assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { "id": number }')
+  assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { id: number }')
   // The budget holds for an alias of a union too.
   assert.equal(
     stringData(
@@ -633,6 +741,39 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
     labels({...files, 'types/index.d.ts': bundle({bundle: ['export const main: number;']})}),
     /\x60types\/index\.d\.ts\x60 declares \x60bundle\x60, but not \x60bundle\/compiler\x60, the module its subpath \x60\.\/compiler\x60 stands for/u,
   )
+  // Read with the package's tsconfig, which leaves the bundle out but includes the ambient declarations it was built
+  // from, the bundle stands for them: it copies them, so they would declare its modules twice (TS6200).
+  const tsconfig = JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, include: ['src']})
+  const read = async (ambient: string): Promise<string[]> =>
+    labels(
+      {
+        ...files,
+        'tsconfig.json': tsconfig,
+        'src/ambient.d.ts': ambient,
+        'src/globals.d.ts': 'declare const VERSION: string;',
+        'src/internal.d.ts': 'export type Internal = number;',
+      },
+      {
+        tsconfig: 'tsconfig.json',
+        entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts', './internal': 'src/internal.d.ts'},
+      },
+    )
+  // The source the bundle copied, formatted and commented differently.
+  const source = [
+    "declare module 'bundle' {",
+    '  // Mounts a component.',
+    '  export function mount(target: string): Component;',
+    '  export interface Component {',
+    '    destroy(): void',
+    '  }',
+    '  export {};',
+    '}',
+  ].join('\n')
+  assert.deepEqual(await read(source), [...expected, './internal Internal: type Internal = number'].toSorted())
+  // A file that holds anything the bundle doesn't copy is kept, and merges into its modules as TypeScript merges it:
+  // here a block that adds to `Component`, beside the copy, whose `mount` then reads as a second overload.
+  const merged = await read(`${source}\ndeclare module 'bundle' {\n  export interface Component { extra(): void }\n}`)
+  assert.ok(merged.includes('. mount: mount(target: string): Component; mount(target: string): Component'), merged.join('\n'))
 })
 test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
   const options = {strict: false, noImplicitAny: false, skipLibCheck: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
@@ -706,6 +847,61 @@ test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`
   await assert.rejects(
     collect({...files, 'tsconfig.json': JSON.stringify({compilerOptions: {...options, noImplicitAny: true}, include: ['src']})}),
     /TS7016/u,
+  )
+})
+test('without `noImplicitAny`, indexing a type that has no index signature is `any`', async t => {
+  const options = {strict: false, noImplicitAny: false, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
+  const source = [
+    'export class Context<T = unknown[]> {',
+    '  constructor(protected readonly args: T) {}',
+    '  getArg(index: number) { return this.args[index]; }',
+    '}',
+    // A signature for another kind of key doesn't apply: a `string` key on a number index is `any` too.
+    'export function numbered(values: {[n: number]: string}, key: string) { return values[key]; }',
+  ].join('\n')
+  const collect = async (compilerOptions: Json): Promise<Extraction> =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': source, 'tsconfig.json': JSON.stringify({compilerOptions, include: ['index.ts']})},
+        'typescript-public-api',
+      ),
+    )
+  const state = await collect(options)
+  assert.match(
+    stringData(
+      state.entities.find(node => node.label === 'getArg'),
+      'signature',
+    ),
+    /getArg"?\(index: number\): any$/u,
+  )
+  assert.match(
+    stringData(
+      state.entities.find(node => node.label === 'numbered'),
+      'signature',
+    ),
+    /\): any$/u,
+  )
+  // With it, the compiler reports the index (TS7053).
+  await assert.rejects(collect({...options, noImplicitAny: true}), /TS7053/u)
+  // An index signature that applies to the key, whose own type didn't resolve, is unresolved, not `any`.
+  const unresolved = await fixture(
+    t,
+    {
+      'index.ts': [
+        'import {named, values} from "./values.js";',
+        'export function pick(key: string) { return values[key]; }',
+        'export function pickNamed(key: "a" | "b") { return named[key]; }',
+      ].join('\n'),
+      'values.d.ts': 'export declare const values: {[key: string]: Missing}; export declare const named: {a: Missing; b: Missing};',
+      'tsconfig.json': JSON.stringify({compilerOptions: {...options, skipLibCheck: true}, include: ['index.ts']}),
+    },
+    'typescript-public-api',
+  )
+  // So is a property a literal key names, whose type didn't resolve.
+  await assert.rejects(
+    collectTypeScript(unresolved),
+    /didn't resolve: \x60the type of pick\x60 \(index\.ts:2\), \x60the type of pickNamed\x60 \(index\.ts:3\)/u,
   )
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
@@ -1114,6 +1310,51 @@ test('a monorepo: workspace symlinks are followed and only the selected packages
   both.input.projection.definition.inputs = {entrypoints: {'.': 'examples/one/index.ts', './two': 'examples/two/index.ts'}}
   await assert.rejects(collectTypeScript(both), /Duplicate package name \x60example\x60/u)
 })
+test('grouped packages are each checked under their own tsconfig, even one whose `include` leaves out the entry point', async t => {
+  const compilerOptions = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler', noEmit: true}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true, workspaces: ['packages/*']}),
+      'packages/plain/package.json': JSON.stringify({name: '@acme/plain', types: './index.d.ts'}),
+      'packages/plain/tsconfig.json': JSON.stringify({compilerOptions, include: ['**/*.js']}),
+      'packages/plain/index.d.ts': 'export declare const plain: number;',
+      // Declarations the compiler skips only under this package's own `skipLibCheck`.
+      'packages/lenient/package.json': JSON.stringify({name: '@acme/lenient', types: './index.d.ts'}),
+      'packages/lenient/tsconfig.json': JSON.stringify({compilerOptions: {...compilerOptions, skipLibCheck: true}, include: ['index.js']}),
+      'packages/lenient/index.d.ts': [
+        'export declare function run(): number;',
+        'interface Merged { value: string }',
+        'interface Merged { value: number }',
+      ].join('\n'),
+      // A solution whose project has the options: the project checks the entry point, never the solution.
+      'packages/solved/package.json': JSON.stringify({name: '@acme/solved', types: './index.d.ts'}),
+      'packages/solved/tsconfig.json': JSON.stringify({files: [], references: [{path: './tsconfig.lib.json'}]}),
+      'packages/solved/tsconfig.lib.json': JSON.stringify({compilerOptions: {...compilerOptions, skipLibCheck: true}, include: ['src']}),
+      'packages/solved/src/index.js': 'export const solved = 1;',
+      'packages/solved/index.d.ts': [
+        'export declare const solved: number;',
+        'interface Twice { value: string }',
+        'interface Twice { value: number }',
+      ].join('\n'),
+      // A repository-wide solution, listed first and named longer, is above every package but nearest to none, and a
+      // project it references that is listed too keeps its own options.
+      'tsconfig.workspace-declarations-build.json': JSON.stringify({files: [], references: [{path: './packages/lenient'}]}),
+    },
+    'typescript-public-api',
+    {
+      entrypoints: [{'.': 'packages/plain/index.d.ts'}, {'.': 'packages/lenient/index.d.ts'}, {'.': 'packages/solved/index.d.ts'}],
+      tsconfigs: [
+        'tsconfig.workspace-declarations-build.json',
+        'packages/plain/tsconfig.json',
+        'packages/lenient/tsconfig.json',
+        'packages/solved/tsconfig.json',
+      ],
+    },
+  )
+  const state = await collectTypeScript(context)
+  assert.ok(['plain', 'run', 'solved'].every(label => state.entities.some(node => node.label === label)))
+})
 test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {
   const compilerOptions = {
     composite: true,
@@ -1447,7 +1688,7 @@ test('a namespace that declares types alone is its exports, its imports through 
   assert.equal(jsx?.kind, 'type')
   // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
   const members =
-    'type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown }'
+    'type ContentPart = string | { url: string }; interface IntrinsicElements extends { div: { id?: string } } { [key: string]: unknown; div: { id?: string } }'
   assert.equal(stringData(jsx, 'signature'), `namespace JSX { ${members} }`)
   // Its members are a contract fact, so changing one is a contract change.
   assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public', native: {members}})
@@ -1455,7 +1696,7 @@ test('a namespace that declares types alone is its exports, its imports through 
   // Exported under two names, it is named by the first in name order, whichever the entry point gives first.
   assert.ok(stringData(byLabel.get('pick'), 'signature').includes('Forms.Left'), stringData(byLabel.get('pick'), 'signature'))
   // A namespace with values is its value, as before.
-  assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
+  assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { answer: 42 }')
   // A namespace merged with an interface is the interface, with its members.
   assert.deepEqual(byLabel.get('Api')?.data?.contract, {declaration: 'interface', term: 'interface', visibility: 'public'})
   assert.equal(byLabel.get('value')?.kind, 'member')

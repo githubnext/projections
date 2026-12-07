@@ -314,3 +314,136 @@ fn two_apps_with_one_label_and_malformed_migrations_fail_naming_them() {
     let error = format!("{:#}", extract_at(&root, json!({"apps": "blog/*"})).unwrap_err());
     assert!(error.contains("blog/core/migrations/0002_broken.py:"), "{error}");
 }
+
+const INITIAL: &str = "from django.db import migrations, models\n\nclass Migration(migrations.Migration):\n    initial = True\n    operations = [\n        migrations.CreateModel(name='Region', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n        migrations.CreateModel(name='Site', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n        migrations.CreateModel(name='Rack', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n    ]\n";
+
+/// Operations a migration builds from its module's lists: starred list
+/// comprehensions over module-level tuples, filtered and nested, and a
+/// concatenation of module-level lists.
+const PATHS: &str = "from django.db import migrations, models\n\nTREE_MODELS = (\n    'region', 'site', 'rack',\n)\nLEGACY_FIELDS = ('lft', 'rght')\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('regions', '0001_initial')]\n    operations = [\n        *[\n            migrations.AddField(model_name=m, name='path', field=models.TextField(default=''))\n            for m in TREE_MODELS\n        ],\n        *[migrations.AddField(model_name=m, name='sort_path', field=models.TextField(default='')) for m in TREE_MODELS if m != 'rack'],\n        migrations.RunPython(migrations.RunPython.noop),\n        *[\n            migrations.RemoveField(model_name=m, name=f)\n            for m in TREE_MODELS for f in LEGACY_FIELDS\n        ],\n    ]\n";
+
+const CONCATENATED: &str = "from django.db import migrations, models\n\nADD_CODES = [\n    migrations.AddField('region', 'code', models.CharField(max_length=8, null=True)),\n]\nADD_NOTES = [migrations.AddField('site', 'notes', models.TextField(blank=True))]\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('regions', '0002_paths')]\n    operations = (\n        ADD_CODES\n        + ADD_NOTES\n    )\n";
+
+#[test]
+fn operations_built_from_the_module_s_lists_apply() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    write(&root, "regions/migrations/__init__.py", "");
+    write(&root, "regions/migrations/0001_initial.py", INITIAL);
+    write(&root, "regions/migrations/0002_paths.py", PATHS);
+    write(&root, "regions/migrations/0003_codes.py", CONCATENATED);
+    let extraction = extract_at(&root, json!({})).unwrap();
+    normalize_extraction(&extraction).unwrap();
+    let entities = entities(&extraction);
+    for table in ["regions_region", "regions_site", "regions_rack"] {
+        assert_eq!(column(&entities, table, "path").0, "TextField");
+        for legacy in ["lft", "rght"] {
+            assert!(!entities.contains_key(&format!("column:table%3A{table}/{legacy}")));
+        }
+    }
+    column(&entities, "regions_region", "sort_path");
+    column(&entities, "regions_site", "sort_path");
+    assert!(!entities.contains_key("column:table%3Aregions_rack/sort_path"));
+    assert_eq!(
+        column(&entities, "regions_region", "code"),
+        ("CharField".into(), json!("varchar(8)"), true)
+    );
+    column(&entities, "regions_site", "notes");
+    let opaque: Vec<&str> = extraction["metadata"]["opaque"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(opaque, ["RunPython"]);
+}
+
+#[test]
+fn a_migration_whose_operations_can_t_be_read_is_opaque_and_the_rest_apply() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    write(&root, "regions/migrations/__init__.py", "");
+    write(&root, "regions/migrations/0001_initial.py", INITIAL);
+    write(
+        &root,
+        "regions/migrations/0002_generated.py",
+        "from django.db import migrations\n\nfrom regions.operations import build_operations\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('regions', '0001_initial'), helper()]\n    operations = build_operations() + [migrations.RunPython(migrations.RunPython.noop)]\n",
+    );
+    write(
+        &root,
+        "regions/migrations/0003_label.py",
+        "from django.db import migrations, models\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('regions', '0002_generated')]\n    operations = [migrations.AddField('rack', 'label', models.CharField(max_length=20))]\n",
+    );
+    let cx = testing::context(&root, json!({"id": "database", "extractor": ID, "inputs": {}}));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    normalize_extraction(&extraction).unwrap();
+    let entities = entities(&extraction);
+    column(&entities, "regions_rack", "label");
+    column(&entities, "regions_rack", "lft");
+    let opaque = &extraction["metadata"]["opaque"];
+    assert_eq!(
+        opaque,
+        &json!([{
+            "kind": "operations",
+            "detail": "build_operations() isn't a list",
+            "source": "regions/migrations/0002_generated.py",
+            "line": 6,
+        }])
+    );
+    assert!(
+        extraction["metadata"]["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Opaque content, listed in metadata.opaque: 1 operations."))
+    );
+    let diagnostics = cx.diagnostics();
+    assert!(
+        diagnostics.contains(
+            "regions/migrations/0002_generated.py:6: dependencies lists helper(), not an (app, migration) pair; it is passed over"
+        ),
+        "{diagnostics}"
+    );
+    assert!(
+        diagnostics.contains("regions/migrations/0002_generated.py:6: operations can't be read without running Python: build_operations() isn't a list; none of its operations apply"),
+        "{diagnostics}"
+    );
+}
+
+#[test]
+fn swapper_references_resolve_to_their_default_model_or_the_one_an_input_names() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    write(&root, "pages/migrations/__init__.py", "");
+    write(
+        &root,
+        "pages/migrations/0001_initial.py",
+        "from django.db import migrations, models\nimport swapper\n\n\nclass Migration(migrations.Migration):\n    initial = True\n    operations = [\n        migrations.CreateModel(\n            name='Page',\n            fields=[('id', models.AutoField(primary_key=True))],\n            options={'swappable': swapper.swappable_setting('pages', 'Page')},\n        ),\n    ]\n",
+    );
+    write(&root, "links/migrations/__init__.py", "");
+    write(
+        &root,
+        "links/migrations/0001_initial.py",
+        "from django.db import migrations, models\nimport django.db.models.deletion\nimport swapper\n\n\nclass Migration(migrations.Migration):\n    initial = True\n    dependencies = [swapper.dependency('pages', 'Page')]\n    operations = [\n        migrations.CreateModel(\n            name='Link',\n            fields=[\n                ('id', models.AutoField(primary_key=True)),\n                ('page', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=swapper.get_model_name('pages', 'Page'))),\n            ],\n        ),\n    ]\n",
+    );
+    let extraction = extract_at(&root, json!({})).unwrap();
+    normalize_extraction(&extraction).unwrap();
+    let entities = entities(&extraction);
+    let key = &entities["constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D"]["data"];
+    assert_eq!(
+        (&key["target"], &key["targetModel"], &key["swappable"]),
+        (&json!("table:pages_page"), &json!("pages.page"), &json!("PAGES_PAGE_MODEL"))
+    );
+    assert_eq!(column(&entities, "links_link", "page_id").1, json!("integer"));
+    assert!(
+        relationships(&extraction, "foreign-key")
+            .contains(&("column:table%3Alinks_link/page_id".into(), "column:table%3Apages_page/id".into()))
+    );
+    assert_eq!(extraction["metadata"]["opaque"], json!([]));
+    // An input that swaps the model out: its table is gone, and the key names the model it swaps in.
+    let swapped = extract_at(&root, json!({"swappable": {"PAGES_PAGE_MODEL": "cms.Page"}})).unwrap();
+    let entities = self::entities(&swapped);
+    assert!(!entities.contains_key("table:pages_page"));
+    let key = &entities["constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D"]["data"];
+    assert_eq!(key["targetModel"], "cms.page");
+    assert_eq!(swapped["metadata"]["externalModels"], json!(["cms.page"]));
+}

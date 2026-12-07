@@ -121,6 +121,28 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
 /** Above this many changed fields, a row lists these and counts the rest. */
 const dataChangeLimit = 6
 
+/** The `data` fields that hold words (a description, why a path is computed); every other field holds code. */
+const proseFields = new Set([
+  'description',
+  'summary',
+  'title',
+  'reason',
+  'deprecated',
+  'notes',
+  'comment',
+  'documentation',
+  'docs',
+  'tags',
+])
+
+/**
+ * Whether a changed field's value is code, set in monospace: a declaration's data is code (its contract, a route's
+ * options and pipelines, a module), but for the fields that hold words.
+ */
+export function fieldIsCode(path: string): boolean {
+  return path.startsWith('contract.') || !proseFields.has(path.slice(path.lastIndexOf('.') + 1))
+}
+
 /**
  * A changed value as text: a nonempty string, number or boolean as itself, a nonempty list of strings joined, anything
  * else (null, an empty string or list, an object) as JSON, so it still reads; nothing only for a side without the field.
@@ -179,8 +201,7 @@ export function DataChanges({row, emphasis}: {row: EntityChange<Entity>; emphasi
       <Facts labelFont="code" label="Other changes" className="api-data-changes">
         {changes.slice(0, more > 1 ? dataChangeLimit : changes.length).map(change => (
           <Fact key={change.path} label={change.path} emphasis={emphasis}>
-            {/* Contract facts are code (types, attributes); other fields, such as a description, are prose. */}
-            <FieldChange code={change.path.startsWith('contract.')} before={valueText(change.before)} after={valueText(change.after)} />
+            <FieldChange code={fieldIsCode(change.path)} before={valueText(change.before)} after={valueText(change.after)} />
           </Fact>
         ))}
       </Facts>

@@ -1,5 +1,5 @@
 // Text drawn cut or out of its box: glyphs an ancestor's overflow cuts, and a line running past the side of its box.
-import {fontMetrics} from './labels.js'
+import {fontMetrics} from './font-metrics.js'
 import {drawnScale, paddingBox, rounded, textTolerance, type Edges, type Ink, type Measured} from './text-geometry.js'
 import {noteEdges} from './text-edges.js'
 import {canvasContext, describe, effectiveOpacity, visuallyHidden} from './paint.js'

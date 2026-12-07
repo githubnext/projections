@@ -1155,6 +1155,68 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
     assert!(notes.contains("cuts off the top or bottom"), "{notes}");
 }
 
+/// A two-card cycle, shown and compared with the graph that lacks its back edge: the back edge runs along a row below
+/// the cards, whose anti-aliased edges share a colour either side of its core, and is no fill cut off there. The image
+/// hugs the two cards, as it did before back edges were drawn, and says nothing of cutting them off.
+#[test]
+fn a_back_edge_below_its_cards_is_not_content_cut_off() {
+    let Some(browser) = prerequisites("snapshot of a two-card cycle") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        repo.path().join(".projections/cycle.json"),
+        serde_json::to_vec(&json!({"id": "cycle", "renderer": "graph",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let graph = |back: bool| {
+        let relate = |kind: &str, from: &str, to: &str| json!({"id": format!("{kind}:{from}->{to}"), "kind": kind, "from": from, "to": to});
+        let mut relationships = vec![relate("registers", "namespace:a", "module:a.b")];
+        if back {
+            relationships.push(relate("loads", "module:a.b", "namespace:a"));
+        }
+        json!({"protocolVersion": 0, "schema": "graph/v0", "relationships": relationships, "entities": [
+            {"id": "namespace:a", "kind": "namespace", "label": "a"},
+            {"id": "module:a.b", "kind": "module", "label": "a.b"}]})
+    };
+    let (before, after) = (file("before.json"), file("after.json"));
+    fs::write(&before, serde_json::to_vec(&graph(false)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&graph(true)).unwrap()).unwrap();
+    let (shown, compared) = (file("shown.png"), file("compared.png"));
+    let runs = [
+        (&shown, vec!["show", "-p", "cycle", "--from", &after, "--png", &shown]),
+        (
+            &compared,
+            vec![
+                "compare",
+                "--before-extraction",
+                &before,
+                "--after-extraction",
+                &after,
+                "-p",
+                "cycle",
+                "--png",
+                &compared,
+            ],
+        ),
+    ];
+    for (png, args) in runs {
+        let drawn = cli(repo.path(), &browser, &args);
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        let (width, height) = dimensions(&fs::read(png).unwrap());
+        assert!(
+            height < 600 && !notes.contains("cuts off"),
+            "{}: {width}x{height} px: {notes}",
+            args[0]
+        );
+    }
+}
+
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
 /// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
 #[test]
@@ -1688,6 +1750,62 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
     assert!(snapshot::side(&side("commit", &base), true, DefinitionSource::Base).is_err());
 }
 
+/// Inspector assets that pass validation, for a browser that exits before it would load them.
+fn placeholder_assets() -> tempfile::TempDir {
+    let assets = tempfile::tempdir().unwrap();
+    fs::create_dir_all(assets.path().join("engine")).unwrap();
+    for name in [
+        "mount.js",
+        "mount.css",
+        "engine/worker-entry.js",
+        "engine/wasm-transport.js",
+        "engine/transport.js",
+    ] {
+        fs::write(assets.path().join(name), "export {};").unwrap();
+    }
+    fs::write(assets.path().join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    assets
+}
+
+/// With `--json`, an image that fails to draw leaves one JSON document on stdout, its `projections.error`, rather
+/// than the document and then the error.
+#[cfg(unix)]
+#[test]
+fn a_failed_image_leaves_one_json_document_on_stdout() {
+    use std::os::unix::fs::PermissionsExt;
+    let (repo, base, head) = repository();
+    let directory = tempfile::tempdir().unwrap();
+    let fake = directory.path().join("browser");
+    fs::write(&fake, "#!/bin/sh\necho 'the browser failed to start' >&2\nexit 1\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let assets = placeholder_assets();
+    let range = format!("{base}..{head}");
+    for command in [["compare", range.as_str(), "-p", "files"], ["show", head.as_str(), "-p", "files"]] {
+        let image = directory.path().join(format!("{}.png", command[0]));
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .arg("-C")
+            .arg(repo.path())
+            .args(command)
+            .args(["--json", "--browser-no-sandbox", "--png"])
+            .arg(&image)
+            .arg("--browser")
+            .arg(&fake)
+            .current_dir(repo.path())
+            .env("PROJECTIONS_INSPECTOR_ASSETS", assets.path())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{command:?}: {stderr}");
+        let documents = serde_json::Deserializer::from_slice(&output.stdout)
+            .into_iter::<serde_json::Value>()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let formats: Vec<_> = documents.iter().map(|document| document["format"].clone()).collect();
+        assert_eq!(formats, [json!("projections.error")], "{command:?}: {stderr}");
+        assert!(!image.exists());
+    }
+}
+
 /// `--browser-no-sandbox` and `PROJECTIONS_BROWSER_NO_SANDBOX=1` each start the browser with `--no-sandbox` and warn
 /// once; without either the browser keeps its sandbox, nothing warns and, as root, the failure says how to opt in.
 #[cfg(unix)]
@@ -1707,19 +1825,7 @@ fn the_browser_sandbox_is_off_only_when_asked() {
     )
     .unwrap();
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
-    // Inspector assets that pass validation; the browser exits before it would load them.
-    let assets = tempfile::tempdir().unwrap();
-    fs::create_dir_all(assets.path().join("engine")).unwrap();
-    for name in [
-        "mount.js",
-        "mount.css",
-        "engine/worker-entry.js",
-        "engine/wasm-transport.js",
-        "engine/transport.js",
-    ] {
-        fs::write(assets.path().join(name), "export {};").unwrap();
-    }
-    fs::write(assets.path().join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    let assets = placeholder_assets();
     let run = |flag: bool, variable: Option<&str>| {
         let _ = fs::remove_file(&switches);
         let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));

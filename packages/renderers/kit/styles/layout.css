@@ -149,7 +149,13 @@
   background: var(--accent-soft);
 }
 /* Hover, focus and selection rings are the SDK's, over the group's own edge. */
+/*
+ * The meta is cut at the band's end, and is the containing block of what it holds, so it cuts that too: a change's
+ * words for assistive technology (`sr-only`, positioned) would otherwise sit past the group's edge, where the group
+ * clips them and the `diff-clipping` check fails it.
+ */
 .pk .pk-group-meta {
+  position: relative;
   flex: 0 100 auto;
   min-width: 0;
   overflow: hidden;

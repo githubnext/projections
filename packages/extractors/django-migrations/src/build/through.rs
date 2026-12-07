@@ -127,6 +127,7 @@ pub(super) fn through(
         column: builder.primary_key(model).0,
         database_type: None,
         read: true,
+        swappable: None,
     };
     for (column, target) in [(&from, &source_target), (&to, &target)] {
         builder.constraint(&through, "index", std::slice::from_ref(column), None, Map::new(), origin, &known)?;

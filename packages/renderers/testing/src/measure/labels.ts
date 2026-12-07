@@ -1,6 +1,8 @@
 // Labels whose capitals aren't centred in the chip, bar or button they sit on (probe call `labels`).
 import type {OffCentreLabel} from '../types.js'
 import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
+import {fontMetrics} from './font-metrics.js'
+import {inTrimmedBox, trimmedBox} from './trimmed-labels.js'
 
 /** The tallest a chip, bar or button is, in CSS px: anything taller is a panel, whose text isn't centred in it. */
 const tallest = 48
@@ -79,47 +81,15 @@ function stretched(surface: HTMLElement, line: Line): boolean {
   return (align === 'stretch' || align === 'normal') && surface.offsetHeight > 1.5 * lineHeight
 }
 
-interface Line {
+export interface Line {
   /** The capitals' top and the baseline, in viewport px, and the size of the text that sets them. */
   capTop: number
   baseline: number
   size: number
   /** Each text fragment's top, to tell one line from several. */
   tops: number[]
-}
-
-const fonts = new Map<string, {ascent: number; cap: number}>()
-
-/**
- * How far a font's baseline lies under the top of a text fragment's box, and its cap height, as this engine lays them
- * out: measured once per font on a hidden line of its own, with an empty inline block on the baseline and one a `cap`
- * tall (the capitals' height `text-box` trims to). Canvas metrics can't say: WebKit rounds them, but not its layout,
- * and a glyph's ink differs between engines.
- */
-export function fontMetrics(style: CSSStyleDeclaration): {ascent: number; cap: number} {
-  const properties = ['font-style', 'font-weight', 'font-stretch', 'font-size', 'font-family']
-  const font = properties.map(property => style.getPropertyValue(property)).join('|')
-  const known = fonts.get(font)
-  if (known) return known
-  const line = document.createElement('div')
-  line.style.cssText = 'position: absolute; top: 0; left: -10000px; visibility: hidden; white-space: nowrap; line-height: normal'
-  for (const property of properties) line.style.setProperty(property, style.getPropertyValue(property))
-  const text = document.createTextNode('H')
-  const baseline = document.createElement('span')
-  baseline.style.cssText = 'display: inline-block; width: 0; height: 0'
-  const cap = document.createElement('span')
-  cap.style.cssText = 'display: inline-block; width: 0; height: 1cap'
-  line.append(text, baseline, cap)
-  document.body.append(line)
-  const range = document.createRange()
-  range.selectNodeContents(text)
-  const metrics = {
-    ascent: baseline.getBoundingClientRect().bottom - range.getBoundingClientRect().top,
-    cap: cap.getBoundingClientRect().height,
-  }
-  line.remove()
-  fonts.set(font, metrics)
-  return metrics
+  /** Set in a box trimmed to its capitals and baseline (`text-box`, the kit's `pk-label`). */
+  trimmed?: boolean
 }
 
 /**
@@ -156,15 +126,16 @@ function capitals(text: Text, style: CSSStyleDeclaration, scale: number): Line |
 function merged(known: Line | undefined, line: Line): Line {
   if (!known) return line
   const tops = [...known.tops, ...line.tops]
-  if (line.size > known.size + 0.01) return {...line, tops}
-  if (known.size > line.size + 0.01) return {...known, tops}
-  return {capTop: Math.min(known.capTop, line.capTop), baseline: Math.max(known.baseline, line.baseline), size: known.size, tops}
+  const trimmed = known.trimmed === true || line.trimmed === true
+  if (line.size > known.size + 0.01) return {...line, tops, trimmed}
+  if (known.size > line.size + 0.01) return {...known, tops, trimmed}
+  return {capTop: Math.min(known.capTop, line.capTop), baseline: Math.max(known.baseline, line.baseline), size: known.size, tops, trimmed}
 }
 
 /**
  * Every chip, bar or button whose one line of text isn't centred on its capitals: an HTML element at most 48px tall
  * that paints a background (or edges above and below), whose own text (the text it is the nearest such surface of)
- * is one line, its main text (its largest font size) with more room between its inner edge and the capitals' top than between the baseline and its inner
+ * is one line, its main text (its largest font size; in a trimmed box, the box's own font at least) with more room between its inner edge and the capitals' top than between the baseline and its inner
  * bottom edge, or less, by over half a pixel (`labelTolerance`). Text in SVG, visually hidden text and host chrome aren't labels here.
  */
 export function offCentreLabels(root: Element = document.body): OffCentreLabel[] {
@@ -177,9 +148,10 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
     const style = getComputedStyle(parent)
     if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= 0.01) continue
     const surface = surfaceOf(parent, root)
-    const line = surface && capitals(node, style, drawnScale(surface))
+    const scale = surface ? drawnScale(surface) : 1
+    const line = surface && capitals(node, style, scale)
     if (!surface || !line) continue
-    lines.set(surface, merged(lines.get(surface), line))
+    lines.set(surface, merged(lines.get(surface), inTrimmedBox(line, trimmedBox(parent, surface), scale)))
   }
   const found: OffCentreLabel[] = []
   for (const [surface, line] of lines) {
@@ -194,7 +166,12 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
     // Text outside its surface (a label over a band's edge) isn't centred in it by design.
     if (above < 0 || below < 0) continue
     if (Math.abs(above - below) > labelTolerance) {
-      found.push({element: describe(surface), above: Math.round(above * 100) / 100, below: Math.round(below * 100) / 100})
+      found.push({
+        element: describe(surface),
+        above: Math.round(above * 100) / 100,
+        below: Math.round(below * 100) / 100,
+        trimmed: Boolean(line.trimmed),
+      })
     }
   }
   return found

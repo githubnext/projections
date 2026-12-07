@@ -122,17 +122,30 @@ async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
+/**
+ * Entities that status moved or resized: each whose box differs with highlighting and without it, compared where it
+ * sits in what scrolls around it when both samples say (so highlighting that scrolls a change into view moves nothing,
+ * and a shift a scroll hides still counts), else in the viewport.
+ */
 function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
   const failures: string[] = []
   for (const [key, sample] of on) {
     const other = off.get(key)
-    if (other && other.box.join(',') !== sample.box.join(',')) {
+    if (!other) continue
+    const [before, after] = other.placed && sample.placed ? [placedBox(other), placedBox(sample)] : [other.box, sample.box]
+    if (before.join(',') !== after.join(',')) {
+      const scrolled = before !== other.box ? ' in what scrolls around it' : ''
       failures.push(
-        `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,
+        `${where}, "${key}" is at [${before.join(', ')}]${scrolled} without highlighting but [${after.join(', ')}] with it: status must not move or resize anything.`,
       )
     }
   }
   return failures
+}
+
+/** A sample's box where it sits in what scrolls around it: its `placed` corner, at its size. */
+function placedBox({placed = [0, 0], box}: EntitySample): number[] {
+  return [...placed, box[2], box[3]]
 }
 
 /** Entities whose change a status should name, with the word expected. */

@@ -269,6 +269,21 @@ but missing tools or broken native tests fail explicitly when enabled.
   nesting, namespaces, scopes, concerns, `draw`, mounts, redirects, constraints,
   API-only apps, custom inflections, plus unresolved gem macros, loops, computed
   arguments, and conditions.
+- `phoenix-routes`: Static router evaluation of a Phoenix 1.7 storefront at two
+  revisions and an umbrella's web application, its route table checked against
+  `Phoenix.Router`'s expansion rules: scopes with paths, aliases, helper
+  prefixes and hosts, `pipe_through` stacks, pipelines and their conditional
+  plugs, resources with `only:`, `except:`, `param:`, `name:`, singletons and
+  nesting, `live` routes and live sessions, `match :*`, `forward`,
+  `alias: false`, plus unresolved library macros and computed paths, conditions,
+  and other macros' blocks.
+- `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
+  migrations at two revisions: `__using__` defaults, binary IDs, composite and
+  absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with
+  `foreign_key:`, `references:` and `type:`, `has_many` and `has_one` foreign
+  keys, `many_to_many`, embeds (inline ones too), timestamps options, schema
+  prefixes and conditional fields; migrations' indexes, unique, partial and
+  prefixed indexes, checks, drops and renames, applied in order.
 - `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
   revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
   method and path), shared parameters, responses and path items read through

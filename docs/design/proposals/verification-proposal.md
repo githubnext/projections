@@ -139,10 +139,13 @@ companion proposal,
 [project, a development verb](https://github.com/githubnext/projections/pull/365),
 describes that step. It projects the commit the job checked out and only that
 commit; on a pull request that is GitHub's merge commit, which is what lets a
-rule about the extraction catch the example above before merge. A violation of a
-required rule is reported as a failed check, separately from an extraction
-failure, the way a failing test is reported separately from a build break.
-[Enforcement in CI](#enforcement-in-ci) gives the step's flow.
+rule about the extraction catch the example above before merge. The step
+produces that commit's extractions and verifies them; it never compares, so its
+verdict depends on no other run. Comparisons are made later, by whatever reads
+the saved extractions. A violation of a required rule is reported as a failed
+check, separately from an extraction failure, the way a failing test is reported
+separately from a build break. [Enforcement in CI](#enforcement-in-ci) gives the
+step's flow.
 
 ## Why Projections is a good home for it
 
@@ -1681,9 +1684,10 @@ recorded here.
 - **Rule tests** take extractions inline only.
 - **Exit status.** `projections enforce` exits 0 for `pass` and `warn` and 1 for
   `fail`.
-- **The projection step** is the GitHub Action: `show --all` carries each
-  verification document and the Action writes it beside the extraction, fails
-  the job (`enforce: true` by default) and annotates violations.
+- **The projection step** is the GitHub Action: it projects only the commit the
+  job checked out and never compares. `show --all` carries each verification
+  document and the Action writes it beside the extraction, fails the job
+  (`enforce: true` by default) and annotates violations.
 - **First rules.** The layer table and crate rules moved into the rules files,
   and `tools/scripts/check-boundaries/layers.mjs` reads them from there rather
   than being deleted, so the fast local check and the projection step judge one

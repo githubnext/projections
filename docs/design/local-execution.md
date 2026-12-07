@@ -227,20 +227,17 @@ with a limitation listing the mismatched lockfiles.
 
 ### CI and the base side
 
-In CI, the Action projects only the commit the job checked out, by default: on a
-pull request, GitHub's merge commit. It extracts that commit in place on CI's
-checkout with zero copying, runs no Git command of its own and has no base side.
-
-With `compare: true`, a pull request run instead extracts both the merge base
-and the head. The checkout holds the merge commit, not the head, so the head is
-read from Git objects, or, for a toolchain extractor, in a temporary copy. For
-the merge base, the Action first fetches that commit's `projections` artifact
-from its latest successful push run (in a separate step that holds the token and
-executes nothing) and hands it to the CLI via `--artifact`. The CLI verifies the
-artifact and reuses every extraction whose definition digest matches. Any
-missing projections run in a workspace using declared `prepare` steps (under
-`trust: true`), or borrow CI's checkout and get marked approximate if lockfiles
-differ.
+In CI, the Action projects only the commit the job checked out: on a pull
+request, GitHub's merge commit. It extracts that commit in place on CI's
+checkout with zero copying, runs no Git command of its own, never looks up other
+runs, and has no base side: it never compares. Comparing is left to consumers of
+the saved extractions (`projections compare --ci`, VS Code, the viewer, hosted
+views), which join the extractions that separate runs produced for each side and
+say when CI hasn't produced one yet. A pull request run's outcome therefore
+depends only on its own commit, and rerunning it gives the same result whether
+or not the base's run has finished. Values that vary between runs or machines
+are declared `volatile` with tolerances, so comparing two separately produced
+extractions doesn't report noise as change.
 
 ## Workspace strategies
 

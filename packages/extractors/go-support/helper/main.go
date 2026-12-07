@@ -50,7 +50,10 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	if err := json.NewEncoder(os.Stdout).Encode(output); err != nil {
+	// Unescaped, `->` in relationship IDs and `<-chan` in signatures stay as written: no one reads this as HTML.
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(output); err != nil {
 		fail(err)
 	}
 }

@@ -1,5 +1,6 @@
 //! Expressions: values, calls, and the helper methods a call runs.
 
+use super::objects::member;
 use super::values::relationship;
 use super::{Evaluator, Frame, MAX_DEPTH, Value, merge};
 use crate::kinds;
@@ -15,10 +16,8 @@ impl Evaluator<'_, '_> {
                 None => self.constant(expr),
             },
             Expr::Member { target, name } => match self.eval(target) {
-                Value::Resource(resource) if name == "Resource" => Value::Resource(resource),
-                Value::Resource(resource) | Value::Part(resource, _) => Value::Part(resource, None),
                 Value::Unknown => self.constant(expr),
-                _ => Value::Unknown,
+                value => member(value, name),
             },
             Expr::Concat(parts) => {
                 let values: Vec<Value> = parts.iter().map(|part| self.eval(part)).collect();
@@ -44,16 +43,36 @@ impl Evaluator<'_, '_> {
                 args,
                 line,
             } => self.call(target.as_deref(), name, generics, args, *line),
+            Expr::New { type_name, args, members } => {
+                let values = self.values(args);
+                let properties = type_name
+                    .as_ref()
+                    .and_then(|name| self.records.get(name))
+                    .cloned()
+                    .unwrap_or_default();
+                let mut object: Vec<(Option<String>, Value)> = args
+                    .iter()
+                    .zip(values)
+                    .enumerate()
+                    .map(|(index, (arg, value))| (arg.name.clone().or_else(|| properties.get(index).cloned()), value))
+                    .collect();
+                for (name, expr) in members {
+                    let value = self.eval(expr);
+                    object.push((name.clone(), value));
+                }
+                Value::Object(object)
+            }
         }
     }
 
     pub(super) fn call(&mut self, target: Option<&Expr>, name: &str, generics: &[String], args: &[Arg], line: usize) -> Value {
+        let generics = &self.types(generics);
         // `this.Method()` calls the same instance's method, as `Method()` does.
         let target = target.filter(|target| !matches!(target, Expr::Name(name) if name == "this"));
         let Some(target) = target else {
             let values = self.values(args);
             return match self.helper(name, false, args) {
-                Some(method) => self.inline(method, None, args, values, line),
+                Some(method) => self.inline(method, None, args, values, generics, line),
                 None => Value::Unknown,
             };
         };
@@ -86,7 +105,7 @@ impl Evaluator<'_, '_> {
         if matches!(receiver, Value::Builder | Value::Resource(_))
             && let Some(method) = self.helper(name, true, args)
         {
-            return self.inline(method, Some(receiver), args, values.to_vec(), line);
+            return self.inline(method, Some(receiver), args, values.to_vec(), generics, line);
         }
         match receiver {
             Value::Builder if kinds::adds(name) && !args.is_empty() => self.add(None, name, generics, args, values, line),
@@ -97,7 +116,18 @@ impl Evaluator<'_, '_> {
                 self.conditional -= 1;
                 merge(results)
             }
-            Value::Builder | Value::Str(_) => Value::Unknown,
+            Value::Builder => {
+                // Not an integration's `Add*` method, nor a helper this project declares: one a package or another
+                // project declares, whatever it adds unseen.
+                if !kinds::adds(name) && name != "Build" {
+                    self.unresolved(
+                        line,
+                        format!("{name}: not a helper the AppHost's project declares, so what it adds isn't drawn"),
+                    );
+                }
+                Value::Unknown
+            }
+            Value::Str(_) | Value::Object(_) => Value::Unknown,
             Value::Part(..) | Value::Unknown => {
                 if relationship(name).is_some() {
                     let receiver = match target {
@@ -146,7 +176,15 @@ impl Evaluator<'_, '_> {
         found(true).or_else(|| found(false))
     }
 
-    pub(super) fn inline(&mut self, index: usize, receiver: Option<Value>, args: &[Arg], values: Vec<Value>, line: usize) -> Value {
+    pub(super) fn inline(
+        &mut self,
+        index: usize,
+        receiver: Option<Value>,
+        args: &[Arg],
+        values: Vec<Value>,
+        generics: &[String],
+        line: usize,
+    ) -> Value {
         let methods = self.methods;
         let method = &methods[index];
         if self.frames.len() >= MAX_DEPTH {
@@ -156,6 +194,7 @@ impl Evaluator<'_, '_> {
         let mut frame = Frame {
             closure: method.local,
             entry: self.conditional,
+            types: method.generics.iter().cloned().zip(generics.iter().cloned()).collect(),
             ..Frame::default()
         };
         let mut parameters = method.parameters.iter();

@@ -84,6 +84,7 @@ toolchain needs a revision that isn't currently checked out:
 | The working tree | Any | In place, in the checkout | `local-in-place` |
 | A commit that is the checkout's `HEAD`, with no changes (with `--in-place`, with only untracked ones) | A toolchain or custom extractor | In place | `local-in-place` |
 | Any commit | A built-in that only reads files (`access: files`, shown by `projections extractor view`) | Git objects, with nothing on disk | `local-git-objects` |
+| Another commit | A custom extractor that only reads files (`extractor.access: files`) | A temporary copy, with nothing prepared | `local-materialized` |
 | Another commit | A toolchain or custom extractor | A temporary copy | `local-materialized` |
 | Any, with container isolation | Repository-owned commands | A temporary copy, mounted read-only | `local-materialized` |
 
@@ -353,12 +354,14 @@ it needed, such as `set execution.maxEntities to at least 60123`, and
 `projections doctor` warns about a projection whose latest extraction on this
 machine came within 80% of one. Past the ceilings, narrow what the projection
 extracts (its inputs or `execution.scope`) or split it into several projections.
-Larger extractions cost memory: the CLI uses roughly 20 to 60 times an
-extraction's size while it extracts and compares, more for many small entities
-than for a few large ones (about 700 MB to compare two 9 MiB extractions of
-50,000 entities each). The graph renderers draw at most 500 entities at once and
-fold the rest, so drawing a large graph costs little more than drawing a small
-one.
+`execution.maxOutputBytes` also bounds what each tool a built-in extractor runs
+writes to stdout, such as the Go helper of `go-public-api`: a tool over it fails
+with the same advice rather than as a missing tool. Larger extractions cost
+memory: the CLI uses roughly 20 to 60 times an extraction's size while it
+extracts and compares, more for many small entities than for a few large ones
+(about 700 MB to compare two 9 MiB extractions of 50,000 entities each). The
+graph renderers draw at most 500 entities at once and fold the rest, so drawing
+a large graph costs little more than drawing a small one.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
@@ -435,8 +438,11 @@ Each glob must match at least one file. When one doesn't, or the revision isn't
 on disk where they could be, the extractor doesn't run and the extraction fails
 with `BUILD_OUTPUTS_UNAVAILABLE`, naming the globs. An extraction without its
 inputs would describe a revision that never existed, so it's reported as
-unavailable rather than as an empty projection. Locally, `--ci` reuses the
-extraction a commit's CI run made in place.
+unavailable rather than as an empty projection. In CI, the GitHub Action reports
+a projection whose build outputs the job didn't produce as
+[not produced](../setup/ci.md#not-produced) rather than failing. Locally, `--ci`
+reuses the extraction a commit's CI run made in place, and says when CI hasn't
+produced it.
 
 The files a run reads go to the extractor in `repository.buildOutputs`, and the
 SDKs list them with the revision's other files. They're recorded, with their

@@ -38,10 +38,11 @@ fn untall(url: &str) -> String {
 /// frame's inside `[x0, x1, y0, y1]` and the columns `[bx0, bx1]` clear of its rounded corners, 1 when it does, else 0.
 /// It does where the topmost or bottommost row holding a run of content `EDGE_RUN` long (differing by more than `FAINT`
 /// from the colour most of the frame's four edges have: a renderer cut off at its left can fill most of that edge with
-/// the cards it cuts) and some background the stage doesn't cover goes on in the same colour a couple of rows further in,
-/// inside the frame. That is a fill cut off
-/// there, at the frame's edge or at the renderer's view, which can end above it, rather than a card's border; a band
-/// right across the frame (a renderer's toolbar) is no card.
+/// the cards it cuts) and some background the stage doesn't cover goes on in the same colour through every row up to a
+/// couple of rows further in, inside the frame. That is a fill cut off there, at the frame's edge or at the renderer's
+/// view, which can end above it, rather than a card's border or a line running along the row: a line's anti-aliased
+/// edges, either side of its core, can share a colour, but not with the core between them. A band right across the
+/// frame (a renderer's toolbar) is no card.
 pub(super) fn ends() -> String {
     format!(
         "((data, width, density, covered, [x0, x1, y0, y1], [bx0, bx1]) => {{ \
@@ -58,8 +59,13 @@ pub(super) fn ends() -> String {
              return Math.max(Math.abs(data[at] - (ground >> 16)), Math.abs(data[at + 1] - ((ground >> 8) & 255)), Math.abs(data[at + 2] - (ground & 255))) > {FAINT}; \
            }}; \
            const same = (x, y, z) => {{ \
-             const a = 4 * (y * width + x), b = 4 * (z * width + x); \
-             return Math.max(Math.abs(data[a] - data[b]), Math.abs(data[a + 1] - data[b + 1]), Math.abs(data[a + 2] - data[b + 2])) <= {FAINT}; \
+             const a = 4 * (y * width + x); \
+             for (let w = y; w !== z; ) {{ \
+               w += z > y ? 1 : -1; \
+               const b = 4 * (w * width + x); \
+               if (Math.max(Math.abs(data[a] - data[b]), Math.abs(data[a + 1] - data[b + 1]), Math.abs(data[a + 2] - data[b + 2])) > {FAINT}) return false; \
+             }} \
+             return true; \
            }}; \
            const reach = Math.ceil({EDGE_RUN} * density), step = Math.max(2, Math.round(2 * density)); \
            const spans = (y, z = y) => {{ \
@@ -120,9 +126,9 @@ struct Lengthened {
 
 /// After a hugging card is captured as tall and wide as its content asks for: whether its content runs into a frame's
 /// top or bottom edge and, when the request lets the card grow, the stage height (`TALL`, set in `options.url`, with the
-/// page as tall as it may be) that shows it whole, to capture it again at; else, or when even the tallest page cuts it
-/// off, a warning. Content that the tallest stage draws no taller than the card did isn't cut off by its height: the
-/// card is captured again as it was. A card that opens on a focus the request asks for is left as it is.
+/// page as tall as it may be) that shows it whole, to capture it again at; else, or when its content needs more than
+/// the tallest page, a warning. Content that the tallest stage draws no taller than the card did isn't cut off by its
+/// height: the card is captured again as it was. A card that opens on a focus the request asks for is left as it is.
 fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<Lengthened> {
     // A focus the request asks for (`--focus`, `--entity`, `--fit`) frames part of the content on purpose.
     if !options.hug || !options.focusable {
@@ -175,21 +181,22 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
             ..again
         });
     }
-    if drawn.ends.contains(&true) || needed > tallest {
-        // Cut off even there: the card shows as much of it as it can.
+    if needed > tallest {
+        // Taller than even the tallest stage: the card shows as much of it as it can.
         options.url = format!("{url}{TALL}{}", tallest.floor());
         let chrome = f64::from(most) - tallest;
         return Ok(Lengthened {
             warning: Some(format!(
-                "The image cuts off the top or bottom of {}, which may hide changed items: its content needs about {} px \
-                 of height, more than the {} px the image can give it; {NARROW}",
+                "The image cuts off the top or bottom of {}, which may hide changed items: its content {} the image can \
+                 give it; {NARROW}",
                 options.projection,
-                ((needed + chrome) * options.zoom).round(),
-                hugging::tallest(options.scale)
+                width::needs((needed + chrome) * options.zoom, hugging::tallest(options.scale), "height")
             )),
             ..again
         });
     }
+    // The stage it needs is no taller than the tallest, so the card grows only to that, and is checked again there:
+    // content the renderer's view cuts off even at the tallest stage is warned of without a height it would need.
     options.url = format!("{url}{TALL}{}", needed.ceil());
     Ok(Lengthened { recheck: true, ..again })
 }

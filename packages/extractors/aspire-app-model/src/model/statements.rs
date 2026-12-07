@@ -31,9 +31,17 @@ impl Evaluator<'_, '_> {
                     if head.first().is_some_and(|t| t.keyword("using")) {
                         self.statement(head);
                     }
+                    let scoped = head
+                        .first()
+                        .is_some_and(|t| t.keyword("foreach"))
+                        .then(|| self.foreach(head))
+                        .flatten();
                     self.conditional += usize::from(conditional);
                     let returned = self.items(body);
                     self.conditional -= usize::from(conditional);
+                    if let Some((name, previous)) = scoped {
+                        self.restore(&name, previous);
+                    }
                     if returned.is_some() && !self.frames.is_empty() {
                         return returned;
                     }
@@ -47,6 +55,8 @@ impl Evaluator<'_, '_> {
         let mut tokens = tokens;
         let mut conditional = false;
         let mut constant = false;
+        // The variables of the `foreach` loops this statement is the body of, and what each name held before.
+        let mut scoped = Vec::new();
         loop {
             let first = tokens.first()?;
             if ["if", "while", "for", "foreach", "using", "lock", "fixed"]
@@ -55,6 +65,9 @@ impl Evaluator<'_, '_> {
                 && tokens.get(1).is_some_and(|t| t.is("("))
             {
                 let close = parse::closing(tokens, 1)?;
+                if first.keyword("foreach") {
+                    scoped.extend(self.foreach(tokens));
+                }
                 conditional |= !first.keyword("using") && !first.keyword("lock") && !first.keyword("fixed");
                 tokens = &tokens[close + 1..];
             } else if first.keyword("else") {
@@ -98,6 +111,9 @@ impl Evaluator<'_, '_> {
             self.simple_statement(tokens)
         };
         self.conditional -= usize::from(conditional);
+        for (name, previous) in scoped.into_iter().rev() {
+            self.restore(&name, previous);
+        }
         result
     }
 
@@ -140,6 +156,36 @@ impl Evaluator<'_, '_> {
             }
         }
         None
+    }
+
+    /// Binds a `foreach` loop's variable (`foreach (var database in databases)`) to each element it iterates, for its
+    /// body only: the name and what it held before, which [`Self::restore`] puts back after the body.
+    fn foreach(&mut self, head: &[Token]) -> Option<(String, Option<Value>)> {
+        let close = parse::closing(head, 1)?;
+        let inner = &head[2..close];
+        let at = inner.iter().position(|t| t.keyword("in"))?;
+        let collection = self.eval(&parse::expression(&inner[at + 1..]));
+        // A deconstruction (`var (name, value)`) binds nothing it can follow.
+        let name = inner[..at].last().and_then(Token::ident)?.to_owned();
+        let previous = self.locals().insert(name.clone(), super::objects::elements(collection));
+        Some((name, previous))
+    }
+
+    /// Puts back what `name` held before a loop bound it, or unbinds it.
+    fn restore(&mut self, name: &str, previous: Option<Value>) {
+        let locals = self.locals();
+        match previous {
+            Some(value) => locals.insert(name.to_owned(), value),
+            None => locals.remove(name),
+        };
+    }
+
+    /// The variables of the helper being followed, else of the AppHost's file.
+    fn locals(&mut self) -> &mut std::collections::HashMap<String, Value> {
+        match self.frames.last_mut() {
+            Some(frame) => &mut frame.locals,
+            None => &mut self.globals,
+        }
     }
 
     /// Binds `name`; under a condition, to what it held or this, since either path may run.

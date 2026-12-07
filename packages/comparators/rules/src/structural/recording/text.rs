@@ -54,6 +54,25 @@ fn scalar(value: &Value) -> String {
     }
 }
 
+/// The length in bytes of the quoted scalar `text` starts with, both quotes included: a single-quoted one escapes a
+/// quote by doubling it, a double-quoted one any character with a backslash.
+pub(super) fn quoted_length(text: &str) -> Option<usize> {
+    let quote = text.chars().next()?;
+    let mut characters = text.char_indices().skip(1).peekable();
+    while let Some((index, character)) = characters.next() {
+        if quote == '"' && character == '\\' {
+            characters.next();
+        } else if character == quote {
+            if quote == '\'' && characters.peek().is_some_and(|(_, next)| *next == '\'') {
+                characters.next();
+                continue;
+            }
+            return Some(index + 1);
+        }
+    }
+    None
+}
+
 fn indentation(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
@@ -101,17 +120,7 @@ impl<'a> Writer<'a> {
             (Value::String(text), false) => text.clone(),
             (Value::String(_), true) => {
                 let rest: String = self.lines[line].chars().skip(column).collect();
-                let quote = rest.chars().next().ok_or("quote")?;
-                let close = rest[1..]
-                    .char_indices()
-                    .find(|(index, character)| {
-                        *character == quote
-                            && (quote != '\'' || !rest[1 + index + 1..].starts_with('\''))
-                            && (quote != '"' || !rest[..1 + index].ends_with('\\'))
-                    })
-                    .map(|(index, _)| index)
-                    .ok_or("closing quote")?;
-                rest[..close + 2].to_owned()
+                rest[..quoted_length(&rest).ok_or("closing quote")?].to_owned()
             }
             (other, _) => other.to_string(),
         };

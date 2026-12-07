@@ -152,7 +152,8 @@ pub(in crate::structural) fn judge(subject: &Subject, rule: &Rule, evaluation: &
     // An entry whose IDs the extraction declares renamed names a violation still there: it moves, with its reason,
     // unless, moved, it would stand beside an entry it clashes with.
     let mut moved: Vec<Moved> = Vec::new();
-    for &position in &stale {
+    let movable = states.iter().any(|state| matches!(state, State::Unexcepted));
+    for &position in stale.iter().filter(|_| movable) {
         let exception = &rule.exceptions[position];
         let Some((keys, renames)) = renamed(&exception.keys, &subject.renames) else {
             continue;
@@ -161,7 +162,7 @@ pub(in crate::structural) fn judge(subject: &Subject, rule: &Rule, evaluation: &
             .exceptions
             .iter()
             .enumerate()
-            .filter(|(other, _)| !stale.contains(other))
+            .filter(|(other, _)| !matched[*other].is_empty())
             .map(|(_, other)| (&other.keys, other.max))
             .chain(moved.iter().map(|other| (&other.keys, rule.exceptions[other.position].max)));
         if staying.into_iter().any(|other| clashes((&keys, exception.max), other)) {

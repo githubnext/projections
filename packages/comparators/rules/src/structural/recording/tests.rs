@@ -366,3 +366,37 @@ fn a_renamed_budget_that_would_clash_with_an_entry_is_removed_rather_than_moved(
     let rewritten = recording.text.replace("reason: ''", "reason: Recorded.");
     assert_eq!(enforced(&rewritten, &clashing)["enforcement"], "pass", "{rewritten}");
 }
+
+#[test]
+fn recording_reorders_quoted_cycle_members_whole() {
+    let rules = "format: projections.rules
+version: 0
+rules:
+  - id: acyclic
+    description: Acyclic.
+    enforcement: required
+    no-cycles: {select: {via: {kind: depends}}}
+    exceptions:
+      - members: [a, 'b''c']
+        reason: A known cycle.
+";
+    // Renamed `a` to `z`, the quoted member sorts first.
+    let cycle = extraction(
+        vec![package("b'c"), renamed(package("z"), "a")],
+        vec![relationship("b'c", "z", "depends"), relationship("z", "b'c", "depends")],
+    );
+    let recording = recorded(rules, &cycle, true);
+    assert_eq!((recording.moved, recording.added), (1, 0));
+    assert!(recording.text.contains("      - members: ['b''c', z]\n"), "{}", recording.text);
+    assert_eq!(enforced(&recording.text, &cycle)["enforcement"], "pass");
+}
+
+#[test]
+fn a_quoted_scalar_ends_at_its_closing_quote() {
+    use super::text::quoted_length;
+    assert_eq!(quoted_length("'b''c', z]"), Some(6));
+    assert_eq!(quoted_length("''''"), Some(4));
+    assert_eq!(quoted_length(r#""a\"b", c"#), Some(6));
+    assert_eq!(quoted_length(r#""a\\", c"#), Some(5));
+    assert_eq!(quoted_length("'open"), None);
+}

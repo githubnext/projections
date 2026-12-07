@@ -19,11 +19,13 @@ const CAPABILITIES: [&str; 3] = ["fs", "net", "env"];
 const VERSIONS: [&str; 3] = ["1", "2", "3"];
 
 fn current(index: usize) -> String {
-    // One ID YAML must quote.
-    if index == N - 1 {
-        format!("@scope/p{index}")
-    } else {
-        format!("p:{index}")
+    match index {
+        // One ID YAML must quote, escaping a quote in it, which sorts between `old:*` and `p:*`, so renaming an
+        // `old:*` cycle member beside it reorders the two.
+        1 => "om'1".into(),
+        // And one YAML must quote that sorts before every other.
+        index if index == N - 1 => format!("@scope/p{index}"),
+        index => format!("p:{index}"),
     }
 }
 
@@ -97,6 +99,8 @@ struct Case {
     must: Vec<bool>,
     same_value: Vec<Vec<&'static str>>,
     cycles: Vec<Vec<usize>>,
+    /// Entries for the extraction's own cycles: which, and for each member whether to name it by its old ID.
+    real_cycles: Vec<(usize, Vec<bool>)>,
     /// Whether the file records the extractor already.
     recorded: bool,
     /// Whether entries are written as flow mappings.
@@ -113,11 +117,12 @@ fn case() -> impl Strategy<Value = Case> {
         prop::collection::vec(prop::bool::weighted(0.3), POOL),
         prop::collection::btree_set(subsequence(VERSIONS.to_vec(), 1..=3), 0..=2),
         prop::collection::btree_set(prop::collection::btree_set(0..POOL, 1..=3), 0..=2),
+        prop::collection::vec((0..N, prop::collection::vec(prop::bool::weighted(0.7), N)), 0..=2),
         any::<bool>(),
         any::<bool>(),
     )
         .prop_map(
-            |(items, relationships, never, only, values, must, same_value, cycles, recorded, flow)| Case {
+            |(items, relationships, never, only, values, must, same_value, cycles, real_cycles, recorded, flow)| Case {
                 items,
                 relationships,
                 never,
@@ -126,6 +131,7 @@ fn case() -> impl Strategy<Value = Case> {
                 must,
                 same_value: same_value.into_iter().collect(),
                 cycles: cycles.into_iter().map(|members| members.into_iter().collect()).collect(),
+                real_cycles,
                 recorded,
                 flow,
             },
@@ -222,6 +228,29 @@ fn keyed<'a>(
     out
 }
 
+/// The extraction's cycles over `depends`: each strongly connected component of more than one entity, or an entity
+/// that depends on itself, as entity indexes.
+fn components(case: &Case) -> Vec<Vec<usize>> {
+    let mut reach: Vec<Vec<bool>> = (0..N)
+        .map(|from| (0..N).map(|to| case.relationships[from * N + to] == 1).collect())
+        .collect();
+    for via in 0..N {
+        for from in 0..N {
+            for to in 0..N {
+                reach[from][to] = reach[from][to] || (reach[from][via] && reach[via][to]);
+            }
+        }
+    }
+    let mut found: Vec<Vec<usize>> = Vec::new();
+    for member in (0..N).filter(|&member| reach[member][member]) {
+        let component: Vec<usize> = (0..N).filter(|&other| reach[member][other] && reach[other][member]).collect();
+        if !found.contains(&component) {
+            found.push(component);
+        }
+    }
+    found
+}
+
 fn rules(case: &Case) -> String {
     let to = |target: usize| ("to", quoted(&pooled(target)));
     let mut text = String::from("format: projections.rules\nversion: 0\n");
@@ -300,11 +329,35 @@ fn rules(case: &Case) -> String {
         "same-value: {select: {kind: package}, field: data.version}",
         same,
     ));
-    let cycles: Vec<String> = case
+    // Each entry names a distinct set of members, as the reader requires.
+    let mut named: Vec<Vec<String>> = case
         .cycles
         .iter()
+        .map(|members| members.iter().map(|&member| pooled(member)).collect())
+        .collect();
+    let components = components(case);
+    for (which, old) in &case.real_cycles {
+        if components.is_empty() {
+            break;
+        }
+        let members = components[which % components.len()]
+            .iter()
+            .map(|&member| {
+                pooled(if old[member] && case.items[member].renamed {
+                    N + member
+                } else {
+                    member
+                })
+            })
+            .collect();
+        named.push(members);
+    }
+    let mut seen = BTreeSet::new();
+    named.retain(|members| seen.insert(members.iter().cloned().collect::<BTreeSet<_>>()));
+    let cycles: Vec<String> = named
+        .iter()
         .map(|members| {
-            let members: Vec<String> = members.iter().map(|&member| quoted(&pooled(member))).collect();
+            let members: Vec<String> = members.iter().map(|member| quoted(member)).collect();
             entry(case.flow, &[("members", format!("[{}]", members.join(", ")))])
         })
         .collect();

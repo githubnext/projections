@@ -181,21 +181,24 @@ test('the share rings: a modified row whose count held says what changed, alike 
       .find(part => part.includes(`data-statistics-id="language:${id}"`)) ?? ''
   // TSX (22 to 22, only its bytes changed) and Markdown (0 to 0, two more comment lines) are modified: marked, with a
   // status, no Before count, and a note in place of the change their count doesn't show.
-  for (const [id, note] of [
-    ['TSX', 'edited, same line counts'],
-    ['Markdown', '+2 comment lines'],
+  // The note shows what changed as old and new values: TSX's size, Markdown's comment lines.
+  for (const [id, note, shown] of [
+    ['TSX', 'bytes 1,301 to 1,358', 'bytes 1,301→1,358'],
+    ['Markdown', 'comment lines 10 to 12', 'comment lines 10→12'],
   ]) {
     assert.match(row(id), /data-change="modified"/u, id)
     assert.match(row(id), /data-change-status="modified"/u, id)
     assert.doesNotMatch(row(id), /stat-was|stat-diff-delta/u, id)
-    assert.match(row(id), new RegExp(`<span class="stat-note" aria-hidden="true">${note.replace('+', '\\+')}</span>`, 'u'), id)
+    const noted = /<span class="stat-note" aria-hidden="true">(.*?)<\/span><\/span><\/span>/u.exec(row(id))?.[1] ?? ''
+    assert.match(noted, /data-projections-changed-value=""/u, id)
+    assert.equal(plain(noted).replaceAll(/was |, now /gu, ''), shown, id)
     assert.match(row(id), new RegExp(`aria-label="Inspect ${id}, [^"]*, Modified, ${note.replace('+', '\\+')}"`, 'u'), id)
   }
   assert.doesNotMatch(row('TypeScript'), /stat-note/u, 'a row whose count changed shows the change itself')
   // With highlighting off the status goes, but the note the row still shows is still in its name.
   const quiet = (await renderDiff('checkout', {controls: {chart: 'share'}, highlighting: 0})).html
-  assert.match(quiet, /aria-label="Inspect TSX, 22 lines of code, edited, same line counts"/u)
-  assert.match(quiet, /<span class="stat-note" aria-hidden="true">edited, same line counts<\/span>/u)
+  assert.match(quiet, /aria-label="Inspect TSX, 22 lines of code, bytes 1,301 to 1,358"/u)
+  assert.match(quiet, /<span class="stat-note" aria-hidden="true"><span>bytes <span class="pk-value-change"/u)
   // TSX is drawn as TypeScript, so its own row takes a palette color instead of TypeScript's.
   const fill = id =>
     html.match(new RegExp(`stat-ring-slice after"[^>]*data-projections-category="language:${id}" fill="([^"]+)"`, 'u'))?.[1]

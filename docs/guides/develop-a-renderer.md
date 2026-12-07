@@ -263,6 +263,12 @@ what broke and where), or skipped:
   their card or row. Nested parts should be tinted rather than outlined.
 - **No change colors inside change colors** — Color only the innermost changed
   elements. A container that displays changes inside it stays neutral.
+- **Every modification shows what changed** — In diff mode, an item that is
+  modified shows its old and new value (the kit's `ValueChange`), or the members
+  its list gained and lost, rather than only being marked modified. The kit's
+  value components mark what they draw (`data-projections-changed-value`), as
+  `<del>` and `<ins>` do; a part drawn apart from the item it is about names it
+  with the SDK's `changedValueOf(ids)`.
 - **Dashes mean removed** — A dashed line or border marks something removed, and
   nothing else. For any other meaning (a grouping boundary, a view, a fold, an
   optional link) draw it dotted: dashes no longer than 2 px, or CSS `dotted`.

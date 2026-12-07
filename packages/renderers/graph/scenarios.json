@@ -26,6 +26,14 @@
       }
     },
     {
+      "id": "module-version-pin",
+      "title": "A version pin changed on a relationship",
+      "description": "Five modules whose requirements pin versions: checkout moves its pin on ledger-client from 2.3.1 to 2.4.0, and nothing else changes. The modified relationship's old and new pin show on the card it points to.",
+      "renderer": "graph",
+      "before": "fixtures/module-pins-before.json",
+      "after": "fixtures/module-pins-after.json"
+    },
+    {
       "id": "cycles",
       "title": "Cycles and self-loops",
       "description": "Sessions and auth call each other and the scheduler calls itself in both revisions; the store starts notifying the gateway, closing a cycle through every layer, and replicating to itself.",
@@ -2106,6 +2114,14 @@
       "renderer": "dependencies",
       "before": "fixtures/mix-phoenix-1.7.14.json",
       "after": "fixtures/mix-phoenix-1.7.18.json"
+    },
+    {
+      "id": "mix-requirement-update",
+      "title": "A requirement raised on a locked package",
+      "description": "The Phoenix application's mix.exs raises its requirement on Jason from ~> 1.2 to ~> 1.4 while mix.lock keeps 1.4.4: only the requirement changes, so Jason's card shows the old and new requirement of the dependency into it.",
+      "renderer": "dependencies",
+      "before": "fixtures/mix-phoenix-1.7.18.json",
+      "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json"
     },
     {
       "id": "mix-transitive-bump",

@@ -407,4 +407,12 @@ test('scalar settings, import details and resolved warnings stay visible, and lo
   const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {scope, controls: {view: 'matrix'}})))
   assert.ok(plain(matrix).includes('1 unchanged workflow'), plain(matrix))
   assert.ok(!matrix.includes('workflow:.github/workflows/b.md'), matrix)
+  // The matrix row lists the warning the change resolved among what changed.
+  assert.ok(plain(matrix).includes('Warning: The lock is stale.'), plain(matrix))
+  // Its words break between them (`BreakableText`): the text of the mark, its break points left out.
+  const marks = [...matrix.matchAll(/<del class="pk-value-mark" data-change="removed"[^>]*>((?:(?!<\/del>).)*)<\/del>/gu)]
+  assert.ok(
+    marks.some(([, mark]) => plain(mark ?? '').includes('The lock is stale.')),
+    marks.map(([mark]) => mark).join('\n'),
+  )
 })

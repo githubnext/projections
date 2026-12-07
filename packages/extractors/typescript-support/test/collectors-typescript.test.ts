@@ -181,6 +181,7 @@ test('signatures write members as their declarations do: `boolean`, function typ
       customPreview?: boolean;
       emulate?: () => Promise<number>;
       explicit?: string | undefined;
+      unstable?: never;
       handler?(event: string): void;
       "kebab-key": number;
       either: (() => void) | string;
@@ -206,6 +207,7 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('customPreview'), 'customPreview?: boolean')
     assert.equal(signature('emulate'), 'emulate?: () => Promise<number>')
     assert.equal(signature('explicit'), 'explicit?: string | undefined', 'an `undefined` the declaration writes stays')
+    assert.equal(signature('unstable'), 'unstable?: never', 'a member declared `never` stays `never`')
     assert.equal(signature('handler'), 'handler?(event: string): void')
     assert.equal(signature('kebab-key'), '"kebab-key": number')
     assert.equal(signature('either'), 'either: (() => void) | string')

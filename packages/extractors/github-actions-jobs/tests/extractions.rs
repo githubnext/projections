@@ -194,6 +194,31 @@ fn a_revision_without_the_workflow_has_no_jobs_and_names_it_missing() {
     assert_eq!(projections_engine::handle(request.to_string().as_bytes())["ok"], true);
 }
 
+#[test]
+fn a_changed_step_list_keeps_its_actions_apart() {
+    let before = case("steps", "before");
+    let after = case("steps", "after");
+    let steps = |extraction: &Value| entity(extraction, "job:test")["data"]["steps"]["actions"].clone();
+    assert_eq!(
+        steps(&before),
+        json!([
+            {"action": "actions/checkout", "count": 1, "ref": "v4"},
+            {"action": "actions/setup-node", "count": 1, "ref": "v4"},
+            {"action": "actions/upload-artifact", "count": 1, "ref": "v4"}
+        ])
+    );
+    assert_eq!(
+        steps(&after),
+        json!([
+            {"action": "actions/checkout", "count": 1, "ref": "v4"},
+            {"action": "actions/setup-node", "count": 1, "ref": "v4"},
+            {"action": "actions/cache", "count": 1, "ref": "v4"}
+        ])
+    );
+    assert_eq!(entity(&after, "job:test")["data"]["runsOn"], json!(["ubuntu-24.04"]));
+    assert_eq!(entity(&after, "job:lint"), entity(&before, "job:lint"));
+}
+
 /// A workflow whose triggers fan out to a dozen jobs, one of which collects three of the others' coverage: the
 /// renderer's `fanout` scenario, where two jobs leave.
 #[test]

@@ -188,6 +188,7 @@ export type ProbeCall =
   | 'textBreaks'
   | 'kindLines'
   | 'subjectIcons'
+  | 'changedValues'
   | 'labelLines'
   | 'viewport'
 
@@ -658,6 +659,7 @@ export type CheckId =
   | 'text-breaks'
   | 'kind-lines'
   | 'subject-icons'
+  | 'changes-shown'
   | 'label-lines'
 
 /**

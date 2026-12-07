@@ -5,8 +5,9 @@ mod fields;
 mod items;
 mod models;
 
-use crate::migrations::{Migration, path, setting};
+use crate::migrations::{Migration, path};
 use crate::python::{Call, Expr, render};
+use crate::swappable::model_label;
 use std::collections::BTreeMap;
 
 /// An operation's call, its migration's app and where it is.
@@ -133,10 +134,7 @@ pub struct State {
 
 /// A model reference (`"shop.Product"`, `"Product"`, `"self"`) as `(app, lowercased model)`.
 pub fn reference(value: &Expr, app: &str, model: &str, swappable: &dyn Fn(&str) -> Option<String>) -> Option<(String, String)> {
-    let label = match value {
-        Expr::Str(label) => label.clone(),
-        other => swappable(setting(other)?)?,
-    };
+    let label = model_label(value, swappable)?;
     if label == "self" {
         return Some((app.to_owned(), model.to_lowercase()));
     }
@@ -216,6 +214,13 @@ impl State {
 
     /// Applies every operation of `migration`.
     pub fn apply(&mut self, migration: &Migration, swappable: &dyn Fn(&str) -> Option<String>) {
+        if let Some(reason) = &migration.unresolved {
+            let origin = Origin {
+                path: migration.path.clone(),
+                line: migration.line,
+            };
+            self.opaque("operations", reason.clone(), origin);
+        }
         for operation in &migration.operations {
             self.operation(migration, operation, swappable);
         }

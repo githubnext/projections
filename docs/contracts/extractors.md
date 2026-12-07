@@ -243,12 +243,15 @@ seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
 capped at 64 MiB and the extraction at 50,000 entities by default; a definition
 raises them with `execution.maxOutputBytes` (up to 128 MiB) and
 `execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. Stderr is never a
-failure, however long: the runner keeps its last 1 MiB for diagnostics and
-writes all of it to a log in the per-user cache (`logs/`, the latest 32 runs),
-which the error names. On timeout, cancellation, missing tools, invalid output,
-or partial extraction, fail explicitly with a nonzero exit status and a clear
-message on stderr—never recover by emitting a valid-looking empty extraction.
+with an error naming the setting and the value it needs. A tool run through the
+Rust SDK (`Context::run`, `execute`, `run`) is held to the same
+`execution.maxOutputBytes` on its stdout, and one over it fails with that
+advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
+for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
+the latest 32 runs), which the error names. On timeout, cancellation, missing
+tools, invalid output, or partial extraction, fail explicitly with a nonzero
+exit status and a clear message on stderr—never recover by emitting a
+valid-looking empty extraction.
 
 ## An absent subject
 

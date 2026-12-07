@@ -188,24 +188,26 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
             Some(id) => Runner::at_checkout(directory.to_path_buf(), false).supplied(id, file)?,
             None => artifact::read_document(file)?,
         };
-        let text = || {
+        let text = |document: &Value| {
             if document["format"] == "projections.comparison" {
-                render::comparison(&document, &[])
+                render::comparison(document, &[])
             } else {
-                render::extraction(&document)
+                render::extraction(document)
             }
         };
-        present(&document, &args.format, text, &[])?;
         // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
         let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
-        let bundle = if args.png.draws() {
-            saved_renderer(&runner, &document, file, args.projections.as_deref())?
-        } else {
-            None
-        };
         let cancel = Arc::new(AtomicBool::new(false));
         install_cancellation_for(cancel.clone())?;
-        return draw_with(&args.png, document, &runner, DefinitionSource::Base, None, bundle, cancel).await;
+        return present_and_draw(document, &args.format, &args.png, text, &[], async |document| {
+            let bundle = if args.png.draws() {
+                saved_renderer(&runner, &document, file, args.projections.as_deref())?
+            } else {
+                None
+            };
+            draw_with(&args.png, document, &runner, DefinitionSource::Base, None, bundle, cancel).await
+        })
+        .await;
     }
     let reference = args.revision.as_deref().unwrap_or("working-tree");
     let references: Vec<&str> = [Some(reference), args.definition_revision.as_deref()]
@@ -226,26 +228,47 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     let unprojected = runner.take_ci_notices();
     let said: Vec<String> = candidate.iter().chain(&fallback).chain(&unprojected).cloned().collect();
     let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
-    let text = || {
-        let mut text = render::extraction(&value);
+    let text = |value: &Value| {
+        let mut text = render::extraction(value);
         for notice in &said {
             text.push_str(&format!("\nNote: {notice}\n"));
         }
         text
     };
-    present(&value, &args.format, text, &notices)?;
-    // The image draws with the renderer of the definition that applied.
-    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), fallback.is_some())?;
-    draw_with(
-        &args.png,
-        value,
-        &runner,
-        DefinitionSource::Base,
-        definition_revision,
-        None,
-        runner.cancel.clone(),
-    )
+    present_and_draw(value, &args.format, &args.png, text, &notices, async |value| {
+        // The image draws with the renderer of the definition that applied.
+        let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), fallback.is_some())?;
+        draw_with(
+            &args.png,
+            value,
+            &runner,
+            DefinitionSource::Base,
+            definition_revision,
+            None,
+            runner.cancel.clone(),
+        )
+        .await
+    })
     .await
+}
+
+/// Prints `document` as [`present`] does and draws what the image options ask for. With `--json` on stdout the image
+/// is drawn first, so a drawing that fails leaves only its `projections.error` document there: stdout holds one JSON
+/// document, as for every other `--json` failure.
+async fn present_and_draw(
+    document: Value,
+    format: &Format,
+    png: &Png,
+    text: impl FnOnce(&Value) -> String,
+    notices: &[String],
+    draw: impl AsyncFnOnce(Value) -> Result<()>,
+) -> Result<()> {
+    if png.draws() && format.json && format.output.is_none() {
+        draw(document.clone()).await?;
+        return present(&document, format, || text(&document), notices);
+    }
+    present(&document, format, || text(&document), notices)?;
+    draw(document).await
 }
 
 pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
@@ -288,21 +311,26 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         compared.notices.insert(0, notice);
         artifact::set_notices(&mut compared.document, &compared.notices);
     }
-    present(
-        &compared.document,
-        &args.format,
-        || render::comparison(&compared.document, &compared.notices),
-        &compared.notices,
-    )?;
-    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), working_tree_definition)?;
-    draw_with(
-        &args.png,
+    let notices = compared.notices;
+    present_and_draw(
         compared.document,
-        &runner,
-        source,
-        definition_revision,
-        None,
-        runner.cancel.clone(),
+        &args.format,
+        &args.png,
+        |document| render::comparison(document, &notices),
+        &notices,
+        async |document| {
+            let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), working_tree_definition)?;
+            draw_with(
+                &args.png,
+                document,
+                &runner,
+                source,
+                definition_revision,
+                None,
+                runner.cancel.clone(),
+            )
+            .await
+        },
     )
     .await
 }
@@ -342,10 +370,17 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     let mut notices = artifact::notices(&value);
     notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
     artifact::set_notices(&mut value, &notices);
-    present(&value, &args.format, || render::comparison_of(&value, &[], Some((&was, &now))), &[])?;
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
-    draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await
+    present_and_draw(
+        value,
+        &args.format,
+        &args.png,
+        |value| render::comparison_of(value, &[], Some((&was, &now))),
+        &[],
+        async |value| draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await,
+    )
+    .await
 }
 
 pub fn list(directory: &Path, args: List) -> Result<()> {

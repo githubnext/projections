@@ -29,6 +29,8 @@ pub fn render(expr: &Expr) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        Expr::Opaque(text) => text.clone(),
+        Expr::Starred(item) => format!("*{}", render(item)),
+        Expr::Sum(_, text) | Expr::Opaque(text) => text.clone(),
+        Expr::Comprehension(comprehension) => comprehension.text.clone(),
     }
 }

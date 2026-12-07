@@ -90,3 +90,11 @@ for (const width of [140, 160, 240]) {
     expect(problems).toEqual([])
   })
 }
+
+test('a changed row that leads its identifier with a muted note centres its capitals as one in words does', async ({page: target}) => {
+  await target.setContent(await identifierPage())
+  await target.evaluate(() => globalThis.showLeadIns())
+  await target.evaluate(() => document.fonts.ready)
+  await expect(target.locator('[data-entity-id="calls:meta"]')).toBeVisible()
+  expect(await target.evaluate(() => globalThis.offCentre())).toEqual([])
+})

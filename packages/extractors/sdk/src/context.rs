@@ -1,5 +1,5 @@
 use crate::source::{FileEntry, GitObjects, Reader, scope_path, within};
-use crate::{Output, parse_json, spawn, strings};
+use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, parse_json, strings, tool_failure};
 use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,6 +42,8 @@ pub struct Invocation<'a> {
     pub cwd: &'a Path,
     pub stdin: Option<&'a str>,
     pub environment: &'a BTreeMap<String, String>,
+    /// The most the tool may write to stdout: [`Context::max_tool_output`].
+    pub max_stdout: usize,
 }
 
 /// Two extractions to compare, and the comparator to compare them with: what
@@ -186,7 +188,7 @@ impl Context {
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
-            tools: Box::new(|invocation| spawn(invocation.argv, invocation.cwd, invocation.stdin, invocation.environment)),
+            tools: Box::new(crate::process::run_invocation),
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
@@ -572,7 +574,20 @@ impl Context {
         }
     }
 
-    /// Runs a tool without a shell and records its stderr as a diagnostic.
+    /// The most a tool may write to stdout: what the extractor itself may write,
+    /// the definition's `execution.maxOutputBytes` ([`DEFAULT_STDOUT`] unless it
+    /// says otherwise, never over [`MAX_STDOUT`]). A tool whose output becomes the
+    /// extraction can't usefully write more, and the setting that raises one
+    /// raises both.
+    pub fn max_tool_output(&self) -> usize {
+        self.definition()["execution"]["maxOutputBytes"]
+            .as_u64()
+            .map_or(DEFAULT_STDOUT, |bytes| usize::try_from(bytes).unwrap_or(MAX_STDOUT))
+            .clamp(1, MAX_STDOUT)
+    }
+
+    /// Runs a tool without a shell and records its stderr as a diagnostic. Its
+    /// stdout is bounded by [`Context::max_tool_output`].
     pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output> {
         ensure!(
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
@@ -583,6 +598,7 @@ impl Context {
             cwd,
             stdin,
             environment,
+            max_stdout: self.max_tool_output(),
         })?;
         self.diagnose(&output.stderr);
         Ok(output)
@@ -657,21 +673,7 @@ pub fn execute(
     requires_trust: bool,
 ) -> Result<String> {
     let tool = argv.first().cloned().unwrap_or_default();
-    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust).map_err(|error| {
-        // A tool that ran and failed said why; installing it is advice only for one that didn't start.
-        let started = !error.chain().any(|cause| {
-            cause
-                .downcast_ref::<std::io::Error>()
-                .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied))
-        });
-        if started {
-            error.context(format!("Extractor tool {tool} failed"))
-        } else {
-            error.context(format!(
-                "Extractor tool {tool} failed; install the selected ecosystem's required tool explicitly"
-            ))
-        }
-    })
+    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust).map_err(|error| tool_failure(&tool, error))
 }
 
 /// [`execute`] without its generic tool-installation advice, for helpers whose own

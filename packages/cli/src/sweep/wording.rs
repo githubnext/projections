@@ -26,6 +26,10 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.judged,
             touched_text(tally)
         )),
+        Signal::Quiet if tally.changed_beyond_hints > 0 => Some(
+            "changed only on changes outside its relevance hints, which don't count toward its signal: widen its definition's `relevance` (below) and sweep again"
+                .to_owned(),
+        ),
         Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) && tally.beyond_hints + tally.failed_beyond_hints > 0 => {
             Some(format!(
                 "none of these {} changes touched its relevance hints{}: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
@@ -104,7 +108,9 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
         ranked
             .iter()
             .filter(|(_, tally)| {
-                tally.is_some_and(|tally| tally.signal == Signal::Quiet && tally.bots == 0 && (tally.versions > 0) == bumped)
+                tally.is_some_and(|tally| {
+                    tally.signal == Signal::Quiet && tally.bots == 0 && tally.changed_beyond_hints == 0 && (tally.versions > 0) == bumped
+                })
             })
             .filter_map(|(row, _)| row["projection"].as_str())
             .collect()
@@ -119,6 +125,15 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let botted = names_where(ranked, |tally| tally.signal == Signal::Quiet && tally.bots > 0);
     if !botted.is_empty() {
         lines.push(format!("Changed only on bot updates: {}.", botted.join(", ")));
+    }
+    let missed = names_where(ranked, |tally| {
+        tally.signal == Signal::Quiet && tally.bots == 0 && tally.changed_beyond_hints > 0
+    });
+    if !missed.is_empty() {
+        lines.push(format!(
+            "Changed only outside their relevance hints (widen them and sweep again): {}.",
+            missed.join(", ")
+        ));
     }
     let quiet = quiet(false);
     if !quiet.is_empty() {
@@ -165,11 +180,12 @@ fn names_where<'a>(ranked: &[(&'a Value, Option<Tally>)], wanted: impl Fn(&Tally
         .collect()
 }
 
-/// How the changes a quiet projection sampled outside its relevance hints went, when none changed it: `, and it didn't
+/// How the changes a quiet projection sampled outside its relevance hints went, when none changed it (that is said
+/// first): `, and it didn't
 /// change on the 1 sampled outside them`, and `, and it failed on 1 sampled outside them, which checked nothing`.
 fn checked_outside(tally: &Tally) -> String {
     let mut text = String::new();
-    if tally.beyond_hints > 0 && tally.changed_beyond_hints == 0 {
+    if tally.beyond_hints > 0 {
         text.push_str(&format!(
             ", and it didn't change on the {} sampled outside them",
             tally.beyond_hints

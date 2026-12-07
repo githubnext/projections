@@ -79,7 +79,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
             "Pipfile.lock",
         ],
     );
-    for requirements in named(inputs, &["requirements"]) {
+    for requirements in globs(inputs, &["requirements"]) {
         hints.extend(under(&root, &[&requirements]));
     }
     hints

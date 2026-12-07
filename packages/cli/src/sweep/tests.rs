@@ -1612,6 +1612,28 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
         ),
         ["src/[db]/model.json"]
     );
+    // Inputs that are SDK globs stay globs: Django apps, requirements files, Tetragon policies.
+    assert_eq!(
+        touching(
+            &builtin("django-migrations", json!({"apps": ["wagtail/*"]})),
+            &["wagtail/images/migrations/0001_initial.py", "shop/migrations/0001_initial.py"]
+        ),
+        ["wagtail/images/migrations/0001_initial.py"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("python-dependencies", json!({"requirements": ["deps/*.txt"]})),
+            &["deps/prod.txt", "deps/notes.md"]
+        ),
+        ["deps/prod.txt"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("tetragon-policies", json!({"paths": ["policies/*.yaml"]})),
+            &["policies/a.yaml", "other/b.yaml"]
+        ),
+        ["policies/a.yaml"]
+    );
     // Inputs that change what an extractor reads: an assembly read without a project, an agentic workflow's lock
     // file, a TypeScript configuration of any name, a Helm chart's values.
     assert_eq!(
@@ -1761,6 +1783,27 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(
         super::signal::note(&quiet).unwrap(),
         "none of these 30 changes touched its relevance hints, and it didn't change on the 1 sampled outside them: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
+    );
+    // Changing only on a change outside them, it is still quiet, but says to widen them rather than that it never
+    // changed, and the closing advice says so too.
+    let missed = tally(
+        "p",
+        &[json!({"projection": "p", "status": "changed", "outsideHints": true})],
+        Some(Touch { touching: 0, window: 30 }),
+    );
+    assert_eq!((missed.signal, missed.changed_beyond_hints), (Signal::Quiet, 1));
+    assert!(
+        super::signal::note(&missed)
+            .unwrap()
+            .starts_with("changed only on changes outside its relevance hints"),
+        "{:?}",
+        super::signal::note(&missed)
+    );
+    let row = json!({"projection": "p"});
+    let advice = super::wording::advice(&[(&row, Some(missed))]);
+    assert!(
+        advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
+        "{advice}"
     );
     // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
     let failed = tally(

@@ -64,17 +64,12 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let mut hints = named(
+    // Policy and workload paths are globs; the rest name files.
+    let mut hints = globs(inputs, &["paths", "workloadPaths"]);
+    hints.extend(named(
         inputs,
-        &[
-            "paths",
-            "renderedManifestsPath",
-            "crdPath",
-            "agentValuesPath",
-            "kernelProfilesPath",
-            "workloadPaths",
-        ],
-    );
+        &["renderedManifestsPath", "crdPath", "agentValuesPath", "kernelProfilesPath"],
+    ));
     let rendered = ["helm", "kustomize"]
         .iter()
         .filter_map(|tool| path(&inputs[*tool], if *tool == "helm" { "chart" } else { "path" }))

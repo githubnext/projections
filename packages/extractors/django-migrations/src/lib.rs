@@ -63,7 +63,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let apps = named(inputs, &["apps"]);
+    let apps = globs(inputs, &["apps"]);
     if apps.is_empty() {
         return under(".", &["**/migrations/*.py"]);
     }

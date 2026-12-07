@@ -288,7 +288,8 @@ export class AppModule {}
 test('an application that runs as native ES modules is imported as one', async t => {
   // What only an ES module accepts: import.meta, top-level await, and its own require and __dirname bindings.
   const esm = {
-    'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module'}),
+    'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module', imports: {'#tokens': './src/orders/tokens.ts'}}),
+    'src/optional.ts': `throw new Error('an optional feature that is not configured');\n`,
     'tsconfig.json': JSON.stringify({
       compilerOptions: {
         module: 'nodenext',
@@ -311,6 +312,10 @@ export const here = { dirname: __dirname, metaDirname: import.meta.dirname, file
 import { ConfigModule } from './config/config.module.js';
 import { OrdersModule } from 'src/orders/orders.module.js';
 import { here } from './paths.mjs';
+import { CLOCK } from '#tokens';
+// An optional import that fails, which the application catches, doesn't stop it loading.
+await import('./optional.js').catch(() => undefined);
+if (typeof CLOCK !== 'symbol') throw new Error('#tokens does not name the revision source');
 const settled = await Promise.resolve(here.dirname === here.metaDirname);
 if (!settled || !here.filename.endsWith('paths.mts')) throw new Error('import.meta does not describe the module');
 @Module({ imports: [ConfigModule, OrdersModule] })
@@ -354,11 +359,51 @@ export class AppModule {}
   assert.match(typed.stderr, /does not provide an export named 'Ledger'/u)
   assert.match(typed.stderr, /import it with \x60import type\x60/u)
 
+  // A package installed in the checkout resolves its own imports inside it, never from a directory above it.
+  const installed = path.join(await checkout(), 'node_modules/esm-only-dependency')
+  const above = path.join(scratch, 'node_modules/outside-only')
+  t.after(() =>
+    Promise.all([rm(installed, {recursive: true, force: true}), rm(path.join(scratch, 'node_modules'), {recursive: true, force: true})]),
+  )
+  await mkdir(installed, {recursive: true})
+  await mkdir(above, {recursive: true})
+  await writeFile(
+    path.join(installed, 'package.json'),
+    JSON.stringify({name: 'esm-only-dependency', type: 'module', exports: './index.js'}),
+  )
+  await writeFile(path.join(installed, 'index.js'), `export * from 'outside-only';\n`)
+  await writeFile(path.join(above, 'package.json'), JSON.stringify({name: 'outside-only', type: 'module', exports: './index.js'}))
+  await writeFile(path.join(above, 'index.js'), `export const outside = true;\n`)
+  await writeFile(
+    path.join(root, 'src/app.module.ts'),
+    `import { Module } from '@nestjs/common';\nimport 'esm-only-dependency';\n@Module({})\nexport class AppModule {}\n`,
+  )
+  const escaped = await runHelper('nestjs-di', request(root), await checkout())
+  assert.equal(escaped.status, 1)
+  assert.match(escaped.stderr, /Cannot find package 'outside-only' imported from .*esm-only-dependency.*outside the repository checkout/u)
+
   // A package the application imports resolves from the checkout, and a missing one says so.
   await writeFile(path.join(root, 'src/app.module.ts'), `import '@acme/missing';\nexport class AppModule {}\n`)
   const missing = await runHelper('nestjs-di', request(root), await checkout())
   assert.match(missing.stderr, /Cannot load the root module src\/app\.module\.ts as a native ES module/u)
   assert.match(missing.stderr, /Cannot find package '@acme\/missing'/u)
+})
+
+test("a package's own imports resolve as the revision's package.json maps them", async t => {
+  const root = await revision(t, {
+    files: {
+      'package.json': JSON.stringify({name: 'imports-fixture', private: true, imports: {'#tokens': './src/orders/tokens.ts'}}),
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+import { CLOCK } from '#tokens';
+if (typeof CLOCK !== 'symbol') throw new Error('#tokens does not name the revision source');
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
+  assert.equal((await collect(root)).metadata?.rootModule, 'AppModule')
 })
 
 test('a bootstrap file is required when none is conventional', async t => {

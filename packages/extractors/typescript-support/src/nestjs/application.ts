@@ -111,9 +111,16 @@ export async function composeApplication({
   const container = application.container
   if (!container) throw new Error('This @nestjs/core does not expose its container to the application context.')
   const coreProviders = new Set([nest.ModuleRef, nest.ApplicationConfig])
-  // Importing a source already loaded returns its namespace without running it again.
+  // Importing a source already loaded returns its namespace without running it again; one that failed, which the
+  // application caught (an optional import), exports nothing.
   const esModules = new Map<string, unknown>()
-  for (const url of loaded) esModules.set(fileURLToPath(url), await import(url))
+  for (const url of loaded) {
+    try {
+      esModules.set(fileURLToPath(url), await import(url))
+    } catch {
+      continue
+    }
+  }
   return compose({
     root,
     rootName: moduleName,

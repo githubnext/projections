@@ -33,6 +33,13 @@
       "after": "fixtures/django-migrations-after.json"
     },
     {
+      "id": "ecto-storefront",
+      "title": "Ecto: order statuses and customer segments",
+      "description": "A Phoenix storefront's Ecto schemas and migrations read by ecto-schema: orders gain an Ecto.Enum status with a partial index, a currency field stored in currency_code, an inline embedded Adjustment schema and a conditional gift card code, and total_cents gains a default; customers lose phone and gain a many-to-many to the new segments table; an analytics event schema arrives in its own prefix. Line items keep a composite key and a foreign key to products' sku.",
+      "before": "fixtures/ecto-storefront-before.json",
+      "after": "fixtures/ecto-storefront-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

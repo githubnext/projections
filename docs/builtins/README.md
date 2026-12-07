@@ -49,6 +49,8 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`jpa-schema`](extractors/jpa-schema.md) | JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-schema`](extractors/rails-schema.md) | Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`rails-routes`](extractors/rails-routes.md) | Rails config/routes.rb: each route's verb, path, controller action and name. | `api/v0` | [`api`](renderers/api.md) |
+| [`ecto-schema`](extractors/ecto-schema.md) | Ecto schema modules: tables, fields, keys, associations and embeds, with the indexes and check constraints migrations add. | `database/v0` | [`database`](renderers/database.md) |
+| [`phoenix-routes`](extractors/phoenix-routes.md) | A Phoenix router: each route's verb, path, controller or LiveView action and pipelines. | `api/v0` | [`api`](renderers/api.md) |
 | [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |

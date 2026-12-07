@@ -10,6 +10,15 @@ comments. Start with [the guide](../../packages/extractors/sdk/README.md).
 
 ## Constants
 
+### `DEFAULT_STDOUT`
+
+```rust
+pub const DEFAULT_STDOUT: usize = _
+```
+
+What a tool may write to stdout unless the definition's
+`execution.maxOutputBytes` raises it: what the extractor itself may write.
+
 ### `MAX_BASIS_PART_BYTES`
 
 ```rust
@@ -45,10 +54,11 @@ How much of a tool's stderr is kept: its end, as a build's warnings can run far 
 ### `MAX_STDOUT`
 
 ```rust
-pub const MAX_STDOUT: usize = _
+pub const MAX_STDOUT: usize = projections_engine::MAX_EXTRACTION_BYTES
 ```
 
-The most stdout a tool may write: the extraction limit.
+The most a tool may write to stdout: the Engine's extraction limit, the most
+`execution.maxOutputBytes` may allow.
 
 ### `MAX_UPSTREAM_BYTES`
 
@@ -382,6 +392,16 @@ Runs `argv` without a shell in `cwd` with exactly `environment`, writing
 exit or non-UTF-8 stdout fails. Only the last `MAX_STDERR` bytes of stderr
 are kept, however much the tool writes.
 
+### `spawn_bounded`
+
+```rust
+pub fn spawn_bounded(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTreeMap<String, String>, limit: usize) -> Result<Output>
+```
+
+`spawn` with stdout bounded to `limit` bytes (at most `MAX_STDOUT`). A
+tool that writes more fails with `TooMuchOutput`, saying how much it
+wrote: the rest is read, but not kept, up to `MAX_STDOUT`.
+
 ### `stable`
 
 ```rust
@@ -399,6 +419,17 @@ pub fn strings(value: &Value, label: &str) -> Result<Vec<String>>
 ```rust
 pub fn text<'a>(value: &'a Value, label: &str) -> Result<&'a str>
 ```
+
+### `tool_failure`
+
+```rust
+pub fn tool_failure(tool: &str, error: Error) -> Error
+```
+
+`error` from running `tool`, in context. A tool that ran and failed said
+why, or wrote more than the extraction may read (`crate::TooMuchOutput`
+says which setting raises that); installing it is advice only for one that
+didn't start.
 
 ### `unique_relationships`
 
@@ -517,6 +548,7 @@ same whoever starts it.
 | `helper_directory` | `pub fn helper_directory(&self) -> Result<Option<PathBuf>>` | The extractor's helper directory, or `None` when its helpers are in their source locations. |
 | `input_exists` | `pub fn input_exists(&self, relative: &str) -> Result<bool>` | Whether the declared input `relative` (a file or folder an input names) exists at the examined revision. One that doesn't is recorded as missing: the revision predates it, or it was removed, so the extraction describes the revision without it and says so (`Context::finish`) rather than failing. |
 | `is_dir` | `pub fn is_dir(&self, relative: &str) -> Result<bool>` | Whether `relative` (in the project) is a directory of the revision: some file is inside it. |
+| `max_tool_output` | `pub fn max_tool_output(&self) -> usize` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never over `MAX_STDOUT`). A tool whose output becomes the extraction can't usefully write more, and the setting that raises one raises both. |
 | `missing_input` | `pub fn missing_input(&self, input: &str)` | Records a declared input the examined revision lacks: a path that doesn't exist, or a glob that matches no file. |
 | `missing_inputs` | `pub fn missing_inputs(&self) -> Vec<String>` | The declared inputs recorded as missing, in byte order. |
 | `mode` | `pub fn mode(&self) -> &str` | How the runner gave this extractor the revision: `materialized`, `in-place`, `workspace` or `git-objects`. |
@@ -532,7 +564,7 @@ same whoever starts it.
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
 | `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
-| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output>` | Runs a tool without a shell and records its stderr as a diagnostic. |
+| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output>` | Runs a tool without a shell and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`. |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: as a missing input when it doesn't `exist`, and toward the extraction's `presence` (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
@@ -643,6 +675,7 @@ One tool run: what `Context::run` hands to the tool runner.
 | `argv` | `pub argv: &'a [String]` |  |
 | `cwd` | `pub cwd: &'a Path` |  |
 | `environment` | `pub environment: &'a BTreeMap<String, String>` |  |
+| `max_stdout` | `pub max_stdout: usize` | The most the tool may write to stdout: `Context::max_tool_output`. |
 | `stdin` | `pub stdin: Option<&'a str>` |  |
 
 ### `Output`
@@ -691,6 +724,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `TooMuchOutput`
+
+```rust
+pub struct TooMuchOutput { .. }
+```
+
+A tool that wrote more to stdout than the extraction may read: not a missing
+or broken tool, so its error says which setting raises the limit.
+
+| Member | Signature | Description |
+|---|---|---|
+| `limit` | `pub limit: usize` | The limit it was held to, in bytes. |
+| `tool` | `pub tool: String` | The tool, as its argv names it. |
+| `written` | `pub written: Option<usize>` | How much it wrote, or `None` when that was more than `MAX_STDOUT`. |
 
 ### `Trust`
 

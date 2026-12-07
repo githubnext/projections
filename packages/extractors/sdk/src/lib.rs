@@ -22,7 +22,7 @@ pub use paths::{
     Scratch, basename, canonical, glob, globs, parent, path, project_path, read_file, read_json, read_source, relative_path,
     repository_files, repository_path, slashed, windows_reason, without_bom,
 };
-pub use process::{Failure, MAX_STDERR, MAX_STDOUT, Output, spawn};
+pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
 pub use source::{FileEntry, within};
 pub use values::{
     array, database_extraction, exported, extraction, input, key, normalize_extraction, object, parse_json, percent, pre_exported_schema,

@@ -47,14 +47,33 @@
    * Each item stays whole where it fits, so a line breaks between items rather than inside one. Its value wraps
    * between its words where it is wider than the line, and its separator stays on the value's last line: after it
    * with no break between them, or, after a word set whole (`BreakableText`), inside that word's box, which a word
-   * too long for the line cuts short to leave the separator room.
+   * too long for the line cuts short to leave the separator room. The item is an inline flex box around one box of
+   * text (`pk-value-body`), so its baseline is its first line's: what lines up with it (a field's name, text before
+   * it) lines up with where it starts, not with the last line of an item that wraps, as an inline block's would.
    */
-  display: inline-block;
+  display: inline-flex;
   max-width: 100%;
+}
+.pk .pk-value-body {
+  min-width: 0;
   white-space: nowrap;
 }
-.pk .pk-value-item > :not(.pk-value-separator) {
+.pk .pk-value-body > :not(.pk-value-separator) {
   white-space: normal;
+}
+/*
+ * A selectable item's button is a box of its own (a button always is), whose baseline on a line would be its last
+ * line's. Its body sets it and its separator in a row instead: the row's baseline is the button's first line, and the
+ * separator sits on its last.
+ */
+.pk .pk-value-body[data-select] {
+  display: flex;
+}
+.pk .pk-value-body[data-select] > .pk-value-select {
+  min-width: 0;
+}
+.pk .pk-value-body[data-select] > .pk-value-separator {
+  align-self: flex-end;
 }
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);

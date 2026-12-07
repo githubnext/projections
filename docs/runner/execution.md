@@ -354,12 +354,14 @@ it needed, such as `set execution.maxEntities to at least 60123`, and
 `projections doctor` warns about a projection whose latest extraction on this
 machine came within 80% of one. Past the ceilings, narrow what the projection
 extracts (its inputs or `execution.scope`) or split it into several projections.
-Larger extractions cost memory: the CLI uses roughly 20 to 60 times an
-extraction's size while it extracts and compares, more for many small entities
-than for a few large ones (about 700 MB to compare two 9 MiB extractions of
-50,000 entities each). The graph renderers draw at most 500 entities at once and
-fold the rest, so drawing a large graph costs little more than drawing a small
-one.
+`execution.maxOutputBytes` also bounds what each tool a built-in extractor runs
+writes to stdout, such as the Go helper of `go-public-api`: a tool over it fails
+with the same advice rather than as a missing tool. Larger extractions cost
+memory: the CLI uses roughly 20 to 60 times an extraction's size while it
+extracts and compares, more for many small entities than for a few large ones
+(about 700 MB to compare two 9 MiB extractions of 50,000 entities each). The
+graph renderers draw at most 500 entities at once and fold the rest, so drawing
+a large graph costs little more than drawing a small one.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the

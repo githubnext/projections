@@ -36,7 +36,7 @@ Built-in Projections API renderer: exported declarations with before and after s
 - Handles: `api`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-api`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); HTTP client 2.0; Parser options; Pet store API 1.1 (OpenAPI); Inventory API 2.1 (Swagger); A long type changes one property; Long names with no parameters; Operations whose filters wrap; HTTP client surface; A large surface
+- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); HTTP client 2.0; Parser options; Pet store API 1.1 (OpenAPI); Inventory API 2.1 (Swagger); Storefront routes (Phoenix); A long type changes one property; Long names with no parameters; Operations whose filters wrap; HTTP client surface; A large surface
 
 ## `code-statistics`
 
@@ -54,7 +54,7 @@ Built-in Projections database renderer: relationship-aware ERD cards with staged
 - Handles: `database`, `schema`
 - Comparison modes: `diff`, `side-by-side`, `animated`, `swipe`
 - Package: `@githubnext/projections-renderer-database`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Prisma: an existing column becomes a foreign key; Django: publishers and loans; Django migrations: ratings and ingredients; Prisma: tables that reference each other; Prisma: a partner program retired; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; An index turns descending; Invoicing schema; A column name longer than its line; Tables without columns
+- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Prisma: an existing column becomes a foreign key; Django: publishers and loans; Django migrations: ratings and ingredients; Ecto: order statuses and customer segments; Prisma: tables that reference each other; Prisma: a partner program retired; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; An index turns descending; Invoicing schema; A column name longer than its line; Tables without columns
 
 ## `dependency-injection`
 

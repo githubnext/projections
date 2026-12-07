@@ -74,6 +74,28 @@ impl Runner {
         crate::environment::parse(path, std::str::from_utf8(&bytes)?).map(Some)
     }
 
+    /// The environment `definition`, taken from `program`, runs with: `program`'s, except for a proposal that
+    /// `program` doesn't define itself (a trial definition, which explore made from the working tree and whose
+    /// `execution.prepare` names the working tree's steps), which runs with the working tree's, as a definition adopted
+    /// but not yet committed does.
+    pub(super) fn environment_for(&self, program: &Revision, definition: &Value) -> Result<Option<crate::environment::Environment>> {
+        if self.proposed_only(program, definition)? {
+            return self.working_environment();
+        }
+        self.environment_of(program)
+    }
+
+    /// Whether `definition` is a trial definition that `program`'s own definition files don't define.
+    fn proposed_only(&self, program: &Revision, definition: &Value) -> Result<bool> {
+        let Some(id) = definition["id"].as_str() else {
+            return Ok(false);
+        };
+        if !self.trials.iter().any(|trial| trial["id"] == id) {
+            return Ok(false);
+        }
+        Ok(!self.without_trials().defines(program, id)?)
+    }
+
     /// Whether `program`, the definition's revision, declares the same
     /// environment file as `examined`: an extraction CI made of `examined` ran
     /// with the commit's own environment, so it stands for this run only then.

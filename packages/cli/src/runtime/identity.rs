@@ -139,7 +139,7 @@ impl Runner {
                 json!({"upstream": upstream})
             });
         }
-        if let Some(environment) = self.environment_of(program)?
+        if let Some(environment) = self.environment_for(program, definition)?
             && let selected = crate::environment::selected(definition, &environment.prepare)
             && !selected.is_empty()
             && self.trust

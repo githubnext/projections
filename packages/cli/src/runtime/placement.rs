@@ -212,8 +212,8 @@ impl Runner {
         }
         // A toolchain on a commit that isn't checked out: the only case that
         // needs files on disk, in a workspace the strategy chooses. The
-        // environment is part of the definition, so read it from `program`.
-        let environment = self.environment_of(program)?;
+        // environment is part of the definition, so read it from `program` (the working tree, for a proposal).
+        let environment = self.environment_for(program, definition)?;
         let choice = crate::workspaces::choose(
             self,
             self.workspace,

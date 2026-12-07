@@ -53,12 +53,12 @@ own packages' tests on their own, so code another crate's tests happen to run
 doesn't count, prints the lines its files leave uncovered and holds each
 threshold's files, summed, to a line and a region percentage:
 
-| Gate                      | Files                                                     | Lines               | Regions               |
-| ------------------------- | --------------------------------------------------------- | ------------------- | --------------------- |
-| `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%                 | 98%                   |
-| `rules`                   | `packages/comparators/rules/src`                          | RULES_LINES%        | RULES_REGIONS%        |
-| `structural-verification` | `packages/cli/src/record.rs`                              | RECORD_LINES%       | RECORD_REGIONS%       |
-|                           | `packages/cli/src/verification.rs`                        | VERIFICATION_LINES% | VERIFICATION_REGIONS% |
+| Gate                      | Files                                                     | Lines | Regions |
+| ------------------------- | --------------------------------------------------------- | ----- | ------- |
+| `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%   | 98%     |
+| `rules`                   | `packages/comparators/rules/src`                          | 99%   | 97.5%   |
+| `structural-verification` | `packages/cli/src/record.rs`                              | 97%   | 95%     |
+|                           | `packages/cli/src/verification.rs`                        | 100%  | 100%    |
 
 Each threshold sits at or just below what the code meets, so a change that
 removes tests or adds untested code fails. Raise a threshold when tests raise

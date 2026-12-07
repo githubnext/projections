@@ -50,13 +50,13 @@
       "thresholds": [
         {
           "paths": ["packages/cli/src/record.rs"],
-          "lines": 0,
-          "regions": 0
+          "lines": 97,
+          "regions": 95
         },
         {
           "paths": ["packages/cli/src/verification.rs"],
-          "lines": 0,
-          "regions": 0
+          "lines": 100,
+          "regions": 100
         }
       ]
     }

@@ -208,6 +208,7 @@ release.
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
 | `fail-on-error` | `false` | Fail the job when a projection fails. By default failures are reported per projection, in the summary and as annotations, and the job succeeds. |
+| `enforce` | `true` | Fail the job when a projection's [structural rules](../guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact beside its extraction, and its violations are annotations either way. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `snapshots-commit`, `snapshots-path` | `false`, `.github/projections/snapshots` | On pushes to the default branch, commit the snapshots for embedding in a README. Needs `contents: write`. |
 | `snapshots-branch` | none | On pull requests from this repository, commit the snapshots to this dedicated branch so the comment shows them. Needs `contents: write`. |

@@ -1,6 +1,6 @@
 // Encoding what the engine and comparators receive: requests and comparator input as strict JSON bytes.
 import type {EngineRequest} from '@githubnext/projections-schemas'
-import {EngineError, limits} from './transport.js'
+import {EngineError, limits, mib} from './transport.js'
 
 function invalid(code: string, path: string, message: string): never {
   throw new EngineError([{severity: 'error', code, path, message}])
@@ -58,7 +58,7 @@ function jsonValue(value: unknown, path: string, ancestors: Set<object>, depth: 
 export function encode(request: EngineRequest): Uint8Array {
   jsonValue(request, '', new Set(), 0)
   const bytes = new TextEncoder().encode(JSON.stringify(request))
-  if (bytes.length > limits.requestBytes) invalid('request-size-limit', '', 'Engine request exceeds 128 MiB')
+  if (bytes.length > limits.requestBytes) invalid('request-size-limit', '', `Engine request exceeds ${mib(limits.requestBytes)}`)
   return bytes
 }
 
@@ -67,6 +67,8 @@ export function encodeComparatorInput(before: unknown, after: unknown, options: 
   const input = {protocolVersion: 0, before, after, options}
   jsonValue(input, '', new Set(), 0)
   const bytes = new TextEncoder().encode(JSON.stringify(input))
-  if (bytes.length > limits.comparatorInputBytes) invalid('comparator-input-limit', '', 'Comparator input exceeds 64 MiB')
+  if (bytes.length > limits.comparatorInputBytes) {
+    invalid('comparator-input-limit', '', `Comparator input exceeds ${mib(limits.comparatorInputBytes)}`)
+  }
   return bytes
 }

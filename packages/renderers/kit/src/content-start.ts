@@ -133,20 +133,32 @@ function rowStart(
 }
 
 /**
- * The opening on part of the content, `cards` (a diff's changes, or what a host focuses on): `contentStart`'s on them,
- * with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window of
- * the view's size that holds the most of them whole (`busiestWindow`, by `orientation`), as the graph canvas opens on
- * its changes. So changes spread wider or taller than the view (a column of jobs beside the trigger that starts them,
- * on a phone) open on the most of them, not on the corner of all of them, which can be empty canvas.
+ * Part of the content a view opens on: `cards` (a diff's changes with the cards at the ends of its changed
+ * relationships, or what a host focuses on), and among them the `changed` ones, the changes themselves, which an
+ * opening that can't hold every card holds as many of as it can first.
+ */
+export interface FocusCards {
+  cards: readonly ContentBox[]
+  changed?: readonly ContentBox[]
+}
+
+/**
+ * The opening on part of the content, `focus.cards` (a diff's changes, or what a host focuses on): `contentStart`'s on
+ * them, with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window
+ * of the view's size that holds the most of them whole, the most of `focus.changed` first (`busiestWindow`, by
+ * `orientation`), as the graph canvas opens on its changes. So changes spread wider or taller than the view (a column
+ * of jobs beside the trigger that starts them, on a phone) open on the most of them, not on the corner of all of them,
+ * which can be empty canvas.
  */
 export function focusStart(
-  cards: readonly ContentBox[],
+  focus: FocusCards,
   bounds: ContentBox,
   inset: number | {x: number; y: number; top?: number},
   margin: number,
   align: 'left' | 'centre' | 'top-left',
   orientation: 'vertical' | 'horizontal',
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
+  const {cards} = focus
   const opening = contentStart(cards, bounds, inset, margin, align)
   const pad = typeof inset === 'number' ? {x: inset, y: inset} : inset
   const above = typeof inset === 'number' ? inset : (inset.top ?? inset.y)
@@ -160,7 +172,7 @@ export function focusStart(
     const held = (card: ContentBox) =>
       card.x >= x && card.y >= y && card.x + card.width <= x + span.width && card.y + card.height <= y + span.height
     if (cards.every(held)) return at
-    const corner = busiestWindow(cards, span, orientation)
+    const corner = busiestWindow(focus, span, orientation)
     return {left: (corner.x - bounds.x) * scale + pad.x, top: (corner.y - bounds.y) * scale + above}
   }
 }
@@ -169,28 +181,36 @@ export function focusStart(
 const edgeMargin = 8
 
 /**
- * The top left corner, content units, of a window of `size` that holds the most of `cards` whole: each card's corner
- * (less a margin) is a candidate on each axis. Of equally full ones, the one where the most of them start (their top
- * left corner in it: cards wider than the window, as on a phone, start in view though none is whole), then the first
- * along the layers (down a layout of `orientation` `'vertical'`, across one of `'horizontal'`), then across them. A
- * view that opens on part of its content (a diff's changes) opens there.
+ * The top left corner, content units, of a window of `size` that holds the most of the changed cards whole
+ * (`focus.changed`), then the most of all its cards (`focus.cards`, the cards at the ends of changed relationships too):
+ * each card's corner (less a margin, as much of it as the window has room for beside the card, so a card about as wide
+ * as the window still fits it whole from its own corner) is a candidate on each axis. A window of only unchanged cards
+ * at the ends of changed relationships shows no change; one with a changed card in it does. Of equally full ones, the
+ * one where the most cards start (their top left corner in it: cards wider than the window, as on a phone, start in
+ * view though none is whole), then the first along the layers (down a layout of `orientation` `'vertical'`, across one
+ * of `'horizontal'`), then across them. A view that opens on part of its content (a diff's changes) opens there.
  */
 export function busiestWindow(
-  cards: readonly ContentBox[],
+  focus: FocusCards,
   size: {width: number; height: number},
   orientation: 'vertical' | 'horizontal',
 ): {x: number; y: number} {
-  const xs = [...new Set(cards.map(card => card.x - edgeMargin))],
-    ys = [...new Set(cards.map(card => card.y - edgeMargin))]
-  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, count: -1, starts: -1}
+  const {cards, changed = []} = focus
+  const corner = (start: number, extent: number, room: number) => start - Math.min(edgeMargin, Math.max(0, room - extent))
+  const xs = [...new Set(cards.map(card => corner(card.x, card.width, size.width)))],
+    ys = [...new Set(cards.map(card => corner(card.y, card.height, size.height)))]
+  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1, starts: -1}
   const earlier = (x: number, y: number) =>
     orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)
   for (const x of xs) {
     for (const y of ys) {
-      const started = cards.filter(card => card.x >= x && card.y >= y && card.x < x + size.width && card.y < y + size.height)
-      const count = started.filter(card => card.x + card.width <= x + size.width && card.y + card.height <= y + size.height).length
-      const fuller = count - best.count || started.length - best.starts
-      if (fuller > 0 || (fuller === 0 && earlier(x, y))) best = {x, y, count, starts: started.length}
+      const starts = (card: ContentBox) => card.x >= x && card.y >= y && card.x < x + size.width && card.y < y + size.height
+      const whole = (card: ContentBox) => starts(card) && card.x + card.width <= x + size.width && card.y + card.height <= y + size.height
+      const started = cards.filter(starts)
+      const own = changed.filter(whole).length,
+        count = started.filter(whole).length
+      const fuller = own - best.own || count - best.count || started.length - best.starts
+      if (fuller > 0 || (fuller === 0 && earlier(x, y))) best = {x, y, own, count, starts: started.length}
     }
   }
   return {x: best.x, y: best.y}

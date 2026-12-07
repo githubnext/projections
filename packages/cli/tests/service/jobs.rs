@@ -5,7 +5,10 @@ use std::{fs, time::Duration};
 use serde_json::json;
 use tokio::time::{sleep, timeout};
 
-use crate::common::{Fixture, alive};
+use crate::{
+    common::{Fixture, alive},
+    conformance::conforms,
+};
 
 #[tokio::test]
 async fn native_collection_comparison_outputs_and_four_retained_jobs() {
@@ -26,6 +29,7 @@ async fn native_collection_comparison_outputs_and_four_retained_jobs() {
     let result = fixture.finished(comparison["id"].as_str().unwrap()).await;
     assert_eq!(result["status"], "completed", "{result}");
     assert_eq!(result["comparison"]["format"], "projections.comparison");
+    conforms("job", &result);
     assert_eq!(result["outputs"].as_array().unwrap().len(), 2);
     for _ in 0..3 {
         let created = fixture.job(json!({"projectionId":"example","before":"HEAD"})).await;
@@ -33,6 +37,73 @@ async fn native_collection_comparison_outputs_and_four_retained_jobs() {
     }
     let expired = fixture.request("GET", &format!("/api/jobs/{first_id}"), fixture.auth(), b"").await;
     assert_eq!(expired.status, 404);
+    fixture.close().await;
+}
+
+const RULES: &str = "format: projections.rules
+version: 0
+rules:
+  - id: not-the-fixture
+    description: No item is labelled as the fixture.
+    enforcement: required
+    must:
+      select: {kind: item}
+      expression: item.label != 'Native fixture'
+      message: \"'labelled as the fixture'\"
+";
+
+#[tokio::test]
+async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice() {
+    let fixture = Fixture::new(true, false, false).await;
+    let rules = fixture.root.join("repo/.projections/example.rules.yaml");
+    fs::write(&rules, RULES).unwrap();
+    let job = fixture.job(json!({"projectionId":"example","before":"working-tree"})).await;
+    let result = fixture.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(result["status"], "completed", "{result}");
+    conforms("job", &result);
+    let verification = &result["verification"];
+    assert_eq!(verification["format"], "projections.verification", "{result}");
+    assert_eq!(verification["projection"], "example");
+    assert_eq!(verification["results"][0]["rule"], "not-the-fixture");
+    assert_eq!(verification["results"][0]["outcome"], "violation", "{verification}");
+    assert_eq!(verification["results"][0]["violations"][0]["evidence"]["entities"], json!(["a"]));
+
+    // The rules at HEAD: it has none, so its extraction has no verification.
+    let job = fixture.job(json!({"projectionId":"example","before":"HEAD"})).await;
+    let result = fixture.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(result["status"], "completed", "{result}");
+    assert!(result.get("verification").is_none(), "{result}");
+
+    // Another projection's extractor made the extraction for `target`: target's rules judge it.
+    fs::write(
+        fixture.root.join("repo/.projections/target.rules.yaml"),
+        RULES.replace("not-the-fixture", "target-rule"),
+    )
+    .unwrap();
+    let job = fixture
+        .job(json!({"projectionId":"example","before":"working-tree","rulesProjectionId":"target"}))
+        .await;
+    let result = fixture.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(result["verification"]["projection"], "target", "{result}");
+    assert_eq!(result["verification"]["results"][0]["rule"], "target-rule");
+
+    // Rules that can't be enforced never keep the extraction from being shown:
+    // diagnostics say why, apart from the job's notices.
+    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: [{id: broken}]\n").unwrap();
+    let job = fixture.job(json!({"projectionId":"example","before":"working-tree"})).await;
+    let result = fixture.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(result["status"], "completed", "{result}");
+    conforms("job", &result);
+    assert_eq!(result["extraction"]["format"], "projections.extraction");
+    assert!(result.get("verification").is_none(), "{result}");
+    assert_eq!(result["notices"], json!([]), "{result}");
+    assert!(
+        result["verificationDiagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("example.rules.yaml"),
+        "{result}"
+    );
     fixture.close().await;
 }
 

@@ -517,6 +517,15 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     );
     assert!(ok, "{stderr}");
 
+    // show falls back the same way, for the one revision it extracts, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let shown = format!("{a} doesn't define projection late, so it was extracted with the working tree's definition.");
+    assert_eq!(stdout.matches(&shown).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late", "--json"]);
+    assert!(ok && stderr.contains(&shown), "{stderr}");
+    assert_eq!(first_document(&stdout)["provenance"]["revision"]["commit"], json!(a), "{stdout}");
+
     // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic.
     let clones = tempfile::tempdir().unwrap();
     git(
@@ -528,6 +537,8 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
         !ok && stderr.contains("not defined at the base or the head revision") && !stderr.contains("Bare repository"),
         "{stderr}"
     );
+    let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["show", &a, "-p", "late"]);
+    assert!(!ok && !stderr.contains("working tree's definition"), "{stderr}");
 
     // Once a compared revision defines it, that definition applies, as in CI: no fallback.
     let c = commit(repo);
@@ -1052,7 +1063,10 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(!ok && stderr.contains("declared component sources differ"), "{stderr}");
+    assert!(
+        !ok && stderr.contains("declared sources of the definition's extractor or comparator differ"),
+        "{stderr}"
+    );
 
     // A comparator's diagnostics name the file loaded, not the definition's.
     fs::write(
@@ -1327,7 +1341,8 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     let a = commit(repo);
     let presentation = json!({"highlighting":"on","changesOnly":true,"mode":"side-by-side",
         "durationMs":4000,"rendererOptions":{"showFiles":false,"depth":2},
-        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}}});
+        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}},
+        "versionAttributes":["version","resolved"]});
     write(Some(presentation.clone()));
     fs::write(repo.join("second.txt"), "second").unwrap();
     let b = commit(repo);
@@ -1365,6 +1380,10 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
         json!({"kinds":{"secret":{"noun":{"singular":"secret"}}}}),
         json!({"kinds":{"secret":{"tone":"danger"}}}),
         json!({"speed":2}),
+        json!({"versionAttributes":[]}),
+        json!({"versionAttributes":"version"}),
+        json!({"versionAttributes":["version","version"]}),
+        json!({"versionAttributes":[""]}),
     ] {
         write(Some(invalid.clone()));
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
@@ -1377,6 +1396,69 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     write(Some(json!({"mode":"diff"})));
     let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
     assert!(ok && !stdout.contains("\"error\""), "mode diff was rejected: {stdout}{stderr}");
+}
+
+#[test]
+fn renderer_sources_stay_out_of_the_definition_digest() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join("viewer/src")).unwrap();
+    let definition = json!({"id":"files","extractor":"repository-map",
+        "renderer":{"bundle":"viewer/dist","sources":["viewer/src"]}});
+    fs::write(repo.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 1").unwrap();
+    let a = commit(repo);
+    // Only the renderer changes: what draws the extractions, not what produces them.
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 2").unwrap();
+    let b = commit(repo);
+
+    let show = |revision: &str| {
+        let (ok, stdout, stderr) = run(repo, path.path(), &["show", revision, "-p", "files", "--json"]);
+        assert!(ok, "{stderr}");
+        serde_json::from_str::<Value>(&stdout).unwrap()
+    };
+    let (before, after) = (show(&a), show(&b));
+    assert_eq!(before["provenance"]["definitionDigest"], after["provenance"]["definitionDigest"]);
+    // Each revision's definition, with its own renderer sources, explains its own extraction.
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", &format!("{a}..{b}"), "-p", "files", "--definition", "head", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!stderr.contains("changes the component code"), "{stderr}");
+    assert!(!stdout.contains("changes the component code"), "{stdout}");
+
+    // Editing the renderer between two extractions of the working tree, as
+    // while a comparison runs, leaves them comparable.
+    let saved = tempfile::tempdir().unwrap();
+    let save = |name: &str| {
+        let file = saved.path().join(name);
+        let (ok, _, stderr) = run(
+            repo,
+            path.path(),
+            &["show", "-p", "files", "--json", "--output", file.to_str().unwrap()],
+        );
+        assert!(ok, "{stderr}");
+        file
+    };
+    let first = save("first.json");
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 3").unwrap();
+    let second = save("second.json");
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            first.to_str().unwrap(),
+            "--after-extraction",
+            second.to_str().unwrap(),
+        ],
+    );
+    assert!(ok, "{stderr}");
 }
 
 #[test]

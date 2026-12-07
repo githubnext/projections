@@ -1,0 +1,247 @@
+import {useId} from 'react'
+import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
+import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import type {ProjectionController} from '../projection.js'
+import type {Row} from '../model.js'
+import {sameSummaryFilter} from '../summary.js'
+import {
+  enforcementWords,
+  verificationPasses,
+  verificationSentence,
+  verificationStatus,
+  violationsFilter,
+  violationsText,
+  type ExceptionProblem,
+  type RuleViolation,
+  type UnjudgedRule,
+  type VerificationView,
+} from '../verification.js'
+import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
+import {Prose} from './prose.js'
+import {cn} from './lib/utils.js'
+import {figureButton} from './summary-button.js'
+
+const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
+
+/** A violation's standing in words, so it never rests on its muted colour alone. */
+const standing = (violation: RuleViolation) => (violation.excepted ? 'Excepted' : violation.level === 'advisory' ? 'Advisory' : 'Required')
+
+/** Rule violations, each its rule, its standing and its message; an excepted one muted, with its exception's reason. */
+export function ViolationList({violations, label}: {violations: readonly RuleViolation[]; label: string}) {
+  return (
+    <ul className="ph-rule-violations pj:flex pj:min-w-0 pj:flex-col pj:gap-2 pj:text-xs" aria-label={label}>
+      {keyed(violations, violation => `${violation.rule}:${violation.message}`).map(([key, violation]) => (
+        <li
+          key={key}
+          className={cn('pj:flex pj:min-w-0 pj:flex-col pj:gap-0.5', violation.excepted && 'pj:text-muted-foreground')}
+          data-rule={violation.rule}
+          data-excepted={violation.excepted || undefined}
+        >
+          <span className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1.5">
+            <code className="pj:break-all pj:font-mono pj:font-medium">{violation.rule}</code>
+            <span className="pj:text-[11px] pj:text-muted-foreground">{standing(violation)}</span>
+          </span>
+          <span className="pj:break-words">
+            <Prose>{violation.message}</Prose>
+          </span>
+          {violation.excepted && violation.reason && <span className="pj:break-words">Reason: {violation.reason}</span>}
+          {violation.rejected && <span className="pj:break-words">Its exception doesn&apos;t apply: {violation.rejected}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The rules a row's items break, for its details; nothing when it breaks none. */
+export function RuleViolations({projection: p, row, className}: {projection: ProjectionController; row: Row; className?: string}) {
+  const id = useId()
+  const violations = p.violationsFor(row.id)
+  if (!violations.length) return null
+  return (
+    <section className={cn('ph-details-rules', className)} aria-labelledby={id} data-rule-violations={violations.length}>
+      <h4 id={id} className={subheading}>
+        Structural rules it breaks
+      </h4>
+      <ViolationList violations={violations} label={`Rules ${row.label} breaks`} />
+    </section>
+  )
+}
+
+/** What an unjudged rule lacked, in words. */
+function UnjudgedItem({rule}: {rule: UnjudgedRule}) {
+  return (
+    <li className="pj:flex pj:min-w-0 pj:flex-col pj:gap-0.5" data-rule={rule.rule} data-outcome={rule.outcome}>
+      <span className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1.5">
+        <code className="pj:break-all pj:font-mono pj:font-medium">{rule.rule}</code>
+        <span className="pj:text-[11px] pj:text-muted-foreground">{rule.outcome === 'inconclusive' ? 'Inconclusive' : 'Error'}</span>
+      </span>
+      {rule.error && <span className="pj:break-words">{rule.error}</span>}
+      {rule.missing.length > 0 && (
+        <span className="pj:break-words">
+          Not declared complete: <Prose>{rule.missing.map(missing => `\`${missing}\``).join(', ')}</Prose>
+        </span>
+      )}
+      {!rule.error && !rule.missing.length && <span className="pj:break-words pj:text-muted-foreground">{rule.description}</span>}
+    </li>
+  )
+}
+
+/** What to do about an exception that no longer fits the extraction, in words. */
+function ExceptionItem({problem}: {problem: ExceptionProblem}) {
+  const renames = Object.entries(problem.renames ?? {})
+  const what = renames.length
+    ? `The exception at \`${problem.exception}\` names items the extraction declares renamed (${renames.map(([from, to]) => `\`${from}\` → \`${to}\``).join(', ')}): \`projections enforce --record\` moves it, keeping its reason.`
+    : problem.problem === 'stale'
+      ? `The exception at \`${problem.exception}\` matches no violation: the debt it recorded is gone, so remove it (\`projections enforce --record\`).`
+      : `The budget at \`${problem.exception}\` is above the violations it covers: lower it (\`projections enforce --record\`).`
+  return (
+    <li className="pj:flex pj:min-w-0 pj:flex-col pj:gap-0.5" data-rule={problem.rule} data-exception={problem.problem}>
+      <span className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1.5">
+        <code className="pj:break-all pj:font-mono pj:font-medium">{problem.rule}</code>
+        <span className="pj:text-[11px] pj:text-muted-foreground">{problem.problem === 'stale' ? 'Stale' : 'Loose'}</span>
+      </span>
+      <span className="pj:break-words">
+        <Prose>{what}</Prose>
+      </span>
+    </li>
+  )
+}
+
+/** The exceptions to update, and why they weren't judged when recorded against another extractor or identity version. */
+function ExceptionsSection({verification: v}: {verification: VerificationView}) {
+  const id = useId()
+  if (!v.exceptionProblems.length && v.exceptionsOutdated === undefined) return null
+  return (
+    <section aria-labelledby={id} className="pj:flex pj:flex-col pj:gap-1.5" data-exceptions="">
+      <h4 id={id} className={subheading}>
+        Exceptions
+      </h4>
+      {v.exceptionsOutdated !== undefined && (
+        <p className="pj:break-words" data-exceptions-outdated="">
+          <Prose>{v.exceptionsOutdated}</Prose>
+        </p>
+      )}
+      {v.exceptionProblems.length > 0 && (
+        <ul className="pj:flex pj:min-w-0 pj:flex-col pj:gap-2">
+          {keyed(v.exceptionProblems, problem => problem.exception).map(([key, problem]) => (
+            <ExceptionItem key={key} problem={problem} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The verification as a whole: its enforcement and counts in words, the violations that belong to no single item
+ * (a cycle through several, a disagreement among them), the rules that couldn't judge the extraction, with what
+ * they lacked, and the exceptions to update.
+ */
+export function VerificationPanel({verification: v}: {verification: VerificationView}) {
+  const documentId = useId()
+  const unjudgedId = useId()
+  return (
+    <div className="ph-verification pj:flex pj:max-w-80 pj:min-w-0 pj:flex-col pj:gap-3 pj:p-2 pj:text-xs" data-enforcement={v.enforcement}>
+      <div className="pj:flex pj:flex-col pj:gap-0.5">
+        <p className="pj:font-semibold pj:text-foreground">Structural rules: {enforcementWords[v.enforcement]}</p>
+        <p className="pj:text-muted-foreground">{verificationSentence(v)}</p>
+      </div>
+      {v.documentViolations.length > 0 && (
+        <section aria-labelledby={documentId} className="pj:flex pj:flex-col pj:gap-1.5" data-document-violations="">
+          <h4 id={documentId} className={subheading}>
+            Across several items
+          </h4>
+          <ViolationList violations={v.documentViolations} label="Violations across several items" />
+        </section>
+      )}
+      {v.unjudged.length > 0 && (
+        <section aria-labelledby={unjudgedId} className="pj:flex pj:flex-col pj:gap-1.5" data-unjudged="">
+          <h4 id={unjudgedId} className={subheading}>
+            Not judged
+          </h4>
+          <ul className="pj:flex pj:min-w-0 pj:flex-col pj:gap-2">
+            {v.unjudged.map(rule => (
+              <UnjudgedItem key={rule.rule} rule={rule} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <ExceptionsSection verification={v} />
+    </div>
+  )
+}
+
+/** Whether the figure shows the violations toggle: with violating items, or while its filter is on. */
+function figureShown(p: ProjectionController) {
+  const pressed = sameSummaryFilter(p.summaryFilter, violationsFilter)
+  return {pressed, filterable: p.violatingRows.length > 0 || pressed}
+}
+
+/**
+ * What the verification's figure shows, for the summary bar's sizing key (`useSummaryFit`): the bar measures again
+ * whenever it changes, whether the toggle appears, presses or the status reads differently.
+ */
+export function verificationFitKey(p: ProjectionController): string {
+  const v = p.verification
+  if (!v) return ''
+  const {pressed, filterable} = figureShown(p)
+  return [filterable ? violationsText(v.violations) : verificationStatus(v), filterable, pressed, verificationPasses(v)].join('/')
+}
+
+/**
+ * The verification's figure at the summary bar's end: "2 rule violations", a toggle that shows only the items that
+ * break a rule, and beside it a button that opens the whole verification (`VerificationPanel`). Without violating
+ * items, that button alone says how the rules stand ("Rules pass", "1 rule inconclusive"), unless the toggle is on:
+ * then it stays, pressed, so the filter can be turned off.
+ */
+export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
+  const v = p.verification
+  if (!v) return null
+  const {pressed, filterable} = figureShown(p)
+  const status = verificationStatus(v)
+  return (
+    <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
+      {filterable && (
+        <button
+          type="button"
+          className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+          aria-pressed={pressed}
+          title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
+          data-violations={v.violations}
+          onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
+        >
+          <ShieldAlert aria-hidden="true" />
+          <span className="ph-cap">{violationsText(v.violations)}</span>
+        </button>
+      )}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+            aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
+            title="Structural rules"
+          >
+            {filterable ? (
+              <ListChecks aria-hidden="true" />
+            ) : (
+              <>
+                {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+                <span className="ph-cap">{status}</span>
+              </>
+            )}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="end"
+          collisionPadding={8}
+          aria-label="Structural rules"
+          className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
+        >
+          <VerificationPanel verification={v} />
+        </PopoverContent>
+      </Popover>
+    </span>
+  )
+}

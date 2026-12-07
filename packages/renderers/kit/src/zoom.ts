@@ -45,7 +45,7 @@ export type ScrollStart = {x: number; y: number} | ((view: {scale: number; width
 
 export {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 export {busiestWindow, contentStart, focusStart} from './content-start.js'
-export type {ContentBox} from './content-start.js'
+export type {ContentBox, FocusCards} from './content-start.js'
 
 /** Rounding slack in a measured text size, CSS px: the opening check's tolerance. */
 const floorTolerancePx = 0.05
@@ -88,7 +88,8 @@ export interface StageZoomOptions {
   /**
    * An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of
    * the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans.
-   * `centred`: the start centres a focus in the view, so it isn't moved clear of a stage cover as a reading start is.
+   * `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so
+   * it isn't moved clear of one as a reading start is.
    */
   opening?: {zoom: number; start: ScrollStart; centred?: boolean}
   /**

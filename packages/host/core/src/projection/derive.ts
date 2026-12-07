@@ -9,9 +9,10 @@ import {type PaneState, loadingPane} from '../pane.js'
 import {endpointHoldMs, holdDuration, stepHoldMs, type Holds} from '../playback.js'
 import {viewPresence} from '../presence.js'
 import {summaryFigures} from '../summary.js'
-import {placeAnnotations} from '../targets/annotations.js'
+import {mergeMarks, placeAnnotations} from '../targets/annotations.js'
 import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarget, type TargetAnnotation} from '../targets/target.js'
 import {themeStyle} from '../theme.js'
+import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
 import {createHostEnvironment, noMedia, type Media} from './environment.js'
 import {createRowFilter, filterActions, filterState} from './filtering.js'
@@ -201,6 +202,13 @@ export function createDerive(primitives: ProjectionPrimitives) {
       placeAnnotations(subject, rows, annotations ?? []),
   )
   const marksOf = byValue<AnnotationMark[]>()
+  const verificationOf = memo((document: ProjectionOptions['verification']) => (document ? verificationView(document) : undefined))
+  const verificationPlacedOf = memo((subject: ViewSubject, rows: ReturnType<typeof subjectRows>, view: ReturnType<typeof verificationOf>) =>
+    placeAnnotations(subject, rows, view ? verificationAnnotations(view) : []),
+  )
+  const mergedOf = memo(mergeMarks)
+  const violatingOf = byValue<string[]>()
+  const resolvedFilterOf = memo(resolveSummaryFilter)
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const presenceOf = memo(viewPresence)
@@ -240,10 +248,14 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const rows = rowsOf(subject)
     const variation = variationOf(variationFor(subject, rows))
     const placed = placedOf(subject, rows, options.annotations)
-    const annotationMarks = marksOf(placed.marks)
+    const verification = verificationOf(options.verification)
+    const verified = verificationPlacedOf(subject, rows, verification)
+    const annotationMarks = marksOf(mergedOf(placed.marks, verified.marks))
+    const violatingRows = violatingOf(verified.marks.filter(mark => mark.tone === 'attention').map(mark => mark.id))
+    const rowFilters = {...filters, summaryFilter: resolvedFilterOf(filters.summaryFilter, verification, violatingRows)}
     const summaryItems = twoPaneMode(mode) ? (panes.after.summary ?? panes.before.summary) : panes.main.summary
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
-    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, filters, summary, changesScope)
+    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, rowFilters, summary, changesScope)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls
@@ -260,6 +272,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const resolve = (target: ProjectionTarget) => resolveTarget(subject, rows, target)
     const activateAnnotation = (rowId: string) => {
       selectRow(rowId)
+      // A marker only the verification drew selects its row, whose details list the rules it breaks; it isn't the embedder's.
+      if (verified.byRow.has(rowId) && !placed.byRow.has(rowId)) return
       const row = rows.find(candidate => candidate.id === rowId)
       latest().onAnnotationActivate?.({rowId, targets: row ? rowTargets(row, subject) : [], annotations: placed.byRow.get(rowId) ?? []})
     }
@@ -324,6 +338,12 @@ export function createDerive(primitives: ProjectionPrimitives) {
       annotationMarks,
       annotationsFor: rowId => placed.byRow.get(rowId) ?? [],
       unplacedAnnotations: placed.unplaced,
+      verification,
+      violatingRows,
+      violationsFor: rowId => {
+        const row = rows.find(candidate => candidate.id === rowId)
+        return row ? rowViolations(verification, row, subject) : []
+      },
       controls,
       controlValues,
       legend: twoPaneMode(mode) ? (panes.after.legend ?? panes.before.legend) : panes.main.legend,

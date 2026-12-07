@@ -110,7 +110,7 @@ fn build() -> PathBuf {
             "--target-dir",
         ])
         .arg(&target)
-        .args(["--", "-C", "link-arg=--max-memory=268435456"])
+        .args(["--", "-C", "link-arg=--max-memory=4294967296"])
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
         .env_remove("RUSTC_WRAPPER")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
@@ -143,7 +143,7 @@ fn module_has_zero_imports_and_the_comparator_abi_exports() {
     assert_eq!(signature("projections_compare"), (vec![0x7f, 0x7f], vec![0x7e]));
     assert_eq!(
         module.memory_maximum,
-        Some(256 * 1024 * 1024 / 65536),
-        "the module bounds its own memory to the default host limit"
+        Some(65536),
+        "the module may grow to 4 GiB; the host bounds it, by the input's size"
     );
 }

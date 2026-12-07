@@ -57,9 +57,12 @@ file the tsconfig includes is checked. An error in an entry point or a file
 declaring the public API, or an unresolved type in a signature, fails extraction
 and suggests `inputs.entrypoints`. The failure names each unresolved type and
 the file and line that write it, since TypeScript reports no error for one in a
-declaration file it skips under `skipLibCheck`. Other errors don't reach the
-API's types; they are printed as a warning and listed in `metadata.limitations`.
-When `inputs.tsconfig` is omitted, each entry point is checked under the nearest
+declaration file it skips under `skipLibCheck`. A type is unresolved when the
+checker can't resolve its name or module; without `noImplicitAny`, a name
+imported from a module that resolves to JavaScript without declarations is
+`any`, as TypeScript types it. Other errors don't reach the API's types; they
+are printed as a warning and listed in `metadata.limitations`. When
+`inputs.tsconfig` is omitted, each entry point is checked under the nearest
 `tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
 default options if there is none. A tsconfig inside a package selects only that
 package's API, even if it includes sources from another package.
@@ -80,16 +83,21 @@ that re-exports it, but reports it once: under a subpath of its own when one
 exports it, else under the wildcard subpath of the module declaring it, else
 under the first that re-exports it. `inputs.entrypoints` takes a pattern too
 (`{"./*": "packages/client/src/*.ts"}`), expanded the same way, so a package
-exposing every module is one entry rather than one per file. JavaScript targets
-can resolve same-stem TS/declaration files. Subpaths exporting only data or
-styles (`./package.json`, `./styles.css`) are skipped. Build-output targets like
-`dist/index.d.mts` (present only if committed) map back to sources via a
-tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
-directory), or via `package.json` `typesVersions`. Sources are never guessed
-from directory names; if nothing maps a target, the error says so and suggests
-source entrypoints. Format conditions' surfaces are combined, and conflicting
-definitions of the same public export fail instead of arbitrarily choosing one
-condition. Unsupported/unresolvable export targets need explicit entrypoints.
+exposing every module is one entry rather than one per file, beside any fixed
+subpaths. A revision where such a pattern matches no files records it as a
+missing input. A types entry that isn't a module but a bundle of ambient module
+declarations (`declare module "pkg" { … }`, `declare module "pkg/sub" { … }`, as
+dts-buddy writes) gives each subpath the block declaring its specifier, the
+package name followed by the subpath. JavaScript targets can resolve same-stem
+TS/declaration files. Subpaths exporting only data or styles (`./package.json`,
+`./styles.css`) are skipped. Build-output targets like `dist/index.d.mts`
+(present only if committed) map back to sources via a tsconfig's `outDir` or
+`declarationDir` and `rootDir` (or the common source directory), or via
+`package.json` `typesVersions`. Sources are never guessed from directory names;
+if nothing maps a target, the error says so and suggests source entrypoints.
+Format conditions' surfaces are combined, and conflicting definitions of the
+same public export fail instead of arbitrarily choosing one condition.
+Unsupported/unresolvable export targets need explicit entrypoints.
 
 Export IDs comprise package name, public subpath and exported name, not
 declaration filenames. Reexports and import aliases resolve through the checker.

@@ -234,18 +234,20 @@ function focusOpening({
   if (request) return {zoom: scale / fit, start: fits ? centred : contentStart(area.cards, content, drawn), centred: fits}
   // Diff mode's own focus: centred on its changes where they fit; else on the part of the view's size that holds the
   // most of them, the first such along the layers (the top of a graph laid out top to bottom).
+  // The window is the room the host's bands leave, so a change it holds isn't under one.
   const reading: ScrollStart = viewport => {
     const corner = busiestWindow(
-      area.cards,
-      {width: viewport.width / viewport.scale, height: viewport.height / viewport.scale},
+      area,
+      {width: viewport.width / viewport.scale, height: Math.max(0, viewport.height - bands.top - bands.bottom) / viewport.scale},
       orientation,
     )
     return {
       left: (corner.x - content.x) * viewport.scale + drawn.x,
-      top: (corner.y - content.y) * viewport.scale + drawn.top,
+      top: (corner.y - content.y) * viewport.scale + drawn.top - bands.top,
     }
   }
-  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn), centred: fits}
+  // Either start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
+  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
 }
 
 /** Room left between a view's edge and a card it no longer cuts, content units. */
@@ -258,7 +260,14 @@ const edgeMargin = 8
  * then one at the edge reading starts from (the left or top). Where the area fits (`fits`) it stays wholly in view;
  * otherwise it moves at most a quarter of the view.
  */
-function uncutStart(opening: ScrollStart, area: FocusArea, content: ContentBox, fits: boolean, padding: GraphPadding): ScrollStart {
+function uncutStart(
+  opening: ScrollStart,
+  area: FocusArea,
+  content: ContentBox,
+  fits: boolean,
+  padding: GraphPadding,
+  bands: {top: number; bottom: number} = {top: 0, bottom: 0},
+): ScrollStart {
   return view => {
     const at = typeof opening === 'function' ? opening(view) : {left: 0, top: 0}
     const {scale} = view
@@ -299,7 +308,15 @@ function uncutStart(opening: ScrollStart, area: FocusArea, content: ContentBox, 
           (cost, [start, end, weight]) => cost + (cut(start, end, value) ? 2 * weight : cut(start, end, value + width) ? weight : 0),
           0,
         )
-      const best = candidates.reduce((chosen, value) => {
+      // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
+      const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
+      const shows = (value: number, card: ContentBox) =>
+        card[axis.position] >= value + near - 0.5 && card[axis.position] + card[axis.size] <= value + width - far + 0.5
+      const held = area.changed.filter(
+        card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
+      )
+      const keeping = candidates.filter(value => held.every(card => shows(value, card)))
+      const best = (keeping.length ? keeping : [from]).reduce((chosen, value) => {
         const [a, b] = [cuts(value), cuts(chosen)]
         return a < b || (a === b && Math.abs(value - from) < Math.abs(chosen - from)) ? value : chosen
       })

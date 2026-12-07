@@ -34,8 +34,9 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
 - `sweep` reports how projections behaved across recent changes: for each
   projection, how many changes it moved on (N of M), its median change size, the
   changes where it showed the most, and the changes where several projections
-  moved together. `latest` summarizes the most recent sweep (such as one run in
-  the Explore view).
+  moved together. It says how many changes were bot updates, which count a
+  quarter as much when ranking. `latest` summarizes the most recent sweep (such
+  as one run in the Explore view).
 - `check` returns `projections check`'s report with pass, fail, warn, or skip
   per check; `render` includes the renderer checks.
 - `prepare` runs the environment's prepare steps (`projections prepare`) in the
@@ -217,9 +218,12 @@ code; it runs in the same sandboxed frame under the same content security policy
 `current_view` reports the document's path and renderer source, `refresh`
 reloads the file, and `screenshot` renders the document. Named viewers let you
 display several documents side by side. `projections show --from FILE --png`
-resolves the document's renderer in order: first from the repository at the
-document's revision, then from the working tree, and finally from
-`--projections DIR` or the folder beside `documents/`.
+(and `--html`) resolves the document's renderer in order: first from the
+repository at the document's revision, then from the working tree, and finally
+from `--projections DIR` or the folder beside `documents/`. To hand a person a
+document they can explore without Projections or the viewer, write it as one
+interactive page with `projections show --from FILE --html PAGE.html` (see
+[HTML pages](commands.md#html-pages)).
 
 A page counts as open as long as it polls the viewer (at most every 20 seconds).
 When no page is polling, `current_view` reports what the viewer saw instead: a

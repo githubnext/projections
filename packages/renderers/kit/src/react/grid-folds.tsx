@@ -43,7 +43,7 @@ type GridEntry = GridCard | null
 export interface GridFold {
   /**
    * Its own `data-entity-id`: for a fold of removed or added cards, `massFoldPrefix`, the status, the kind and its
-   * first card's ID; for a band of unchanged ones, `foldPrefix`, `grid:` and its first card's ID.
+   * first card's ID; for a band of unchanged ones, `foldPrefix`, `grid:` and its first and last cards' IDs as a JSON pair, which IDs holding `:` can't confuse.
    */
   id: string
   /** `mass`: cards removed (or added) together, in their style; `unchanged`: a run of unchanged cards, as a band. */
@@ -97,7 +97,8 @@ function drawnIds(card: Element): string[] {
 /**
  * What a grid's children say, in order (`GridEntry`), and whether the Changes scope is shown. A single revision (the
  * kit shell's `data-mode`) folds nothing: its cards have no change, however a renderer passes its rows. An unchanged
- * card that draws a change inside it (`data-change`) is no unchanged card: a band would hide that change.
+ * card that holds a change (`holdsChanges`, `pk-holds-changes`) or draws one inside it (`data-change`) is no unchanged
+ * card: a band would hide that change, at an endpoint as much as during its step.
  */
 function readGrid(element: Element): {key: string; entries: readonly GridEntry[]; scoped: boolean} {
   const scoped = element.closest('[data-scope="changes"]') !== null
@@ -108,7 +109,7 @@ function readGrid(element: Element): {key: string; entries: readonly GridEntry[]
     const id = child.getAttribute(slotAttribute)
     if (id === null) return [null]
     const status = child.getAttribute(statusAttribute) ?? ''
-    const marked = status === 'unchanged' && child.querySelector('[data-change]') !== null
+    const marked = status === 'unchanged' && (child.matches('.pk-holds-changes') || child.querySelector('[data-change]') !== null)
     return [
       {
         id,
@@ -162,9 +163,18 @@ function gridFolds(
   let run: GridCard[] = []
   const flush = () => {
     const [first] = run
-    if (first !== undefined && run.length >= massFoldMinimum) {
+    const last = run.at(-1)
+    if (first !== undefined && last !== undefined && run.length >= massFoldMinimum) {
       const kinds = new Set(run.map(card => card.kind))
-      fold(`${foldPrefix}grid:${first.id}`, 'unchanged', 'unchanged', run, kinds.size === 1 ? noun(first.kind).plural : 'items')
+      // Named by the run it folds, its first and last cards: a band of other cards is another item, which an unchanged
+      // comparison (where nothing holds a change, so its band runs longer) doesn't draw.
+      fold(
+        `${foldPrefix}grid:${JSON.stringify([first.id, last.id])}`,
+        'unchanged',
+        'unchanged',
+        run,
+        kinds.size === 1 ? noun(first.kind).plural : 'items',
+      )
     }
     run = []
   }

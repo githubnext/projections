@@ -2,7 +2,7 @@ export {compareIds, cardWidth, cardFooterHeight, cardHeight} from './layout/mode
 export type {LayoutEdge, GraphLayout, GraphAlignment, RoutePorts, GraphLayoutOptions, LayoutNode} from './layout/model.js'
 export {boundaryKinds, moduleGroups} from './layout/groups.js'
 export {blockMinimum, type LayoutBlock} from './layout/blocks.js'
-export {wrapAcross, type LayoutWrap, type WrapCell, type WrapCells} from './layout/wraps.js'
+export {wrapAcross, wrapRows, type LayoutWrap, type WrapCell, type WrapCells} from './layout/wraps.js'
 export {columnGap, layerGap, nodeSpacing} from './layout/placement.js'
 export {roundedSpline} from './layout/geometry.js'
 export {layoutGraph} from './layout/layout-graph.js'

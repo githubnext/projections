@@ -351,10 +351,10 @@ built-ins in `extractor.upstream`, each with its own `inputs`:
 
 Before invoking your extractor, Projections runs each upstream built-in on the
 same revision as `<id>.<name>` (for example, `topology.crates`), using your
-definition's `execution.scope` and `timeoutMs`. Every upstream extraction goes
-through the same trust checks, supervision, normalization, and caching as any
-other extraction. Your extractor then receives them in the request under the
-names you chose:
+definition's `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`.
+Every upstream extraction goes through the same trust checks, supervision,
+normalization, and caching as any other extraction. Your extractor then receives
+them in the request under the names you chose:
 
 ```js
 const request = JSON.parse(readFileSync(0, 'utf8'))

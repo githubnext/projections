@@ -46,9 +46,11 @@ timeout that applies.
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
 | [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`django-migrations`](#django-migrations) | `database/v0` | `database` | No (`none`) |
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
+| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -76,6 +78,12 @@ A definition to start from:
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }
@@ -272,6 +280,11 @@ A definition to start from:
   },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Cargo dependencies"
 }
@@ -299,6 +312,13 @@ A definition to start from:
 {
   "extractor": "swift-package-dependencies",
   "id": "swift-package-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Swift package dependencies"
 }
@@ -325,6 +345,14 @@ A definition to start from:
 {
   "extractor": "xcode-modules",
   "id": "xcode-modules",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Xcode modules"
 }
@@ -359,6 +387,11 @@ A definition to start from:
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }
@@ -385,6 +418,12 @@ A definition to start from:
 {
   "extractor": "python-dependencies",
   "id": "python-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Python dependencies"
 }
@@ -409,6 +448,16 @@ A definition to start from:
 {
   "extractor": "bundler-dependencies",
   "id": "bundler-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "tag",
+      "ref",
+      "ruby",
+      "bundler"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Bundler dependencies"
 }
@@ -433,6 +482,14 @@ A definition to start from:
 {
   "extractor": "go-dependencies",
   "id": "go-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "replace",
+      "go",
+      "toolchain"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Go dependencies"
 }
@@ -457,6 +514,12 @@ A definition to start from:
 {
   "extractor": "mix-dependencies",
   "id": "mix-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Mix dependencies"
 }
@@ -601,6 +664,15 @@ A definition to start from:
   "id": "github-actions-jobs",
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "container",
+      "image",
+      "action"
+    ]
   },
   "renderer": "github-actions",
   "title": "GitHub Actions jobs"
@@ -889,6 +961,35 @@ A definition to start from:
 }
 ```
 
+## `django-migrations`
+
+**Django migrations.** The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. See [its page](../builtins/extractors/django-migrations.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `apps` | Globs of the app directories to read (the directories holding migrations/); default every app. |
+| `backend` | The database backend whose column types are shown: postgresql (default), mysql or sqlite. |
+| `exclude` | Globs of app directories to leave out; default test, fixture, example and vendored directories. |
+| `fields` | Custom field classes' Django field classes, as {"package.fields.MoneyField": "DecimalField"}. |
+| `swappable` | Other swappable settings' models, as {"SETTING": "app_label.ModelName"}. |
+| `userModel` | The model settings.AUTH_USER_MODEL names, as app_label.ModelName; default auth.User. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "django-migrations",
+  "id": "django-migrations",
+  "renderer": "database",
+  "title": "Django migrations"
+}
+```
+
 ## `django-schema`
 
 **Django schema.** Initialized Django application model registry. See [its page](../builtins/extractors/django-schema.md).
@@ -900,8 +1001,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python` | Python interpreter; default python3. |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
 | `settings` | Django settings module. |
 | `snapshot` | Pre-exported effective schema. |
 
@@ -973,6 +1076,33 @@ A definition to start from:
 }
 ```
 
+## `jpa-schema`
+
+**JPA schema.** JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. See [its page](../builtins/extractors/jpa-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Globs of sources to leave out. |
+| `naming` | Physical names: jpa (default) keeps JPA's names; spring-boot converts them to snake_case as Spring Boot does. |
+| `snapshot` | Pre-exported effective schema. |
+| `sources` | Java or Kotlin files, folders or globs to scan; otherwise every .java and .kt file outside test sources. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "jpa-schema",
+  "id": "jpa-schema",
+  "renderer": "database",
+  "title": "JPA schema"
+}
+```
+
 ## `rails-schema`
 
 **Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
@@ -1027,7 +1157,7 @@ A definition to start from:
 
 ## `openapi-spec`
 
-**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+**OpenAPI.** The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
@@ -1037,6 +1167,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+| `extensions` | Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none. |
 
 A definition to start from:
 

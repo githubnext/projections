@@ -115,9 +115,10 @@ added, removed, or modified. The renderer doesn't add any extra computed facts.
   contents.
 - Git-ignored files (like installed dependencies or build output) aren't
   included.
-- Extractions cap out at 10,000 files and folders. Larger repositories fail with
-  an error rather than showing a partial map; use `include` or `exclude` to
-  narrow the scope.
+- Extractions cap out at the definition's entity limit, 50,000 files and folders
+  unless `execution.maxEntities` raises it (up to 250,000). Larger repositories
+  fail with an error rather than showing a partial map; use `include` or
+  `exclude` to narrow the scope.
 
 ## Related
 

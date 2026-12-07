@@ -214,7 +214,7 @@ test('comparisons require the engine to pair the extractions, and explain a mism
       compare({pairing: 'components'}),
       error =>
         error.code === 'definition-mismatch' &&
-        error.details[0] === 'The definitions are identical, so the content of their declared component sources differs.',
+        error.details[0] === "The definitions are identical, so the content of their extractor's or comparator's declared sources differs.",
     )
   } finally {
     engine.pairing = {pairing: 'same'}

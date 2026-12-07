@@ -31,7 +31,7 @@ pub enum Pairing {
     /// aside (whatever their digests say).
     Definition(Vec<String>),
     /// The recorded definitions agree, `presentation` aside, but their digests
-    /// differ: the bytes of their declared component sources do.
+    /// differ: the bytes of their extractor's or comparator's declared sources do.
     Components,
 }
 

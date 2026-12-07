@@ -6,6 +6,7 @@ use super::items::{entity, relationship};
 use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
 use crate::data_rules::VOCABULARIES;
+use crate::mib;
 use crate::model::{Extraction, Number};
 use crate::presence;
 use crate::validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCHEMAS, check_identities, sort_items, validate_domain};
@@ -45,7 +46,11 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     let vocabularies = optional(value, "vocabularies", path, |value, path| vocabularies(value, schema, path))?.unwrap_or_default();
     nested(value, path, 0)?;
     if length(value) > MAX_EXTRACTION_BYTES {
-        return Err(fail("extraction-size-limit", path, "Extraction exceeds 8 MiB"));
+        return Err(fail(
+            "extraction-size-limit",
+            path,
+            &format!("Extraction exceeds {}", mib(MAX_EXTRACTION_BYTES)),
+        ));
     }
     let mut extraction = Extraction {
         protocol_version,
@@ -69,7 +74,11 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     check_bases(&extraction, path)?;
     sort_items(&mut extraction);
     if length(&extraction) > MAX_EXTRACTION_BYTES {
-        return Err(fail("extraction-size-limit", path, "Normalized extraction exceeds 8 MiB"));
+        return Err(fail(
+            "extraction-size-limit",
+            path,
+            &format!("Normalized extraction exceeds {}", mib(MAX_EXTRACTION_BYTES)),
+        ));
     }
     Ok(extraction)
 }
@@ -101,7 +110,7 @@ where
         return Err(fail(
             "entity-limit",
             &collection_path,
-            &format!("Collection exceeds {maximum} items"),
+            &format!("Collection has {} items, more than the {maximum} allowed", items.len()),
         ));
     }
     let mut result = Vec::with_capacity(items.len());

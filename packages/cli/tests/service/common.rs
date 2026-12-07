@@ -151,6 +151,7 @@ impl Fixture {
             trust,
             document,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: viewer,
             fixtures: None,
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),

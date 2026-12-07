@@ -72,6 +72,11 @@ Execution settings control caching and what files an extractor depends on:
   files and directories (not globs; `.` means the project itself), or widens a
   nested project's scope beyond its directory using `../` paths. See the
   [runner](../runner/execution.md#scopes) docs for details.
+- `execution.buildOutputs` names files an earlier build step produces rather
+  than files the repository tracks, as globs relative to the project, such as
+  `["target/rewrite/datatables/**/*.csv"]`. They're read from disk where the
+  revision is extracted in place, even when Git ignores them, and are otherwise
+  unavailable. See [build outputs](../runner/execution.md#build-outputs).
 
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,
@@ -171,6 +176,18 @@ still override in the UI:
   also set a `noun`, `{"singular": …, "plural": …}` (1–64 characters each), for
   the summary bar's counts. A kind's key also names the matching flag wherever a
   renderer draws flags. Renderers ignore any kinds they don't draw.
+- `versionAttributes` lists the data attributes of entities and relationships
+  that hold only versions (1–16 names, such as `["version", "resolved"]`).
+  Viewers ignore it. When `projections explore --sweep` ranks projections, a
+  change that only moved the versions in these attributes counts as version-only
+  (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
+  update that only adds or drops transitive packages. Without it, no change is
+  version-only. `projections explore` and `projections init` fill it in for the
+  built-in dependency and GitHub Actions extractors, and when `projections init`
+  replaces a projection's extractor it replaces this list with the new
+  extractor's, removing it for a command or starter. Leave it out of a
+  projection whose versions are what it shows, such as one of releases. It never
+  changes an extraction, a comparison or a picture.
 
 ```json
 "presentation": {
@@ -187,9 +204,10 @@ gets extracted or compared.
 
 The **definition digest** is `sha256:` computed over the RFC 8785 canonical JSON
 of the definition **without `presentation`**, followed by the path and content
-bytes of every file under the declared sources in sorted path order (Git blob
-contents for a commit, or working-tree bytes otherwise). Leaving `presentation`
-out of the digest means tweaking a viewer default never invalidates existing
-extractions—two extractions whose definitions differ only in `presentation`
-share the same digest and compare cleanly, with viewers picking up the
-presentation recorded on the after extraction.
+bytes of every file under the extractor's and comparator's declared sources (not
+the renderer's, which never changes what is extracted or compared) in sorted
+path order (Git blob contents for a commit, or working-tree bytes otherwise).
+Leaving `presentation` out of the digest means tweaking a viewer default never
+invalidates existing extractions—two extractions whose definitions differ only
+in `presentation` share the same digest and compare cleanly, with viewers
+picking up the presentation recorded on the after extraction.

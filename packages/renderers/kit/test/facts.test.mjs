@@ -2,7 +2,22 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Fact, Facts, Field, Fields, ValueChange, ValueList, ValueMark} from '../dist/react.js'
+import {
+  BreakableText,
+  Chip,
+  EntityCard,
+  Fact,
+  Facts,
+  Field,
+  Fields,
+  HeldPane,
+  RelationshipItem,
+  Tag,
+  ValueChange,
+  ValueList,
+  ValueMark,
+} from '../dist/react.js'
+import {DiffEmphasis} from '../dist/react/shell/frame.js'
 import {plain} from './markup.mjs'
 
 const html = element => renderToStaticMarkup(element)
@@ -17,6 +32,64 @@ test('facts are human labels in the UI font, each with its value and an optional
   assert.match(
     html(createElement(Fields, null, createElement(Field, {name: 'timeoutMinutes'}, '40'))),
     /class="pk-fields pk-facts" data-label-font="code"/u,
+  )
+})
+
+test("each value's font is the caller's to choose: words by default, code with font, raw data as code", () => {
+  const identifier = /data-projections-identifier/u
+  // Values are words unless told otherwise; a list's valueFont sets its rows, a row's font its own, and the note stays sans.
+  assert.doesNotMatch(html(createElement(Facts, null, createElement(Fact, {label: 'Cache'}, '5 minutes'))), identifier)
+  const facts = html(
+    createElement(
+      Facts,
+      {valueFont: 'code'},
+      createElement(Fact, {label: 'Handler', meta: 'and 2 more'}, 'EmbedController@getPayload'),
+      createElement(Fact, {label: 'Cache', font: 'text'}, '5 minutes'),
+    ),
+  )
+  assert.match(facts, /<dd><span data-projections-identifier=""><span class="pk-breakable">Embed<span class="pk-wbr">/u)
+  assert.match(facts, /<span class="pk-fact-meta">and 2 more<\/span>/u)
+  assert.match(facts, /<dd>5 minutes<\/dd>/u)
+  assert.match(
+    html(createElement(Fact, {label: 'Path', font: 'code'}, 'api')),
+    /<dd><span data-projections-identifier=""><span class="pk-breakable">api<\/span><\/span><\/dd>/u,
+  )
+  // Raw data's values are code unless a row or the list says they are words.
+  assert.match(
+    html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))),
+    /<dd><span data-projections-identifier=""><span class="pk-breakable">ubuntu/u,
+  )
+  assert.match(html(createElement(Fields, {valueFont: 'text'}, createElement(Field, {name: 'about'}, 'A note'))), /<dd>A note<\/dd>/u)
+  assert.match(html(createElement(Fields, null, createElement(Field, {name: 'about', font: 'text'}, 'A note'))), /<dd>A note<\/dd>/u)
+  // Value changes, value lists and tags take `font`, as `code` before it.
+  const change = (props, ...args) => html(createElement(ValueChange, {variant: 'text', before: 'a.b', after: 'a.c', ...props}, ...args))
+  assert.doesNotMatch(change({}), identifier)
+  assert.equal((change({font: 'code'}).match(/data-projections-identifier/gu) ?? []).length, 2)
+  assert.equal(change({font: 'code'}), change({code: true}))
+  const list = props => html(createElement(ValueList, {label: 'x', items: [{key: 'a', label: 'throttle:60'}], ...props}))
+  assert.doesNotMatch(list({}), identifier)
+  assert.equal(list({font: 'code'}), list({code: true}))
+  assert.match(list({font: 'code'}), identifier)
+  assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), identifier)
+  // A relationship's label and a card's subtitle, too.
+  const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))
+  assert.doesNotMatch(item({}), identifier)
+  assert.match(item({font: 'code'}), /<span class="pk-label" data-projections-identifier="">auth:api<\/span>/u)
+  const card = props =>
+    html(
+      createElement(EntityCard, {
+        id: 'c',
+        label: 'Embeds',
+        subtitle: 'GET /api/embeds',
+        selected: false,
+        onSelect: () => undefined,
+        ...props,
+      }),
+    )
+  assert.match(card({}), /<span class="pk-entity-card-subtitle pk-type-meta">GET \/api\/embeds<\/span>/u)
+  assert.match(
+    card({subtitleFont: 'code'}),
+    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier="">GET \/api\/embeds<\/span>/u,
   )
 })
 
@@ -47,10 +120,10 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier="">setup-node@v5<\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
-  assert.equal(plain(markup), 'checkout@v5Added: +setup-node@v5Removed: −cache@v3Modified: was upload@v3→, now upload@v4')
+  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
 })
 
 test('a value list follows the emphasis around it unless given its own, and can be chips', () => {
@@ -65,9 +138,39 @@ test('a value list follows the emphasis around it unless given its own, and can 
       items: [{key: 'a', label: 'b', was: 'a', change: 'modified'}],
     }),
   )
-  assert.match(chips, /class="pk-chip" data-change="modified" data-chip-change="modified" style="--emphasis:0.5"/u)
+  assert.match(
+    chips,
+    /class="pk-chip" data-projections-surface="chip" data-change="modified" data-chip-change="modified" style="--emphasis:0.5"/u,
+  )
   assert.match(chips, /pk-value-change/u)
   assert.match(chips, /data-projections-identifier/u)
+})
+
+test("in the diff a value list marks its items at the host's emphasis, even inside an unchanged card", () => {
+  const modified = [{key: 'a', label: 'b', was: 'a', change: 'modified'}]
+  // An unchanged card sets its emphasis to 0; the list sets the host's own, so its modified item is marked.
+  const inCard = html(
+    createElement(
+      DiffEmphasis,
+      {value: 1},
+      createElement('li', {className: 'pk-entity-card', style: {'--emphasis': 0}}, createElement(ValueList, {label: 'x', items: modified})),
+    ),
+  )
+  assert.match(inCard, /<ul class="pk-value-list"[^>]*style="--emphasis:1"/u)
+  assert.match(inCard, /data-change="removed"[\s\S]*data-change="added"/u)
+  // Highlighting off draws it plain; a list's own emphasis wins; chips take it too.
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 0}, createElement(ValueList, {label: 'x', items: modified}))),
+    /style="--emphasis:0"/u,
+  )
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 1}, createElement(ValueList, {label: 'x', emphasis: 0.5, items: modified}))),
+    /style="--emphasis:0.5"/u,
+  )
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 1}, createElement(ValueList, {label: 'x', display: 'chips', items: modified}))),
+    /class="pk-chip"[^>]* data-change="modified"[^>]*style="--emphasis:1"/u,
+  )
 })
 
 test('a selectable value is a part of its unit', () => {
@@ -81,7 +184,7 @@ test('a selectable value is a part of its unit', () => {
   )
   assert.match(
     markup,
-    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true">a<\/button>/u,
+    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable">a<\/span><\/button>/u,
   )
 })
 
@@ -99,4 +202,172 @@ test('one value marks its own change, or is the value alone', () => {
     html(createElement(ValueMark, {change: 'removed', sign: false, emphasis: 0.2}, 'a')),
     '<del class="pk-value-mark" data-change="removed" style="--emphasis:0.2"><span class="sr-only">Removed: </span>a</del>',
   )
+})
+
+test("a held pane shows each value as its side has it, in its change's hue, with no sign and nothing struck through", () => {
+  const inPane = (pane, element) => html(createElement(HeldPane, {value: pane}, element))
+  const items = [
+    {key: 'a', label: 'checkout@v5'},
+    {key: 'b', label: 'setup-node@v5', change: 'added'},
+    {key: 'c', label: 'cache@v3', change: 'removed'},
+    {key: 'd', label: 'upload@v4', was: 'upload@v3', change: 'modified'},
+  ]
+  const before = inPane('before', createElement(ValueList, {label: 'Steps', items}))
+  const after = inPane('after', createElement(ValueList, {label: 'Steps', items}))
+  for (const markup of [before, after]) assert.doesNotMatch(markup, /<del|<ins|pk-value-sign|→/u)
+  // Before marks its removal and the change, After its addition and the change: each value as its side has it.
+  assert.equal(plain(before), 'checkout@v5,setup-node@v5,Removed: cache@v3,Modified: upload@v3')
+  assert.equal(plain(after), 'checkout@v5,Added: setup-node@v5,cache@v3,Modified: upload@v4')
+  assert.match(
+    after,
+    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable">upload@v4<\/span><\/span>/u,
+  )
+  assert.equal(
+    inPane('before', createElement(ValueMark, {change: 'removed', sign: true}, 'a')),
+    '<span class="pk-value-mark" data-change="removed"><span class="sr-only">Removed: </span>a</span>',
+  )
+  assert.equal(inPane('after', createElement(ValueMark, {change: 'removed'}, 'a')), 'a')
+  assert.equal(
+    plain(inPane('before', createElement(Fact, {label: 'Container', change: 'removed'}, 'node:22'))),
+    'Removed: Containernode:22',
+  )
+  // A changed value shows its side's value only, in the modified hue; a side without one shows nothing.
+  const text = inPane('before', createElement(ValueChange, {before: '8.x', after: '10.x', variant: 'text'}))
+  assert.match(text, /<span class="pk-value-mark" data-change="modified">/u)
+  assert.equal(plain(text), 'Modified: 8.x')
+  assert.match(
+    inPane('after', createElement(ValueChange, {before: '8.x', after: '10.x'})),
+    /<span class="pk-change-pill" data-change="modified">/u,
+  )
+  assert.equal(inPane('before', createElement(ValueChange, {after: '10.x'})), '')
+  const chip = inPane('before', createElement(Chip, {label: 'gone', change: 'removed', sign: true}))
+  assert.match(chip, /data-change="removed" data-chip-change="removed" data-pane="before"/u)
+  assert.doesNotMatch(chip, /pk-chip-sign/u)
+  assert.doesNotMatch(inPane('before', createElement(Chip, {label: 'new', change: 'added'})), /data-change/u)
+  // Its status tab and what assistive technology hears follow the pane too; the tab's room stays reserved.
+  const tabbed = inPane('before', createElement(Chip, {label: 'new', change: 'added', status: {status: 'added'}, emphasis: 1}))
+  assert.doesNotMatch(plain(tabbed.replace(/<span class="pk-chip-reserve".*?<\/span><\/span>/u, '')), /Added/u)
+  assert.match(tabbed, /pk-chip-reserve/u)
+  assert.match(
+    plain(inPane('after', createElement(Chip, {label: 'new', change: 'added', status: {status: 'added'}, emphasis: 1}))),
+    /Added/u,
+  )
+})
+
+test('a changed card is a change region in every mode: the diff, a transition and its side of a held pane', () => {
+  const card = (change, pane, emphasis = 1) =>
+    html(
+      createElement(
+        HeldPane,
+        {value: pane},
+        createElement(EntityCard, {id: 'job', label: 'job', selected: false, onSelect: () => undefined, change, emphasis}),
+      ),
+    )
+  const added = {status: 'added'}
+  assert.match(
+    card(added, 'after'),
+    /class="pk-entity-card pk-frame pk-region" data-entity-id="job"[^>]* data-status="added" data-change="added"/u,
+  )
+  // A transition's card is the same region, at its step's emphasis; at none (an endpoint) it is an unchanged card.
+  assert.match(card(added, undefined, 0.5), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0.5"/u)
+  assert.match(
+    card(added, undefined, 0),
+    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" style="--emphasis:0">/u,
+  )
+  // A pane never marks the other side's change, and an unchanged card is no region.
+  const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
+  assert.doesNotMatch(opening(card({status: 'removed'}, 'after')), /pk-region|data-change/u)
+  assert.doesNotMatch(opening(card({status: 'unchanged'}, 'after')), /pk-region|data-change/u)
+  assert.match(card({status: 'modified'}, 'before'), /data-change="modified"/u)
+  // Nor does its footer state the other side's change, though the footer keeps its room.
+  const removed = card({status: 'removed'}, 'after')
+  assert.match(removed, /class="pk-entity-card-foot"/u)
+  assert.doesNotMatch(plain(removed), /Removed/u)
+  assert.match(plain(card({status: 'removed'}, 'before')), /Removed/u)
+})
+
+test("a held pane marks a value list's items as the diff does, even inside an unchanged card, on its side only", () => {
+  const items = [
+    {key: 'a', label: 'b', was: 'a', change: 'modified'},
+    {key: 'c', label: 'c', change: 'added'},
+  ]
+  // The shell gives a held pane the host's emphasis, as it gives the diff; the card around the list is unchanged (0).
+  const inPane = pane =>
+    html(
+      createElement(
+        HeldPane,
+        {value: pane},
+        createElement(
+          DiffEmphasis,
+          {value: 1},
+          createElement('li', {className: 'pk-entity-card', style: {'--emphasis': 0}}, createElement(ValueList, {label: 'x', items})),
+        ),
+      ),
+    )
+  const before = inPane('before')
+  assert.match(before, /<ul class="pk-value-list"[^>]*style="--emphasis:1"/u)
+  assert.equal(plain(before), 'Modified: a,c')
+  assert.equal(plain(inPane('after')), 'Modified: b,Added: c')
+})
+
+test("a fold of added or removed cards marks itself as its cards do: a region while emphasized, on its pane's side", async () => {
+  const {GridFoldCard} = await import('../dist/react/grid-folds.js')
+  const fold = (status, emphasis) => ({
+    id: 'fold',
+    type: 'mass',
+    status,
+    members: ['a'],
+    presents: ['a'],
+    label: '12 jobs',
+    open: false,
+    presence: 1,
+    emphasis,
+  })
+  const draw = (status, emphasis, pane) =>
+    html(createElement(HeldPane, {value: pane}, createElement(GridFoldCard, {fold: fold(status, emphasis), onToggle: () => undefined})))
+  const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
+  assert.match(opening(draw('added', 1, 'after')), /pk-region[^>]* data-status="added" data-change="added"/u)
+  // At no emphasis (an endpoint of the transition) it is an unchanged card.
+  assert.doesNotMatch(opening(draw('added', 0, undefined)), /pk-region|data-change/u)
+  // A pane never marks, or states, the other side's change.
+  const other = draw('removed', 1, 'after')
+  assert.doesNotMatch(opening(other), /pk-region|data-change/u)
+  assert.doesNotMatch(plain(other), /Removed/u)
+})
+
+test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
+  const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
+  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
+  assert.match(
+    markup,
+    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n<span class="pk-wbr"><\/span>/u,
+  )
+  assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
+  // A short word is still in its element, which turns off breaking anywhere.
+  assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
+})
+
+test('a run of a longer value breaks after itself only where the whole value may', () => {
+  const breaks = (text, next) => html(createElement(BreakableText, {text, next})).endsWith('<span class="pk-wbr"></span></span>')
+  // `fn(a_` then `)`: no break before the closing bracket, across runs too.
+  assert.equal(breaks('fn(a_', ')'), false)
+  assert.equal(breaks('fn(a_', 'b'), true)
+  // `fn` then `(x)`: before the bracket that opens its arguments.
+  assert.equal(breaks('fn', '(x)'), true)
+  // Nothing follows: no break; no `next` at all: wherever the text ends in a separator.
+  assert.equal(breaks('a_', ''), false)
+  assert.equal(breaks('a_', undefined), true)
+})
+
+test('an empty value list item keeps its separator', () => {
+  const markup = html(
+    createElement(ValueList, {
+      label: 'x',
+      items: [
+        {key: 'a', label: ''},
+        {key: 'b', label: 'b'},
+      ],
+    }),
+  )
+  assert.equal(plain(markup), ',b')
 })

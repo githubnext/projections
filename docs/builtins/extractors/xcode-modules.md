@@ -13,6 +13,7 @@ package dependencies changed or upgraded.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.xcodeproj/project.pbxproj`
 
 <!-- end generated: facts -->
@@ -73,7 +74,10 @@ workspace.
   tagged `conditional`, and external/system modules (`Foundation`, `SwiftUI`)
   are listed under the target's `imports`. Files containing unreadable literals
   (such as bare regexes) keep all imports parsed before that point and are
-  logged in `metadata.unreadSources`. Set `imports` to `false` to skip source
+  logged in `metadata.unreadSources`. Sources a project lists that the revision
+  doesn't have (generated at build time, such as `.g.swift` files, or ignored by
+  Git) are listed in `metadata.missingSources` and noted in its limitations; the
+  rest of the target is still read. Set `imports` to `false` to skip source
   scanning and read only project files.
 
 Target IDs combine the project path and target name
@@ -112,6 +116,14 @@ Your targets sit on the left as the graph's roots.
 {
   "extractor": "xcode-modules",
   "id": "xcode-modules",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Xcode modules"
 }

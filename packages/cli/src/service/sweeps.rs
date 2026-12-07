@@ -176,8 +176,9 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
-                let changes = crate::sweep::changes(&runner, &root, last)?;
-                if let Err(error) = crate::sweep::record(&runner, last) {
+                let changes = crate::sweep::changes(&runner, &root, last, None)?;
+                let head = runner.resolve(&root, "HEAD").ok();
+                if let Err(error) = crate::sweep::record(&runner, &crate::sweep::Range::new(last, None, head, &changes, None)) {
                     eprintln!("projections: warning: {error:#}");
                 }
                 changes
@@ -194,6 +195,8 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                         number: None,
                         kind: "pair",
                         date: String::new(),
+                        author: None,
+                        bot: false,
                     });
                 }
             }
@@ -209,6 +212,9 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
+                    stop_on_timeouts: false,
+                    reuse: None,
+                    sampling: None,
                 },
                 &|row| update(&|sweep| sweep.rows.push(row.clone())),
                 &|cell| {
@@ -226,6 +232,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     })
                 },
             )
+            .map(|_| ())
         })();
         let cancelled = cancel.load(Ordering::SeqCst);
         update(&|sweep| {
@@ -303,6 +310,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         trust,
         definition: DefinitionSource::Base,
         definition_revision: Some(WORKING_TREE.to_owned()),
+        renderer_bundle: None,
         assets: assets.clone(),
         mode,
         progress: None,
@@ -315,9 +323,11 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         width: 960,
         height: 600,
         scale: 0.5,
+        fit_width: false,
         grow: false,
         browser: browser.clone(),
         transport: crate::browser::Transport::default(),
+        sandbox: crate::browser::Sandbox::from_environment(),
         timeout: Duration::from_secs(25),
         cancel: cancel.clone(),
     };

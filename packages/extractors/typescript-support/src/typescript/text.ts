@@ -1,6 +1,9 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
+import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import {implicitDeclaration} from './implicit.js'
+import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
@@ -15,9 +18,63 @@ export const EXPANSION_BUDGET = 320
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
  * package declares without exporting has no public name, so it is expanded, unless that would take more than
  * {@link EXPANSION_BUDGET} characters or it recurs inside its own expansion. Anonymous object types are expanded.
- * `local` says whether a source file belongs to the package whose API this is.
+ * `local` says whether a source file belongs to the package whose API this is, `qualified` names the exported
+ * members of namespaces by their namespace (`API.Left`), and `untyped` says whether a module specifier resolved to
+ * JavaScript the compiler types as an implicit `any`.
  */
-export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local: (file: string) => boolean = () => true) {
+export function typeText(
+  checker: ts.TypeChecker,
+  exported: Set<ts.Symbol>,
+  local: (file: string) => boolean = () => true,
+  qualified: ReadonlyMap<ts.Symbol, string> = new Map(),
+  untyped?: UntypedModule,
+) {
+  /** Unresolved types met, by name and place. */
+  const unresolved = new Map<string, Unresolved>()
+  /** The declarations being rendered, outermost first: where an unresolved type met while rendering them is written. */
+  const frames: ts.Node[] = []
+  const scanned = new Map<ts.Node, Unresolved[]>()
+  const within = <T>(node: ts.Node | undefined, render: () => T): T => {
+    if (!node) return render()
+    frames.push(node)
+    try {
+      return render()
+    } finally {
+      frames.pop()
+    }
+  }
+  /** An unresolved type no name explains, by the declaration whose type it is. */
+  const whole = (node: ts.Node | undefined): Unresolved => {
+    const source = node?.getSourceFile()
+    return {
+      name: node ? `the type of ${declarationName(node)}` : 'a type',
+      file: source?.fileName ?? '',
+      line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
+    }
+  }
+  /**
+   * Records an unresolved type by what the innermost declaration around it that names one writes, else by that
+   * declaration. One whose names all come from untyped modules is an implicit `any`, as the compiler types it, where
+   * nothing else can give its type (`implicitDeclaration`); otherwise it is recorded by the declaration.
+   */
+  const unresolvedHere = (): void => {
+    for (const frame of frames.toReversed()) {
+      const names = scanned.get(frame) ?? unresolvedIn(checker, frame, untyped)
+      scanned.set(frame, names)
+      if (!names.length) continue
+      const genuine = names.filter(item => !item.implicit)
+      // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
+      const innermost = frames.at(-1)
+      if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return
+      for (const {implicit: _, ...item} of genuine.length ? genuine : [whole(innermost)]) {
+        unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      }
+      return
+    }
+    const item = whole(frames.at(-1))
+    unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+  }
+  const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   const typeParameters = (parameters: readonly ts.TypeParameterDeclaration[] | undefined, seen: Trail): string =>
     parameters?.length !== undefined && parameters.length > 0
@@ -31,26 +88,30 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
   }
   const signature = (value: ts.Signature, seen: Trail = new Set()): string => {
     const declaration = signatureDeclaration(value)
-    const parameters = [...(value.thisParameter ? [value.thisParameter] : []), ...value.getParameters()]
-    const returnType = returns(value, seen)
-    return `${typeParameters(declaration?.typeParameters, seen)}(${parameters
-      .map(parameter => {
-        const at = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? declaration
-        if (!at) return parameter.name
-        const parameterDeclaration = ts.isParameter(at) ? at : undefined
-        return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${parameter.flags & ts.SymbolFlags.Optional || parameterDeclaration?.questionToken || parameterDeclaration?.initializer ? '?' : ''}: ${type(checker.getTypeOfSymbolAtLocation(parameter, at), seen)}`
-      })
-      .join(', ')}): ${returnType}`
+    return within(declaration, () => {
+      const parameters = [...(value.thisParameter ? [value.thisParameter] : []), ...value.getParameters()]
+      const returnType = returns(value, seen)
+      return `${typeParameters(declaration?.typeParameters, seen)}(${parameters
+        .map(parameter => {
+          const at = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? declaration
+          if (!at) return parameter.name
+          const parameterDeclaration = ts.isParameter(at) ? at : undefined
+          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${parameter.flags & ts.SymbolFlags.Optional || parameterDeclaration?.questionToken || parameterDeclaration?.initializer ? '?' : ''}: ${within(at, () => type(checker.getTypeOfSymbolAtLocation(parameter, at), seen))}`
+        })
+        .join(', ')}): ${returnType}`
+    })
   }
   const member = (symbol: ts.Symbol, seen: Trail = new Set()): string => {
     const at = symbol.valueDeclaration ?? symbol.declarations?.[0]
-    // A mapped type's members are synthesized: they have a type but no declaration.
-    const value = at ? checker.getTypeOfSymbolAtLocation(symbol, at) : checker.getTypeOfSymbol(symbol)
-    const calls = value.getCallSignatures()
-    const prefix = `${modifiers(symbol)} ${JSON.stringify(memberName(symbol))}${symbol.flags & ts.SymbolFlags.Optional ? '?' : ''}`.trim()
-    return calls.length && symbol.flags & ts.SymbolFlags.Method
-      ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-      : `${prefix}: ${type(value, seen)}`
+    return within(at, () => {
+      // A mapped type's members are synthesized: they have a type but no declaration.
+      const value = at ? checker.getTypeOfSymbolAtLocation(symbol, at) : checker.getTypeOfSymbol(symbol)
+      const calls = value.getCallSignatures()
+      const prefix = `${modifiers(symbol)} ${JSON.stringify(memberName(symbol))}${symbol.flags & ts.SymbolFlags.Optional ? '?' : ''}`.trim()
+      return calls.length && symbol.flags & ts.SymbolFlags.Method
+        ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
+        : `${prefix}: ${type(value, seen)}`
+    })
   }
   const tuple = (value: ts.Type, next: Trail): string => {
     const reference = value as ts.TypeReference
@@ -83,6 +144,8 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
   /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */
   const hidden = (named: ts.Symbol): boolean => !spelled(named) && Boolean(named.flags & DECLARED)
   const reference = (value: ts.Type, named: ts.Symbol, next: Trail, recurring = false): string => {
+    // A type spelled by name is still the API's: the files declaring it are judged as the API's own.
+    for (const declaration of named.declarations ?? []) namedFiles.add(declaration.getSourceFile().fileName)
     // An alias takes its own arguments, never those of the type it stands for (`type Names = Array<string>`).
     const arguments_ =
       named === value.aliasSymbol
@@ -93,7 +156,7 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     // A recurring type's arguments that are recurring too (a type that is its own argument) are spelled by name alone.
     const argument = (item: ts.Type): string =>
       recurring && next.has(item) ? (item.aliasSymbol?.name ?? symbolOf(item)?.name ?? 'recursive') : type(item, next)
-    return `${displayName(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
+    return `${qualified.get(named) ?? displayName(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
   }
   const object = (value: ts.Type, next: Trail): string => {
     const parts = value
@@ -103,7 +166,12 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     parts.push(
       ...checker
         .getIndexInfosOfType(value)
-        .map(info => `${info.isReadonly ? 'readonly ' : ''}[key: ${type(info.keyType, next)}]: ${type(info.type, next)}`),
+        .map(info =>
+          within(
+            info.declaration,
+            () => `${info.isReadonly ? 'readonly ' : ''}[key: ${type(info.keyType, next)}]: ${type(info.type, next)}`,
+          ),
+        ),
     )
     // Property order is irrelevant, but overload order controls resolution and inference.
     const calls = value.getCallSignatures().map(call => signature(call, next))
@@ -140,7 +208,8 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     name = (): string => reference(value, named, next),
   ): string => {
     if (seen.has(named)) return name()
-    const expanded = render(new Set(next).add(named))
+    // An unexported declaration may be in another file: an unresolved type in its expansion is written there.
+    const expanded = within(named.declarations?.[0], () => render(new Set(next).add(named)))
     return expanded.length > EXPANSION_BUDGET ? name() : expanded
   }
   /**
@@ -149,6 +218,8 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
    * and so is any type more than {@link MAX_DEPTH} types deep.
    */
   function type(value: ts.Type, seen: Trail = new Set(), expand?: ts.Symbol): string {
+    // What the checker gives an unresolved name or module: never published as if it were `any`.
+    if (unresolvedType(value)) unresolvedHere()
     const next = new Set(seen).add(value)
     if (seen.has(value) || seen.size > MAX_DEPTH) return cut(value, next)
     const unique = value.flags & ts.TypeFlags.UniqueESSymbol ? symbolOf(value) : undefined
@@ -204,7 +275,16 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     if (own && seen.has(own)) return printed(value)
     return structure(value, own ? new Set(next).add(own) : next)
   }
-  return {type, signature, member, typeParameters, returns}
+  return {
+    type,
+    signature,
+    member,
+    typeParameters,
+    returns,
+    within,
+    unresolved: (): Unresolved[] => [...unresolved.values()],
+    named: () => namedFiles,
+  }
 }
 
 /** A symbol's name as code writes it: a member keyed by a unique symbol by that symbol, never the compiler's id for it. */

@@ -33,7 +33,12 @@ import org.springframework.core.env.MapPropertySource;
 public final class Extractor {
     private Extractor() {}
 
-    record Options(String mainClass, String include, List<Path> classes, Map<String, Object> properties, List<String> arguments) {}
+    /**
+     * The extraction's options. {@code properties} are every property the application starts with, and
+     * {@code withoutServices} the defaults among them that keep it from starting or reaching its services.
+     */
+    record Options(String mainClass, String include, List<Path> classes, Map<String, Object> properties,
+            Map<String, Object> withoutServices, List<String> arguments) {}
 
     public static void main(String[] args) throws Exception {
         PrintStream output = System.out;
@@ -61,21 +66,26 @@ public final class Extractor {
         String include = "application";
         List<Path> classes = new ArrayList<>();
         Map<String, Object> properties = new LinkedHashMap<>();
+        Map<String, Object> withoutServices = new LinkedHashMap<>();
         for (int index = 0; index < args.length; index++) {
             switch (args[index]) {
                 case "--main-class" -> mainClass = args[++index];
                 case "--include" -> include = args[++index];
                 case "--classes" -> classes.add(Path.of(args[++index]));
-                case "--properties" -> {
-                    for (String line : Files.readAllLines(Path.of(args[++index]), StandardCharsets.UTF_8)) {
-                        int separator = line.indexOf('=');
-                        if (separator > 0) properties.put(line.substring(0, separator), line.substring(separator + 1));
-                    }
-                }
+                case "--properties" -> read(Path.of(args[++index]), properties);
+                case "--without-services" -> read(Path.of(args[++index]), withoutServices);
                 default -> throw new IllegalArgumentException("Unknown argument " + args[index]);
             }
         }
-        return new Options(mainClass, include, classes, properties, List.of());
+        return new Options(mainClass, include, classes, properties, withoutServices, List.of());
+    }
+
+    /** Reads a file of {@code name=value} lines into {@code properties}. */
+    private static void read(Path file, Map<String, Object> properties) throws IOException {
+        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            int separator = line.indexOf('=');
+            if (separator > 0) properties.put(line.substring(0, separator), line.substring(separator + 1));
+        }
     }
 
     static String extract(Options options) throws Failure {
@@ -91,6 +101,9 @@ public final class Extractor {
         properties.put("spring.main.web-application-type", "none");
         properties.put("spring.main.lazy-initialization", "false");
         properties.putAll(options.properties());
+        // Config data (profile-specific files) is loaded before this hook's listener sees the environment, so the
+        // properties are also system properties, which config data reads; the helper's JVM runs nothing else.
+        properties.forEach((name, value) -> System.setProperty(name, String.valueOf(value)));
         AtomicReference<ConfigurableApplicationContext> captured = new AtomicReference<>();
         // A proxy implements the run listener, so the helper names no type whose package
         // differs between Spring Boot versions (the bootstrap context moved in Spring Boot 4).
@@ -131,6 +144,8 @@ public final class Extractor {
         } catch (RuntimeException error) {
             if (captured.get() == null) {
                 Throwable cause = error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
+                String missing = MissingService.limitation(application.getName(), cause);
+                if (missing != null) throw new Failure(missing + " Spring's failure: " + describe(cause), cause);
                 throw new Failure("Spring could not build " + application.getName() + "'s application context: " + describe(cause), cause);
             }
         }

@@ -1,7 +1,7 @@
 import {useMemo} from 'react'
-import {createStagedTimeline, current, isChanged} from '@githubnext/projections/kit'
-import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections/kit/react'
-import type {RendererProps, ViewOptions} from '@githubnext/projections/kit/react'
+import {createStagedTimeline, current, isChanged} from '@githubnext/projections-sdk/kit'
+import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections-sdk/kit/react'
+import type {RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
 import {DiffView} from './diff.js'
 
 // The kit's shell, which the build mounts `View` in, connects to the host,
@@ -43,8 +43,13 @@ export const options: ViewOptions = {
  *   present in a stage, resolved to entity rows; `timeline.at(progress)` names
  *   the two stages a frame lies between and how far (`mix`). Fade a
  *   relationship in or out by `mix` when only one of them has it.
- * - Put `data-entity-id` on every selectable element; identifiers (IDs, kinds,
- *   paths) go in `Identifier` so they use the monospace font.
+ * - Put `data-entity-id` on every selectable element.
+ * - Sans by default, monospace for code: what a person would type or search
+ *   for (IDs, kinds, paths, routes, versions, expressions) goes in
+ *   `Identifier` or `Code`, or a component's `font="code"` (`ValueChange`,
+ *   `ValueList`, `Fact`, `RelationshipItem`; `subtitleFont` on `EntityCard`).
+ *   Labels, descriptions and counts stay sans. `Fields` sets raw data keys and
+ *   values as code; `font="text"` on a `Field` whose value is words.
  * - Draw no header: the host shows the projection's title and counts.
  * - Compose from the kit's components (`ContentView`, `Group`, `CardGrid`,
  *   `EntityCard`, `Fields`, `Stack`, `Inline`, `Text`) and their props, not

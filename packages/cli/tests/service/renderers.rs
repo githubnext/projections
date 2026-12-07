@@ -60,6 +60,7 @@ async fn missing_source_and_incompatible_browser_assets_fail_before_startup() {
         trust: false,
         document: Some(Value::Null),
         custom_renderers: false,
+        renderer_bundle: None,
         assets: root.clone(),
         fixtures: None,
         executable: Some(env!("CARGO_BIN_EXE_projections").into()),

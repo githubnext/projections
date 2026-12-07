@@ -9,7 +9,15 @@ use super::{fields, object, parse, values::safe_positive_integer};
 pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
     fields(
         value,
-        &["highlighting", "changesOnly", "mode", "durationMs", "rendererOptions", "kinds"],
+        &[
+            "highlighting",
+            "changesOnly",
+            "mode",
+            "durationMs",
+            "rendererOptions",
+            "kinds",
+            "versionAttributes",
+        ],
         "presentation",
     )?;
     let choice = |key: &str, allowed: &[&str]| -> Result<Option<Value>> {
@@ -63,7 +71,24 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
     if let Some(kinds) = value.get("kinds") {
         result["kinds"] = kind_presentation(kinds)?;
     }
+    if let Some(attributes) = value.get("versionAttributes") {
+        result["versionAttributes"] = version_attributes(attributes)?;
+    }
     Ok(result)
+}
+
+/// `presentation.versionAttributes`: the data attributes that hold only versions, which `explore --sweep` reads to set
+/// version bumps apart when it ranks projections. Viewers and comparisons ignore it.
+fn version_attributes(value: &Value) -> Result<Value> {
+    let attributes = value.as_array().filter(|attributes| (1..=16).contains(&attributes.len()));
+    let names: Vec<&str> = attributes.into_iter().flatten().filter_map(Value::as_str).collect();
+    ensure!(
+        attributes.is_some_and(|attributes| names.len() == attributes.len())
+            && names.iter().all(|name| !name.is_empty() && name.chars().count() <= 64)
+            && names.iter().enumerate().all(|(index, name)| !names[..index].contains(name)),
+        "presentation.versionAttributes must be 1 to 16 different attribute names of 1 to 64 characters"
+    );
+    Ok(json!(names))
 }
 
 /// The colors a kind may take (`packages/schemas/src/constants.ts`, `kindColors`): meanings, then the categorical hues.

@@ -19,26 +19,117 @@ pub struct Highlight {
     pub changes: u64,
 }
 
-/// A projection's most-changed swept changes, most first, at most `count`.
-pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Vec<Highlight> {
-    let mut found: Vec<Highlight> = cells
+/// Most items one change may change and still be bookmarked. A bookmark is a
+/// picture someone reads change by change; past a couple of hundred changed
+/// items (a regenerated lockfile, a deleted directory, a moved package) it is a
+/// wall of colour, and the renderers' own limits are far higher.
+pub const MAX_CHANGED_ITEMS: u64 = 200;
+/// Most step boundaries a renderer may declare: the renderer SDK's `rendererLimits.steps`.
+pub const RENDERER_STEPS: u64 = 1000;
+/// Most item IDs a host filters a picture to: the renderer SDK's `rendererLimits.filterIds`.
+pub const RENDERER_FILTER_IDS: u64 = 20_000;
+
+/// A change adopting passed over for a bookmark, and why.
+#[derive(Clone, Debug)]
+pub struct Skipped {
+    pub projection: String,
+    pub change: sweep::Change,
+    pub changes: u64,
+    /// `changes`, `steps` or `items`: which bound its picture exceeds.
+    pub reason: &'static str,
+    pub message: String,
+}
+
+impl Skipped {
+    pub fn json(&self) -> Value {
+        json!({"projection": self.projection, "change": self.change.json(), "changes": self.changes,
+            "reason": self.reason, "message": self.message})
+    }
+
+    /// One line for standard error.
+    pub fn line(&self) -> String {
+        format!("skipped {} for {}: {}", self.change.label(), self.projection, self.message)
+    }
+}
+
+/// The changes a projection's bookmarks are on, and the ones passed over for them.
+#[derive(Clone, Debug, Default)]
+pub struct Highlights {
+    pub found: Vec<Highlight>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// Which bound a picture exceeds (`changes`, `steps` or `items`), and the message saying so.
+type Oversized = (&'static str, String);
+
+/// Why a swept cell's picture is too large to bookmark, if it is: its changed
+/// items, steps (each a renderer declares) and drawn items (each a host may
+/// filter to), from the sweep's comparison.
+fn oversized(cell: &Value) -> Option<Oversized> {
+    let count = |key: &str| cell[key].as_u64().unwrap_or(0);
+    let (changes, steps, items) = (count("changes"), count("steps"), count("items"));
+    if steps > RENDERER_STEPS {
+        Some((
+            "steps",
+            format!("its picture has {steps} steps, more than the {RENDERER_STEPS} a renderer can declare"),
+        ))
+    } else if items > RENDERER_FILTER_IDS {
+        Some((
+            "items",
+            format!("its picture draws {items} items, more than the {RENDERER_FILTER_IDS} a host can filter"),
+        ))
+    } else if changes > MAX_CHANGED_ITEMS {
+        Some((
+            "changes",
+            format!("it changed {changes} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows"),
+        ))
+    } else {
+        None
+    }
+}
+
+/// A projection's most-changed swept changes, most first, at most `count`,
+/// passing over (and reporting) any whose picture would be too large to read
+/// (see `oversized`) for the next most-changed. A change that only moved
+/// versions (`versionOnly`) changed nothing it shows, so it is never one.
+pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
+    let mut ranked: Vec<(usize, bool, Highlight, Option<Oversized>)> = cells
         .iter()
-        .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
+        .filter(|cell| cell["projection"] == projection && cell["status"] == "changed" && cell["versionOnly"] != true)
         .filter_map(|cell| {
-            let change = changes
+            let (index, change) = changes
                 .iter()
-                .find(|change| cell["after"] == change.after.as_str() && cell["before"] == change.before.as_str())?;
-            Some(Highlight {
+                .enumerate()
+                .find(|(_, change)| cell["after"] == change.after.as_str() && cell["before"] == change.before.as_str())?;
+            let highlight = Highlight {
                 projection: projection.to_owned(),
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
-            })
+            };
+            Some((index, sweep::presence::outside(cell), highlight, oversized(cell)))
         })
         .collect();
-    // Stable: equal counts keep the newest first.
-    found.sort_by_key(|highlight| std::cmp::Reverse(highlight.changes));
-    found.truncate(count);
-    found
+    // A change that added or removed what it describes counts every item as changed, which says nothing about its
+    // size: it comes after every other change, whatever its count. Equal counts keep the newest first, the order of
+    // `changes`, whatever order the cells came in: a sweep reports the cells it reused before the ones it extracted.
+    ranked.sort_by_key(|(index, outside, highlight, _)| (*outside, std::cmp::Reverse(highlight.changes), *index));
+    let mut result = Highlights::default();
+    for (_, _, highlight, oversized) in ranked {
+        if result.found.len() >= count {
+            break;
+        }
+        match oversized {
+            None => result.found.push(highlight),
+            Some((reason, message)) => result.skipped.push(Skipped {
+                projection: highlight.projection,
+                change: highlight.change,
+                changes: highlight.changes,
+                reason,
+                message,
+            }),
+        }
+    }
+    result
 }
 
 pub(super) fn bookmark_id(highlight: &Highlight) -> String {
@@ -109,4 +200,47 @@ pub(super) fn bookmark_change(root: &Path, highlights: &[Highlight]) -> Result<(
         })
     };
     Ok((change, bookmarked))
+}
+
+/// Why Git ignores the bookmarks file, when it does (an untracked file a `.gitignore` rule matches, such as `.*`): the
+/// rule, what that means and how to fix it. Then the file isn't committed, and `bookmark list`, `bookmark run` and
+/// `view show`, which read the working tree through Git, don't find its bookmarks.
+pub fn ignored(runner: &crate::runtime::Runner, root: &Path) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    // `<source>:<line>:<pattern>\t<path>`; a tracked file isn't ignored, and a `!` pattern is the one that unignores it.
+    let matched = runner.git_text(root, &["check-ignore", "-v", "--", &path]).ok()?;
+    ignored_by(&matched, &path)
+}
+
+/// Warns once on stderr, whatever the output, when the bookmarks file adopt's `result` writes (or would) is ignored
+/// ([`ignored`]); and, for `--json` (`json`), the warning for its notes too.
+pub fn warn_if_ignored(runner: &crate::runtime::Runner, root: &Path, result: &Value, json: bool) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    let writes = result["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|file| file["path"] == path.as_str());
+    let ignored = writes.then(|| ignored(runner, root)).flatten()?;
+    eprintln!("projections: warning: {ignored}");
+    json.then_some(ignored)
+}
+
+/// What [`ignored`] says, given what `git check-ignore -v` said about the bookmarks file at `path`.
+pub(super) fn ignored_by(matched: &str, path: &str) -> Option<String> {
+    let (rule, _) = matched.split_once('\t')?;
+    let mut parts = rule.splitn(3, ':');
+    let (source, line, pattern) = (parts.next()?, parts.next()?, parts.next()?);
+    // A `.gitignore`'s patterns are relative to its directory; other sources' to the repository's root.
+    let directory = source
+        .strip_suffix(".gitignore")
+        .filter(|directory| directory.is_empty() || directory.ends_with('/'))
+        .unwrap_or_default();
+    let negated = path.strip_prefix(directory).unwrap_or(path);
+    (!pattern.starts_with('!')).then(|| {
+        format!(
+            "{source}:{line} (`{pattern}`) ignores {path}, so Git won't commit it and `projections bookmark list`, `bookmark run` and `view show` won't find its bookmarks. \
+             Add `!{negated}` to {source}, or commit it with `git add -f {path}`"
+        )
+    })
 }

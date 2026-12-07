@@ -59,6 +59,39 @@ pub fn requires_trust(inputs: &Value) -> bool {
         .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()))
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    // Already rendered manifests are read instead, whatever would render them.
+    if inputs.get("renderedManifestsPath").is_some_and(|value| !value.is_null()) {
+        return Vec::new();
+    }
+    let tool = |name: &str, path: &str, input: &'static str, install: &'static str| {
+        let settings = inputs.get(name).filter(|value| !value.is_null())?;
+        let program = settings.get(path).and_then(Value::as_str).unwrap_or(name);
+        Some(projections_extractor_sdk::Program {
+            input: Some(input),
+            ..projections_extractor_sdk::Program::fixed(program, install)
+        })
+    };
+    [
+        tool(
+            "helm",
+            "helmPath",
+            "helm.helmPath",
+            "install Helm (https://helm.sh/docs/intro/install/)",
+        ),
+        tool(
+            "kustomize",
+            "kustomizePath",
+            "kustomize.kustomizePath",
+            "install kustomize (https://kubectl.docs.kubernetes.io/installation/kustomize/)",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// The vocabulary every extraction declares, defined in `docs/models/runtime-policy-model.md`.
 pub const VOCABULARY: &str = "runtime-policy/v0";
 
@@ -76,7 +109,7 @@ fn extract(cx: &Context) -> Result<Value> {
         .filter(|v| !v.is_null())
         .map(|v| text(v, "inputs.namespace"))
         .transpose()?;
-    let sources = sources(root, files, definition, cx)?;
+    let (sources, present) = sources(root, files, definition, cx)?;
     let crds = crds(cx, root, inputs)?;
     let mut model = policy::Model::default();
     let read = documents::read(cx, &mut model, &sources, crds.as_ref(), namespace)?;
@@ -92,19 +125,20 @@ fn extract(cx: &Context) -> Result<Value> {
     }
     if let Some(path) = inputs.get("agentValuesPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.agentValuesPath")?;
-        if cx.input_exists(path)? {
+        // An absent policy set gains nothing from what describes where it would run.
+        if cx.input_exists(path)? && present {
             enrich::agent(&mut model, root, path)?;
         }
     }
     if let Some(path) = inputs.get("kernelProfilesPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.kernelProfilesPath")?;
-        if cx.input_exists(path)? {
+        if cx.input_exists(path)? && present {
             enrich::kernels(&mut model, root, path)?;
         }
     }
     if let Some(patterns) = inputs.get("workloadPaths").filter(|v| !v.is_null()) {
-        let patterns = matching(cx, files, patterns, "inputs.workloadPaths")?;
-        if patterns != json!([]) {
+        let patterns = matching(cx, files, patterns, "inputs.workloadPaths", false)?;
+        if patterns != json!([]) && present {
             enrich::workloads(&mut model, root, files, &patterns, namespace)?;
         }
     }

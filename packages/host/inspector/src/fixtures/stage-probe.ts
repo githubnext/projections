@@ -1,4 +1,5 @@
-import type {ProbeCall} from '@githubnext/projections-renderer-testing'
+import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest} from '@githubnext/projections-renderer-testing'
+import type {LayoutStore} from './layout-store.js'
 
 /**
  * The check probe the Inspector injects into renderer documents in fixtures mode: a message channel to the renderer's
@@ -9,8 +10,27 @@ export class StageProbe {
   private readonly requests = new Map<number, {resolve: (value: unknown) => void; reject: (error: Error) => void}>()
   private nextRequest = 1
 
-  /** `target` is the ready renderer's window, or nothing before one is loaded. */
-  constructor(private readonly target: () => Window | null | undefined) {}
+  /**
+   * `target` is the ready renderer's window, or nothing before one is loaded; `layouts` is the store the frame shares
+   * layouts with, if it shares them (see `open`).
+   */
+  constructor(
+    private readonly target: () => Window | null | undefined,
+    private readonly layouts: () => LayoutStore | undefined = () => undefined,
+  ) {}
+
+  /**
+   * Connects now, sharing layouts with the store: called as the renderer becomes ready, so the probe offers the store
+   * before the renderer is sent the documents it lays out.
+   */
+  open(): void {
+    if (this.port) return
+    const port = this.connect(true)
+    this.port = port
+    port.catch(() => {
+      if (this.port === port) this.port = undefined
+    })
+  }
 
   /** Forgets the channel; pending measurements fail. */
   reset(): void {
@@ -19,7 +39,7 @@ export class StageProbe {
     this.requests.clear()
   }
 
-  private connect(): Promise<MessagePort> {
+  private connect(layouts = false): Promise<MessagePort> {
     const target = this.target()
     if (!target) return Promise.reject(new Error('Load a renderer before measuring it'))
     const channel = new MessageChannel()
@@ -31,7 +51,11 @@ export class StageProbe {
           ),
         3000,
       )
-      channel.port1.onmessage = ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+      channel.port1.onmessage = ({data}: MessageEvent<{id: number; result?: unknown; error?: string} | ProbeLayoutRequest>) => {
+        if ('layouts' in data) {
+          this.share(channel.port1, data)
+          return
+        }
         if (data.id === 0) {
           clearTimeout(timer)
           resolve(channel.port1)
@@ -43,8 +67,15 @@ export class StageProbe {
         if (data.error !== undefined) request.reject(new Error(data.error))
         else request.resolve(data.result)
       }
-      target.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+      target.postMessage({projectionsProbe: 0, type: 'connect', ...(layouts ? {layouts} : {})}, '*', [channel.port2])
     })
+  }
+
+  /** Answers the probe's request about shared layouts from the store, if the stage still shares them. */
+  private share(port: MessagePort, request: ProbeLayoutRequest): void {
+    const store = this.layouts()
+    if (request.layouts === 'set') store?.set(request.key, request.value)
+    else port.postMessage({layouts: 'found', id: request.id, value: store?.get(request.key)} satisfies ProbeLayoutAnswer)
   }
 
   /** Runs a check-probe measurement inside the renderer document. */

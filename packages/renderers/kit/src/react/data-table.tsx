@@ -9,6 +9,7 @@ import type {ChangesScope} from '../scope.js'
 import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
+import {surfaceMark} from '../surfaces.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {
@@ -134,6 +135,7 @@ export function DataTable<T>({
           role="table"
           aria-label={label}
           className="pk-table"
+          {...surfaceMark('table')}
           data-frozen={frozen ? '' : undefined}
           style={{gridTemplateColumns: template}}
         >

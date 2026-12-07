@@ -41,19 +41,35 @@ as a projection definition—see the
 Before running a toolchain extractor in a workspace, Projections runs each
 prepare step in order whenever its key hash—computed from its argv, directory,
 variable names, and each matched file's path and Git blob—differs from the last
-successful run in that workspace. Each run is recorded with its key, timestamp,
-duration, and log (up to the first 4 MiB). If a step fails, the extraction stops
-immediately with an error naming the step, its log path, and the tail of the
-log.
+successful run in that workspace. Once a step runs, every step after it runs
+too, whatever its own key: what the earlier step wrote may undo what a later one
+did, as a fresh install undoes a later step that adds a package to it. `doctor`
+reports such a step as stale, naming the earlier step. Each run is recorded with
+its key, timestamp, duration, and log (up to the first 4 MiB). If a step fails,
+the extraction stops immediately with an error naming the step, its log path,
+and the tail of the log.
+
+What prepare steps install or generate stays on disk for the extractor to read
+by path, but it isn't part of the revision: the runner lists the revision's own
+files before any step runs and gives the extractor that list
+(`repository.files`), so `files()` in every SDK is the same in a workspace, in a
+temporary copy and in place. A generated file the extractor should treat as
+input belongs in the definition's
+[`execution.buildOutputs`](execution.md#build-outputs).
 
 Because prepare steps run repository code, they execute only with `--trust` and
-are allowed to access the network. On timeout or cancellation, the runner stops
-the entire process tree. Projections reads the environment file from the
-definition's revision. By default that is the commit being examined, just as CI
-uses each commit's own workflow. When `--definition-revision` is set,
-Projections reads it from that revision instead (for example `working-tree`, to
-try an uncommitted environment on past commits). The runner records the steps
-and keys that ran in `provenance.execution.prepared`.
+are allowed to access the network. Without `--trust`, a toolchain extractor in a
+workspace runs without them: the extraction is approximate and not cached, a
+limitation names the steps that didn't run, and if it fails, the error says they
+didn't run before the extractor's own words. `projections explore` marks such a
+proposal `requiresTrust`, naming the steps in `prepares`. On timeout or
+cancellation, the runner stops the entire process tree. Projections reads the
+environment file from the definition's revision. By default that is the commit
+being examined, just as CI uses each commit's own workflow. When
+`--definition-revision` is set, Projections reads it from that revision instead
+(for example `working-tree`, to try an uncommitted environment on past commits).
+The runner records the steps and keys that ran in
+`provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
 you, just as it does for tests. You can run prepare steps on demand with
@@ -71,7 +87,9 @@ lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`,
 `go.sum`, `packages.lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock`,
 `Gemfile.lock`, `composer.lock`, and similar) differs between that commit and
 your working tree, the extraction is marked `approximate` with a limitation
-listing the differing lockfiles.
+listing the differing lockfiles. Extractors that read the project's Node
+packages install a commit's own instead, when you pass `--trust` (see
+[Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
 
 **Workspace strategies** control how Projections checks out another commit:
 
@@ -107,6 +125,9 @@ Projections picks the workspace strategy in this precedence order:
 In `config.json`, `"ci": true` enables `--ci` by default, and
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
 `--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
+`"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
+Go build cache Projections keeps (see
+[toolchain caches](caches.md#toolchain-caches)).
 
 Each strategy keeps up to four workspace slots per repository, guarded by OS
 file locks so concurrent runs never step on each other. Use
@@ -119,6 +140,67 @@ Only one run holds a slot's lock at a time, so no other run uses Git in that
 workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
+
+### Node packages a commit installs itself
+
+Extractors that read the project's installed Node packages are the exception:
+the built-in `typescript-public-api` and `nestjs-di`, which use the project's
+own TypeScript compiler and the types it resolves, and custom extractors run by
+`node`, `npx`, `tsx`, `ts-node`, `bun` or `bunx`. When the repository declares
+no prepare steps and you pass `--trust`, Projections looks at the JavaScript
+lockfiles that govern such an extraction: for the project's directory and each
+file or directory its `inputs` name, the nearest `bun.lock`, `bun.lockb`,
+`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json` or `npm-shrinkwrap.json` at
+or above it.
+
+- If they all match your working tree's, the commit borrows your installation,
+  as above, with no install and no cost.
+- If any differs, the commit's workspace installs that commit's own packages
+  before the extractor runs, with scripts disabled, from each governing
+  lockfile's directory, and `request.repository.checkout` points to the
+  workspace:
+
+<!-- prettier-ignore -->
+| Lockfile | Install |
+|---|---|
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --ignore-scripts --prefer-offline --no-audit --no-fund` |
+| `pnpm-lock.yaml` | `pnpm install --frozen-lockfile --ignore-scripts --prefer-offline` |
+| `yarn.lock` | `yarn install --frozen-lockfile --ignore-scripts --prefer-offline --non-interactive`, or with a `.yarnrc.yml` beside it (Yarn 2 and later), `yarn install --immutable --mode=skip-build` |
+| `bun.lock`, `bun.lockb` | `bun install --frozen-lockfile --ignore-scripts` |
+
+Each install is a prepare step (`node-install`, or `node-install-<directory>`
+for a nested lockfile) recorded in the workspace like a declared one, so it runs
+again only when its lockfile changes, appears in
+`provenance.execution.prepared`, and is named in a limitation. Installs use the
+package manager's own cache in your home directory, and also receive the
+registry, cache and certificate settings `NPM_CONFIG_REGISTRY`,
+`NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their lowercase forms),
+`YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`,
+`BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and
+`NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They time out after
+fifteen minutes. The package manager must be on `PATH`.
+
+If an install fails (the package manager is missing, the registry is
+unreachable, the lockfile is out of date), the extraction still runs: it borrows
+your working tree's installation, is marked `approximate`, and its limitation
+names the failure, the first error line the install wrote, and the install's
+log. A comparison or sweep also says it once, error first: the first error line
+and the lines after it, then the log, for the commits that failed the same way.
+The log holds the install's standard output and error (or why it couldn't
+start); a fresh copy's logs are kept in the per-user cache under `logs/` for a
+week, after the copy itself is gone. When the package manager isn't on `PATH`,
+nothing runs: the comparison or sweep says once which tool is missing and how to
+get it (for Yarn or pnpm, `corepack enable`, which provides the version
+`package.json`'s `packageManager` names), and `projections doctor` warns about
+it. Such an extraction isn't cached, so the next run tries the install again.
+
+Installing runs the package manager on the commit's lockfile and fetches what it
+names, so it happens only with `--trust`. Without it, an extraction whose
+lockfile differs borrows your installation and its limitation says to pass
+`--trust`. A commit installed this way uses its own TypeScript, which can print
+an unchanged declaration differently from your working tree's version. Declared
+prepare steps replace this install entirely: declare them when the project needs
+its install scripts, a build, or other setup.
 
 ### A Python virtual environment
 

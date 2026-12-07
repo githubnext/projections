@@ -65,7 +65,15 @@ func apiMode(program *loaded) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	builder := &apiBuilder{program: program, root: root, sizes32: types.SizesFor("gc", "386"), sizes64: types.SizesFor("gc", "amd64")}
+	// Empty rather than nil, so a module of only `main` or internal packages reports `[]`, not `null`.
+	builder := &apiBuilder{
+		program:       program,
+		root:          root,
+		entities:      []apiEntity{},
+		relationships: []apiRelationship{},
+		sizes32:       types.SizesFor("gc", "386"),
+		sizes64:       types.SizesFor("gc", "amd64"),
+	}
 	for _, pkg := range program.Packages {
 		if importable(pkg) {
 			builder.pkg(pkg)
@@ -132,14 +140,14 @@ func (b *apiBuilder) pkg(pkg *types.Package) {
 				shown = fmt.Sprintf("const %s = %s", name, object.Val().String())
 			}
 			b.add(id, "constant", name, shown,
-				contract("constant", "const", map[string]any{"type": typeRef(typ), "value": object.Val().ExactString()}), object.Pos(), packageID)
+				contract("constant", "const", map[string]any{"type": typeRef(typeText(object.Type(), qualify)), "value": object.Val().ExactString()}), object.Pos(), packageID)
 		case *types.Var:
 			typ := types.TypeString(object.Type(), qualify)
-			b.add(id, "variable", name, fmt.Sprintf("var %s %s", name, typ), contract("variable", "var", map[string]any{"type": typeRef(typ)}), object.Pos(), packageID)
+			b.add(id, "variable", name, fmt.Sprintf("var %s %s", name, typ), contract("variable", "var", map[string]any{"type": typeRef(typeText(object.Type(), qualify))}), object.Pos(), packageID)
 		case *types.Func:
 			signature := object.Type().(*types.Signature)
 			b.add(id, "function", name, types.ObjectString(object, qualify),
-				contract("function", "func", map[string]any{"type": typeRef(types.TypeString(unnamed(signature), qualify))}), object.Pos(), packageID)
+				contract("function", "func", map[string]any{"type": typeRef(typeText(unnamed(signature), qualify))}), object.Pos(), packageID)
 		case *types.TypeName:
 			b.typeName(object, id, packageID, qualify, interfaces)
 		}

@@ -22,7 +22,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/cli/browser/viewer.spec.ts": {
@@ -196,7 +196,7 @@
   },
   "packages/extractors/typescript-support/src/typescript/api.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/contracts.ts": {
@@ -211,10 +211,7 @@
   },
   "packages/extractors/typescript-support/src/typescript/entries.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/files.ts": {
@@ -281,6 +278,9 @@
   "packages/host/core/browser/dense.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 24
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/detail-card.spec.ts": {
@@ -317,6 +317,11 @@
       "count": 2
     }
   },
+  "packages/host/core/browser/fullscreen.spec.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
   "packages/host/core/browser/generated.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -338,6 +343,9 @@
   "packages/host/core/browser/host.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
+    },
+    "no-restricted-properties": {
+      "count": 4
     }
   },
   "packages/host/core/browser/loading.spec.ts": {
@@ -348,11 +356,17 @@
   "packages/host/core/browser/modes.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/pane-edges.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/pane-labels.spec.ts": {
@@ -363,6 +377,9 @@
   "packages/host/core/browser/panes.spec.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/press.spec.ts": {
@@ -397,6 +414,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {
@@ -410,6 +430,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/text-overflow.spec.ts": {
@@ -430,6 +453,9 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
+      "count": 1
+    },
+    "no-restricted-properties": {
       "count": 1
     }
   },
@@ -966,6 +992,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/vscode-ui/browser/settings-menu.spec.ts": {
@@ -976,6 +1005,9 @@
   "packages/host/vscode-ui/browser/stage-notice.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 2
     }
   },
   "packages/host/vscode-ui/browser/summary-bar.spec.ts": {
@@ -1564,17 +1596,12 @@
   },
   "packages/renderers/api/src/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/api/src/signature-view.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/api/src/signature.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     }
   },
   "packages/renderers/api/src/view.tsx": {
@@ -1632,9 +1659,6 @@
     }
   },
   "packages/renderers/database/browser/diff-start.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
@@ -1848,6 +1872,11 @@
       "count": 5
     }
   },
+  "packages/renderers/dependency-injection/src/diff-text.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
   "packages/renderers/dependency-injection/src/diff.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -1864,9 +1893,9 @@
       "count": 1
     }
   },
-  "packages/renderers/dependency-injection/src/geometry.ts": {
+  "packages/renderers/dependency-injection/src/flow.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 7
     }
   },
   "packages/renderers/dependency-injection/src/layout.ts": {
@@ -2029,7 +2058,7 @@
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/facts.ts": {
@@ -2047,22 +2076,12 @@
       "count": 1
     }
   },
-  "packages/renderers/graph/src/dependencies/model.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/renderers/graph/src/dependencies/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     }
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "packages/renderers/graph/src/facts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
@@ -2075,6 +2094,11 @@
   "packages/renderers/graph/src/facts/fields.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    }
+  },
+  "packages/renderers/graph/src/facts/palette.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "packages/renderers/graph/src/infrastructure/dependents.ts": {
@@ -2636,7 +2660,7 @@
   },
   "packages/renderers/kit/src/wrap.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/renderers/runtime-policy/browser/runtime-policy.spec.ts": {

@@ -8,6 +8,7 @@ import {
   useFrameSizing,
   useOpeningFloor,
   useStageHeightCap,
+  useMassFolds,
   useStageZoom,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
@@ -17,19 +18,18 @@ import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
 import {DatabaseTags, tagLimit} from './tags.js'
-import {changesStart} from './diff-start.js'
-import {Link, LinkHead} from './links-view.js'
+import {changesStart, focusStart, tablesStart} from './diff-start.js'
+import {Link, LinkHead, linkCrossings} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
 import type {SchemaFrame} from './frame.js'
+import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
+import {FoldAliases} from './mass-folds.js'
 
 /** How long cards, rows and links move to a new layout of the schema. */
 const moveMs = 320
-
-/** Where a view that isn't a diff opens: its top left. */
-const topLeft: ScrollStart = {x: 0, y: 0}
 
 /**
  * The frame to draw: `frame`, or while the schema moves to a new layout of the same `document` (a new `layout`, as
@@ -70,7 +70,23 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
   return [shown, move !== undefined]
 }
 
-export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
+/**
+ * A dozen or more tables (or other siblings) removed or added together fold into one card that counts them and opens in
+ * place (`useMassFolds`), so a comparison that drops a whole schema stays one frame a host can draw.
+ */
+export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
+  // Folds stay open, and the schema glides as one opens, while the same document is shown.
+  const document = given.filtered === false ? undefined : (given.scope?.all ?? given.model)
+  // A schema's tables share one namespace: removed together, they fold whatever their foreign keys reach.
+  const folding = useMassFolds(given, document ?? given.model, {byNeighbours: false})
+  return (
+    <FoldAliases value={folding.aliases}>
+      <Schema props={folding.props} document={document} />
+    </FoldAliases>
+  )
+}
+
+function Schema({props, document: shownDocument}: {props: RendererProps<typeof accepts>; document: unknown}) {
   const {model, schedule, progress} = props
   const view = useRef<HTMLDivElement>(null)
   const {available, stage} = useViewSize(view)
@@ -103,8 +119,9 @@ export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
   // Before the host's filter, every table is drawn provisionally, as a document of its own for each model: the first
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).
   const provisional = useMemo(() => ({provisional: model}), [model])
-  const document = props.filtered === false ? provisional : (props.scope?.all ?? model)
+  const document = shownDocument ?? provisional
   const [frame, moving] = useFrameMorph(union ? union.frame : transition!(progress), model, document, props.reducedMotion)
+  const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tagSource = union ?? transition!
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size
   // Opens with the whole schema in view, fitted to the stage (never magnified); zoom enlarges it. Every step shares
@@ -123,10 +140,24 @@ export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
   // A diff opens on its first change: a schema whose changes are far down (a new tag below the tables) still shows one.
   // Another comparison in the same frame is a new start, so the view opens on its changes, not where the last one was.
   // Read from the drawing when the view is placed; each comparison (tagSource) starts afresh.
+  // Any other view, or a diff without a change, opens on its first table: stacked at a narrow width, a large schema's top left is the gutter its links
+  // run in, which can be wider than the view.
+  const opening = useRef<{tables: SchemaBox[]; bounds: SchemaBox}>({tables: [], bounds: {x: 0, y: 0, width: 0, height: 0}})
+  useLayoutEffect(() => {
+    opening.current = {
+      tables: frame.tables.filter(table => table.opacity > 0.01).map(table => table.box),
+      bounds: {x: 0, y: 0, width, height: natural ?? frame.height},
+    }
+  })
+  // The host's `--entity` (a folded item's on its fold, `useMassFolds`) opens on that item.
+  const focus = props.focusRequest?.id
   const start = useMemo(
-    (): ScrollStart => (diff ? ({scale}) => changesStart(view.current, content.current, scale) : topLeft),
+    (): ScrollStart => place =>
+      (focus === undefined ? undefined : focusStart(view.current, content.current, focus, place)) ??
+      (diff ? changesStart(view.current, content.current, place.scale) : undefined) ??
+      tablesStart(view.current, opening.current.tables, opening.current.bounds)(place),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each comparison (tagSource) starts afresh
-    [diff, tagSource],
+    [diff, tagSource, focus],
   )
   const {zoom, scale} = useStageZoom(view, props.onAction, fit, {floor, start})
   // A content-sized host gets the schema's own height; zoomed in, the height it is drawn at, up to the room the host
@@ -180,6 +211,7 @@ export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
                     name={linkName(link)}
                     focusable={frame.links.findIndex(other => other.relationship === link.relationship) === index}
                     diff={diff}
+                    crosses={crossings.get(link.key) ?? []}
                   />
                 ))}
               </svg>

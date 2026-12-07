@@ -6,13 +6,29 @@ use std::path::Path;
 use super::Runner;
 use super::extract::MAX_TIMEOUT_MS;
 
-/// Running an extractor that executes repository code requires explicit trust.
-#[derive(Debug)]
-pub struct TrustRequired;
+/// Running an extractor that executes repository code requires explicit trust,
+/// on the revisions the command extracts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustRequired {
+    /// One revision, as `show` extracts.
+    One,
+    /// Before and after, as `compare` extracts.
+    Both,
+    /// Each of the revisions a command reads with one definition, as a sweep does.
+    Each,
+}
 
 impl std::fmt::Display for TrustRequired {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Explicit --trust is required to run this projection's extractor on BOTH selected revisions")
+        let revisions = match self {
+            Self::One => "the selected revision",
+            Self::Both => "both selected revisions",
+            Self::Each => "each revision it reads",
+        };
+        write!(
+            formatter,
+            "Explicit --trust is required to run this projection's extractor on {revisions}"
+        )
     }
 }
 
@@ -55,6 +71,11 @@ impl std::error::Error for StartFailure {
 pub fn diagnostic_code(error: &anyhow::Error) -> &'static str {
     if error.chain().any(|cause| cause.is::<TrustRequired>()) {
         "TRUST_REQUIRED"
+    } else if error
+        .chain()
+        .any(|cause| cause.is::<super::build_outputs::BuildOutputsUnavailable>())
+    {
+        "BUILD_OUTPUTS_UNAVAILABLE"
     } else {
         "RUNNER_ERROR"
     }
@@ -85,7 +106,9 @@ fn diagnostic_message(error: &anyhow::Error) -> String {
 }
 
 /// The line of a failed process's stderr that says what went wrong: an
-/// extractor's own report (the SDK writes `Extractor <id>: …` first), the
+/// extractor's own report (the SDK writes `Extractor <id>: …` first; when it
+/// reports a tool that failed, with what the tool said first, and that is a
+/// warning or the like, the tool's last error line instead), the
 /// first `Error:`-style line (Node's `Error: Cannot find module …` after its
 /// source location and excerpt), a Python traceback's last line, or a Rust
 /// panic's message. Locations (`path:line[:column]`, stack frames), source
@@ -128,9 +151,45 @@ pub fn reported(stderr: &str) -> Option<String> {
                 return Some(format!("{context}{last}"));
             }
         }
-        return Some((*first).to_owned());
+        return Some(tool_failure(first, &candidates[1..]).unwrap_or_else(|| (*first).to_owned()));
     }
     Some((*candidates.iter().find(|line| is_error(line)).unwrap_or(first)).to_owned())
+}
+
+/// The SDK's report `first` of a tool that failed (`Extractor <id>: … exited with exit status: 1: ` and the first
+/// line the tool said, if it said anything on it), naming why: when the tool's first line doesn't (a warning it
+/// printed before failing, as Django's `UserWarning: SECRET_KEY …` before an `ImportError`), the last error line it
+/// said after it (`rest`), else its first and last lines. `None` when `first` reports no tool that failed, or the
+/// tool's first line is an error.
+fn tool_failure(first: &str, rest: &[&str]) -> Option<String> {
+    static EXITED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"exited with (?:exit )?(?:status|code):? -?[0-9]+:(?: |$)").expect("a valid pattern")
+    });
+    let at = EXITED.find(first)?.end();
+    let (context, said) = (first[..at].trim_end(), first[at..].trim());
+    let names = |line: &str| is_error(line) || error_line(line);
+    if names(said) {
+        return None;
+    }
+    if let Some(error) = rest.iter().rev().find(|line| names(line)) {
+        return Some(format!("{context} {error}"));
+    }
+    let last = rest.last()?;
+    Some(if said.is_empty() {
+        format!("{context} {last}")
+    } else {
+        format!("{context} {said} … {last}")
+    })
+}
+
+/// An error line: `error: …`, a compiler's or MSBuild's `error CS0246: …` (after a location, as in
+/// `App.csproj : error NETSDK1147: …`), `Error: …`, `System.IO.IOException: …`, `error[E0425]: …` or `fatal: …`.
+pub fn error_line(line: &str) -> bool {
+    static ERROR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?:^|[\s:)])error(?:\s+[A-Z]+[0-9]+)?\s?:|^error\[|^(?:Uncaught\s+)?[\w.$]*(?:Error|Exception):|^fatal:")
+            .expect("a valid pattern")
+    });
+    ERROR.is_match(line)
 }
 
 /// A Rust panic's message: `thread 'main' panicked at src/main.rs:3:5:` then the
@@ -278,6 +337,7 @@ mod tests {
                 stdout: Vec::new(),
                 stderr: Vec::new(),
                 timed_out: true,
+                overflow: None,
             })
         };
         let authored = Runner::new(root.path().into(), false);
@@ -373,6 +433,45 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
         assert_eq!(
             reported(&stderr).unwrap(),
             "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: error: the last line"
+        );
+    }
+
+    #[test]
+    fn a_tool_that_warned_before_failing_is_reported_by_its_error() {
+        let sdk = "Extractor django-schema: Extractor tool python3 failed: python3 exited with exit status: 1: /app/saleor/settings.py:105: UserWarning: SECRET_KEY not configured, using a random temporary key.
+  warnings.warn(
+ImportError: cannot import name 'Foo' from 'saleor.core'
+";
+        assert_eq!(
+            reported(sdk).unwrap(),
+            "Extractor django-schema: Extractor tool python3 failed: python3 exited with exit status: 1: ImportError: cannot import name 'Foo' from 'saleor.core'"
+        );
+        // Without an error line, its first and last lines.
+        let plain = "Extractor x: Extractor tool t failed: t exited with exit status: 2: Loading settings
+Could not reach the database";
+        assert_eq!(
+            reported(plain).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 2: Loading settings … Could not reach the database"
+        );
+        // A compiler's error between a warning and the tool's last words, and a first line the tool left blank.
+        let build =
+            "Extractor x: Extractor tool dotnet failed: dotnet exited with exit status: 1: warning NU1903: Package has a vulnerability
+/src/App.csproj : error NU1301: Unable to load the service index
+Build FAILED.";
+        assert_eq!(
+            reported(build).unwrap(),
+            "Extractor x: Extractor tool dotnet failed: dotnet exited with exit status: 1: /src/App.csproj : error NU1301: Unable to load the service index"
+        );
+        let blank = "Extractor x: Extractor tool t failed: t exited with exit status: 1:   \nError: missing config";
+        assert_eq!(
+            reported(blank).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config"
+        );
+        // A tool whose first line is the error keeps it.
+        let first = "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config\nlater: note";
+        assert_eq!(
+            reported(first).unwrap(),
+            "Extractor x: Extractor tool t failed: t exited with exit status: 1: Error: missing config"
         );
     }
 

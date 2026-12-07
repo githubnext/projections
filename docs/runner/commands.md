@@ -3,7 +3,8 @@
 ```sh
 projections explore                          # propose projections (VS Code's Explore view sweeps them)
 projections explore --list --json            # the candidates, running nothing
-projections explore --sweep --last 30        # each candidate on the last 30 merges, in the terminal
+projections explore --sweep --last 30        # each candidate on the last 30 changes, in the terminal
+projections explore --sweep --all            # every candidate, not 5 per extractor
 projections adopt prisma-schema --dry-run    # the definition and bookmarks it would write
 projections help agents ci                   # how your coding agent adds the GitHub Action to your CI
 
@@ -52,36 +53,79 @@ projections validate /tmp/services.extraction.json
   (**Projections: Explore Repository**, whose Explore view sweeps them); pass
   `--list` to print only the candidates. Pass `--sweep` to run every candidate
   and defined projection across the last `--last N` (default 20, maximum 100)
-  first-parent merges into the branch when merges make up at least half of
-  recent first-parent commits—or across first-parent commits for repositories
-  that squash or rebase. When none of those commits ends with a squash merge's
-  `(#N)`, as in a rebase-merged history, the sweep notes that each change is one
-  commit rather than one pull request. Each revision is extracted using the
-  working tree's definition with up to `--concurrency N` (default 2) extractors
-  in parallel, and results are ranked best signal first: projections that
-  changed on at most a quarter of changes (likely structural) appear ahead of
-  those that changed more often, those that changed on four in five or more
-  (likely noise), and those that never changed, followed by a summary of which
-  are worth a look. Fewer than four changes aren't judged. A change that only
-  updates version strings, such as a dependency or action bump, is marked
-  `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
-  Use `-p ID` to narrow the sweep, and `--json` to print the `projections.sweep`
-  document with each ready projection's `signal` (`rare`, `steady`, `unknown`,
-  `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. While
-  running, the sweep writes progress to standard error (one line per change when
-  stderr isn't a terminal). In a shallow clone, it notes how many changes are
-  missing from history and suggests `git fetch --unshallow`. At the end, it
-  prints how many extractions failed and the first reason, exiting nonzero if
-  all failed. Projections that run repository code are skipped unless `--trust`
-  is passed.
+  changes into the branch: its first-parent commits, each one change whether it
+  is a merge commit or a squash merge, so a history that mixes the two is swept
+  whole. When none of those commits ends with a squash merge's `(#N)`, as in a
+  rebase-merged history, the sweep notes that each change is one commit rather
+  than one pull request. Each revision is extracted using the working tree's
+  definition with up to `--concurrency N` (default 2) extractors in parallel,
+  and results are ranked best signal first: projections that changed on at most
+  a quarter of changes (likely structural) appear ahead of those that changed
+  more often, those that changed on four in five or more (likely noise), and
+  those that never changed, followed by a summary of which are worth a look.
+  Fewer than four changes aren't judged. A change with a `presence` (it adds or
+  removes what a projection describes, or lacks it on both sides) isn't judged,
+  adopt bookmarks it last, and the JSON row counts them. Of the rest, a
+  `versionOnly` change doesn't count and a `bot` change counts a quarter
+  ([Ranking](../design/onboarding-loop.md#sweeps)). An extractor that can show
+  several projects in one picture is proposed once for all of them (a monorepo's
+  TypeScript packages are one `typescript-public-api` candidate, listing them in
+  `basis.packages`). One that reads one project or file at a time is proposed
+  once per project, and the sweep tries only the 5 of an extractor's candidates
+  whose files the most of the swept changes touched, a count from `git diff`
+  alone; it lists the rest as not swept with their counts. `--all` sweeps every
+  candidate. Use `-p ID` to narrow the sweep, and `--json` to print the
+  `projections.sweep` document with `botChanges`, each change's `author` and
+  `bot`, and each ready projection's `signal` (`rare`, `steady`, `unknown`,
+  `noisy`, or `quiet`; `partial` when it failed on some changes and `failed`
+  when it failed on all of them, which are never read as `quiet` or `unknown`),
+  `changed`, `bots`, `versionOnly` and `failed` counts, `touched` for a capped
+  extractor's candidates, and `notSwept` (each left-out candidate's
+  `projection`, `extractor` and `touched` count); the text says `failed 13/20`.
+  That document comes only when the sweep ends, which can take many minutes in a
+  large repository; `--json-lines` writes the sweep as JSON Lines while it runs
+  instead, each line flushed as soon as it's finished, so a stopped or killed
+  sweep leaves the lines for what it finished. Discard a last line that doesn't
+  end in a newline: a sweep killed while writing it can leave it cut off. A
+  sweep whose reader goes away stops and fails. Each line has a `type`: `start`
+  (the `changes`, `botChanges`, `notSwept` and `notes`), `cell` (one projection
+  on one change), `projection` (a candidate once finished: at once when it can't
+  run, else after its last change, with its counts and `touched`; one that
+  stopped on timeouts comes as `timedOut` once the sweep ends) and finally
+  `summary` (the `--json` document). `--json` stays one document for the tools
+  that read it. While running, the sweep writes progress to standard error (one
+  line per change when stderr isn't a terminal). In a shallow clone, it says how
+  many changes history lacks and suggests `git fetch --unshallow`. On a busy
+  repository, where the last 100 changes may span only hours, pass `--since`
+  with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep `--last N`
+  changes spaced evenly since then. The sweep notes where the window starts
+  (resolved once) and how many changes it held. At the end, it prints how many
+  extractions failed and the first reason, exiting nonzero if all failed.
+  Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
-  changes where each moved the most—from a sweep of the last `--last N` changes,
-  by default as many as the latest `explore --sweep` covered (else 20)—to
-  `.projections-bookmarks.json`, writing the sweep's progress to standard error
-  as `explore --sweep` does. Pass `--dry-run` to preview the files without
-  writing them.
+  changes where each moved the most to `.projections-bookmarks.json`. It finds
+  them by sweeping `--last N` changes (spread across `--since` when given),
+  defaulting to the latest sweep's changes or the last 20, and writes the
+  sweep's progress to standard error as `explore --sweep` does. It reuses the
+  latest `explore --sweep` results for each pure projection (one whose
+  extractions depend only on the repository's files) whose definition digest,
+  change (the commits before and after) and CLI version still match, sweeping
+  only the rest (environmental and observed projections are always swept), and
+  notes what it reused on standard error and in `--json` output's `notes`. Each
+  `explore --sweep` keeps its results (each cell's status and counts, never the
+  extractions; failed cells aren't kept, so they are retried) in the per-user
+  cache as `sweeps/<repository>.results.json`, replacing the last sweep's: at
+  most 100 changes per projection swept, and none over 16 MiB. Deleting it is
+  always safe. It skips a change too large to read and bookmarks the next most
+  changed instead: one that changed more than 200 items, or whose picture would
+  have more steps than a renderer may declare (`rendererLimits.steps`, 1,000) or
+  draw more items than a host can filter (`rendererLimits.filterIds`, 20,000).
+  Each skipped change is reported on standard error and, with `--json`, in
+  `skipped` as `{projection, change, changes, reason, message}`, where `reason`
+  is `changes`, `steps` or `items`. Pass `--dry-run` to preview the files
+  without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,
@@ -101,12 +145,12 @@ projections validate /tmp/services.extraction.json
   For an existing projection, only the requested parts are added and only their
   definition fields are updated. Calling it without `ID` writes only the skill.
   It never overwrites existing projection files and never runs code. Because
-  `@githubnext/projections` isn't published to npm yet, custom renderers depend
-  on the tarball attached to this CLI's GitHub release by URL; setting
+  `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
+  depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
-  `DIR` (for instance, one built from a Git submodule), while a development
-  build from a clone (`npm run tools -- install`) uses a `file:` reference to
-  `dist/dogfood/githubnext-projections.tgz`.
+  `DIR` (for instance, one built from a Git submodule) and a development build
+  from a clone from its `dist/dogfood/`, by a relative `file:` path (a tarball
+  outside the repository is copied into the package's `vendor/` first).
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to
@@ -151,14 +195,15 @@ projections validate /tmp/services.extraction.json
   `execution.environment`, custom renderer bundles (and running dev servers),
   comparator files, tracked paths this platform can't write to disk (naming each
   one; see [Execution](execution.md)), the agent skill, and an available browser
-  for images and checks. It never runs repository code or modifies files, exits
-  nonzero if anything is missing, and supports `--json` for the
+  for images and checks, what `explore` says an adopted proposal still needs,
+  and Node package managers missing. It never runs repository code or modifies
+  files, exits nonzero if anything is missing, and supports `--json` for the
   `projections.doctor` document.
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only
-  if its key files changed since its last run there (`--force` reruns all steps;
-  `--step ID` selects specific ones). Requires `--trust` and supports `--json`
-  for the `projections.prepare` document. See
+  if its key files changed since its last run there or an earlier step ran
+  (`--force` reruns all steps; `--step ID` selects specific ones). Requires
+  `--trust` and supports `--json` for the `projections.prepare` document. See
   [Environments and workspaces](environments.md#environments-and-workspaces).
 - `workspace list` and `workspace clean` inspect the workspaces Projections
   keeps for toolchain extractions of other commits and delete any that aren't in
@@ -166,25 +211,25 @@ projections validate /tmp/services.extraction.json
 - `show [REVISION]` runs a projection's extractor on a single revision (the
   working tree by default) and prints the result. Specify the projection with
   `-p ID` (optional if the revision defines only one) or use `--all` to show
-  every defined projection. Pass `--definition-revision REV` to apply another
-  revision's definition so extractions across revisions can be compared later.
-  With `--from FILE`, `show` renders a saved extraction or comparison without
-  running an extractor; combined with `-p ID`, `FILE` is treated as raw
-  extractor stdout (even hand-written), which the working tree's definition
-  normalizes, digests, and validates. Pass `--png FILE` to also render an image
-  (see [Images](#images)).
+  every defined projection. A revision without it uses the working tree's
+  definition, with a note; `--definition-revision REV` applies another's. With
+  `--from FILE`, `show` renders a saved extraction or comparison without running
+  an extractor; combined with `-p ID`, `FILE` is treated as raw extractor stdout
+  (even hand-written), which the working tree's definition normalizes, digests,
+  and validates. Pass `--png FILE` to also render an image (see
+  [Images](#images)).
 - `compare <BASE>[..<HEAD>]` extracts both revisions using one definition, runs
   the comparator, and prints the comparison. Passing a single revision compares
   it with the working tree; `<BASE>...<HEAD>` starts at their merge base; an
-  empty side defaults to `HEAD`, just like Git. Use `-p ID` for one projection
-  or `--all` for every projection defined in either revision. Choose which
-  revision's definition and component code apply to both sides with
-  `--definition base|head`, or pick another revision with
-  `--definition-revision REV` (such as `working-tree` to test uncommitted
-  projection code against real history). To compare saved extractions without
-  running extractors, pass
-  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`. Add
-  `--png FILE` to render an image too.
+  empty side defaults to `HEAD`, as in Git. Use `-p ID` for one projection or
+  `--all` for every one either revision defines. `--definition base|head`
+  chooses which revision's definition and component code apply to both sides,
+  and `--definition-revision REV` picks another revision (`working-tree` tests
+  uncommitted projection code on real history). When neither revision defines
+  the projection (as right after `adopt`), the working tree's definition
+  applies, with a note. To compare saved extractions without extracting, pass
+  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`.
+  `--png FILE` also renders an image.
 - `list` prints the validated definitions at `--revision` (working tree by
   default) along with `requiresTrust` and `rendererRequiresTrust`, without
   running any code. `defaults` indicates when the working tree has no authored
@@ -295,29 +340,37 @@ counts, and each step in order with its changes (`Added`, `Removed`, `Changed`,
 
 Pass `--json` to print the structured document instead: `projections.extraction`
 (version 0), `projections.comparison` (version 0), or—for `--all` and
-`bookmark run`—`projections.batch` (version 0). Pass `--output FILE` to write
-that JSON to a new file (never overwriting an existing one), pretty-printed with
-two-space indentation (falling back to compact JSON only if needed to fit the
-size limits) and printing nothing to stdout. Comparison documents include
-definition notices in `notices` (omitted when empty), as do batch items; in JSON
-modes, notices are also echoed to stderr as `projections: note: ...`.
+`bookmark run`—`projections.batch` (version 0). Every command's `--json`
+document names its kind in `format` and its version in `version`, and has a
+published schema: the saved documents' and, for the rest,
+`https://schemas.projections.githubnext.com/cli/<name>/v0.json` (see
+[the schema reference](../reference/schemas/README.md)). The exceptions are
+`validate --json`, whose `format` names the validated document, and a `view`
+command the viewer refused, which prints `{"error": …}`. Pass `--output FILE` to
+write that JSON to a new file (never overwriting an existing one),
+pretty-printed with two-space indentation (falling back to compact JSON only if
+needed to fit the size limits) and printing nothing to stdout. Comparison
+documents include definition notices in `notices` (omitted when empty), as do
+batch items; in JSON modes, notices are also echoed to stderr as
+`projections: note: ...`.
 
 If a declared input (a file, folder, or glob named in a built-in's `inputs`)
 does not exist at a revision, the built-in produces an empty extraction and
 records the path in `missingInputs` instead of failing. In a comparison,
-`compare` then shows the contents as added (if missing before) or removed (if
-missing after) with a notice naming the input and revision. `show` prints a
-note, and explains that the projection has nothing to show when the extraction
-is empty. `check` still fails its extraction step, since a missing input at the
-checked revision is a misconfiguration. An input file that exists but fails to
-parse remains an error.
+`compare` notes the missing input, and its contents show as added or removed.
+When that side's subject is absent (`presence: "absent"`, or inferred for an
+empty extraction that omits it), the notice says the change adds or removes it
+("`ci.yml` is new at `d0c4770e` …"), and one line replaces the status counts
+("Added in this change: 7 items."). `show` says when the projection has nothing
+to show. `check` still fails its extraction step; when the subject is absent, it
+says the projection describes nothing there. An input file that exists but fails
+to parse remains an error.
 
 ## Images
 
 Pass `--png FILE` to `show` or `compare` to save a PNG of what the Inspector
-renders—useful for READMEs, pull request comments, or anywhere that displays
-images but cannot run a live renderer. Normal text (or JSON) output is still
-printed as usual:
+renders, for READMEs, pull request comments, or anywhere that shows images but
+can't run a renderer. Text (or JSON) output still prints as usual:
 
 ```sh
 projections show -p files --png files.png                          # the working tree
@@ -348,7 +401,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
-| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). In card mode, the image hugs the content. Without `--height`, it grows to fit (up to 4096 CSS pixels and 8192 device pixels) and prints a note if the content still doesn't fit. Passing `--height` sets the maximum height and clips taller content. |
+| `--width N`, `--height N` | fitted, `800` | Viewport dimensions in CSS pixels (64–4096). Without `--width`, a card fits content that 1280 would cut off (see below). A given `--width` is kept, with a warning if it cuts the content off. The card hugs the content's height: without `--height` it grows to fit (up to 4096 CSS pixels), with a note or warning if it still doesn't; `--height` caps it. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
@@ -356,10 +409,18 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--browser PATH` | | Path to the browser executable (see below). |
 | `--timeout SECONDS` | `60`, plus a second for every five entities (at most 600) | Maximum time the renderer has to finish painting. |
 
+**Wide content.** Without `--width`, a card image is 1280 pixels wide unless the
+renderer would cut its content off at that width. Then the image is drawn again
+as wide as the content at its own size, up to 4000 CSS pixels (and 8192 device
+pixels), and wider content is scaled down to fit rather than cut off, however
+wide it is. Below 60% of its size, where body text drops under the 8 pixels a
+renderer ever opens at, a warning names the projection and suggests `--entity`
+or `--focus` to narrow the view. `--frames` keeps 1280.
+
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options
 behave as usual. `projections check --png FILE` renders a projection the same
-way.
+way, at a fixed 1280 × 800.
 
 **Animations.** Passing `--frames DIR` captures an animated comparison exactly
 as the viewer loops it at 1× speed: forward from base to head, a hold, backward
@@ -400,10 +461,21 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `msedge.exe` on Windows), and finally standard install paths
 (`/Applications/*.app` on macOS, Program Files and local AppData on Windows,
 `/opt/google/chrome` on Linux). If none is found, the command fails and mentions
-`--browser`. GitHub-hosted runners include Chrome out of the box. Because the
-CLI never disables the browser's sandbox, Chrome will refuse to launch as root
-(such as inside a container)—run the command as a regular user.
-`projections doctor` warns if run as root.
+`--browser`. GitHub-hosted runners include Chrome out of the box.
+
+**Running as root.** The browser keeps its sandbox unless you turn it off, and
+Chrome refuses to launch as root (such as inside a container) with its sandbox
+on. Run the command as a regular user where you can. Where you can't, opt in
+with `--browser-no-sandbox` (on `check` and on `--png`) or by setting
+`PROJECTIONS_BROWSER_NO_SANDBOX=1`, which every command that starts a browser
+reads, including `serve` and the MCP server. The CLI never turns the sandbox off
+on its own, and prints a warning when it does. The trade-off: with the sandbox
+off, a custom renderer from the repository still runs in its sandboxed frame,
+but without the browser's process isolation, so a renderer that exploits a
+browser bug reaches the machine with the rights of the user running projections
+(root, here). Turn it off only where the container or virtual machine is itself
+the isolation, and pair it with `--trust` only for code you have reviewed.
+`projections doctor` warns if run as root, or when the variable is set.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host
@@ -456,6 +528,9 @@ launches; different machines, browser versions, or system fonts can vary more.
 
 **Not SVG.** Image output is raster-only. Because renderers are untrusted code
 running inside sandboxed frames, an SVG they emit could contain scripts,
-external references, or markup that escapes its frame. Supporting safe vector
-export would require a sanitizer and a dedicated vector renderer contract, which
-remains future work.
+external references, or markup that escapes its frame. Safe vector export would
+need a sanitizer and a dedicated vector renderer contract, which is future work.
+
+## HTML pages
+
+For an interactive page, pass `--html FILE`: see [HTML pages](html-pages.md).

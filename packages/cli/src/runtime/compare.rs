@@ -57,6 +57,57 @@ impl Runner {
         self.compare_from(id, &before, &after, source)
     }
 
+    /// Compares two revisions with the base revision's definition or, when
+    /// neither revision defines the projection, the working tree's, saying so,
+    /// as bookmarks do: a projection adopted but not yet committed still
+    /// explains history. A definition either revision has is read from there,
+    /// so a committed definition applies as before. Also returns whether the
+    /// working tree's definition applied.
+    pub fn compare_by_default(&self, id: &str, before: &str, after: &str) -> Result<(Compared, bool)> {
+        let before = self.capture(before)?;
+        let after = self.capture(after)?;
+        if let Some(program) = self.fallback_definition(id, &[&before, &after])? {
+            let reason = format!("Neither revision defines projection {id}, so both were extracted with the working tree's definition.");
+            return Ok((
+                self.compare_using_from(id, &before, &after, &program, WORKING_TREE, Some(reason))?,
+                true,
+            ));
+        }
+        Ok((self.compare_from(id, &before, &after, DefinitionSource::Base)?, false))
+    }
+
+    /// [`Runner::show`], except that without `definition_reference` a
+    /// revision that doesn't define the projection is extracted with the
+    /// working tree's definition, as `compare_by_default` does: a projection
+    /// just defined still shows history. Also returns the notice saying so.
+    pub fn show_by_default(&self, id: &str, reference: &str, definition_reference: Option<&str>) -> Result<(Value, Option<String>)> {
+        if definition_reference.is_some() {
+            return Ok((self.show(id, reference, definition_reference)?, None));
+        }
+        let examined = self.capture(reference)?;
+        let Some(program) = self.fallback_definition(id, &[&examined])? else {
+            return Ok((self.show_from(&examined, &examined, id)?, None));
+        };
+        let notice = format!("{reference} doesn't define projection {id}, so it was extracted with the working tree's definition.");
+        Ok((self.show_from(&examined, &program, id)?, Some(notice)))
+    }
+
+    /// The working tree, to extract `revisions` with when none of them defines
+    /// projection `id` and the working tree does. A bare repository has no
+    /// working tree to fall back to: the usual diagnostic says what would work.
+    pub(super) fn fallback_definition(&self, id: &str, revisions: &[&Revision]) -> Result<Option<Revision>> {
+        if self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? == "true" {
+            return Ok(None);
+        }
+        for revision in revisions {
+            if self.defines(revision, id)? {
+                return Ok(None);
+            }
+        }
+        let program = self.capture(WORKING_TREE)?;
+        Ok(self.defines(&program, id)?.then_some(program))
+    }
+
     /// Compares two revisions with the definition and component code of a
     /// third, `definition_reference` (for example `working-tree`), so
     /// uncommitted projection code can be tried on real history.
@@ -82,7 +133,7 @@ impl Runner {
         let definition = self
             .definition(program, id)
             .with_context(|| format!("Projection {id} is not defined at {definition_reference}"))?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::Both)?;
         let rules = self.comparator_bytes(&definition, program)?;
         let mut notices = vec![reason.unwrap_or_else(|| {
             format!(
@@ -97,6 +148,7 @@ impl Runner {
             rules.as_deref(),
         )?;
         notices.extend(artifact::notices(&document));
+        notices.extend(super::install_notices(&self.take_install_failures()));
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }
@@ -128,7 +180,7 @@ impl Runner {
         let definition = self
             .definition(program, id)
             .map_err(|error| error.context(self.undefined_advice(id, other, sides)))?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::Both)?;
         let digest = self.definition_digest(&definition, program)?;
         let mut notices: Vec<String> = self.definition_notice(id, &definition, &digest, other, sides).into_iter().collect();
         notices.extend(skipped_notice([before, after], &definition));
@@ -139,6 +191,7 @@ impl Runner {
             rules.as_deref(),
         )?;
         notices.extend(artifact::notices(&document));
+        notices.extend(super::install_notices(&self.take_install_failures()));
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }
@@ -194,7 +247,7 @@ impl Runner {
             Ok(other_digest) if other_digest == digest => None,
             _ => Some(format!(
                 "The {other_side} revision changes the component code of projection {shown} (declared sources: {}). {advice}",
-                artifact::definition_sources(definition)
+                artifact::extraction_sources(definition)
                     .iter()
                     .map(|source| code(source))
                     .collect::<Vec<_>>()

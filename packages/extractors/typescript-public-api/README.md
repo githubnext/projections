@@ -11,6 +11,18 @@ Discovery precedence:
    precedence over runtime conditions), or `types`/`typings` when `exports` is
    absent.
 
+Format conditions (`import`, `require`, `module`, `module-sync`, `default`) and
+type conditions (`types`, `types@<range>`) never label an entry; their sources
+are combined under the subpath. Any other condition (`react-server`, `node`,
+`browser`) that resolves to a different source than the default is its own
+entry, its subpath labelled with the conditions leading to it:
+`./query (react-server)`, or `. (react-server, node)` when nested. A condition
+resolving to the same sources as the default, or as its enclosing condition,
+adds nothing; a subpath whose conditions all resolve to the same sources is one
+unlabelled entry, default or not. TypeScript takes the first matching key, so a
+condition after `types` or `default` is never reached and adds nothing. Labelled
+subpaths are valid `inputs.entrypoints` keys.
+
 Example:
 
 ```json
@@ -27,6 +39,12 @@ Example:
 }
 ```
 
+One definition can show several packages' APIs in one picture: list each
+package's tsconfig in `inputs.tsconfigs` and, when they need explicit entry
+points, give `inputs.entrypoints` as an array of subpath maps, one per package
+(`[{".": "packages/a/src/index.ts"}, {".": "packages/b/src/index.ts"}]`).
+`projections explore` proposes one such definition for a repository's packages.
+
 `inputs.tsconfig` may sit anywhere in the repository, beside the definition for
 example: its `include` and `files` resolve relative to its own directory, as the
 compiler resolves them, so `"include": ["../../../packages/client/src"]` selects
@@ -35,12 +53,19 @@ entry points and their covering tsconfig's ambient declarations (`.d.ts` files
 and files with `declare global`), with that tsconfig's options, so only what
 they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
-file the tsconfig includes is checked, and an unresolved module fails the
-extraction with a hint to set `inputs.entrypoints`. When `inputs.tsconfig` is
-omitted, each entry point is checked under the nearest `tsconfig.json` above it
-only, so its `paths` and `baseUrl` apply, or under the default options if there
-is none. A tsconfig inside a package selects only that package's API, even if it
-includes sources from another package.
+file the tsconfig includes is checked. An error in an entry point or a file
+declaring the public API, or an unresolved type in a signature, fails extraction
+and suggests `inputs.entrypoints`. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
+declaration file it skips under `skipLibCheck`. A type is unresolved when the
+checker can't resolve its name or module; without `noImplicitAny`, a name
+imported from a module that resolves to JavaScript without declarations is
+`any`, as TypeScript types it. Other errors don't reach the API's types; they
+are printed as a warning and listed in `metadata.limitations`. When
+`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+`tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
+default options if there is none. A tsconfig inside a package selects only that
+package's API, even if it includes sources from another package.
 
 Project references resolve like an editor: imports read a referenced project's
 source files without built declarations, and a `composite` project does not have
@@ -48,17 +73,31 @@ to list every file its roots import. Referenced projects are dependencies, not
 part of the API, unless a solution tsconfig (`"files": []` with `references`)
 selects them.
 
-Export wildcard targets match sources in the selected program and substitute the
-matched segment into the public subpath. JavaScript targets can resolve
-same-stem TS/declaration files. Subpaths exporting only data or styles
-(`./package.json`, `./styles.css`) are skipped. Build-output targets like
-`dist/index.d.mts` (present only if committed) map back to sources via a
-tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
-directory), or via `package.json` `typesVersions`. Sources are never guessed
-from directory names; if nothing maps a target, the error says so and suggests
-source entrypoints. Conditional surfaces are combined, and conflicting
-definitions of the same public export fail instead of arbitrarily choosing one
-condition. Unsupported/unresolvable export targets need explicit entrypoints.
+Export wildcard targets match modules in the selected program and substitute the
+matched text, which may span directories as in Node's subpath patterns, into the
+public subpath. Tests (`*.test.*`, `*.spec.*`), files in tests or tooling
+directories under the pattern (`__tests__`, `fixtures`, `scripts` and the like)
+and declaration files a pattern of sources (`*.ts`) catches aren't the package's
+API, so they are left out. A wildcard reaches a declaration through every module
+that re-exports it, but reports it once: under a subpath of its own when one
+exports it, else under the wildcard subpath of the module declaring it, else
+under the first that re-exports it. `inputs.entrypoints` takes a pattern too
+(`{"./*": "packages/client/src/*.ts"}`), expanded the same way, so a package
+exposing every module is one entry rather than one per file, beside any fixed
+subpaths. A revision where such a pattern matches no files records it as a
+missing input. A types entry that isn't a module but a bundle of ambient module
+declarations (`declare module "pkg" { … }`, `declare module "pkg/sub" { … }`, as
+dts-buddy writes) gives each subpath the block declaring its specifier, the
+package name followed by the subpath. JavaScript targets can resolve same-stem
+TS/declaration files. Subpaths exporting only data or styles (`./package.json`,
+`./styles.css`) are skipped. Build-output targets like `dist/index.d.mts`
+(present only if committed) map back to sources via a tsconfig's `outDir` or
+`declarationDir` and `rootDir` (or the common source directory), or via
+`package.json` `typesVersions`. Sources are never guessed from directory names;
+if nothing maps a target, the error says so and suggests source entrypoints.
+Format conditions' surfaces are combined, and conflicting definitions of the
+same public export fail instead of arbitrarily choosing one condition.
+Unsupported/unresolvable export targets need explicit entrypoints.
 
 Export IDs comprise package name, public subpath and exported name, not
 declaration filenames. Reexports and import aliases resolve through the checker.

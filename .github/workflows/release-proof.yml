@@ -5,7 +5,7 @@ name: Release proof
 # .sha256. Beside it, the VS Code extension is packaged with that executable
 # inside, installed by VS Code's own CLI, and published as
 # projections-vscode-<version>-<target>.vsix (not on the Marketplace), with its
-# .sha256. The package job packs @githubnext/projections, which renderers depend
+# .sha256. The package job packs @githubnext/projections-sdk, which renderers depend
 # on by the release asset's URL until npm publishing is approved
 # (docs/contracts/packages.md), and proves it with the release's Linux executable;
 # it too is attached with its .sha256. dist hosts and announces the release only
@@ -133,13 +133,15 @@ jobs:
           node-version-file: .node-version
       - name: Check the version
         shell: bash
+        # Only the tag, not the plan: the plan carries the release notes twice, and a release's notes can exceed
+        # Linux's 128 KiB limit on one environment variable, which fails the step before it starts.
         env:
-          PLAN: ${{ inputs.plan }}
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
           # Every shipped manifest carries the tag's version (docs/maintainers/releasing.md). A dry run has no tag.
-          tag=$(jq -r '.announcement_tag // empty' <<< "$PLAN")
+          tag="$TAG"
           npm run --silent tools -- version ${tag:+--tag "$tag"}
       - name: Build and pack the package
         shell: bash

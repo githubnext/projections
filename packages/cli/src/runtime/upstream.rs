@@ -13,14 +13,22 @@ impl Runner {
     /// ordinary built-in extraction (`<id>.<name>`), so it is trust-gated,
     /// supervised and cached like any other.
     pub(super) fn upstream(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Option<Value>> {
+        Ok(self.upstream_runs(examined, definition, program)?.0)
+    }
+
+    /// [`Runner::upstream`], and each upstream extraction's
+    /// `provenance.execution`, which says whether it went stale and which build
+    /// outputs it read.
+    pub(super) fn upstream_runs(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<(Option<Value>, Vec<Value>)> {
         let Some(entries) = definition["extractor"]["upstream"].as_object() else {
-            return Ok(None);
+            return Ok((None, Vec::new()));
         };
         ensure!(
             self.isolation.is_none(),
             "Container mode runs repository-owned executables only, so extractor.upstream, which names built-in extractors, isn't available in it"
         );
         let mut extractions = Map::new();
+        let mut runs = Vec::new();
         for (name, entry) in entries {
             let upstream = upstream_definition(definition, name, entry)?;
             let document = self.extract(examined, &upstream, program).with_context(|| {
@@ -29,11 +37,12 @@ impl Runner {
                     upstream["extractor"].as_str().unwrap_or_default()
                 )
             })?;
+            runs.push(document["provenance"]["execution"].clone());
             extractions.insert(name.clone(), document["extraction"].clone());
         }
         // The nested extractions set the current revision to the same one.
         *self.current.lock().expect("revision lock") = examined.repository.clone();
-        Ok(Some(Value::Object(extractions)))
+        Ok((Some(Value::Object(extractions)), runs))
     }
 }
 
@@ -55,7 +64,8 @@ fn upstream_definition(definition: &Value, name: &str, entry: &Value) -> Result<
         upstream["inputs"] = inputs.clone();
     }
     let mut execution = Map::new();
-    for key in ["scope", "timeoutMs"] {
+    // The downstream definition's size limits hold its upstream extractions too.
+    for key in ["scope", "buildOutputs", "timeoutMs", "maxOutputBytes", "maxEntities"] {
         if let Some(value) = definition["execution"].get(key) {
             execution.insert(key.to_owned(), value.clone());
         }
@@ -71,11 +81,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_upstream_built_in_runs_with_its_own_inputs_and_the_downstream_scope_and_timeout() {
+    fn an_upstream_built_in_runs_with_its_own_inputs_and_the_downstream_scope_timeout_and_limits() {
         let definition = json!({
             "id": "topology", "renderer": "graph",
             "extractor": {"command": ["node", "x.mjs"]},
-            "execution": {"scope": ["crates"], "timeoutMs": 60000, "network": true, "environment": ["HOME"]},
+            "execution": {"scope": ["crates"], "timeoutMs": 60000, "network": true, "environment": ["HOME"],
+                "maxOutputBytes": 100_000_000, "maxEntities": 120_000},
         });
         let upstream = upstream_definition(
             &definition,
@@ -87,7 +98,8 @@ mod tests {
             upstream,
             json!({
                 "id": "topology.crates", "extractor": "cargo-dependencies", "renderer": "dependencies",
-                "inputs": {"a": 1}, "execution": {"scope": ["crates"], "timeoutMs": 60000},
+                "inputs": {"a": 1},
+                "execution": {"scope": ["crates"], "timeoutMs": 60000, "maxOutputBytes": 100_000_000, "maxEntities": 120_000},
             })
         );
         let bare = upstream_definition(&json!({"id": "t"}), "npm", &json!({"extractor": "workspace-dependencies"})).unwrap();

@@ -8,7 +8,8 @@ export const projectionDefaulted = new Set(['compare', 'check', 'open_projection
 
 /** The tab's projection, for a tool that omitted it; returns the note. */
 function projectionNote(tool: string, args: Record<string, unknown>, tab: TabDefaults, named: string): string | undefined {
-  if (!projectionDefaulted.has(tool)) return undefined
+  // A saved document is its own projection.
+  if (!projectionDefaulted.has(tool) || typeof args.document === 'string') return undefined
   if (tool === 'check' && !Array.isArray(args.projections)) {
     args.projections = [tab.projection]
     return `Checked the projection ${named} shows (${tab.projection}); name projections to check others.`

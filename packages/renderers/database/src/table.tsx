@@ -1,7 +1,7 @@
 import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {changeMark, classifyChange, describeChange, isChanged, isFold} from '@githubnext/projections-renderer-kit'
+import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
 import {ChangeStatus, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
@@ -10,6 +10,7 @@ import {baseType, columnType, declaredType} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
+import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 
 /** What every row of one card is drawn with. */
 interface Card {
@@ -154,15 +155,29 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
 }
 
 /** A column's key marker: the single-column key or foreign-key constraint it stands for, selectable, with its own status. */
-function Marker({card, marker, tint, emphasis}: {card: Card; marker: FrameColumn['marker']; tint: number; emphasis: number}) {
+function Marker({
+  card,
+  marker,
+  tint,
+  emphasis,
+  part = false,
+}: {
+  card: Card
+  marker: FrameColumn['marker']
+  tint: number
+  emphasis: number
+  /** The key's change is its column's: drawn as a part of the row's change, in its text color, not a change of its own. */
+  part?: boolean
+}) {
   const {props} = card
   const markerChange = marker?.change
+  const changed = tint > 0.01 ? classifyChange(markerChange!) : undefined
   return (
     <span
-      className={`database-key${marker?.key ? ' database-marker' : ''}${marker?.key && props.selectedId === marker.key ? ' selected' : ''}`}
+      className={`database-key${marker?.key ? ' database-marker' : ''}${part && changed ? ' database-marker-part' : ''}${marker?.key && props.selectedId === marker.key ? ' selected' : ''}`}
       title={marker?.title}
       {...(marker?.key ? {'data-entity-id': marker.key, onClick: select(props, marker.key)} : {})}
-      data-change={tint > 0.01 ? classifyChange(markerChange!) : undefined}
+      data-change={part ? undefined : changed}
       style={{'--emphasis': tint} as CSSProperties}
     >
       {marker && (
@@ -206,18 +221,46 @@ function FoldRow({card, row}: {card: Card; row: FrameColumn}) {
         }}
         title={open ? label : `Show ${label[0]!.toLowerCase()}${label.slice(1)}`}
       >
-        <svg className="database-fold-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path
-            d={open ? 'M5 3l3 3 3-3M5 13l3-3 3 3' : 'M5 6l3-3 3 3M5 10l3 3 3-3'}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <FoldIcon open={open} />
         <span>{label}</span>
       </button>
+    </div>
+  )
+}
+
+/**
+ * Rows of a table that stays, removed (or added) together, folded into one row in their style (`useMassFolds`):
+ * "14 columns removed", a button that opens them in place; open, "Hide 14 removed columns" below them, which folds
+ * them again. Closed, it presents them to the host.
+ */
+function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
+  const {props, rowBadges} = card
+  const {change: fold, entity: version, top, height, opacity} = row
+  const open = isOpenFold(version)
+  const emphasis = props.emphasis(fold)
+  const marked = mark(card, fold, undefined, emphasis)
+  return (
+    // As wide as the card, the whole row opens or closes the fold, as its button does.
+    <div
+      role="presentation"
+      onClick={select(props, fold.id)}
+      data-entity-id={fold.id}
+      {...useFoldAttributes(version)}
+      className={`database-column database-row database-mass-fold-row${props.selectedId === fold.id ? ' selected' : ''}${marked.className}`}
+      style={{top, height, opacity, ...marked.style}}
+      {...marked.attributes}
+    >
+      <button
+        type="button"
+        className="database-fold-button"
+        aria-expanded={open}
+        title={open ? version.label : `Show ${version.label}`}
+        onClick={select(props, fold.id)}
+      >
+        <FoldIcon open={open} />
+        <span className="pk-label">{version.label}</span>
+      </button>
+      <GlyphStatus change={fold} emphasis={rowBadges ? emphasis : 0} />
     </div>
   )
 }
@@ -235,6 +278,15 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const markerChanged = markerChange !== undefined && isChanged(markerChange)
   const markerEmphasis = markerChanged ? props.emphasis(markerChange) : 0
   const markerTint = rowBadges ? markerEmphasis : 0
+  // A key that arrives or leaves with its column is part of the column's change, which the row's fill shows: marked as a
+  // change of its own, it would make the row one holding changes, drawn neutral (the kit never nests change colors), so an
+  // added foreign-key column would read as unchanged. It is drawn at the row's text strength instead.
+  // Only an arrival or departure: a key modified or renamed beside its column's own change keeps its own mark.
+  const withColumn =
+    markerChanged &&
+    (column.status === 'added' || column.status === 'removed') &&
+    markerChange.status === column.status &&
+    classifyChange(markerChange) === classifyChange(column)
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
   const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)
@@ -255,7 +307,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
       {content(
         card,
         <>
-          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} />
+          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
@@ -325,7 +377,53 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
   )
 }
 
+/**
+ * Cards removed (or added) together, folded into one card in their style (`useMassFolds`): its header alone, "48
+ * tables removed", a button that opens them in place; open, "Hide 48 removed tables", which folds them again. Closed, it
+ * presents them, their rows and their links to the host.
+ */
+function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean}) {
+  const {change, entity, box, header, status, opacity} = table
+  const open = isOpenFold(entity)
+  const emphasis = props.emphasis(change)
+  return (
+    <section
+      className={`database-table pk-frame database-mass-fold${props.selectedId === change.id ? ' selected' : ''}`}
+      aria-label={entity.label}
+      data-entity-id={change.id}
+      {...useFoldAttributes(entity)}
+      style={{left: box.x, top: box.y, width: box.width, height: box.height, opacity, ...(diff ? {'--emphasis': emphasis} : {})}}
+      {...(diff ? changeMark(change) : {})}
+    >
+      {/* The card is its header: a click anywhere on it opens or closes the fold, as its button does. */}
+      <header
+        role="presentation"
+        onClick={select(props, change.id)}
+        className="database-row"
+        style={{height: `calc(${header}px - var(--projections-border-width))`, '--database-status-width': `${status}px`} as CSSProperties}
+      >
+        <button
+          type="button"
+          className="database-fold-button"
+          aria-expanded={open}
+          title={open ? entity.label : `Show ${entity.label}`}
+          onClick={select(props, change.id)}
+        >
+          <FoldIcon open={open} />
+          <span className="database-name pk-label">{entity.label}</span>
+        </button>
+        <ChangeStatus change={change} emphasis={emphasis} className={`database-status${status ? '' : ' empty'}`} />
+      </header>
+    </section>
+  )
+}
+
 export function Table({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
+  if (isMassFold(table.change.id)) return <MassFoldCard table={table} props={props} diff={diff} />
+  return <SchemaCard table={table} props={props} diff={diff} wrap={wrap} />
+}
+
+function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
   const {change, entity, box, header, status, opacity, columns} = table
   // Rows of a wholly added or removed table share its status rather than repeating it; the diff marks every row.
   const survives = change.before !== undefined && change.after !== undefined
@@ -361,7 +459,9 @@ export function Table({table, props, diff, wrap}: {table: SchemaFrame['tables'][
       {/* The name is data, shown whole: the card is sized for it, and where the frame is too narrow it wraps, with the kind and status under it. */}
       <CardHeader card={card} entity={entity} header={header} status={status} />
       {columns.map(row =>
-        isFold(row.change.id) ? (
+        isMassFold(row.change.id) ? (
+          <MassFoldRow key={row.change.id} card={card} row={row} />
+        ) : isFold(row.change.id) ? (
           <FoldRow key={row.change.id} card={card} row={row} />
         ) : row.kind === 'value' ? (
           <ValueRow key={row.change.id} card={card} row={row} />

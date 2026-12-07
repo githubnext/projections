@@ -1,5 +1,5 @@
 // `install`: builds this checkout and installs it for early access, without waiting for a registry or the Marketplace:
-// the `projections` CLI linked onto PATH, the VS Code extension (with that CLI inside) and `@githubnext/projections`
+// the `projections` CLI linked onto PATH, the VS Code extension (with that CLI inside) and `@githubnext/projections-sdk`
 // packed to a fixed path that renderer projects reference with `file:`.
 import {
   copyFileSync,
@@ -25,6 +25,7 @@ import {
   EXTENSION_ID,
   findEditor,
   firstOnPath,
+  formerPackage,
   fromInvocation,
   onPathList,
   PACKAGE,
@@ -92,7 +93,7 @@ export function selectParts(only: readonly string[] | undefined): Part[] {
   return wanted.length ? parts.filter(part => wanted.includes(part)) : [...parts]
 }
 
-/** The workspaces `@githubnext/projections` is built from, in dependency order. */
+/** The workspaces `@githubnext/projections-sdk` is built from, in dependency order. */
 function packageBuildOrder(root: string): string[] {
   const units = loadUnits(root)
   const byPath = new Map(units.map(unit => [unit.path, unit]))
@@ -155,6 +156,10 @@ export async function installReport(root: string, options: InstallOptions, progr
   if (project && !existsSync(join(project, 'package.json'))) {
     throw new UsageError(`${project} has no package.json`, `--project names the renderer package that depends on ${PACKAGE}`)
   }
+  // A renderer still on the SDK's former name would have npm install it too, from a tarball that no longer exists.
+  const projectManifest = project === undefined ? undefined : readJson<Parameters<typeof formerPackage>[0]>(project, 'package.json')
+  const former = project === undefined || projectManifest === undefined ? undefined : formerPackage(projectManifest, project)
+  if (former !== undefined) throw new UsageError(former.message, former.hint)
   if (project && !selected.includes('npm') && !existsSync(join(root, TARBALL)) && !options.dryRun) {
     throw new UsageError(`--project needs ${TARBALL}, which isn't packed yet`, 'Include npm in --only')
   }

@@ -13,6 +13,7 @@ removed.
 - Drawn by default with: [`graph`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `*.scip`, `**/*.scip`
 
 <!-- end generated: facts -->
@@ -28,8 +29,12 @@ JavaScript, Rust, Go, Python, Java and other JVM languages, C and C++, Ruby,
 .NET).
 
 Running an indexer executes project tooling, so it requires `--trust`; reading a
-pre-generated index already in the revision does not. This extractor works at
-the file level—for package-level graphs, see
+pre-generated index already in the revision does not. `projections explore`
+proposes it once for each `.scip` index the repository tracks, reading that
+index (`index`) with `root` set to the directory its documents are under: the
+index's own directory, or the nearest one above it. When the index can't be
+read, or no such directory holds its documents, the proposal asks you to set
+`root`. This extractor works at the file level—for package-level graphs, see
 [`workspace-dependencies`](workspace-dependencies.md) or
 [`cargo-dependencies`](cargo-dependencies.md), and for package exports, see
 [`typescript-public-api`](typescript-public-api.md) and its sibling API
@@ -56,17 +61,29 @@ inputs:
   revision in a temporary copy, the extractor borrows your checkout's
   `node_modules` folders during indexing so external types resolve normally;
   indexers for other ecosystems locate their caches through variables you allow
-  in `execution.environment`. Because indexing often exceeds the default
-  30-second limit, raise the timeout:
+  in `execution.environment`. Indexing gets three minutes by default; a larger
+  project may need up to five:
 
   ```json
-  "execution": {"timeoutMs": 120000}
+  "execution": {"timeoutMs": 300000}
   ```
 
-- **`index`** — a repository-relative `.scip` file committed in the revision
-  (for example, one generated in CI). Nothing executes, though the index must
-  match the revision: referencing a document that doesn't exist in that revision
-  fails with an error so a stale index never misleads you.
+- **`index`** — a repository-relative `.scip` file in the revision. Nothing
+  executes, though the index must match the revision: referencing a document
+  that doesn't exist in that revision fails with an error so a stale index never
+  misleads you. Either commit it, or generate it in CI before the Projections
+  step and declare it as
+  [build output](../../runner/execution.md#build-outputs), so it's read even
+  though Git ignores it:
+
+  ```json
+  "inputs": {"index": "index.scip"},
+  "execution": {"buildOutputs": ["index.scip"]}
+  ```
+
+  Where the revision isn't extracted in place, such as an older commit, a
+  declared index is unavailable and the extraction fails with
+  `BUILD_OUTPUTS_UNAVAILABLE` instead of showing no references.
 
 Any use of a symbol defined in another indexed repository file (including
 imports) counts as a reference. Every file that references or is referenced by

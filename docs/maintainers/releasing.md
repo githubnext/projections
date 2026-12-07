@@ -12,9 +12,15 @@ the rule is automatic and needs no manual allowlist:
 
 - The Cargo workspace's `[workspace.package] version` in `Cargo.toml`, inherited
   by every crate in `packages/` via `version.workspace = true`. This is the
-  version `projections --version` prints and the version dist releases.
+  version dist releases, and the version `projections --version` prints when the
+  CLI is built from that release's commit (tagged `v<version>`). Built from any
+  other commit, the CLI prints `<next>-dev.<commit>`, such as
+  `0.3.4-dev.57230f1` after `0.3.3`: the next patch, or the release named by
+  `PROJECTIONS_NEXT_VERSION` at build time, and the seven-character commit.
+  `npm run tools -- install` packs the SDK and the VS Code extension under the
+  same version (adding `.dirty.<timestamp>` for uncommitted changes).
 - The `version` field of every npm workspace in `packages/` —
-  `@githubnext/projections` (`packages/sdk`), the renderers along with their
+  `@githubnext/projections-sdk` (`packages/sdk`), the renderers along with their
   harness and testing workspaces, the host, the Inspector, the schemas, the
   JavaScript packages for the Engine and comparator runtime, the CLI wrapper,
   the VS Code extension (whose `.vsix` is named
@@ -70,9 +76,9 @@ fails and prints the exact file and line.
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
 release workflow also runs it against the release tag before building (in the
-release inputs job), before packing `@githubnext/projections` (in the release
-proof), and before publishing to npm (`publish-npm.yml`). dist itself rejects
-any tag that doesn't match the CLI's version.
+release inputs job), before packing `@githubnext/projections-sdk` (in the
+release proof), and before publishing to npm (`publish-npm.yml`). dist itself
+rejects any tag that doesn't match the CLI's version.
 
 ## Release notes
 
@@ -115,6 +121,24 @@ To preview the title and body before tagging, run the dist version pinned in
 dist plan --tag v0.2.0 --allow-dirty --output-format=json \
   | jq -r '.announcement_title, .announcement_github_body'
 ```
+
+GitHub allows a release body at most 125,000 characters, and dist's body is the
+version's section with about 3,000 characters of install, download and
+attestation instructions after it. Catch notes that are too long before tagging:
+`npm run tools -- changelog <version>` and the bump fail when the notes leave
+less than 5,000 characters for dist's sections, and on the release pull request
+(or any later change to `CHANGELOG.md` before the tag), CI's `release-config`
+job runs `dist plan --tag` and fails if dist's body is over the limit
+(`node tools/scripts/release-notes.mjs check`). Each says how much to cut;
+moving the Fixes section to a link to `CHANGELOG.md` is usually enough.
+
+A release tagged with notes that are too long still publishes. Once it's
+approved, `release-approval.yml` drafts the release with notes it reads from
+`dist-manifest.json` (never through an environment variable or argument, which
+Linux limits to 128 KiB each), replacing the Fixes section with a link to the
+tag's `CHANGELOG.md`, or all the notes if that isn't enough. dist's announce job
+then uploads the assets to that draft and publishes it (`create-release = false`
+in `dist-workspace.toml`).
 
 Unlike release assets, notes can still be edited after publishing. Because the
 body includes dist's install instructions alongside your notes, fetch and edit
@@ -169,10 +193,11 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections`. Once all checks pass, it pauses at **Release
+   `@githubnext/projections-sdk`. Once all checks pass, it pauses at **Release
    approval / Approve and attest** (`release-approval.yml`, a dist publish job)
    until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and create the `v0.2.0` GitHub release containing:
+   it attest the assets and draft the `v0.2.0` GitHub release with its
+   [notes](#release-notes), which dist's announce job publishes containing:
 
    | Asset                                                           | What                                                                      |
    | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -180,7 +205,7 @@ first release:
    | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                            |
    | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
-   | `githubnext-projections-<version>.tgz`                          | `@githubnext/projections`, which renderers install by URL                 |
+   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -190,8 +215,8 @@ first release:
    version number so installers, `gh extension install`, and the Action can
    locate them reliably in any release; the release tag carries the version.
 
-   `githubnext-projections-<version>.tgz` bundles both the renderer SDK and all
-   three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
+   `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and
+   all three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
    `/kit/base.css` and `/kit/react.css`), so the kit doesn't need its own
    release asset. Before attaching it, the release proof validates the tarball
    with `node packages/sdk/scripts/check-pack.mjs --tarball` — checking its
@@ -201,7 +226,7 @@ first release:
 
 4. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
-   `@githubnext/projections` to npm once approved
+   `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), and — for stable releases — advance
    the major-version tag (`v0`) that `uses: githubnext/projections@v0` tracks.
    That last step runs in `move-major-tag.yml` inside the `major-tag`
@@ -212,6 +237,66 @@ first release:
 
 Prerelease tags like `v0.2.0-beta.1` publish as GitHub prereleases under npm's
 `next` tag and leave `v0` untouched.
+
+## Recovering a failed release
+
+Release tags are immutable, and a release runs the workflows at its tag, so a
+fixed workflow can't rerun a release whose tag already exists. Rerunning the
+run's failed jobs (`gh run rerun <run> --failed`) only helps when the failure
+was transient. Otherwise, if the run got past **Release approval / Approve and
+attest** (the assets are built, proved, approved and attested), finish the
+release by hand from that run's artifacts. Don't do this for a run that failed
+before approval: the approval is the release's human review, so cut a new
+version instead.
+
+1. Download the assets that announce would attach: every `artifacts-*` artifact
+   except the granular manifests.
+
+   ```sh
+   tag=v0.2.0
+   run=<the Release run's ID>
+   gh run download "$run" --pattern 'artifacts-*' --dir downloaded
+   mkdir release
+   find downloaded -type f ! -name '*-dist-manifest.json' -exec cp {} release/ \;
+   ```
+
+2. Write the notes from `dist-manifest.json`, fitted to GitHub's limit as the
+   workflow would. Run the script from an up-to-date checkout of the default
+   branch, since an older tag may not have it, with the tag's `CHANGELOG.md`,
+   which the Fixes link points into:
+
+   ```sh
+   git fetch origin tag "$tag"
+   git show "$tag:CHANGELOG.md" > changelog-at-tag.md
+   node tools/scripts/release-notes.mjs draft --manifest release/dist-manifest.json \
+     --tag "$tag" --changelog changelog-at-tag.md --out notes
+   ```
+
+3. Create the release with every asset (add `--prerelease` for a prerelease). If
+   the run already drafted it, upload the assets to that draft and publish it
+   instead: `--clobber` replaces any a failed announce job uploaded, which is
+   also why rerunning announce alone fails after a partial upload:
+
+   ```sh
+   gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*
+   # or, with a draft (already a prerelease if it should be): gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
+   ```
+
+4. Start the post-announce workflows the run never reached:
+
+   ```sh
+   gh workflow run publish-schemas.yml --ref "$tag" -f tag="$tag"
+   gh workflow run schemas-pages.yml --ref main
+   gh workflow run publish-npm.yml --ref "$tag" -f tag="$tag"
+   gh workflow run move-major-tag.yml --ref "$tag" -f tag="$tag"
+   ```
+
+   Schemas on GitHub Pages builds from every published release on the default
+   branch, so it takes no tag. Each is safe to run again. Schemas on GitHub
+   Pages and the major version tag never go backwards. But if a newer stable
+   release is already published, skip Publish schemas and Publish npm package:
+   they'd replace that release's current schemas with this tag's, and move npm's
+   `latest` tag back to this version.
 
 ## Trying a release locally
 

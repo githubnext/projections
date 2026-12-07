@@ -24,13 +24,15 @@ Keys and indexes belong to their table: the table that holds them (a
 relationship from the table), else `data.table`, else the table of the columns
 they constrain. A single-column primary key or foreign-key constraint is its
 column's `PK` or `FK` marker, which is selectable as that constraint and takes
-its status. Every other key (a composite primary key, a unique, an index, a
-check) is a row of its table's card, under the columns and ruled off from them:
-its kind (`PK`, `FK`, `UK`, `IX`, `CK`), the columns it covers, and its own name
-when it isn't just its kind and columns (`loan_member_due`, `IX_Users_Email`). A
-column in a composite primary key that is also a foreign key is marked `FK`; the
-composite key has its own row. Only keys of no table, and kinds the renderer
-doesn't know, are tags: centered, in balanced lines.
+its status; one that arrives or leaves with its column is part of the column's
+change, whose fill shows it, and reads at the row's text strength. Every other
+key (a composite primary key, a unique, an index, a check) is a row of its
+table's card, under the columns and ruled off from them: its kind (`PK`, `FK`,
+`UK`, `IX`, `CK`), the columns it covers, and its own name when it isn't just
+its kind and columns (`loan_member_due`, `IX_Users_Email`). A column in a
+composite primary key that is also a foreign key is marked `FK`; the composite
+key has its own row. Only keys of no table, and kinds the renderer doesn't know,
+are tags: centered, in balanced lines.
 
 A column shows the most specific type it states: its native database type
 (`databaseType`, such as `varchar(200)`) when the extractor knows it, otherwise
@@ -64,8 +66,10 @@ routed around any card it would cross. When the ranks don't fit the frame's
 width, cards stack in one column and links run in lanes along the left gutter.
 The schema, with its keys and indexes, opens fitted to the frame (scaled down to
 fit both dimensions) and centred, unless that draws its text below the kit's 8
-px opening floor: then it opens at the floor, at its top left, and scrolls. Zoom
-in enlarges it and Fit to view returns to all of it.
+px opening floor: then it opens at the floor on its top row of tables (the kit's
+`contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
+on its first change, an item the host focuses (`--entity`) centred, and scrolls.
+Zoom in enlarges it and Fit to view returns to all of it.
 
 ## Comparisons
 
@@ -97,6 +101,20 @@ dashed while emphasized. Status text, link colors and tag tints use only the
 host's change highlighting, so nothing looks changed at either endpoint or for a
 single extraction.
 
+A dozen or more tables, views or enums removed together (or added together) fold
+into one card in the removed (or added) style, its header alone, counting them
+with the definition's noun: `48 tables removed`. A schema's tables share one
+namespace, so they fold whatever their foreign keys reach. Their columns, keys
+and links fold with them; a foreign key from one of them to a table that stays,
+or a column typed by an enum that stays, is drawn once from the card's header. A
+dozen or more columns or keys removed together from a table that stays fold the
+same way into one row of it, `14 columns removed`. Activating a fold, or a link
+drawn from it, opens its items in place; it stays, labeled
+`Hide 48 removed tables`, as the way to fold them again. A fold presents its
+items to the host (`data-entity-aliases`), so selecting, hovering, filtering or
+focusing (`--entity`) one finds it. A comparison that drops a whole schema stays
+a frame the host can draw.
+
 ## Diff mode
 
 The renderer declares all four comparison modes; `diff` draws one static schema
@@ -104,14 +122,19 @@ holding both revisions. Every card, row, key, enum value, link and tag of either
 revision is laid out once with the same ERD layout (survivors in their After
 version, removed ones in their Before version where they were; an enum card
 holds the values of both), so nothing overlaps. Changes are marked in place with
-the kit's change marks: added cards and rows are green, removed ones red with
-their names struck through (a removed card and its links dashed), and changed
-cards amber-edged. A changed column or key takes a row slot under it per change,
-in words from its data: `Type changed` (its old type struck through under the
-new one), `Made required` or `Made optional` (its `nullable` going from `true`
-to `false` or back), `Renamed` (its old name struck through), `Columns changed`,
-or the names of its other changed fields. Rows keep their status glyph, with the
-word for assistive technology.
+the kit's change marks, and change colours never nest: only the innermost
+changed elements are coloured. Added rows are green, removed ones red with their
+names struck through, modified ones amber unless they hold a coloured value
+change (which marks the change instead, leaving the row neutral), and links take
+their change's colour (a removed one dashed). A card that holds changed rows, an
+added or removed table included, stays neutral, with no fill and a neutral
+border (dashed when the table is removed); its status badge keeps its change's
+colour. A changed column or key takes a row slot under it per change, in words
+from its data: `Type changed` (its old type struck through under the new one),
+`Made required` or `Made optional` (its `nullable` going from `true` to `false`
+or back), `Renamed` (its old name struck through), `Columns changed`, or the
+names of its other changed fields. Rows keep their status glyph, with the word
+for assistive technology.
 
 The host's summary bar, along the bottom of every view, counts the schema in its
 own words: tables, columns, primary keys, foreign keys (`foreign-key` and
@@ -140,9 +163,13 @@ with highlighting off the diff draws plainly in the same boxes.
 
 ## Fixtures
 
-`fixtures/prisma-shop-{before,after}.json` and
-`fixtures/django-library-{before,after}.json` are real extractions by
-`prisma-schema` and `django-schema` of the small projects in
-`fixtures/prisma-shop/` and `fixtures/django-library/`, regenerated with
+`fixtures/prisma-shop-{before,after}.json`,
+`fixtures/prisma-partners-{before,after}.json` (a partner program of 14 tables
+retired at once), `fixtures/django-library-{before,after}.json` and
+`fixtures/django-migrations-{before,after}.json` are real extractions by
+`prisma-schema`, `django-schema` and `django-migrations` of the small projects
+in `fixtures/prisma-shop/`, `fixtures/prisma-partners/`,
+`fixtures/django-library/` and `fixtures/django-migrations/` (a Django app's
+committed migrations), regenerated with
 `node packages/renderers/database/fixtures/make-schemas.mjs --python <python with Django>`.
 `fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.

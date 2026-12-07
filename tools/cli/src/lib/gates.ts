@@ -114,14 +114,23 @@ export const gates: Gate[] = [
     fix: 'npm run icons',
   },
   {
+    name: 'social-preview',
+    fast: true,
+    description: 'The repository social preview images are current (npm run check:social-preview)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:social-preview')]}),
+    fix: 'npm run social-preview',
+  },
+  {
     name: 'considered',
     fast: true,
-    description: 'File size, line length, code lines and complexity against .considered.yaml (npm run check:considered)',
+    description:
+      'File size, line length, code lines and complexity against .considered.yaml, each variance at its file’s actual value (npm run check:considered)',
     plan: () => ({commands: [{argv: ['node', 'tools/scripts/considered.mjs', 'check', '--json']}]}),
     parse: (output, root) => {
       const violations = parseConsidered(output)
       return violations.length ? violations : parseProblems(output, root)
     },
+    fix: 'node tools/scripts/considered.mjs lower',
   },
   {
     name: 'machines',
@@ -223,6 +232,17 @@ export const gates: Gate[] = [
       context.affected && !context.affected.kinds.some(kind => kind === 'comparators' || kind === 'docs')
         ? {skip: 'no comparator, schema or docs change'}
         : {commands: [npm('run', '--silent', 'check:comparators')]},
+  },
+  {
+    name: 'structural-rules',
+    description:
+      "The repository's own structural rules (.github/projections/*.rules.yaml) enforced on the working tree with the built CLI (projections enforce)",
+    after: ['build'],
+    plan: context => {
+      if (context.affected?.kinds.every(kind => kind === 'docs')) return {skip: 'documentation alone'}
+      if (!existsSync(join(context.root, cliBinary))) return {skip: 'needs the built CLI: npm run build'}
+      return {commands: [{argv: [cliBinary, 'enforce', '--trust']}]}
+    },
   },
   {
     name: 'typecheck',

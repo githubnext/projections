@@ -13,6 +13,7 @@ importers and whether any change breaks compatibility.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->
@@ -35,8 +36,24 @@ from the public API. For TypeScript use
 
 ## What it reads
 
-The extractor inspects every package matched by `patterns` (default `./...` from
-the repository root), loading them the same way the Go toolchain does:
+The extractor inspects every package matched by `patterns` (default `./...`) in
+one Go module, loading them the same way the Go toolchain does. The module is
+the repository root unless `module` names its directory, for a module below the
+root such as `samples/golang-api` in a repository without a root `go.mod`;
+`patterns` are then relative to that directory. `module` must stay inside the
+repository. `projections explore` proposes the root module when there is a root
+`go.mod`, and otherwise one projection per module it finds, with `module` set.
+
+A root module that is a server or a CLI often keeps the API people import in a
+nested module, such as `api/` or `sdk/`. So beside the root module, `explore`
+also proposes each nested module that looks published: one the root `go.mod`
+requires or replaces, or one with its own version tags (`api/v1.2.0`, or
+`sdk/v2.0.0` for a major version's module in `sdk/v2`). It leaves out nested
+modules that nothing requires and that have no tags, like a tools module. When
+the root module is a program (a `main` package at the root, or no packages but
+`main` ones, such as `cmd/` commands, and `internal/` ones), the published
+libraries are listed before it, so a sweep that caps how many projections it
+tries per extractor tries them first.
 
 - **The project's own Go toolchain** (1.24 or newer, found as `go` on `PATH` or
   configured via `goPath`). It runs `go list -export -compiled -deps` to resolve
@@ -46,17 +63,25 @@ the repository root), loading them the same way the Go toolchain does:
 - **A small standard-library helper** shipped as source with Projections and
   executed with `go run` (or a prebuilt binary at `goHelperPath`), so nothing
   needs to be downloaded to run it.
-- **Your existing caches.** Go never downloads another toolchain
-  (`GOTOOLCHAIN=local`) and uses the module and build caches configured in your
-  Go environment. Because extractors only see environment variables you grant,
-  include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`, `GOCACHE`, or
-  `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt` grant
-  `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE`. In offline environments, module
-  dependencies must already be cached or vendored. When `go.mod` needs a newer
-  Go than the one on `PATH`, the error names the version: install it, or set
-  `GOTOOLCHAIN=auto` and grant `GOTOOLCHAIN` so Go may switch to it. Go's
-  temporary build directories (`go-build*`) go in a private `GOTMPDIR` that is
-  removed when the extraction ends, even on timeout.
+- **Your module cache, and Projections' build cache.** Go never downloads
+  another toolchain (`GOTOOLCHAIN=local`) and uses the module cache configured
+  in your Go environment. It builds into a
+  [build cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
+  size budget (2 GiB by default), not your own `~/.cache/go-build`, so a sweep
+  doesn't grow your cache by gigabytes. Because extractors only see environment
+  variables you grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`,
+  or `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt`
+  grant `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own
+  build cache replaces). In offline environments, module dependencies must
+  already be cached or vendored. When `go.mod` needs a newer Go than the one on
+  `PATH`, the error names the version: install it, or set `GOTOOLCHAIN=auto` and
+  grant `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
+  (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
+  ends, even on timeout.
+
+Source locations are always relative to the repository root, including for a
+module below it. A revision without the module's `go.mod` (before it was added)
+yields an absent, empty API rather than failing.
 
 Each importable package becomes a `package` entity, and each exported symbol
 becomes a `constant`, `variable`, `function`, or `type`, with `method` entities
@@ -66,18 +91,22 @@ selectable fields (including promoted ones). IDs use the import path
 the same package produces no diff. Every declaration records its full contract
 (type without parameter names, exact constant value, method receiver,
 comparability, and numeric sizes) so the `api-compatibility` rules can evaluate
-it. Load or type-checking errors fail the extraction rather than emitting a
-partial API.
+it. The contract writes the predeclared `any` as the empty interface it stands
+for, `interface{}`, since Go treats them as one type, so respelling either as
+the other is no compatibility change. A package's own type named `any` stays
+distinct, and the signature shown keeps the source's spelling. Load or
+type-checking errors fail the extraction rather than emitting a partial API.
 
 ## Options
 
 <!-- generated: inputs -->
 
-| Input          | Meaning                                 |
-| -------------- | --------------------------------------- |
-| `goHelperPath` | Optional compatible helper executable.  |
-| `goPath`       | Go executable.                          |
-| `patterns`     | Go package patterns; default ["./..."]. |
+| Input          | Meaning                                                                               |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `goHelperPath` | Optional compatible helper executable.                                                |
+| `goPath`       | Go executable.                                                                        |
+| `module`       | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns`     | Go package patterns, relative to the module; default ["./..."].                       |
 
 <!-- end generated: inputs -->
 
@@ -110,7 +139,7 @@ into your repository and reference it in your definition:
   "extractor": "go-public-api",
   "renderer": "api",
   "comparator": ".github/projections/api-compatibility.comparator.yaml",
-  "execution": {"timeoutMs": 300000, "environment": ["HOME"]}
+  "execution": { "timeoutMs": 300000, "environment": ["HOME"] }
 }
 ```
 
@@ -156,8 +185,7 @@ full rule list.
       "GOPATH",
       "GOCACHE",
       "GOMODCACHE"
-    ],
-    "timeoutMs": 120000
+    ]
   },
   "extractor": "go-public-api",
   "id": "go-public-api",

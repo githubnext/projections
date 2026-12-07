@@ -1,5 +1,5 @@
 //! `show`, `compare` and `list`: a revision or a change through a projection,
-//! as text, JSON or a PNG (see `image`).
+//! as text, JSON, a PNG or an HTML page (see `image`).
 
 use std::{
     io::{self, Write},
@@ -9,9 +9,9 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use clap::Args;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::image::{Png, draw, draw_with, ready_to_draw};
+use super::image::{Png, draw, draw_with, ready_to_draw, renderer_revision};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
 use crate::{
     artifact, help_text, render,
@@ -43,7 +43,7 @@ pub struct Show {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Show every projection the revision defines, keeping each one's failure
-    #[arg(long, conflicts_with_all = ["definition_revision", "image"])]
+    #[arg(long, conflicts_with_all = ["definition_revision", "image", "html"])]
     pub all: bool,
     /// Apply the definition and component code from this revision, so extractions of several revisions compare
     #[arg(long, value_name = "REVISION")]
@@ -51,6 +51,9 @@ pub struct Show {
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
+    /// With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
+    #[arg(long, value_name = "DIR", requires = "from")]
+    pub projections: Option<PathBuf>,
     #[command(flatten)]
     pub format: Format,
     #[command(flatten)]
@@ -73,11 +76,11 @@ pub struct Compare {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Compare every projection either revision defines, keeping each one's failure
-    #[arg(long, conflicts_with = "image")]
+    #[arg(long, conflicts_with_all = ["image", "html"])]
     pub all: bool,
-    /// Which revision's projection definition and component code to apply to both revisions
-    #[arg(long, value_enum, default_value = "base")]
-    pub definition: Definition,
+    /// Which revision's projection definition and component code to apply to both revisions [default: base, or the working tree's when neither revision defines the projection]
+    #[arg(long, value_enum)]
+    pub definition: Option<Definition>,
     /// Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on real history
     #[arg(long, value_name = "REVISION", conflicts_with_all = ["definition", "all"])]
     pub definition_revision: Option<String>,
@@ -159,6 +162,25 @@ fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> R
     Ok((runner.with_trials(trials)?, Some(notice)))
 }
 
+/// The built bundle that draws a saved document's custom renderer, when it isn't the repository's: the one in
+/// `--projections`, else, when the repository has no such renderer at the document's revision or in its working tree,
+/// the one in the projections folder beside the document. `None` for a built-in renderer or the repository's own.
+fn saved_renderer(runner: &Runner, document: &Value, file: &Path, projections: Option<&Path>) -> Result<Option<PathBuf>> {
+    if projections.is_some() {
+        return crate::document_renderer::locate(document, Some(file), projections);
+    }
+    let Some(revision) = crate::snapshot::definition_revision(document, DefinitionSource::Base) else {
+        return Ok(None);
+    };
+    let definition = crate::document_renderer::definition(document);
+    if crate::document_renderer::bundle(document).is_none()
+        || crate::document_renderer::renderer_revision(&runner.repo, definition, &revision).is_ok()
+    {
+        return Ok(None);
+    }
+    Ok(crate::document_renderer::locate(document, Some(file), None).ok().flatten())
+}
+
 pub async fn show(directory: &Path, args: Show) -> Result<()> {
     ready_to_draw(&args.png, args.from.is_none().then_some(false))?;
     if let Some(file) = &args.from {
@@ -176,9 +198,14 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         present(&document, &args.format, text, &[])?;
         // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
         let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
+        let bundle = if args.png.draws() {
+            saved_renderer(&runner, &document, file, args.projections.as_deref())?
+        } else {
+            None
+        };
         let cancel = Arc::new(AtomicBool::new(false));
         install_cancellation_for(cancel.clone())?;
-        return draw(&args.png, document, &runner, DefinitionSource::Base, cancel).await;
+        return draw_with(&args.png, document, &runner, DefinitionSource::Base, None, bundle, cancel).await;
     }
     let reference = args.revision.as_deref().unwrap_or("working-tree");
     let references: Vec<&str> = [Some(reference), args.definition_revision.as_deref()]
@@ -193,17 +220,31 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         return batch_failed(&value);
     }
     let id = projection(&runner, args.projection, args.definition_revision.as_deref().unwrap_or(reference))?;
-    let value = runner.show(&id, reference, args.definition_revision.as_deref())?;
-    let notices: Vec<String> = candidate.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
+    // Without --definition-revision, a revision that doesn't define the projection is extracted with the working
+    // tree's definition, as compare does.
+    let (value, fallback) = runner.show_by_default(&id, reference, args.definition_revision.as_deref())?;
+    let said: Vec<String> = candidate.iter().chain(&fallback).cloned().collect();
+    let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
     let text = || {
         let mut text = render::extraction(&value);
-        if let Some(notice) = &candidate {
+        for notice in &said {
             text.push_str(&format!("\nNote: {notice}\n"));
         }
         text
     };
     present(&value, &args.format, text, &notices)?;
-    draw(&args.png, value, &runner, DefinitionSource::Base, runner.cancel.clone()).await
+    // The image draws with the renderer of the definition that applied.
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), fallback.is_some())?;
+    draw_with(
+        &args.png,
+        value,
+        &runner,
+        DefinitionSource::Base,
+        definition_revision,
+        None,
+        runner.cancel.clone(),
+    )
+    .await
 }
 
 pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
@@ -222,7 +263,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         .collect();
     let (runner, candidate) = with_candidate(runner, args.projection.as_deref(), &references)?;
     install_cancellation(&runner)?;
-    let source = DefinitionSource::from(args.definition);
+    let source = args.definition.map_or(DefinitionSource::Base, DefinitionSource::from);
     if args.all {
         let value = runner.compare_all(&before, &after, &[], source)?;
         present(&value, &args.format, || render::batch(&value), &[])?;
@@ -237,9 +278,10 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
             None => &after,
         },
     )?;
-    let mut compared = match &args.definition_revision {
-        Some(revision) => runner.compare_using(&id, &before, &after, revision)?,
-        None => runner.compare_with(&id, &before, &after, source)?,
+    let (mut compared, working_tree_definition) = match (&args.definition_revision, args.definition) {
+        (Some(revision), _) => (runner.compare_using(&id, &before, &after, revision)?, false),
+        (None, Some(_)) => (runner.compare_with(&id, &before, &after, source)?, false),
+        (None, None) => runner.compare_by_default(&id, &before, &after)?,
     };
     if let Some(notice) = candidate {
         compared.notices.insert(0, notice);
@@ -251,18 +293,14 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         || render::comparison(&compared.document, &compared.notices),
         &compared.notices,
     )?;
-    // The image serves the renderer of a commit (or the working tree), not a symbolic ref.
-    let definition_revision = match args.definition_revision.as_deref() {
-        Some("working-tree") => Some("working-tree".to_owned()),
-        Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
-        None => None,
-    };
+    let definition_revision = renderer_revision(&runner, args.definition_revision.as_deref(), working_tree_definition)?;
     draw_with(
         &args.png,
         compared.document,
         &runner,
         source,
         definition_revision,
+        None,
         runner.cancel.clone(),
     )
     .await
@@ -271,29 +309,39 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
 /// `compare --before-extraction FILE --after-extraction FILE`: two saved
 /// extractions (or, with `-p ID`, extractor output) compared without running
 /// an extractor.
-async fn compare_saved(directory: &Path, args: &Compare, before: &Path) -> Result<()> {
+async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> Result<()> {
     ready_to_draw(&args.png, Some(true))?;
     // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
     let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
     let id = args.projection.as_deref();
-    let before = runner.saved_or_supplied(id, before)?;
+    let before = runner.saved_or_supplied(id, before_file)?;
     let after = runner.saved_or_supplied(id, args.after_extraction.as_deref().context("Missing after extraction")?)?;
     // The comparator file: as given, else (with -p) the one the working tree's definition names.
     let comparator = match (&args.comparator, artifact::custom_comparator(&before["provenance"]["definition"])) {
-        (Some(path), _) => Some((artifact::read_artifact(path, 64 * 1024 * 1024)?, path.display().to_string())),
+        (Some(path), _) => Some((
+            artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES)?,
+            path.display().to_string(),
+        )),
         (None, Some(path)) if id.is_some() => {
             let file = runner.repository_root()?.join(crate::project::resolve(path)?);
-            Some((artifact::read_artifact(&file, 64 * 1024 * 1024)?, path.to_owned()))
+            Some((artifact::read_artifact(&file, artifact::MAX_DOCUMENT_BYTES)?, path.to_owned()))
         }
         (None, _) => None,
     };
-    let value = artifact::compare_extractions_from(
+    let mut value = artifact::compare_extractions_from(
         &before,
         &after,
         comparator.as_ref().map(|(bytes, _)| bytes.as_slice()),
         comparator.as_ref().map(|(_, file)| file.as_str()),
     )?;
-    present(&value, &args.format, || render::comparison(&value, &[]), &[])?;
+    // Each side by its file, not as the working tree or a revision this command never read.
+    let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
+    let was = render::saved_side(&render::shown_path(before_file), &value["before"]);
+    let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
+    let mut notices = artifact::notices(&value);
+    notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
+    artifact::set_notices(&mut value, &notices);
+    present(&value, &args.format, || render::comparison_of(&value, &[], Some((&was, &now))), &[])?;
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await

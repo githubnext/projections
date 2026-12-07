@@ -3,11 +3,11 @@ import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-
 import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
-import {wrapText} from './wrap.js'
+import {wrapCut, wrapText} from './wrap.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
 export interface KindLineText {
-  /** The text as drawn; a long one keeps its end, the most specific part (see `kindText`). */
+  /** The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). */
   text: string
   /** Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. */
   identifier?: boolean
@@ -16,6 +16,12 @@ export interface KindLineText {
    * entity is inferred.
    */
   note?: string
+  /**
+   * The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which
+   * differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't
+   * compare across views, and stays out of the card's tooltip.
+   */
+  context?: boolean
 }
 
 /**
@@ -31,8 +37,8 @@ export function entityKindLine(kind: string): KindLineText {
 
 /**
  * Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
- * the advances (`textScale`, its size over 12). Advances are rounded up from monospace's 0.6 em and the sans fonts'
- * average, so text never needs more room than a card makes for it.
+ * the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+ * Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
  */
 export const cardTextMetrics = {
   /** Space between a card's sides and its text. */
@@ -47,7 +53,7 @@ export const cardTextMetrics = {
   /** Space between the baselines of a label wrapped onto more lines (see `GraphCanvasProps.labelLines`). */
   labelLine: 16,
   /** Advance of a character of code (identifiers, versions, paths), of human text, and of a semibold label in sans. */
-  monoAdvance: 7.4,
+  monoAdvance: 7.5,
   proseAdvance: 6.6,
   labelAdvance: 7,
   /** Space between a kind line (and its note) and the detail at the card's right. */
@@ -135,8 +141,9 @@ export function labelRoom(width: number, prose: boolean, textScale = 1, reserve 
 
 /**
  * A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
- * other separators (see `wrapText`) onto at most `max` lines, the last ending in an ellipsis when that isn't enough.
- * With `max` 1 (the default) a longer label is cut to one line.
+ * other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
+ * ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
+ * label is cut to one line.
  */
 export function cardLabelLines(label: string, room: number, max = 1): string[] {
   if (label.length <= room || max <= 1) return [cutText(label, room)]
@@ -155,25 +162,22 @@ export function wrappedLabelRoom(label: string, room: number, max = 1): number {
   if (max <= 1) return room
   const lines = Math.min(max, wrapText(label, room).length)
   for (let narrower = Math.ceil(label.length / lines); narrower < room; narrower++) {
-    if (wrapText(label, narrower).length <= lines) return narrower
+    const wrapped = wrapText(label, narrower)
+    // A narrower line that cuts a word the room keeps whole is no narrower block.
+    if (wrapped.length <= lines && wrapCut(label, wrapped) === wrapCut(label, wrapText(label, room))) return narrower
   }
   return room
 }
 
-/** Most characters of a kind line a boundary's heading shows; longer ones keep their end, the most specific part. */
+/** Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis. */
 export const kindLineLength = 25
 
-/** A kind line cut to `room` characters, keeping its end: path-like kinds lose whole leading segments first. */
+/**
+ * A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
+ * read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
+ */
 export function kindText(text: string, room = kindLineLength): string {
-  if (text.length <= room) return text
-  // Path-like kinds (`virtualMachines/extensions`) lose whole leading segments first.
-  const segments = text.split('/')
-  while (segments.length > 1) {
-    segments.shift()
-    const shorter = `…/${segments.join('/')}`
-    if (shorter.length <= room) return shorter
-  }
-  return `…${text.slice(text.length - Math.max(1, room) + 1)}`
+  return cutText(text, Math.max(1, room))
 }
 
 /** A detail (a version) as a card shows it: at most `cardTextMetrics.detailLength` characters. */
@@ -184,6 +188,22 @@ export function detailText(text: string): string {
 /** The note after a kind line (the renderer's, then `Inferred`), or nothing. */
 export function kindNote(kind: KindLineText | undefined, inferred: boolean): string {
   return [kind?.note, inferred ? 'Inferred' : undefined].filter(Boolean).join(' · ')
+}
+
+/** How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`). */
+export function contextLength(kind: KindLineText | undefined): number {
+  return kind?.context && kind.note ? kind.note.length : 0
+}
+
+/**
+ * A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+ * around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
+ */
+export function noteParts(shown: string, context: number): {text: string; context: boolean}[] {
+  return [
+    {text: shown.slice(0, context), context: true},
+    {text: shown.slice(context), context: false},
+  ].filter(part => part.text)
 }
 
 /** What decides a graph card's width, besides its entity: the renderer's card text (see `GraphCanvasProps`). */

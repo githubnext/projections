@@ -79,6 +79,14 @@
   border: var(--projections-border-width) solid var(--divider);
   background: var(--raised);
 }
+/*
+ * A group in another's body (a chart's component in the chart) sits under that group's paint, in the stacking context
+ * its frame makes (`isolation`): browsers paint an outline under a positioned box, so it would cover the outer group's
+ * ring where it reaches the outer group's edge.
+ */
+.pk .pk-group > .pk-group {
+  z-index: -1;
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }
@@ -151,6 +159,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * A change in the meta is one line, its old and new values side by side on the text's baseline, cut at the band's end:
+ * stacked, or aligned to the line's top, its glyphs would fall below the band's one line.
+ */
+.pk .pk-group-meta .pk-value-change {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  vertical-align: baseline;
+}
 .pk .pk-group-actions {
   display: flex;
   flex: none;
@@ -166,8 +183,9 @@
   margin-inline-start: 0;
 }
 /* A body that isn't a table, such as a card grid or a padded group's body (`padded`), keeps the band's inset from the
-   group's edge. */
-.pk .pk-group > :is(.pk-card-grid, .pk-group-body) {
+   group's edge, a card grid stacked between folds (`Stack`) as well: the folds run across the group, the cards inside. */
+.pk .pk-group > :is(.pk-card-grid, .pk-group-body),
+.pk .pk-group > .pk-stack > .pk-card-grid {
   padding: var(--projections-space-3);
 }
 .pk .pk-card-grid {
@@ -181,33 +199,46 @@
 .pk .pk-entity-card {
   --emphasis: 0;
   --change: var(--border);
+  /* A changed card's tint, laid over its surface (below): none on an unchanged one, painted the same way. */
+  --pk-card-tint: transparent;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: var(--projections-border-width) solid var(--border-strong);
   border-radius: var(--projections-radius-sm);
-  background: var(--canvas);
+  background: linear-gradient(var(--pk-card-tint), var(--pk-card-tint)) var(--canvas);
 }
-/* A changed card that is a change region (`pk-region`) takes its edge's hue on its own border, one line, not beside it. */
+/*
+ * A changed card is a change region (`pk-region`) in every mode, the diff's, a transition's and a held pane's alike: its
+ * edge's hue on its own border, one line, not beside it, and its tint laid over the card's own surface, both fading with
+ * `--emphasis` to the plain card's. A card drawn neutral (nesting.css) keeps its surface.
+ */
 .pk .pk-entity-card.pk-region[data-change] {
+  --pk-card-tint: color-mix(in srgb, var(--pk-region-fill) var(--pk-region-amount), transparent);
   border-color: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border-strong));
+  background: linear-gradient(var(--pk-card-tint), var(--pk-card-tint)) var(--canvas);
   box-shadow: none;
 }
-/* The change's hue on the card's leading edge, drawn inside it, so emphasis never overlaps a neighbour. */
-.pk .pk-entity-card:not(.pk-region) {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--change) calc(var(--emphasis) * 100%), transparent);
+/*
+ * A fold of a dozen or more cards removed (or added) together (`GridFoldCard`): a card in their style whose button,
+ * the fold's glyph beside its count, opens them in place.
+ */
+.pk .pk-mass-fold .pk-mass-fold-button {
+  align-self: stretch;
+  padding-bottom: var(--projections-space-2);
 }
-.pk .pk-entity-card[data-status='added'] {
-  --change: var(--green);
+.pk .pk-mass-fold .pk-entity-card-top {
+  align-items: center;
 }
-.pk .pk-entity-card[data-status='removed'] {
-  --change: var(--red);
+.pk .pk-mass-fold .pk-fold-icon {
+  color: var(--muted);
 }
-.pk .pk-entity-card[data-status='modified'] {
-  --change: var(--amber);
+/* A run of unchanged cards folded into a band across the grid (`GridBand`); a card a fold takes keeps its place, hidden. */
+.pk .pk-card-grid > .pk-grid-band {
+  grid-column: 1 / -1;
 }
-.pk .pk-entity-card:is([data-status='renamed'], [data-status='moved'], [data-status='unchanged']) {
-  --change: var(--violet);
+.pk .pk-card-grid > [hidden] {
+  display: none;
 }
 /* Hover, keyboard focus and selection rings are the renderer SDK's, on the card's own element. */
 .pk .pk-entity-card-select {
@@ -247,12 +278,15 @@
 .pk .pk-entity-card-subtitle {
   overflow-wrap: anywhere;
 }
-/* Facts straight in a card line up with its name and keep the card's inset below them. */
-.pk .pk-entity-card > .pk-facts:not(.pk-fields) {
+/*
+ * Facts, chips and value lists straight in a card line up with its name and keep the card's inset below them, so a
+ * chip never touches the card's edge.
+ */
+.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list) {
   margin-top: var(--projections-space-2);
-  padding: 0 var(--projections-space-3);
+  padding-inline: var(--projections-space-3);
 }
-.pk .pk-entity-card > .pk-facts:not(.pk-fields):last-child {
+.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list):last-child {
   margin-bottom: var(--projections-space-3);
 }
 .pk .pk-entity-card-id {
@@ -299,7 +333,7 @@
   .pk-entity-card:is(
     .pk-holds-changes,
     .pk-mixed-change,
-    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now))
+    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own))
   ) {
   --pk-region-fill: transparent;
   --pk-region-edge: var(--border-emphasis);

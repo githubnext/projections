@@ -13,9 +13,29 @@ type Pair = (Option<String>, Option<String>, String, String, Option<state::Sides
 
 /// Resolves `open_projection`'s input against the repository and shows it in `view`, as `chooser` chose it.
 pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, chooser: Chooser) -> Result<ViewState, String> {
+    if input["document"].is_string() {
+        return super::documents::show(shared, view, input, chooser).await;
+    }
+    if let Some(kept) = super::documents::keep(view, input) {
+        shared.touch();
+        return Ok(kept);
+    }
+    if input["projections"].is_string() {
+        return Err("projections names the folder that holds a saved document's renderer: give it with document".to_owned());
+    }
     shared.touch();
     let service = &shared.service;
-    let current = view.state.borrow().clone();
+    if service.offline() {
+        return Err(
+            "There is no repository here, so this viewer shows saved documents only: give document, a saved comparison or extraction"
+                .to_owned(),
+        );
+    }
+    let mut current = view.state.borrow().clone();
+    // A document it showed is no projection of the repository's: what it showed doesn't carry over.
+    if current.document.is_some() {
+        current = ViewState::default();
+    }
     let definitions = get(service, "/api/definitions?ref=working-tree").await?;
     let listed: Vec<&Value> = definitions["definitions"].as_array().into_iter().flatten().collect();
     let projection = projection(input, &current, &listed)?;
@@ -43,6 +63,7 @@ pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, choos
     };
     let previous = current.projection.filter(|id| *id != shown.projection);
     let projection = shown.projection.clone();
+    view.replace_document(None);
     view.state.send_modify(|state| state.show(shown));
     shared.shown.send_modify(|version| *version += 1);
     // Its custom renderer builds while a viewer shows it.

@@ -19,10 +19,10 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths or export subpath-to-source map"}),
+        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map, or several packages' maps in an array"}),
         template_inputs: None,
         // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
-        template_execution: Some(json!({"timeoutMs": 120000})),
+        template_execution: None,
         detects: &["tsconfig*.json", "**/tsconfig*.json"],
     }
 }
@@ -31,9 +31,22 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    vec![projections_extractor_sdk::Program::fixed(
+        "node",
+        projections_extractor_typescript_support::INSTALL_NODE,
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     match projections_extractor_typescript_support::present_inputs(cx)? {
-        Some(request) => projections_extractor_typescript_support::node_helper_with(cx, &request),
+        // Present, also when the definition declares no paths and the helper finds the project.
+        Some(request) => {
+            let mut extraction = projections_extractor_typescript_support::node_helper_with(cx, &request)?;
+            extraction["presence"] = json!("present");
+            Ok(extraction)
+        }
         // A revision without the declared configuration or entrypoints (before they were added) has no API.
         None => Ok(projections_extractor_sdk::extraction(
             "api/v0",

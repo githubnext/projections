@@ -6,14 +6,35 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use subject::Subject;
+
+mod subject;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
-/// Room for upstream extractions: up to eight, each within the 8 MiB bound on
-/// an extractor's output.
-pub const MAX_UPSTREAM_BYTES: usize = 8 * 8 * 1024 * 1024;
-/// Diagnostics stay well inside the runner's 64 KiB stderr bound.
+/// Room for upstream extractions: up to eight, together twice the 128 MiB the
+/// largest extractor output may be.
+pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
+/// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
+
+/// The revision's own files the runner listed in `listing`: a JSON array of
+/// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
+fn listed_files(listing: &Path) -> Result<Vec<String>> {
+    let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
+        .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
+    let mut files: Vec<String> =
+        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
+    for file in &files {
+        ensure!(
+            !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),
+            "The revision's file list names {file}, which isn't a normalized repository-relative path"
+        );
+    }
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
 
 /// One tool run: what [`Context::run`] hands to the tool runner.
 pub struct Invocation<'a> {
@@ -52,6 +73,11 @@ pub struct Context {
     /// The project's directory, when the revision is on disk.
     project_root: Option<PathBuf>,
     scope: Option<Vec<String>>,
+    /// Build output on disk the revision's files include, repository-relative.
+    build_outputs: Vec<String>,
+    /// The file listing the revision's own files, which the runner wrote
+    /// before any prepare step ran (`repository.files`).
+    listing: Option<PathBuf>,
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
@@ -62,6 +88,7 @@ pub struct Context {
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
     missing: Mutex<BTreeSet<String>>,
+    subject: Mutex<Subject>,
 }
 
 impl Context {
@@ -122,6 +149,31 @@ impl Context {
                     .collect::<Result<Vec<_>>>()?,
             ),
         };
+        let build_outputs = match request["repository"].get("buildOutputs") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => {
+                ensure!(
+                    reader.root().is_some(),
+                    "repository.buildOutputs names files on disk, so a git-objects request can't have them"
+                );
+                strings(value, "repository.buildOutputs")?
+                    .iter()
+                    .map(|path| scope_path(path))
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
+        let listing = match request["repository"]["files"].get("file") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                ensure!(
+                    reader.root().is_some(),
+                    "repository.files lists files on disk, so a git-objects request can't have it"
+                );
+                let file = value.as_str().context("repository.files.file must be a string")?;
+                ensure!(Path::new(file).is_absolute(), "repository.files.file must be an absolute path");
+                Some(PathBuf::from(file))
+            }
+        };
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -129,6 +181,8 @@ impl Context {
             project,
             project_root,
             scope,
+            build_outputs,
+            listing,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
@@ -137,6 +191,7 @@ impl Context {
             comparisons: None,
             diagnostics: Mutex::default(),
             missing: Mutex::default(),
+            subject: Mutex::default(),
         })
     }
 
@@ -145,7 +200,7 @@ impl Context {
         let mut raw = Vec::new();
         let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
         std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
-        ensure!(raw.len() <= limit, "Extractor request exceeds 66 MiB");
+        ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
         let request =
             parse_json(std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?).context("Invalid extractor request")?;
         Self::new(extractor, request)
@@ -275,11 +330,15 @@ impl Context {
         self.scope.as_deref()
     }
 
-    /// The project's files, as project-relative POSIX paths in byte order:
-    /// everything materialized under it, what Git lists in a checkout (tracked
-    /// and untracked, not ignored), or the Git tree's blobs; only those in the
-    /// scope when one is declared. Files outside the project aren't listed, but
-    /// a scope that includes them lets them be read with `..` paths.
+    /// The project's files, as project-relative POSIX paths in byte order: the
+    /// revision's own files, what Git lists for it (a commit's tree; in the
+    /// working tree, tracked files and untracked ones it doesn't ignore), with
+    /// the build outputs the definition declares; only those in the scope when
+    /// one is declared. The runner lists them before any prepare step runs
+    /// (`repository.files`), so they are the same in every workspace mode, and
+    /// installed dependencies and generated files are never among them, though
+    /// they stay on disk to read by path. Files outside the project aren't
+    /// listed, but a scope that includes them lets them be read with `..` paths.
     pub fn files(&self) -> Result<&[String]> {
         if let Some(files) = self.files.get() {
             return Ok(files);
@@ -301,7 +360,15 @@ impl Context {
         if let Some(files) = self.repository_files.get() {
             return Ok(files);
         }
-        let mut files = self.reader.list()?;
+        let mut files = match &self.listing {
+            Some(listing) => listed_files(listing)?,
+            None => self.reader.list()?,
+        };
+        if !self.build_outputs.is_empty() {
+            files.extend(self.build_outputs.iter().cloned());
+            files.sort();
+            files.dedup();
+        }
         if let Some(scope) = &self.scope {
             files.retain(|file| within(scope, file));
         }
@@ -375,13 +442,21 @@ impl Context {
     }
 
     /// `extraction` with the missing inputs recorded during the run, as its
-    /// `missingInputs`. [`crate::serve`] applies it to what an extractor returns.
-    pub fn finish(&self, mut extraction: Value) -> Value {
+    /// `missingInputs`, and, when the extractor checked its subject's anchors
+    /// ([`Context::subject_exists`]) and doesn't report `presence` itself, its
+    /// `presence`: `absent` when none exists, else `present`. Fails when none
+    /// exists but the extractor returned items: an absent subject has none.
+    /// [`crate::serve`] applies it to what an extractor returns.
+    pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_inputs();
-        if !missing.is_empty() && extraction.is_object() {
-            extraction["missingInputs"] = Value::from(missing);
+        let Some(object) = extraction.as_object_mut() else {
+            return Ok(extraction);
+        };
+        if !missing.is_empty() {
+            object.insert("missingInputs".to_owned(), Value::from(missing));
         }
-        extraction
+        self.report_presence(object)?;
+        Ok(extraction)
     }
 
     /// One of the revision's files: whether it is a symlink, and its size.
@@ -478,7 +553,9 @@ impl Context {
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"];
+        // The toolchain caches the runner gives every extractor (Projections' own, kept to
+        // a budget) are part of the base too: so far Go's build cache, `GOCACHE`.
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE"];
         for name in base.into_iter().chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());

@@ -35,7 +35,20 @@ function lines(found: {key: string; line: string}[]): string[] {
   return out.length > limit ? [...out.slice(0, limit), `… and ${out.length - limit} more.`] : out
 }
 
-export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status-bands' | 'chip-density' | 'mixed-treatments'> = {
+/** What each kind of code `code-font` finds is, in the words of its message. */
+const shapeNames = {
+  path: 'a path',
+  handler: 'a handler or package reference',
+  flag: 'a flag',
+  identifier: 'an identifier',
+  expression: 'an expression',
+  version: 'a version',
+} as const
+
+export const craftChecks: Pick<
+  Checks,
+  'touching' | 'repeated-headers' | 'status-bands' | 'chip-density' | 'mixed-treatments' | 'code-font'
+> = {
   async touching(driver, subject, settings) {
     const found: {key: string; line: string}[] = []
     for (const {where, report} of await reports(driver, subject, settings, true)) {
@@ -45,6 +58,13 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
           found.push({
             key: `${where}|${unitName(a)}|${unitName(b)}`,
             line: `${where}, ${a} and ${b} in ${unit.unit} ${how}: keep at least the space scale's first step between boxed values (the kit's \`Chips\` does), or show them as text`,
+          })
+        }
+        for (const {box, side, gap} of unit.edges ?? []) {
+          const how = gap < 0 ? `crosses its ${side} edge by ${-gap}px` : `is ${gap}px from its ${side} edge`
+          found.push({
+            key: `${where}|${unitName(box)}|${unitName(unit.unit)}|${side}`,
+            line: `${where}, ${box} in ${unit.unit} ${how}: inset boxed values inside a card (the kit's \`Chips\` and \`ValueList\` straight in an \`EntityCard\` are), so none touches its frame`,
           })
         }
       }
@@ -71,7 +91,7 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
       for (const {card, status} of report.bands) {
         found.push({
           key: `${where}|${unitName(card)}`,
-          line: `${where}, ${card} shows its change status (${status}) as loose text at its foot: draw it as a footer band across the card's bottom (the kit's \`EntityCard\` with \`change\` does)`,
+          line: `${where}, ${card} shows its change status (${status}) outside the kit's status band: draw it as a footer band across the card's bottom (the kit's \`EntityCard\` with \`change\`, or \`ChangeFooter\`), or in a row's status cell (\`ChangeStatus\`)`,
         })
       }
     }
@@ -103,6 +123,26 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
             line: `${where}, a line of ${unit.unit} ("${line}") is emphasized ${treatments.length} ways (${treatments.join(', ')}): give a line one emphasis, and keep color for changes, focus and categories`,
           })
         }
+      }
+    }
+    return lines(found)
+  },
+
+  async 'code-font'(driver, subject, settings) {
+    const found: {key: string; line: string}[] = []
+    for (const {where, report} of await reports(driver, subject, settings, false)) {
+      for (const {kind, unit, text, shape} of report.fonts) {
+        found.push(
+          kind === 'code'
+            ? {
+                key: `${where}|code|${unitName(unit)}|${shape}`,
+                line: `${where}, "${text}" in ${unit} is code (${shapeNames[shape ?? 'identifier']}) set in the UI font: set what a person would type or search for in monospace (the kit's \`Code\`, \`Identifier\` or \`Text variant="code"\`, or a component's \`font="code"\`)`,
+              }
+            : {
+                key: `${where}|prose|${unitName(unit)}`,
+                line: `${where}, "${text}" in ${unit} is words set in the monospace font: keep labels, prose, counts and descriptions in the UI font, and monospace for code`,
+              },
+        )
       }
     }
     return lines(found)

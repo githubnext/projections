@@ -3,7 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
-import {changedEntities, pick, touched} from './support.js'
+import {changedEntities, pick} from './support.js'
 
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
@@ -26,6 +26,8 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
     for (const progress of progresses) {
       await driver.seek(progress, {highlighting: 1})
       const on = await samples(driver)
+      // Signs grow only while a comparison plays: elsewhere they are whole or absent.
+      if (modes.includes('animated')) failures.push(...(await grown(driver, `At ${label(progress)}`)))
       await driver.seek(progress, {highlighting: 0})
       failures.push(...shifted(on, await samples(driver), `At ${label(progress)}`))
       if (failures.length >= limit) break
@@ -45,7 +47,9 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
     if (modes.includes('animated')) {
       const state = await driver.load(subject, {progress: 0})
       const ends = state.steps.filter(end => end > 0 && end < 1)
-      const touches = touched(subject)
+      // Each step's own changes. A relationship's step also touches its ends (`touched`), which may take its emphasis
+      // (highlight-scope allows it), but an end changed by a later step has no status to state yet.
+      const touches = subject.comparison.steps.map(step => new Set(step.changes))
       if (ends.length === touches.length) {
         for (const [index, end] of pick([...ends.entries()], 12)) {
           await driver.seek(end, {highlighting: 1})
@@ -62,11 +66,12 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
         }
       }
     } else if (modes.some(mode => progressModes.includes(mode))) {
-      // Two panes, as a host presents them: the after pane names additions and changes, the before pane removals.
+      // Two panes, as a host presents them: each names its side's changes, Before its removals and changes, After its
+      // additions and changes.
       for (const progress of [0, 1]) {
         await driver.load(subject, {progress, highlighting: 1, pane: progress === 0 ? 'before' : 'after'})
         await driver.measure('settle')
-        const expected = new Map([...statusOf(subject)].filter(([, word]) => (word === 'Removed') === (progress === 0)))
+        const expected = new Map([...statusOf(subject)].filter(([, word]) => word !== (progress === 0 ? 'Added' : 'Removed')))
         failures.push(
           ...missingStatus(await driver.measure<EntityText[]>('statusText'), expected, subject, `At ${label(progress)} with highlighting`),
         )
@@ -107,6 +112,14 @@ async function framed(driver: CheckDriver): Promise<string> {
     canvas => `canvas [${canvas.area.join(', ')}] drawing [${canvas.content?.join(', ') ?? ''}] at zoom ${canvas.zoom}`,
   )
   return `${viewport.width}×${viewport.height}${asked === undefined ? '' : ` (asked for ${asked})`}${areas.length ? `, ${areas.join('; ')}` : ''}`
+}
+
+/**
+ * What growing marks (a chip's sign growing in, `data-projections-grows`) move now: compared with every mark at its
+ * widest, only the marks and what shares their lines may move, along them; whatever holds them keeps its box.
+ */
+async function grown(driver: CheckDriver, where: string): Promise<string[]> {
+  return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
 function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {

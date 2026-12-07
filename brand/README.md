@@ -25,6 +25,19 @@ add the beam, a screen, or effects to the mark.
 The mark is part of this repository and is licensed with it (MIT), and so is its
 glyph in the VS Code icon font (below).
 
+## Social preview
+
+`social-preview.png` (dark) and `social-preview-light.png` are drawn by
+`tools/scripts/social-preview.mjs` (`npm run social-preview`;
+`npm run check:social-preview` fails when either is out of date). The script
+holds the slogan, the colours and the scene: the mark at 10× with its glass
+glowing, a beam through dust, and the wordmark and slogan in Projector Sans, the
+renderer SDK's vendored font. It needs no browser, and it writes the same bytes
+on every machine. Don't edit the images by hand: change the script and run it.
+
+GitHub doesn't read the image from the repository. After a change, upload the
+dark one in the repository's Settings → Social preview.
+
 ## Part icons
 
 `parts/` holds the icons of a projection's three parts, drawn from one geometry

@@ -69,6 +69,8 @@ with an explicit error, never a fallback.
 | `spring-di` | A JDK 17+ with `javac` and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md)) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
+| `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
+| `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -78,11 +80,16 @@ with an explicit error, never a fallback.
 
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
-for its schema ([Prisma](prisma-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` and `config/routes.rb` themselves instead of
-booting the application, so every revision can be extracted without its gems
-([Rails schema](rails-schema/README.md),
-[Rails routes](rails-routes/README.md)).
+for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
+annotations of Java and Kotlin entity classes itself, without a JDK or a build
+([JPA schema](jpa-schema/README.md)). `rails-schema` and `rails-routes` read
+`db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
+themselves instead of booting the application, so every revision can be
+extracted without its gems ([Rails schema](rails-schema/README.md),
+[Rails routes](rails-routes/README.md)). `django-migrations` likewise reads a
+Django project's committed migrations itself, replaying their operations without
+Python, so it needs neither the project's environment nor trust
+([Django migrations](django-migrations/README.md)).
 
 The examined project's installed Node packages are resolved from the repository
 checkout, because materialized revisions omit ignored files such as
@@ -117,9 +124,10 @@ source-regex-derived approximations.
 Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
 must be listed in `execution.environment` (for example `RUSTUP_HOME`,
-`CARGO_HOME`, `GOCACHE`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`). Tool
-execution can compile repository code and download dependencies; only trust
-reviewed repositories. Normal fixture tests do not execute ecosystem tools.
+`CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
+extractor Projections' own Go build cache in `GOCACHE`. Tool execution can
+compile repository code and download dependencies; only trust reviewed
+repositories. Normal fixture tests do not execute ecosystem tools.
 
 ### Verification and CI
 

@@ -85,7 +85,10 @@ npm run test:browser -w @githubnext/projections-renderer-harness -- database/ --
 ```
 
 Projects: Chromium and WebKit, desktop and mobile. Every run starts its own
-Inspector on an OS-assigned loopback port. The harness's own suites check that
+Inspector on an OS-assigned loopback port. On Apple silicon, WebKit retries a
+failed test once for its WebAssembly tier-up bug, and the job summary lists each
+test that passed only on that retry; a test that timed out first still fails the
+run (`webkit-wasm` in the testing package). The harness's own suites check that
 every scenario opens in the gallery without renderer errors
 (`browser/gallery.spec.ts`), that every scenario passes the built-in checks
 (`browser/checks.spec.ts`, Chromium desktop; known renderer issues are listed

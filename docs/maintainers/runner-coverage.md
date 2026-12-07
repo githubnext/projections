@@ -178,10 +178,29 @@ but missing tools or broken native tests fail explicitly when enabled.
   Cargo workspace resolution.
 - `nuget-dependencies`: Resolved assets v3/v4, framework aliases, RID graphs,
   direct/transitive/project edges, and malformed input rejection.
+- `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: Golden
+  extractions of lockfiles two revisions apart (a Rails application's
+  `Gemfile.lock` as Bundler's own parser reads it, a `go.mod` checked against
+  `go mod edit -json`, a Phoenix application and an umbrella), with upgrades,
+  Git, path and replaced sources, indirect requirements and absent subjects.
 - `go-support` (shared Go helper, no registered extractor yet): Standard-library
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower
   patterns.
+- `aspire-app-model`: Golden extractions of a synthetic AppHost at two revisions
+  and a file-based AppHost, covering project, container, executable, database,
+  cache, broker, parameter and environment resources, project references,
+  variables, same-file helper extension methods and local functions,
+  `WithReference`, `WaitFor`, `WaitForCompletion`, parents, endpoints, images,
+  replicas, conditional resources, constant names (concatenation, `nameof`,
+  verbatim and raw strings), unresolved computed names and receivers, include
+  and exclude globs, absence, and explore's detection of AppHosts.
+- `terraform-modules`: Golden extractions of a module library (root module,
+  `modules/flow-log`, `examples/complete`) at two revisions, covering resources,
+  data sources, module calls followed into local modules, variables, outputs,
+  locals, `dynamic` and `for` scopes, `depends_on`, `moved` renames, redaction
+  of literal secrets and sensitive defaults, include and exclude globs, and
+  parse errors; explore's choice between it and `terraform-infrastructure`.
 - `terraform-infrastructure`: Real Terraform 1.14 and OpenTofu 1.12 plan and
   state JSON plus a production-like AWS change covering sensitive and unknown
   redaction (including unmarked copies of sensitive values), count and for_each
@@ -228,18 +247,43 @@ but missing tools or broken native tests fail explicitly when enabled.
   6.19.3 schema-engine output: multi-file schemas and folders, mapped and native
   types, defaults, indexes, keys, relations, views, composite types, semantic
   changes, and malformed schemas.
+- `jpa-schema`: Static parsing of synthetic Java (`jakarta.persistence` and
+  `javax.persistence`) and Kotlin entities: mapped superclasses, embeddables
+  with overrides, enums, every relationship kind with default and declared join
+  columns and join tables, element collections, composite and derived
+  identifiers, single-table, joined and table-per-class inheritance, constants
+  as annotation arguments, JPA and Spring Boot physical naming, sources without
+  entities, and malformed sources.
 - `rails-schema`: Static `db/schema.rb` parsing of Rails 7.1 PostgreSQL and
   Rails 6 MySQL dumps: implicit, typed, and composite primary keys, sized,
   array, virtual, and enum columns, lambda defaults, expression/partial/fulltext
   indexes, checks, foreign keys using application inflections, Rails 7 datetime
   precision, multiple databases, skipped statements, migration diffs, and
-  malformed files.
+  malformed files; `db/structure.sql` parsing with sqlparser of a pg_dump that
+  reads as its `schema.rb` does, PostgreSQL keys, indexes, views and skipped
+  statements, a mysqldump, and choosing between the two files by
+  `schema_format`.
 - `rails-routes`: Static routing-DSL evaluation checked against ActionPack
   6.1.7.10's own router tables on two fixture apps (names, verbs, paths,
   controllers, actions, and order): resources, singular resources, shallow
   nesting, namespaces, scopes, concerns, `draw`, mounts, redirects, constraints,
   API-only apps, custom inflections, plus unresolved gem macros, loops, computed
   arguments, and conditions.
+- `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
+  revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
+  method and path), shared parameters, responses and path items read through
+  local `$ref`s, schemas read as their names, `allOf` (inline members'
+  properties as the schema's own), `oneOf`, `anyOf`, discriminators, enums,
+  constraints, nullability, form and body parameters, security schemes and
+  requirements, webhooks, shared `operationId`s, a missing document and
+  unsupported versions; explore's detection by name or top-level version.
+- `django-migrations`: Static replay of a synthetic three-app project's
+  migrations: dependency order across apps, `apps.py` labels, a squashed
+  migration, renamed models and fields, a swappable user model (configured and
+  Django's own), an automatic many-to-many table, state-only operations, opaque
+  `RunSQL`, `RunPython` and custom field classes, app selection and test-app
+  exclusion, backend column types, absence, duplicate labels, and malformed
+  migrations.
 - `django-schema`: Live Django registry execution, implicit objects, stable
   model moves, constraints, semantic changes, explicit settings precedence, and
   database-access rejection.

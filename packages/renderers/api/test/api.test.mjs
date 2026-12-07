@@ -7,16 +7,20 @@ import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
-  changesFirst,
+  attributeChanges,
+  comparisonNames,
   comparisonRows,
+  dataChanges,
+  declarationNoun,
   limitEntries,
-  limitScope,
   qualifiedNames,
   readableId,
   revisionRows,
 } from '../node_modules/.cache/test/model.js'
+import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
+import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
 const noop = () => undefined
@@ -70,10 +74,14 @@ const props = (model, {comparing = true, diff = false, progress = 1, highlightin
 })
 const render = p => renderToStaticMarkup(createElement(ApiView, p))
 /** Each row's markup, by data-entity-id. */
-const footer = '<div class="pk-change-footer api-declaration-footer" data-change-footer=""></div>'
+const footer = '<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band"></div>'
 /** A row's footer status text: the word per part (icons carry no text), empty for an unchanged row. */
 const statusOf = body =>
-  plain(/<div class="pk-change-footer api-declaration-footer" data-change-footer="">(.*?)<\/div>/u.exec(body)?.[1] ?? '')
+  plain(
+    /<div class="pk-change-footer api-declaration-footer(?: api-classified-footer)?" data-change-footer="" data-projections-surface="band">(.*?)<\/div>/u.exec(
+      body,
+    )?.[1] ?? '',
+  )
 const rowsOf = markup =>
   Object.fromEntries(
     [...markup.matchAll(/<section [^>]*data-entity-id="([^"]+)"[^>]*>(.*?)<\/section>/gu)].map(([, id, body]) => [id, body]),
@@ -102,11 +110,141 @@ test('segments merge two signatures, removals before the additions that replace 
     signatureTokens(segments, 'after').filter(token => token.changed),
     [{text: 'b', changed: true}],
   )
+  // Past the budget, even by members, the texts are one removal and one addition.
   const huge = signatureSegments('a '.repeat(1000), 'b '.repeat(1000))
   assert.deepEqual(huge, [
-    {text: 'a '.repeat(1000), kind: 'removed'},
-    {text: 'b '.repeat(1000), kind: 'added'},
+    {text: 'a '.repeat(1000).trimEnd(), kind: 'removed'},
+    {text: 'b '.repeat(1000).trimEnd(), kind: 'added'},
+    {text: ' ', kind: 'same'},
   ])
+})
+
+test('a value added to or removed from a long union marks that value, not the whole union', () => {
+  const union = values => values.map(value => `"${value}"`).join(' | ')
+  const values = Array.from({length: 600}, (_, index) => `VALUE_${index}`)
+  // One value added: the rest is the same, however long.
+  const added = signatureSegments(`status: ${union(values)}`, `status: ${union([...values.slice(0, 300), 'NEW', ...values.slice(300)])}`)
+  assert.deepEqual(
+    added.filter(segment => segment.kind !== 'same'),
+    [{text: '| "NEW" ', kind: 'added'}],
+  )
+  // Changes far apart in a long union: compared value by value.
+  const scattered = signatureSegments(
+    union(values),
+    union([...values.slice(0, 100), 'NEW', ...values.slice(100, 500), ...values.slice(501)]),
+  )
+  assert.deepEqual(
+    scattered.filter(segment => segment.kind !== 'same'),
+    [
+      {text: '| "NEW" ', kind: 'added'},
+      {text: '| "VALUE_500" ', kind: 'removed'},
+    ],
+  )
+  assert.equal(signatureLayout(scattered), 'inline')
+})
+
+test('a signature of many overloads marks only the overload that changed, matched to its most alike', () => {
+  // A method with 30 overloads, one of which gains a parameter: compared as one text it was one removal and one addition.
+  const overloads = Array.from({length: 30}, (_, index) => `on(event: "event${index}", listener: (payload: Payload${index}) => void): this`)
+  const many = overloads.join('; ')
+  const changed = overloads.with(17, 'on(event: "event17", listener: (payload: Payload17) => void, options?: Options): this')
+  const changedMany = changed.join('; ')
+  const segments = signatureSegments(many, changedMany)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ', options?: Options', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  for (const [side, text] of [
+    ['before', many],
+    ['after', changedMany],
+  ]) {
+    assert.equal(
+      signatureTokens(segments, side)
+        .map(token => token.text)
+        .join(''),
+      text,
+    )
+  }
+  // An overload inserted among alike ones is added whole; one removed is removed whole; neither touches the rest.
+  const inserted = signatureSegments(many, overloads.toSpliced(5, 0, 'on(event: "extra", listener: () => void): this').join('; '))
+  assert.deepEqual(
+    inserted.filter(segment => segment.kind !== 'same'),
+    [{text: '; on(event: "extra", listener: () => void): this', kind: 'added'}],
+  )
+  const removed = signatureSegments(many, overloads.toSpliced(29, 1).join('; '))
+  assert.deepEqual(
+    removed.filter(segment => segment.kind !== 'same'),
+    [{text: `; ${overloads[29]}`, kind: 'removed'}],
+  )
+  // A comparison operator's overloads, one per line, are overloads too: its `<` opens no generic.
+  const operators = ['<', '<=', '>', '>='].map(name => `static func ${name} (lhs: Version, rhs: Version) -> Bool`)
+  assert.deepEqual(
+    signatureSegments(operators.join('\n'), operators.with(2, 'static func > (lhs: Version, rhs: Build) -> Bool').join('\n')).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'Version', kind: 'removed'},
+      {text: 'Build', kind: 'added'},
+    ],
+  )
+  // An overload too long to compare token by token is still the same when it is unchanged.
+  const long = `f(${Array.from({length: 120}, (_, index) => `p${index}: string`).join(', ')}): void`
+  assert.deepEqual(
+    signatureSegments(`${long}; g(a: A): void`, `${long}; g(b: A): void`).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'a', kind: 'removed'},
+      {text: 'b', kind: 'added'},
+    ],
+  )
+  // An object type's members are not overloads.
+  assert.deepEqual(
+    signatureSegments('f(options: { a: string; b: number }): void', 'f(options: { a: string; c: number }): void').filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'b', kind: 'removed'},
+      {text: 'c', kind: 'added'},
+    ],
+  )
+})
+
+test('a long type compared past the token budget marks only the member that changed', () => {
+  const signature = side => fixture(`long-type-${side}`).entities.find(entity => entity.id === 'DeploymentConfig').data.signature
+  const was = signature('before'),
+    now = signature('after')
+  assert.ok(was.length > 2500, 'the fixture is long enough to pass the token budget')
+  const segments = signatureSegments(was, now)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ' | "auto"', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  // Changes far apart, in members at different depths: each is marked in place, the rest stays the same.
+  const twice = now.replace('retentionDays: number', 'retentionDays?: number').replace('name: string; region', 'id: string; region')
+  assert.deepEqual(
+    signatureSegments(was, twice).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'name', kind: 'removed'},
+      {text: 'id', kind: 'added'},
+      {text: ' | "auto"', kind: 'added'},
+      {text: '?', kind: 'added'},
+    ],
+  )
+  // A member of 200,000 tokens, changed at its end, keeps its common start.
+  const words = Array.from({length: 100_000}, (_, index) => `w${index}`).join(' ')
+  assert.deepEqual(
+    signatureSegments(`type Text = "${words}"`, `type Text = "${words} more"`).filter(segment => segment.kind !== 'same'),
+    [{text: ' more', kind: 'added'}],
+  )
+  // A long union that loses one member.
+  const union = Array.from({length: 400}, (_, index) => `"event-${index}"`)
+  assert.deepEqual(
+    signatureSegments(`type Event = ${union.join(' | ')}`, `type Event = ${union.toSpliced(200, 1).join(' | ')}`).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [{text: '| "event-200" ', kind: 'removed'}],
+  )
 })
 
 test('a mostly surviving signature reads inline; a rewritten one splits into removed and added lines', () => {
@@ -140,28 +278,31 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.added), 'Added')
   assert.match(
     rows.added,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span>added\(\): void/u,
+    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable">added<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.legacy), 'Removed')
   assert.match(
     rows.legacy,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span>legacy\(\): void/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable">legacy<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
     rows.greet,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span>greet\(<\/span><ins data-change-hue="added">name: string<\/ins><span>\): string<\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span><span class="pk-breakable">greet<span class="pk-wbr"><\/span>\(<\/span><\/span><ins data-change-hue="added"><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/ins><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span><\/pre>/u,
   )
   assert.match(rows.greet, /Signature changed from “greet\(\): string” to “greet\(name: string\): string”/u)
   // A rewritten signature splits into a removed line above an added one.
   assert.match(
     rows.parse,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse\(text: string\): Node<\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize\(input: Buffer\): Token\[\]<\/pre>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse<span class="pk-wbr"><\/span>\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize<span class="pk-wbr"><\/span>\(input: <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token<span class="pk-wbr"><\/span>\[\]<\/span><\/pre>/u,
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.
   assert.ok(rows.stable.endsWith(footer))
-  assert.match(rows.stable, /<pre class="api-signature pk-label" data-projections-identifier="">stable\(\): void<\/pre>/u)
+  assert.match(
+    rows.stable,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable">stable<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
+  )
 })
 
 test('a renamed declaration shows its previous label and its renamed signature', async () => {
@@ -173,7 +314,10 @@ test('a renamed declaration shows its previous label and its renamed signature',
     rows.getJson,
     /Previously <\/span><span data-projections-identifier="" class="pk-identifier pk-truncate" title="fetchJson"><del>fetchJson<\/del><\/span>/u,
   )
-  assert.match(rows.getJson, /<del data-change-hue="removed">fetchJson<\/del><ins data-change-hue="added">getJson<\/ins>/u)
+  assert.match(
+    rows.getJson,
+    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/ins>/u,
+  )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)
 })
@@ -187,7 +331,7 @@ test('names, IDs and signatures are marked as code identifiers; status sits in t
   )
   assert.match(
     rows.getJson,
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer=""><span class="pk-status-text"[^>]*><span class="pk-status-part renamed"/u,
+    /<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"[^>]*><span class="pk-status-part renamed"/u,
   )
   assert.doesNotMatch(rows.getJson, /class="pk-status[^"]*" data-projections-identifier/u)
   assert.match(
@@ -218,10 +362,43 @@ function member(name) {
 test('a nested declaration is named as code spells it, not by its encoded ID', async () => {
   const model = await comparison(member('headers'), member('headers'))
   const html = render(props(model, {diff: true}))
-  assert.match(html, /<code class="semantic-id"[^>]*>Response\.headers<\/code>/u)
+  assert.match(
+    html,
+    /<code class="semantic-id"[^>]*><span class="pk-breakable">Response\.<span class="pk-wbr"><\/span>headers<\/span><\/code>/u,
+  )
   assert.doesNotMatch(plain(html), /%3A/u)
   // A top-level declaration's name is its label, so no second line repeats it.
   assert.equal(html.match(/class="semantic-id"/gu).length, 1)
+})
+
+test('a long list is compact: a nested declaration is named by its qualified name on one line', async () => {
+  const schema = count => ({
+    ...api([
+      {...declaration('Pet', 'object', 'schema'), label: 'Pet'},
+      ...Array.from({length: count}, (_, index) => ({
+        ...declaration(`Pet field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ]),
+    relationships: Array.from({length: count}, (_, index) => ({id: `c${index}`, kind: 'contains', from: 'Pet', to: `Pet field${index}`})),
+  })
+  // Thirty rows are a short list: each nested name is its label, with its qualified name under it.
+  const short = render(props(await comparison(schema(29), schema(29)), {diff: true}))
+  assert.doesNotMatch(short, /data-density/u)
+  assert.match(rowsOf(short)['Pet field3'], /title="field3"[^>]*>field3<\/button><\/span><code class="semantic-id"/u)
+  // Past them, rows are compact, and a nested name is its qualified name alone.
+  const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
+  assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
+  assert.match(rowsOf(long)['Pet field3'], /title="Pet\.field3"[^>]*>Pet\.field3<\/button><\/span><\/div>/u)
+  assert.doesNotMatch(long, /class="semantic-id"/u)
+  // An extraction's list is compact alike.
+  assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
+  // Each pane names a nested declaration by its own revision's names, so a renamed container reads as it was.
+  const renamed = schema(31)
+  renamed.entities[0] = {...renamed.entities[0], label: 'Animal'}
+  const panes = await comparison(schema(31), renamed)
+  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/button>/u)
 })
 
 test('a label that spells its container path is not prefixed with it again', () => {
@@ -285,13 +462,16 @@ test('without highlighting the diff keeps its content and footers and drops only
   )
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its side of the changes', async () => {
+test("side-by-side panes list each revision; with highlighting each marks its side's changes in their hue", async () => {
   const model = await comparison()
   const alone = extraction => render(props(extractionModel(extraction), {comparing: false, highlighting: 0}))
   const pane = (progress, highlighting) => render(props(model, {progress, highlighting}))
-  // Without highlighting, each pane is its revision alone (selection IDs aside), its rows reserving empty footers.
-  assert.equal(pane(0, 0).replaceAll(footer, ''), alone(before))
-  assert.equal(pane(1, 0).replaceAll(footer, ''), alone(after))
+  // Without highlighting, each pane is its revision alone (selection IDs aside), its rows reserving empty status cells
+  // in a column of one width.
+  const reserved = markup =>
+    markup.replaceAll(footer, '').replace(' style="--pk-status-width:11ch"', '').replace(' data-status-column=""', '')
+  assert.equal(reserved(pane(0, 0)), alone(before))
+  assert.equal(reserved(pane(1, 0)), alone(after))
   assert.equal(pane(0, 0).split(footer).length - 1, before.entities.length)
   const start = rowsOf(pane(0, 1)),
     end = rowsOf(pane(1, 1))
@@ -300,14 +480,16 @@ test('side-by-side panes list each revision; with highlighting each marks its si
   assert.equal(statusOf(end.added), 'Added')
   assert.match(start.legacy, /class="api-signature pk-label removed"/u)
   assert.match(end.added, /class="api-signature pk-label added"/u)
+  // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*<span>greet\(<\/span><span>\): string<\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span><span class="pk-breakable">greet<span class="pk-wbr"><\/span>\(<\/span><\/span><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span>/u,
   )
   assert.match(
     end.greet,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier="">.*<mark><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/mark>/u,
   )
+  assert.ok(![start.greet, end.greet, start.legacy, end.added].some(row => row.includes('api-line-mark')), 'a pane draws no sign')
   assert.ok(!start.parse.includes('<mark'), 'a rewrite is not marked run by run')
   assert.ok(!start.stable.includes('pk-status') && !end.stable.includes('<mark'))
 })
@@ -363,18 +545,18 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   // The rules name and notices are prose with inline code too.
   assert.match(
     markup,
-    /<p class="api-compatibility-notice">One revision lacks <code class="pk-code" data-projections-identifier="">data.contract<\/code>.<\/p>/u,
+    /<p class="api-compatibility-notice">One revision lacks <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">data.<span class="pk-wbr"><\/span>contract<\/span><\/code>.<\/p>/u,
   )
   assert.ok(!markup.includes('`'), 'no code marker is ever shown')
   assert.equal(compatibilityOfRow(rows.added), 'Additive')
   assert.match(
     rows.parse,
-    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier="">text<\/code> no longer accepts <code class="pk-code" data-projections-identifier="">string<\/code><\/p>/u,
+    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">text<\/span><\/code> no longer accepts <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">string<\/span><\/code><\/p>/u,
   )
   // Change status keeps its own fixed cell before the compatibility.
   assert.match(
     rows.legacy,
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer=""><span class="pk-status-text api-change-status"/u,
+    /<div class="pk-change-footer api-declaration-footer api-classified-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"/u,
   )
   assert.ok(!rows.stable.includes('api-compatibility'))
   // An unchanged row's footer is exactly the kit's empty footer.
@@ -405,7 +587,10 @@ test('breaking only lists the breaking changes, in both modes', async () => {
 
 test('side by side, the level reads its reason to assistive technology instead of a reason line', async () => {
   const rows = rowsOf(render(await classified({progress: 0})))
-  assert.match(rows.legacy, /data-icon="breaking" aria-hidden="true"><\/span>Breaking<span class="sr-only">: legacy was removed<\/span>/u)
+  assert.match(
+    rows.legacy,
+    /data-icon="breaking" aria-hidden="true"><\/span><span class="pk-label">Breaking<\/span><span class="sr-only">: legacy was removed<\/span>/u,
+  )
   assert.ok(!rows.legacy.includes('api-compatibility-reason'))
   // At the endpoint without highlighting, nothing is stated.
   assert.ok(!rowsOf(render(await classified({progress: 0, highlighting: 0}))).legacy.includes('api-compatibility '))
@@ -421,31 +606,29 @@ test('a classification that is missing or malformed is ignored', () => {
   assert.equal(parsed.counts.breaking, 1)
 })
 
-test('a diff with more rows than fit lists its changes first, each group in its order', () => {
-  const rows = [
-    {id: 'a', status: 'unchanged'},
-    {id: 'b', status: 'modified'},
-    {id: 'c', status: 'unchanged'},
-    {id: 'd', status: 'added'},
-  ]
-  assert.deepEqual(
-    changesFirst(rows, 3).map(row => row.id),
-    ['b', 'd', 'a', 'c'],
-  )
-  assert.deepEqual(
-    changesFirst(rows, 4).map(row => row.id),
-    ['a', 'b', 'c', 'd'],
-  )
-})
-
-test('under the Changes scope the limit counts the declarations drawn, changes before their context', () => {
-  const rows = ['a', 'b', 'c', 'd', 'e'].map(id => ({id}))
-  const scope = {changes: new Set(['d', 'e']), context: new Set(['a', 'c']), shown: new Set(['a', 'c', 'd', 'e'])}
-  assert.equal(limitScope(scope, rows, 4), scope)
-  const limited = limitScope(scope, rows, 3)
-  assert.deepEqual([...limited.shown].toSorted(), ['a', 'd', 'e'])
-  assert.deepEqual([...limited.changes].toSorted(), ['d', 'e'])
-  assert.deepEqual([...limited.context], ['a'])
+test('past the limit every change is drawn, however many, and only unchanged declarations are left out', async () => {
+  // A shared response renamed under 520 operations, three schemas added (IDs that sort after every operation) and ten
+  // unchanged ones after them.
+  const operations = response =>
+    Array.from({length: 520}, (_, index) =>
+      declaration(`operation:op${String(index).padStart(3, '0')}`, `op${index}() → 404: ${response}`, 'operation'),
+    )
+  const schemas = ['A', 'B', 'C'].map(name => declaration(`schema:${name}`, 'object', 'schema'))
+  const unchanged = Array.from({length: 10}, (_, index) => declaration(`type:T${index}`, 'object', 'schema'))
+  const model = await comparison(api([...operations('Error'), ...unchanged]), api([...operations('NotFound'), ...schemas, ...unchanged]))
+  for (const options of [{diff: true}, {progress: 1}]) {
+    const markup = render(props(model, options))
+    const ids = Object.keys(rowsOf(markup))
+    assert.equal(ids.length, 523)
+    assert.deepEqual(ids.slice(-3), ['schema:A', 'schema:B', 'schema:C'], 'the added schemas are drawn, in ID order')
+    assert.match(markup, /Showing 523 of 533 declarations/u)
+  }
+  // Under the Changes scope too.
+  const ids = model.entities.filter(row => row.status !== 'unchanged').map(row => row.id)
+  const scope = {changes: new Set(ids), context: new Set(), shown: new Set(ids)}
+  const scoped = Object.keys(rowsOf(render({...props(model, {diff: true}), scope})))
+  assert.equal(scoped.length, 523)
+  assert.ok(scoped.includes('schema:C'))
 })
 
 test('the declaration limit counts what is drawn: declarations outside folds and an opened run, never more', () => {
@@ -459,4 +642,168 @@ test('the declaration limit counts what is drawn: declarations outside folds and
   assert.equal(limited.drawn, 3)
   assert.equal(limited.total, 5)
   assert.equal(limitEntries(entries, 10).entries.length, entries.length)
+  // Past the limit, what it keeps (the changes) is still drawn.
+  const kept = limitEntries(entries, 3, id => id === 'e')
+  assert.deepEqual(
+    kept.entries.map(entry => (entry.type === 'item' ? entry.item : `fold ${entry.key}`)),
+    ['a', 'fold b', 'b', 'c', 'e'],
+  )
+  assert.equal(kept.drawn, 4)
+})
+
+test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {
+  const use = (id, signature) => ({...declaration(id, signature), label: 'use'})
+  const search = {...declaration('tool:search', 'search(): void'), label: 'search'}
+  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void'), search])
+  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void'), {...search, data: {signature: 'search(query: string): void'}}])
+  const names = comparisonNames({before: a, after: b})
+  assert.equal(names.before.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  assert.equal(names.after.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  // A name no other declaration has is its label, in both revisions, and the row shows no ID.
+  assert.equal(names.before.get('tool:search'), 'search')
+  assert.equal(names.after.get('tool:search'), 'search')
+  const rows = rowsOf(render(props(await comparison(a, b), {diff: true})))
+  assert.doesNotMatch(rows['tool:search'], /class="semantic-id"/u)
+  const row = rows['ts-api:(root):.:use']
+  assert.match(row, /class="semantic-id"/u)
+  assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
+})
+
+test('a modified declaration shows what changed besides its signature', async () => {
+  const tool = (description, attributes, signature = 'search(query: string)') => ({
+    ...declaration('search', signature),
+    data: {signature, description, contract: {declaration: 'function', term: 'function', visibility: 'public', attributes}},
+  })
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds code and issues', ['Obsolete'])), [
+    {path: 'contract.attributes', before: [], after: ['Obsolete']},
+    {path: 'description', before: 'Finds code', after: 'Finds code and issues'},
+  ])
+  // The signature diff shows a changed signature's contract; other fields still list.
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds all code', ['Obsolete'], 'search(query: string, limit: number)')), [
+    {path: 'description', before: 'Finds code', after: 'Finds all code'},
+  ])
+  const row = rowsOf(
+    render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])])), {diff: true})),
+  ).search
+  assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
+  // The values are parts of the row's change (`data-change-hue`), not changed items (`data-change`). A changed item
+  // inside the row would make the kit draw the row as one holding changes, its Modified status muted.
+  assert.match(row, /<del class="pk-value-mark" data-change-hue="removed">/u)
+  assert.doesNotMatch(row, /data-change="/u)
+  const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
+  assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
+  // Null and empty values still read; the facts fade with the row's emphasis.
+  const cleared = await comparison(api([tool('Finds code', ['Obsolete'])]), api([tool(null, [])]))
+  const text = plain(rowsOf(render(props(cleared, {diff: true}))).search)
+  assert.match(text, /contract\.attributes.*Obsolete.*\[\]/u, text)
+  assert.match(text, /description.*Finds code.*null/u, text)
+  assert.match(rowsOf(render(props(cleared, {diff: true, highlighting: 0}))).search, /--emphasis:0/u)
+  // A row the comparison calls unchanged (its values within a volatile tolerance) lists nothing, whatever its data.
+  const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
+  const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
+  assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
+})
+
+test("folds and notices name declarations with the definition's noun for their kind", () => {
+  const kinds = {function: {noun: {singular: 'tool', plural: 'tools'}}}
+  const fn = declaration('a', 'a()'),
+    type = declaration('T', 'type T', 'type')
+  assert.equal(declarationNoun([fn, fn], kinds, 2), 'tools')
+  assert.equal(declarationNoun([fn], kinds, 1), 'tool')
+  assert.equal(declarationNoun([fn, type], kinds, 2), 'declarations', 'kinds with different nouns')
+  assert.equal(declarationNoun([fn, fn], undefined, 2), 'declarations')
+  const method = declaration('m', 'm()', 'method')
+  const same = {...kinds, method: {noun: {singular: 'tool', plural: 'tools'}}}
+  assert.equal(declarationNoun([fn, method], same, 2), 'tools', 'kinds naming the same noun separately')
+})
+
+test('attributes follow the signature; a changed one marks its change in place, a quiet one with less emphasis', async () => {
+  const operation = (security, pattern, extra = []) => ({
+    ...declaration('operation:get', 'get(itemId) → 200: Item', 'operation'),
+    data: {
+      signature: 'get(itemId) → 200: Item',
+      attributes: [{name: 'security', value: security}, ...extra, {name: 'itemId pattern', value: pattern, quiet: true}],
+    },
+  })
+  const a = operation('oauth(items:read)', '^[0-9]+$', [{name: 'x-acme-permission', value: 'items.read'}])
+  const b = operation('oauth(items:read, items:write)', '^[0-9]{1,9}$', [{name: 'x-lifecycle', value: 'beta'}])
+  assert.deepEqual(
+    attributeChanges(a, b).map(change => `${change.status} ${change.name}`),
+    ['modified security', 'added x-lifecycle', 'modified itemId pattern', 'removed x-acme-permission'],
+  )
+  // The row draws them itself: they aren't listed again as other changes.
+  assert.deepEqual(dataChanges(a, b), [])
+  const row = rowsOf(render(props(await comparison(api([a]), api([b])), {diff: true})))['operation:get']
+  // The signature is unchanged, so it reads plain; the changes are in the attributes.
+  const signature = /<pre class="api-signature pk-label" data-projections-identifier="">(.*?)<\/pre>/u.exec(row)?.[1] ?? ''
+  assert.deepEqual(
+    [...signature.matchAll(/<span class="api-part">(.*?)<\/span><\/span>/gu)].map(match => plain(match[1])),
+    ['get(itemId)', '→', '200: Item'],
+  )
+  assert.doesNotMatch(signature, /<(ins|del|mark)/u)
+  assert.match(
+    row,
+    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span>items:<span class="pk-wbr"><\/span>write<\/span><\/ins>/u,
+  )
+  assert.match(row, /<ins class="api-attribute-change" data-change-hue="added">.*x-lifecycle/u)
+  assert.match(row, /<del class="api-attribute-change" data-change-hue="removed">.*x-acme-permission/u)
+  assert.match(row, /<span class="api-attribute" data-quiet=""><span class="api-attribute-name">itemId pattern<\/span>/u)
+  assert.match(plain(row), /changed from “\^\[0-9\]\+\$” to “\^\[0-9\]\{1,9\}\$”/u)
+  // Each pane shows its revision's attributes, marking those the other revision lacks or changes.
+  const pane = rowsOf(render(props(await comparison(api([a]), api([b])), {progress: 1})))['operation:get']
+  assert.match(pane, /x-lifecycle<\/span> <code class="api-attribute-value"><mark>beta<\/mark>/u)
+  assert.doesNotMatch(pane, /x-acme-permission/u)
+  // An extraction lists them plain.
+  const alone = render(props(extractionModel(api([a])), {comparing: false, highlighting: 0}))
+  // Each attribute is a word apart from the next, so a line breaks between them as between words.
+  assert.match(plain(alone), /security oauth\(items:read\) x-acme-permission items\.read itemId pattern/u)
+  assert.doesNotMatch(alone, /<(ins|del|mark)/u)
+})
+
+test('a row the comparison counts unchanged shows its attributes unmarked', () => {
+  const operation = value => ({
+    ...declaration('get', 'get()', 'operation'),
+    data: {signature: 'get()', attributes: [{name: 'x-build', value}]},
+  })
+  const row = {id: 'get', status: 'unchanged', before: operation('41'), after: operation('42')}
+  for (const side of [undefined, 'after']) {
+    const markup = renderToStaticMarkup(createElement(Attributes, {row, side, emphasized: true}))
+    assert.doesNotMatch(markup, /<(ins|del|mark)|changed from/u)
+    assert.match(plain(markup), /x-build 42/u)
+  }
+})
+
+test('a signature wraps only between its parameters, each part whole', () => {
+  const text = 'listPets(query limit?: integer = 20, query status?: "a" | "b") → 200: Pet[], default: Error'
+  const breaks = parameterBreaks(text)
+  assert.deepEqual(
+    partsAt([{text}], breaks).map(part => part.map(run => run.text).join('')),
+    ['listPets(query limit?: integer = 20,', 'query status?: "a" | "b")', '→', '200: Pet[],', 'default: Error'],
+  )
+  // A top-level union breaks between its members; arrows are not brackets.
+  assert.deepEqual(
+    partsAt([{text: '"a" | "b"'}], parameterBreaks('"a" | "b"')).map(part => part[0].text),
+    ['"a"', '|', '"b"'],
+  )
+  assert.deepEqual(parameterBreaks('(f: (a: A, b: B) => C) => D'), [])
+  // Runs are cut where the parts are.
+  assert.deepEqual(
+    partsAt(
+      [
+        {text: 'f(a, ', kind: 'same'},
+        {text: 'b, c)', kind: 'added'},
+      ],
+      [4, 7],
+    ),
+    [[{text: 'f(a,', kind: 'same'}], [{text: 'b,', kind: 'added'}], [{text: 'c)', kind: 'added'}]],
+  )
+})
+
+test('an unclassified comparison keeps its change status in a column of one width, not a line under the row', async () => {
+  const model = await comparison()
+  const markup = render(props(model, {diff: true}))
+  assert.match(markup, /<div class="api-declarations" data-status-column="">/u)
+  assert.match(markup, /style="--pk-status-width:11ch"/u)
+  assert.doesNotMatch(render(props(extractionModel(before), {comparing: false, highlighting: 0})), /data-status-column/u)
+  assert.doesNotMatch(render(await classified({diff: true})), /data-status-column/u)
 })

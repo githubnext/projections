@@ -321,7 +321,9 @@ highlighting scope, affordances inside their unit, a host-drawn legend, no
 horizontal overflow at phone width and the selection round trip. They measure
 the renderer document through a probe the runner injects only in fixtures mode.
 `?view=stage` is a bare stage for tests (`window.projectionsStage`), which
-`projections check` mounts in a headless page; see the testing package.
+`projections check` mounts in a headless page; see the testing package. The
+frames its check runs load share their graph layouts through the probe, so a
+picture many checks inspect is laid out once.
 
 ## Browser assets
 
@@ -335,10 +337,19 @@ passes explicit URLs under that layout to each Worker factory. There is no
 and `'wasm-unsafe-eval'`, not general `'unsafe-eval'`. Worker disposal is tied
 to page teardown.
 
+It also builds the page of an HTML export (`projections show|compare --html`)
+under `dist/client/export/`: `page.js` (`src/export/page.ts` with the mountable
+Inspector, one module that imports nothing) and `engine-worker.js` (the engine
+Worker as one module). The CLI writes both into the exported file with the
+document, the Wasm modules and the renderer documents, gzipped; the page
+inflates them (`DecompressionStream`), starts the Worker from a `data:` URL,
+since a page opened from `file://` can't start a module Worker from a Blob URL,
+and answers its transport from the file.
+
 `npm run build -w @githubnext/projections-inspector` builds the UI library and
-browser assets. The native CLI embeds `dist/client` (for its headless pages)
-when it is built, so rebuild the CLI afterwards. The VS Code extension copies it
-into its own `dist/inspector/`.
+browser assets. The native CLI embeds `dist/client` (for its headless pages and
+HTML exports) when it is built, so rebuild the CLI afterwards. The VS Code
+extension copies it, but for `export/`, into its own `dist/inspector/`.
 
 After building the public workspace and the CLI,
 `npm run test:browser -w @githubnext/projections-inspector` mounts the

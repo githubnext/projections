@@ -14,13 +14,20 @@ Examples:
 
 Then: projections check -p ID --trust, and projections help authoring.
 
-@githubnext/projections, the package custom renderers depend on, is not on npm
-yet: a custom renderer depends on the tarball attached to this CLI's GitHub
+@githubnext/projections-sdk, the package custom renderers depend on, is not on
+npm yet: a custom renderer depends on the tarball attached to this CLI's GitHub
 release, by URL:
-https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-<version>.tgz.
+https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-sdk-<version>.tgz.
 If you can't download release assets, add the repository as a Git submodule,
 build and pack the package there (docs/guides/develop-a-renderer.md, "Install
-@githubnext/projections") and set PROJECTIONS_RENDERER_PACKAGES to the directory
-holding the tarball; it takes precedence. A development build from a clone (npm
-run tools -- install there) instead references the tarball packed there,
-dist/dogfood/githubnext-projections.tgz, with a file: specifier.
+@githubnext/projections-sdk") and set PROJECTIONS_RENDERER_PACKAGES to the
+directory holding the tarball; it takes precedence. A development build from a
+clone (npm run tools -- install there) instead uses the tarball packed there,
+dist/dogfood/githubnext-projections-sdk.tgz. Either way the file: specifier is
+relative to the renderer package: a tarball outside the repository is copied
+into the package's vendor/ first, so the renderer installs from any clone, such
+as in CI. Commit the copy. projections doctor warns about a file: path that is
+absolute or leads out of the repository. A development build copied out of its
+clone has neither, and no release has its version's package: init stops before
+writing anything and asks for npm pack --workspace packages/sdk in that clone
+and PROJECTIONS_RENDERER_PACKAGES.

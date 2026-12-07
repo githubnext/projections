@@ -17,6 +17,8 @@ export interface Project {
   texts: Map<string, string>
   packages: Package[]
   programs: ts.Program[]
+  /** The programs' errors, judged once the public API is known. */
+  errors: ts.Diagnostic[]
   sources: {source: ts.SourceFile; checker: ts.TypeChecker}[]
   /** The compiler's declaration library directory. */
   libraries: string
@@ -38,6 +40,29 @@ export function strings(value: unknown, label: string): string[] {
     throw new Error(`${code(label)} must be a nonempty array of nonempty strings`)
   }
   return value as string[]
+}
+
+/**
+ * `inputs.entrypoints` as `[subpath, file]` pairs: an array's paths under `"."` and its subpath-to-path objects (one
+ * per package, so several packages can each name `"."`) as they are, or one subpath-to-path object.
+ */
+export function entryMappings(explicit: unknown): [string, string][] {
+  const label = 'inputs.entrypoints'
+  const file = (value: unknown): string => {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${code(label)} values must be repository-relative filenames`)
+    return value
+  }
+  const mapping = (value: unknown): [string, string][] => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new Error(`${code(label)} must be an array of paths and subpath-to-path objects, or one subpath-to-path object`)
+    }
+    return Object.entries(value).map(([subpath, target]) => [subpath, file(target)])
+  }
+  const mappings = Array.isArray(explicit)
+    ? explicit.flatMap((item: unknown) => (typeof item === 'string' ? [['.', file(item)] as [string, string]] : mapping(item)))
+    : mapping(explicit)
+  if (!mappings.length) throw new Error(`${code(label)} must not be empty`)
+  return mappings
 }
 
 /** Whether a filesystem error means the path does not exist. */

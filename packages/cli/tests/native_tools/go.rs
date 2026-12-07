@@ -113,9 +113,141 @@ fn native_go_helper_loads_and_type_checks_packages_offline_with_the_users_caches
     );
 }
 
+/// go-public-api on a module below the repository root (no root `go.mod`, as in
+/// polyglot monorepos): with `inputs.module` it reads the same API as the module
+/// at the root, with its sources named from the repository root.
+#[test]
+fn native_go_public_api_reads_a_module_below_the_root() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let go = tool("PROJECTIONS_GO", "go");
+    let scratch = Scratch::new();
+    let fixture = fixtures("go-public-api").join("compatibility").join("before");
+    let execution = json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false});
+    let at_root = scratch.0.join("root");
+    copy(&fixture, &at_root, &[]);
+    let expected = collect(
+        &at_root,
+        &definition("go-public-api", json!({"goPath": go}), execution.clone()),
+        true,
+    )
+    .unwrap();
+    let nested = scratch.0.join("nested");
+    copy(&fixture, &nested.join("samples/ledger"), &[]);
+    fs::write(nested.join("README.md"), "A polyglot repository\n").unwrap();
+    let module = definition("go-public-api", json!({"goPath": go, "module": "samples/ledger"}), execution);
+    let extraction = collect(&nested, &module, true).unwrap();
+    let entities = items(&extraction, "entities");
+    assert!(entities.iter().any(|entity| entity["id"] == "go:example.com/ledger.Ledger"));
+    let sources: Vec<&str> = entities
+        .iter()
+        .flat_map(|entity| entity["evidence"].as_array().into_iter().flatten())
+        .map(|evidence| evidence["source"].as_str().unwrap())
+        .collect();
+    assert!(
+        !sources.is_empty() && sources.iter().all(|source| source.starts_with("samples/ledger/")),
+        "{sources:?}"
+    );
+    // Apart from where its sources are, it is the module's API as read at the root.
+    let mut rerooted = extraction.clone();
+    for entity in rerooted["entities"].as_array_mut().unwrap() {
+        for evidence in entity.get_mut("evidence").and_then(Value::as_array_mut).into_iter().flatten() {
+            let source = evidence["source"]
+                .as_str()
+                .unwrap()
+                .trim_start_matches("samples/ledger/")
+                .to_owned();
+            evidence["source"] = json!(source);
+        }
+    }
+    assert_eq!(rerooted["entities"], expected["entities"]);
+    assert_eq!(rerooted["relationships"], expected["relationships"]);
+    // Without the input, the root has no module to load.
+    let root = definition(
+        "go-public-api",
+        json!({"goPath": go}),
+        json!({"timeoutMs":300000,"environment":["HOME"],"network":false}),
+    );
+    assert!(collect(&nested, &root, true).is_err());
+    // A module of only `package main`, as a service's is, exports no API.
+    fs::create_dir_all(nested.join("services/api")).unwrap();
+    fs::write(nested.join("services/api/go.mod"), "module example.com/service\n\ngo 1.24\n").unwrap();
+    fs::write(
+        nested.join("services/api/main.go"),
+        "package main\n\nfunc Serve() {}\n\nfunc main() { Serve() }\n",
+    )
+    .unwrap();
+    let service = definition(
+        "go-public-api",
+        json!({"goPath": go, "module": "services/api"}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+    );
+    let extraction = collect(&nested, &service, true).unwrap();
+    assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["relationships"], json!([]));
+}
+
 /// apidiff, pinned: the Go team's compatibility checker, run with `go run` only
 /// when `PROJECTIONS_APIDIFF=1` allows downloading it.
 const APIDIFF: &str = "golang.org/x/exp/cmd/apidiff@v0.0.0-20261014143641-f0251eb4aa3e";
+
+/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, in fields,
+/// methods, a generic alias's argument and an abbreviated constraint among others, and makes
+/// three real changes: a parameter's type, a struct tag that reads `interface{}` and then `any`, and a parameter of a
+/// package whose own type is named `any`. Only the real changes are breaking.
+#[test]
+fn native_go_public_api_compares_any_and_interface_as_one_type() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let go = tool("PROJECTIONS_GO", "go");
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    let fixture = fixtures("go-public-api").join("respelled");
+    let collect_side = |side: &str| {
+        let _ = fs::remove_dir_all(root);
+        copy(&fixture.join(side), root, &[]);
+        let d = definition(
+            "go-public-api",
+            json!({"goPath": go}),
+            json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+        );
+        let extraction = collect(root, &d, true).unwrap();
+        engine("normalize", json!({"extraction":extraction})).unwrap()
+    };
+    let before = collect_side("before");
+    let after = collect_side("after");
+    // The display text keeps each side's spelling; the contract has one.
+    let put = |extraction: &Value| -> Value {
+        items(extraction, "entities")
+            .iter()
+            .find(|entity| entity["label"] == "Put")
+            .cloned()
+            .unwrap()
+    };
+    assert!(
+        put(&before)["data"]["signature"].as_str().unwrap().contains("interface{}"),
+        "{}",
+        put(&before)
+    );
+    assert!(
+        put(&after)["data"]["signature"].as_str().unwrap().contains("any"),
+        "{}",
+        put(&after)
+    );
+    assert_eq!(put(&before)["data"]["contract"], put(&after)["data"]["contract"]);
+    let comparison = api_compatibility(&before, &after);
+    let verdicts = verdicts(&comparison, &before, &after);
+    let mut breaking: Vec<&str> = verdicts
+        .iter()
+        .filter(|(_, level, _)| level == "breaking")
+        .map(|(label, ..)| label.as_str())
+        .collect();
+    breaking.sort_unstable();
+    assert_eq!(breaking, ["Convert", "Encode", "Tagged"], "{verdicts:?}");
+    assert!(!verdicts.iter().any(|(_, level, _)| level == "unknown"), "{verdicts:?}");
+}
 
 /// go-public-api on two real revisions of a module, classified by the
 /// api-compatibility comparator. With `PROJECTIONS_APIDIFF=1`, apidiff runs on

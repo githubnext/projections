@@ -26,6 +26,10 @@ to the next page you're likely to need.
    [security architecture](guides/security.md) for supported platforms and
    execution boundaries.
 
+For the broader picture of what projections are for, from planning a system to
+giving agents a view of it and enforcing its structure, read
+[Beyond change review](guides/beyond-review.md).
+
 To browse what comes out of the box, look through [the gallery](gallery.md) for
 examples of every built-in renderer, or open [the built-ins](builtins/README.md)
 for a dedicated page on each built-in extractor, renderer, and the default
@@ -51,6 +55,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [Custom comparators: what they make possible](guides/comparators.md), follow
   [control the order of changes](guides/order-of-changes.md) to write your own,
   and refer to the [comparator schema](reference/schemas/comparator.md).
+- **Structural rules** judge one extraction, and the projection step enforces
+  them. Start with [structural verification](guides/structural-verification.md),
+  and refer to [structural rules](contracts/structural-rules.md).
 - **Renderers** draw extractions and comparisons. Start with
   [develop a renderer](guides/develop-a-renderer.md), the
   [renderer kit guide](guides/renderer-kit.md) (including
@@ -63,7 +70,7 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [renderer SDK API](reference/renderer-sdk.md),
   [renderer messages](reference/renderer-messages.md), and
   [theme tokens](reference/theme-tokens.md). All of these ship in
-  [`@githubnext/projections`](../packages/sdk/README.md).
+  [`@githubnext/projections-sdk`](../packages/sdk/README.md).
 - **Embedding** lets you host Projections inside your own application. Start
   with
   [embedding Projections](guides/embedding.md#embedding-projections-in-your-own-app)

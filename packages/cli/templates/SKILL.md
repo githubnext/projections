@@ -95,6 +95,16 @@ separate inspector to start.
   show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`;
   `--trust` when its extractor or custom renderer is repository code). Either starts the viewer
   when none runs and gives its URL.
+- **Show a saved document** instead of repository revisions: pass `document`
+  (the path to a comparison or extraction from `projections compare` or `show`
+  with `--json`) to `open_projection` without a projection or revisions, or run
+  `projections view show --document FILE`. Nothing is extracted or compared,
+  and it works outside any repository. For a custom renderer, pass
+  `projections` (`--projections DIR`), a folder laid out like
+  `.github/projections` containing its built bundle. If you omit it, the viewer
+  looks for a `projections` folder beside the document's `documents/` folder
+  and reports which renderer is missing if it can't find the bundle. `refresh`
+  reloads the file, and `screenshot` renders the document.
 - **Open the page for them** yourself the first time (the result says when no
   page is open yet): in your own browser if you have one (Codex's built-in
   browser, for example, with `--theme chatgpt` on `projections view show` so it
@@ -179,21 +189,51 @@ adopt.
    lists the projections whose built-in extractors apply here, each with its
    `basis` (the files that suggested it, such as `prisma/schema.prisma`).
    Nothing runs.
-2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
+2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json-lines`,
    runs each candidate, and every projection already defined, on the last 20
-   merges into this branch (else commits; `--last N`), with the working
-   tree's definitions. The tool summarizes it per projection; the command's
-   result lists the `changes` (pull request `number`, `title`, `before`,
-   `after`), each projection's row (`status` `ready`, or `trust` when it runs
-   repository code and needs `--trust`: ask before passing it), and a cell
-   per projection and change (`status` `changed`, `unchanged` or `failed`,
-   with `changes`, `steps` and `counts` by kind). Ready rows come best first,
-   each with its `signal`: `rare` (changed on a quarter of the changes or
+   changes into this branch (its first-parent commits, each merge or squash
+   one change; `--last N`), with the working
+   tree's definitions. The tool summarizes it per projection. The command
+   writes a JSON line as each part finishes, so read its output as it comes:
+   a large repository's sweep can take many minutes, and if it's stopped, the
+   lines already written still hold what it finished (ignore a last line
+   that doesn't end in a newline: it was cut off). Each line has a `type`:
+   `start` lists the `changes` (pull request `number`, `title`, `before`,
+   `after`); `cell` is one projection on one change (`status` `changed`,
+   `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind; a
+   failed cell marked `skipped` was never extracted); `projection` is a
+   candidate once it has finished (`status` `ready`; `trust` when it runs
+   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   when its extraction timed out on 3 consecutive revisions, so the sweep
+   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   is the whole result, as `--json` prints it, with ready rows best first. A
+   timed-out projection isn't quiet: it showed nothing because it never
+   finished, so raise its `execution.timeoutMs` or leave it out. Each ready
+   row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never) or `unknown` (fewer than four changes swept). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change.
-   `-p ID` limits it.
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell with `presence` (`added`, `removed` or `absent`) is a change that
+   added or removed what the projection describes, or lacked it on both sides:
+   it isn't judged, whoever made it, and the row's `presence` counts them. Of
+   the rest, a cell marked `versionOnly` changed only versions (a dependency or
+   action bump, or a lockfile update that only moved transitive packages) and
+   doesn't count as a change. Only a projection whose definition lists its
+   version attributes in `presentation.versionAttributes` can be version-only;
+   explore fills it in for the built-in dependency and GitHub Actions
+   projections. A custom projection whose versions are what it shows leaves it
+   out and always counts them. A change marked `bot` (Renovate, Dependabot, a
+   release bot; `botChanges` counts them) counts a quarter as much. Both affect
+   only the ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
+   projection `quiet`. Check the changes' dates and sweep again with
+   `--since 30d` (a date or duration) to spread `--last N` changes evenly across
+   that window.
+   `-p ID` limits it. Of the candidates proposed once per project (a .NET
+   project, a Rust crate), the command tries the 5 per extractor whose files
+   the swept changes touched most and lists the rest in `notSwept` with that
+   count (`touched`); `--all` sweeps them all. A candidate with
+   `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)
@@ -213,7 +253,8 @@ adopt.
 5. **Adopt** what they chose: the `adopt` tool, or `projections adopt
    <id>... --dry-run`, previews the files, then `projections adopt <id>...`
    writes each definition (never over a file) and bookmarks the pull requests
-   it changed most on; `projections bookmark run` replays them.
+   it changed most on, passing over any too large to read (its `skipped` says
+   which and why); `projections bookmark run` replays them.
 6. **Show** them each adopted projection in the viewer ([Show the
    person](#show-the-person)) on the pull request it says the most about (a
    bookmark adopt wrote, as the choice `bookmark:<id>`; `projections bookmark
@@ -232,8 +273,10 @@ adopt.
    `.github/workflows/`; the default is a step in the job that already
    installs the dependencies and builds (a single build, test and lint
    workflow's job, say), after those steps, so nothing installs twice, with
-   that job's checkout changed to `fetch-depth: 0` and
-   `persist-credentials: false`. A workflow of its own is the fallback.
+   that job's checkout changed to `persist-credentials: false`. A workflow
+   of its own is the fallback. The step projects only the commit the job
+   checked out; comparing pull requests (`compare: true`, with
+   `fetch-depth: 0`) is opt-in.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -392,11 +435,13 @@ Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
 so `root` also holds ignored files (`node_modules`, build output). Other
-commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
-only the revision's files and has no `.git`, where `git ls-files` fails. List
-the revision's files with the helpers' `request.files()` (below), or, in
-another language, walk `root` in a copy and run `git ls-files --cached --others
---exclude-standard` there otherwise, never walking a checkout. Write only
+commits run in a workspace or in a copy (`"mode": "materialized"`) that has no
+`.git`, where `git ls-files` fails, and where prepare steps may have installed
+dependencies or generated files. List the revision's own files with the
+helpers' `request.files()` (below), the same list in every mode, or, in another
+language, read the JSON array of paths that `repository.files.file` names;
+never walk `root`. Prepare output stays on disk to read by path; a generated
+file that is input must be declared in `execution.buildOutputs`. Write only
 ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
@@ -423,9 +468,14 @@ for another commit installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ. `projections prepare --trust`
-runs the steps in the working tree; `projections doctor` shows what is
-prepared.
+labelled approximate when the lockfiles differ, except that an extractor Node or
+Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
+own packages when its JavaScript lockfile differs: with `--trust`, the runner
+installs them with scripts disabled (`npm ci --ignore-scripts` or the package
+manager's equivalent), and a failed install is a limitation that borrows the
+working tree's instead. Declare prepare steps when the install needs its
+scripts or a build. `projections prepare --trust` runs the steps in the working
+tree; `projections doctor` shows what is prepared.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",
@@ -449,7 +499,8 @@ in the examined revision, `request.checkout` where its dependencies are,
 files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
-`schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
+`schema="..."`, with optional `metadata`, `volatile`, `presence` and
+`missing_inputs`:
 
 ```python
 from projections import request, result
@@ -460,20 +511,30 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections/extractor` (nothing to
-install; install the `@githubnext/projections` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
+install; install the `@githubnext/projections-sdk` package only for its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
 `missingInputs`:
 
 ```js
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
 
-In other languages, write the JSON above.
+When what the projection describes may not exist at a revision (a workflow,
+a manifest the revision predates), check it before reading it:
+`request.subject_exists("flags.yaml")` in Python,
+`request.subjectExists('flags.json')` in JavaScript, or `subject_matches` /
+`subjectMatches` for a glob. If none of the anchors you checked exists, return
+no items. `result()` then writes `presence: "absent"` with the path in
+`missingInputs`, and hosts show the subject as added or removed rather than
+empty. Don't fail, and don't return a bare empty extraction.
+
+In other languages, write the JSON above, with `"presence": "absent"` and the
+missing path in `missingInputs` when the subject doesn't exist.
 
 {{schemas}}
 
@@ -528,7 +589,7 @@ In other languages, write the JSON above.
   a model upgrade should count, the pinned model ID (`model`, verbatim). Never
   seeds, timestamps or credentials. Equal bases make a rewording unchanged;
   a moved part makes the item modified, saying which part. In JavaScript,
-  `basis()` and `generations()` from `@githubnext/projections/extractor` hash
+  `basis()` and `generations()` from `@githubnext/projections-sdk/extractor` hash
   the basis and reuse the generation store's text for an equal one, so reruns
   are identical. Such an extractor needs `execution.network`, its credential
   variables in `execution.environment`, `--trust`, and `environmental`
@@ -536,8 +597,9 @@ In other languages, write the JSON above.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 8 MiB of
-  stdout, 10000 entities. Declare what it reads in `execution.scope`, so other
+- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 64 MiB of
+  stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
+  (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 
 To debug it directly, pipe a request in:
@@ -563,9 +625,9 @@ view, with a notice.
 ## Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
-written in TypeScript and React with one dependency, `@githubnext/projections`.
+written in TypeScript and React with one dependency, `@githubnext/projections-sdk`.
 Build on the renderer kit (the shell, comparison model, step timeline, layout
-and status components the built-in renderers use): `@githubnext/projections/kit`
+and status components the built-in renderers use): `@githubnext/projections-sdk/kit`
 is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
@@ -573,7 +635,8 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes),
+`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
+`font="code"` on a value that is code),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -587,13 +650,16 @@ token, and name the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
-`allowScripts`; the build doesn't need it.) `@githubnext/projections` isn't on
+`allowScripts`; the build doesn't need it.) `@githubnext/projections-sdk` isn't on
 npm yet: `package.json` depends on the tarball attached to the CLI's GitHub
 release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
-([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
-never replace it with a `file:` link to a package directory.
+([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
+never replace it with a `file:` link to a package directory. A local tarball
+lives in the repository (`init` copies one from outside into the package's
+`vendor/`); a `file:` path out of it installs only on this machine, never in
+CI (`projections doctor` warns).
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
 'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
@@ -768,7 +834,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier` so they use the monospace font.
+  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
+  the monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -798,8 +865,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Never nest change colors: only the innermost changed elements are colored. A
   modified card, row, table or boundary that shows changes inside it (added and
   removed pills, an old and a new value, changed cards) stays neutral, with at
-  most a neutral edge and its status words muted; never an amber fill or edge
-  around green and red. The kit's components do this when changed parts carry
+  most a neutral edge and band; never an amber fill or edge around green and
+  red. Its status words (`Added`, `Modified`) keep their change's hue. The kit's components do this when changed parts carry
   `data-change`; mark anything drawn over an item instead of inside it with
   `pk-holds-changes`. The `nested-accents` check fails any change or accent
   color drawn inside another.
@@ -812,7 +879,33 @@ tokens, but they can't tell whether it reads well:
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
-  steps") stay in the sans font, even beside code.
+  steps") stay in the sans font, even beside code. Plain `Text` and the kit's
+  value components are sans unless told otherwise, so say so where a value is
+  code: `font="code"` on `ValueChange`, `ValueList`, `RelationshipItem`, `Fact`
+  and `Tag`, `valueFont="code"` on `Facts`, `titleFont` and `subtitleFont` on
+  `EntityCard`, and `Code` (or `Text variant="code"`) for code inside words.
+  `Fields` sets raw data keys and values as code already.
+
+  ```tsx
+  <EntityCard
+    id={id}
+    label="Embed payload"
+    subtitle="GET /api/embeds/{embed}"
+    subtitleFont="code"
+    selected={selected}
+    onSelect={onSelect}
+  >
+    <Facts>
+      <Fact label="Handler" font="code">EmbedController@getPayload</Fact>
+      <Fact label="Middleware">
+        <ValueList label="Middleware" font="code" items={[{key: 'throttle', label: 'throttle:60,1,embeds'}]} />
+      </Fact>
+      <Fact label="Cache">
+        <ValueChange variant="text" before="5 minutes" after="1 hour" />
+      </Fact>
+    </Facts>
+  </EntityCard>
+  ```
 - **Chips are rare.** Use chips or pills for a few distinct items to pick out
   or select, such as tools, services or tags (about five in a card at most).
   Show values, settings and versions as key-value text, and lists as
@@ -852,8 +945,8 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching`, `repeated-headers` and
-`status-bands` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`projections check` catches some of these: `touching`, `repeated-headers`,
+`status-bands` and `unchecked-surfaces` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 
@@ -949,6 +1042,46 @@ them. Reference:
 
 Examples of each kind:
 {{docs}}docs/guides/comparators.md
+
+## Structural rules
+
+When the person states a constraint on the system ("the UI never depends on the
+database", "every route is authenticated"), write it as a rule over one
+extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+the projection step enforces it. Name the sets a rule constrains as selectors,
+keep shared data in tables, and prefer the fixed bodies a reviewer reads without
+CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
+(every relationship in `scope` matches an `allow`ed form), `values` (`none-of`
+or `subset-of` in a list field), `no-cycles` and `same-value`; `must` with a CEL
+`expression` and `message` covers the rest. Select by `name` and `path`, not by
+IDs that encode extractor details.
+
+```yaml
+format: projections.rules
+version: 0
+selectors:
+  entities:
+    ui: {description: The UI packages., path: 'packages/ui/**'}
+rules:
+  - id: ui-never-reaches-db
+    description: The UI never depends on the database layer, directly or not.
+    enforcement: required # or advisory: reports without failing
+    never:
+      select: {from: ui, to: {name: '@acme/db'}, via: {kind: dependencies}}
+      reach: transitive
+```
+
+Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+case is one small extraction and, per rule, its `outcome` and every violation by
+its keys. Every rule needs a case where it fires and a conforming witness (an
+item it judges and doesn't report). `projections check -p <id> --no-render` runs
+the tests and the rules; `projections enforce -p <id>` explains each violation.
+Existing violations the person accepts become exceptions under the rule, each
+with a `reason` the person agrees to: `projections enforce -p <id> --record
+--add` appends them with empty reasons to fill in, and `--record` alone removes
+the ones that no longer apply. Never add an exception to make a failure go away
+without the person's say. Reference:
+{{docs}}docs/contracts/structural-rules.md
 
 ## Definition
 

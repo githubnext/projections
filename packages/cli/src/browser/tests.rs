@@ -33,6 +33,30 @@ fn websocket_frames_round_trip_masked_and_long() {
 }
 
 #[test]
+fn the_sandbox_is_off_only_when_asked() {
+    let choose = |flag, variable: Option<&str>| Sandbox::choose(flag, variable.map(std::ffi::OsStr::new));
+    assert_eq!(choose(false, None), Sandbox::On);
+    assert_eq!(choose(true, None), Sandbox::Off);
+    for value in ["1", "true", "TRUE"] {
+        assert_eq!(choose(false, Some(value)), Sandbox::Off, "{value}");
+    }
+    for value in ["", "0", "false", "no"] {
+        assert_eq!(choose(false, Some(value)), Sandbox::On, "{value}");
+        assert_eq!(choose(true, Some(value)), Sandbox::Off, "{value}");
+    }
+}
+
+#[test]
+fn only_a_sandbox_turned_off_adds_no_sandbox_to_the_switches() {
+    let switches = |sandbox| switches::arguments(Path::new("profile"), Transport::Pipe, 100, 100, 1.0, sandbox);
+    let (on, off) = (switches(Sandbox::On), switches(Sandbox::Off));
+    assert!(!on.iter().any(|switch| switch.contains("sandbox")), "{on:?}");
+    assert!(off.contains(&"--no-sandbox".to_owned()), "{off:?}");
+    assert_eq!(off.last().map(String::as_str), Some("about:blank"), "the page stays last");
+    assert_eq!(off.len(), on.len() + 1);
+}
+
+#[test]
 fn a_missing_explicit_browser_names_the_option() {
     let error = find(Some(Path::new("/nonexistent/chrome"))).unwrap_err();
     assert!(error.to_string().contains("--browser"), "{error}");
@@ -136,6 +160,7 @@ fn launch_fake(executable: &Path) -> anyhow::Result<Browser> {
         width: 100,
         height: 100,
         scale: 1.0,
+        sandbox: Sandbox::On,
         startup: Duration::from_secs(30),
         cancel: Arc::new(AtomicBool::new(false)),
     })
@@ -168,6 +193,7 @@ fn a_browser_that_never_answers_fails_after_the_callers_startup_budget_with_its_
         width: 100,
         height: 100,
         scale: 1.0,
+        sandbox: Sandbox::On,
         startup: Duration::from_secs(1),
         cancel: Arc::new(AtomicBool::new(false)),
     })
@@ -193,6 +219,23 @@ fn a_browser_that_exits_fails_at_once_while_a_process_it_started_holds_its_conne
         message.contains("The browser exited") && message.contains("--no-sandbox") && !message.contains("within 30 s"),
         "{message}"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_browser_that_exits_at_once_reports_its_exit_status_and_output_rather_than_a_timeout() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = "Running as root without --no-sandbox is not supported";
+    for _ in 0..5 {
+        let (exiting, _) = fake_browser(directory.path(), &format!("echo '{output}' >&2\nexit 1"));
+        let error = launch_fake(&exiting).err().expect("an exiting browser fails");
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("The browser exited (exit status: 1)") && message.contains(output) && !message.contains("within"),
+            "{message}"
+        );
+        assert_eq!(message.contains("Chrome won't run as root"), super::as_root(), "{message}");
+    }
 }
 
 /// A stand-in browser that records each start, then answers every DevTools command on the pipe.
@@ -228,6 +271,7 @@ fn a_pool_reuses_a_browser_launched_the_same_way() {
         width,
         height: 100,
         scale: 1.0,
+        sandbox: Sandbox::On,
         startup: Duration::from_secs(30),
         cancel: Arc::new(AtomicBool::new(false)),
     };
@@ -263,6 +307,7 @@ fn one_worker_closes_a_kept_browser_once_it_is_idle() {
                 width: 100,
                 height: 100,
                 scale: 1.0,
+                sandbox: Sandbox::On,
                 startup: Duration::from_secs(30),
                 cancel: Arc::new(AtomicBool::new(false)),
             })

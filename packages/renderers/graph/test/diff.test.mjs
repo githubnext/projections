@@ -7,8 +7,9 @@ import {summaryCountText, summaryItems} from '@githubnext/projections-renderer-s
 import {badgeIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
 import {versionBump, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
-import {actionPart, attributeChanges, infrastructureStatus} from '../node_modules/.cache/test/infrastructure/resources.js'
-import {planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
+import {rootChanges} from '../node_modules/.cache/test/dependencies/project-data.js'
+import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
+import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
 import {graphNouns} from '../node_modules/.cache/test/nouns.js'
 
 const engine = createNativeEngine()
@@ -16,6 +17,27 @@ const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.jso
 const compare = async (before, after) => comparisonModel(before, after, await engine.compare(before, after))
 /** Facts as the host's summary bar words them. */
 const words = facts => facts.map(fact => summaryCountText(fact.count, fact.noun))
+
+test("a project's own changes are lines on its card: the toolchain its lockfile pins, not where it is", () => {
+  const scenario = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')).scenarios.find(
+    item => item.id === 'bundler-ruby-update',
+  )
+  const root = side => scenario[side].entities.find(entity => entity.id === 'project-root')
+  const row = (before, after) => ({id: before.id, status: 'modified', before, after})
+  assert.deepEqual(rootChanges(row(root('before'), root('after'))), [{key: 'ruby', before: '3.4.4p34', after: '3.4.13'}])
+  // Go's toolchain, and a list that gains a member.
+  const module = data => ({id: 'project-root', kind: 'project', label: 'example.com/tool', data: {path: '.', ...data}})
+  assert.deepEqual(
+    rootChanges(row(module({go: '1.22', tools: ['a']}), module({go: '1.24', tools: ['a', 'b']}))).map(line => line.key),
+    ['go', 'tools'],
+  )
+  // Where it is isn't a change about it, and its own version (a workspace member's, a Mix app's) is its detail line.
+  assert.equal(rootChanges(row(module({path: '.'}), module({path: 'cmd'}))), undefined)
+  const member = version => ({id: 'workspace:api', kind: 'package', label: '@shop/api', data: {workspaceMember: true, version}})
+  assert.equal(rootChanges(row(member('1.4.0'), member('1.5.0'))), undefined)
+  const gem = version => ({id: 'package:rack', kind: 'package', label: 'rack', data: {version}})
+  assert.equal(rootChanges(row(gem('3.1.13'), gem('3.1.14'))), undefined)
+})
 
 test('a version change names the part that moved', () => {
   assert.equal(versionBump('4.21.2', '5.1.0'), 'major')
@@ -154,6 +176,20 @@ test('the terraform plan facts are the planned actions of each resource, filteri
     single.reduce((sum, fact) => sum + fact.count, 0),
     pending.length,
   )
+})
+
+test('what terraform modules declare is no plan: no plan facts, and changes to code keep their plain words', async () => {
+  const model = await compare(fixture('terraform-modules-before'), fixture('terraform-modules-after'))
+  assert.equal(presentsPlan(model), false)
+  assert.deepEqual(infrastructureFacts(model), [])
+  assert.equal(presentsPlan(extractionModel(fixture('terraform-modules-after'))), false)
+  // A plan keeps its facts.
+  const plan = await compare(fixture('terraform-before'), fixture('terraform-after'))
+  assert.equal(presentsPlan(plan), true)
+  assert.deepEqual(words(infrastructureFacts(plan)), words(planFacts(plan)))
+  // An edited resource's changed arguments are its expressions, before and after.
+  const eip = model.entities.find(row => row.id === 'aws_eip.nat')
+  assert.deepEqual(attributeChanges(eip), [{key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count'}])
 })
 
 test('every planned action is a badge and a word, as the change kinds are', () => {

@@ -1,9 +1,15 @@
 //! Running a sweep: each projection's working-tree definition prepared once,
 //! a bounded pool of workers extracting every revision the changes name into
-//! the shared cache, and each change's cells reported as soon as both of its
-//! revisions are done.
+//! the shared cache, and each projection's cell on a change reported as soon
+//! as that projection has both of the change's revisions, whatever the other
+//! projections are still doing.
 
-use super::{Cache, Cell, Change, Request};
+use super::{
+    Cache, Cell, Change, Request,
+    reuse::{Plan, Swept, digest, pure},
+    timeouts::{Timeouts, either},
+    versions::{attributes, version_only},
+};
 use crate::{
     artifact,
     runtime::{Prepared, Runner, TrustRequired},
@@ -20,27 +26,63 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr.
-pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
+/// error?, reason?, stderr?, skipped?, versionOnly?, bot?}`, `presence` saying whether the change added or removed what
+/// the projection describes, or it is absent on both sides ([`super::presence::of`]), `stderr` being the end of a failed
+/// extractor's stderr, `reason` why it failed, chosen from all of it, `versionOnly` marking a change that only moved
+/// versions ([`super::versions`]) and `bot` one a bot made ([`super::bots`]). A cell
+/// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
+/// that need them. With `stop_on_timeouts`, a projection that timed out on
+/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
+/// `failed` and `skipped`) and its row reported again once the sweep ends:
+/// `{projection, status: "timedOut", timeouts, skipped, error}`.
+pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
-    if prepared.is_empty() {
-        return Ok(());
+    let digests = prepared
+        .iter()
+        .filter(|(_, definition)| pure(definition))
+        .map(|(id, definition)| (id.clone(), digest(definition)))
+        .collect();
+    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, request.sampling, on_cell);
+    let mut swept = Swept {
+        digests,
+        reuse,
+        notes: Vec::new(),
+    };
+    // With no projection prepared, none needs a change.
+    let changes = plan.changes(&request.changes);
+    if changes.is_empty() {
+        return Ok(swept);
     }
-    let commits = revisions(&request.changes);
+    let commits = revisions(&changes);
+    // Each projection's own revisions in order, so timeouts are consecutive among those it extracts, not the sweep's.
+    let ordinals = (0..prepared.len())
+        .map(|projection| {
+            commits
+                .iter()
+                .filter(|commit| plan.needs(projection, &request.changes, commit))
+                .enumerate()
+                .map(|(ordinal, commit)| (commit.clone(), ordinal))
+                .collect()
+        })
+        .collect();
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
         .collect::<Result<_>>()?;
     let sweep = Sweep {
         runner,
+        project: crate::project::directory(&root),
         changes: &request.changes,
         cache: request.cache,
         prepared,
+        plan,
         commits,
+        ordinals,
         trees,
         failures: Mutex::new(HashMap::new()),
+        timeouts: Timeouts::new(request.stop_on_timeouts),
         done: Mutex::new(BTreeSet::new()),
         emitted: Mutex::new(BTreeSet::new()),
         next: AtomicUsize::new(0),
@@ -53,7 +95,11 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         }
         Ok(())
     })
-    .context("The sweep failed")
+    .context("The sweep failed")?;
+    sweep.timeouts.report(&sweep.prepared, on_row);
+    // Said once for the whole sweep, however many revisions couldn't install their packages.
+    swept.notes = crate::runtime::install_notices(&runner.take_install_failures());
+    Ok(swept)
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -94,19 +140,27 @@ fn revisions(changes: &[Change]) -> Vec<String> {
 /// One running sweep's state, shared by its workers.
 struct Sweep<'a> {
     runner: &'a Runner,
+    /// The project's directory in the working tree, whose definitions the sweep tries.
+    project: std::path::PathBuf,
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
+    /// Which cells each prepared projection needs swept (those not reused).
+    plan: Plan,
     /// The revisions to extract, in order.
     commits: Vec<String>,
+    /// Each prepared projection's revisions (those it needs), by commit: their order among them.
+    ordinals: Vec<HashMap<String, usize>>,
     /// Each revision's Git tree.
     trees: HashMap<String, String>,
-    /// Failures by (projection, commit), for this sweep only: `{error, stderr?}`.
+    /// Failures by (projection, commit), for this sweep only: `{error, stderr?, skipped?}`.
     failures: Mutex<HashMap<(String, String), Value>>,
-    /// Revisions every projection has finished.
-    done: Mutex<BTreeSet<String>>,
-    /// Changes whose cells were reported, by index.
-    emitted: Mutex<BTreeSet<usize>>,
+    /// Each projection's timeouts, skipping the rest of one that keeps timing out.
+    timeouts: Timeouts,
+    /// Revisions each projection has finished, by its index in `prepared`.
+    done: Mutex<BTreeSet<(usize, String)>>,
+    /// Cells reported, by projection index and change index.
+    emitted: Mutex<BTreeSet<(usize, usize)>>,
     /// The next revision a worker takes.
     next: AtomicUsize,
     on_cell: &'a (dyn Fn(Cell) + Sync),
@@ -122,7 +176,7 @@ impl Sweep<'_> {
     }
 
     /// Takes revisions until none are left (or the sweep is cancelled),
-    /// extracting each and reporting the changes it completes.
+    /// extracting each and reporting the cells it completes.
     fn work(&self) -> Result<()> {
         loop {
             if self.cancelled() {
@@ -132,44 +186,70 @@ impl Sweep<'_> {
             let Some(commit) = self.commits.get(index) else {
                 return Ok(());
             };
-            if !self.extract(commit) {
-                return Ok(());
-            }
-            self.emit(commit);
+            self.extract(index, commit);
         }
     }
 
-    /// Extracts `commit` for every projection the cache lacks it for,
-    /// recording failures. False when the sweep was cancelled meanwhile.
-    fn extract(&self, commit: &str) -> bool {
-        let missing: Vec<&(String, Prepared)> = self
-            .prepared
-            .iter()
-            .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
-            .collect();
+    /// Extracts `commit`, the `index`th revision, for every projection that
+    /// needs it and the cache lacks it for, recording failures and skipping
+    /// projections that stopped on timeouts, and finishes each projection's
+    /// revision as soon as it's done. Stops when the sweep is cancelled.
+    fn extract(&self, index: usize, commit: &str) {
+        let (cached, missing): (Vec<usize>, Vec<usize>) = (0..self.prepared.len())
+            .filter(|&projection| self.plan.needs(projection, self.changes, commit))
+            .partition(|&projection| self.cache.get(&self.key(&self.prepared[projection].1, commit)).is_some());
+        let (skipped, missing): (Vec<usize>, Vec<usize>) = missing
+            .into_iter()
+            .partition(|&projection| self.skipped(&self.prepared[projection].0, commit));
+        for projection in cached.into_iter().chain(skipped) {
+            self.finish(projection, commit);
+        }
         if missing.is_empty() {
-            return true;
+            return;
         }
         // A fresh runner per revision: its own revision state, and its recorded output freed after.
         let local = self.runner.detached();
         let captured = match local.captured(commit) {
             Ok(captured) => captured,
             Err(error) => {
-                for (id, _) in missing {
-                    self.fail(id, commit, json!({"error": format!("{error:#}")}));
+                for projection in missing {
+                    self.fail(&self.prepared[projection].0, commit, json!({"error": format!("{error:#}")}));
+                    self.finish(projection, commit);
                 }
-                return true;
+                return;
             }
         };
-        for (id, definition) in missing {
+        // A projection can stop on timeouts while this revision is extracted for the ones before it.
+        for projection in missing {
             if self.cancelled() {
-                return false;
+                return;
             }
-            match local.detached().extract_captured(&captured, definition) {
-                Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
-                Err(error) => self.fail(id, commit, failure(&error)),
+            let (id, definition) = &self.prepared[projection];
+            if !self.skipped(id, commit) {
+                match local.detached().extract_captured(&captured, definition) {
+                    Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
+                    Err(error) => {
+                        let failure = failure(&error);
+                        let ordinal = self.ordinals[projection].get(commit).copied().unwrap_or(index);
+                        self.timeouts.failed(id, ordinal, &error, &failure);
+                        self.fail(id, commit, failure);
+                    }
+                }
             }
+            self.finish(projection, commit);
         }
+        // Between revisions, the toolchain caches the extractors built into go back under their budgets.
+        if let Ok(base) = self.runner.cache_base() {
+            crate::toolchain_caches::maintain(&base);
+        }
+    }
+
+    /// Whether `id` stopped on timeouts, recording `commit` as skipped for it if so.
+    fn skipped(&self, id: &str, commit: &str) -> bool {
+        let Some(failure) = self.timeouts.skip(id, commit) else {
+            return false;
+        };
+        self.fail(id, commit, failure);
         true
     }
 
@@ -186,42 +266,55 @@ impl Sweep<'_> {
             .ok_or_else(|| json!({"error": "Not extracted"}))
     }
 
-    /// Marks `commit` done and reports the cells of every change it
-    /// completes, each change once.
-    fn emit(&self, commit: &str) {
-        let finished = {
+    /// Marks `commit` done for the projection at `index` and reports its cell
+    /// on every change that completes, each once.
+    fn finish(&self, index: usize, commit: &str) {
+        let complete: Vec<&Change> = {
             let mut done = self.done.lock().unwrap();
-            done.insert(commit.to_owned());
-            done.clone()
+            done.insert((index, commit.to_owned()));
+            let mut emitted = self.emitted.lock().unwrap();
+            self.changes
+                .iter()
+                .enumerate()
+                .filter(|(_, change)| change.before == commit || change.after == commit)
+                .filter(|(_, change)| {
+                    [&change.before, &change.after]
+                        .into_iter()
+                        .all(|side| done.contains(&(index, side.clone())))
+                })
+                .filter(|(position, _)| self.plan.cell(index, *position) && emitted.insert((index, *position)))
+                .map(|(_, change)| change)
+                .collect()
         };
-        for (index, change) in self.changes.iter().enumerate() {
-            if !(finished.contains(&change.before) && finished.contains(&change.after)) {
-                continue;
-            }
-            if !self.emitted.lock().unwrap().insert(index) {
-                continue;
-            }
-            for (id, definition) in &self.prepared {
-                (self.on_cell)(self.cell(id, definition, change));
-            }
+        let (id, definition) = &self.prepared[index];
+        for change in complete {
+            (self.on_cell)(self.cell(id, definition, change));
         }
     }
 
     /// One projection on one change: its comparison, or why it failed.
     fn cell(&self, id: &str, definition: &Prepared, change: &Change) -> Cell {
-        let base = json!({"projection": id, "before": change.before, "after": change.after});
+        let mut base = json!({"projection": id, "before": change.before, "after": change.after});
+        if change.bot {
+            base["bot"] = json!(true);
+        }
         let (before, after) = match (
             self.extraction(id, definition, &change.before),
             self.extraction(id, definition, &change.after),
         ) {
             (Ok(before), Ok(after)) => (before, after),
-            (Err(error), _) | (_, Err(error)) => return failed(base, error),
+            (before, after) => return failed(base, either(before.err(), after.err())),
         };
+        if let Some(error) = absent(&self.project, &before, &after) {
+            return failed(base, json!({"error": error}));
+        }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
-                let versions = version_only(&comparison, &before, &after);
+                let versions = version_only(&attributes(&definition.definition), &comparison, &before, &after);
                 let mut cell = compared(base, comparison);
-                if versions {
+                super::presence::mark(&mut cell.value, &before, &after);
+                // A change that adds or removes what it describes isn't judged at all, so it is never only versions.
+                if versions && !super::presence::outside(&cell.value) {
                     cell.value["versionOnly"] = json!(true);
                 }
                 cell
@@ -231,81 +324,86 @@ impl Sweep<'_> {
     }
 }
 
+/// Why a change can't show a projection whose declared inputs exist at neither of its revisions nor in `project`, the
+/// working tree: they name nothing in this repository (a template's placeholder project, say), so every change would
+/// read as unchanged. An input only the older revisions lack (added since) is just absent there.
+pub(super) fn absent(project: &std::path::Path, before: &Value, after: &Value) -> Option<String> {
+    let later = artifact::missing_inputs(after);
+    let absent: Vec<String> = artifact::missing_inputs(before)
+        .into_iter()
+        .filter(|input| {
+            later.contains(input) && !input.contains(['*', '?', '[']) && std::fs::symlink_metadata(project.join(input)).is_err()
+        })
+        .collect();
+    (!absent.is_empty()).then(|| {
+        format!(
+            "Declared {} {} {} exist in the working tree or at either revision. Fix the projection's inputs",
+            if absent.len() == 1 { "input" } else { "inputs" },
+            absent
+                .iter()
+                .map(|input| crate::runtime::code(input))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if absent.len() == 1 { "doesn't" } else { "don't" },
+        )
+    })
+}
+
 fn compared(mut value: Value, comparison: Value) -> Cell {
     let changes = comparison["comparison"]["changes"].as_array().map_or(0, Vec::len);
     let steps = comparison["comparison"]["steps"].as_array().map_or(0, Vec::len);
     value["status"] = json!(crate::runtime::changed(&comparison));
     value["changes"] = json!(changes);
     value["steps"] = json!(steps);
+    value["items"] = json!(drawn(&comparison));
     value["counts"] = counts(&comparison);
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
+        reused: false,
     }
 }
 
-/// Whether every change a comparison found only moved version strings, as a
-/// dependency or action bump does (`v4` to `v5`, `1.2.3` to `1.3.0`, one
-/// pinned commit to another): items modified, none added, removed or renamed,
-/// and each the same once its versions are masked.
-pub(super) fn version_only(comparison: &Value, before: &Value, after: &Value) -> bool {
-    let Some(changes) = comparison["comparison"]["changes"].as_array().filter(|changes| !changes.is_empty()) else {
-        return false;
-    };
-    fn item<'a>(document: &'a Value, change: &Value, side: &str) -> Option<&'a Value> {
-        let id = change[side][0].as_str()?;
-        let collection = change["collection"].as_str()?;
-        document["extraction"][collection].as_array()?.iter().find(|item| item["id"] == id)
+/// The items a comparison's picture draws: those of either side, each once.
+pub(super) fn drawn(comparison: &Value) -> usize {
+    let mut ids = std::collections::HashSet::new();
+    for side in ["before", "after"] {
+        for (collection, items) in comparison[side]["extraction"].as_object().into_iter().flatten() {
+            for id in items.as_array().into_iter().flatten().filter_map(|item| item["id"].as_str()) {
+                ids.insert((collection.as_str(), id));
+            }
+        }
     }
-    changes.iter().all(|change| {
-        change["status"] == "modified"
-            && matches!(
-                (item(before, change, "before"), item(after, change, "after")),
-                (Some(old), Some(new)) if masked(old) == masked(new)
-            )
-    })
+    ids.len()
 }
 
-/// An item with every version-like string masked and its evidence left out.
-fn masked(item: &Value) -> Value {
-    static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text.
-        regex::Regex::new(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b")
-            .expect("a valid pattern")
-    });
-    match item {
-        Value::String(text) => Value::String(VERSION.replace_all(text, "<version>").into_owned()),
-        Value::Array(items) => Value::Array(items.iter().map(masked).collect()),
-        Value::Object(fields) => Value::Object(
-            fields
-                .iter()
-                .filter(|(key, _)| key.as_str() != "evidence")
-                .map(|(key, value)| (key.clone(), masked(value)))
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
-
-/// A failed cell: `error`, and `stderr` when the extractor wrote some.
+/// A failed cell: `error`, `reason` and `stderr` when the extractor wrote
+/// some, and `skipped` when its projection stopped on timeouts before
+/// extracting it.
 fn failed(mut value: Value, failure: Value) -> Cell {
     value["status"] = json!("failed");
     value["error"] = failure["error"].clone();
-    if failure["stderr"].is_string() {
-        value["stderr"] = failure["stderr"].clone();
+    for field in ["reason", "stderr", "skipped"] {
+        if !failure[field].is_null() {
+            value[field] = failure[field].clone();
+        }
     }
-    Cell { value, comparison: None }
+    Cell {
+        value,
+        comparison: None,
+        reused: false,
+    }
 }
 
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.
 pub(super) const STDERR_TAIL: usize = 2048;
 
-/// Why an extraction failed: `{error, stderr?}`, with the tail of the
-/// extractor's stderr. When the extractor exited unsuccessfully, `error` is
+/// Why an extraction failed: `{error, reason?, stderr?}`, with the tail of the
+/// extractor's stderr and the reason a summary gives. When the extractor exited unsuccessfully, `error` is
 /// in its own words if it said any (a traceback's last line, say) rather than
 /// only how it exited; a timeout, cancellation or output limit keeps the
 /// runner's reason, which stderr written before it doesn't explain.
-fn failure(error: &anyhow::Error) -> Value {
+pub(super) fn failure(error: &anyhow::Error) -> Value {
     let report = crate::diagnostics::report(error);
     let exited = error
         .chain()
@@ -318,6 +416,13 @@ fn failure(error: &anyhow::Error) -> Value {
     };
     let mut failure = json!({"error": reason});
     if let Some(stderr) = report["stderr"].as_str().map(str::trim_end).filter(|stderr| !stderr.is_empty()) {
+        // The first error can come before the tail a cell keeps, so the reason is chosen from all of it; a timeout,
+        // cancellation or output limit is the reason itself.
+        failure["reason"] = if exited {
+            json!(super::failure_reason(&json!({"error": failure["error"], "stderr": stderr})))
+        } else {
+            failure["error"].clone()
+        };
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }
     failure

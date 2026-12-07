@@ -7,7 +7,7 @@
 //! mode turns them into one JSON document; extractors choose the mode.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, run, strings};
+use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,21 +39,39 @@ pub fn patterns(definition: &Value) -> Result<Vec<String>> {
     Ok(patterns)
 }
 
-/// Runs the helper's `mode` over `patterns` in `root` and returns its parsed
-/// JSON output.
+/// `inputs.module`: the Go module's directory relative to the repository root,
+/// `/`-separated, or `None` for the root itself (the default). It must stay
+/// inside the repository.
+pub fn module(definition: &Value) -> Result<Option<String>> {
+    if definition["inputs"].get("module").is_none_or(Value::is_null) {
+        return Ok(None);
+    }
+    let module = input(definition, "module", None)?;
+    let module = repository_path(module).context("inputs.module must be a directory inside the repository")?;
+    Ok((!module.is_empty()).then_some(module))
+}
+
+/// Runs the helper's `mode` over `patterns` in the module directory
+/// ([`module`], default the repository root) and returns its parsed JSON output.
 ///
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
 /// shipped helper source runs with `go run` using the repository's Go
 /// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
-/// uses the user's own module and build caches, a private `GOPATH`, a private
-/// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOCACHE`, `GOPATH`, `GOMODCACHE`,
+/// uses the user's own module cache, the build cache the runner gives every
+/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private `GOPATH`, a private
+/// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
 /// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`.
 pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Value> {
     cx.require_trust()?;
     let (root, d) = (cx.root(), cx.definition());
     let extractor = cx.extractor();
     let requirement = requirement(extractor);
-    let mut args = vec![mode.to_owned(), "-dir".into(), root.to_string_lossy().into_owned()];
+    let directory = match module(d)? {
+        // Refuses symlinks on the way, so the module stays inside the repository.
+        Some(module) => path(root, &module, false, false)?,
+        None => root.to_path_buf(),
+    };
+    let mut args = vec![mode.to_owned(), "-dir".into(), directory.to_string_lossy().into_owned()];
     args.extend(patterns);
     if d["inputs"].get("goHelperPath").is_some() {
         let executable = input(d, "goHelperPath", None)?;
@@ -101,6 +119,8 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
         );
         env.insert("GOMODCACHE".into(), cache.unwrap());
     }
+    // The runner gives every extractor its own build cache; without one (run by
+    // hand, or by another host), the user's, else a private one.
     if !env.contains_key("GOCACHE") {
         // The build cache only speeds builds up, so a private one is a safe fallback.
         let cache = user_setting(cx, &helper, &executable, &env, "GOCACHE")?
@@ -193,10 +213,11 @@ fn user_setting(cx: &Context, helper: &Path, executable: &str, env: &BTreeMap<St
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))
 }
 
-/// A private GOPATH, the user's module and build caches (resolved later unless
-/// granted), `GOTOOLCHAIN=local` so Go never downloads another toolchain,
-/// and any of GOCACHE, GOPATH, GOMODCACHE, GOTOOLCHAIN and GOFLAGS the definition
-/// grants through `execution.environment`.
+/// A private GOPATH, the build cache the runner gives the extractor, the user's
+/// module cache (resolved later unless granted), `GOTOOLCHAIN=local` so Go never
+/// downloads another toolchain, and any of GOCACHE, GOPATH, GOMODCACHE,
+/// GOTOOLCHAIN and GOFLAGS the definition grants through `execution.environment`
+/// (the runner's `GOCACHE` replaces a granted one).
 fn go_environment(d: &Value, cx: &Context, scratch: &Path, executable: &str) -> Result<BTreeMap<String, String>> {
     let mut env = BTreeMap::from([
         ("GOPATH".into(), scratch.join("gopath").to_string_lossy().into_owned()),
@@ -295,6 +316,22 @@ mod tests {
         assert_eq!(patterns(&json!({"inputs":{"patterns":["./api/..."]}})).unwrap(), ["./api/..."]);
         for bad in [json!([]), json!(["-toolexec=x"])] {
             assert!(patterns(&json!({"inputs":{"patterns":bad}})).is_err());
+        }
+    }
+
+    #[test]
+    fn the_module_defaults_to_the_root_and_stays_inside_the_repository() {
+        let module_of = |value: Value| module(&json!({"inputs":{"module":value}}));
+        assert_eq!(module(&json!({"inputs":{}})).unwrap(), None);
+        for root in [json!(null), json!("."), json!("./")] {
+            assert_eq!(module_of(root).unwrap(), None);
+        }
+        assert_eq!(
+            module_of(json!("./samples/golang-api/")).unwrap().as_deref(),
+            Some("samples/golang-api")
+        );
+        for bad in [json!("../sibling"), json!("samples/../../x"), json!("/etc"), json!(""), json!(3)] {
+            assert!(module_of(bad.clone()).is_err(), "{bad}");
         }
     }
 
@@ -464,6 +501,20 @@ mod tests {
     }
 
     #[test]
+    fn the_build_cache_the_runner_gives_is_used_without_a_grant() {
+        let runner = "/home/dev/.cache/projections/toolchains/go-build";
+        let go = fake(Some("go1.27.1"), &[("HOME", FAKE_HOME), ("GOCACHE", runner)]);
+        collect_with(&go, &["HOME"]).unwrap();
+        let runs = go.runs.lock().unwrap();
+        assert!(
+            runs.iter().all(|(argv, _)| argv[1..] != ["env", "GOCACHE"]),
+            "the user's build cache isn't asked for"
+        );
+        let (_, env) = runs.last().unwrap();
+        assert_eq!(env["GOCACHE"], runner);
+    }
+
+    #[test]
     fn a_module_needing_a_newer_go_names_the_toolchain_to_install() {
         let failure = "Extractor tool failed: go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)";
         let advice = toolchain_advice(failure).unwrap();
@@ -495,5 +546,18 @@ mod tests {
             runs[0].0,
             ["/opt/go-helper", "packages", "-dir", root.to_str().unwrap(), "./api/..."]
         );
+        drop(runs);
+
+        // A module below the root is the directory the helper loads.
+        fs::create_dir_all(root.join("samples/golang-api")).unwrap();
+        let definition = json!({"id":"go","extractor":"go-example",
+            "inputs":{"goHelperPath":"/opt/go-helper","module":"samples/golang-api"}});
+        run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+        let module = root.join("samples").join("golang-api");
+        assert_eq!(go.runs.lock().unwrap()[1].0[3], module.to_str().unwrap());
+        // A missing module directory fails rather than loading another.
+        let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper","module":"missing"}});
+        assert!(run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).is_err());
+        fs::remove_dir_all(&root).unwrap();
     }
 }

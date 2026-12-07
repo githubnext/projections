@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/explore/v0.json",
+  "title": "CLI explore candidates",
+  "description": "The built-in projections that apply to the repository (`projections explore --list --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "candidates"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.explore"},
+    "version": {"type": "number", "const": 0},
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}}
+  },
+  "$defs": {
+    "need": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "message"],
+      "properties": {
+        "kind": {
+          "description": "What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).",
+          "enum": ["configuration", "install", "build", "environment"]
+        },
+        "message": {"type": "string"},
+        "blocking": {
+          "description": "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+          "type": "boolean"
+        },
+        "prepare": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"}
+      }
+    },
+    "candidate": {
+      "description": "A built-in projection that applies to the repository, as a trial definition.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "extractor", "schema", "renderer", "requiresTrust", "basis", "adopted", "definition"],
+      "properties": {
+        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "extractor": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "schema": {"description": "The domain schema its extractions use, such as `graph/v0`.", "type": "string"},
+        "renderer": {"type": "string"},
+        "requiresTrust": {
+          "description": "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+          "type": "boolean"
+        },
+        "prepares": {
+          "description": "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "timeoutMs": {
+          "description": "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "basis": {
+          "description": "Why it was proposed: the detection pattern that matched, how many files and the first few.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "examples"],
+          "properties": {
+            "pattern": {
+              "description": "The detection pattern that matched; absent for a candidate named by ID.",
+              "type": "string"
+            },
+            "named": {
+              "description": "`adopt` named the built-in extractor; explore did not propose it.",
+              "type": "boolean",
+              "const": true
+            },
+            "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "examples": {"type": "array", "items": {"type": "string"}},
+            "file": {"description": "The one file or manifest a per-file candidate reads.", "type": "string"},
+            "skipped": {
+              "description": "Files `.gitattributes` marks vendored or generated.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "crates": {
+              "description": "The Rust workspace's crates.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "project": {
+              "description": "The project directory a per-project candidate reads (`''` for the root), whose changes rank it in a sweep.",
+              "type": "string"
+            },
+            "packages": {
+              "description": "The packages one candidate shows in one picture.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "project"],
+                "properties": {
+                  "name": {"type": "string"},
+                  "project": {"description": "The package's directory.", "type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "adopted": {
+          "description": "The authored definition that already uses it, if any.",
+          "anyOf": [{"type": "string"}, {"type": "null"}]
+        },
+        "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"},
+        "needs": {"type": "array", "items": {"$ref": "#/$defs/need"}}
+      }
+    }
+  }
+}

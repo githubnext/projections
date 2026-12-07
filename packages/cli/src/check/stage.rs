@@ -35,7 +35,7 @@ pub(super) async fn renderer_checks(
         keys,
         checks,
     }: Scenarios<'_>,
-    executable: &Path,
+    (executable, sandbox): (&Path, browser::Sandbox),
     browsers: &browser::Pool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
@@ -47,6 +47,7 @@ pub(super) async fn renderer_checks(
             trust: false,
             document: None,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: client.path.clone(),
             fixtures: Some(FixturesOptions {
                 sources: scenarios.to_vec(),
@@ -70,6 +71,7 @@ pub(super) async fn renderer_checks(
         let mut browser = browsers.take(browser::LaunchOptions {
             executable: &executable,
             transport: browser::Transport::default(),
+            sandbox,
             width: 1280,
             height: 800,
             scale: 1.0,

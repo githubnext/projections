@@ -29,18 +29,22 @@ use serde_json::{Value, json};
 
 use crate::browser::{self, Browser, LaunchOptions, Page, Transport};
 use crate::headless::{self, Host};
-use crate::runtime::{DefinitionSource, Runner};
+use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod height;
 mod hugging;
 mod page;
 mod recording;
 mod settings;
+mod subjects;
+mod width;
 
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
 pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use width::{NARROWEST, READABLE};
 
 /// What to render and how.
 pub struct Request {
@@ -55,6 +59,9 @@ pub struct Request {
     /// The revision whose definition supplies the custom renderer, when it is not the document's own: one side of a
     /// comparison keeps the comparison's definition revision (see `side`).
     pub definition_revision: Option<String>,
+    /// A saved document's custom renderer as a built bundle directory (see [`crate::document_renderer`]), served
+    /// instead of the repository's.
+    pub renderer_bundle: Option<PathBuf>,
     /// The Inspector's browser assets.
     pub assets: PathBuf,
     /// The comparison mode; omitted, animated when the renderer supports it, else its default.
@@ -70,13 +77,19 @@ pub struct Request {
     /// The viewport, in CSS pixels.
     pub width: u32,
     pub height: u32,
+    /// Lets a card frame whose content asks for more than `width` widen to it, the image at most the widest snapshot
+    /// and the content scaled down beyond that (see `width`); otherwise `width` is the image's, and a warning says when
+    /// it cuts the content off.
+    pub fit_width: bool,
     /// Device pixels per CSS pixel.
     pub scale: f64,
-    /// Lets a card frame whose content asks for more than `height` grow to it, at most the tallest snapshot
-    /// (`hugging::tallest`); otherwise `height` is the most the image is, and a notice says when it cuts the content off.
+    /// Lets a card frame whose content asks for more than `height`, or runs into its top or bottom, grow to it, at most
+    /// the tallest snapshot (`hugging::tallest`, `height::lengthen`); otherwise `height` is the most the image is, and a
+    /// notice or warning says when it cuts the content off.
     pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
+    pub sandbox: browser::Sandbox,
     /// The longest the page may take to become ready.
     pub timeout: Duration,
     pub cancel: Arc<AtomicBool>,
@@ -86,6 +99,8 @@ pub struct Snapshot {
     pub png: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// For example that the image draws the content too small to read, or cuts it off at its width.
+    pub warnings: Vec<String>,
 }
 
 /// The default time to paint `document`: a minute, and a second more for every
@@ -171,14 +186,7 @@ pub fn side(comparison: &Value, after: bool, source: DefinitionSource) -> Result
     Ok((part, definition_revision(comparison, source)))
 }
 
-/// The definition a document records (both sides of a comparison share it).
-fn definition(document: &Value) -> &Value {
-    if document["format"] == "projections.comparison" {
-        &document["after"]["provenance"]["definition"]
-    } else {
-        &document["provenance"]["definition"]
-    }
-}
+use crate::document_renderer::definition;
 
 fn query(name: &str, value: &str) -> String {
     let encoded: String = value
@@ -217,12 +225,16 @@ pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<S
     })
     .await;
     host.close().await;
-    let (png, settled, cropped) = captured.context("Snapshot capture task failed")??;
+    let (png, settled, cropped, narrowed) = captured.context("Snapshot capture task failed")??;
     notices.extend(cropped);
     if !settled {
         notices.push(UNSETTLED.to_owned());
     }
-    Ok(Snapshot { png, notices })
+    Ok(Snapshot {
+        png,
+        notices,
+        warnings: narrowed,
+    })
 }
 
 const UNSETTLED: &str = "The renderer kept changing after it acknowledged painting; the snapshot shows its last frame";
@@ -262,24 +274,27 @@ async fn prepare(request: Request) -> Result<Prepared> {
     if request.focus.fit {
         parameters += "&fit=1";
     }
+    parameters += &subjects::parameters(&request.repo, &request.document).await?;
     let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
-    if let Some(bundle) = &bundle {
+    // A bundle directory serves the document's own renderer, whatever revision the page names.
+    if bundle.is_some() && request.renderer_bundle.is_some() {
+        parameters += &query("definition", "working-tree");
+    } else if let Some(bundle) = &bundle {
         let revision = request
             .definition_revision
             .clone()
             .or_else(|| definition_revision(&request.document, request.definition))
             .context("The document does not name the revision of its custom renderer")?;
-        parameters += &query("definition", &revision);
         let (repo, trust, recorded) = (request.repo.clone(), request.trust, definition(&request.document).clone());
-        let withheld = tokio::task::spawn_blocking(move || {
-            Ok::<_, anyhow::Error>(!trust && Runner::new(repo, false).renderer_requires_trust(&recorded, &revision)?)
-        })
-        .await?
-        .with_context(|| format!("Cannot check the custom renderer {bundle}"))?;
-        if withheld {
+        // Found before the page waits for a renderer frame that would never load.
+        let found = tokio::task::spawn_blocking(move || crate::document_renderer::from_repository(&repo, trust, &recorded, &revision))
+            .await?
+            .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
+        parameters += &query("definition", &found.revision);
+        if let Some(withheld) = found.withheld {
             parameters += "&withheld=1";
             notices.push(format!(
-                "The custom renderer {bundle} is repository code that differs from the default branch's, so it needs --trust; the snapshot uses the built-in renderer for its schema instead"
+                "{withheld}; the snapshot uses the built-in renderer for its schema instead"
             ));
         }
     }
@@ -288,7 +303,8 @@ async fn prepare(request: Request) -> Result<Prepared> {
             repo: request.repo.clone(),
             trust: request.trust,
             document: Some(request.document.clone()),
-            custom_renderers: bundle.is_some(),
+            custom_renderers: bundle.is_some() && request.renderer_bundle.is_none(),
+            renderer_bundle: request.renderer_bundle.clone(),
             assets: request.assets.clone(),
             fixtures: None,
             executable: None,
@@ -304,13 +320,18 @@ async fn prepare(request: Request) -> Result<Prepared> {
         handle: tokio::runtime::Handle::current(),
         browser: request.browser,
         transport: request.transport,
+        sandbox: request.sandbox,
         theme: request.theme,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
         width: request.width,
         height: request.height,
         scale: request.scale,
+        zoom: 1.0,
+        projection: hugging::projection(&request.document),
         hug: false,
         grow: request.grow,
+        fit_width: request.fit_width,
+        focusable: hugging::unfocused(&request.focus),
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -328,16 +349,26 @@ struct Capture {
     handle: tokio::runtime::Handle,
     browser: PathBuf,
     transport: Transport,
+    sandbox: browser::Sandbox,
     theme: Theme,
     /// Captures with alpha: the page has no background, so a card frame's corners stay transparent.
     transparent: bool,
     width: u32,
     height: u32,
     scale: f64,
+    /// The share of its size the page is drawn at, so a page wider than the image may be fits it (see `width`): its
+    /// device pixels per CSS pixel are `scale` times this.
+    zoom: f64,
+    /// The projection, as warnings name it.
+    projection: String,
     /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
     hug: bool,
     /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
     grow: bool,
+    /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
+    fit_width: bool,
+    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
+    focusable: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -352,19 +383,16 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot state: `ready`, `failed` (with its message) or empty.
+/// The page's snapshot state: `ready`, `failed` (with its message) or empty, which it also is while the page can't say
+/// yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(String, String)> {
-    let result = browser.call(
-        "Runtime.evaluate",
-        json!({
-            "expression": "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
-            "returnByValue": true,
-        }),
-        Some(session),
+    let text = page::probe(
+        browser,
+        session,
+        "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
         deadline,
     )?;
-    let text = result["result"]["value"].as_str().unwrap_or("[\"\",\"\"]");
-    let value: Value = serde_json::from_str(text).unwrap_or(json!(["", ""]));
+    let value: Value = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(json!(["", ""]));
     Ok((
         value[0].as_str().unwrap_or_default().to_owned(),
         value[1].as_str().unwrap_or_default().to_owned(),
@@ -376,6 +404,7 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
     let mut browser = browsers.take(LaunchOptions {
         executable: &options.browser,
         transport: options.transport,
+        sandbox: options.sandbox,
         width: options.width,
         height: options.height,
         scale: options.scale,
@@ -444,15 +473,38 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
+/// for (`hugging::fit`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
+/// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
+/// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
+/// the content too small to read or cuts it off at its width, top or bottom.
+#[allow(clippy::type_complexity)]
+fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Vec<String>)> {
+    let height = options.height;
+    let first = capture_card(browser, session, options)?;
+    let ((png, settled, cropped, cut), warning) = width::fit(browser, session, options, height, first, capture_card)?;
+    Ok((png, settled, cropped, warning.into_iter().chain(cut).collect()))
+}
+
+/// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom
+/// (`height::capture`).
+#[allow(clippy::type_complexity)]
+fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Option<String>)> {
+    height::capture(browser, session, options, capture_hugging)
+}
+
+/// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
 /// for (`hugging::fit`): the PNG, whether two consecutive captures matched, and a notice when the image cuts the
-/// content off.
-fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
+/// content's height off, suggesting `--focus changes` only where it opens on something else (`hugging::focusable`).
+fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
     navigate(browser, session, &options.url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     let cropped = hugging::fit(browser, session, options, deadline)?;
     let (png, settled) = stable_capture(browser, session, options, deadline)?;
-    Ok((png, settled, cropped))
+    let notice = cropped
+        .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
+        .transpose()?;
+    Ok((png, settled, notice))
 }
 
 /// A string-valued expression evaluated in the page.

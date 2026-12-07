@@ -20,9 +20,9 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `provenance.revision` | [`revision`](#revision) | Yes |  |
 | `provenance.extractor` | object | Yes |  |
 | `provenance.extractor.id` | string | Yes | At least 1 character. |
-| `provenance.extractor.version` | string | Yes | At least 1 character. |
+| `provenance.extractor.version` | string | Yes | A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor. At least 1 character. |
 | `provenance.definition` | [Projection definition](definition.md) | Yes |  |
-| `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
+| `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its extractor's and comparator's declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
 | `provenance.reproducibility` | [`reproducibility`](definition.md#reproducibility) | Yes |  |
 | `provenance.limitations` | array of string | Yes |  |
 | `provenance.toolchain` | map of string |  |  |
@@ -66,6 +66,7 @@ Where and how faithfully the runner extracted it.
 | `strategy` | `"fresh"` or `"worktree"` or `"clone"` or `"sparse"` |  | The workspace strategy, for a workspace or temporary copy. |
 | `prepared` | array of object |  | The environment's prepare steps that applied, with their key hashes. At most 50 items. |
 | `scope` | array of string |  | The enforced scope, when one applied. |
+| `buildOutputs` | array of object |  | The files the definition's `execution.buildOutputs` matched and the extractor was given, repository-relative, with their digests when the run began. They aren't in the examined tree: an earlier build step (or a prepare step) produced them. At most 10000 items. |
 | `determinism` | [`determinism`](definition.md#determinism) |  |  |
 | `environment` | string |  | Fingerprint of the run's environment: the Projections version, `PATH` and the granted variables' values, hashed. Pattern `^sha256:[0-9a-f]{64}$`. |
 | `at` | string |  | When the run happened, in UTC. Pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`. |

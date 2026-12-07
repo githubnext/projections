@@ -81,17 +81,17 @@ helper module on `PYTHONPATH` and pipe in a request:
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
-In JavaScript or TypeScript, `@githubnext/projections/extractor` gives you the
-same helpers, and Projections injects it automatically for extractors run with
-`node`—so there's nothing to install here either. Its accessors use camelCase
-(`request.root`, `request.repositoryRoot`), and `result()` takes a single
-object. With the flags stored in JSON, which Node reads natively:
+In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
+the same helpers, and Projections injects it automatically for extractors run
+with `node`—so there's nothing to install here either. Its accessors use
+camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
+single object. With the flags stored in JSON, which Node reads natively:
 
 ```js
 // tools/extract-flags.mjs
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 const flags = JSON.parse(readFileSync(join(request.root, 'flags.json'), 'utf8'))
 result({
@@ -104,9 +104,9 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections` as a development dependency
-if you want its TypeScript types. To run the extractor by hand while debugging,
-preload the module the same way Projections does:
+You only need to install `@githubnext/projections-sdk` as a development
+dependency if you want its TypeScript types. To run the extractor by hand while
+debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
@@ -198,13 +198,38 @@ revisions—maybe the base predates it, or the head deleted it. Built-in
 extractors handle this gracefully by emitting an empty extraction for the
 missing side and recording the path in `missingInputs`, so the comparison shows
 the contents as added or removed alongside a notice like
-"`packages/api/prisma/schema.prisma` doesn't exist at `07f32353`, so its
-contents show as added." That only applies when a file, folder, or glob is
-absent; a file that exists but fails to read or parse still raises an error. On
-its own, `projections show` notes that there is nothing to display at that
-revision, and `projections check` still fails since a missing input at the
-checked revision indicates a broken definition. Custom extractors can opt into
-the same behavior by setting `missingInputs`.
+"`packages/api/prisma/schema.prisma` is new at `d9ac67b0`: it doesn't exist at
+`07f32353`, so everything in it shows as added." The renderer's pane for that
+side says the change adds (or removes) it, rather than that it is empty. That
+only applies when a file, folder, or glob is absent; a file that exists but
+fails to read or parse still raises an error. On its own, `projections show`
+notes that there is nothing to display at that revision, and `projections check`
+still fails since a missing input at the checked revision indicates a broken
+definition.
+
+Custom extractors get the same behavior from the helpers. Check whether the file
+the projection describes exists before reading it. If it doesn't, return no
+items:
+
+```python
+from projections import request, result
+
+if not request.subject_exists("flags.yaml"):
+    result()  # presence "absent", with flags.yaml in missingInputs
+else:
+    ...  # read flags.yaml and call result(entities=...) as before: presence "present"
+```
+
+In JavaScript the check is `request.subjectExists('flags.json')`, and
+`request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
+glob. Each call records the anchor in `missingInputs` when it's missing, and
+`result()` writes `presence`. The extraction is `absent` when none of the
+anchors you checked exists, and `present` otherwise. If an absent extraction
+returns items, the helper raises an error. Hosts can then tell "the revision has
+no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+[presence](../contracts/extractions.md#presence)). Use these checks only for the
+files that make up the subject. A missing file whose absence leaves the subject
+in place belongs in `missingInputs` on its own.
 
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an
@@ -241,10 +266,15 @@ workspace. To stay accurate in both cases:
 
 - List the revision's files with `request.files()` from the Python or JavaScript
   helpers, or through the Rust SDK's context, rather than recursively walking
-  `root`. They list what Git lists in a checkout and every file in a copy of
-  another commit, which has no `.git`, so `git ls-files` fails there. In another
-  language, check `repository.mode`: walk `root` when it is `materialized`, and
-  run `git ls-files --cached --others --exclude-standard` otherwise.
+  `root`. They list the revision's own files, what Git lists for it, which the
+  runner records before any [prepare step](../runner/environments.md) installs
+  dependencies or generates files beside them, so the list is the same in place,
+  in a workspace and in a copy of another commit (which has no `.git`, so
+  `git ls-files` fails there). What a prepare step left under `root` is still
+  there to read by path, such as `node_modules` for a TypeScript program; to
+  treat a generated file as input, declare it as a
+  [build output](../runner/execution.md#build-outputs). In another language,
+  read the JSON array of paths that `repository.files.file` names.
 - Don't write to `root` except ignored scratch or build files. In a Go
   repository, you can still compile a probe program against the revision's own
   packages: keep the probe in a temporary directory and map it into the module
@@ -291,7 +321,9 @@ Projections never runs prepare steps in your working tree automatically; run
 `projections doctor` to see what's declared, prepared, or stale. If you don't
 provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
-See
+An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
+`--trust`, a commit whose JavaScript lockfile differs installs its own packages
+in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
@@ -319,10 +351,10 @@ built-ins in `extractor.upstream`, each with its own `inputs`:
 
 Before invoking your extractor, Projections runs each upstream built-in on the
 same revision as `<id>.<name>` (for example, `topology.crates`), using your
-definition's `execution.scope` and `timeoutMs`. Every upstream extraction goes
-through the same trust checks, supervision, normalization, and caching as any
-other extraction. Your extractor then receives them in the request under the
-names you chose:
+definition's `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`.
+Every upstream extraction goes through the same trust checks, supervision,
+normalization, and caching as any other extraction. Your extractor then receives
+them in the request under the names you chose:
 
 ```js
 const request = JSON.parse(readFileSync(0, 'utf8'))

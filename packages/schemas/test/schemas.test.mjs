@@ -41,6 +41,26 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'architecture',
     'artifact',
     'bookmarks',
+    'cli/adopt',
+    'cli/batch',
+    'cli/cache-prune',
+    'cli/check',
+    'cli/doctor',
+    'cli/enforce',
+    'cli/error',
+    'cli/explore',
+    'cli/extractor',
+    'cli/extractors',
+    'cli/list',
+    'cli/prepare',
+    'cli/pull-request',
+    'cli/screenshot',
+    'cli/sweep',
+    'cli/sweep-line',
+    'cli/validation',
+    'cli/view',
+    'cli/workspace-clean',
+    'cli/workspaces',
     'comparator',
     'comparator-tests',
     'comparison',
@@ -55,8 +75,11 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'graph',
     'metrics',
     'renderer',
+    'rule-tests',
+    'rules',
     'scenarios',
     'treemap',
+    'verification',
     'vocabularies/agentic-workflows',
     'vocabularies/dependency-injection',
     'vocabularies/infrastructure',
@@ -458,10 +481,15 @@ test('artifact manifest binds one run to a PR or push and records every document
   }
   assert.equal(validate('artifact', manifest), true)
   assert.equal(validate('artifact', {...manifest, subject: {kind: 'push', ref: 'refs/heads/main', revision: sha}}), true)
+  // A pull request's projected commit (without compare): the merge commit, with no merge base.
+  const projected = {kind: 'pull-request', number: 5, base: sha, head: 'b'.repeat(40), revision: 'c'.repeat(40)}
+  assert.equal(validate('artifact', {...manifest, subject: projected}), true)
   assert.equal(validate('artifact', {...manifest, projections: []}), true)
   for (const invalid of [
     {...manifest, version: 1},
     {...manifest, subject: {...manifest.subject, head: 'main'}},
+    {...manifest, subject: {...manifest.subject, revision: sha}},
+    {...manifest, subject: {...projected, revision: 'HEAD'}},
     {...manifest, subject: {kind: 'push', ref: 'main', revision: sha}},
     {...manifest, projections: [{...manifest.projections[0], path: '../escape.json'}]},
     {...manifest, projections: [{...manifest.projections[0], path: 'projections/a/b.json'}]},
@@ -557,5 +585,34 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
     {...valid, accepts: [{schema: 'graph/v0'}, {schema: 'graph/v0'}]},
   ]) {
     assert.equal(validate('renderer', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test('the rules schema gives each body its own exception keys, and transitive rules no exceptions', () => {
+  const rule = (body, exceptions) => ({id: 'r', description: 'd', enforcement: 'required', ...body, ...(exceptions && {exceptions})})
+  const file = rules => ({format: 'projections.rules', version: 0, 'recorded-with': {extractor: 'x', version: '1'}, rules})
+  const never = {never: {select: {from: 'a', to: {name: 'b-*'}, via: {kind: 'uses'}}, reach: 'direct'}}
+  const values = {values: {select: {kind: 'crate'}, field: 'data.capabilities', 'none-of': ['fs']}}
+  const valid = file([
+    rule(never, [
+      {from: 'a', to: 'b', via: {kind: 'bundles'}, reason: 'Build time.'},
+      {from: 'c', max: 2, reason: 'Counted.'},
+    ]),
+    rule(values, [{entity: 'e', field: 'data.capabilities', value: 'fs', reason: 'Why.'}]),
+    rule({'no-cycles': {select: {via: 'deps'}}}, [{members: ['a', 'b'], reason: 'Why.'}]),
+    rule({only: {scope: {from: 'a'}, allow: [{to: {table: 't', columns: ['c'], missing: 'violation'}}]}}, [
+      {from: 'x', reason: 'No row yet.'},
+    ]),
+  ])
+  assert.equal(validate('rules', valid), true, JSON.stringify(validate.errors))
+  for (const invalid of [
+    file([rule(never, [{entity: 'e', reason: 'Why.'}])]),
+    file([rule(values, [{entity: 'e', field: 'data.capabilities', to: 'x', reason: 'Why.'}])]),
+    file([rule(never, [{from: 'a', to: 'b', reason: ''}])]),
+    file([rule(never, [{from: 'a', to: 'b', max: 2, reason: 'Why.'}])]),
+    file([rule({never: {...never.never, reach: 'transitive'}}, [{from: 'a', to: 'b', reason: 'Why.'}])]),
+    file([{...rule(never), values: values.values}]),
+  ]) {
+    assert.equal(validate('rules', invalid), false, JSON.stringify(invalid))
   }
 })

@@ -20,6 +20,8 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})
   assert.equal(snapshotSettings('?frame=none').frame, 'none')
   assert.equal(snapshotSettings('?frame=card&matte=%230d1117').matte, '#0d1117')
+  // --png gives a hugging card's stage the content's own height when its renderer asks for less.
+  assert.equal(snapshotSettings('?frame=card&hug=1&tall=1284').tall, 1284)
   assert.equal(snapshotSettings('?direction=backward').direction, -1)
   assert.equal(snapshotSettings('?direction=forward').direction, 1)
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
@@ -35,6 +37,8 @@ test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?frame=polaroid'), /frame/u)
   for (const matte of ['white', '#12345', '0d1117']) assert.throws(() => snapshotSettings(`?matte=${encodeURIComponent(matte)}`), /matte/u)
   assert.throws(() => snapshotSettings('?frame=none&matte=%23fff'), /matte/u)
+  for (const tall of ['0', '-5', '1.5', '', 'tall']) assert.throws(() => snapshotSettings(`?hug=1&tall=${tall}`), /stage height/u)
+  assert.throws(() => snapshotSettings('?tall=900'), /stage height/u)
   assert.throws(() => snapshotSettings('?direction=sideways'), /direction/u)
   for (const turn of ['0', '', 'NaN', '1001']) assert.throws(() => snapshotSettings(`?turn=${turn}`), /turn/u)
 })
@@ -106,4 +110,66 @@ test("a hugging card's two panes ask for what both need in their arrangement", a
   assert.equal(pairedHeight({...panes, stacked: true}), 2400, 'stacked: each equal row grows by it')
   assert.equal(pairedHeight({...panes, requested: [300, 400], stacked: false}), 500, 'content shorter than its frames hugs closer')
   assert.equal(pairedHeight({...panes, requested: [600, undefined], stacked: false}), undefined, 'until both panes ask')
+})
+
+test("a hugging card's renderers ask for the page width their content takes where they open", async () => {
+  const {requestedWidth} = await import('../dist/ui/snapshot/hug.js')
+  // A 1280 px page whose one frame is 1276 px wide; the content is ten times as wide as tall, and asks for 300 px.
+  const pane = {aspect: 10, requested: 300, actual: 1276}
+  assert.equal(requestedWidth({current: 1280, panes: [pane], columns: false}), 3004, 'one pane: what its frame lacks')
+  assert.equal(requestedWidth({current: 1280, panes: [pane, {...pane, aspect: 2}], columns: true}), 4728, 'side by side: twice the most')
+  assert.equal(requestedWidth({current: 1280, panes: [{...pane, aspect: 1000}], columns: false}), 30004, 'within rendererLimits')
+  assert.equal(
+    requestedWidth({current: 1280, panes: [{...pane, aspect: undefined}], columns: false}),
+    undefined,
+    'until it reports a shape',
+  )
+})
+
+test('a snapshot of a change that adds what the projection describes says so in its summary bar, not as every item added', async () => {
+  const {readFileSync} = await import('node:fs')
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {useProjection} = await import('@githubnext/projections-host')
+  const {SnapshotFrame} = await import('../dist/ui/snapshot/frames.js')
+  const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/missing-input-notices.json', import.meta.url), 'utf8'))
+  const render = id => {
+    const {before, after} = cases.comparisons.find(item => item.id === id)
+    const ids = extraction => [...extraction.entities, ...extraction.relationships].map(item => item.id)
+    const changes = [
+      ...ids(after.extraction).map(item => ({
+        id: `+${item}`,
+        status: 'added',
+        collection: 'entities',
+        correspondence: 'none',
+        before: [],
+        after: [item],
+      })),
+      ...ids(before.extraction).map(item => ({
+        id: `-${item}`,
+        status: 'removed',
+        collection: 'entities',
+        correspondence: 'none',
+        before: [item],
+        after: [],
+      })),
+    ]
+    const subject = {
+      mode: 'comparison',
+      before: before.extraction,
+      after: after.extraction,
+      comparison: {protocolVersion: 0, changes, steps: [{changes: changes.map(change => change.id)}]},
+    }
+    function Snapshot() {
+      const projection = useProjection({subject, projection: {id: 'ci', title: 'CI'}})
+      return createElement(SnapshotFrame, {projection, settings: {frame: 'card', theme: 'light'}, comparing: true})
+    }
+    return renderToStaticMarkup(createElement(Snapshot))
+  }
+  const added = render('workflow-added')
+  assert.match(added, /data-summary-presence="added"/u)
+  assert.match(added, /data-sentence="Added in this change · /u)
+  assert.doesNotMatch(added, /data-summary-delta=/u)
+  assert.match(render('workflow-removed'), /data-sentence="Removed in this change · /u)
+  assert.doesNotMatch(render('nothing-missing'), /data-summary-presence/u)
 })

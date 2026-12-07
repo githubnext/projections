@@ -55,3 +55,11 @@ test('one notice is a sentence, and only several are a bulleted list', async () 
   assert.equal(two.match(/<li\b/gu)?.length, 2, two)
   assert.equal(renderToStaticMarkup(createElement(Notices, {notices: []})), '')
 })
+
+test('with no figures, the text view still says the subject is absent, as the summary bar does', () => {
+  const extraction = {protocolVersion: 0, schema: 'dag/v0', presence: 'absent', entities: [], relationships: [], missingInputs: ['ci.yml']}
+  const subject = {mode: 'extraction', extraction}
+  const props = {subject, rows: [], progress: 1, selectedId: null, onSelect: noop}
+  assert.match(renderToStaticMarkup(createElement(TextView, {...props, summary: []})), /Summary: Not in this revision\./u)
+  assert.doesNotMatch(renderToStaticMarkup(createElement(TextView, props)), /data-summary-sentence/u)
+})

@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
+import type {UntypedModule} from './untyped.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -58,8 +59,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       ...(parameter.default ? {default: type(checker.getTypeFromTypeNode(parameter.default), new Set())} : {}),
     }))
   /** One call signature's parameters and return type, for callers. */
-  const signatureFact = (value: ts.Signature): Json => {
-    const declaration = signatureDeclaration(value)
+  const declaredSignatureFact = (value: ts.Signature, declaration: ts.SignatureDeclaration | undefined): Json => {
     const predicate = checker.getTypePredicateOfSignature(value)
     const generics = typeParameterFacts(declaration?.typeParameters)
     return {
@@ -68,7 +68,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
         const parameterDeclaration = at && ts.isParameter(at) ? at : undefined
         return {
           name: parameter.name,
-          type: at ? fact(checker.getTypeOfSymbolAtLocation(parameter, at)) : textFact('unknown'),
+          type: at ? text.within(at, () => fact(checker.getTypeOfSymbolAtLocation(parameter, at))) : textFact('unknown'),
           optional:
             (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
             parameterDeclaration?.questionToken !== undefined ||
@@ -81,12 +81,26 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       ...(generics.length ? {typeParameters: generics} : {}),
     }
   }
+  const signatureFact = (value: ts.Signature): Json => {
+    const declaration = signatureDeclaration(value)
+    return text.within(declaration, () => declaredSignatureFact(value, declaration))
+  }
   return {fact, textFact, signatureFact}
 }
 
-/** Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package. */
-export function renderer(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local?: (file: string) => boolean) {
-  const text = typeText(checker, exported, local)
+/**
+ * Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package,
+ * `qualified` names namespace members by their namespace, and `untyped` which module specifiers resolved to JavaScript
+ * the compiler types as an implicit `any`.
+ */
+export function renderer(
+  checker: ts.TypeChecker,
+  exported: Set<ts.Symbol>,
+  local?: (file: string) => boolean,
+  qualified?: ReadonlyMap<ts.Symbol, string>,
+  untyped?: UntypedModule,
+) {
+  const text = typeText(checker, exported, local, qualified, untyped)
   return {...text, ...typeFacts(checker, text)}
 }
 

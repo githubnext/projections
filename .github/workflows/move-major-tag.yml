@@ -35,10 +35,9 @@ jobs:
       - id: release
         shell: bash
         env:
-          PLAN: ${{ inputs.plan }}
-          TAG: ${{ inputs.tag }}
+          # The plan's tag rather than the plan: the whole plan can exceed the 128 KiB limit on one environment variable.
+          TAG: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
         run: |
-          if [ -z "$TAG" ]; then TAG=$(jq -r '.announcement_tag' <<< "$PLAN"); fi
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error title=Not a release tag::$TAG is not a release tag such as v0.2.0."
             exit 1

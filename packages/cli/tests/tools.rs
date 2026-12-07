@@ -111,6 +111,7 @@ async fn service(root: &Path, trust: bool, explore_session: bool) -> Service {
         trust,
         document: None,
         custom_renderers: false,
+        renderer_bundle: None,
         assets: viewer,
         fixtures: None,
         executable: Some(env!("CARGO_BIN_EXE_projections").into()),

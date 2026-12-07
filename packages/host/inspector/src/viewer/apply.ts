@@ -35,9 +35,11 @@ function shows(view: View | null, state: ViewerState, summary: InspectorSummary)
   return Boolean(
     view &&
     summary.status === 'ok' &&
-    (state.scenario
-      ? summary.scenario === state.scenario
-      : (pair.before ?? null) === (state.before ?? null) && pair.after === (state.after ?? 'working-tree')) &&
+    (state.document
+      ? true
+      : state.scenario
+        ? summary.scenario === state.scenario
+        : (pair.before ?? null) === (state.before ?? null) && pair.after === (state.after ?? 'working-tree')) &&
     (!state.before || (summary.comparison?.compared && view.comparing && view.modesKnown)),
   )
 }
@@ -63,7 +65,9 @@ function applySelection(applied: Applied, state: ViewerState, handle: InspectorH
 export function apply(page: ViewerPage) {
   const {state, handle} = page
   if (!state?.projection || !handle) return
-  showPair(page, state, state.projection, handle)
+  // A saved document is the Inspector's own: it was mounted on it (see mount.tsx), and shows nothing else.
+  if (state.document) page.shown = {key: pairKey(state), refresh: state.refresh}
+  else showPair(page, state, state.projection, handle)
   if (page.applied.generation !== state.generation) page.applied = unapplied(state.generation)
   const applied = page.applied
   const summary = handle.summary()

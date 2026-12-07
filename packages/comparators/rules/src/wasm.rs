@@ -3,7 +3,7 @@
 //! returning `(ptr << 32) | len` of the UTF-8 JSON output. Hosts instantiate a
 //! module per call, so allocations are released with the instance.
 
-use crate::{MAX_INPUT_BYTES, call, cover, inspect};
+use crate::{MAX_INPUT_BYTES, call, cover, inspect, structural};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn projections_alloc(length: i32) -> i32 {
@@ -53,5 +53,35 @@ pub unsafe extern "C" fn projections_rules_cover(pointer: i32, length: i32) -> i
         _ => &[],
     };
     let output = Box::leak(cover(input).into_boxed_slice());
+    ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
+}
+
+/// Enforces structural rules against one extraction: the input and output,
+/// packed as `projections_compare`'s, are [`structural::enforce`]'s.
+///
+/// # Safety
+/// As `projections_compare`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn projections_rules_enforce(pointer: i32, length: i32) -> i64 {
+    let input = match usize::try_from(length) {
+        Ok(length) if pointer != 0 => unsafe { std::slice::from_raw_parts(pointer as u32 as *const u8, length) },
+        _ => &[],
+    };
+    let output = Box::leak(structural::enforce(input).into_boxed_slice());
+    ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
+}
+
+/// Runs structural rules' tests: the input and output, packed as
+/// `projections_compare`'s, are [`structural::test`]'s.
+///
+/// # Safety
+/// As `projections_compare`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn projections_rules_test(pointer: i32, length: i32) -> i64 {
+    let input = match usize::try_from(length) {
+        Ok(length) if pointer != 0 => unsafe { std::slice::from_raw_parts(pointer as u32 as *const u8, length) },
+        _ => &[],
+    };
+    let output = Box::leak(structural::test(input).into_boxed_slice());
     ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
 }

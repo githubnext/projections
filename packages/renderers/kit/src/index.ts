@@ -35,13 +35,16 @@ export * from './card-icons.js'
 export * from './wrap.js'
 export * from './legend.js'
 export * from './identifiers.js'
+export * from './surfaces.js'
 export {focusedIds, placedAttribute} from './focus.js'
 export {changesScope, foldList, foldPrefix, isFold, scopedModel} from './scope.js'
-export {followContext} from './scope-context.js'
+export * from './mass-fold.js'
+export {followContext, placingContext} from './scope-context.js'
 export {layoutFilter, partOwners} from './scope-filter.js'
 export type {ContextPaths} from './scope-context.js'
 export type {ChangesScope, Folded, ScopedModel, ScopedParts, ScopeView} from './scope.js'
 export * from './summary.js'
+export {listCap, type ListCap} from './list-cap.js'
 export {cardBox, drawnEdge, edgeEnd, raisedEdges, type OrderedEdge} from './graph-canvas/edges.js'
 export {badgeMetrics, badgeText, pillMetrics, placeBadges, textPill} from './graph-canvas/badges.js'
 export type {CardAccent, CardBadge} from './graph-canvas/badges.js'
@@ -65,7 +68,8 @@ export {
   variedWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
 export {plainProse, proseSpans} from '@githubnext/projections-schemas'
-export type {ProseSpan} from '@githubnext/projections-schemas'
+// The document types the kit's functions take, so a renderer built on the kit needn't import them from the schemas too.
+export type {Entity, Extraction, ProseSpan, Relationship} from '@githubnext/projections-schemas'
 export {token, tokenVar} from '@githubnext/projections-renderer-sdk/protocol'
 export type {
   ColorTokenName,

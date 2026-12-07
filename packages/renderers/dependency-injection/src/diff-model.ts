@@ -1,7 +1,8 @@
 import type {ChangeStatus, DependencyInjectionExtraction, Entity} from '@githubnext/projections-schemas'
 import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {diCardText, diMetrics, type DiCardText} from './geometry.js'
+import {diMetrics, type DiCardText} from './geometry.js'
+import {diCardText} from './diff-text.js'
 import {facetNouns, lifetimeLabel, linkKind, unitFacets, type DiFacetChange, type DiLinkKind} from './facets.js'
 import type {DiUnit} from './model.js'
 import type {DiLinkFrame} from './transition.js'
@@ -35,6 +36,8 @@ export interface DiDiffUnit {
   y: number
   /** The card's full height: its body (taller when its text wraps), its change lines and its footer. */
   height: number
+  /** Whether its layer wraps into rows (see `DiPosition.wrapped`). */
+  wrapped: boolean
   facets: DiFacetChange[]
   dependencies: DiDependencyChange[]
   /** The card's text, whole: names, labels and change lines on as many lines as they need (see `diCardText`). */
@@ -66,7 +69,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     const unit = (after.get(id) ?? before.get(id))!
     return unit.contract ?? unit.implementation
   }
-  const units = ids.map((id): Omit<DiDiffUnit, 'x' | 'y' | 'height'> & {height: number} => {
+  const units = ids.map((id): Omit<DiDiffUnit, 'x' | 'y' | 'height' | 'wrapped'> & {height: number} => {
     const a = before.get(id),
       b = after.get(id)
     const {status, renamed} = statuses.get(id)!
@@ -123,7 +126,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
   }
   const placed = units.map((unit): DiDiffUnit => {
     const position = positions.get(unit.id)!
-    return {...unit, x: position.x, y: position.y + (offsets[position.depth] ?? 0)}
+    return {...unit, x: position.x, y: position.y + (offsets[position.depth] ?? 0), wrapped: position.wrapped}
   })
   const byId = new Map(placed.map(unit => [unit.id, unit]))
   const frames = links.flatMap(({key, link, side}): DiLinkFrame[] => {

@@ -14,6 +14,7 @@ updated, replaced, destroyed, or moved—and what depends on them.
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `*.tf`, `**/*.tf`
 
 <!-- end generated: facts -->
@@ -31,7 +32,9 @@ Because it reads Terraform's actual plan rather than parsing `.tf` files, it
 always reflects what Terraform decided to do. It complements rather than
 replaces the text plan—you can inspect attribute values here, while still
 checking the raw plan for full details. For Azure Resource Manager templates and
-Bicep, see [`azure-what-if`](azure-what-if.md).
+Bicep, see [`azure-what-if`](azure-what-if.md). For a repository of reusable
+modules, which has no root configuration to plan, see
+[`terraform-modules`](terraform-modules.md).
 
 ## What it reads
 
@@ -50,6 +53,15 @@ credentials. Because planning reads state and refreshes against cloud APIs, pass
 the required variables via `execution.environment` (such as `AWS_PROFILE`,
 `ARM_CLIENT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, or `TF_VAR_…`) and increase
 `execution.timeoutMs`.
+
+`projections explore` proposes planning the root configuration's directory
+(`directory`): the one directory whose `.tf` files configure a backend or
+provider, or that holds `.tf` files and variables files. The proposal lists what
+that plan needs: `terraform init` run there when its `.terraform` directory is
+missing, a `-var-file` argument in `planArguments` for variables files Terraform
+doesn't load by itself (any but `terraform.tfvars` and `*.auto.tfvars` in that
+directory), and the credentials to grant. When the repository has several root
+configurations, the proposal asks you to set `directory` instead.
 
 It invokes plan with `-input=false -lock=false` plus any `planArguments` (which
 cannot specify a plan file, directory, or destroy plan), reusing the providers
@@ -162,6 +174,9 @@ references it and notes the total number of dependents in the caption.
 
 ## Related
 
+- [`terraform-modules`](terraform-modules.md) — what a repository's modules
+  declare, read from `.tf` files without a plan, for module libraries that have
+  no root configuration to plan.
 - [`graph`](../renderers/graph.md) — draws this graph using its `infrastructure`
   presentation.
 - [`azure-what-if`](azure-what-if.md) — the same model for Azure Resource

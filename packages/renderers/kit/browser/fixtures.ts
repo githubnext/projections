@@ -288,3 +288,33 @@ export const graphFamilyFixtures = (): FixturePair[] => [
   architectureModules(),
   weightedFiles(),
 ]
+
+/**
+ * A reporting service retires with the 16 reports it ran, and an analytics service arrives: the reports fold into one
+ * card, `16 reports removed`, whose links stand for theirs (the `graph/mass-removal` scenario's pair).
+ */
+export function massRemoval(renderer = 'graph'): FixturePair {
+  const reports = Array.from({length: 16}, (_, index) => `report:r${String(index + 1).padStart(2, '0')}`)
+  const kept = [entity('gateway', 'service'), entity('orders', 'service'), entity('postgres', 'database')]
+  const keptLinks = [link('gateway', 'orders', 'calls'), link('orders', 'postgres', 'reads')]
+  return {
+    name: 'mass removal',
+    renderer,
+    before: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [...kept, entity('reporting', 'service'), ...reports.map(id => entity(id, 'report'))],
+      relationships: [
+        ...keptLinks,
+        link('gateway', 'reporting', 'calls'),
+        ...reports.flatMap(id => [link('reporting', id, 'runs'), link(id, 'postgres', 'reads')]),
+      ],
+    },
+    after: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [...kept, entity('analytics', 'service')],
+      relationships: [...keptLinks, link('gateway', 'analytics', 'calls'), link('analytics', 'postgres', 'reads')],
+    },
+  }
+}

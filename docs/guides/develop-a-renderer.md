@@ -28,6 +28,30 @@ kit's [diff mode helpers](renderer-kit.md#diff-mode) (`diffModel`, `changeMark`,
 and `ValueChange`), then layer side-by-side and animated modes on top of the
 same view.
 
+### Comparison modes
+
+Every mode speaks one vocabulary of change, drawn by the same kit primitives: a
+changed card's status border, its status band and its tint (`EntityCard`, a
+graph card, `pk-region`), and a changed value's hue (`ValueMark`, `ValueList`,
+`Fact`). A green card means added in every mode. The modes differ only in which
+changes they mark and how they show a value:
+
+- **Diff** marks every change, and shows a changed value as `old → new`, with
+  signs and the old value struck through.
+- **Side by side** (and swipe) marks in each pane only its own side's changes:
+  Before its removed and modified items, After its added and modified ones;
+  unchanged items are neutral in both. A changed value shows only its side's
+  value, in the change's hue, with no sign and no strikethrough.
+- **Animated** marks each change while its step plays, as the diff draws it, and
+  nothing at progress 0 and 1: its endpoints are neutral.
+
+The neutral endpoints apply only to the animated transition. A held pane is a
+static comparison of its revision, so it never goes neutral. The kit's
+components read the held pane (`RendererProps.pane`, or `useHeldPane`) and draw
+it this way, so pass them the same `change`, `sign` and `emphasis`
+(`props.emphasis(row)`) in every mode rather than special-casing panes. See
+[change emphasis](change-emphasis.md#comparison-modes).
+
 Skip drawing your own summary line. The host's summary bar already counts each
 kind and its changes using the domain vocabulary and facts you provide via
 `nouns` and `facts` (see the kit's
@@ -36,21 +60,21 @@ Running `projections init --renderer custom` scaffolds a renderer wired up this
 way, and `projections check` will warn you if a renderer does not provide a diff
 mode.
 
-## Install @githubnext/projections
+## Install @githubnext/projections-sdk
 
 Your renderer only needs one Projections dependency:
-[`@githubnext/projections`](../../packages/sdk/README.md). Keep it on the same
-version as `projections --version`, since the CLI and package release together.
-The package is not on npm yet while security approval is pending (see
+[`@githubnext/projections-sdk`](../../packages/sdk/README.md). Keep it on the
+same version as `projections --version`, since the CLI and package release
+together. The package is not on npm yet while security approval is pending (see
 [npm publishing](../maintainers/npm-publishing.md)). Instead, each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-<version>.tgz` alongside the CLI, complete with a
+as `githubnext-projections-sdk-<version>.tgz` alongside the CLI, complete with a
 `.sha256` checksum and a build provenance attestation. Reference it by URL in
 `package.json`:
 
 ```json
 "dependencies": {
-  "@githubnext/projections": "https://github.com/githubnext/projections/releases/download/v0.1.0/githubnext-projections-0.1.0.tgz"
+  "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.1.0/githubnext-projections-sdk-0.1.0.tgz"
 }
 ```
 
@@ -76,7 +100,7 @@ A few practical details to keep in mind with URL dependencies:
   `projections doctor` instead.
 
 You can verify a downloaded tarball against its provenance attestation with
-`gh attestation verify githubnext-projections-0.1.0.tgz --repo githubnext/projections`.
+`gh attestation verify githubnext-projections-sdk-0.1.0.tgz --repo githubnext/projections`.
 
 ### Or build it from a Git submodule
 
@@ -97,35 +121,40 @@ node packages/sdk/scripts/release-asset.mjs ../packs   # npm pack, as the releas
 
 Point your renderer's `package.json` at the resulting tarball using a relative
 path—for example,
-`"@githubnext/projections": "file:../../../../vendor/packs/githubnext-projections-0.1.0.tgz"`.
+`"@githubnext/projections-sdk": "file:../../../../vendor/packs/githubnext-projections-sdk-0.1.0.tgz"`.
 You can also scaffold new renderers with `PROJECTIONS_RENDERER_PACKAGES` set to
-`vendor/packs` so `init` wires up that dependency automatically. Whenever you
-bump the submodule to a new release, rebuild and repack the tarball. Stick to
-the packed tarball rather than `npm link` or a `file:` link straight to the
-`package` directory, because direct links resolve React and other peer
-dependencies from the submodule's `node_modules` and leave your renderer with
-two copies of React.
+`vendor/packs` so `init` wires up that dependency automatically. When the
+directory is outside the repository, `init` copies the tarball into the
+renderer's own `vendor/` folder and references that copy instead, so the
+renderer installs from any clone, including in CI; commit it. A `file:` path
+that is absolute or leads out of the repository installs only on the machine
+that wrote it, and `projections doctor` and `projections check` warn about it.
+Whenever you bump the submodule to a new release, rebuild and repack the
+tarball. Stick to the packed tarball rather than `npm link` or a `file:` link
+straight to the `package` directory, because direct links resolve React and
+other peer dependencies from the submodule's `node_modules` and leave your
+renderer with two copies of React.
 
 ### With or without React
 
-The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections`, so
-there is nothing extra to install. Its entry points are split so you can work
+The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections-sdk`,
+so there is nothing extra to install. Its entry points are split so you can work
 with or without React:
 
 - **With React** (the default scaffold): add `react` and `react-dom` (v19) to
   your renderer's dependencies. Import model utilities from
-  `@githubnext/projections/kit` and the shell, components, and hooks from
-  `@githubnext/projections/kit/react`. When you use `rendererConfig({view})`, it
-  automatically imports `/kit/react.css` and mounts your view. If you write a
-  custom entry instead, import `@githubnext/projections/kit/react.css` and call
-  `mountRenderer` yourself.
-- **Without React**: depend only on `@githubnext/projections` and Vite. Because
-  React and react-dom are optional peer dependencies, npm skips them. Import the
-  framework-free kit (`@githubnext/projections/kit` for the comparison model,
-  timeline, layout, diff mode, status, and colors) alongside its plain
-  stylesheet (`@githubnext/projections/kit/base.css`). Connect to the host with
-  `connectRenderer` from `@githubnext/projections/renderer` (see the
-  [minimal template](../../examples/renderers/minimal/README.md)), put
+  `@githubnext/projections-sdk/kit` and the shell, components, and hooks from
+  `@githubnext/projections-sdk/kit/react`. When you use
+  `rendererConfig({view})`, it automatically imports `/kit/react.css` and mounts
+  your view. If you write a custom entry instead, import
+  `@githubnext/projections-sdk/kit/react.css` and call `mountRenderer` yourself.
+- **Without React**: depend only on `@githubnext/projections-sdk` and Vite.
+  Because React and react-dom are optional peer dependencies, npm skips them.
+  Import the framework-free kit (`@githubnext/projections-sdk/kit` for the
+  comparison model, timeline, layout, diff mode, status, and colors) alongside
+  its plain stylesheet (`@githubnext/projections-sdk/kit/base.css`). Connect to
+  the host with `connectRenderer` from `@githubnext/projections-sdk/renderer`
+  (see the [minimal template](../../examples/renderers/minimal/README.md)), put
   `class="pk"` on the root element so the kit's scoped styles apply, and build
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.
@@ -213,9 +242,18 @@ what broke and where), or skipped:
   identical to an unchanged comparison of After, and nothing may be clipped at
   either full or phone width. Affordances, selection, status text, and layout
   stability are verified in diff mode as well.
-- **Neutral endpoints** — At progress 0 and 1, nothing should be emphasized.
-  Every entity should look the same as it would in an unchanged comparison of
-  that revision.
+- **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
+  be emphasized. Every entity should look the same as it would in an unchanged
+  comparison of that revision. A renderer without animated mode skips it: its
+  panes are static comparisons. Text that describes the view around an item
+  rather than the item, such as a count of what else the view shows, differs
+  between views of one revision: mark it `data-projections-context` (the SDK's
+  `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
+  note) and the checks that compare an item across views leave it out.
+- **Each pane marks its own side's changes** — In side by side (and swipe),
+  Before marks only its removals and changes and After only its additions and
+  changes, and a changed card's border, band and tint share its change's hue, as
+  in the diff: never a tinted band on a neutral border.
 - **No motion inside step holds** — Around every hold you report via
   `client.steps(ends)`, nothing should move or fade while progress remains in
   that hold.
@@ -259,6 +297,21 @@ what broke and where), or skipped:
   whole pixel and icons are even squares, so a bar sized by them centres them on
   whole pixels; size any other bar so its room around a centred box is whole and
   even.
+- **Lines break between words** — A line of text breaks only after a space or
+  one of `, . _ / - :`, or before a capital that starts a word inside a
+  camelCase name (`order|Service`) or a bracket that opens an argument list,
+  index or generic (`categorize|(transactions)`), never inside a word or
+  bracket; a word longer than its line is cut with an ellipsis, and the tooltip
+  or details have it whole. SVG text you wrap yourself: lay it out with the
+  kit's `wrapText` and mark each line of one value with the same `wrapped(key)`
+  (`data-projections-wrap`), as the kit's cards do. HTML identifiers: put them
+  in the kit's `Identifier` or `BreakableText`, which adds a break opportunity
+  where a line may break. The kit's `ValueList` items are checked too, their
+  separators with them: a comma alone on a line breaks before it.
+- **Kind labels cut at their end, after their note** — A card's kind label
+  (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
+  the note gives way first, and a kind still too long is cut at its end, never
+  at its start (`…dency`). The kit's graph cards draw them so.
 - **Legend shown once** — Render at most one legend, and omit it altogether when
   the host already draws one.
 - **No horizontal overflow at phone width** — The page must never scroll
@@ -285,6 +338,16 @@ what broke and where), or skipped:
   `:where(:root:not([data-selectable='false']))`, spread the kit's
   `useSelectControl` attributes onto each selection control, and mark other
   controls like toggles with `data-projections-action` so the check skips them.
+- **Edges, bands and labels drawn by checked primitives** — The checks find
+  routes, cards, status bands, chips and labels by the markers the kit's
+  primitives carry (`data-projections-surface`, `data-projections-route`,
+  `pk-label`), so a renderer built on them is checked without doing anything. A
+  stroked line, a band of text across a card or text on a chip that a renderer
+  draws outside them fails. Draw them with the kit, or spread its `routeMark`
+  (with `crossedCards`) onto links you route yourself. Where a renderer has
+  reviewed reason to draw its own, declare it once in `mountRenderer`'s
+  `uncheckedSurfaces`, a CSS selector mapped to the reason, and the check lists
+  it as exempt.
 
 These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for
@@ -314,7 +377,7 @@ The full run stays the default, and it's what CI should run.
 ## 4. Test it in CI
 
 You can run the exact same checks in Playwright inside the real host frame using
-`@githubnext/projections/testing`. Renderers created with
+`@githubnext/projections-sdk/testing`. Renderers created with
 `projections init --renderer custom` come preconfigured with this in
 `browser/renderer.spec.ts` and run it via `npm test`:
 
@@ -324,7 +387,7 @@ import {
   openStage,
   scenarioKeys,
   test,
-} from "@githubnext/projections/testing";
+} from "@githubnext/projections-sdk/testing";
 
 test.use({ projections: { fixtures: "scenarios.json", renderers: "." } });
 
@@ -367,7 +430,7 @@ package; this layout is one you set up by hand from there:
 ```
 
 The workspace's `package.json` lists the members and holds the dependencies they
-all use, `@githubnext/projections`, React and Vite among them, which npm
+all use, `@githubnext/projections-sdk`, React and Vite among them, which npm
 installs once at the workspace's root:
 
 ```json
@@ -376,7 +439,7 @@ installs once at the workspace's root:
   "workspaces": ["shared", "turn-cost", "blast-radius"],
   "scripts": {"build": "npm run build --workspaces --if-present"},
   "dependencies": {
-    "@githubnext/projections": "https://github.com/githubnext/projections/releases/download/v0.2.0/githubnext-projections-0.2.0.tgz",
+    "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.2.0/githubnext-projections-sdk-0.2.0.tgz",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

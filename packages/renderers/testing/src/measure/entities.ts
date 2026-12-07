@@ -1,13 +1,15 @@
 // Entities as drawn: samples, texts, fonts, the content's top and legends.
 import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
-import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf} from './paint.js'
+import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
   const seen = new Map<string, number>()
   const samples: EntitySample[] = []
+  // Read in one go, changing nothing: each element's opacity is read once.
+  const opacities: OpacityCache = new Map()
   for (const element of root.querySelectorAll('[data-entity-id]')) {
-    if (!visible(element)) continue
+    if (!visible(element, opacities)) continue
     const id = element.getAttribute('data-entity-id') ?? ''
     const count = seen.get(id) ?? 0
     seen.set(id, count + 1)
@@ -17,17 +19,61 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
       key: count ? `${id}#${count}` : id,
       id,
       box: [round(box.left), round(box.top), round(box.width), round(box.height)],
-      opacity: Math.round(effectiveOpacity(element) * 100) / 100,
-      ...paintOf(element),
+      opacity: Math.round(effectiveOpacity(element, opacities) * 100) / 100,
+      ...paintOf(element, opacities),
+      status: statusTexts(element, opacities),
       parts: [...new Set([...element.querySelectorAll('[data-entity-id]')].map(part => part.getAttribute('data-entity-id')!))],
+      aliases: aliasesOf(element),
     })
   }
   return samples
 }
 
-/** IDs of visible entities: nested ones (parts) first, then units. */
-export function visibleEntities(root: Element = document.body): string[] {
-  const all = [...root.querySelectorAll('[data-entity-id]')].filter(visible)
+/** An element's `data-entity-aliases`, the SDK's JSON array of IDs; none when absent or unreadable. */
+function aliasesOf(element: Element): string[] {
+  try {
+    const aliases: unknown = JSON.parse(element.getAttribute('data-entity-aliases') ?? '[]')
+    return Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Parts that state a change's status: the kit's status words (`data-change-status`), badges, status lines and tabs. */
+const statusMarks = '[data-change-status], .badge, .pk-status-text, .pk-status-tab, .pk-svg-status, .pk-change-status'
+
+/**
+ * The visible text of each status part of an entity element, outermost parts only and not its nested entities'. The
+ * element itself is never one, whatever its class: its text is its name; nor is a nested entity.
+ */
+function statusTexts(element: Element, opacities: OpacityCache): string[] {
+  return [...element.querySelectorAll(statusMarks)]
+    .filter(
+      part =>
+        !part.hasAttribute('data-entity-id') &&
+        part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
+        !hiddenWithin(part, element),
+    )
+    .map(part => paintOf(part, opacities).text)
+    .filter(text => text !== '')
+}
+
+/** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
+function hiddenWithin(part: Element, element: Element): boolean {
+  for (let node: Element | null = part; node && node !== element; node = node.parentElement) {
+    if (visuallyHidden(node, getComputedStyle(node))) return true
+  }
+  return visuallyHidden(element, getComputedStyle(element))
+}
+
+/**
+ * IDs of visible entities: nested ones (parts) first, then units. `selectable` leaves out those that are their own
+ * action (`data-projections-action`), such as a fold that presents the items it folds and opens them when activated.
+ */
+export function visibleEntities(root: Element = document.body, selectable = false): string[] {
+  const all = [...root.querySelectorAll('[data-entity-id]')].filter(
+    element => visible(element) && !(selectable && element.closest('[data-projections-action]')),
+  )
   const nested = all.filter(element => element.parentElement?.closest('[data-entity-id]'))
   return [...new Set([...nested, ...all].map(element => element.getAttribute('data-entity-id')!))]
 }
@@ -36,11 +82,16 @@ export function visibleEntities(root: Element = document.body): string[] {
  * Visible identifier elements (`data-projections-identifier`) and those whose
  * computed font isn't monospace. A font is monospace when narrow and wide
  * glyphs measure the same in it, so the check needs no list of font names.
+ * They are measured unhinted (`geometricPrecision`): an engine that grid-fits
+ * an unhinted font without subpixel positioning, such as headless Chromium on
+ * Linux, rounds each glyph's advance its own way, a pixel either side.
  */
 export function identifierFonts(root: Element = document.body): IdentifierMeasurement {
   const context = canvasContext()
   const proportional: string[] = []
   let count = 0
+  const rendering = context?.textRendering
+  if (context) context.textRendering = 'geometricPrecision'
   for (const element of root.querySelectorAll('[data-projections-identifier]')) {
     if (!visible(element) || !element.textContent.trim()) continue
     count++
@@ -53,6 +104,7 @@ export function identifierFonts(root: Element = document.body): IdentifierMeasur
       proportional.push(`${describe(element)} "${element.textContent.trim().slice(0, 40)}" is in ${style.fontFamily}`)
     }
   }
+  if (context && rendering) context.textRendering = rendering
   return {count, proportional}
 }
 
@@ -112,6 +164,6 @@ export function legends(): string[] {
         (/legend/iu.test(element.getAttribute('aria-label') ?? '') && !element.closest('[data-entity-id]')),
     )
     .filter(element => !element.parentElement?.closest('[data-projections-legend], .kind-legend'))
-    .filter(visible)
+    .filter(element => visible(element))
     .map(describe)
 }

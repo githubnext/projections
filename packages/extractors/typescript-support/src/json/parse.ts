@@ -1,3 +1,6 @@
+/** `text` without a leading UTF-8 byte order mark, which Node, npm and the TypeScript compiler ignore in JSON files. */
+export const withoutBom = (text: string): string => (text.startsWith('\uFEFF') ? text.slice(1) : text)
+
 // The worker request must not erase duplicate keys before validation.
 export function parseJson(source: string): unknown {
   let cursor = 0

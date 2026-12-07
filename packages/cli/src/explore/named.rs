@@ -1,7 +1,7 @@
 //! Adopting a built-in extractor by name, though explore doesn't propose it
 //! for this repository: `projections adopt repository-map`.
 
-use super::{authored, candidate, candidates};
+use super::{authored, candidate, requested};
 use crate::{extractors, runtime::Runner};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -14,7 +14,7 @@ use std::path::Path;
 /// definition has its ID, or uses its extractor to read the same file or
 /// project ([`target`]).
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
-    let mut candidates = candidates(runner, root)?;
+    let mut candidates = requested(runner, root, ids)?;
     let authored = authored(runner, root)?;
     let named: Vec<&String> = ids
         .iter()
@@ -42,12 +42,36 @@ pub(super) fn recount(candidates: &mut [Value], authored: &[Value]) {
             candidate["id"].as_str().unwrap_or_default().to_owned(),
             candidate["extractor"].as_str().unwrap_or_default().to_owned(),
         );
-        candidate["adopted"] = adopted(authored, &id, &extractor, &candidate["definition"]["inputs"]);
+        candidate["adopted"] = adopted_or_same_api(authored, &id, &extractor, candidate);
     }
+}
+
+/// [`adopted`], or, for a candidate standing for other documents of the same API (`basis.sameApi`), the definition
+/// that reads one of them: a definition already reading the generated document adopts the source explore proposes.
+fn adopted_or_same_api(authored: &[Value], id: &str, extractor: &str, candidate: &Value) -> Value {
+    let inputs = &candidate["definition"]["inputs"];
+    let found = adopted(authored, id, extractor, inputs);
+    let Some(input) = extractors::per_file_input(extractor).filter(|_| found.is_null()) else {
+        return found;
+    };
+    let others = candidate["basis"]["sameApi"].as_array().into_iter().flatten();
+    others
+        .map(|other| {
+            let mut alternative = inputs.clone();
+            alternative[input] = other.clone();
+            adopted(authored, id, extractor, &alternative)
+        })
+        .find(|adopted| !adopted.is_null())
+        .unwrap_or(found)
 }
 
 /// The ID of the definition among `authored` that adopts candidate `id` of `extractor` with `inputs`, or null.
 fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Value {
+    adopted_among(&authored.iter().collect::<Vec<_>>(), id, extractor, inputs)
+}
+
+/// [`adopted`], among references to the authored definitions.
+pub(super) fn adopted_among(authored: &[&Value], id: &str, extractor: &str, inputs: &Value) -> Value {
     let wanted = target(extractor, inputs);
     authored
         .iter()
@@ -57,9 +81,9 @@ fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Val
 }
 
 /// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its
-/// workflow, its .NET project, its Rust crate, or its TypeScript program (its configurations, the root `tsconfig.json` when unset,
-/// and entrypoints). `None` for an
-/// extractor that reads the whole project.
+/// workflow, its .NET or Spring Boot project, its Rust crate, its Go module, or its TypeScript program (its
+/// configurations, the root `tsconfig.json` when unset, and entrypoints). `None` for an extractor that reads the whole
+/// project.
 fn target(id: &str, inputs: &Value) -> Option<Value> {
     if id == super::typescript::EXTRACTOR {
         // Its program: the configurations, as the extractor selects them (`tsconfig`, else `tsconfigs`, else the
@@ -78,7 +102,53 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             inputs.get("package")
         ]));
     }
+    if id == "spring-di" {
+        // Its project directory, which the extractor reads as the root when unset.
+        let project = inputs["project"]
+            .as_str()
+            .unwrap_or(".")
+            .trim_start_matches("./")
+            .trim_end_matches('/');
+        return Some(json!(if project.is_empty() { "." } else { project }));
+    }
+    if super::go::EXTRACTORS.contains(&id) {
+        return Some(json!(super::go::module(inputs)));
+    }
+    if let Some(target) = super::lockfiles::target(id, inputs) {
+        return Some(json!(target));
+    }
     let input = extractors::per_file_input(id)
         .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;
     Some(inputs.get(input).cloned().unwrap_or(Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_definition_reading_another_document_of_the_same_api_adopts_its_candidate() {
+        let candidate = |file: &str, same: Value| json!({"id": "openapi-spec", "extractor": "openapi-spec", "definition": {"inputs": {"document": file}}, "basis": {"file": file, "sameApi": same}});
+        let authored = [json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "api/generated/openapi.json"}})];
+        let mut candidates = [
+            candidate("api/swagger.yaml", json!(["api/generated/openapi.json"])),
+            candidate("admin/openapi.yaml", json!([])),
+        ];
+        recount(&mut candidates, &authored);
+        assert_eq!(candidates[0]["adopted"], json!("api"));
+        assert_eq!(candidates[1]["adopted"], Value::Null);
+    }
+
+    #[test]
+    fn a_root_spring_application_is_one_target_however_its_project_is_written() {
+        let root = target("spring-di", &json!({}));
+        for inputs in [json!({"project": "."}), json!({"project": "./"}), json!({"project": ""})] {
+            assert_eq!(target("spring-di", &inputs), root, "{inputs}");
+        }
+        assert_ne!(target("spring-di", &json!({"project": "vets/"})), root);
+        assert_eq!(
+            target("spring-di", &json!({"project": "./vets/"})),
+            target("spring-di", &json!({"project": "vets"}))
+        );
+    }
 }

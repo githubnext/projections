@@ -1,10 +1,11 @@
 import path from 'node:path'
-import {containedPath, record, sourcePath, type ExtractorContext} from '../shared.js'
+import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
+import {exposed, patternMatch} from './patterns.js'
 import {buildPrograms} from './programs.js'
 
 /**
@@ -45,22 +46,25 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): {configs: str
   return {configs, owners}
 }
 
-/** The files `inputs.entrypoints` names, as an array or a subpath-to-path object. */
-function selectedEntryFiles(options: ReturnType<typeof inputs>): string[] {
-  const explicit = options.entrypoints
-  const entryFiles =
-    explicit === undefined
-      ? []
-      : Array.isArray(explicit)
-        ? strings(explicit, 'inputs.entrypoints')
-        : Object.values(record(explicit, 'inputs.entrypoints')).map(value => {
-            if (typeof value !== 'string' || !value.trim()) {
-              throw new Error('`inputs.entrypoints` values must be repository-relative filenames')
-            }
-            return value
-          })
-  if (explicit !== undefined && !entryFiles.length) throw new Error('`inputs.entrypoints` must not be empty')
-  return entryFiles
+/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes. */
+function patternFiles(tracked: readonly string[], pattern: string): string[] {
+  // As a path is: `./src/./*.ts` is `src/*.ts`, as the entries it gives are resolved.
+  const normalized = slash(path.normalize(pattern))
+  return tracked.filter(file => {
+    if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
+    const star = patternMatch(normalized, file)
+    return star !== undefined && exposed(normalized, file)
+  })
+}
+
+/**
+ * The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object,
+ * with each pattern's matches.
+ */
+function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonly string[]): string[] {
+  if (options.entrypoints === undefined) return []
+  const entryFiles = [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
+  return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
 }
 
 /** Tracked sources, manifests and tsconfig files: what the compiler starts from. */
@@ -104,14 +108,14 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
   const root = await sourcePath(context, '.')
   const files = new SourceFiles(context, root)
   await loadTracked(context, files)
-  const entryFiles = selectedEntryFiles(options)
+  const entryFiles = selectedEntryFiles(options, context.files)
   const {configs, owners} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)
     await files.load(path.join(root, file), true)
   }
   const libraries = await readLibraries()
-  const programs = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners)
+  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners)
   const packages = apiPackages(files, programs, entryFiles, configs)
   return {
     context,
@@ -119,6 +123,7 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
     texts: files.texts,
     packages,
     programs,
+    errors,
     sources: programSources(files, programs),
     libraries: native(libraries.directory),
   }

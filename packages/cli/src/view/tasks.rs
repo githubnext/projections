@@ -20,7 +20,7 @@ pub(super) fn track_builds(shared: &Arc<Shared>) {
             }
             let Some(shared) = weak.upgrade() else { return };
             for view in shared.views.all() {
-                let projection = view.projection();
+                let projection = view.live_projection();
                 let phase = projection
                     .as_deref()
                     .and_then(|projection| builds.state(projection))

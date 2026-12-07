@@ -2,18 +2,21 @@
 import type {ElkNode} from 'elkjs/lib/elk-api.js'
 import type {Point} from '../edge-arrows.js'
 import type {LayoutEdge, GraphLayout, GraphLayoutOptions, LayoutNode} from './model.js'
-import {median, rootPadding} from './placement.js'
-import {routeEdges} from './routing.js'
+import {edgeNodeSpacing, median, rootPadding} from './placement.js'
+import {routeEdges, type Redone} from './routing.js'
 import {elkInput} from './elk-input.js'
 import {elkRun} from './elk-run.js'
 import {placeCards, type Plan} from './elk-placement.js'
 import {placeUnlinked, type Box} from './unlinked.js'
 import {arrangeBlocks, placeBlocks, routeBlocks} from './block-layout.js'
-import {columnGrid, snapToGrid} from './grid.js'
+import {alignWraps, columnGrid, gridCourses, placedWraps, snapToGrid} from './grid.js'
+import type {LayoutWrap} from './wraps.js'
+import {routeCycles} from './cycle-routes.js'
+import {loopRooms} from './self-loops.js'
 
 /**
- * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `enough`, it gives up on
- * routing, returning no layout, once the gap is known to need at least that much more room (`crowding`).
+ * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `redone`, it gives up on
+ * routing, returning no layout, once its crowding says the try is laid out again (see `Redone`).
  */
 export async function layOut(
   nodes: readonly LayoutNode[],
@@ -21,7 +24,7 @@ export async function layOut(
   options: GraphLayoutOptions,
   gap: number,
   given?: Plan,
-  enough?: number,
+  redone?: Redone,
 ): Promise<{layout: GraphLayout | undefined; crowding: number; plan: Plan; alignment: GraphLayout['alignment']}> {
   const input = elkInput(nodes, edges, options)
   const {
@@ -44,7 +47,7 @@ export async function layOut(
   // Without a reference layout, ELK first orders the cards to cross least, then places them in that order. Graphs with
   // boundaries keep ELK's own placement, which the boundaries' padding and nesting shape.
   const laidHints = new Map([...hints].filter(([id]) => elkId.has(id)))
-  const {result, plan, alignment} = await placeCards(input, elkRun(input, gap), options, laidHints, given)
+  const {result, plan, alignment} = await placeCards(input, elkRun(input, gap), options, laidHints, gap, given)
 
   const boxes = new Map<string, Box>()
   const visit = (node: ElkNode) => {
@@ -69,10 +72,11 @@ export async function layOut(
   let width = result.width ?? 0,
     height = result.height ?? 0
   // Cards snap to a grid of columns (see `snapToGrid`), whose courses around the cards replace ELK's.
-  const grid = columnGrid(input, boxes)
+  // Left to right, rows a card's breadth and ELK's spacing apart leave no room for a self-loop: ELK's placement keeps it.
+  const grid = direction === 'RIGHT' && input.loops.length ? undefined : columnGrid(input, boxes, options.columnPitch)
   let trunks: Map<string, Point[]> | undefined
   if (grid) {
-    const snapped = snapToGrid(input, boxes, grid, gap)
+    const snapped = snapToGrid(input, boxes, grid, gap, plan.wraps)
     const courses = snapped.courses
     trunks = snapped.reaches
     polylines.clear()
@@ -103,7 +107,24 @@ export async function layOut(
     if (direction === 'DOWN') width += shift
     else height += shift
   }
+  // Wrapped layers keep the reference layout's cells and columns, and routes' courses go round them there.
+  if (grid && alignWraps(input, boxes, grid, plan.wraps)) {
+    const settled = gridCourses(input, boxes, grid, gap)
+    trunks = settled.reaches
+    polylines.clear()
+    for (const [id, course] of settled.courses) polylines.set(id, course)
+    width = Math.max(width, ...[...boxes.values()].map(box => box.x + box.width + rootPadding))
+  }
+  const wraps = grid ? placedWraps(input, boxes, grid, plan.wraps) : new Map<string, LayoutWrap>()
   const placedUnlinked = unlinked.size ? placeUnlinked(input, boxes, trunks ?? polylines, {width, height}, grid) : undefined
+  // Cards laid out broader for their self-loops (see `loopRooms`) take their own breadth back, now that every card,
+  // those with no relationships too, is placed clear of the room.
+  for (const [id, room] of loopRooms(input)) {
+    const box = boxes.get(elkId.get(id) ?? '')
+    if (!box) continue
+    if (direction === 'DOWN') box.width -= room
+    else box.height -= room
+  }
   if (placedUnlinked) ({width, height} = placedUnlinked)
   const {inBlocks, laidBlocks} = placeBlocks(input, boxes, arrangements)
   const points = new Map<string, Point>(),
@@ -141,12 +162,37 @@ export async function layOut(
       gap,
       grid: Boolean(grid),
     },
-    enough,
+    redone,
   )
   // Routing stopped once the gap was known to be too narrow: there is no layout, only how much wider it must be.
   if (!('routes' in routed)) return {layout: undefined, crowding: routed.crowding, plan, alignment}
   const {routes, ports, crowding} = routed
   routeBlocks(input, points, routes, ports)
+  // Back edges and self-loops go round what the rest leaves, and the drawing grows to hold them.
+  const cycles = routeCycles({
+    direction,
+    back: input.back,
+    loops: input.loops,
+    boxes: new Map([
+      ...[...points].flatMap(([id, point]) => {
+        const size = sizes.get(id)
+        return size ? [[id, {...point, ...size}] as const] : []
+      }),
+      ...[...laidBlocks].map(([id, block]) => [id, block] as const),
+    ]),
+    groups: new Set(groups.keys()),
+    placed,
+    routes,
+    ports,
+  })
+  const cycleMargin = rootPadding - edgeNodeSpacing
+  if (direction === 'DOWN') {
+    width = Math.max(width, cycles.across + cycleMargin)
+    height = Math.max(height, cycles.along + cycleMargin)
+  } else {
+    width = Math.max(width, cycles.along + cycleMargin)
+    height = Math.max(height, cycles.across + cycleMargin)
+  }
   const junctions = stages.map((_, index) => {
     const box = boxes.get(`j${index}`)!
     return {x: box.x + box.width / 2, y: box.y + box.height / 2}
@@ -158,6 +204,9 @@ export async function layOut(
       routes,
       groups,
       blocks: laidBlocks,
+      // Wrapped only on a grid, where its cells are columns.
+      wraps,
+      ...(grid ? {columnPitch: grid.pitch} : {}),
       junctions,
       shared: new Set([
         ...[...viaJunction.keys()].filter(id => routes.has(id)),

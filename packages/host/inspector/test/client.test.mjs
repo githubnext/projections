@@ -6,6 +6,7 @@ import {parseComparatorResponse} from '../dist/ui/client/comparator.js'
 import {parseFixtureCatalog} from '../dist/ui/client/fixtures.js'
 import {parseRendererList} from '../dist/ui/client/renderers.js'
 import {InspectorRequestError} from '../dist/ui/transport.js'
+import {mentionsPath} from '../dist/ui/app/page.js'
 import {InspectorApp, artifactChoices} from '../dist/ui/index.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -252,7 +253,19 @@ test('sweep columns summarize how often a projection changed and order by signal
     ...changes.map((after, index) => cell('deps', after, index < 2 ? 1 + index : 0)),
     ...changes.map(after => cell('quiet', after, 0)),
   ]
-  assert.deepEqual(columnStats('files', cells), {swept: 5, changed: 5, versionOnly: 0, failed: 0, median: 2, signal: 'noisy'})
+  assert.deepEqual(columnStats('files', cells), {
+    swept: 5,
+    changed: 5,
+    bots: 0,
+    weighted: 5,
+    versionOnly: 0,
+    failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 2,
+    signal: 'noisy',
+  })
   assert.equal(columnStats('schema', cells).signal, 'rare')
   assert.equal(columnStats('deps', cells).median, 1.5)
   assert.equal(columnStats('deps', cells).signal, 'steady')
@@ -279,12 +292,106 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(counts.get('c'), undefined)
   // A change that only moved versions (a dependency or action bump) isn't a change in what it shows.
   const bumped = changes.map((after, index) => ({...cell('actions', after, index < 2 ? 1 : 0), versionOnly: index < 2}))
-  assert.deepEqual(columnStats('actions', bumped), {swept: 5, changed: 0, versionOnly: 2, failed: 0, median: 0, signal: 'quiet'})
+  assert.deepEqual(columnStats('actions', bumped), {
+    swept: 5,
+    changed: 0,
+    bots: 0,
+    weighted: 0,
+    versionOnly: 2,
+    failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 0,
+    signal: 'quiet',
+  })
   assert.deepEqual(statsText(columnStats('actions', bumped)), {
     summary: 'Changed in 0 of 5 changes · only versions on 2',
     hint: 'Only versions changed here (dependency or action bumps)',
   })
   assert.equal(signalCounts({cells: bumped, projections: [{projection: 'actions', status: 'ready'}]}).size, 0)
+
+  // A bot change counts a quarter, as explore --sweep counts it: changing on 7 bot bumps and 1 of 13 other changes is
+  // rare, and changing only on the bumps is quiet.
+  const swept = (projection, otherChanged, botChanged) => [
+    ...Array.from({length: 13}, (_, index) => cell(projection, `h${index}`, index < otherChanged ? 1 : 0)),
+    ...Array.from({length: 7}, (_, index) => ({...cell(projection, `b${index}`, index < botChanged ? 1 : 0), bot: true})),
+  ]
+  const busy = columnStats('deps', swept('deps', 1, 7))
+  assert.deepEqual([busy.changed, busy.bots, busy.weighted, busy.signal], [8, 7, 2.75, 'rare'])
+  const botted = columnStats('deps', swept('deps', 0, 7))
+  assert.equal(botted.signal, 'quiet')
+  assert.deepEqual(statsText(botted), {
+    summary: 'Changed in 7 of 20 changes · median 1 change · 7 bot updates',
+    hint: 'Changed only on bot updates here',
+  })
+  assert.equal(columnStats('deps', swept('deps', 13, 0)).signal, 'noisy')
+  // A change that added what it describes shows every item as added, and one without it on either side has nothing to
+  // compare: neither is judged, so a newly added workflow is neither noisy nor quiet, and adds no signal to its change.
+  const appeared = changes.map((after, index) => ({...cell('ci', after, index === 0 ? 40 : 0), presence: index === 0 ? 'added' : 'absent'}))
+  assert.deepEqual(columnStats('ci', appeared), {
+    swept: 5,
+    changed: 0,
+    bots: 0,
+    weighted: 0,
+    versionOnly: 0,
+    failed: 0,
+    added: 1,
+    removed: 0,
+    absent: 4,
+    median: 0,
+    signal: 'unknown',
+  })
+  assert.deepEqual(statsText(columnStats('ci', appeared)), {
+    summary: 'Changed in 0 of 5 changes · added on 1, absent on 4',
+    hint: "What it describes isn't on both sides of most of these changes, so it isn't judged",
+  })
+  assert.equal(signalCounts({cells: appeared, projections: [{projection: 'ci', status: 'ready'}]}).size, 0)
+  const {cellSummary} = await import('../dist/ui/sweep/stats.js')
+  assert.equal(cellSummary(appeared[0]), 'Added in this change')
+  assert.equal(cellSummary({...appeared[0], presence: 'removed'}), 'Removed in this change')
+  assert.equal(cellSummary(appeared[1]), 'Not in either revision')
+  // Nor when a bot made it: presence comes first, so a bot change that added it isn't judged, weighted or counted.
+  const botAppeared = appeared.map(made => ({...made, bot: true}))
+  assert.deepEqual((({bots, weighted, added, signal}) => ({bots, weighted, added, signal}))(columnStats('ci', botAppeared)), {
+    bots: 0,
+    weighted: 0,
+    added: 1,
+    signal: 'unknown',
+  })
+  // Any failure reads as partial or failed, with its count: never quiet or unknown.
+  const twenty = Array.from({length: 20}, (_, index) => `c${index}`)
+  const failing = [
+    ...twenty.map((after, index) => cell('routes', after, index < 13 ? null : 0)),
+    ...twenty.map(after => cell('models', after, null)),
+  ]
+  assert.deepEqual(columnStats('routes', failing), {
+    swept: 20,
+    changed: 0,
+    bots: 0,
+    weighted: 0,
+    versionOnly: 0,
+    failed: 13,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 0,
+    signal: 'partial',
+  })
+  assert.deepEqual(statsText(columnStats('routes', failing)), {
+    summary: 'Failed 13/20 · changed in 0 of the 7 it ran on',
+    hint: "Failed on some changes, so it isn't judged; a failed cell says why",
+  })
+  assert.deepEqual(statsText(columnStats('models', failing)), {
+    summary: 'Failed 20/20',
+    hint: 'Failed on every change; a failed cell says why',
+  })
+  assert.equal(columnStats('models', failing.slice(-2)).signal, 'failed', 'too few to judge, but failed')
+  const failingRows = [...rows, {projection: 'routes', status: 'ready'}, {projection: 'models', status: 'ready'}]
+  assert.deepEqual(
+    bySignal(failingRows, [...cells, ...failing]).map(row => row.projection),
+    ['schema', 'deps', 'routes', 'files', 'quiet', 'models', 'skipped'],
+  )
 })
 
 test('choices are named for people: the ref, the commit subject and age, never a bare commit when the runner knows it', async () => {
@@ -305,4 +412,69 @@ test('choices are named for people: the ref, the commit subject and age, never a
   // The working tree's entry shares HEAD's commit but not its subject; HEAD is named by its own.
   const withWorkingTree = [{ref: 'working-tree', kind: 'working-tree', commit, title: 'Working tree'}, ...revisions]
   assert.equal(choiceLabel('HEAD', document('commit'), withWorkingTree, now), 'HEAD · "Set up the workspaces" · 9 days ago')
+})
+
+test('a finished extraction job carries its verification to the row it presents, and a new one replaces it', async () => {
+  const {jobOutcome, shownVerification} = await import('../dist/ui/app/extraction-state.js')
+  const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'p', title: 'P', renderer: 'graph'}, extraction: {}}
+  const verification = {format: 'projections.verification', version: 0, projection: 'p', results: []}
+  const responses = [
+    {id: 'job-1', status: 'completed', outputs: [], diagnostics: [], extraction, verification},
+    {id: 'job-2', status: 'completed', outputs: [], diagnostics: [], extraction, verification: {format: 'projections.rules'}},
+  ]
+  const client = createInspectorClient({transport: fetchTransport(async () => new Response(JSON.stringify(responses.shift())))})
+  const job = await client.job('job-1')
+  const row = {status: 'done', ...jobOutcome(job, {projection: 'p'}, undefined)}
+  assert.deepEqual(row.verification, verification)
+  assert.deepEqual(shownVerification('live', {mode: 'extraction'}, {working: row}, 'working'), {verification})
+  assert.deepEqual(shownVerification('live', {mode: 'comparison'}, {working: row}, 'working'), {})
+  assert.deepEqual(shownVerification('artifact', {mode: 'extraction'}, {working: row}, 'working'), {})
+  const next = {...row, ...jobOutcome({...job, verification: undefined}, {projection: 'p'}, undefined)}
+  assert.equal(next.verification, undefined)
+  await assert.rejects(client.job('job-2'), /response to GET \/api\/jobs\/:id is invalid at \/verification\/format/u)
+})
+
+test('each extraction keeps its own notices and why its rules weren’t enforced, which the viewer says without a path', async () => {
+  const {jobOutcome, shownNotices} = await import('../dist/ui/app/extraction-state.js')
+  const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'p', title: 'P', renderer: 'graph'}, extraction: {}}
+  const failed = {
+    id: 'job-1',
+    status: 'completed',
+    outputs: [],
+    diagnostics: [],
+    notices: ['The projection’s files changed while they were read.'],
+    extraction,
+    verificationDiagnostics: [{message: '.projections/p.rules.yaml is invalid'}],
+  }
+  const rows = {
+    'working-tree': {status: 'done', ...jobOutcome(failed, {projection: 'p'}, undefined)},
+    HEAD: {
+      status: 'done',
+      ...jobOutcome({...failed, id: 'job-2', notices: [], verificationDiagnostics: undefined}, {projection: 'p'}, undefined),
+    },
+  }
+  const shown = after => ({before: 'HEAD', after})
+  assert.deepEqual(shownNotices('live', {mode: 'extraction'}, rows, shown('working-tree'), false), [
+    'The projection’s files changed while they were read.',
+    "The projection's structural rules couldn't be enforced: .projections/p.rules.yaml is invalid",
+  ])
+  const viewer = shownNotices('live', {mode: 'extraction'}, rows, shown('working-tree'), true)
+  assert.equal(viewer.length, 2)
+  assert.ok(!mentionsPath(viewer[1]), viewer[1])
+  // Another extraction's job, run later, neither removes nor takes these.
+  assert.deepEqual(shownNotices('live', {mode: 'extraction'}, rows, shown('HEAD'), false), [])
+  assert.deepEqual(shownNotices('live', {mode: 'comparison'}, rows, shown('working-tree'), false), [
+    'The projection’s files changed while they were read.',
+  ])
+  assert.deepEqual(shownNotices('artifact', {mode: 'extraction'}, rows, shown('working-tree'), false), [])
+})
+
+test("a change to a projection's rules makes stale the extractions that read them: the working tree definition's", async () => {
+  const {changeSet} = await import('../dist/ui/app/change-set.js')
+  const set = changeSet({changes: ['rules:p', 'working-tree'], complete: true})
+  assert.equal(set.stale('p', 'HEAD~1', 'working-tree'), true)
+  assert.equal(set.extractAgain('p', 'HEAD~1', 'working-tree'), true)
+  assert.equal(set.stale('p', 'HEAD~1', 'HEAD'), false)
+  assert.equal(set.stale('q', 'HEAD~1', 'working-tree'), false)
+  assert.equal(changeSet({changes: ['working-tree'], complete: true}).stale('p', 'HEAD~1', 'working-tree'), false)
 })

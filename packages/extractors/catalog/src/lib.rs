@@ -4,25 +4,51 @@ use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
-pub use projections_extractor_sdk::Trust;
+pub use projections_extractor_sdk::{Program, Trust};
 
 type Collect = fn(&Context) -> Result<Value>;
+
+/// Each built-in extractor's identity version, where it is not `1`: what an
+/// item's ID means. It changes, and is recorded as the extraction's
+/// `provenance.extractor.version`, whenever a release changes how the
+/// extractor writes IDs, so an ID recorded against one version (a structural
+/// rules exception, say) is never read as naming the same item under another.
+/// Raise an extractor's entry in the same change as its IDs.
+const IDENTITY_VERSIONS: &[(&str, &str)] = &[
+    // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
+    ("cargo-dependencies", "2"),
+];
+
+/// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
+pub fn identity_version(id: &str) -> &'static str {
+    IDENTITY_VERSIONS
+        .iter()
+        .find(|(extractor, _)| *extractor == id)
+        .map_or("1", |(_, version)| version)
+}
+
+/// How long an extractor that only reads files may run by default.
+pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
 /// One registered built-in extractor.
 pub struct Extractor {
     pub id: &'static str,
+    /// How long it may run when its definition sets no `execution.timeoutMs`.
+    pub timeout_ms: u64,
     pub descriptor: fn() -> Descriptor,
     pub requires_trust: fn(&Value) -> bool,
     pub collect: Collect,
 }
 
 /// Declares the registry once: each extractor crate supplies its `ID`,
-/// `descriptor`, `requires_trust` and `collect`.
+/// `descriptor`, `requires_trust` and `collect`, and the registry its default
+/// timeout.
 macro_rules! registry {
-    ($($module:ident),+ $(,)?) => {
+    ($($module:ident => $timeout:expr),+ $(,)?) => {
         /// Every built-in extractor, in published order.
         const EXTRACTORS: &[Extractor] = &[$(Extractor {
             id: $module::ID,
+            timeout_ms: $timeout,
             descriptor: $module::descriptor,
             requires_trust: $module::requires_trust,
             collect: $module::collect,
@@ -33,37 +59,72 @@ macro_rules! registry {
     };
 }
 
+// Default timeouts: extractors that read files get `STATIC_TIMEOUT_MS`. Those that run a toolchain (a compiler, a
+// build, a package manager or a cloud CLI) get three to five minutes, enough for a first run on a cold cache that
+// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans.
 registry!(
-    projections_extractor_workspace_dependencies,
-    projections_extractor_repository_map,
-    projections_extractor_typescript_public_api,
-    projections_extractor_rust_public_api,
-    projections_extractor_go_public_api,
-    projections_extractor_swift_public_api,
-    projections_extractor_cargo_dependencies,
-    projections_extractor_swift_package_dependencies,
-    projections_extractor_xcode_modules,
-    projections_extractor_nuget_dependencies,
-    projections_extractor_terraform_infrastructure,
-    projections_extractor_azure_what_if,
-    projections_extractor_github_actions_jobs,
-    projections_extractor_github_agentic_workflows,
-    projections_extractor_tetragon_policies,
-    projections_extractor_dotnet_public_api,
-    projections_extractor_dotnet_di,
-    projections_extractor_nestjs_di,
-    projections_extractor_spring_di,
-    projections_extractor_openrewrite_data_tables,
-    projections_extractor_efcore_schema,
-    projections_extractor_django_schema,
-    projections_extractor_code_statistics,
-    projections_extractor_prisma_schema,
-    projections_extractor_rails_schema,
-    projections_extractor_rails_routes,
-    projections_extractor_renderer_scenarios,
-    projections_extractor_scip_file_references,
-    projections_extractor_command_output,
+    projections_extractor_workspace_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_repository_map => STATIC_TIMEOUT_MS,
+    projections_extractor_typescript_public_api => 180_000,
+    projections_extractor_rust_public_api => 300_000,
+    projections_extractor_go_public_api => 240_000,
+    projections_extractor_swift_public_api => 300_000,
+    projections_extractor_cargo_dependencies => 180_000,
+    projections_extractor_swift_package_dependencies => 180_000,
+    projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
+    projections_extractor_nuget_dependencies => 180_000,
+    projections_extractor_python_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_bundler_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_go_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_mix_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_terraform_infrastructure => 300_000,
+    projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
+    projections_extractor_azure_what_if => 180_000,
+    projections_extractor_aspire_app_model => STATIC_TIMEOUT_MS,
+    projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
+    projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
+    projections_extractor_tetragon_policies => 180_000,
+    projections_extractor_dotnet_public_api => 300_000,
+    projections_extractor_dotnet_di => 300_000,
+    projections_extractor_nestjs_di => 180_000,
+    projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
+    projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
+    projections_extractor_efcore_schema => 300_000,
+    projections_extractor_django_migrations => STATIC_TIMEOUT_MS,
+    projections_extractor_django_schema => 180_000,
+    projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
+    projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_jpa_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
+    projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
+    projections_extractor_scip_file_references => 180_000,
+    projections_extractor_command_output => 180_000,
 );
+
+/// The data attributes that hold only versions, by built-in extractor: written into its template as
+/// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
+/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
+    // A package's version, and a declaration's range and the version it resolved to.
+    ("workspace-dependencies", &["version", "resolved"]),
+    ("cargo-dependencies", &["version"]),
+    ("nuget-dependencies", &["version"]),
+    // A pin's version or revision, and the requirement it was declared with.
+    ("swift-package-dependencies", &["version", "revision", "requirement"]),
+    // The same, and each project's pin where projects pin a package differently.
+    ("xcode-modules", &["version", "revision", "requirement", "resolved"]),
+    // An action's ref, a reusable workflow's `@ref`, and the tag or digest of a job's container, a service's image and
+    // a Docker step's `docker://` action.
+    ("github-actions-jobs", &["ref", "uses", "container", "image", "action"]),
+    // A gem's version or a Git source's revision, tag or ref, a requirement, and the Ruby and Bundler versions locked.
+    ("bundler-dependencies", &["version", "revision", "tag", "ref", "ruby", "bundler"]),
+    // A module's version and replacement, and the `go` and `toolchain` directives.
+    ("go-dependencies", &["version", "replace", "go", "toolchain"]),
+    ("mix-dependencies", &["version", "revision"]),
+    ("python-dependencies", &["version", "resolved"]),
+];
 
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
@@ -72,6 +133,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some(execution) = &descriptor.template_execution {
         template["execution"] = execution.clone();
+    }
+    if let Some((_, attributes)) = VERSION_ATTRIBUTES.iter().find(|(id, _)| *id == descriptor.id) {
+        template["presentation"] = json!({"versionAttributes": attributes});
     }
     template
 }
@@ -90,7 +154,8 @@ pub fn catalog() -> Value {
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
                 "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
-                "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects
+                "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
+                "timeoutMs":extractor.timeout_ms
             })
         })
         .collect();
@@ -121,6 +186,13 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     find(id).is_some_and(|extractor| {
         (extractor.descriptor)().access == projections_extractor_sdk::Access::Files && !(extractor.requires_trust)(inputs)
     })
+}
+
+/// Whether the built-in extractor `id` reads the project's installed Node
+/// packages (its own TypeScript compiler and the types it resolves), so a
+/// revision whose JavaScript lockfile differs needs its own install.
+pub fn reads_node_packages(id: &str) -> bool {
+    matches!(id, "typescript-public-api" | "nestjs-di")
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -155,20 +227,106 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "prisma-schema" => ["snapshot", "schemas", "schema"]
             .iter()
             .find_map(|name| inputs.get(*name).and_then(paths)),
+        // Globs select files anywhere, so only named files and folders scope the sources.
+        "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
+            inputs
+                .get("sources")
+                .and_then(paths)
+                .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
+        }),
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
+        "openapi-spec" => paths(&inputs["document"]),
         _ => None,
     }
 }
 
+/// The programs the built-in extractor a `definition` names runs with its inputs, which Projections never installs:
+/// none for one that runs nothing, or that isn't built in. The .NET extractors' `dotnet`, and the SDK it needs, are
+/// checked by `projections doctor` itself.
+pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
+    let inputs = &definition["inputs"];
+    let programs: fn(&Value) -> Vec<projections_extractor_sdk::Program> = match definition["extractor"].as_str() {
+        Some(projections_extractor_terraform_infrastructure::ID) => projections_extractor_terraform_infrastructure::programs,
+        Some(projections_extractor_azure_what_if::ID) => projections_extractor_azure_what_if::programs,
+        Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
+        Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
+        Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
+        Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
+        Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
+        Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
+        Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
+        Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
+        Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
+        Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
+        Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
+        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
+        _ => return Vec::new(),
+    };
+    programs(inputs)
+}
+
+/// How long the built-in extractor `id` may run when its definition sets no
+/// `execution.timeoutMs`, as it declares in the registry.
+pub fn default_timeout_ms(id: &str) -> Option<u64> {
+    find(id).map(|extractor| extractor.timeout_ms)
+}
+
 /// The input of the built-in extractor `id` that names one detected file, when
-/// it reads one file of several the repository may hold (a workflow): explore
-/// then proposes it once per file, with that input set.
+/// it reads one file of several the repository may hold (a workflow, a
+/// committed SCIP index, an API document): explore then proposes it once per
+/// file, with that input set.
 pub fn per_file_input(id: &str) -> Option<&'static str> {
     match id {
         "github-actions-jobs" => Some("workflowPath"),
+        "scip-file-references" => Some("index"),
+        "openapi-spec" => Some("document"),
         _ => None,
     }
+}
+
+/// Whether a Terraform file configures a root module a plan runs in (a backend,
+/// HCP Terraform or a provider), read as `terraform-modules` reads it: explore
+/// proposes `terraform-infrastructure` where one exists and `terraform-modules`
+/// where none does.
+pub fn configures_terraform_root(source: &str) -> bool {
+    projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Whether a Java or Kotlin source, named by `path`, is one `jpa-schema` discovers (outside test source sets) and
+/// declares a JPA `@Entity` class, read as `jpa-schema` reads it: explore proposes `jpa-schema` only where one does,
+/// though its detection patterns match every Java and Kotlin file.
+pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
+    projections_extractor_jpa_schema::discovers(path) && projections_extractor_jpa_schema::declares_entity(path, source)
+}
+
+/// The labels of the Django apps with migrations among `files` (sorted), outside test, fixture, example and vendored
+/// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
+/// settings.
+pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    projections_extractor_django_migrations::app_labels(files, read)
+}
+
+/// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
+pub fn jpa_discovers(path: &str) -> bool {
+    projections_extractor_jpa_schema::discovers(path)
+}
+
+/// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
+/// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
+pub fn declares_aspire_app_host(source: &str) -> bool {
+    projections_extractor_aspire_app_model::declares_app_host(source)
+}
+
+/// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
+/// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
+pub fn scip_document_root<'a>(
+    bytes: &[u8],
+    candidates: &[&'a str],
+    files: &std::collections::BTreeSet<&str>,
+    listed: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    projections_extractor_scip_file_references::document_root(bytes, candidates, files, listed)
 }
 
 /// Runs the built-in extractor `id` and returns its extraction before Engine
@@ -207,5 +365,40 @@ mod tests {
             }
         }
         assert_eq!(IDS.len(), EXTRACTORS.len());
+    }
+
+    #[test]
+    fn identity_versions_name_registered_extractors() {
+        for (id, version) in IDENTITY_VERSIONS {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+            assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
+        }
+        assert_eq!(identity_version("cargo-dependencies"), "2");
+        assert_eq!(identity_version("workspace-dependencies"), "1");
+    }
+
+    #[test]
+    fn extractors_that_only_read_files_keep_the_static_timeout_and_toolchains_get_minutes() {
+        for extractor in EXTRACTORS {
+            let descriptor = (extractor.descriptor)();
+            let id = extractor.id;
+            assert!(extractor.timeout_ms <= 300_000, "{id} exceeds the longest execution.timeoutMs");
+            if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
+                assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
+            } else if descriptor.trust != Trust::None {
+                assert!((180_000..=300_000).contains(&extractor.timeout_ms), "{id}");
+            }
+            // A proposal relies on the default rather than writing a shorter timeout of its own.
+            if let Some(timeout) = descriptor
+                .template_execution
+                .as_ref()
+                .and_then(|execution| execution["timeoutMs"].as_u64())
+            {
+                assert!(timeout >= extractor.timeout_ms, "{id}'s template shortens its default");
+            }
+        }
+        assert_eq!(default_timeout_ms("dotnet-di"), Some(300_000));
+        assert_eq!(default_timeout_ms("github-actions-jobs"), Some(STATIC_TIMEOUT_MS));
+        assert_eq!(default_timeout_ms("no-such-extractor"), None);
     }
 }

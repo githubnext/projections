@@ -1,4 +1,6 @@
+import {fileURLToPath} from 'node:url'
 import {defineConfig, devices} from '@playwright/test'
+import {webkitWasmAffected, webkitWasmRetries} from '@githubnext/projections-renderer-testing/webkit-wasm'
 
 /**
  * Runs every renderer package's browser suite: `packages/renderers/<package>/browser/*.spec.ts`.
@@ -8,10 +10,14 @@ import {defineConfig, devices} from '@playwright/test'
 // swapped, until the runner's WebKit processes die or stop answering mid-test (githubnext/projections#94).
 const webkitTrace = process.platform === 'darwin' ? {trace: 'off' as const} : {}
 
+const ignored = /[\\/]node_modules[\\/]/u
+/** The renderer checks timed on large documents (check-performance.spec.ts). */
+const performance = /[\\/]harness[\\/]browser[\\/]check-performance\.spec\.ts$/u
+
 export default defineConfig({
   testDir: '..',
   testMatch: /[\\/]browser[\\/][^\\/]+\.spec\.ts$/u,
-  testIgnore: /[\\/]node_modules[\\/]/u,
+  testIgnore: ignored,
   fullyParallel: true,
   // CI runners have few cores (two for private repositories); more workers than cores starve Linux WebKit.
   workers: process.env.CI ? '100%' : 4,
@@ -23,11 +29,27 @@ export default defineConfig({
   // Traces only in CI: on macOS each traced WebKit run leaks about 2 GB of IOSurfaces into the kernel until reboot.
   // Locally, pass `--trace on` to one Chromium run when you need a trace.
   use: {screenshot: 'only-on-failure', trace: process.env.CI ? 'retain-on-failure' : 'off'},
+  reporter: [
+    [process.env.CI ? 'dot' : 'list'],
+    // By path: Playwright resolves a reporter with require.resolve, and the package exports it for import alone.
+    ...(webkitWasmAffected
+      ? [[fileURLToPath(import.meta.resolve('@githubnext/projections-renderer-testing/webkit-wasm'))] as [string]]
+      : []),
+  ],
   outputDir: './test-results',
   projects: [
-    {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
-    {name: 'webkit-desktop', use: {...devices['Desktop Safari'], ...webkitTrace}},
-    {name: 'chromium-mobile', use: {...devices['Pixel 7']}},
-    {name: 'webkit-mobile', use: {...devices['iPhone 13'], ...webkitTrace}},
+    {name: 'chromium-desktop', testIgnore: [ignored, performance], use: {...devices['Desktop Chrome']}},
+    // WebKit on Apple silicon retries a failed test once, for its Wasm tier-up bug (webkit-wasm in the testing package).
+    {
+      name: 'webkit-desktop',
+      testIgnore: [ignored, performance],
+      retries: webkitWasmRetries,
+      use: {...devices['Desktop Safari'], ...webkitTrace},
+    },
+    {name: 'chromium-mobile', testIgnore: [ignored, performance], use: {...devices['Pixel 7']}},
+    {name: 'webkit-mobile', testIgnore: [ignored, performance], retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},
+    // The timed checks, alone: CI gives them a job of their own, so no other test competes for the runner's cores while
+    // they're timed. Run them alone locally too: npm run test:browser -- --project=performance.
+    {name: 'performance', testMatch: performance, use: {...devices['Desktop Chrome']}},
   ],
 })

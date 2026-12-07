@@ -148,9 +148,12 @@ how it is explained. Pass `--definition head` to use the head revision's
 definition instead. If the chosen definition revision doesn't define the
 projection, the CLI returns an explicit error suggesting an option that works:
 `--definition` for the other revision if it defines the projection, or
-`--definition-revision` pointing to the working tree (or `HEAD`). For
-`bookmark run`, if neither revision defines the projection, it falls back to the
-working tree's definition automatically with a notice.
+`--definition-revision` pointing to the working tree (or `HEAD`). Without
+`--definition` or `--definition-revision`, `compare` and `bookmark run` fall
+back to the working tree's definition when neither revision defines the
+projection (as right after `adopt`, before the definition is committed), with a
+notice saying so. A definition either revision has is always read from that
+revision, so a committed definition explains comparisons in CI as before.
 
 Because the extractor program always comes from the definition revision,
 relative `extractor.command` paths and the process working directory resolve in
@@ -192,18 +195,20 @@ because the container image doesn't include the Projections executable.
 Every saved extraction records its definition and `definitionDigest`: the
 SHA-256 of the RFC 8785 canonical definition, followed (for nested projects) by
 its project directory, followed by the repository path and bytes of every file
-under each declared `sources` path across the extractor, comparator, and
-renderer (plus the comparator file itself) from the definition revision in
-sorted order. Two extractions can be compared only if their digests match;
-otherwise the error tells you whether the definition itself or its declared
-component sources differ.
+under each declared `sources` path of the extractor and comparator (plus the
+comparator file itself) from the definition revision in sorted order. The
+renderer's `sources` aren't included: a renderer only draws extractions and
+comparisons, so editing it, even while a comparison runs, never makes them
+incomparable. Two extractions can be compared only if their digests match;
+otherwise the error tells you whether the definition itself or its extractor's
+or comparator's declared sources differ.
 
 If the other revision defines the projection differently, the comparison still
 runs and surfaces a **notice** explaining whether the other revision changed the
-definition, changed its declared component sources, or doesn't define the
-projection, and suggesting `--definition head` (or `base`) to run that
-revision's code. Text output prints notices ahead of the steps, and comparison
-documents include them in `notices`.
+definition, changed its extractor's or comparator's declared sources, or doesn't
+define the projection, and suggesting `--definition head` (or `base`) to run
+that revision's code. Text output prints notices ahead of the steps, and
+comparison documents include them in `notices`.
 
 ### Comparators
 
@@ -239,10 +244,11 @@ regular file, not behind a symlink, and at most 64 MiB) and executes it inside
 the embedded `rules.wasm` interpreter running on `wasmi`. The interpreter
 validates the file (reporting every issue with its YAML line and column),
 computes the default baseline, and applies the rules within a fuel budget, a 256
-MiB memory cap, 32 MiB input/output caps, and the comparator's deterministic
-cost budget. Any invalid file, exhausted budget, failed check or expression, or
-Engine validation failure produces an explicit error—the baseline is never
-silently substituted.
+MiB memory cap, 32 MiB input/output caps (each grown in proportion for larger
+extractions, up to a 320 MiB input and 4 GiB of memory), and the comparator's
+deterministic cost budget. Any invalid file, exhausted budget, failed check or
+expression, or Engine validation failure produces an explicit error—the baseline
+is never silently substituted.
 
 Each comparison records
 `comparator: {id: <comparator file path>, digest: <comparator digest>}`, where
@@ -275,27 +281,37 @@ The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
 `PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, a
 private temporary directory the runner removes when they end (`TMPDIR`, `TMP`
-and `TEMP`), and variables explicitly listed in `execution.environment` (see
-[process](../contracts/extractors.md#process)). `HOME`, tokens, proxies, loader
-hooks, and other ambient variables are never forwarded automatically. If a
-built-in extractor needs user caches or tool configuration—such as Go's module
-cache, the NuGet packages folder, or a JDK via `JAVA_HOME`—the definition must
-grant those variable names explicitly. The definitions `projections adopt` and
-`projections init` write for a built-in that runs a toolchain (Cargo, Go, a JDK
-or `dotnet`), and for a Go starter, already grant the variables that locate it,
-and `projections doctor` names any such variable your shell sets that a
-definition doesn't grant. Allowlisted values are never written to provenance,
-cache keys, or manifests, though extractors should still avoid printing secrets
-since stdout becomes extraction data and raw stderr is shown in local errors and
-the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
-environment plus allowlist.
+and `TEMP`), Projections' own Go build cache (`GOCACHE`, see
+[toolchain caches](caches.md#toolchain-caches)), and variables explicitly listed
+in `execution.environment` (see [process](../contracts/extractors.md#process)).
+`HOME`, tokens, proxies, loader hooks, and other ambient variables are never
+forwarded automatically. If a built-in extractor needs user caches or tool
+configuration—such as Go's module cache, the NuGet packages folder, or a JDK via
+`JAVA_HOME`—the definition must grant those variable names explicitly. The
+definitions `projections adopt` and `projections init` write for a built-in that
+runs a toolchain (Cargo, Go, a JDK or `dotnet`), and for a Go starter, already
+grant the variables that locate it, and `projections doctor` names any such
+variable your shell sets that a definition doesn't grant. Allowlisted values are
+never written to provenance, cache keys, or manifests, though extractors should
+still avoid printing secrets since stdout becomes extraction data and raw stderr
+is shown in local errors and the Inspector. Django `inputs.env` is rejected in
+favor of the per-invocation environment plus allowlist.
 
-Extractors have a 30-second default timeout (up to 300 seconds maximum), an 8
-MiB stdout limit, and a 64 KiB stderr limit. Because the timeout covers the
-extractor and every tool it spawns, built-in extractors that invoke a build
-(.NET, Spring, Go) or run the TypeScript compiler on a large codebase typically
-need a higher `execution.timeoutMs`—and declaring a scope helps keep them fast
-by limiting what they read. If an extractor times out, the error names
+Extractors have a size limit and a timeout (up to 300 seconds). Stdout, the
+extraction, may be 64 MiB and hold 50,000 entities unless the definition raises
+`execution.maxOutputBytes` (up to 128 MiB) or `execution.maxEntities` (up to
+250,000); see [extraction size](#extraction-size). Stderr has no limit. A custom
+extractor gets 30 seconds by default. Each built-in extractor declares its own
+default in the extractor catalog: 30 seconds for one that reads files, and three
+to five minutes for one that runs a toolchain (a compiler, a build, a package
+manager or a cloud CLI), enough for a first run on a cold cache;
+[the extractor reference](../reference/extractors.md) lists each.
+`projections doctor` and `projections explore` show the timeout that applies,
+and a definition's `execution.timeoutMs` always takes precedence. Because the
+timeout covers the extractor and every tool it spawns, built-in extractors that
+invoke a build (.NET, Go) or run the TypeScript compiler on a large codebase
+typically need a higher `execution.timeoutMs`—and declaring a scope helps keep
+them fast by limiting what they read. If an extractor times out, the error names
 `execution.timeoutMs`.
 
 Executables are always spawned directly without a shell. Timeouts, aborts,
@@ -316,6 +332,38 @@ is declared and records that in provenance; without a scope, the run fails and
 names `execution.scope`. Revisions read in place or from Git objects have no
 copy cap.
 
+## Extraction size
+
+One extraction's size bounds the memory the CLI, the comparator and a viewer
+spend on it, so each has a limit that its definition may raise:
+
+| Setting                    | Default               | At most             |
+| -------------------------- | --------------------- | ------------------- |
+| `execution.maxOutputBytes` | 67108864 (64 MiB)     | 134217728 (128 MiB) |
+| `execution.maxEntities`    | 50000                 | 250000              |
+| Relationships              | 500,000, not settable | 500,000             |
+
+```json
+{"execution": {"maxOutputBytes": 100000000, "maxEntities": 120000}}
+```
+
+An extraction over a limit fails with an error naming its setting and the value
+it needed, such as `set execution.maxEntities to at least 60123`, and
+`projections doctor` warns about a projection whose latest extraction on this
+machine came within 80% of one. Past the ceilings, narrow what the projection
+extracts (its inputs or `execution.scope`) or split it into several projections.
+Larger extractions cost memory: the CLI uses roughly 20 to 60 times an
+extraction's size while it extracts and compares, more for many small entities
+than for a few large ones (about 700 MB to compare two 9 MiB extractions of
+50,000 entities each). The graph renderers draw at most 500 entities at once and
+fold the rest, so drawing a large graph costs little more than drawing a small
+one.
+
+What an extractor writes to stderr never fails it, however long. The runner
+keeps the last 1 MiB, which errors show, and writes all of it to a log under the
+per-user cache's `logs/` directory, which keeps the latest 32; an error names
+the log.
+
 ## Scopes
 
 By default, an extraction depends on the entire revision—or, for a
@@ -330,8 +378,9 @@ itself, and `../` widens a nested project's scope beyond it):
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or
-`snapshot` it names, and `nuget-dependencies` to its `assetsPaths`. An explicit
-`execution.scope` always overrides the inferred one.
+`snapshot` it names, `jpa-schema` to the files and folders `sources` names (not
+globs) or its `snapshot`, and `nuget-dependencies` to its `assetsPaths`. An
+explicit `execution.scope` always overrides the inferred one.
 
 Scopes are enforced wherever the runner mediates reads, and trusted only when
 enforced or verified:
@@ -355,3 +404,51 @@ in `provenance.execution.scope`, and `GET /api/identity` exposes `scope`,
 `scopedTree`, and `scopeVerified`. Toolchain extractors running in place or in a
 full workspace are not yet confined at the OS process level—enforcing that with
 a macOS sandbox profile or Linux Landlock remains future work.
+
+## Build outputs
+
+An extractor reads the files a revision tracks. Some projections need files an
+earlier build step produces instead: data tables an OpenRewrite run exported, a
+SCIP index, a test or coverage report. Git usually ignores those, and committing
+them means they churn on every run and go stale. Declare them in
+`execution.buildOutputs` instead, as globs relative to the project:
+
+```json
+"execution": {"buildOutputs": ["target/rewrite/datatables/**/*.csv"]}
+```
+
+Where the runner reads them depends on where the revision is:
+
+- **In place** (the working tree, or a commit that is the clean checkout's
+  `HEAD`, as in a CI job), it reads them from disk even when Git ignores them. A
+  built-in that only reads files would read a commit from Git objects; with
+  build outputs declared, it reads the checkout in place instead whenever it
+  can. Build output Git doesn't ignore counts as an untracked file, which keeps
+  a commit out of place unless you pass `--in-place` (the GitHub Action does).
+- **In a workspace or temporary copy**, it reads them only when the
+  environment's [prepare steps](environments.md) ran there, since those are the
+  only way they could belong to that revision.
+- **From Git objects**, they don't exist.
+
+Each glob must match at least one file. When one doesn't, or the revision isn't
+on disk where they could be, the extractor doesn't run and the extraction fails
+with `BUILD_OUTPUTS_UNAVAILABLE`, naming the globs. An extraction without its
+inputs would describe a revision that never existed, so it's reported as
+unavailable rather than as an empty projection. Locally, `--ci` reuses the
+extraction a commit's CI run made in place.
+
+The files a run reads go to the extractor in `repository.buildOutputs`, and the
+SDKs list them with the revision's other files. They're recorded, with their
+SHA-256 digests, in `provenance.execution.buildOutputs`, so the extraction says
+what it read beyond the examined tree. If they change while the extractor runs
+(the globs match other files, or the same files hold other bytes), or while an
+`extractor.upstream` extraction runs before it, the extraction is labelled
+`stale`. Because the tree doesn't identify them, extractions that read build
+outputs aren't kept in the local extraction cache, and the Inspector and VS Code
+watch the files they match: rebuilding, adding or removing one makes a result
+that read them in place out of date.
+
+Build outputs are untrusted data, like the repository's tracked files: reading
+one runs nothing, so declaring them doesn't change what needs `--trust`. They
+stay inside the project (no `..` segments), symbolic links are neither matched
+nor followed, and with an `execution.scope` they must be inside it too.

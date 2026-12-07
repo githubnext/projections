@@ -275,6 +275,25 @@ test('M5: a verified scope compares the scope identity, so edits outside it leav
   assert.deepEqual(staleByIdentity(unknown, identity(treeNow, scopedThen, true)), {tier: 'extraction', why: 'working tree'})
 })
 
+test('build outputs read in place are compared with those on disk now, which the tree doesn’t hold', () => {
+  const report = {path: 'ignored/report.txt', sha256: 'a'.repeat(64)}
+  const read = {...m2Local, tree: treeThen, buildOutputs: [report]}
+  const result = {...now, sides: [{ref: 'working-tree', definitionDigest: digest, execution: read}]}
+  const identity = buildOutputs => ({tree: treeThen, definitionDigest: digest, buildOutputs})
+  assert.equal(staleByIdentity(result, identity([report])), undefined)
+  // Rebuilt, added to or removed: the tree is the same, the result isn't current.
+  const rebuilt = {...report, sha256: 'b'.repeat(64)}
+  const other = {path: 'ignored/other.txt', sha256: 'c'.repeat(64)}
+  for (const outputs of [[rebuilt], [other, report], []]) {
+    assert.deepEqual(staleByIdentity(result, identity(outputs)), {tier: 'extraction', why: 'working tree'})
+  }
+  // A commit read in place reads them too; one read in a prepared workspace read that workspace's.
+  const committed = {...now, sides: [{ref: head, definitionDigest: digest, execution: read}]}
+  assert.deepEqual(staleByIdentity(committed, identity([rebuilt])), {tier: 'extraction', why: 'working tree'})
+  const prepared = {...now, sides: [{ref: head, definitionDigest: digest, execution: {...read, source: 'local-workspace'}}]}
+  assert.equal(staleByIdentity(prepared, identity([rebuilt])), undefined)
+})
+
 test('M5: the scope identity is each scope path’s Git object, hashed as local execution does', async () => {
   const root = await mkdtemp(join(tmpdir(), 'projections-scope-'))
   try {

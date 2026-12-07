@@ -77,7 +77,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "explore",
             title: "Explore projections",
-            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, or an install such as the repository's own TypeScript). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
+            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, an install such as the repository's own TypeScript, or a build of a package it imports). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
             input_schema: object(json!({}), &[]),
             read_only: true,
             destructive: false,
@@ -87,7 +87,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "sweep",
             title: "Find recent changes",
-            description: "Try projections on the repository's recent changes (the last merges into this branch, else its commits) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
+            description: "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The projections to sweep; default every explore candidate and defined projection"),
@@ -173,7 +173,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "open_projection",
             title: "Open a projection",
-            description: "Show a projection to the person: in VS Code, in a projection tab; with projections mcp, in the viewer, a page on this machine that you drive and the person watches. The viewer's URL is in the result: open it for them, in your own browser if you have one, else in the system browser (projections view show --open); give them the link only when you can't. Use it when they ask to see or open a projection (\"in the inspector\" too), and to show them what you set up or changed. Shows a pair of revisions (by default the folder's current pair in VS Code, or the pair the viewer shows, else the one Projections suggests), or a choice such as branch, uncommitted or last-commit, or a renderer scenario; optionally in a comparison mode and selecting an entity (an entity ID from compare). In VS Code, without pin it sets the folder's pair, so every projection tab follows; with pin only this tab shows the pair. An omitted projection defaults to the one the current view shows (current_view).",
+            description: "Show a projection to the person: in VS Code, in a projection tab; with projections mcp, in the viewer, a page on this machine that you drive and the person watches. The viewer's URL is in the result: open it for them, in your own browser if you have one, else in the system browser (projections view show --open); give them the link only when you can't. Use it when they ask to see or open a projection (\"in the inspector\" too), and to show them what you set up or changed. Shows a pair of revisions (by default the folder's current pair in VS Code, or the pair the viewer shows, else the one Projections suggests), or a choice such as branch, uncommitted or last-commit, or a renderer scenario; optionally in a comparison mode and selecting an entity (an entity ID from compare). Or shows a saved document instead (document), running nothing. In VS Code, without pin it sets the folder's pair, so every projection tab follows; with pin only this tab shows the pair. An omitted projection defaults to the one the current view shows (current_view).",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID; default the current view's (current_view)"),
@@ -184,6 +184,8 @@ pub fn catalog() -> Vec<Tool> {
                     "scenario": {"type": "string", "minLength": 1, "maxLength": 200, "description": "A scenario from the projection's renderer scenarios (scenarios.json) to show instead of revisions"},
                     "entity": {"type": "string", "minLength": 1, "maxLength": 1024, "description": "An entity ID to select (compare lists each change's entities)"},
                     "pin": {"type": "boolean", "description": "In VS Code, pin the pair to this tab instead of setting the folder's pair (default false); the viewer ignores pin"},
+                    "document": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "A saved comparison or extraction document (a JSON file from compare or show with --json) to show instead of projection, before, after, choice and scenario; a relative path is the repository's"},
+                    "projections": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "With document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json); default a projections folder beside the document's documents/ folder"},
                     "viewer": viewer(),
                 }),
                 &[],

@@ -12,6 +12,7 @@ upgraded, or downgraded—and what pulls them in.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `package.json`
 
 <!-- end generated: facts -->
@@ -51,7 +52,9 @@ manager's own resolution rules, matching what `npm ci`,
 `bun install --frozen-lockfile` would install.
 
 Each workspace package becomes a `package` entity, and each installed
-third-party package becomes an `external-package` with its `version`. Declared
+third-party package becomes an `external-package` with its `version`. Both
+record the package's `name`, which an ID may encode (a second installed version
+is `package:<name>@<line>`), so selecting by name covers every version. Declared
 dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
 `optionalDependencies`) become typed edges recording both the declared range and
 the resolved version. Because entity IDs exclude versions, an upgrade appears as
@@ -82,6 +85,10 @@ a single modified package rather than a removal and an addition.
 
 Unchanged transitive dependencies collapse into summary cards ("12 more
 packages") to keep the diff focused; toggle **All packages** to expand them.
+Transitive packages that only change with a direct dependency that changes, or
+that only move to another version, fold the same way, into the card of the
+package that pulls them in. A bundler migration, a major upgrade or a removed
+workspace member then leads with its direct changes.
 
 ## Start from this definition
 
@@ -91,6 +98,12 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }
@@ -114,9 +127,14 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 
 - [`graph`](../renderers/graph.md) — draws this graph using its `dependencies`
   presentation.
-- [`cargo-dependencies`](cargo-dependencies.md) and
-  [`nuget-dependencies`](nuget-dependencies.md) — the same dependency graph for
-  Rust and .NET.
+- [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md) and
+  [`python-dependencies`](python-dependencies.md) — the same dependency graph
+  for Rust, .NET and Python.
+- [`bundler-dependencies`](bundler-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md) draw the same graph for Ruby, Go and
+  Elixir lockfiles.
 - [The default comparator](../comparators/default.md) — supports ordering steps
   by dependent count (`order.by: dependents`).
 

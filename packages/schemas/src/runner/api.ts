@@ -3,7 +3,7 @@
 // the same commit, so these are not published with the versioned schemas. `internal/runner-api.json` is
 // generated from them, and the CLI's service tests check every response the Rust service writes against it.
 import Type, {type Static, type TProperties, type TSchema} from 'typebox'
-import type {ComparisonDocument, Definition, ExtractionDocument} from '../index.js'
+import type {ComparisonDocument, Definition, Diagnostic, ExtractionDocument, Verification} from '../index.js'
 import {Dictionary} from '../typebox/support.js'
 
 const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
@@ -25,6 +25,10 @@ export const SweepChangeSchema = Type.Object({
   number: Nullable(Type.Integer({description: 'The pull request number its message names, if any.'})),
   kind: Type.Enum(['merge', 'commit', 'pair']),
   date: Type.String(),
+  author: Type.Optional(Type.String({description: "Who made it: a commit's author, or the author of the pull request a merge merged."})),
+  bot: Type.Optional(
+    Type.Boolean({description: 'A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections.'}),
+  ),
 })
 
 /** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
@@ -43,10 +47,25 @@ export const SweepCellSchema = Type.Object({
   status: Type.Enum(['changed', 'unchanged', 'failed']),
   changes: Type.Optional(Count),
   steps: Type.Optional(Count),
+  items: Type.Optional(
+    Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Items its picture draws: those of either side, each once.'}),
+  ),
   counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
-  versionOnly: Type.Optional(Type.Boolean({description: 'Changed, but only version strings moved (a dependency or action bump).'})),
+  versionOnly: Type.Optional(
+    Type.Boolean({
+      description:
+        'Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump). Never set on a cell with `presence`.',
+    }),
+  ),
+  bot: Type.Optional(Type.Boolean({description: "The change is a bot's: it counts a quarter as much when ranking."})),
+  presence: Type.Optional(
+    Type.Enum(['added', 'removed', 'absent'], {
+      description:
+        "What the change did to what the projection describes, when it isn't there throughout (`added`, `removed`, or `absent` at both revisions): such a cell isn't judged.",
+    }),
+  ),
 })
 
 /** A history sweep. */
@@ -68,6 +87,15 @@ export const ExploreCandidateSchema = Type.Object({
   schema: Type.String(),
   renderer: Type.String(),
   requiresTrust: Type.Boolean(),
+  prepares: Type.Optional(Type.Array(Type.String(), {description: "The environment's prepare steps it runs, which need `--trust`."})),
+  timeoutMs: Type.Optional(
+    Type.Integer({
+      minimum: 1,
+      maximum: 300000,
+      description:
+        "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
+    }),
+  ),
   basis: Type.Object(
     {
       pattern: Type.String(),
@@ -103,6 +131,18 @@ export const PairSchema = Type.Object({
   error: Type.Optional(Type.String({description: "Why it can't be compared here, for example a ref that doesn't exist."})),
 })
 
+/** A change Adopt passed over for a bookmark because its picture would be too large to read. */
+export const BookmarkSkipSchema = Type.Object({
+  projection: Type.String(),
+  change: SweepChangeSchema,
+  changes: Count,
+  reason: Type.Enum(['changes', 'steps', 'items'], {
+    description:
+      'Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+  }),
+  message: Type.String(),
+})
+
 /** `POST /api/adopt`: an Adopt preview or result. */
 export const AdoptResponseSchema = Type.Object({
   files: Type.Array(OnboardingFileSchema),
@@ -110,6 +150,7 @@ export const AdoptResponseSchema = Type.Object({
   written: Type.Boolean(),
   adopted: Type.Optional(Type.Array(Type.String())),
   bookmarked: Type.Optional(Type.Array(Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema}))),
+  skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
 })
 
 /** `GET /api/explore`. */
@@ -180,6 +221,50 @@ export const DocumentResponseSchema = Type.Object({
   ),
 })
 
+/**
+ * `POST /api/jobs`, `GET /api/jobs/:id` and `POST /api/jobs/:id/cancel`: an extraction or comparison job. While
+ * `running` it has no document yet; once `completed` it has the `extraction` or `comparison` it collected, and a
+ * `failed` one says why in `diagnostics`.
+ */
+export const JobResponseSchema = Type.Object({
+  id: Type.String(),
+  status: Type.Enum(['running', 'completed', 'failed', 'cancelled']),
+  outputs: Type.Array(
+    Type.Object(
+      {ref: Type.String(), stdout: Type.String(), stderr: Type.String()},
+      {description: "An extractor's output, by the ref it ran on."},
+    ),
+  ),
+  diagnostics: Type.Array(Opaque<Diagnostic>({message: Type.String()}, 'A diagnostic, such as why the job failed.')),
+  notices: Type.Optional(Type.Array(Type.String())),
+  extraction: Type.Optional(
+    Opaque<ExtractionDocument>(
+      {format: Type.Literal('projections.extraction'), version: Type.Literal(0)},
+      'The extraction document an extraction job collected.',
+    ),
+  ),
+  comparison: Type.Optional(
+    Opaque<ComparisonDocument>(
+      {format: Type.Literal('projections.comparison'), version: Type.Literal(0)},
+      'The comparison document a comparison job collected.',
+    ),
+  ),
+  verification: Type.Optional(
+    Opaque<Verification>(
+      {format: Type.Literal('projections.verification'), version: Type.Literal(0)},
+      "What enforcing the projection's structural rules found in the extraction, when it has a rules file at the revision whose definition extracted it. Absent when it has none, and when the rules couldn't be enforced (`verificationDiagnostics` says why).",
+    ),
+  ),
+  verificationDiagnostics: Type.Optional(
+    Type.Array(
+      Opaque<Diagnostic>(
+        {message: Type.String()},
+        "Why the projection's structural rules couldn't be enforced: an invalid rules file, say.",
+      ),
+    ),
+  ),
+})
+
 /** Each decoded response by name: the request it answers and its schema. */
 export const runnerResponses = {
   adopt: {request: 'POST /api/adopt', schema: AdoptResponseSchema},
@@ -191,6 +276,7 @@ export const runnerResponses = {
   changes: {request: 'GET /api/changes', schema: ChangesResponseSchema},
   fixturesChanges: {request: 'GET /api/fixtures/changes', schema: FixturesChangesResponseSchema},
   document: {request: 'GET /api/document', schema: DocumentResponseSchema},
+  job: {request: 'GET /api/jobs/:id', schema: JobResponseSchema},
 } as const satisfies Record<string, {request: string; schema: TSchema}>
 
 /** The name of a decoded runner response, such as `explore`. */

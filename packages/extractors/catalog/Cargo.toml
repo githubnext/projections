@@ -8,22 +8,30 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
+projections-extractor-aspire-app-model = { path = "../aspire-app-model" }
 projections-extractor-azure-what-if = { path = "../azure-what-if" }
+projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" }
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
+projections-extractor-django-migrations = { path = "../django-migrations" }
 projections-extractor-django-schema = { path = "../django-schema" }
 projections-extractor-dotnet-di = { path = "../dotnet-di" }
 projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }
 projections-extractor-github-actions-jobs = { path = "../github-actions-jobs" }
 projections-extractor-github-agentic-workflows = { path = "../github-agentic-workflows" }
+projections-extractor-go-dependencies = { path = "../go-dependencies" }
 projections-extractor-go-public-api = { path = "../go-public-api" }
+projections-extractor-jpa-schema = { path = "../jpa-schema" }
 projections-extractor-scip-file-references = { path = "../scip-file-references" }
 projections-extractor-spring-di = { path = "../spring-di" }
+projections-extractor-mix-dependencies = { path = "../mix-dependencies" }
 projections-extractor-nestjs-di = { path = "../nestjs-di" }
 projections-extractor-nuget-dependencies = { path = "../nuget-dependencies" }
 projections-extractor-openrewrite-data-tables = { path = "../openrewrite-data-tables" }
+projections-extractor-openapi-spec = { path = "../openapi-spec" }
 projections-extractor-prisma-schema = { path = "../prisma-schema" }
+projections-extractor-python-dependencies = { path = "../python-dependencies" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }
 projections-extractor-renderer-scenarios = { path = "../renderer-scenarios" }
@@ -33,9 +41,14 @@ projections-extractor-sdk = { path = "../sdk" }
 projections-extractor-swift-public-api = { path = "../swift-public-api" }
 projections-extractor-swift-package-dependencies = { path = "../swift-package-dependencies" }
 projections-extractor-terraform-infrastructure = { path = "../terraform-infrastructure" }
+projections-extractor-terraform-modules = { path = "../terraform-modules" }
 projections-extractor-tetragon-policies = { path = "../tetragon-policies" }
 projections-extractor-command-output = { path = "../command-output" }
 projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

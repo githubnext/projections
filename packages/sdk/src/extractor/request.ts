@@ -9,6 +9,7 @@ import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
+import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory: string, project: string): string {
@@ -46,9 +47,13 @@ function listed(directory: string): string[] {
   })
 }
 
-/** UTF-8 byte order, as the Rust SDK and Python sort paths. */
-function byBytes(a: string, b: string): number {
-  return Buffer.compare(Buffer.from(a), Buffer.from(b))
+/** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
+function listedBefore(file: string): string[] {
+  const names: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) {
+    throw new TypeError(`The revision's file list ${file} is not an array of paths`)
+  }
+  return names
 }
 
 /**
@@ -58,6 +63,7 @@ function byBytes(a: string, b: string): number {
 export class Request {
   readonly #read: () => ExtractorRequest
   #value: ExtractorRequest | undefined
+  #files: string[] | undefined
 
   /** The request `value`; without one, the request on stdin, read the first time it is used. */
   constructor(value?: ExtractorRequest) {
@@ -121,20 +127,65 @@ export class Request {
 
   /**
    * The project's files in the examined revision: project-relative, `/`-separated and in byte order, only those in
-   * `repository.scope` when it declares one. In a checkout (the working tree in place, or a workspace) they are what
-   * Git lists, tracked files and untracked ones it doesn't ignore, so installed dependencies and build output are left
-   * out; in a copy (`materialized`, which has no `.git`) they are every file under `root`. List the revision's files
+   * `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's
+   * tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the
+   * definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any
+   * prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies
+   * and generated files are never among them, though they stay on disk to read by path. List the revision's files
    * with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
    */
   files(): string[] {
     // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
     const root = this.repositoryRoot
-    const names = this.repository.mode === 'materialized' ? walk(root) : listed(root)
+    const listing = this.repository.files?.file
+    const own = listing ? listedBefore(listing) : this.repository.mode === 'materialized' ? walk(root) : listed(root)
+    const names = [...own, ...(this.repository.buildOutputs ?? [])]
     const scope = this.repository.scope
     const prefix = this.project ? `${this.project}/` : ''
     const inScope = (path: string): boolean => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))
     const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
     return [...new Set(files)].toSorted(byBytes)
+  }
+
+  /** `files()`, listed once for the subject checks. */
+  #listing(): string[] {
+    this.#files ??= this.files()
+    return this.#files
+  }
+
+  /**
+   * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
+   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
+   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
+   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   */
+  subjectExists(path: string): boolean {
+    const name = anchorName(path)
+    // As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+    const scope = this.repository.scope
+    const repositoryPath = this.project ? `${this.project}/${name}` : name
+    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
+      throw new RangeError(
+        `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
+      )
+    }
+    const files = this.#listing()
+    const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
+    recordAnchor(name, exists)
+    return exists
+  }
+
+  /**
+   * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   */
+  subjectMatches(pattern: string): boolean {
+    const name = anchorName(pattern, {glob: true})
+    const files = this.#listing()
+    const expression = globExpression(name)
+    const matches = files.some(file => expression.test(file))
+    recordAnchor(name, matches)
+    return matches
   }
 
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */

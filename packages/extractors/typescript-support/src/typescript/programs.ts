@@ -1,6 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {escape, slash, sourceExtension} from './model.js'
+import {code, escape, slash, sourceExtension} from './model.js'
+import type {Unresolved} from './unresolved.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 
@@ -154,7 +155,7 @@ export async function buildPrograms(
   configs: string[],
   entryFiles: string[],
   owners?: Map<string, string>,
-): Promise<ts.Program[]> {
+): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]}> {
   // Loaded texts never change, so each configuration parses (and binds) a file once
   // across resolution passes, as the language service's document registry does.
   // Programs themselves are rebuilt: reusing one would keep its failed resolutions.
@@ -183,7 +184,6 @@ export async function buildPrograms(
     // Should it ever consult a file resolution missed, the pass simply repeats.
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
-      // Unresolved dependencies must never be published as success-shaped `any` signatures.
       diagnostics.push(...program.getSemanticDiagnostics())
     }
     if (!(await files.loadRequested())) {
@@ -194,22 +194,57 @@ export async function buildPrograms(
   if (!settled) {
     throw new Error('TypeScript module/config resolution exceeded 64 passes; simplify `inputs.tsconfigs` or check dependency cycles')
   }
-  const errors = diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)
-  if (errors.length) {
-    const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
-    // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
-    const guidance = [
-      'Public API collection requires resolved dependencies and valid types.',
-      ...(unresolved ? ["Some modules didn't resolve: install the repository's dependencies."] : []),
-      ...(entryFiles.length
-        ? []
-        : [
-            'If the errors are in files the public API doesn\'t import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{".": "src/index.ts"}`), so the program holds only what they import.',
-          ]),
-    ].join(' ')
-    throw new Error(
-      `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(files.root, errors)}`,
-    )
+  // Errors are judged once the public API is known: those in its declarations fail it (`analysisFailure`).
+  return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
+}
+
+/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
+function unresolvedText(root: string, items: readonly Unresolved[]): string {
+  const place = (file: string): string => {
+    const relative = slash(path.relative(root, file))
+    return relative.startsWith('../') || path.isAbsolute(relative) ? path.basename(file) : relative
   }
-  return programs
+  return items
+    .map(item => ({...item, file: item.file && place(item.file)}))
+    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+    .slice(0, 20)
+    .map(item => `${code(item.name)}${item.file ? ` (${escape(item.file)}:${item.line})` : ''}`)
+    .join(', ')
+}
+
+/**
+ * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; and the
+ * types the public API uses that didn't resolve, which TypeScript may not report (it doesn't check a declaration file
+ * under `skipLibCheck`).
+ */
+export function analysisFailure(
+  root: string,
+  errors: readonly ts.Diagnostic[],
+  scoped: boolean,
+  unresolvedTypes: readonly Unresolved[] = [],
+): Error {
+  const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
+  // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
+  const guidance = [
+    'Public API collection requires resolved dependencies and valid types.',
+    ...(unresolved ? ["Some modules didn't resolve: install the repository's dependencies."] : []),
+    ...(unresolvedTypes.length
+      ? [
+          `Types the public API uses didn't resolve: ${unresolvedText(root, unresolvedTypes)}. Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under \`skipLibCheck\`.`,
+        ]
+      : []),
+    ...(scoped
+      ? []
+      : [
+          'If the errors are in files the public API doesn\'t import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{".": "src/index.ts"}`), so the program holds only what they import.',
+        ]),
+  ].join(' ')
+  return new Error(
+    `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
+  )
+}
+
+/** Errors outside the public API's declarations, as a limitation of the extraction: how many, and the first few. */
+export function toleratedErrors(root: string, errors: readonly ts.Diagnostic[]): string {
+  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types:\n${diagnosticText(root, errors.slice(0, 5))}`
 }

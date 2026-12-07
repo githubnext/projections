@@ -1,4 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
+import {mergeOverloads} from './overload-merge.js'
+import {overloadsOf} from './overloads.js'
+import {tokenSteps, tokenize} from './tokens.js'
 
 export type Side = 'before' | 'after'
 
@@ -14,53 +17,56 @@ export interface Token {
   changed: boolean
 }
 
-const tokenPattern = /[\p{L}\p{N}_$]+|\s+|[^\p{L}\p{N}_$\s]/gu
-/** Above this many token pairs the signatures are compared as wholes. */
-const tokenBudget = 250_000
-
-function tokenize(text: string): string[] {
-  return text.match(tokenPattern) ?? []
-}
-
 /**
  * Two signatures merged into one sequence of shared, removed and added runs,
  * following their longest common token subsequence; removals come before the
- * additions that replace them. Signatures too long to compare cheaply are one
- * removal and one addition.
+ * additions that replace them. A signature of overloads is merged overload by
+ * overload, each matched to its most alike (see `mergeOverloads`), so a change
+ * to one of many marks only that one. Signatures (or overloads) too long to
+ * compare token by token are compared member by member, so a change to one
+ * property of a long type marks only that property.
  */
 export function signatureSegments(before: string, after: string): Segment[] {
-  const a = tokenize(before),
-    b = tokenize(after)
   const segments: Segment[] = []
   const push = (text: string, kind: Segment['kind']) => {
     const last = segments.at(-1)
     if (last?.kind === kind) last.text += text
     else if (text) segments.push({text, kind})
   }
-  if (a.length * b.length > tokenBudget) {
-    push(before, 'removed')
-    push(after, 'added')
+  const a = overloadsOf(before),
+    b = overloadsOf(after)
+  if (a.length === 1 && b.length === 1) {
+    tokenSegments(before, after, push)
     return segments
   }
-  const width = b.length + 1
-  const table = new Uint32Array((a.length + 1) * width)
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      table[i * width + j] =
-        a[i] === b[j] ? table[(i + 1) * width + j + 1]! + 1 : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!)
+  let anyBefore = false,
+    anyAfter = false
+  for (const step of mergeOverloads(a, b)) {
+    // Each revision's separator before its overload, when an overload came before it in that revision.
+    const was = step.before && anyBefore ? step.before.separator : undefined,
+      now = step.after && anyAfter ? step.after.separator : undefined
+    if (was !== undefined && was === now) push(was, 'same')
+    else {
+      if (was !== undefined) push(was, 'removed')
+      if (now !== undefined) push(now, 'added')
     }
-  }
-  let i = 0,
-    j = 0
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) {
-      push(a[i]!, 'same')
-      i++
-      j++
-    } else if (i < a.length && (j === b.length || table[(i + 1) * width + j]! >= table[i * width + j + 1]!)) push(a[i++]!, 'removed')
-    else push(b[j++]!, 'added')
+    if (step.before && step.after) tokenSegments(step.before.text, step.after.text, push)
+    else if (step.before) push(step.before.text, 'removed')
+    else push(step.after.text, 'added')
+    anyBefore ||= step.before !== undefined
+    anyAfter ||= step.after !== undefined
   }
   return segments
+}
+
+/** Two texts merged by their longest common token subsequence, or, when long, member by member (`tokenSteps`). */
+function tokenSegments(before: string, after: string, push: (text: string, kind: Segment['kind']) => void): void {
+  // The same text is the same, however long.
+  if (before === after) {
+    push(before, 'same')
+    return
+  }
+  for (const step of tokenSteps(tokenize(before), tokenize(after))) push(step.token, step.kind)
 }
 
 /** One revision's signature as runs, marking what the other revision lacks. */

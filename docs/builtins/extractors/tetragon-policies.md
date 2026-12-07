@@ -15,6 +15,7 @@ new, drops enforcement, widens a policy's scope, or leaves a hook unwatched.
 - Drawn by default with: [`runtime-policy`](../renderers/runtime-policy.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.yaml`, `**/*.yml`
 
 <!-- end generated: facts -->
@@ -191,14 +192,15 @@ classifications and summary facts are omitted.
 
 ## Limitations
 
-- Unrendered templates fail rather than being guessed at: a file declaring a
+- Unrendered templates aren't guessed at: a file `paths` selects that declares a
   policy (`kind: TracingPolicy` or `kind: TracingPolicyNamespaced` with a
-  `cilium.io` `apiVersion`, at any depth, so a `List`'s items count) that isn't
-  valid YAML, such as a raw Helm template, fails extraction. A file that only
-  mentions `TracingPolicy` and isn't valid YAML, such as documentation, is
-  skipped with a diagnostic naming it. Render manifests in CI and pass
-  `renderedManifestsPath`, or use `helm` with `--trust`. `${…}` placeholders are
-  kept as literal text and the policy is tagged `templated`.
+  `cilium.io` `apiVersion`, at any depth, so a `List`'s items count) but isn't
+  valid YAML, such as a raw Helm template, is skipped and recorded as a
+  limitation. A file that only mentions `TracingPolicy` and isn't valid YAML,
+  such as documentation, is skipped with a diagnostic naming it. Render
+  manifests in CI and pass `renderedManifestsPath`, or use `helm` with
+  `--trust`. `${…}` placeholders are kept as literal text and the policy is
+  tagged `templated`.
 - Unlabeled selectors are matched by position, so inserting one shifts the
   remaining selectors and marks them modified—add a `label` to selectors to
   avoid noisy diffs. Renaming a policy shows up as a removal and addition unless
@@ -210,9 +212,14 @@ classifications and summary facts are omitted.
 - `matchCEL` expressions are shown as raw text, generated lists aren't expanded,
   and event volume, overhead, and policy precedence aren't modeled (Tetragon has
   no precedence—coverage is the union of matching policies).
-- Extraction fails on invalid manifests that Tetragon itself would reject, such
-  as more than five selectors on a probe, more than three actions on a selector,
-  undefined lists or macros, or duplicate policy identities.
+- Policies that Tetragon itself would reject (more than five selectors on a
+  probe, more than three actions on a selector, undefined lists or macros) or
+  that repeat an earlier policy's identity are skipped when they come from files
+  `paths` selects, such as documentation and examples, and the rest are still
+  extracted. Of duplicates, the first by path is kept. The extraction's
+  limitations name up to five skipped policies and count the rest, and the same
+  text is printed as a warning. In rendered manifests (`helm`, `kustomize` or
+  `renderedManifestsPath`), such a policy fails extraction.
 
 ## Related
 

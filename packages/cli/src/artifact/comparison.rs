@@ -4,6 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
+use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
 
@@ -14,7 +15,7 @@ fn default_module() -> Result<&'static projections_comparator_runtime::Comparato
     MODULE
         .get_or_init(|| {
             let bytes = crate::assets::default_comparator_module().ok_or_else(|| {
-                "The default comparator module is not embedded in this build; build packages/comparators/default (npm run build) first"
+                "The default comparator module is not embedded in this build; build it first with npm run tools -- build packages/engine/js"
                     .to_owned()
             })?;
             projections_comparator_runtime::ComparatorModule::load(bytes)
@@ -41,13 +42,13 @@ pub fn custom_comparator(definition: &Value) -> Option<&str> {
 }
 
 /// The rules comparator module embedded in this executable, compiled once.
-fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
+pub fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
     use projections_comparator_runtime::ComparatorModule;
     static INTERPRETER: std::sync::OnceLock<std::result::Result<ComparatorModule, String>> = std::sync::OnceLock::new();
     INTERPRETER
         .get_or_init(|| {
             let bytes = crate::assets::rules_comparator_module().ok_or_else(|| {
-                "The rules comparator module is not embedded in this build; build packages/comparators/rules (npm run build) first"
+                "The rules comparator module is not embedded in this build; build it first with npm run tools -- build packages/comparators/runtime/js"
                     .to_owned()
             })?;
             ComparatorModule::load(bytes).map_err(|error| format!("The embedded rules comparator module is invalid: {error}"))
@@ -87,7 +88,7 @@ pub fn default_comparison(before: &Value, after: &Value, options: &Value) -> Res
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {}, "options": options});
     let comparison = default_module()?
-        .compare(&input, &Limits::default())
+        .compare_scaled(&input, &Limits::default())
         .map_err(|error| anyhow::anyhow!("Default comparator failed ({}): {error}", error.code()))?;
     projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -122,7 +123,7 @@ fn run_comparator_file(path: &str, file: &str, rules: &[u8], before: &Value, aft
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {"protocolVersion": 0, "changes": [], "steps": []}, "options": options});
     let comparison = loaded
-        .compare(&input, &Limits::rules())
+        .compare_scaled(&input, &Limits::rules())
         .map_err(|error| anyhow::anyhow!("Comparator {file} failed ({}): {error}", error.code()))?;
     let comparison = projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -187,7 +188,7 @@ pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
         Ok(Pairing::Definition(differing)) => {
             return differ(format!("the projection definition itself differs ({})", differing.join(", ")));
         }
-        Ok(Pairing::Components) => return differ("the definition's declared component sources differ".into()),
+        Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
     }
     if before["extraction"]["schema"] != after["extraction"]["schema"] {
         return Some("Compared extractions must share one domain schema".into());
@@ -285,96 +286,32 @@ fn json_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// At most this many missing inputs are named in a notice.
-const MAX_NAMED_INPUTS: usize = 5;
-
-/// The declared inputs an extraction document records as missing at its revision.
-pub fn missing_inputs(document: &Value) -> Vec<String> {
-    document["extraction"]["missingInputs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
-}
-
-/// How notices name an extraction's revision: `the working tree`, or the
-/// commit's first eight hex digits as code.
-pub fn revision_name(document: &Value) -> String {
-    let revision = &document["provenance"]["revision"];
-    if revision["kind"] == "working-tree" {
-        return "the working tree".into();
-    }
-    let commit = revision["commit"].as_str().unwrap_or_default();
-    crate::runtime::code(&commit[..commit.len().min(8)])
-}
-
-/// `paths` as code spans in a sentence: `` `a` ``, `` `a` and `b` ``, `` `a`, `b` and `c` ``,
-/// and how many more past [`MAX_NAMED_INPUTS`]; with the verb agreeing.
-fn named_inputs(paths: &[String]) -> (String, &'static str, &'static str) {
-    let mut named: Vec<String> = paths.iter().take(MAX_NAMED_INPUTS).map(|path| crate::runtime::code(path)).collect();
-    if paths.len() > MAX_NAMED_INPUTS {
-        named.push(format!("{} more", paths.len() - MAX_NAMED_INPUTS));
-    }
-    let text = match named.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-        None => String::new(),
+/// The summary line of a comparison that adds or removes what its projection
+/// describes, in the words hosts lead their summary bar with: `Added in this
+/// change: 7 items.` (the side that has it, counted once rather than as that
+/// many added changes), `Removed in this change: 7 items.`, or `Not in either
+/// revision.`. None while it is present on both sides or a side's presence is
+/// unknown ([`projections_engine::presence_change`]: reported presence, or the
+/// legacy inference for an extraction that omits it).
+pub fn presence_summary(document: &Value) -> Option<String> {
+    use projections_engine::Transition;
+    let (before, after) = (&document["before"], &document["after"]);
+    let change = projections_engine::presence_change(&before["extraction"], &after["extraction"])
+        .ok()?
+        .change;
+    let size = |side: &Value| {
+        let items = ["entities", "relationships"]
+            .iter()
+            .map(|collection| side["extraction"][collection].as_array().map_or(0, Vec::len))
+            .sum::<usize>();
+        format!("{items} item{}", if items == 1 { "" } else { "s" })
     };
-    if paths.len() == 1 {
-        (text, "doesn't", "its")
-    } else {
-        (text, "don't", "their")
+    match change {
+        Transition::Added => Some(format!("Added in this change: {}.", size(after))),
+        Transition::Removed => Some(format!("Removed in this change: {}.", size(before))),
+        Transition::Absent => Some("Not in either revision.".to_owned()),
+        Transition::Present | Transition::Unknown => None,
     }
-}
-
-/// Notices for the declared inputs either side of a comparison lacks: missing
-/// before, their contents show as added; missing after, as removed.
-pub fn missing_input_notices(before: &Value, after: &Value) -> Vec<String> {
-    let (missing_before, missing_after) = (missing_inputs(before), missing_inputs(after));
-    let both: Vec<String> = missing_before.iter().filter(|path| missing_after.contains(path)).cloned().collect();
-    let only = |paths: &[String]| -> Vec<String> { paths.iter().filter(|path| !both.contains(path)).cloned().collect() };
-    let mut notices = vec![];
-    for (paths, side, shown) in [(only(&missing_before), before, "added"), (only(&missing_after), after, "removed")] {
-        if !paths.is_empty() {
-            let (named, verb, pronoun) = named_inputs(&paths);
-            notices.push(format!(
-                "{named} {verb} exist at {}, so {pronoun} contents show as {shown}.",
-                revision_name(side)
-            ));
-        }
-    }
-    if !both.is_empty() {
-        let (named, verb, _) = named_inputs(&both);
-        notices.push(format!(
-            "{named} {verb} exist at {} or {}, so there is nothing of {} to compare.",
-            revision_name(before),
-            revision_name(after),
-            if both.len() == 1 { "it" } else { "them" }
-        ));
-    }
-    notices
-}
-
-/// The notice for an extraction whose revision lacks declared inputs: when it
-/// has nothing to show, that the projection has nothing to show there.
-pub fn missing_input_notice(document: &Value) -> Option<String> {
-    let missing = missing_inputs(document);
-    if missing.is_empty() {
-        return None;
-    }
-    let (named, verb, pronoun) = named_inputs(&missing);
-    let revision = revision_name(document);
-    let empty = document["extraction"]["entities"].as_array().is_none_or(Vec::is_empty);
-    Some(if empty {
-        format!(
-            "Projection {} has nothing to show at {revision}: {named} {verb} exist there.",
-            crate::runtime::code(document["projection"]["id"].as_str().unwrap_or_default())
-        )
-    } else {
-        format!("{named} {verb} exist at {revision}, so {pronoun} contents aren't shown.")
-    })
 }
 
 /// At most this many notices accompany a comparison.
@@ -411,6 +348,31 @@ fn comparison_notices(value: &Value) -> Result<Vec<String>> {
         .collect()
 }
 
+/// A saved comparison whose comparator can't be rerun here, as saved: its extractions validated and paired, and its
+/// changes checked against them by the Engine.
+fn as_saved(value: &Value, notices: Vec<String>) -> Result<Value> {
+    let before = validate_extraction(&value["before"])?;
+    let after = validate_extraction(&value["after"])?;
+    if let Some(mismatch) = pairing_mismatch(&before, &after) {
+        bail!("{mismatch}");
+    }
+    sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
+    let comparison =
+        projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"]).map_err(|failure| {
+            anyhow::anyhow!(
+                "Comparison is inconsistent with its extractions: {}",
+                failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
+            )
+        })?;
+    let mut validated = json!({
+        "format": "projections.comparison", "version": 0,
+        "before": before, "after": after, "comparison": comparison,
+        "comparator": value["comparator"],
+    });
+    set_notices(&mut validated, &notices);
+    Ok(validated)
+}
+
 /// Validates a saved comparison by rerunning its comparator, never trusting its claims.
 pub fn validate_comparison(value: &Value) -> Result<Value> {
     validate_comparison_with(value, None)
@@ -436,33 +398,24 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
     let notices = comparison_notices(value)?;
     let custom = custom_comparator(&value["before"]["provenance"]["definition"]);
     if let (Some(path), None) = (custom, rules) {
-        let before = validate_extraction(&value["before"])?;
-        let after = validate_extraction(&value["after"])?;
-        if let Some(mismatch) = pairing_mismatch(&before, &after) {
-            bail!("{mismatch}");
-        }
         ensure!(
             value["comparator"]["id"] == path,
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
-        let comparison = projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"])
-            .map_err(|failure| {
-                anyhow::anyhow!(
-                    "Comparison is inconsistent with its extractions: {}",
-                    failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
-                )
-            })?;
-        let mut validated = json!({
-            "format": "projections.comparison", "version": 0,
-            "before": before, "after": after, "comparison": comparison,
-            "comparator": value["comparator"],
-        });
-        set_notices(&mut validated, &notices);
-        return Ok(validated);
+        return as_saved(value, notices);
     }
     let mut comparison = compare_extractions_with(&value["before"], &value["after"], rules)?;
+    // Another version's default comparator (a document saved by an older CLI) can't be reproduced, but it is checked
+    // against its extractions as a custom comparator's is: it can't hide or invent changes.
+    if rules.is_none() && value["comparator"]["id"] == "default" && value["comparator"] != comparison["comparator"] {
+        let mut notices = notices;
+        notices.push(format!(
+            "Another version of the default comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
+            value["comparator"]["digest"].as_str().unwrap_or_default()
+        ));
+        return as_saved(value, notices);
+    }
     ensure!(
         value["comparator"] == comparison["comparator"],
         "Comparison was produced by a different comparator ({}); compare the extractions again",

@@ -16,7 +16,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -54,7 +54,8 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   comparisonMode: ComparisonMode | undefined
   /**
    * Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that
-   * revision, which the host labels, so leave out narration of the transition such as step captions.
+   * revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static
+   * comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`).
    */
   pane: 'before' | 'after' | undefined
   /**
@@ -76,6 +77,14 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    * host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said).
    */
   filtered?: boolean | undefined
+  /**
+   * Where what the projection describes exists: in the extraction, or on each side of the comparison and how the
+   * comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say
+   * so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless
+   * `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for
+   * an absent side where it would say it is empty.
+   */
+  presence: SubjectPresence
   /** 0 (before) to 1 (after); always 1 for an extraction. */
   progress: number
   /**
@@ -86,11 +95,17 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   highlighting: number
   /**
    * A change's emphasis now: 0 until its comparison step begins, then the
-   * host's highlighting; in a held pane, the host's highlighting (see
-   * `stepEmphasis`). Pass the row ID as the second argument when the object
-   * passed has none.
+   * host's highlighting; in a held pane, the host's highlighting for a change
+   * on its side and 0 for the other side's (see `stepEmphasis`). Pass the row
+   * ID as the second argument when the object passed has none.
    */
   emphasis: EmphasisOf
+  /**
+   * How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step,
+   * rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never
+   * resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`).
+   */
+  sign: EmphasisOf
   /**
    * The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for
    * an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents.
@@ -196,10 +211,27 @@ export interface MountOptions {
   /** Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). */
   controls?: readonly RendererControl[]
   /**
+   * The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names
+   * something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The
+   * check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives.
+   */
+  uncheckedSurfaces?: Readonly<Record<string, string>>
+  /**
    * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see
    * `declareNouns` for words that depend on the document.
    */
   nouns?: SummaryNouns
+  /**
+   * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
+   * doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet".
+   */
+  subjectNoun?: string
+  /**
+   * Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an
+   * extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the
+   * component, for one whose empty state already says why.
+   */
+  absent?: 'shell' | 'renderer'
   /**
    * The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the
    * control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its
@@ -210,7 +242,9 @@ export interface MountOptions {
    * How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds
    * what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the
    * shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every
-   * item. A subset renderer that needs more to place a change than its relationships' endpoints and containers (a
+   * item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from,
+   * whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no
+   * change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
    * every item, the changes in scope and its renderer name; they show as context. Passing it declares the
    * `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares

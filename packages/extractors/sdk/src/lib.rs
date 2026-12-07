@@ -15,12 +15,12 @@ mod values;
 mod yaml;
 
 pub use context::{ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, execute, execute_reporting, run};
-pub use descriptor::{Access, Descriptor, Determinism, Trust};
+pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, serve};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, sha256};
 pub use paths::{
     Scratch, basename, canonical, glob, globs, parent, path, project_path, read_file, read_json, read_source, relative_path,
-    repository_files, repository_path, slashed, windows_reason,
+    repository_files, repository_path, slashed, windows_reason, without_bom,
 };
 pub use process::{Failure, MAX_STDERR, MAX_STDOUT, Output, spawn};
 pub use source::{FileEntry, within};

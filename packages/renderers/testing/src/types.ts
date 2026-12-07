@@ -124,10 +124,33 @@ export interface StageState {
   failure?: string
 }
 
+/**
+ * Layouts a host keeps across renderer frames, so a check run lays out each picture once: the check probe defines it
+ * as `globalThis.projectionsLayouts` in a frame whose stage shares layouts, and the renderer kit's graph layout looks
+ * for it. A key names everything its layout depends on; a layout is a structured-cloneable value.
+ */
+export interface SharedLayouts {
+  /** The layout kept for `key`, if the host has one. */
+  get: (key: string) => Promise<unknown>
+  /** Keeps `layout` for `key`. */
+  set: (key: string, layout: unknown) => void
+}
+
+/** What the check probe asks the stage about shared layouts, over its port (see `SharedLayouts`). */
+export type ProbeLayoutRequest = {layouts: 'get'; id: number; key: string} | {layouts: 'set'; key: string; value: unknown}
+
+/** The stage's answer to a `get`: the layout it keeps, or `undefined`. */
+export interface ProbeLayoutAnswer {
+  layouts: 'found'
+  id: number
+  value: unknown
+}
+
 /** One measurement the check probe runs inside the renderer document. */
 export type ProbeCall =
   | 'samples'
   | 'entities'
+  | 'selectable'
   | 'affordances'
   | 'overflow'
   | 'legends'
@@ -157,7 +180,12 @@ export type ProbeCall =
   | 'pixels'
   | 'lines'
   | 'routes'
+  | 'surfaces'
   | 'craft'
+  | 'growth'
+  | 'paneMarks'
+  | 'textBreaks'
+  | 'kindLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -169,8 +197,16 @@ export interface EntitySample {
   opacity: number
   paint: string
   text: string
+  /**
+   * The visible text of each part that states a change's status (`data-change-status`, or the kit's badges, status
+   * lines and tabs); also in `text`. `quiet-endpoints` reads a status word here as status, and one elsewhere in
+   * `text` as status only when the item's own ID, label and data don't hold it.
+   */
+  status?: string[]
   /** IDs of entity elements nested inside it (a unit's parts), whose emphasis it may show. */
   parts: string[]
+  /** The other items it presents (`data-entity-aliases`), such as a project drawn on its target framework's card. */
+  aliases?: string[]
   /**
    * Categorical colours it paints, by category key: parts marked
    * `data-projections-category`. Their fill and background read as
@@ -195,6 +231,28 @@ export interface RouteMeasurement {
   count: number
   /** Each link drawn across cards because no route around them exists, with the IDs of the cards it crosses. */
   crossing: {id: string; crosses: string[]}[]
+}
+
+/** Something a renderer draws outside the kit's marked primitives (see `SurfaceReport`). */
+export interface UncheckedSurface {
+  /** A line (`edge`), text on a band across its unit (`band`), or text on a chip-like surface outside `pk-label` (`label`). */
+  kind: 'edge' | 'band' | 'label'
+  /** The element drawing it. */
+  element: string
+  /** The unit it is in, when it isn't the unit itself. */
+  unit?: string
+}
+
+/**
+ * What a renderer draws outside the kit's marked primitives (`data-projections-surface`, `data-projections-route`), so
+ * the checks that read those markers can't see it (probe call `surfaces`): `unchecked` fails the `unchecked-surfaces`
+ * check, `exempt` is what the renderer's declared exceptions match, with their reasons, and `invalid` names malformed
+ * declarations.
+ */
+export interface SurfaceReport {
+  unchecked: UncheckedSurface[]
+  exempt: (UncheckedSurface & {selector: string; reason: string})[]
+  invalid: string[]
 }
 
 /** Identifier elements (`data-projections-identifier`) as painted: how many are visible, and those not in a monospace font. */
@@ -238,10 +296,16 @@ export interface OpeningCanvas {
   /**
    * Where its content starts: the leftmost entity of its top row, described, with its top-left corner in CSS px, and
    * whether the visible area shows the row's top left (that corner), its top centre (the row's top and the middle of
-   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side)
-   * or none of them; null when it draws none.
+   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side),
+   * the top left of what the view reaches across (a layout left to right whose top row lies beyond the view's width:
+   * the leftmost entity's left side and the top of the entities the view overlaps) or none of them; null when it draws
+   * none.
    */
-  start: {element: string; corner: [number, number]; inView: 'top-left' | 'top-centre' | 'drawing-top-left' | false} | null
+  start: {
+    element: string
+    corner: [number, number]
+    inView: 'top-left' | 'top-centre' | 'drawing-top-left' | 'reached-top-left' | false
+  } | null
   /** Cards (entities that hold no other) its visible area's left or top edge cuts through, described with their boxes (at most a few). */
   cut: string[]
   /**
@@ -307,6 +371,30 @@ export interface StyleMeasurement {
 /** A hue family of the theme: a change color, or the accent. */
 export type AccentFamily = 'added' | 'removed' | 'modified' | 'moved' | 'accent'
 
+/** A change's hue family: an accent family other than the accent. */
+export type ChangeFamily = Exclude<AccentFamily, 'accent'>
+
+/**
+ * One item of a held pane that states a status or paints a change hue (probe call `paneMarks`): its status words, and
+ * the change hues its edge (all the way round it) and the band behind its shown words are painted in.
+ */
+export interface PaneMark {
+  /** Its `data-entity-id`. */
+  id: string
+  /** The item's element, described. */
+  element: string
+  /** Whether it is a card, taller than a chip, pill or tag (which may hang its status in a tab of its own). */
+  card: boolean
+  /** The status words it states (Added, Removed, Modified, Renamed, Moved), on screen or to assistive technology. */
+  words: string[]
+  /** Those it shows on screen, each a text of its own (a name that contains one isn't status). */
+  shown: string[]
+  /** The change hues its edge is drawn in. */
+  edge: ChangeFamily[]
+  /** The change hues of the surfaces behind its status words: its band, and its own tint. */
+  band: ChangeFamily[]
+}
+
 /** One hued paint of an element (probe call `accents`): the element, its family, the property and its entity, if any. */
 export interface AccentPaint {
   element: string
@@ -326,6 +414,12 @@ export interface CoveredFrame {
   fill?: string
   /** The rule drawing in the kit frame's `::after`: its selector and what it sets there. */
   rule?: string
+  /**
+   * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
+   * box's (without `gap`).
+   */
+  side?: 'left' | 'right'
+  gap?: boolean
 }
 
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */
@@ -348,6 +442,25 @@ export interface OffPixelChild {
   axis: 'vertical' | 'horizontal'
   before: number
   after: number
+}
+
+/** A line break inside a word (probe call `textBreaks`). */
+export interface WordBreak {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text either side of the break, the break marked `|`. */
+  text: string
+}
+
+/** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
+export interface KindLineCut {
+  /** The entity holding the kind label, described. */
+  element: string
+  /** The kind label as drawn. */
+  kind: string
+  /** Where it is cut wrongly: at its start, or at its end while its note (`note`) still shows. */
+  cut: 'start' | 'before-note'
+  note?: string
 }
 
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
@@ -427,6 +540,11 @@ export interface CraftUnitMeasurement {
   /** Pairs of its boxes that face each other with less than a hairline between them, with the gap in CSS px. */
   touching: {a: string; b: string; gap: number}[]
   /**
+   * Its boxes nearer than a hairline to the inside of its own frame (a card's border), with the side and the gap in CSS
+   * px; only for a unit framed on all four sides, or filled and rounded, and taller than a pill.
+   */
+  edges?: {box: string; side: string; gap: number}[]
+  /**
    * Its lines that add a decorative color (a hue that isn't a change's or a category's) to code or bold, or use all
    * three, with the emphases each uses (`code`, `bold`, `color`); change marks are left out.
    */
@@ -438,8 +556,18 @@ export interface CraftReport {
   units: CraftUnitMeasurement[]
   /** Tables whose cells mostly repeat both their row's and their column's heading. */
   tables: {table: string; repeated: number; cells: number; example: string}[]
-  /** Status words centred at a card's foot that no band across the card's bottom holds, by card and status element. */
+  /** Status words in a unit that no kit band, status cell or chip holds (`data-projections-surface`), by unit and status element. */
   bands: {card: string; status: string}[]
+  /**
+   * Text in the wrong font: code (a path, a handler, a flag, an identifier, an expression or a version) in the UI font,
+   * or several plain words in the monospace font, by unit.
+   */
+  fonts: {
+    kind: 'code' | 'prose'
+    unit: string
+    text: string
+    shape?: 'path' | 'handler' | 'flag' | 'identifier' | 'expression' | 'version'
+  }[]
 }
 
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
@@ -478,8 +606,13 @@ export type CheckId =
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'
+  | 'pane-marks'
+  | 'unchecked-surfaces'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'code-font'
+  | 'text-breaks'
+  | 'kind-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
@@ -522,6 +655,12 @@ export interface StageApi {
   compare: (before: Extraction, after: Extraction, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Scenario keys the Inspector loaded, in sidebar order, with any loading errors. */
   scenarios: () => {key: string; id: string; title: string; error?: string}[]
-  /** Runs the built-in checks against a scenario in this stage. */
-  runChecks: (scenario: string, options?: {checks?: CheckId[]}) => Promise<CheckResult[]>
+  /**
+   * Runs the built-in checks against a scenario in this stage. The frames they load share their layouts
+   * (`SharedLayouts`) with every check run in this stage, so each picture is laid out once; `shareLayouts: false` lays
+   * out in every frame, as a host does.
+   */
+  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => Promise<CheckResult[]>
+  /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */
+  sharedLayouts: () => {kept: number; reused: number}
 }

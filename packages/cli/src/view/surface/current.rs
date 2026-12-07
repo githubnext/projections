@@ -33,7 +33,11 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
             json!({"shown": false, "viewer": control["viewer"], "url": control["url"], "viewers": control["viewers"]}),
         );
     };
-    let definition = definition(shared, projection).await;
+    let document = view_of.document();
+    let definition = match &document {
+        Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
+        None => definition(shared, projection).await,
+    };
     let title = state["title"].as_str().unwrap_or(projection);
     let pages = control["pages"].as_u64().unwrap_or(0);
     let page = &control["page"];
@@ -51,14 +55,34 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     if let Some(description) = definition["description"].as_str() {
         lines.push(format!("What it shows: {description}"));
     }
-    lines.push(definition_line(shared, projection, &definition));
+    match &document {
+        Some(opened) => lines.push(format!(
+            "Document: {}, a saved {}, drawn with {}. Nothing is extracted or compared: refresh reads the file again.",
+            opened.path.display(),
+            if opened.document["format"] == "projections.comparison" {
+                "comparison"
+            } else {
+                "extraction"
+            },
+            opened.renderer_words()
+        )),
+        None => lines.push(definition_line(shared, projection, &definition)),
+    }
     let compared = state["compared"].as_str().unwrap_or_default();
     let (before, after) = (state["before"].as_str(), state["after"].as_str().unwrap_or("working-tree"));
     let runner = shared.service.runner();
     let root = shared.service.repository().to_path_buf();
+    // A document's revisions are its own commits, which the repository here may not have.
+    let saved = document.is_some();
     let commit = |reference: &str| {
         (reference != "working-tree")
-            .then(|| runner.resolve(&root, reference).ok())
+            .then(|| {
+                if saved {
+                    Some(reference.to_owned())
+                } else {
+                    runner.resolve(&root, reference).ok()
+                }
+            })
             .flatten()
     };
     revisions(&mut lines, state, compared, (before, after), &commit);
@@ -82,7 +106,12 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     if let Some(build) = &build {
         lines.push(build_line(build, bundled));
     }
-    lines.push(if view_of.is_default() {
+    lines.push(if document.is_some() {
+        format!(
+            "screenshot{} renders this document; compare, check and set_part work on the repository's projections, not on it.",
+            if view_of.is_default() { String::new() } else { format!(" with viewer {}", view_of.name) }
+        )
+    } else if view_of.is_default() {
         "compare, check, screenshot and set_part default to this projection, and compare without before and after compares exactly these revisions."
             .to_owned()
     } else {
@@ -113,6 +142,11 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
             "selection": if current_page { view["selection"].clone() } else { Value::Null },
             "page": if current_page { view.clone() } else { Value::Null },
             "failures": if current_page { summary["failures"].clone() } else { Value::Null },
+            "document": document.as_ref().map(|opened| json!({
+                "path": opened.path.display().to_string(),
+                "format": opened.document["format"],
+                "renderer": opened.bundle.as_ref().map_or_else(|| json!({"builtIn": definition["renderer"]}), |bundle| json!({"bundle": bundle.display().to_string()})),
+            })),
             "rendererBuild": build.map(|build| json!({"phase": build.phase.name(), "error": build.error, "script": build.script, "package": build.package, "bundled": bundled})),
         }),
     )

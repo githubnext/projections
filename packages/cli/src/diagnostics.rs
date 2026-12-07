@@ -65,7 +65,7 @@ pub fn report(error: &anyhow::Error) -> Value {
         .filter(|failure| !failure.is_git())
     {
         let hint = if failure.timed_out() {
-            "The extractor ran out of time. Raise execution.timeoutMs in its definition (30000 by default, at most 300000), or narrow what it reads with execution.scope."
+            "The extractor ran out of time. Raise execution.timeoutMs in its definition (30000 by default, longer for some built-in extractors, at most 300000), or narrow what it reads with execution.scope."
         } else {
             "The extractor failed; its stderr says why. Run it yourself with a request on stdin to debug (projections help authoring)."
         };
@@ -75,7 +75,8 @@ pub fn report(error: &anyhow::Error) -> Value {
             "hint": hint,
             "diagnostics": [],
         });
-        let stderr = failure.stderr();
+        // Its start and end: all of it is in the log it names.
+        let stderr = failure.stderr_shown(64 * 1024);
         if !stderr.is_empty() {
             report["stderr"] = json!(stderr);
         }

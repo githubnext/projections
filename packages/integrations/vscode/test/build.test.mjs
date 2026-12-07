@@ -117,6 +117,8 @@ test('the manifest contributes the bundled schemas for definitions and comparato
   assert.deepEqual(manifest.contributes.yamlValidation, [
     {fileMatch: ['*.comparator.yaml', '*.comparator.yml'], url: './dist/schemas/comparator/v0.json'},
     {fileMatch: ['*.comparator.test.yaml', '*.comparator.test.yml'], url: './dist/schemas/comparator-tests/v0.json'},
+    {fileMatch: ['*.rules.yaml', '*.rules.yml'], url: './dist/schemas/rules/v0.json'},
+    {fileMatch: ['*.rules.test.yaml', '*.rules.test.yml'], url: './dist/schemas/rule-tests/v0.json'},
   ])
   assert.equal(manifest.private, true)
   assert.equal(manifest.icon, 'media/icon.png')
@@ -212,6 +214,23 @@ test(
     await assert.rejects(
       stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package')}),
       /is projections 1\.2\.4; this extension \(1\.2\.3\)/u,
+    )
+    // A development build ships its own version, which a CLI built from the same commit reports.
+    await writeFile(binary, '#!/bin/sh\necho "projections 1.2.4-dev.abc1234"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.2.4-dev.abc1234.dirty.20261206000000'})
+    await assert.rejects(
+      stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.2.4-dev.def5678'}),
+      /is projections 1\.2\.4-dev\.abc1234; this extension \(1\.2\.4-dev\.def5678\)/u,
+    )
+    // A release's own build ships under a development version only while the extension still accepts it at run time.
+    await writeFile(binary, '#!/bin/sh\necho "projections 1.2.3"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.3.0-dev.abc1234'})
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({...manifest, version: '0.3.3'}))
+    await writeFile(binary, '#!/bin/sh\necho "projections 0.3.3"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '0.3.4-dev.abc1234'})
+    await assert.rejects(
+      stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '0.4.0-dev.abc1234'}),
+      /is projections 0\.3\.3; this extension \(0\.4\.0-dev\.abc1234\)/u,
     )
     await assert.rejects(stage({root, target: 'beos-x64', binary, out: path.join(root, '.package')}), /Unknown target/u)
     assert.equal(targets['alpine-x64'], 'linux-x64')

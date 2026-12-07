@@ -1,15 +1,16 @@
 //! `explore` and `adopt`: finding the projections that apply, and keeping them.
 
 use std::{
-    io::{self, IsTerminal, Write},
+    io::{self, Write},
     path::Path,
+    sync::atomic::Ordering,
 };
 
 use anyhow::{Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::{install_cancellation, output, reported};
+use super::{install_cancellation, output, reported, sweep_progress::SweepProgress};
 use crate::{help_text, runtime::Runner};
 
 #[derive(Args)]
@@ -24,18 +25,27 @@ pub struct Explore {
     /// Try the candidates (and the projections already adopted) on recent changes and print what each shows
     #[arg(long)]
     pub sweep: bool,
-    /// With --sweep, the projections to try [default: the candidates and adopted projections]
+    /// With --sweep, the projections to try [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
     #[arg(short = 'p', long = "projection", value_name = "ID", requires = "sweep")]
     pub projections: Vec<String>,
-    /// The recent changes to sweep: merges into the current branch when it takes changes by merging, else first-parent commits (1-100)
+    /// With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the window's changes touched most
+    #[arg(long, requires = "sweep", conflicts_with = "projections")]
+    pub all: bool,
+    /// The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Each projection sweeps those of them that touch the files it reads
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_LAST as u16, value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: u16,
+    /// Sample each projection's --last changes from every change since this date (2026-11-01) or duration (30d, 2w, 3m) that touches the files it reads, spread evenly across them, not just the latest ones: for a busy repository, whose last 100 changes may span only hours
+    #[arg(long, value_name = "DATE|DURATION", requires = "sweep")]
+    pub since: Option<String>,
     /// Extractor processes to run at once
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_CONCURRENCY as u8, value_parser = clap::value_parser!(u8).range(1..=8))]
     pub concurrency: u8,
     /// With --list or --sweep, print JSON
     #[arg(long)]
     pub json: bool,
+    /// With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line
+    #[arg(long, requires = "sweep")]
+    pub json_lines: bool,
     /// With --sweep, let candidates and projections that run repository code run
     #[arg(long, requires = "sweep")]
     pub trust: bool,
@@ -44,7 +54,7 @@ pub struct Explore {
 pub async fn explore(directory: &Path, args: Explore) -> Result<()> {
     let runner = Runner::at_checkout(directory.to_path_buf(), false);
     let root = runner.repository_root()?;
-    let candidates = crate::explore::candidates(&runner, &root)?;
+    let candidates = crate::explore::requested(&runner, &root, &args.projections)?;
     if args.sweep {
         return explore_sweep(&root, args, candidates);
     }
@@ -82,6 +92,9 @@ pub struct Adopt {
     /// The recent changes to look for them in (1-100) [default: as many as the latest `explore --sweep` swept, else 20]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: Option<u16>,
+    /// Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does; the latest sweep's own, while HEAD hasn't moved, means the very changes it swept [default: the latest sweep's]
+    #[arg(long, value_name = "DATE|DURATION")]
+    pub since: Option<String>,
     /// Print what would be written, writing nothing
     #[arg(long)]
     pub dry_run: bool,
@@ -102,78 +115,137 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     // Fails early on an unknown or adopted ID, before any sweep.
     onboard::adopt(&root, &candidates, &args.projections, &[], None, true)?;
     let mut highlights = Vec::new();
+    let mut skipped = Vec::new();
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
-        let last = match args.last {
-            Some(last) => usize::from(last),
-            None => match sweep::recorded(&runner) {
-                Some(last) => {
-                    if last != sweep::DEFAULT_LAST {
-                        notes.push(format!(
-                            "Bookmarks are from the last {last} changes, matching the latest sweep; use --last to change it"
-                        ));
-                    }
-                    last
-                }
-                None => sweep::DEFAULT_LAST,
-            },
-        };
-        let changes = sweep::changes(&runner, &root, last)?;
-        notes.extend(sweep::shallow_note(&runner, &root, changes.len(), last));
+        // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
+        let (definitions, _) = runner.discover_all("working-tree")?;
+        let adopting = sweep::adopt_changes(
+            &runner,
+            &root,
+            args.last,
+            args.since.as_deref(),
+            &args.projections,
+            &candidates,
+            &definitions,
+        )?;
+        let changes = adopting.changes.clone();
+        notes.extend(adopting.notes.iter().cloned());
         notes.extend(sweep::history_note(&changes));
+        // A candidate no change touched has nothing to sweep, whether or not another does.
+        let untouched = |id: &str| adopting.sampling.samples.get(id).is_some_and(|sample| sample.touching == 0);
+        for id in args.projections.iter().filter(|id| untouched(id)) {
+            notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
+        }
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::default();
-            let progress = SweepProgress::new(changes.len());
-            sweep::run(
+            let results = sweep::results::latest(&runner);
+            let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
+            let swept = sweep::run(
                 &trial,
                 sweep::Request {
                     projections: args.projections.clone(),
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
+                    stop_on_timeouts: false,
+                    reuse: results.as_ref(),
+                    sampling: Some(&adopting.sampling),
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
+                    // A cell finished by stopping its extractor says nothing about the change.
+                    if trial.cancel.load(Ordering::SeqCst) {
+                        return;
+                    }
                     let mut cells = cells.lock().unwrap();
+                    progress.report(&rows.lock().unwrap(), &cell);
                     cells.push(cell.value);
-                    progress.report(&rows.lock().unwrap(), cells.len());
                 },
-            )?;
+            );
+            progress.finish();
+            // Stopped partway, it concludes nothing and writes nothing: no definitions, bookmarks or kept results.
+            if crate::signals::received_code().is_some() {
+                let rows = rows.lock().unwrap();
+                return Err(progress.interrupted(&rows, "so nothing was adopted or bookmarked").into());
+            }
+            let swept = swept?;
             let cells = cells.into_inner().unwrap();
-            progress.finish(!cells.is_empty());
+            // What adopt swept itself is kept beside the sweep's results, so running it again (after --dry-run,
+            // say) reuses it.
+            let kept = sweep::Results::new(&swept.digests, &cells);
+            let kept = results.clone().map_or(kept.clone(), |results| results.with(kept));
+            if let Err(error) = sweep::results::keep(&runner, &kept) {
+                eprintln!("projections: warning: {error:#}");
+            }
+            // Said on stderr whatever the output, so a person and an agent reading --json both see it.
+            for note in sweep::results::notes(&swept.reuse, results.as_ref())
+                .into_iter()
+                .chain(swept.notes.iter().cloned())
+            {
+                eprintln!("projections: note: {note}");
+                if args.json {
+                    notes.push(note);
+                }
+            }
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
+                if untouched(id) {
+                    continue;
+                }
                 if row["status"] != "ready" {
                     notes.push(format!("{id} has no bookmarks: {}", row["error"].as_str().unwrap_or_default()));
                     continue;
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-                if found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
+                let span = adopting.span(id);
+                if found.found.is_empty() && !found.skipped.is_empty() {
+                    notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
+                } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
                     notes.push(format!(
-                        "{id} has no bookmarks: it failed on every one of the last {} changes: {}",
-                        changes.len(),
+                        "{id} has no bookmarks: it failed on every one of {span}: {}",
                         sweep::failure_reason(mine[0])
                     ));
-                } else if found.is_empty() {
+                } else if found.found.is_empty() && mine.iter().any(|cell| cell["versionOnly"] == true) {
                     notes.push(format!(
-                        "{id} showed no change in the last {} changes, so nothing was bookmarked",
+                        "{id} only moved versions in the last {} changes (a dependency or action bump), so nothing was bookmarked",
                         changes.len()
                     ));
+                } else if found.found.is_empty() {
+                    notes.push(format!("{id} showed no change in {span}, so nothing was bookmarked"));
                 }
-                highlights.extend(found);
+                highlights.extend(found.found);
+                skipped.extend(found.skipped);
             }
         }
     }
-    let result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    if crate::signals::received_code().is_some() {
+        return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
+    }
+    let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
+    result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
+    if !skipped.is_empty() {
+        let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
+        lines.push_str(&format!(
+            "Changes too large to read aren't bookmarked: over {} changed items, or past the renderers' limits.\n",
+            onboard::bookmarks::MAX_CHANGED_ITEMS
+        ));
+        io::stderr().lock().write_all(lines.as_bytes())?;
+    }
     if args.json {
-        let mut result = result;
-        result["notes"] = json!(notes);
-        return output(&result, None, 32 * 1024 * 1024);
+        let mut document = json!({"format": "projections.adopt", "version": 0});
+        document
+            .as_object_mut()
+            .unwrap()
+            .extend(result.as_object().cloned().unwrap_or_default());
+        document["notes"] = json!(notes);
+        return output(&document, None, 32 * 1024 * 1024);
     }
     let mut text = onboard::text(&result, args.dry_run);
     for note in notes {
@@ -193,112 +265,144 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     use crate::sweep;
     let runner = Runner::new(root.to_path_buf(), args.trust).with_trials(crate::explore::trials(&candidates))?;
     install_cancellation(&runner)?;
-    let projections = if args.projections.is_empty() {
-        sweep::projections(&runner, &candidates)?
-    } else {
+    let requested = !args.projections.is_empty();
+    let mut projections = if requested {
         args.projections
+    } else {
+        sweep::projections(&runner, &candidates)?
     };
     let last = usize::from(args.last);
-    let changes = sweep::changes(&runner, root, last)?;
-    let shallow = sweep::shallow_note(&runner, root, changes.len(), last);
-    if changes.is_empty() {
+    // Resolved once, here: adopt reads the same window, and these very changes, however much later it runs.
+    let window = args
+        .since
+        .as_deref()
+        .map(|since| sweep::Window::resolve(&runner, root, since))
+        .transpose()?;
+    // Each projection samples its changes from those of the window that touch what it reads.
+    let pool = sweep::sample::pool(&runner, root, last, window.as_ref())?;
+    // A shallow clone's missing history, then how sparsely a window was swept.
+    let mut notes: Vec<String> = match &window {
+        None => sweep::shallow_note(&runner, root, pool.commits.len(), last),
+        Some(_) => sweep::shallow_window_note(&runner, root),
+    }
+    .into_iter()
+    .collect();
+    if pool.commits.is_empty() {
         bail!(
             "{}",
-            shallow.unwrap_or_else(|| "This repository has no changes to sweep yet: it needs at least two commits".to_owned())
+            notes.pop().unwrap_or_else(|| match &args.since {
+                Some(since) => format!("No changes since {since} to sweep: try a longer --since"),
+                None => "This repository has no changes to sweep yet: it needs at least two commits".to_owned(),
+            })
         );
     }
-    let notes: Vec<String> = shallow.into_iter().chain(sweep::history_note(&changes)).collect();
+    // Of each extractor's per-project candidates, those the window's changes touched most, ranked by Git alone.
+    let capped = if requested || args.all {
+        crate::explore::cap::Capped::default()
+    } else {
+        crate::explore::cap::select(&candidates, &pool.project_files())
+    };
+    projections.retain(|id| !capped.ids().contains(&id.as_str()));
+    let (definitions, _) = runner.discover_all("working-tree")?;
+    let touched = sweep::sample::touching(&pool, &projections, &candidates, &definitions);
+    let sampling = sweep::sample::Sampling::new(&pool, &touched, last);
+    let changes = sweep::sample::changes(&runner, root, &pool, &sampling)?;
+    notes.extend(sweep::history_note(&changes));
+    notes.extend(window.as_ref().map(|window| sweep::window_note(window, &pool, last)));
+    notes.extend(capped.note(pool.commits.len()));
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    if let Err(error) = sweep::record(&runner, last) {
+    let head = runner.resolve(root, "HEAD").ok();
+    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes, Some(&sampling))) {
         eprintln!("projections: warning: {error:#}");
     }
     let cache = sweep::Cache::default();
-    let progress = SweepProgress::new(changes.len());
+    let progress = SweepProgress::new(&changes, Some(&sampling));
+    let bot_changes = changes.iter().filter(|change| change.bot).count();
+    let lines = sweep::Lines::start(
+        args.json_lines,
+        json!({"changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "window": sampling.window,
+            "botChanges": bot_changes, "notSwept": capped.not_swept, "notes": notes}),
+        capped.touched.clone(),
+        runner.cancel.clone(),
+    );
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
-    sweep::run(
+    let swept = sweep::run(
         &runner,
         sweep::Request {
             projections,
             changes: changes.clone(),
             cache: &cache,
             concurrency: usize::from(args.concurrency),
+            reuse: None,
+            stop_on_timeouts: true,
+            sampling: Some(&sampling),
         },
-        &|row| rows.lock().unwrap().push(row),
+        &|row| {
+            let row = sampling.annotate(row);
+            // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
+            if crate::signals::received_code().is_none() {
+                lines.row(&row);
+            }
+            sweep::keep_row(&rows, row);
+        },
         &|cell| {
+            // A cell finished by stopping its extractor says nothing about the change.
+            if runner.cancel.load(Ordering::SeqCst) {
+                return;
+            }
             let mut cells = cells.lock().unwrap();
+            progress.report(&rows.lock().unwrap(), &cell);
             cells.push(cell.value);
-            progress.report(&rows.lock().unwrap(), cells.len());
+            lines.cell(&rows.lock().unwrap(), &cells);
         },
-    )?;
+    );
+    progress.finish();
+    // Stopped partway by a shutdown request (not a reader that went away, which the lines report), it concludes
+    // nothing: no signals, advice or kept results, only the lines already written.
+    if crate::signals::received_code().is_some() {
+        // A reader that went away first is told so, as the summary would have.
+        lines.written()?;
+        return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
+    }
+    let swept = swept?;
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
-    progress.finish(!cells.is_empty());
-    if args.json {
+    sweep::warn_timed_out(&rows);
+    for note in &swept.notes {
+        eprintln!("projections: note: {note}");
+    }
+    notes.extend(swept.notes.iter().cloned());
+    // For `adopt`, which reuses the cells that still match rather than sweeping them again.
+    if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
+        eprintln!("projections: warning: {error:#}");
+    }
+    let json_output = args.json || args.json_lines;
+    if json_output {
         // Rows best signal first, each ready one with its signal.
-        let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())
+        let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>(), Some(sampling.window))
             .into_iter()
-            .map(|(row, tally)| {
-                let mut row = row.clone();
-                if let Some(tally) = tally {
-                    row["signal"] = json!(tally.signal.name());
-                    row["changed"] = json!(tally.changed);
-                    row["versionOnly"] = json!(tally.versions);
-                    row["failed"] = json!(tally.failed);
-                }
-                row
-            })
+            .map(|(row, tally)| sweep::signalled(row, tally, &capped.touched))
             .collect();
-        output(
-            &json!({"format": "projections.sweep", "version": 0,
-                "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-                "projections": rows, "cells": cells, "notes": notes}),
-            None,
-            32 * 1024 * 1024,
-        )?;
+        let document = json!({"format": "projections.sweep", "version": 0,
+            "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "window": sampling.window,
+            "botChanges": bot_changes,
+            "projections": rows, "notSwept": capped.not_swept, "cells": cells, "notes": notes});
+        if args.json_lines {
+            lines.summary(document)?;
+        } else {
+            output(&document, None, 32 * 1024 * 1024)?;
+        }
     } else {
-        io::stdout().lock().write_all(sweep::text(&changes, &rows, &cells).as_bytes())?;
+        io::stdout()
+            .lock()
+            .write_all(sweep::text(&changes, &rows, &cells, Some(sampling.window)).as_bytes())?;
+        io::stdout().lock().write_all(capped.text(sampling.window).as_bytes())?;
         println!("\nSee and tune them on these changes: projections explore. Keep the useful ones: projections adopt <id>...");
     }
+    // The text already said why; JSON output says it on stderr.
     reported(!sweep::every_cell_failed(&cells), || {
-        if args.json {
-            sweep::failures(&cells).unwrap_or_default()
-        } else {
-            String::new()
-        }
+        sweep::failures(&cells).filter(|_| json_output).unwrap_or_default()
     })
-}
-
-/// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading
-/// --json) a line per change swept.
-struct SweepProgress {
-    terminal: bool,
-    changes: usize,
-}
-
-impl SweepProgress {
-    fn new(changes: usize) -> Self {
-        Self {
-            terminal: io::stderr().is_terminal(),
-            changes,
-        }
-    }
-
-    /// Reports `swept` cells, given the sweep's projection rows so far.
-    fn report(&self, rows: &[Value], swept: usize) {
-        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
-        if self.terminal {
-            eprint!("\rSwept {swept} of {}", ready * self.changes);
-        } else if ready > 0 && swept.is_multiple_of(ready) {
-            eprintln!("Swept {} of {} changes", swept / ready, self.changes);
-        }
-    }
-
-    /// Ends the terminal's counter line, once it has shown one.
-    fn finish(&self, reported: bool) {
-        if self.terminal && reported {
-            eprintln!();
-        }
-    }
 }

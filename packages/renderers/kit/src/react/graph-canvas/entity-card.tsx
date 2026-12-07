@@ -12,6 +12,8 @@ import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
 import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
+import {isMassFold} from '../../mass-fold.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
 export const expanderMetrics = {size: 14, inset: 10}
@@ -25,10 +27,14 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const card = props.cards?.get(node.id)
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
-  const action = synthetic ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
+  // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
+  const opens = synthetic || isMassFold(node.id)
+  const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
-  const {fileNode, top, labelY, whole} = text
+  const {fileNode, top, labelY} = text
+  // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
+  const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
   // The subtitle goes under the card's last line of text: the label, or a diff card's last line.
   const textBottom = card ? top + Math.max(0, ...card.lines.map(line => line.y)) : text.labelBottom
@@ -36,10 +42,12 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
+      {...surfaceMark('card')}
+      {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
       {...mark(node, emphasis)}
       opacity={node.opacity}
-      className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}`}
+      className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}${props.holdsChanges?.(node.id) ? ' pk-holds-changes' : ''}`}
       aria-label={action ? action.label : label(node, entity)}
       {...(action || drawing.selectable
         ? {

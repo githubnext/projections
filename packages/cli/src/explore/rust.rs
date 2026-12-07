@@ -8,6 +8,8 @@ use std::path::Path;
 
 use super::{candidate, slug};
 
+mod docs_rs;
+
 pub(super) const EXTRACTOR: &str = "rust-public-api";
 
 /// Library crates proposed at most.
@@ -26,6 +28,8 @@ struct Manifest {
     /// `[workspace] members` and `exclude`: paths and globs relative to its directory.
     members: Vec<String>,
     exclude: Vec<String>,
+    /// The inputs that document it as docs.rs does ([`docs_rs`]).
+    docs_rs: serde_json::Map<String, Value>,
 }
 
 /// A TOML string or key without its quotes, either kind.
@@ -36,6 +40,7 @@ fn unquoted(text: &str) -> String {
 fn read(path: &str, text: &str, files: &[String]) -> Manifest {
     let mut manifest = Manifest {
         path: path.to_owned(),
+        docs_rs: docs_rs::inputs(text),
         ..Manifest::default()
     };
     let mut section = String::new();
@@ -158,15 +163,64 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
                 if workspace != "Cargo.toml" {
                     definition["inputs"]["manifestPath"] = json!(workspace);
                 }
+                for (input, value) in &manifest.docs_rs {
+                    definition["inputs"][input] = value.clone();
+                }
                 let adopted = authored
                     .iter()
                     .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["package"] == name))
                     .and_then(|item| item["id"].as_str());
-                let basis = json!({"pattern": "**/Cargo.toml", "count": 1, "examples": [manifest.path], "file": manifest.path, "crates": crates.len()});
+                let project = manifest.path.strip_suffix("Cargo.toml").unwrap_or_default().trim_end_matches('/');
+                let basis = json!({"pattern": "**/Cargo.toml", "count": 1, "examples": [manifest.path], "file": manifest.path, "project": project, "crates": crates.len()});
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
     )
+}
+
+/// Sets the inputs of the `rust-public-api` `definition` (the extractor `id`) for the root package of the project at
+/// `root` that document it as docs.rs does ([`docs_rs`]); a crate without `[package.metadata.docs.rs]` keeps the
+/// template's.
+pub(super) fn document_as_docs_rs(definition: &mut Value, id: &str, root: &Path) {
+    if id != EXTRACTOR {
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(crate::project::directory(root).join("Cargo.toml")) else {
+        return;
+    };
+    for (input, value) in docs_rs::inputs(&text) {
+        definition["inputs"][input] = value;
+    }
+}
+
+/// Sets `inputs.manifestPath` of a `cargo-dependencies` `definition` (the extractor `id`) for a project in the
+/// repository at `root` whose `files` hold no root `Cargo.toml` (a native extension's crate under `gems/`, say), which
+/// would make every revision's metadata empty: to the outermost manifest, a workspace's first. A manifest that names its
+/// package with a template placeholder is left out with its directory before this ([`super::templates`]).
+pub(super) fn locate_workspace(definition: &mut Value, id: &str, root: &Path, files: &[String]) {
+    if id != "cargo-dependencies" || definition["inputs"].get("manifestPath").is_some() || files.iter().any(|file| file == "Cargo.toml") {
+        return;
+    }
+    let project = crate::project::directory(root);
+    let outermost = files
+        .iter()
+        .filter(|file| file.rsplit('/').next() == Some("Cargo.toml"))
+        .map(|file| {
+            (
+                file,
+                std::fs::read_to_string(project.join(file)).map(|text| read(file, &text, files)),
+            )
+        })
+        .min_by_key(|(file, manifest)| {
+            let workspace = manifest.as_ref().is_ok_and(|manifest| manifest.workspace);
+            (file.matches('/').count(), !workspace, (*file).clone())
+        });
+    if let Some((manifest, _)) = outermost {
+        if !definition["inputs"].is_object() {
+            definition["inputs"] = json!({});
+        }
+        definition["inputs"]["manifestPath"] = json!(manifest);
+    }
 }
 
 /// Whether `workspace` is a workspace whose `members` include `manifest`'s crate, which its `exclude` doesn't leave out.
@@ -210,7 +264,10 @@ mod tests {
             "Cargo.toml",
             "[workspace]\nmembers = [\n  \"crates/*\",\n  \"app\",\n]\nexclude = [\"crates/standalone\"]\n[workspace.dependencies]\nserde = \"1\"\n",
         );
-        write("crates/core/Cargo.toml", "[package]\nname = 'acme-core'\n");
+        write(
+            "crates/core/Cargo.toml",
+            "[package]\nname = 'acme-core'\n[package.metadata.docs.rs]\nfeatures = [\"tls-rustls\"]\nrustdoc-args = [\"--cfg\", \"docsrs\"]\n",
+        );
         write("crates/standalone/Cargo.toml", "[package]\nname = \"acme-standalone\"\n");
         write("crates/standalone/src/lib.rs", "");
         write("crates/core/src/lib.rs", "");
@@ -253,12 +310,19 @@ mod tests {
                 "rust-public-api-acme-standalone"
             ]
         );
-        // A single-quoted name loses its quotes, and a member is documented through its workspace.
+        // A single-quoted name loses its quotes, a member is documented through its workspace, and as docs.rs
+        // documents it: with the one of its exclusive TLS features it names.
         assert_eq!(
             found[0]["definition"]["inputs"],
-            json!({"toolchain": "nightly", "package": "acme-core"})
+            json!({"toolchain": "nightly", "package": "acme-core", "features": ["tls-rustls"], "rustdocflags": ["--cfg", "docsrs"]})
+        );
+        // A crate without docs.rs configuration keeps the default features.
+        assert_eq!(
+            found[1]["definition"]["inputs"],
+            json!({"toolchain": "nightly", "package": "acme-ipc"})
         );
         assert_eq!(found[0]["basis"]["file"], "crates/core/Cargo.toml");
+        assert_eq!(found[0]["basis"]["project"], "crates/core");
         assert_eq!(found[0]["basis"]["crates"], 3);
         // A crate the workspace excludes is documented through its own manifest.
         assert_eq!(
@@ -268,5 +332,59 @@ mod tests {
         // A root package keeps the extractor's own proposal.
         write("Cargo.toml", "[package]\nname = \"acme\"\n[workspace]\n");
         assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());
+    }
+
+    #[test]
+    fn a_root_package_is_documented_as_docs_rs_documents_it() {
+        let root = tempfile::tempdir().unwrap();
+        let template = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly"}});
+        std::fs::write(
+            root.path().join("Cargo.toml"),
+            "[package]\nname = \"acme\"\n\n[package.metadata.docs.rs]\nall-features = true\nrustc-args = [\"--cfg\", \"acme_unstable\"]\n",
+        )
+        .unwrap();
+        let mut definition = template.clone();
+        document_as_docs_rs(&mut definition, EXTRACTOR, root.path());
+        assert_eq!(
+            definition["inputs"],
+            json!({"toolchain": "nightly", "allFeatures": true, "rustflags": ["--cfg", "acme_unstable"], "rustdocflags": ["--cfg", "docsrs"]})
+        );
+        // Without the table, or for another extractor, nothing changes.
+        let mut other = template.clone();
+        document_as_docs_rs(&mut other, "cargo-dependencies", root.path());
+        assert_eq!(other, template);
+        std::fs::write(root.path().join("Cargo.toml"), "[package]\nname = \"acme\"\n").unwrap();
+        let mut definition = template.clone();
+        document_as_docs_rs(&mut definition, EXTRACTOR, root.path());
+        assert_eq!(definition, template);
+    }
+
+    #[test]
+    fn cargo_dependencies_reads_a_nested_workspace() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("gems/fast/Cargo.toml", "[package]\nname = \"fast\"\n");
+        write("ext/Cargo.toml", "[workspace]\nmembers = [\"a\"]\n");
+        write("ext/a/Cargo.toml", "[package]\nname = \"a\"\n");
+        let files: Vec<String> = ["ext/Cargo.toml", "ext/a/Cargo.toml", "gems/fast/Cargo.toml"]
+            .map(str::to_owned)
+            .into();
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies"});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files);
+        // The outermost manifest, a workspace before a package as deep.
+        assert_eq!(definition["inputs"]["manifestPath"], "ext/Cargo.toml");
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies", "inputs": {}});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files[1..]);
+        assert_eq!(definition["inputs"]["manifestPath"], "ext/a/Cargo.toml");
+        // A root manifest is the default, and other extractors are left alone.
+        let files: Vec<String> = ["Cargo.toml", "ext/Cargo.toml"].map(str::to_owned).into();
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies"});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files);
+        locate_workspace(&mut definition, "rust-public-api", root.path(), &files[1..]);
+        assert!(definition.get("inputs").is_none());
     }
 }

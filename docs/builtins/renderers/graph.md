@@ -44,8 +44,14 @@ Built-in extractors that use it by default:
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
+| [`python-dependencies`](../extractors/python-dependencies.md)               | `dependencies`         |
+| [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
+| [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
+| [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
+| [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
+| [`aspire-app-model`](../extractors/aspire-app-model.md)                     | `architecture`         |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
 
@@ -70,7 +76,12 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn, with a notice if more exist.
+In the Changes scope, a focus on changes frames the changed cards and the cards
+next to them, not the rest of the scope's context, so a change at the end of a
+long dependency path stays in view. At most 500 entities are drawn. Past that,
+the graph keeps every change first, then the most connected entities (its hubs)
+with the relationships among them, and a notice says how many entities, changes
+and relationships it left out.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units
@@ -103,12 +114,14 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module or package. When a `module` or `package` has only
-`contains` relationships to children that have no other parent, it renders as a
-dashed boundary labeled along its top edge instead of a separate card with
-arrows. All other relationships remain arrows crossing those boundaries.
-Boundary containment edges are left out of the summary bar, as are modules or
-packages when every one of them renders as a boundary.
+Groups components by module or package. When a `module` or `package` (or an
+`app-host`, the Aspire AppHost
+[`aspire-app-model`](../extractors/aspire-app-model.md) draws around its
+resources) has only `contains` relationships to children that have no other
+parent, it renders as a dashed boundary labeled along its top edge instead of a
+separate card with arrows. All other relationships remain arrows crossing those
+boundaries. Boundary containment edges are left out of the summary bar, as are
+modules, packages or AppHosts when every one of them renders as a boundary.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -131,12 +144,16 @@ component** to expand all boundaries at once.
 
 Draws cloud resources following the
 [infrastructure model](../../models/infrastructure-model.md) used by
-[`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+[`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+[`terraform-modules`](../extractors/terraform-modules.md) and
 [`azure-what-if`](../extractors/azure-what-if.md). Each card's kind line shows
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries.
+as a virtual network around its subnets) render as boundaries. An extraction of
+what configuration declares rather than a plan (`metadata.planned: false`, as
+`terraform-modules` writes) keeps the plain change words (Added, Removed,
+Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is
@@ -165,6 +182,18 @@ what explains a change and summarizes the rest:
 - **Always visible.** Roots, their direct dependencies, every changed package,
   both ends of every changed dependency, and the shortest path from a root to
   each of them stay expanded.
+- **Churn folded.** A changed transitive package folds into the summary card of
+  the package that pulls it in when it only changes with a direct dependency
+  that changes (arrives, leaves or moves to another version), or when it only
+  moves to another version itself (a bump, or npm installing it under another
+  key). The card counts it in each revision and presents it, so selecting or
+  finding the package lands there. The package that pulls it in holds that
+  change rather than changing itself: its card stays neutral, and while the
+  change is emphasized its status band says how many it holds ("1 change
+  below"). Replacing webpack with Rspack then reads as eight direct dependency
+  changes rather than 150 transitive packages, even across a pull request that
+  also refreshes the lockfile. A transitive package new to the dependency tree,
+  or gone from it, under an unchanged dependency stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into
@@ -172,8 +201,10 @@ what explains a change and summarizes the rest:
   Turn on **All packages** to show everything without summary cards.
 - **One arrow per package.** Shared packages keep only the arrow from the first
   package that pulls them in, plus any added or removed dependency; extra
-  dependents are counted on the kind line ("Package · +3 dependents"). Turn on
-  **Every dependency** to draw all edges.
+  dependents are counted on the kind line ("Package · +3 dependents"). The count
+  is of the packages this view shows, so an unchanged package's count can differ
+  between a comparison and either revision on its own; it describes the view,
+  not a change. Turn on **Every dependency** to draw all edges.
 - **Focus highlighting.** Selecting a package highlights both its dependents and
   its dependencies—whether or not every arrow is drawn—and shows the counts in
   the footer (`3 packages depend on debug; it depends on 1 package`).
@@ -205,7 +236,7 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Tags (offered with Badges) | `tags` | `none`, or a field (`/data/runs`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
-| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `false` |
+| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds, otherwise `false` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -278,6 +309,8 @@ rest.
 - **Relationships** filters the canvas to a single relationship kind (while
   always keeping containment boundaries), which helps untangle dense graphs.
 - **Relationship colors** gives each relationship kind its own distinct color.
+  It starts on when two cards are linked by relationships of different kinds,
+  which would otherwise look the same.
 
 Colors come from the theme's categorical palette—never from change colors—and
 card values never collide with relationship colors. If every value in a field is
@@ -308,8 +341,12 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   place. A module emptied by removals stays visible as a boundary.
 - **Diff** merges both revisions into one static graph. Added cards and arrows
   use the added color, removed ones stay in place dashed and struck through, and
-  modified cards appear in amber with old labels or versions struck through
-  before new ones. Rewired arrows appear twice—removed on the old route and
+  modified cards show old labels or versions struck through before new ones.
+  Change colours never nest, so a modified card whose changes are drawn in
+  colour stays neutral: the old and new values carry the colour, and its status
+  (`Modified`, `Renamed`) keeps its change's colour. A card whose only change is
+  a summary note (a bulky object's, say) has no coloured part and keeps its
+  amber fill and edge. Rewired arrows appear twice—removed on the old route and
   added on the new one. Diff cards wrap text instead of truncating, and modified
   cards list up to three changed `data` fields inline (old value struck through,
   then new value, using `null` when absent) before counting the rest. In
@@ -355,6 +392,12 @@ table, where the details panel shows the change and any comparator summary.
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }
@@ -371,9 +414,9 @@ inside the `invoicing` module along with its new dependencies.
 
 ## Limitations
 
-- At most 500 entities are drawn. For larger graphs, filter at the extractor
-  (using its include/exclude inputs where available) or inspect everything in
-  the host's table.
+- At most 500 entities are drawn: changes first, then the most connected. For
+  larger graphs, filter at the extractor (using its include/exclude inputs where
+  available) or inspect everything in the host's table.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.
@@ -392,9 +435,14 @@ inside the `invoicing` module along with its new dependencies.
 
 - Default extractors:
   [`workspace-dependencies`](../extractors/workspace-dependencies.md),
-  [`cargo-dependencies`](../extractors/cargo-dependencies.md), and
-  [`nuget-dependencies`](../extractors/nuget-dependencies.md) (`dependencies`);
-  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+  [`cargo-dependencies`](../extractors/cargo-dependencies.md),
+  [`nuget-dependencies`](../extractors/nuget-dependencies.md),
+  [`python-dependencies`](../extractors/python-dependencies.md),
+  [`bundler-dependencies`](../extractors/bundler-dependencies.md),
+  [`go-dependencies`](../extractors/go-dependencies.md) and
+  [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);
+  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+  [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);
   [`github-actions-jobs`](../extractors/github-actions-jobs.md) (`dag`); and
   [`scip-file-references`](../extractors/scip-file-references.md) (`graph`).

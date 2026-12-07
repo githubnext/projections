@@ -8,6 +8,7 @@ mod data_rules;
 pub mod model;
 pub mod pairing;
 mod parse;
+pub mod presence;
 pub mod review;
 mod validate;
 pub mod volatility;
@@ -26,6 +27,7 @@ pub use parse::{
     canonical, canonicalize, check_comparison, content, content_value, diagnostic_response, handle, normalize, parse_json, semantic,
     validate_comparison,
 };
+pub use presence::{Presence, PresenceChange, SidePresence, Transition, presence_change};
 /// The Engine's formally verified decisions (see `VERIFICATION.md`).
 pub use projections_engine_verified as verified;
 pub use review::{Review, review};
@@ -37,9 +39,15 @@ pub const COLLECTIONS: [&str; 2] = ["entities", "relationships"];
 /// Engine request ABI version, independent of the wire protocol version.
 pub const ABI_VERSION: u32 = 0;
 pub const PROTOCOL_VERSION: u32 = 0;
-pub const MAX_REQUEST_BYTES: usize = 128 * 1024 * 1024;
-pub const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
-pub const MAX_JSON_BYTES: usize = 32 * 1024 * 1024;
+/// Room for a raw artifact at its ceiling ([`MAX_JSON_BYTES`]) escaped as a JSON
+/// string, which at most doubles it (each `"`, `\` and whitespace control character
+/// becomes two bytes), and the request's other fields.
+pub const MAX_REQUEST_BYTES: usize = 2 * MAX_JSON_BYTES + 1024 * 1024;
+/// Room for a saved document at its ceiling, parsed.
+pub const MAX_RESPONSE_BYTES: usize = 384 * 1024 * 1024;
+/// A raw saved artifact: room for a comparison of two extractions at their
+/// ceiling ([`MAX_EXTRACTION_BYTES`]) and 64 MiB more.
+pub const MAX_JSON_BYTES: usize = 2 * MAX_EXTRACTION_BYTES + 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -78,4 +86,9 @@ pub fn pointer(path: &str, key: &str) -> String {
 /// Orders IDs by UTF-16 code units, as JavaScript and RFC 8785 do.
 pub fn utf16_cmp(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
+}
+
+/// `bytes` in whole mebibytes, for messages: `128 MiB`.
+pub(crate) fn mib(bytes: usize) -> String {
+    format!("{} MiB", bytes / (1024 * 1024))
 }

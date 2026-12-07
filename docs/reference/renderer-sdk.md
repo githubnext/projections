@@ -2,12 +2,12 @@
 
 # Renderer SDK API
 
-The public API of the renderer SDK: `@githubnext/projections/renderer` (the frame protocol client, presentation
-helpers, interactions, rings and languages), `@githubnext/projections/renderer/react` (the React hooks) and
-`@githubnext/projections/vite` (the build), by the SDK module that defines each export. Read with the `typescript-public-api` extractor, the same one that shows your own packages'
+The public API of the renderer SDK: `@githubnext/projections-sdk/renderer` (the frame protocol client, presentation
+helpers, interactions, rings and languages), `@githubnext/projections-sdk/renderer/react` (the React hooks) and
+`@githubnext/projections-sdk/vite` (the build), by the SDK module that defines each export. Read with the `typescript-public-api` extractor, the same one that shows your own packages'
 APIs; descriptions are the sources' documentation comments. Start with [the renderer SDK guide](../../packages/renderers/sdk/README.md).
 
-## Client (`@githubnext/projections/renderer`)
+## Client (`@githubnext/projections-sdk/renderer`)
 
 ### `afterPaint`
 
@@ -182,7 +182,7 @@ Handlers for host messages. Each is optional; unknown or foreign messages never 
 | `select` | `"select"?: { (message: { path?: string; id: string \| null; }): void }` | The host's selection: an item ID or `null`, and optionally a property of it (`path`, an RFC 6901 pointer). |
 | `viewport` | `"viewport"?: { (message: { height: number; width: number; }): void }` | The frame's size in CSS px, on load and whenever it changes. |
 
-## Interactions (`@githubnext/projections/renderer`)
+## Interactions (`@githubnext/projections-sdk/renderer`)
 
 ### `annotatedAttribute`
 
@@ -357,7 +357,7 @@ Marks the entity element that is one visual unit (a card, a table) when
 entity elements nest inside it. The SDK rings units (see `rings.ts`);
 nested parts are tinted by the renderer, never ringed.
 
-## Languages (`@githubnext/projections/renderer`)
+## Languages (`@githubnext/projections-sdk/renderer`)
 
 ### `Language`
 
@@ -417,7 +417,7 @@ linguistRelease: string
 
 The Linguist release the language table was generated from, for example `v9.7.0`.
 
-## Presentation (`@githubnext/projections/renderer`)
+## Presentation (`@githubnext/projections-sdk/renderer`)
 
 ### `adjectivalKind`
 
@@ -532,6 +532,17 @@ type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; sc
 ```
 
 The parts of an extraction `isContainment` reads.
+
+### `contextAttribute`
+
+```ts
+contextAttribute: "data-projections-context"
+```
+
+Marks text that describes the view around an item rather than the item: a count of what else the view shows or
+leaves out (`+3 dependents`), which differs between views of one revision as what they show differs. It is not the
+item's change, so the renderer checks that compare an item's text across views (neutral endpoints, unchanged items
+neutral in the diff) leave it out.
 
 ### `createFrame`
 
@@ -837,6 +848,25 @@ Each item with a React key: its occurrence among the items with the same `keyOf`
 For lists whose items have no id of their own (text runs, lines, diagnostics): a key stays with its item when others
 are added or removed before it, as an index wouldn't, and no two items share one, whatever their text.
 
+### `kindAttribute`
+
+```ts
+kindAttribute: "data-projections-kind"
+```
+
+Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it
+(`kindNoteAttribute`, in the same parent element). The built-in `kind-lines` check fails a kind cut at its start
+(`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
+kind is cut at its end.
+
+### `kindNoteAttribute`
+
+```ts
+kindNoteAttribute: "data-projections-kind-note"
+```
+
+Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
+
 ### `kindWords`
 
 ```ts
@@ -907,6 +937,16 @@ Visibility of an item at `local`, its progress through its own comparison
 step's motion (`stepProgress`, which waits out the step's reading lead): a
 removal fades out in the first phase and an addition fades in in the last
 (`stepPhases`).
+
+### `presenceLabel`
+
+```ts
+presenceLabel(presence: Pick<SubjectPresence, "before" | "change"> | undefined): string | undefined
+```
+
+A host's short words for where a view's subject is, naming no file, for a label or the lead of its summary bar:
+`Added in this change`, `Removed in this change`, `Not in either revision` (absent on both sides of a comparison) or
+`Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
 
 ### `Presentation`
 
@@ -1284,6 +1324,14 @@ sharedUnit(entities: Iterable<Entity | undefined, any, any>): string | undefined
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
 
+### `sideAbsent`
+
+```ts
+sideAbsent(presence: SubjectPresence, side: "after" | "before" | undefined): false | true
+```
+
+Whether a side's subject is absent: `before` or `after` of a comparison, or (`undefined`) the one extraction's.
+
 ### `snapshotChanges`
 
 ```ts
@@ -1401,6 +1449,33 @@ Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
+
+### `subjectPresence`
+
+```ts
+subjectPresence(__0: { "after": Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">>; "before"?: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">> | undefined }): SubjectPresence
+```
+
+Where what a projection describes exists in one extraction (`after` alone) or across a comparison's two, read by the
+schemas' `extractionPresence` and `presenceChange`, which mirror the engine's: a reported `presence` wins, and only
+an extraction that omits it is inferred, absent when it names missing inputs and has no items. Adds each absent
+side's missing inputs, which a view of that side names.
+
+### `SubjectPresence`
+
+```ts
+interface SubjectPresence
+```
+
+Where a subject exists across what a view shows (`subjectPresence`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after": SidePresence` | The after revision's presence, or the one extraction's. |
+| `before` | `"before"?: SidePresence` | The before revision's presence; undefined for one extraction. |
+| `change` | `"change": PresenceTransition` | How the comparison changes the subject (`presenceChange`), or for one extraction its presence: `added`, `removed`, `absent` on both sides, `present`, or `unknown` when a side neither reports presence nor lets it be inferred. |
+| `inferred` | `"inferred": false \| true` | Whether a side's presence was inferred because its extraction didn't report it. |
+| `missing` | `"missing": { "after": Array<string>; "before"?: Array<string> }` | The declared inputs each absent side lacks, sorted: what doesn't exist at that revision (`after` alone for one extraction). A side that isn't absent lists none. |
 
 ### `SummaryCount`
 
@@ -1716,7 +1791,28 @@ One run of a word diff: text both passages share, or text only one has.
 | `op` | `"op": "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `"text": string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
-## Protocol (`@githubnext/projections/renderer`)
+### `wrapAttribute`
+
+```ts
+wrapAttribute: "data-projections-wrap"
+```
+
+Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
+order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
+check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
+`, . _ / - :`, before a capital inside a camelCase name or before a bracket opening arguments, an index or a
+generic (the kit's `textBreaks` and `wrapText`), or in an ellipsis where the text is cut. HTML text needs no mark:
+the check finds its line breaks.
+
+### `wrapped`
+
+```ts
+wrapped(key: string): { "data-projections-wrap": string }
+```
+
+Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
+
+## Protocol (`@githubnext/projections-sdk/renderer`)
 
 ### `AcceptedExtraction`
 
@@ -2419,7 +2515,7 @@ comparison in diff mode opens on its changes when they don't all fit.
 |---|---|---|
 | `fit` | `"fit"?: false \| true` | Fit what is focused into the view even when that draws its smallest text below the opening floor (`openingFloorPx`), which a renderer otherwise keeps to and scrolls the rest: for images that must show it whole. |
 | `id` | `"id"?: string` | The selection ID of one item to open on, centred with what it connects to where they fit. |
-| `on` | `"on"?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); `all`: everything. Ignored when `id` names an item. |
+| `on` | `"on"?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything. Ignored when `id` names an item. |
 
 ### `rendererFragment`
 
@@ -2794,7 +2890,7 @@ tokenVar(name: ThemeTokenName): string
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
 
-## React (`@githubnext/projections/renderer/react`)
+## React (`@githubnext/projections-sdk/renderer/react`)
 
 ### `ExtractionAccepted`
 
@@ -2894,7 +2990,7 @@ What `useRenderer` declares and how it behaves.
 | `capabilities` | `"capabilities": RendererCapabilities` | What the renderer supports, posted in `ready`. Read once on mount: later changes are ignored. |
 | `onAction` | `"onAction"?: { (id: string): void }` | Called when the person activates one of the declared `action` controls. |
 
-## Renderer (`@githubnext/projections/renderer`)
+## Renderer (`@githubnext/projections-sdk/renderer`)
 
 ### `withFragment`
 
@@ -2906,7 +3002,7 @@ The document with its URL fragment set first thing, before its own scripts: a `s
 to carry the channel, so it sets the fragment from inside, as a host's frame URL would have it. A host whose policy
 admits scripts by nonce (an editor webview) supplies documents whose scripts carry it, and this one carries it too.
 
-## Rings (`@githubnext/projections/renderer`)
+## Rings (`@githubnext/projections-sdk/renderer`)
 
 ### `connectRings`
 
@@ -3035,7 +3131,7 @@ unitSelector(attribute?: string): string
 
 The units' selector, for an entity attribute.
 
-## Vite build (`@githubnext/projections/vite`)
+## Vite build (`@githubnext/projections-sdk/vite`)
 
 ### `lintRendererStyles`
 
@@ -3068,7 +3164,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `comparisonModes` | `"comparisonModes"?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `"entry"?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `"handles"?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
-| `kit` | `"kit"?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
+| `kit` | `"kit"?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `"name": string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
 | `outDir` | `"outDir"?: string` | Output directory (default `dist`). |
 | `title` | `"title": string` | Human-readable title the host shows when this renderer is active. |
@@ -3104,7 +3200,7 @@ the generated entry both take them from these options.
 ```ts
 // vite.config.ts
 import {defineConfig} from 'vite'
-import {rendererConfig} from '@githubnext/projections/vite'
+import {rendererConfig} from '@githubnext/projections-sdk/vite'
 export default defineConfig(
   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
 )
@@ -3172,6 +3268,20 @@ rendererEntrySource(path: string, options: Omit<RendererBuildOptions, "entry" | 
 The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
+
+### `rendererOwnConfigPlugin`
+
+```ts
+rendererOwnConfigPlugin(): Plugin<any>
+```
+
+Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
+draws, and Vite looks for a PostCSS configuration from its root up to the file system's: without this it would load
+the repository's (Tailwind's, say), whose plugins the renderer doesn't install, and fail. PostCSS is configured from
+the renderer's root alone (its own configuration, else none), and `.env` files are read from there, unless the
+renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
+the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
+the build sets its target and transforms with esbuild.
 
 ### `rendererStyleLintPlugin`
 

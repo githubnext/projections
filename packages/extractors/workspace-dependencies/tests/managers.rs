@@ -26,7 +26,7 @@ fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
         .filter(|f| !f.ends_with(".expected.json"))
         .collect();
     let definition = json!({"id":"dependencies","extractor":"workspace-dependencies","inputs":inputs});
-    collect(&testing::context(root, definition).with_files(files))
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 fn manager(name: &str) -> Value {
@@ -65,7 +65,7 @@ fn npm_workspaces_resolve_from_package_lock() {
     let npm = manager("npm");
     assert_eq!(npm["metadata"]["packageManager"], "npm");
     assert_eq!(npm["metadata"]["lockfileVersion"], "3");
-    assert!(npm.to_string().contains("workspace:@acme/api"));
+    assert_eq!(entity(&npm, "workspace:./packages/api")["label"], "@acme/api");
     assert!(!npm.to_string().contains("@acme/legacy"), "negated glob");
     let alias = npm["relationships"]
         .as_array()
@@ -77,8 +77,14 @@ fn npm_workspaces_resolve_from_package_lock() {
     // each, so the lower keeps the name, and the others are named by major.
     assert_eq!(alias["to"], "package:is-number");
     assert_eq!(alias["data"]["resolved"], "6.0.0");
-    assert_eq!(alias["id"], r#"dependency:["@acme/api","dependencies","number-check"]"#);
-    assert_eq!(entity(&npm, "package:is-number")["data"], json!({"version":"6.0.0"}));
+    assert_eq!(alias["id"], r#"dependency:["./packages/api","dependencies","number-check"]"#);
+    // A package records its name, which a second installed version's ID encodes.
+    assert_eq!(
+        entity(&npm, "package:is-number")["data"],
+        json!({"name":"is-number","version":"6.0.0"})
+    );
+    assert_eq!(entity(&npm, "package:is-odd@3")["data"]["name"], "is-odd");
+    assert_eq!(entity(&npm, "workspace:./packages/api")["data"]["name"], "@acme/api");
     assert_eq!(entity(&npm, "package:is-odd@3")["data"]["version"], "3.0.1");
     // A package used once keeps its plain name.
     assert_eq!(entity(&npm, "package:kind-of")["data"]["version"], "3.2.2");
@@ -94,12 +100,12 @@ fn npm_workspaces_resolve_from_package_lock() {
     assert_eq!(transitive["data"], json!({"type":"dependencies","version":"^6.0.0"}));
     assert_eq!(transitive["evidence"], json!([{"kind":"lockfile","source":"package-lock.json"}]));
     assert!(edges(&npm).contains(r#""package:is-even" "dependencies" "package:is-odd" null "^0.1.2" null"#));
-    assert_eq!(entity(&npm, "workspace:acme")["data"]["path"], ".");
+    assert_eq!(entity(&npm, "workspace-root")["data"]["path"], ".");
     // Workspace members and external packages never share an ID prefix.
     for item in npm["entities"].as_array().unwrap() {
         let id = item["id"].as_str().unwrap();
         match item["kind"].as_str().unwrap() {
-            "package" => assert!(id.starts_with("workspace:"), "{id}"),
+            "package" => assert!(id == "workspace-root" || id.starts_with("workspace:./"), "{id}"),
             "external-package" => assert!(id.starts_with("package:"), "{id}"),
             other => panic!("unexpected kind {other}"),
         }
@@ -157,7 +163,7 @@ fn every_manager_reports_the_same_graph_for_the_same_workspace() {
         .collect();
     assert_eq!(protocol(berry_ranges), unlocked_peer);
     // Yarn classic ignores the negated pattern, so packages/legacy is a workspace.
-    let legacy: BTreeSet<String> = edges(&classic).into_iter().filter(|e| !e.contains("@acme/legacy")).collect();
+    let legacy: BTreeSet<String> = edges(&classic).into_iter().filter(|e| !e.contains("./packages/legacy")).collect();
     assert_eq!(legacy, unlocked_peer);
     assert_eq!(edges(&classic).len(), npm.len() + 1);
     assert_eq!(classic["metadata"]["ignoredPatterns"], json!(["!packages/legacy"]));
@@ -211,7 +217,7 @@ fn a_binary_bun_lockfile_leaves_versions_unresolved_and_says_why() {
             .unwrap()
             .contains("bun install --save-text-lockfile")
     );
-    assert!(edges(&extraction).contains(r#""workspace:app" "dependencies" "package:is-number" null "^7.0.0" null"#));
+    assert!(edges(&extraction).contains(r#""workspace-root" "dependencies" "package:is-number" null "^7.0.0" null"#));
     // Declared by package.json alone, Bun is still detected.
     fs::remove_file(root.0.join("bun.lockb")).unwrap();
     fs::write(root.0.join("package.json"), r#"{"name":"app","packageManager":"bun@1.2.23"}"#).unwrap();
@@ -247,7 +253,7 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
             &scratch.0,
             json!({"id":"workspace-dependencies","extractor":"workspace-dependencies","inputs":inputs}),
         );
-        let extraction = cx.finish(collect(&cx).unwrap());
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!([missing]));
     }
@@ -267,7 +273,7 @@ fn a_backslash_in_the_root_is_part_of_its_name_on_unix() {
     );
     let extraction = extract(&scratch.0, json!({"root":"back\\slash"})).unwrap();
     assert_eq!(extraction["missingInputs"], Value::Null);
-    entity(&extraction, "workspace:a");
+    entity(&extraction, "workspace:./packages/a");
 }
 
 #[test]
@@ -310,7 +316,7 @@ fn ambiguous_managers_and_unknown_workspace_links_fail_and_unnamed_packages_have
             ("packages/b/package.json", r#"{"version":"1.0.0"}"#),
         ],
     );
-    // An unnamed member is identified by its directory; named later, it is another package.
+    // An unnamed member is identified by its directory, as every member is: named later, it is the same package.
     let extraction = extract(&unnamed.0, json!({})).unwrap();
     assert_eq!(entity(&extraction, "workspace:./packages/b")["label"], "packages/b");
     fs::write(unnamed.0.join("packages/b/package.json"), r#"{"name":"b"}"#).unwrap();
@@ -319,7 +325,7 @@ fn ambiguous_managers_and_unknown_workspace_links_fail_and_unnamed_packages_have
     assert_eq!(extraction["relationships"][0]["from"], "workspace-root");
     assert!(extraction["relationships"][0]["data"].get("resolved").is_none());
     assert_eq!(extraction["metadata"]["lockfile"], Value::Null);
-    entity(&extraction, "workspace:b");
+    assert_eq!(entity(&extraction, "workspace:./packages/b")["label"], "b");
 }
 
 #[test]
@@ -395,10 +401,10 @@ fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
     assert!(!pnpm.to_string().contains("package:pnpm"));
     let edges = edges(&pnpm);
     for edge in [
-        r#""workspace:@demo/app" "dependencies" "package:is-number" null "catalog:" "7.0.0""#,
-        r#""workspace:@demo/app" "dependencies" "package:is-odd" null "catalog:legacy" "3.0.1""#,
-        r#""workspace:@demo/lib" "dependencies" "package:is-number" null "catalog:default" "7.0.0""#,
-        r#""workspace:@demo/app" "dependencies" "workspace:@demo/lib" null "workspace:*" "1.0.0""#,
+        r#""workspace:./packages/app" "dependencies" "package:is-number" null "catalog:" "7.0.0""#,
+        r#""workspace:./packages/app" "dependencies" "package:is-odd" null "catalog:legacy" "3.0.1""#,
+        r#""workspace:./packages/lib" "dependencies" "package:is-number" null "catalog:default" "7.0.0""#,
+        r#""workspace:./packages/app" "dependencies" "workspace:./packages/lib" null "workspace:*" "1.0.0""#,
         r#""package:is-odd" "dependencies" "package:is-number@6" null null null"#,
     ] {
         assert!(edges.contains(edge), "missing {edge} in {edges:#?}");
@@ -415,7 +421,7 @@ fn ids(extraction: &Value, collection: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_root_named_as_a_member_is_the_workspace_root_and_the_name_is_the_member_s() {
+fn a_root_named_as_a_member_keeps_its_place_and_the_name_is_the_member_s() {
     let root = Scratch::new(
         "root-name",
         &[
@@ -436,13 +442,13 @@ fn a_root_named_as_a_member_is_the_workspace_root_and_the_name_is_the_member_s()
         .filter(|id| !id.starts_with("package:"))
         .collect();
     members.sort();
-    assert_eq!(members, ["workspace-root", "workspace:cli", "workspace:superego"]);
+    assert_eq!(members, ["workspace-root", "workspace:./app", "workspace:./cli"]);
     assert_eq!(entity(&extraction, "workspace-root")["label"], "superego");
-    assert_eq!(entity(&extraction, "workspace:superego")["data"]["path"], "app");
+    assert_eq!(entity(&extraction, "workspace:./app")["label"], "superego");
     let relationships = ids(&extraction, "relationships");
     for id in [
         r#"dependency:[".","devDependencies","typescript"]"#,
-        r#"dependency:["superego","dependencies","left-pad"]"#,
+        r#"dependency:["./app","dependencies","left-pad"]"#,
     ] {
         assert!(relationships.iter().any(|item| item == id), "{relationships:?}");
     }
@@ -451,9 +457,9 @@ fn a_root_named_as_a_member_is_the_workspace_root_and_the_name_is_the_member_s()
         .as_array()
         .unwrap()
         .iter()
-        .find(|item| item["from"] == "workspace:cli")
+        .find(|item| item["from"] == "workspace:./cli")
         .unwrap();
-    assert_eq!(link["to"], "workspace:superego");
+    assert_eq!(link["to"], "workspace:./app");
 }
 
 #[test]
@@ -471,7 +477,7 @@ fn an_unnamed_member_is_identified_by_its_directory() {
         (member["label"].as_str(), member["data"]["path"].as_str()),
         (Some("pr-checks"), Some("pr-checks"))
     );
-    assert!(entity(&extraction, "workspace:codeql-action")["data"]["workspaceMember"] == true);
+    assert!(entity(&extraction, "workspace-root")["data"]["workspaceMember"] == true);
     assert!(
         ids(&extraction, "relationships").contains(&r#"dependency:["./pr-checks","dependencies","yaml"]"#.to_owned()),
         "{extraction}"
@@ -479,7 +485,7 @@ fn an_unnamed_member_is_identified_by_its_directory() {
 }
 
 #[test]
-fn two_members_with_one_name_name_both_manifests() {
+fn two_members_with_one_name_name_both_manifests_where_the_manager_refuses_them() {
     let root = Scratch::new(
         "duplicate-names",
         &[
@@ -495,6 +501,99 @@ fn two_members_with_one_name_name_both_manifests() {
     );
 }
 
+/// pnpm keeps every member when two share a name (test fixtures that are never published), and links a dependency on
+/// the name to the one the lockfile records.
+#[test]
+fn pnpm_members_sharing_a_name_are_identified_by_their_directories() {
+    const LOCK: &str = "lockfileVersion: '9.0'
+
+importers:
+
+  .: {}
+
+  app:
+    dependencies:
+      mylib:
+        specifier: workspace:*
+        version: link:../fixtures/a
+
+  fixtures/a: {}
+
+  fixtures/b: {}
+
+  tool:
+    dependencies:
+      mylib:
+        specifier: ^3.0.0
+        version: 3.0.0
+
+packages:
+
+  mylib@3.0.0:
+    resolution: {integrity: sha512-NcdALwpXkTm5Zvvbk7owOUSvVvBKDgKP5/ewfXEznmQFfs4ZRmanOeKBTjRVjka3QFoN6XJ+9F3USqfHqTaU5w==}
+
+snapshots:
+
+  mylib@3.0.0: {}
+";
+    let files = [
+        ("package.json", r#"{"name":"root","private":true}"#),
+        ("pnpm-workspace.yaml", "packages:\n  - app\n  - tool\n  - fixtures/*\n"),
+        ("app/package.json", r#"{"name":"app","dependencies":{"mylib":"workspace:*"}}"#),
+        (
+            "fixtures/a/package.json",
+            r#"{"name":"mylib","version":"1.0.0","private":true,"dependencies":{"left-pad":"^1"}}"#,
+        ),
+        ("fixtures/b/package.json", r#"{"name":"mylib","version":"2.0.0","private":true}"#),
+        ("tool/package.json", r#"{"name":"tool","dependencies":{"mylib":"^3.0.0"}}"#),
+        ("pnpm-lock.yaml", LOCK),
+    ];
+    let root = Scratch::new("pnpm-duplicate-names", &files);
+    let extraction = extract(&root.0, json!({})).unwrap();
+    for (id, path) in [("workspace:./fixtures/a", "fixtures/a"), ("workspace:./fixtures/b", "fixtures/b")] {
+        let member = entity(&extraction, id);
+        assert_eq!(
+            (member["label"].as_str(), member["data"]["path"].as_str()),
+            (Some("mylib"), Some(path))
+        );
+    }
+    assert!(!ids(&extraction, "entities").contains(&"workspace:mylib".to_owned()));
+    assert!(
+        ids(&extraction, "relationships").contains(&r#"dependency:["./fixtures/a","dependencies","left-pad"]"#.to_owned()),
+        "{extraction}"
+    );
+    let from = |extraction: &Value, member: &str| {
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["from"] == member)
+            .unwrap()
+            .clone()
+    };
+    let link = |extraction: &Value| from(extraction, "workspace:./app")["to"].clone();
+    // The lockfile links the lower version, so that is the one.
+    assert_eq!(link(&extraction), "workspace:./fixtures/a");
+    // A version the lockfile installs from the registry is that package, not a member.
+    let installed = from(&extraction, "workspace:./tool");
+    assert_eq!(
+        (installed["to"].as_str(), installed["data"]["resolved"].as_str()),
+        (Some("package:mylib"), Some("3.0.0"))
+    );
+    let limitations = extraction["metadata"]["limitations"].to_string();
+    assert!(limitations.contains(r#"\"mylib\" (fixtures/a, fixtures/b)"#), "{limitations}");
+
+    // Without a lockfile, as pnpm resolves it: any version is the highest, and an exact version is that member.
+    fs::remove_file(root.0.join("pnpm-lock.yaml")).unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/b");
+    fs::write(
+        root.0.join("app/package.json"),
+        r#"{"name":"app","dependencies":{"mylib":"workspace:1.0.0"}}"#,
+    )
+    .unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/a");
+}
+
 #[test]
 fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     let scratch = Scratch::new(
@@ -505,5 +604,81 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
         ],
     );
     let extraction = extract(&scratch.0, json!({})).unwrap();
-    assert_eq!(entity(&extraction, "workspace:a")["label"], "a");
+    assert_eq!(entity(&extraction, "workspace:./packages/a")["label"], "a");
+}
+
+#[test]
+fn lockfiles_and_workspace_files_with_a_byte_order_mark_read_as_their_managers_read_them() {
+    const BOM: &str = "\u{feff}";
+    let npm = Scratch::new(
+        "bom-npm",
+        &[
+            (
+                "package.json",
+                &format!(r#"{BOM}{{"name":"x","dependencies":{{"is-number":"^7.0.0"}}}}"#),
+            ),
+            (
+                "package-lock.json",
+                &format!(r#"{BOM}{{"lockfileVersion":3,"packages":{{"":{{"name":"x"}},"node_modules/is-number":{{"version":"7.0.0"}}}}}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&npm.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "package:is-number")["data"]["version"], "7.0.0");
+    // A fixture package like vite's `playground/resolve/utf8-bom-package`, a member through pnpm-workspace.yaml.
+    let pnpm = Scratch::new(
+        "bom-pnpm",
+        &[
+            ("package.json", r#"{"name":"x","packageManager":"pnpm@10.0.0"}"#),
+            ("pnpm-workspace.yaml", &format!("{BOM}packages:\n  - playground/**\n")),
+            (
+                "playground/resolve/utf8-bom-package/package.json",
+                &format!(r#"{BOM}{{"name":"@vitejs/test-utf8-bom-package"}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&pnpm.0, json!({})).unwrap();
+    assert_eq!(
+        entity(&extraction, "workspace:./playground/resolve/utf8-bom-package")["data"]["path"],
+        "playground/resolve/utf8-bom-package"
+    );
+}
+
+/// A member's identity is its place in the workspace, so another member taking its name (a rename onto it, or a copy
+/// pnpm accepts), or the root's, leaves every other package's entity and relationship IDs as they were.
+#[test]
+fn a_name_another_member_takes_changes_no_other_package_s_identity() {
+    let revision = |b_name: &str| {
+        let manifest = format!(r#"{{"name":"{b_name}","version":"2.0.0","dependencies":{{"left-pad":"^1"}}}}"#);
+        let root = Scratch::new(
+            &format!("identity-{b_name}"),
+            &[
+                (
+                    "package.json",
+                    r#"{"name":"acme","private":true,"devDependencies":{"typescript":"^5"}}"#,
+                ),
+                ("pnpm-workspace.yaml", "packages:\n  - a\n  - b\n"),
+                (
+                    "a/package.json",
+                    r#"{"name":"alpha","version":"1.0.0","dependencies":{"is-number":"^7"}}"#,
+                ),
+                ("b/package.json", &manifest),
+            ],
+        );
+        extract(&root.0, json!({})).unwrap()
+    };
+    let identities = |extraction: &Value| {
+        let mut all = [ids(extraction, "entities"), ids(extraction, "relationships")].concat();
+        all.sort();
+        all
+    };
+    let before = revision("beta");
+    // b renamed onto a's name, then onto the root's: only b's label changes, never an ID.
+    for taken in ["alpha", "acme"] {
+        let after = revision(taken);
+        assert_eq!(identities(&after), identities(&before), "b named {taken}");
+        assert_eq!(entity(&after, "workspace:./b")["label"], taken);
+        assert_eq!(entity(&after, "workspace:./a")["label"], "alpha");
+        assert_eq!(entity(&after, "workspace-root")["label"], "acme");
+    }
 }

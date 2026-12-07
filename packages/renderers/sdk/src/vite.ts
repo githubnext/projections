@@ -1,6 +1,6 @@
 import type {Plugin, UserConfig} from 'vite'
-import {readText, recordDevServer, resolveFile} from '../build/dev-server.mjs'
-import {bundleNotices} from '../build/notices.mjs'
+import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory, resolveFile} from '../build/dev-server.mjs'
+import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
   parseComparisonModes,
@@ -56,7 +56,7 @@ export interface RendererBuildOptions {
    */
   accepts?: readonly RendererAccepts[]
   /**
-   * With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections/kit`): it imports
+   * With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports
    * `mountRenderer` from its `/react` entry and its styles from `/react.css`.
    */
   kit?: string
@@ -107,12 +107,12 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
           style?.type === 'asset' ? (typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)) : ''
         const others = Object.keys(bundle).filter(name => !['renderer.js', 'renderer.css'].includes(name) && !name.endsWith('.map'))
         if (others.length) throw new Error(`Renderer bundles are a single document; inline these assets instead: ${others.join(', ')}`)
-        const notices = bundleNotices(
-          `Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`,
-          Object.entries(script.modules)
+        const notices = bundleNotices(`Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`, [
+          ...Object.entries(script.modules)
             .filter(([, module]) => module.renderedLength > 0)
             .map(([id]) => id),
-        )
+          ...bundledFontFiles(css),
+        ])
         for (const name of Object.keys(bundle)) Reflect.deleteProperty(bundle, name)
         const html = `<!doctype html>
 <html lang="en">
@@ -154,7 +154,7 @@ export const rendererEntryId = 'virtual:projections-renderer-entry'
 const resolvedEntryId = `\0${rendererEntryId}`
 /** The generated entry's URL on a development server. */
 const devEntryUrl = `/@id/__x00__${rendererEntryId}`
-const defaultKit = '@githubnext/projections/kit'
+const defaultKit = '@githubnext/projections-sdk/kit'
 
 /**
  * The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
@@ -393,6 +393,28 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
 }
 
 /**
+ * Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
+ * draws, and Vite looks for a PostCSS configuration from its root up to the file system's: without this it would load
+ * the repository's (Tailwind's, say), whose plugins the renderer doesn't install, and fail. PostCSS is configured from
+ * the renderer's root alone (its own configuration, else none), and `.env` files are read from there, unless the
+ * renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
+ * the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
+ * the build sets its target and transforms with esbuild.
+ */
+export function rendererOwnConfigPlugin(): Plugin {
+  return {
+    name: 'projections-renderer-own-config',
+    config(config) {
+      const root = resolveDirectory(config.root)
+      return {
+        envDir: config.envDir ?? root,
+        ...(config.css?.postcss === undefined ? {css: {postcss: hasOwnPostcssConfig(root) ? root : {plugins: []}}} : {}),
+      }
+    },
+  }
+}
+
+/**
  * Lints the renderer's own stylesheets as they are built (`lintRendererStyles`): a `var(--projections-…)` that isn't a
  * theme token fails the build; hard-coded colors, font sizes and families and `!important` are reported as warnings.
  * The kit's and SDK's stylesheets, and installed packages', are left out: the renderer can't change them.
@@ -443,7 +465,7 @@ export function rendererStyleLintPlugin(): Plugin {
  * ```ts
  * // vite.config.ts
  * import {defineConfig} from 'vite'
- * import {rendererConfig} from '@githubnext/projections/vite'
+ * import {rendererConfig} from '@githubnext/projections-sdk/vite'
  * export default defineConfig(
  *   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
  * )
@@ -488,7 +510,13 @@ export function rendererConfig(options: RendererBuildOptions): UserConfig {
       // Vite resolves a library entry as a file under the root; the generated entry is a module id.
       rollupOptions: {...(options.view ? {input: rendererEntryId} : {}), output: {inlineDynamicImports: true}},
     },
-    plugins: [rendererStyleLintPlugin(), rendererEntryPlugin(options), rendererBundlePlugin(options), rendererDevServerPlugin(options)],
+    plugins: [
+      rendererOwnConfigPlugin(),
+      rendererStyleLintPlugin(),
+      rendererEntryPlugin(options),
+      rendererBundlePlugin(options),
+      rendererDevServerPlugin(options),
+    ],
   }
 }
 export {lintRendererStyles} from './style-lint.js'

@@ -13,6 +13,7 @@ which scenarios were added, removed, or redrawn.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`gallery`](../renderers/gallery.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/scenarios.json`
 
 <!-- end generated: facts -->
@@ -91,7 +92,8 @@ cards, and opens modified cards directly on their updated output.
 - Because a scenario's ID includes its document path, moving a scenario file
   shows up as removing the old scenarios and adding new ones.
 - The entire gallery fits into a single extraction, so very large fixtures can
-  bump into the 8 MiB limit on extractor output.
+  bump into the 64 MiB limit on extractor output; raise
+  `execution.maxOutputBytes` (up to 128 MiB).
 
 ## Related
 

@@ -45,6 +45,9 @@ Register all referenced schemas together when validating.
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
 | `artifact` | `https://schemas.projections.githubnext.com/artifact/v0.json` | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
+| `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>.rules.yaml` |
+| `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>.rules.test.yaml` |
+| `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
 
 ### Versioning and publishing
 
@@ -65,20 +68,20 @@ Schemas live on their own dedicated host,
   don't want to pick up additive changes automatically. Prereleases publish
   snapshots only, while stable releases also update `v<major>.json`.
 
-The release workflow publishes the full set in order—snapshots first, then each
-`v<major>.json`—and never deletes old files. Every file is served as
-`application/schema+json` with `Access-Control-Allow-Origin: *`, so validators,
-browser editors, and vscode.dev can fetch them directly. `v<major>.json` is
-cached for five minutes, while snapshots are cached as immutable for a year. See
-[Schema publishing](maintainers/schema-publishing.md) for the infrastructure
-details. CI verifies that every `$id` and `$ref` points to the schemas host and
-that the published set is complete.
+Each release adds its snapshots, and a stable release replaces each
+`v<major>.json`; old files are never deleted or changed. Every file is served
+with `Access-Control-Allow-Origin: *`, so validators, browser editors, and
+vscode.dev can fetch them directly. See
+[Schema publishing](maintainers/schema-publishing.md) for the hosting details.
+CI verifies that every `$id` and `$ref` points to the schemas host and that the
+published set is complete.
 
 TypeScript types for every document are available publicly from
-`@githubnext/projections/schemas` (see [Packages](contracts/packages.md)). These
-are the static types of the TypeBox definitions that generate the schemas, while
-the source definitions and generated `packages/schemas/<name>/v<version>.json`
-files stay in this repository's internal `packages/schemas/` workspace.
+`@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)).
+These are the static types of the TypeBox definitions that generate the schemas,
+while the source definitions and generated
+`packages/schemas/<name>/v<version>.json` files stay in this repository's
+internal `packages/schemas/` workspace.
 
 Editors backed by [SchemaStore](https://www.schemastore.org) match schemas by
 file path. Once the URLs are public, a catalog entry for projection definitions
@@ -121,7 +124,11 @@ the runtime validator together, so a hand-written type never stands in for a
 checked one.
 
 - **Published contracts** (`src/typebox`): the versioned documents listed above,
-  along with their `$id`s and reference pages.
+  along with their `$id`s and reference pages. They include every document the
+  CLI prints with `--json` or writes with `--output` (`cli/<name>/v0.json`, such
+  as `cli/sweep/v0.json` for `projections.sweep`), and
+  `packages/cli/test/json-output.test.mjs` validates the CLI's real output
+  against them, so a document's shape changes only with its schema.
 - **The local runner's API** (`src/runner`, exported as
   `@githubnext/projections-schemas/runner`): the responses from the Inspector
   service (`projections view` and [`serve --stdio`](runner/stdio-backend.md))
@@ -177,6 +184,8 @@ rules shared across all of them.
   and saved comparisons.
 - [Scenarios](contracts/scenarios.md) describes renderer and comparator fixture
   scenarios.
+- [Structural rules](contracts/structural-rules.md) specifies rules files, their
+  exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
 
@@ -203,7 +212,7 @@ Viewers render code spans in monospace and the surrounding prose in the body
 font (via the renderer kit's `Prose` component and the host's table and text
 views). Plain-text attributes like tooltips and accessible labels strip the
 backtick markers using `plainProse`, while plain-text outputs like the CLI's
-text view keep them. `@githubnext/projections/schemas` exports `proseSpans`,
+text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 `plainProse`, and `codeSpan` (which escapes a string into a single span).
 
 ## Trust
@@ -253,9 +262,9 @@ explaining why. Hosted views never load artifact-supplied renderers.
 ## One implementation, native and browser
 
 Both the native and browser Engines implement the same request/response contract
-(engine ABI version 0), exposing eight operations: `parse-json`, `decode`,
-`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, and
-`review`.
+(engine ABI version 0), exposing nine operations: `parse-json`, `decode`,
+`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, `review`,
+and `presence`.
 
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)
@@ -281,13 +290,28 @@ Both the native and browser Engines implement the same request/response contract
   different projections; `definition` (with the `differing` top-level fields)
   when their recorded definitions differ outside `presentation` (regardless of
   digests); or `components` when the definitions agree but the digests differ
-  because the declared sources' bytes changed. It is the single implementation
-  of that rule: the CLI calls `projections_engine::pairing`, JavaScript hosts
-  call `engine.pair(before, after)`, and the shared conformance corpus
+  because the bytes of the extractor's or comparator's declared sources changed.
+  It is the single implementation of that rule: the CLI calls
+  `projections_engine::pairing`, JavaScript hosts call
+  `engine.pair(before, after)`, and the shared conformance corpus
   (`packages/schemas/fixtures/conformance.json`) runs it both natively and in
   Wasm. Code outside the engine never compares digests or definitions on its
   own; the `no-restricted-syntax` rules in `tools/scripts/engine-contracts.mjs`
   flag any attempt to do so.
+- `presence` (`{before, after}`, reading only `presence`, `missingInputs`, and
+  whether `entities` or `relationships` has an item) says whether what two
+  extractions describe exists on each side and what the change did to it:
+  `{before, after, change, inferred}`. Each side is `present`, `absent`, or
+  `unknown`. `change` is `added`, `removed`, `absent` (on both sides),
+  `present`, or `unknown`. A side that omits `presence` is inferred `present`
+  when it has items and `absent` when it has none and names missing inputs, and
+  is otherwise unknown; `inferred` is true when either side was inferred (see
+  [presence](contracts/extractions.md#presence)). The CLI calls
+  `projections_engine::presence_change`, JavaScript hosts call
+  `engine.presence(before, after)`, and `presenceChange` in
+  `@githubnext/projections-schemas` mirrors it for callers that can't wait on
+  the engine; the shared conformance corpus holds all of them to the same
+  answers.
 
 - `vary` (`{before, after}`) compares two extractions of the same revision—such
   as a rerun—item by item by ID without matching. It returns

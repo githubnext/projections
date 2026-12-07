@@ -120,19 +120,21 @@ opening in a popover. You can inspect every breakpoint in Storybook at 1440,
 ### The stage
 
 Both at 1440×900 desktop and on an iPhone 13, the stage claims at least 80% of
-the view's height. Pane labels sit in 28px header bands above each pane (clipped
-with their layer in swipe mode) so they never cover content. In side-by-side
-mode, panes meet at a single `divider` hairline (`ProjectionStage`'s
-`paneEdge.between`, accounted for by `paneArrangement`; custom `paneEdge`
-configurations without it retain the 16px gutter). Swipe's divider
-(`.ph-swipe-handle`) styles its 1px line (`.ph-swipe-line`) and thumb outline
-with `--ph-swipe-edge` (accent by default) and thumb fill with
-`--ph-swipe-fill`, setting `data-dragging` and `data-focus-visible` so line and
-thumb update together. Side-by-side panes share selection styling and pulse
-counterparts (`data-projections-pulse`), with cross-pane connectors off unless
-enabled via `connector`. Notices and failure alerts stay visible underneath,
-while the active-view label (`[data-active-view]`) and comparator line
-(`.ph-comparator`) remain mounted and visually hidden.
+the view's height. Pane labels (`Before │ 2749e6e7 Add auth` on the left pane,
+`d0c4770e Fix parser │ After` on the right; see [the core guide](host-core.md))
+sit in 28px header bands above each pane (clipped with their layer in swipe
+mode) so they never cover content. In side-by-side mode, panes meet at a single
+`divider` hairline (`ProjectionStage`'s `paneEdge.between`, accounted for by
+`paneArrangement`; custom `paneEdge` configurations without it retain the 16px
+gutter). Swipe's divider (`.ph-swipe-handle`) styles its 1px line
+(`.ph-swipe-line`) and thumb outline with `--ph-swipe-edge` (accent by default)
+and thumb fill with `--ph-swipe-fill`, setting `data-dragging` and
+`data-focus-visible` so line and thumb update together. Side-by-side panes share
+selection styling and pulse counterparts (`data-projections-pulse`), with
+cross-pane connectors off unless enabled via `connector`. Notices and failure
+alerts stay visible underneath, while the active-view label
+(`[data-active-view]`) and comparator line (`.ph-comparator`) remain mounted and
+visually hidden.
 
 Views **fill their container's height** by default—give the container a definite
 height such as `height: 100dvh` (without one they fall back to a usable
@@ -160,6 +162,15 @@ in the renderer's vocabulary (`12 workspaces · 18 dependencies`) plus
 color-coded comparison deltas (`12 workspaces +1 −1`). Clicking a total or a
 delta (`+1` for added items) toggles `summaryFilter` to focus on those items
 (clicking again clears it).
+
+When a comparison adds or removes what the projection describes, such as a pull
+request that adds a workflow, the bar says so once, in the added or removed
+color, before the figures (`[data-summary-presence]`): "Added in this change · 7
+jobs" rather than "7 jobs +7". The figures then count the side that has it,
+without changes. A subject absent on both sides, or in a single extraction,
+leads with "Not in either revision" or "Not in this revision". The lead names no
+file, so the viewer shows it too, and it always stays in the bar rather than the
+"…" popover. PNG snapshots draw the same bar.
 
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures
@@ -272,7 +283,7 @@ and wrap them in `ScopedRoot`:
 | `InfoButton` | `projection`, `comparator?`, `diagnostics?` | About this projection. |
 | `FullscreenButton`, `useViewFullscreen` | `target`, `fullscreen?` | Full screen for an element, with a fixed-overlay fallback; share one `useViewFullscreen` state between buttons (say, one in More). |
 | `MoreMenu`, `MoreSection` | `children`, `label` | The "More" overflow dialog and its labeled sections. |
-| `PaneLabel` | `side`, `children`, `corner?` | A revision's label as a chip over a pane, for custom stages (from the core); `ProjectionStage` draws header bands, or chips overlaid on each pane's frame with `paneLabels: 'chips'`. |
+| `PaneLabel` | `side`, `children`, `corner?` | A revision's label as a chip over a pane, for custom stages (from the core): its side, a rule, then the revision, as every pane label reads; `ProjectionStage` draws header bands, or chips overlaid on each pane's frame with `paneLabels: 'chips'`. |
 | `LoadingStatus` | `label`, `description?`, `reducedMotion?`, `fill?` | A loading state centered in the box it stands in for (from the core). |
 | `DetailCard` | `projection`, `container`, `view?`, `onOpen?`, `evidenceLink?`, `beforeLabel?`, `renderDetails?`, `annotations?`, `sheetBelow?` | The selection's detail card over `container` (a positioned element around the stage), with the consumer slot (`.ph-details-slot`). |
 | `VariedList` | `varied` | A change's volatile values (`RowDetails.varied`), neutrally: path, old → new, within or beyond tolerance. |
@@ -329,6 +340,11 @@ props:
 
 - `annotations?: readonly TargetAnnotation[]` and
   `onAnnotationActivate?: (activation: AnnotationActivation) => void`.
+- `verification?: Verification`, a `projections.verification` document: the view
+  marks the items that break a structural rule, the summary bar counts the
+  violations as a filter toggle and opens the whole verification
+  (`VerificationPanel`, with the exceptions to update), and the detail card and
+  `RawDetails` list the rules the selected item breaks (`RuleViolations`).
 - `onSelectionChange?: (id: string | null, selection: ProjectionSelection | null) => void`
   fires on every selection change, including property paths.
 - `renderDetails?: (selection, projection) => ReactNode` appends custom content
@@ -357,6 +373,14 @@ host page and the UI never leak styles into each other. It ships with the
 Projector theme (see `packages/host/core/src/ui/components/README.md`) and
 forwards those tokens into renderer frames. `./styles.css` remains available as
 an alias for `./ui.css`.
+
+**Fonts.** The UI's type stacks start with Projector Sans and Projector Mono,
+the fonts renderers draw with, then fall back to system families. `ui.css`
+doesn't load them. To draw the chrome in them too, import the renderer SDK's
+`fonts.css` (`@githubnext/projections/renderer/fonts.css`) beside it, or add
+them with the `FontFace` API from their bytes, as the Inspector does: Chrome on
+a machine with no fonts installed fails a data-URL face declared in a linked
+stylesheet.
 
 **Surfaces and edges.** The default UI stacks the exact same elevation surfaces
 as renderers, backed by `defaultThemeTokens` in both light and dark modes

@@ -1,6 +1,7 @@
 import type {Static} from 'typebox'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
+import type {PresenceChange, PresenceSide} from './presence.js'
 import type {ChangeSchema, ComparisonSchema, ContextSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
 import type {
   DefaultComparatorSchema,
@@ -38,6 +39,8 @@ import type {ScenarioComparatorSchema, ScenarioSchema, ScenariosDocumentSchema} 
 // published JSON Schemas. This entry imports them as types only, so it never loads TypeBox at runtime.
 
 export {customComparator, isComparatorFile} from './comparator.js'
+export {extractionPresence, presenceChange} from './presence.js'
+export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
   comparisonModes,
   domainSchemas,
@@ -320,7 +323,8 @@ export interface ExtractionDocument extends Omit<Static<typeof ExtractionDocumen
 /** What a pull request's or a push's CI run extracted or compared. */
 export type ArtifactSubject = Static<typeof ArtifactSubjectSchema>
 /**
- * One projection in a CI artifact manifest: a `changed` or `unchanged` comparison, an `extracted` push extraction or
+ * One projection in a CI artifact manifest: a `changed` or `unchanged` comparison, an `extracted` extraction of the
+ * projected commit (a push's, or a pull request's merge commit without `compare`) or
  * a `head-only` or `base-only` extraction, at `path` with the SHA-256 of its file's bytes; or an `error`, with no
  * document and up to 20 diagnostics.
  */
@@ -366,8 +370,8 @@ export interface Variation {
   within: {collection: 'entities' | 'relationships'; id: string; path: string}[]
   /**
    * Everything else that differs: volatile values beyond tolerance, other fields (`/label`, `/data/<key>`),
-   * items in one run only (an empty path) and, without a collection or ID, `/schema`, `/vocabularies` or
-   * `/volatile`.
+   * items in one run only (an empty path) and, without a collection or ID, `/schema`, `/vocabularies`,
+   * `/volatile`, `/missingInputs` or `/presence`.
    */
   beyond: {collection?: 'entities' | 'relationships'; id?: string; path: string; reason: string}[]
 }
@@ -385,7 +389,7 @@ export interface PairingSide {
  * Whether two extractions can be compared (`ProjectionEngine.pair`): `same` when they come from one projection, one
  * definition and one version of its component code; otherwise why not: different projections, recorded definitions
  * that differ in the `differing` top-level fields (`presentation`, viewers' initial settings, never counts), or equal
- * definitions whose digests differ because the bytes of their declared component sources do.
+ * definitions whose digests differ because the bytes of their extractor's or comparator's declared sources do.
  */
 export type DefinitionPairing =
   | {pairing: 'same'}
@@ -419,12 +423,16 @@ export type EngineRequest =
   | {version: 0; operation: 'vary'; before: unknown; after: unknown}
   | {version: 0; operation: 'pair'; before: unknown; after: unknown}
   | {version: 0; operation: 'review'; comparison: unknown}
+  | {version: 0; operation: 'presence'; before: unknown; after: unknown}
   | {version: 0; operation: 'decode'; json: string}
   | {version: 0; operation: 'parse-json'; json: string}
 
 /** The engine's reply to one request: the operation's `result`, or at least one error diagnostic. */
 export type EngineResponse =
-  | {ok: true; result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | Json}
+  | {
+      ok: true
+      result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | PresenceChange | Json
+    }
   | {ok: false; diagnostics: Diagnostic[]}
 
 /**
@@ -465,6 +473,13 @@ export interface ProjectionEngine {
    * The one classification every host and the CLI use; read it here, never by counting `changes` yourself.
    */
   review: (comparison: Pick<Comparison, 'changes'>) => Promise<ComparisonReview>
+  /**
+   * Whether what two extractions describe exists on each side, and what the change did to it: `added`, `removed`,
+   * `absent` (on both sides), `present` or `unknown`. A side that omits `presence` is unknown unless it's inferred:
+   * `present` with items, `absent` with none and missing inputs (`inferred: true`). Rejects an `absent` side with items
+   * or without missing inputs. `presenceChange` is the same rule without the engine.
+   */
+  presence: (before: PresenceSide, after: PresenceSide) => Promise<PresenceChange>
   /** Runs the default comparator module and validates its result. */
   compare: (before: unknown, after: unknown, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Identity of the default comparator module this engine runs. */
@@ -543,3 +558,44 @@ export function escapeProse(text: string): string {
 export function codeSpan(text: string): string {
   return `\`${escapeProse(text)}\``
 }
+
+/**
+ * The documents the CLI prints with `--json` (or writes with `--output`), as their published schemas
+ * (`cli/<name>/v0.json`) type them.
+ */
+export type {
+  BatchResult,
+  Candidate,
+  CheckStep,
+  CliAdopt,
+  CliBatch,
+  CliCachePrune,
+  CliCheck,
+  CliDiagnostic,
+  CliDoctor,
+  CliError,
+  CliErrorReport,
+  CliExplore,
+  CliExtractor,
+  CliExtractors,
+  CliList,
+  CliPrepare,
+  CliPullRequest,
+  CliScreenshot,
+  CliSweep,
+  CliSweepLine,
+  CliValidation,
+  CliView,
+  CliWorkspaceClean,
+  CliWorkspaces,
+  EnvironmentReport,
+  ExtractorDescriptor,
+  InvalidDefinition,
+  SweepCell,
+  SweepChange,
+  SweepProjection,
+  Workspace,
+} from './typebox/cli.js'
+
+/** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
+export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'

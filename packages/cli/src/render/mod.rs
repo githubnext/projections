@@ -104,21 +104,78 @@ pub fn extraction(document: &Value) -> String {
             let _ = writeln!(out, "  {}", labels.relationship(relationship));
         }
     }
-    if entities.is_empty() && relationships.is_empty() {
+    // An absent subject's note already says why it shows nothing.
+    if entities.is_empty() && relationships.is_empty() && !crate::artifact::subject_absent(document) {
         let _ = writeln!(out, "\nThe extraction is empty.");
     }
     out
 }
 
+/// The longest a [`shown_path`] is, in characters: two of them and their commits stay well inside a comparison
+/// notice's 4096.
+const SHOWN_PATH: usize = 240;
+
+/// `path` as given, or for a longer one its end after `…`, which keeps its file name: at most [`SHOWN_PATH`]
+/// characters.
+pub fn shown_path(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    let count = text.chars().count();
+    if count <= SHOWN_PATH {
+        return text;
+    }
+    let tail: String = text.chars().skip(count - (SHOWN_PATH - 1)).collect();
+    format!("…{tail}")
+}
+
+/// A side of a comparison read from a file (`compare --before-extraction`):
+/// the file as given, and the commit it was extracted from when the extraction
+/// records one, such as "before.json (extracted from commit 1a2b3c4d5e6f)".
+/// Extractor output supplied with `-p` records only the definition's revision,
+/// so it is named by its file alone.
+pub fn saved_side(file: &str, document: &Value) -> String {
+    let provenance = &document["provenance"];
+    let supplied = provenance["limitations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|limitation| text(limitation).starts_with("Supplied as extractor output"));
+    let revision = &provenance["revision"];
+    let commit = short(text(&revision["commit"]));
+    if supplied {
+        format!("{file} (extractor output)")
+    } else if commit.is_empty() {
+        file.to_owned()
+    } else if revision["kind"] != "working-tree" {
+        format!("{file} (extracted from commit {commit})")
+    } else if revision["dirty"] == true {
+        format!("{file} (extracted from uncommitted changes on {commit})")
+    } else {
+        format!("{file} (extracted from the working tree at {commit})")
+    }
+}
+
 /// Steps in presentation order, each with its changes and summaries.
 pub fn comparison(document: &Value, notices: &[String]) -> String {
+    comparison_of(document, notices, None)
+}
+
+/// [`comparison`], with each side named as given (see [`saved_side`]) rather
+/// than by the revision its provenance records.
+pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, &str)>) -> String {
     let (before, after) = (&document["before"], &document["after"]);
     let comparison = &document["comparison"];
     let changes = comparison["changes"].as_array().cloned().unwrap_or_default();
     let steps = comparison["steps"].as_array().cloned().unwrap_or_default();
     let mut out = String::new();
     let _ = writeln!(out, "{}", heading(before));
-    let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+    match sides {
+        Some((was, now)) => {
+            let _ = writeln!(out, "Comparing {was} with {now}.");
+        }
+        None => {
+            let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+        }
+    }
     let comparator = &document["comparator"];
     let _ = writeln!(
         out,
@@ -129,12 +186,40 @@ pub fn comparison(document: &Value, notices: &[String]) -> String {
     for notice in notices {
         let _ = writeln!(out, "Note: {notice}");
     }
+    // A change that adds or removes what the projection describes changes every item: said once, not counted.
+    let presence = crate::artifact::presence_summary(document);
     if changes.is_empty() {
-        let _ = writeln!(out, "\nNo changes.");
+        let _ = writeln!(out, "\n{}", presence.as_deref().unwrap_or("No changes."));
         return out;
     }
+    if let Some(presence) = presence {
+        let _ = writeln!(out, "{presence}");
+    } else {
+        write_counts(&mut out, &changes, steps.len());
+    }
+    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
+    for (index, step) in steps.iter().enumerate() {
+        let mut title = format!("\nStep {} of {}", index + 1, steps.len());
+        if let Some(kind) = step["kind"].as_str() {
+            let _ = write!(title, " ({kind})");
+        }
+        if let Some(summary) = step["summary"].as_str() {
+            let _ = write!(title, ": {summary}");
+        }
+        let _ = writeln!(out, "{title}");
+        for id in step["changes"].as_array().into_iter().flatten() {
+            if let Some(change) = by_id.get(text(id)) {
+                let _ = writeln!(out, "  {}", describe(change, &before["extraction"], &after["extraction"]));
+            }
+        }
+    }
+    out
+}
+
+/// A comparison's changes counted by status: `3 changes in 2 steps: 2 added, 1 removed.`
+fn write_counts(out: &mut String, changes: &[Value], steps: usize) {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for change in &changes {
+    for change in changes {
         *counts.entry(text(&change["status"])).or_default() += 1;
     }
     let summary = ["added", "removed", "modified", "unchanged"]
@@ -154,25 +239,8 @@ pub fn comparison(document: &Value, notices: &[String]) -> String {
         out,
         "{} in {}: {summary}.",
         plural(changes.len(), "change", "changes"),
-        plural(steps.len(), "step", "steps")
+        plural(steps, "step", "steps")
     );
-    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
-    for (index, step) in steps.iter().enumerate() {
-        let mut title = format!("\nStep {} of {}", index + 1, steps.len());
-        if let Some(kind) = step["kind"].as_str() {
-            let _ = write!(title, " ({kind})");
-        }
-        if let Some(summary) = step["summary"].as_str() {
-            let _ = write!(title, ": {summary}");
-        }
-        let _ = writeln!(out, "{title}");
-        for id in step["changes"].as_array().into_iter().flatten() {
-            if let Some(change) = by_id.get(text(id)) {
-                let _ = writeln!(out, "  {}", describe(change, &before["extraction"], &after["extraction"]));
-            }
-        }
-    }
-    out
 }
 
 /// Each result of a batch, separated by headings.
@@ -200,6 +268,7 @@ pub fn batch(document: &Value) -> String {
             }
             out.push_str(&extraction(document));
         }
+        out.push_str(&crate::verification::batch_item(result));
     }
     let failed = document["failed"].as_u64().unwrap_or_default();
     let _ = writeln!(
@@ -209,4 +278,47 @@ pub fn batch(document: &Value) -> String {
         plural(results.len(), "projection", "projections")
     );
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_saved_side_is_its_file_and_the_commit_it_was_extracted_from() {
+        let commit = "1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b";
+        let saved = |revision: Value| json!({"provenance": {"revision": revision}});
+        assert_eq!(
+            saved_side("a.json", &saved(json!({"kind": "commit", "commit": commit}))),
+            "a.json (extracted from commit 1a2b3c4d5e6f)"
+        );
+        assert_eq!(
+            saved_side(
+                "clean.json",
+                &saved(json!({"kind": "working-tree", "commit": commit, "dirty": false}))
+            ),
+            "clean.json (extracted from the working tree at 1a2b3c4d5e6f)"
+        );
+        assert_eq!(
+            saved_side(
+                "dirty.json",
+                &saved(json!({"kind": "working-tree", "commit": commit, "dirty": true}))
+            ),
+            "dirty.json (extracted from uncommitted changes on 1a2b3c4d5e6f)"
+        );
+        assert_eq!(saved_side("bare.json", &json!({})), "bare.json");
+        let supplied = json!({"provenance": {"revision": {"kind": "working-tree", "commit": commit, "dirty": true},
+            "limitations": ["Supplied as extractor output in raw.json; no extractor ran, so the revision names only the definition's."]}});
+        assert_eq!(saved_side("raw.json", &supplied), "raw.json (extractor output)");
+    }
+
+    #[test]
+    fn a_long_path_is_shown_by_its_end() {
+        assert_eq!(shown_path(std::path::Path::new("saved/a.json")), "saved/a.json");
+        let long = format!("{}/before.json", "deep/".repeat(200));
+        let shown = shown_path(std::path::Path::new(&long));
+        assert_eq!(shown.chars().count(), SHOWN_PATH);
+        assert!(shown.starts_with('…') && shown.ends_with("/before.json"), "{shown}");
+    }
 }

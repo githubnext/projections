@@ -203,8 +203,17 @@ export const PresentationSettingsSchema = define(
         }),
       ),
       kinds: Type.Optional(KindsSchema),
+      versionAttributes: Type.Optional(
+        Type.Array(Type.String({minLength: 1, maxLength: 64}), {
+          minItems: 1,
+          maxItems: 16,
+          uniqueItems: true,
+          description:
+            'The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it.',
+        }),
+      ),
     },
-    {description: 'Initial host and renderer settings for viewers. Viewers can still change them.'},
+    {description: 'Initial host and renderer settings for viewers, and how a sweep ranks the projection. Viewers can still change them.'},
   ),
 )
 
@@ -233,6 +242,21 @@ export const DefinitionSchema = define(
       execution: Type.Optional(
         Closed({
           timeoutMs: Type.Optional(Type.Integer({minimum: 1, maximum: 300_000})),
+          maxOutputBytes: Type.Optional(
+            Type.Integer({
+              minimum: 1,
+              maximum: 134_217_728,
+              description:
+                'The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728).',
+            }),
+          ),
+          maxEntities: Type.Optional(
+            Type.Integer({
+              minimum: 1,
+              maximum: 250_000,
+              description: 'The most entities the extraction may hold: 50,000 by default, at most 250,000.',
+            }),
+          ),
           environment: Type.Optional(Type.Array(Type.String({pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}), {uniqueItems: true})),
           network: Type.Optional(Type.Boolean()),
           reproducibility: Type.Optional(ReproducibilityLevel),
@@ -244,6 +268,24 @@ export const DefinitionSchema = define(
               description:
                 "Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory.",
             }),
+          ),
+          buildOutputs: Type.Optional(
+            Type.Array(
+              Type.String({
+                minLength: 1,
+                maxLength: 1024,
+                pattern: '^(?!/)(?!.*\\\\)(?!.*//)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$',
+              }),
+              {
+                minItems: 1,
+                maxItems: 50,
+                uniqueItems: true,
+                description:
+                  "Globs, relative to the definition's project, naming files an earlier build step produces rather than files the repository tracks, such as `target/rewrite/datatables/**/*.csv`. " +
+                  "Extracted in place, they're read from disk even when Git ignores them; elsewhere they're only there when the environment's prepare steps produce them. " +
+                  'When a glob matches no file, the extraction fails as unavailable instead of describing a revision without them.',
+              },
+            ),
           ),
         }),
       ),

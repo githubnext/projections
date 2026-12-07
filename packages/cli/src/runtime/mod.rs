@@ -2,6 +2,7 @@
 //! where it is cheapest and still trustworthy, and compares the results.
 
 mod batch;
+mod build_outputs;
 mod capture;
 mod compare;
 mod components;
@@ -12,23 +13,37 @@ mod document;
 mod entries;
 mod environment;
 mod extract;
+mod freshness;
 mod identity;
+mod install;
+mod install_report;
+pub mod limits;
+mod listing;
+mod output;
 mod own_files;
 mod placement;
 mod portable;
-mod process;
+pub(crate) mod process;
 mod revision;
+pub mod sizes;
 mod temporary;
+mod unprepared;
 mod upstream;
+mod verify;
 
 pub use batch::{DefinitionChoice, batch_document};
+pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::invalid_summary;
-pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
-pub use extract::{definition_scope, determinism, effective_scope};
+pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code, error_line};
+pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
+pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
+pub(crate) use install_report::unavailable_for;
+pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
+pub use verify::{RulesSource, Verify, canonical_inputs, rules_paths, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,
@@ -102,6 +117,9 @@ pub struct Runner {
     /// Hand extractors no generation store snapshot, so every generated
     /// value is generated again (`--regenerate`).
     regenerate: bool,
+    /// The commits whose own Node packages couldn't be installed since they were last taken
+    /// ([`Runner::take_install_failures`]), shared by every runner detached from this one.
+    install_failures: Arc<Mutex<Vec<InstallFailure>>>,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -165,7 +183,14 @@ impl Runner {
             listener: None,
             toolchain: Arc::new(std::sync::OnceLock::new()),
             regenerate: false,
+            install_failures: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    /// The commits whose own Node packages couldn't be installed since this was last called, each once, so the
+    /// command that ran them can say why once ([`install_notices`]) rather than per extraction.
+    pub fn take_install_failures(&self) -> Vec<InstallFailure> {
+        std::mem::take(&mut *self.install_failures.lock().unwrap_or_else(|error| error.into_inner()))
     }
 
     /// Hands extractors no snapshot of the generation store (`--regenerate`):
@@ -302,7 +327,17 @@ impl Runner {
     /// Adds trial definitions (each validated) that every revision defines
     /// unless its own definitions use the same ID: explore's candidates.
     pub fn with_trials(mut self, trials: Vec<Value>) -> Result<Self> {
-        let trials = trials.iter().map(artifact::validate_definition).collect::<Result<Vec<_>>>()?;
+        let trials = trials
+            .iter()
+            .map(|trial| {
+                artifact::validate_definition(trial).with_context(|| {
+                    format!(
+                        "The trial definition {} is invalid",
+                        trial["id"].as_str().unwrap_or("without an ID")
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
         self.trials = Arc::new(trials);
         Ok(self)
     }
@@ -381,9 +416,10 @@ impl Runner {
         Ok(())
     }
 
-    fn require_trust(&self, definition: &Value) -> Result<()> {
+    /// Fails without --trust when `definition`'s extractor runs repository code, on `revisions`.
+    fn require_trust(&self, definition: &Value, revisions: TrustRequired) -> Result<()> {
         if !self.trust && extractors::requires_trust(definition) {
-            return Err(TrustRequired.into());
+            return Err(revisions.into());
         }
         Ok(())
     }
@@ -430,7 +466,20 @@ impl Runner {
         }
     }
 
+    /// Records what a process wrote, for a job's report: its stderr, and the
+    /// start of its stdout, which for an extractor is the extraction, as large
+    /// as its definition allows, and kept in the document anyway.
     pub fn record_output(&self, reference: &str, stdout: &str, stderr: &str) {
+        const KEPT: usize = 1024 * 1024;
+        let stdout = if stdout.len() > KEPT {
+            let mut end = KEPT;
+            while !stdout.is_char_boundary(end) {
+                end -= 1;
+            }
+            format!("{}\n[truncated]\n", &stdout[..end])
+        } else {
+            stdout.to_owned()
+        };
         self.outputs
             .lock()
             .expect("output lock")
@@ -453,9 +502,13 @@ impl Runner {
 
 /// The current time in UTC, to the second: `2026-01-31T12:00:00Z`.
 pub fn utc_now() -> String {
-    let seconds = std::time::SystemTime::now()
+    utc(std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs()) as i64;
+        .map_or(0, |elapsed| elapsed.as_secs()) as i64)
+}
+
+/// A Unix time in UTC, to the second: `2026-01-31T12:00:00Z`.
+pub fn utc(seconds: i64) -> String {
     let (days, time) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
     // Howard Hinnant's civil-from-days.
     let z = days + 719_468;

@@ -3,6 +3,7 @@ import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
 import type {Alignment} from './alignment.js'
 import type {LayoutBlock} from './blocks.js'
+import type {LayoutWrap} from './wraps.js'
 
 /** Code-unit order, the same order the Engine uses for IDs. */
 export function compareIds(left: string, right: string): number {
@@ -42,6 +43,18 @@ export interface GraphLayout {
    * into the block's in face, one from its out face to each target, shared by every card in it.
    */
   blocks: Map<string, LayoutBlock>
+  /**
+   * Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a
+   * block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come
+   * in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`).
+   */
+  wraps: Map<string, LayoutWrap>
+  /**
+   * The space from one column line to the next on the grid a top-to-bottom layout (or a left-to-right one whose cards
+   * share one height) snaps its cards to, or undefined for a layout that keeps ELK's placement (see
+   * `GraphLayoutOptions.columnPitch`).
+   */
+  columnPitch?: number
   /** Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). */
   junctions: Point[]
   /** Edges routed through a junction. */
@@ -82,6 +95,15 @@ export interface GraphLayoutOptions {
   /** The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. */
   orientation?: 'vertical' | 'horizontal'
   /**
+   * Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit
+   * nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain
+   * from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run.
+   * Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions
+   * (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers
+   * either way.
+   */
+  layering?: 'balanced' | 'depth'
+  /**
    * Group unambiguous containment-only entities into compound boundaries:
    * `true` for `module`s (architecture), or the entity kinds that may become
    * boundaries (infrastructure: modules, resource groups, parent resources).
@@ -95,7 +117,7 @@ export interface GraphLayoutOptions {
   /**
    * Route each complete shared-prerequisite stage (two or more sources that
    * each precede exactly the same two or more targets) through one join/split
-   * point (DAGs).
+   * point (DAGs). Ignored by `layering: 'depth'`.
    */
   junctions?: boolean
   /**
@@ -105,6 +127,18 @@ export interface GraphLayoutOptions {
    * keep their union's blocks.
    */
   blocks?: ReadonlyMap<string, readonly string[]>
+  /**
+   * The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom
+   * layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with
+   * `hints`, which keep their rows), so a transition's steps keep their union's.
+   */
+  wraps?: ReadonlyMap<string, LayoutWrap>
+  /**
+   * The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and
+   * count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are
+   * narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places.
+   */
+  columnPitch?: number
   /**
    * Where cards were in a reference layout. ELK then keeps that order within
    * each layer (semi-interactive crossing minimization) and still minimizes

@@ -186,15 +186,15 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
 
   // The agent shows another mode and selects an item: the page follows and says so.
-  expect((await control('control/show', {mode: 'side-by-side', entity: 'workspace:b'})).status).toBe(200)
-  await expect.poll(async () => (await state()).page?.selection, {timeout: 15_000}).toBe('workspace:b')
+  expect((await control('control/show', {mode: 'side-by-side', entity: 'workspace:./packages/b'})).status).toBe(200)
+  await expect.poll(async () => (await state()).page?.selection, {timeout: 15_000}).toBe('workspace:./packages/b')
   expect((await state()).page?.mode).toBe('side-by-side')
 
   // A second page shows the same, and what the person does in it mirrors to the first.
   const second = await context.newPage()
   await second.goto(url)
   await expect
-    .poll(async () => (await state()).views.filter(view => view.selection === 'workspace:b').length, {
+    .poll(async () => (await state()).views.filter(view => view.selection === 'workspace:./packages/b').length, {
       timeout: 30_000,
     })
     .toBe(2)
@@ -205,7 +205,7 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
 
   // The agent reads what the person sees and did, through the same tool VS Code's agent calls.
   const current = await currentView()
-  expect(current.content[0].text).toContain('[workspace:b]')
+  expect(current.content[0].text).toContain('[workspace:./packages/b]')
   expect(current.structuredContent.mode).toBe('swipe')
   expect(current.structuredContent.pages).toBe(2)
 
@@ -772,13 +772,17 @@ test('the person pins the projections pane from the title, and closes it back to
   const trigger = header.getByRole('button', {name: 'Package map, switch projection'})
   await expect(trigger).toBeVisible({timeout: 30_000})
 
-  // The menu's last option, after its projections, pins the pane: the arrow keys reach it.
+  // The menu's last option, after its projections, pins the pane: the arrow keys reach it. The search takes focus a
+  // frame after the menu opens; until then the keys reach the title, where Enter closes the menu again.
   await trigger.focus()
   await page.keyboard.press('ArrowDown')
   const dialog = page.getByRole('dialog', {name: 'Switch projection'})
-  for (let step = 0; step < 3 && (await dialog.locator('[data-pin-pane][aria-selected="true"]').count()) === 0; step++) {
+  await expect(dialog.getByRole('combobox', {name: 'Find a projection'})).toBeFocused()
+  const pin = dialog.getByRole('option', {name: 'Pin projections pane'})
+  for (let step = 0; step < 3 && (await pin.getAttribute('aria-selected')) !== 'true'; step++) {
     await page.keyboard.press('ArrowDown')
   }
+  await expect(pin).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
 
   // A navigation landmark at the page's start, 240px wide, its current projection focused; the title is the title alone.

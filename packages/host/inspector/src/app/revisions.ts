@@ -1,4 +1,4 @@
-import type {Diagnostic, ExtractionDocument} from '@githubnext/projections-schemas'
+import type {Diagnostic, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
 import {formatRevisionLabel, revisionAge, type ExtractionChoice} from '@githubnext/projections-host'
 import type {InspectorResultIdentity} from '../control.js'
 import type {InspectorRevision} from '../types.js'
@@ -53,6 +53,16 @@ function suppliedFile(document: ExtractionDocument): string | undefined {
   return (path.split(/[\\/]/u).pop() ?? '') || 'Supplied extraction'
 }
 
+/**
+ * The label of a comparison's side in a picture of it: as a pair picker names it (`choiceLabel`, without the age, which
+ * would date the picture) when its commit's `subject` is known, else `revisionLabel`'s.
+ */
+export function sideLabel(document: ExtractionDocument, subject: string | undefined): string {
+  const revision = document.provenance.revision
+  if (!subject || revision.kind === 'working-tree' || suppliedFile(document)) return revisionLabel(document)
+  return choiceLabel(revision.ref, document, [{commit: revision.commit, title: subject}])
+}
+
 /** The label of an extraction, for example `HEAD~1 · 1a2b3c4d`, `Working tree` or the file it was supplied in. */
 export function revisionLabel(document: ExtractionDocument): string {
   const revision = document.provenance.revision
@@ -92,6 +102,12 @@ export interface RowState {
   ms?: number
   error?: string
   document?: ExtractionDocument
+  /** What enforcing the projection's structural rules found in `document`, when it has a rules file. */
+  verification?: Verification | undefined
+  /** Why the projection's structural rules couldn't be enforced on `document`. */
+  verificationError?: string | undefined
+  /** What the job that extracted `document` noted, such as that the projection's files changed while it read them. */
+  notices?: readonly string[] | undefined
   /** The definition revision it applied. */
   definition?: string
 }

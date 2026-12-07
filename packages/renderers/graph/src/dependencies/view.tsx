@@ -1,13 +1,14 @@
 import {useEffect, useMemo, useState} from 'react'
-import {countText, entityKindLine, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {GraphCanvas, graphCanvasControls, useSummaryNouns, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
-import {versionOf, versionStatus} from './versions.js'
+import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
+import {rootChanges} from './project-data.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
 export const dependencyControls: readonly RendererControl[] = [
@@ -57,13 +58,17 @@ export function DependencyGraph(props: RendererProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
-  const view = useMemo(() => dependencyView(model, schedule, all ? 'all' : expanded, paths), [model, schedule, all, expanded, paths])
+  const view = useMemo(
+    () => dependencyView(model, schedule, all ? 'all' : expanded, paths, whole),
+    [model, schedule, all, expanded, paths, whole],
+  )
   const emphasis = useMemo(
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
     [view.schedule, progress, highlighting, props.pane],
   )
   const {diff, locale} = props
-  // A project folded into its framework's card is that card: selected, focused and found by the host there.
+  // A row drawn on another's card (a project on its framework's, churn on its owner's) is that card: selected,
+  // focused and found by the host there.
   const onCard = (id: string) => view.folded.get(id) ?? id
   const selectedId = props.selectedId && onCard(props.selectedId)
   // A new request only when the host's or the fold changes: the canvas frames a focus once per request.
@@ -91,7 +96,7 @@ export function DependencyGraph(props: RendererProps) {
     rest.delete(owner)
     setExpanded(rest)
     // A selected package the collapse hides is no longer selected.
-    if (selectedId && !shows(dependencyView(model, schedule, rest, paths), selectedId)) onSelect(null)
+    if (selectedId && !shows(dependencyView(model, schedule, rest, paths, whole), selectedId)) onSelect(null)
   }
   // A summary card names what it opens or closes: `Collapse 6 transitive packages of body-parser`.
   const syntheticAction = (entity: Entity) => {
@@ -105,12 +110,13 @@ export function DependencyGraph(props: RendererProps) {
       expanded: open,
     }
   }
-  // A package with dependents beyond the one its path comes from says how many on its kind line.
+  // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
+  // this view shows, so it is context, not the package's change (see `KindLineText.context`).
   const kindLine = useMemo(
     () => (entity: Entity) => {
       const others = view.otherDependents.get(entity.id)?.length
       return others !== undefined && others !== 0
-        ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`}
+        ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`, context: true}
         : undefined
     },
     [view.otherDependents, locale],
@@ -139,10 +145,17 @@ export function DependencyGraph(props: RendererProps) {
       emphasis={emphasis}
       onSelect={select}
       orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : (versionOf(entity) ?? foldedFramework(entity)))}
+      detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
-      describeStatus={diff ? bumpStatus : versionStatus}
+      describeStatus={node => {
+        // A card holding folded changes says how many, in place of a status of its own.
+        const count = view.held.get(node.id)
+        if (count !== undefined) return heldStatus(count, locale)
+        return diff ? bumpStatus(node) : versionStatus(node)
+      }}
+      holdsChanges={id => view.held.has(id)}
+      changedFields={rootChanges}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}
@@ -154,6 +167,18 @@ export function DependencyGraph(props: RendererProps) {
 
 function shows(view: DependencyView, id: string) {
   return view.model.entities.some(row => row.id === id) || view.model.relationships.some(row => row.id === id)
+}
+
+/** What an unchanged card holding changed packages folded into it says: `1 change below`, in the modified hue. */
+function heldStatus(count: number, locale: string | undefined): StatusPart[] {
+  return [
+    {
+      status: 'modified',
+      glyph: statusGlyphs.modified,
+      icon: statusIcons.modified,
+      label: `${countText(count, 'change', 'changes', locale)} below`,
+    },
+  ]
 }
 
 function bumpStatus(change: Parameters<typeof versionStatus>[0]) {

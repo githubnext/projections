@@ -1,4 +1,5 @@
 @import '@githubnext/projections-renderer-sdk/icons.css';
+@import '@githubnext/projections-renderer-sdk/fonts.css';
 
 /*
  * Renderer kit base styles: the shared look, for any renderer, with or without React. Every visual value comes from

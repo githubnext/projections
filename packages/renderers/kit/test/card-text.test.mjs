@@ -7,6 +7,8 @@ import {
   cardIconNames,
   cardIconRoom,
   cardLabelLines,
+  cardTextMetrics,
+  cardTextWidth,
   cardWidthRange,
   comparisonModel,
   createGraphTransition,
@@ -29,15 +31,15 @@ const one = (fields = {}) => ({after: {id: 'a', kind: 'service', label: 'api', .
 test('a card is as wide as its text needs, between the narrowest and widest card', () => {
   // Short text: the narrowest card.
   assert.equal(graphCardWidth(one()), cardWidthRange.min)
-  // A label in monospace: 7.4 units a character at the default size, between 16-unit insets, rounded up to 4.
-  assert.equal(graphCardWidth(one({label: 'payments-gateway-v2'})), Math.ceil((32 + 19 * 7.4) / 4) * 4)
+  // A label in monospace: 7.5 units a character at the default size, between 16-unit insets, rounded up to 4.
+  assert.equal(graphCardWidth(one({label: 'payments-gateway-v2'})), Math.ceil((32 + 19 * 7.5) / 4) * 4)
   // A kind line with its note, and the detail at its right.
   const kindLine = () => ({text: 'Workspace', note: '+2'})
   const detail = () => '10.12.4'
   const width = graphCardWidth(one(), {kindLine, detail})
-  assert.equal(width, Math.ceil((32 + 9 * 6.6 + ' · +2'.length * 6.6 + 8 + 7 * 7.4) / 4) * 4)
+  assert.equal(width, Math.ceil((32 + 9 * 6.6 + ' · +2'.length * 6.6 + 8 + 7 * 7.5) / 4) * 4)
   // A file's text starts after its icon.
-  assert.equal(graphCardWidth({after: {id: 'f', kind: 'file', label: 'src/gateway.ts'}}), Math.ceil((40 + 14 * 7.4 + 16) / 4) * 4)
+  assert.equal(graphCardWidth({after: {id: 'f', kind: 'file', label: 'src/gateway.ts'}}), Math.ceil((40 + 14 * 7.5 + 16) / 4) * 4)
   // Longer text is cut at the widest card.
   assert.equal(graphCardWidth(one({label: 'x'.repeat(60)})), cardWidthRange.max)
   // A smaller type size needs less room: VS Code's 11 px over the default 12.
@@ -84,18 +86,19 @@ test('a label wraps after its dots onto as many lines as it may, on a card no wi
   assert.equal(wrappedLabelRoom(name, widest), widest)
   // So a card of long dotted names is narrower than the widest card, and one that may not wrap is the widest.
   const row = {after: {id: 'p', kind: 'package', label: name}}
-  assert.equal(graphCardWidth(row, {labelLines: 3}), Math.ceil((32 + 21 * 7.4) / 4) * 4)
+  assert.equal(graphCardWidth(row, {labelLines: 3}), Math.ceil((32 + 21 * 7.5) / 4) * 4)
   assert.equal(graphCardWidth(row), cardWidthRange.max)
   // A file's path stays on one line.
   const file = {after: {id: 'f', kind: 'file', label: `src/${'nested/'.repeat(6)}gateway.ts`}}
   assert.equal(graphCardWidth(file, {labelLines: 3}), graphCardWidth(file))
 })
 
-test('text cut short keeps its start, and a kind line its end', () => {
+test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')
-  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), '…/extensions')
-  assert.equal(kindText('aws_secretsmanager_secret_version', 12), '…ret_version')
+  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), 'Microsoft.Compute/vir…')
+  assert.equal(kindText('aws_secretsmanager_secret_version', 12), 'aws_secrets…')
+  assert.equal(kindText('Service', 12), 'Service')
 })
 
 test('cards keep one width through a transition, and one revision has no status footer', async () => {
@@ -141,7 +144,7 @@ test('badges wrap into rows within the card, a lone overlong one ends in an elli
     ],
   )
   assert.equal(toned[0].width, Math.round(6 * 7 * 1e6) / 1e6 + 2 * badgeMetrics.inset + badgeMetrics.icon + badgeMetrics.iconGap)
-  assert.equal(toned[2].width, 3 * 7.4)
+  assert.equal(toned[2].width, 3 * 7.5)
   // A card with two rows of badges is laid out two rows taller in every frame of a transition.
   const doc = tags =>
     extraction('graph/v0', [entity('a', 'service', {data: {tags}}), entity('b', 'service')], [relationship('r', 'a', 'b', 'calls')])
@@ -193,4 +196,112 @@ test('the graph renderer docs list exactly the card icons', () => {
     [...listed.matchAll(/\x60([a-z0-9-]+)\x60/gu)].map(match => match[1]),
     cardIconNames,
   )
+})
+
+test("a card's kind line and note never run into a long detail at its right", async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const leftPad = {id: 'package:left-pad', kind: 'external-package', label: 'left-pad'}
+  const layout = (note, detail, width = cardWidthRange.max) => {
+    const node = {id: leftPad.id, after: leftPad, x: 0, y: 0, width, height: 60, opacity: 1, local: 1, group: false, status: 'unchanged'}
+    const drawing = {props: {textScale: 1, detail: () => detail, labelLines: 1}, kindOf: () => ({text: 'Package', identifier: false, note})}
+    return cardLinesLayout(node, leftPad, drawing, false)
+  }
+  for (const [note, detail] of [
+    ['+12 dependents', '1.0.0-alpha.20240101+build'],
+    ['+3 dependents', '10.0.0-preview.7.25380.108'],
+    ['', '0.0.0-insiders.20250101.abcdef'],
+    ['+1 dependent', '2.1.0'],
+  ]) {
+    const text = layout(note, detail)
+    const kindLine = cardTextWidth(text.kindShown, 'prose') + (text.note ? cardTextWidth(` · ${text.note}`, 'prose') : 0)
+    const detailWidth = cardTextWidth(text.shownDetails[1], 'mono')
+    assert.ok(
+      text.kindLeft + kindLine + cardTextMetrics.detailGap + detailWidth <= text.textRight + 0.01,
+      `${note} beside ${detail}: ${text.kindShown}${text.note ? ` · ${text.note}` : ''} | ${text.shownDetails[1]}`,
+    )
+    // What is cut short is whole in the card's tooltip.
+    if (text.note !== note) assert.ok(text.whole.includes(note), note)
+  }
+  // A version that leaves room keeps the kind line whole.
+  const roomy = layout('+1 dependent', '1.0')
+  assert.deepEqual([roomy.kindShown, roomy.note, roomy.shownDetails[1]], ['Package', '+1 dependent', '1.0'])
+})
+
+test("a kind line's note marks as context only the renderer's note about the view, never Inferred", () => {
+  const kind = {text: 'Package', note: '+3 dependents', context: true}
+  const notes = card =>
+    card.lines
+      .filter(line => line.className === 'node-kind')
+      .map(line => line.spans.filter(span => span.tone === 'note').map(span => [span.text, Boolean(span.context)]))
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred'}
+  assert.deepEqual(notes(diffCardText({after: inferred, kind, width: 400})), [
+    [
+      [' · +3 dependents', true],
+      [' · Inferred', false],
+    ],
+  ])
+  // A kind cut short puts its note on a line of its own: a line of context alone.
+  const long = {...kind, text: 'Package'.repeat(20)}
+  const own = diffCardText({after: {...inferred, confidence: undefined}, kind: long}).lines.findLast(line => line.className === 'node-kind')
+  assert.deepEqual(own.spans, [{text: '+3 dependents', tone: 'note', context: true}])
+  // With Inferred, which fits beside the kind as it would without the count, the count alone goes below.
+  assert.deepEqual(notes(diffCardText({after: inferred, kind: long})).slice(-2), [[[' · Inferred', false]], [['+3 dependents', true]]])
+  // What isn't context reads as the same card's note without the count, in either layout.
+  const kept = card =>
+    notes(card).map(line =>
+      line
+        .filter(([, context]) => !context)
+        .map(([text]) => text)
+        .join(''),
+    )
+  // A kind that fills its line puts the note on a line of its own with or without the count.
+  const full = {...kind, text: 'P'.repeat(17)}
+  assert.deepEqual(kept(diffCardText({after: inferred, kind: full})), kept(diffCardText({after: inferred, kind: {text: full.text}})))
+  assert.deepEqual(
+    kept(diffCardText({after: inferred, kind, width: 400})),
+    kept(diffCardText({after: inferred, kind: {text: kind.text}, width: 400})),
+  )
+})
+
+test("a kind line's count about the view moves nothing else on the card, at any width", () => {
+  // `Inferred` and the detail sit where they would without the count: the count follows them where it fits, else takes
+  // a line of its own, so a count that comes and goes between views changes nothing but itself.
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred', data: {version: '18.2.0'}}
+  const kept = card =>
+    card.lines
+      .filter(line => line.className === 'node-kind' || line.className === 'node-detail')
+      .map(line => ({
+        y: line.y,
+        text: line.spans
+          .filter(span => !span.context)
+          .map(span => span.text)
+          .join(''),
+      }))
+      .filter(line => line.text)
+  const detail = item => item.data?.version
+  for (const width of [160, 184, 200, 216, 232, 248, 280, 320, 400]) {
+    for (const extra of [{}, {detail}]) {
+      const counted = diffCardText({after: inferred, kind: {text: 'Package', note: '+3 dependents', context: true}, width, ...extra})
+      const plain = diffCardText({after: inferred, kind: {text: 'Package'}, width, ...extra})
+      assert.deepEqual(kept(counted), kept(plain), `width ${width}${extra.detail ? ', with a detail' : ''}`)
+    }
+  }
+})
+
+test("in a progress mode, a kind line's count about the view leaves the rest of its note as it is without the count", async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred'}
+  const layout = (kind, width) => {
+    const node = {id: inferred.id, after: inferred, x: 0, y: 0, width, height: 60, opacity: 1, local: 1, group: false, status: 'unchanged'}
+    const drawing = {props: {textScale: 1, detail: () => '18.2.0', labelLines: 1}, kindOf: () => kind}
+    return cardLinesLayout(node, inferred, drawing, false)
+  }
+  // What the checks read of the note: what isn't context.
+  const kept = text => text.note.slice(text.noteContext && text.noteContext + 3)
+  for (let width = cardWidthRange.min; width <= cardWidthRange.max; width += 8) {
+    const counted = layout({text: 'Package', note: '+3 dependents', context: true}, width)
+    const plain = layout({text: 'Package'}, width)
+    assert.equal(kept(counted), plain.note, `width ${width}: ${counted.note}`)
+    assert.deepEqual(counted.whole, plain.whole, `width ${width}`)
+  }
 })

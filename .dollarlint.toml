@@ -7,7 +7,8 @@
 exclude = [
   # Third-party formats with no published schema, as the extractor tests read them: Terraform and OpenTofu plans and
   # state, Azure what-if results, Swift symbol graphs and package dumps, `cargo metadata`, rustdoc JSON, NuGet assets,
-  # Rails route tables, and npm and pnpm lockfiles. The extractors that parse them are their check.
+  # Rails route tables, `go mod edit -json` output, and npm and pnpm lockfiles. The extractors that parse them are
+  # their check.
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-plan.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-state.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/aws/*.plan.json",
@@ -19,9 +20,15 @@ exclude = [
   "packages/extractors/rust-public-api/tests/fixtures/minimal.json",
   "packages/extractors/nuget-dependencies/tests/fixtures/nuget/project.assets.json",
   "packages/extractors/rails-routes/tests/fixtures/expected/*.json",
+  "packages/extractors/go-dependencies/tests/fixtures/**/go.mod.json",
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
+  # Python projects as the python-dependencies extractor tests and the dependencies scenario read them. SchemaStore's
+  # catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed domains below; uv,
+  # Poetry and PDM validate these when they lock the fixtures.
+  "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
+  "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
   # tetragon-policies extractor and its docs examples read them. Kubernetes schemas are per kind and per cluster
   # version, and none is published for a mixed manifest; the extractor validates the policies against the CRDs.
@@ -65,9 +72,10 @@ path = "packages/schemas/schemas/"
 [schemas.fetch]
 # Every remote schema the repository uses: SchemaStore (package.json, tsconfig.json, Cargo.toml, workflows, actions and
 # other tool configs), shadcn (the vendored registry items in packages/host/core/src/ui/components/upstream),
-# cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st) and json-schema.org (the
-# 2020-12 meta-schema our own schemas declare).
-allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org"]
+# cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st), json-schema.org (the
+# 2020-12 meta-schema our own schemas declare) and spec.openapis.org (the OpenAPI 3 schema SchemaStore's catalog points
+# at for openapi-spec's fixture documents).
+allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org"]
 
 # Extractions: renderer fixtures and scenarios, comparator fixtures, and extractor goldens.
 [[schemas.associations]]
@@ -172,6 +180,20 @@ schema = "https://schemas.projections.githubnext.com/comparator/v0.json"
 file = "*.comparator.test.yaml"
 schema = "https://schemas.projections.githubnext.com/comparator-tests/v0.json"
 
+# Structural rules files and their tests.
+[[schemas.associations]]
+file = "*.rules.yaml"
+schema = "https://schemas.projections.githubnext.com/rules/v0.json"
+
+[[schemas.associations]]
+file = "*.rules.test.yaml"
+schema = "https://schemas.projections.githubnext.com/rule-tests/v0.json"
+
+# Swagger 2.0 documents in YAML, as openapi-spec's tests read them: SchemaStore's catalog matches only `swagger.json`.
+[[schemas.associations]]
+file = "packages/extractors/openapi-spec/tests/fixtures/*/*/swagger.yaml"
+schema = "https://spec.openapis.org/oas/2.0/schema/2017-08-27"
+
 # GitHub workflows and issue forms outside the paths SchemaStore's catalog matches: documentation sources, extractor
 # fixtures and the example workflow.
 [[schemas.associations]]
@@ -262,3 +284,7 @@ schema = "./packages/schemas/internal/conformance.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/missing-input-notices.json"
+schema = "./packages/schemas/internal/missing-input-notices.json"

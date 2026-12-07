@@ -8,12 +8,17 @@ import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {breakable} from './breakable.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
+import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
-import {useSelectable} from './shell/frame.js'
+import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {cardMarks} from './card-marks.js'
+import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
+import type {TextFont} from './type.js'
 
 interface StatusChange {
   status: Status
@@ -44,7 +49,7 @@ export interface GroupProps {
    * The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the
    * monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font.
    */
-  titleFont?: 'text' | 'code'
+  titleFont?: TextFont
   /**
    * The subject the group holds, as an icon before its title (`file` for files, `workload` for workloads): muted and
    * decorative, since the title names it. Give every group of a view one, or none.
@@ -93,7 +98,8 @@ export interface GroupProps {
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
  * The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
- * `padded` insets it instead, by the header band's inset, for content that isn't a table.
+ * `padded` insets it instead, by the header band's inset, for content that isn't a table. A group may hold groups (a
+ * chart's components): each sits under the outer group's paint, so the outer group's ring stays whole over them.
  */
 export function Group({
   title,
@@ -127,10 +133,11 @@ export function Group({
       className={join('pk-group', holdsChanges && 'pk-holds-changes', className)}
       aria-labelledby={heading}
       data-entity-id={id}
+      {...surfaceMark('group')}
       {...marks}
       style={style}
     >
-      <header className="pk-group-header">
+      <header className="pk-group-header" {...surfaceMark('band')}>
         <Heading className="pk-group-title pk-type-heading" id={heading}>
           {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
           {icon !== undefined && (
@@ -157,12 +164,20 @@ export function Group({
   )
 }
 
-/** Cards in a responsive grid: as many columns as fit, one on a phone. */
+/**
+ * Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
+ * `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
+ * (`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
+ * under the Changes scope.
+ */
 export function CardGrid({children, label}: {children: ReactNode; label?: string}) {
+  const {folds, attach} = useGridFolds()
   return (
-    <ul className="pk-card-grid" aria-label={label}>
-      {children}
-    </ul>
+    <GridFoldsProvider value={folds}>
+      <ul ref={attach} className="pk-card-grid" aria-label={label}>
+        {children}
+      </ul>
+    </GridFoldsProvider>
   )
 }
 
@@ -170,14 +185,22 @@ export function CardGrid({children, label}: {children: ReactNode; label?: string
 export interface EntityCardProps {
   /** The selection ID: the card's `data-entity-id`. */
   id: string
-  /** The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. */
+  /**
+   * The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only
+   * between its words (`BreakableText`), a word too long for the card cut with an ellipsis.
+   */
   label: ReactNode
   /** The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. */
-  titleFont?: 'text' | 'code'
+  titleFont?: TextFont
   /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
   kind?: ReactNode
   /** One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). */
   subtitle?: ReactNode
+  /**
+   * The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in
+   * monospace; `text` (the default) for secondary facts in words.
+   */
+  subtitleFont?: TextFont
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
   aside?: ReactNode
   /** A code name shown under the label in the monospace font, usually the entity's ID. */
@@ -186,7 +209,10 @@ export interface EntityCardProps {
   selected: boolean
   /** Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. */
   onSelect: (id: string) => void
-  /** The row, for its change status: stated in words in the footer, in proportion to `emphasis`. */
+  /**
+   * The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to
+   * `emphasis` (in a held pane, only for a change on its side).
+   */
   change?: StatusChange
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
@@ -206,8 +232,10 @@ export interface EntityCardProps {
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
  * identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
- * reserved, as a graph card's is. In the progress modes its edge takes
- * the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
+ * reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+ * and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
+ * emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
+ * side (`paneShows`: Before marks removals and changes, After additions and changes).
  */
 export function EntityCard({
   id,
@@ -215,6 +243,7 @@ export function EntityCard({
   titleFont = 'text',
   kind,
   subtitle,
+  subtitleFont = 'text',
   aside,
   identifier,
   selected,
@@ -227,6 +256,9 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
+  const pane = useHeldPane()
+  const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
+  const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -234,11 +266,15 @@ export function EntityCard({
         className={join('pk-entity-card-label pk-type-title', mark !== undefined && 'pk-diff-text')}
         {...(titleFont === 'code' ? identifierAttributes : {})}
       >
-        {label}
+        {breakable(label)}
       </span>
     </NameLine>
   )
-  return (
+  const fold = place?.fold
+  // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
+  // the place of its first card.
+  const folded = fold !== undefined && !fold.open
+  const card = (
     <li
       className={join(
         'pk-entity-card',
@@ -246,14 +282,17 @@ export function EntityCard({
         change && 'pk-frame',
         // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
         change && mixedChange(change) && 'pk-mixed-change',
-        mark !== undefined && 'pk-region',
+        region !== undefined && 'pk-region',
         selected && 'selected',
         holdsChanges && 'pk-holds-changes',
       )}
       data-entity-id={id}
       data-projections-unit=""
-      data-status={mark === undefined && change && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined}
-      {...(mark !== undefined ? changeMark(mark) : {})}
+      {...surfaceMark('card')}
+      {...place?.slot}
+      hidden={folded}
+      data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
+      {...(region !== undefined ? changeMark(region) : {})}
       style={style as CSSProperties}
     >
       <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
@@ -264,15 +303,31 @@ export function EntityCard({
         </span>
         {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
-        {has(subtitle) && <span className="pk-entity-card-subtitle pk-type-meta">{subtitle}</span>}
+        {has(subtitle) && (
+          <span className="pk-entity-card-subtitle pk-type-meta" {...(subtitleFont === 'code' ? identifierAttributes : {})}>
+            {subtitle}
+          </span>
+        )}
       </button>
       {children}
       {change && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={emphasis} />
+          <ChangeFooter change={change} emphasis={footerEmphasis} />
         </div>
       )}
     </li>
+  )
+  if (!fold || !place.leads) return card
+  // The fold keeps its place whether open or closed, so its button stays the same element.
+  return (
+    <>
+      {fold.type === 'mass' ? (
+        <GridFoldCard fold={fold} onToggle={place.toggle} mark={mark} />
+      ) : (
+        <GridBand fold={fold} onToggle={place.toggle} />
+      )}
+      {card}
+    </>
   )
 }
 
@@ -288,12 +343,14 @@ export function RelationshipList({children, label = 'Relationships'}: {children:
 /**
  * A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
  * grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
- * change to assistive technology.
+ * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
+ * for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
  */
 export function RelationshipItem({
   id,
   selected,
   onSelect,
+  font = 'text',
   presence = 1,
   mark,
   emphasis = 0,
@@ -303,6 +360,8 @@ export function RelationshipItem({
   id: string
   selected: boolean
   onSelect: (id: string) => void
+  /** `text` (the default) for a label in words; `code` for a label that is code, in monospace. */
+  font?: TextFont
   presence?: number
   mark?: ChangeClassification | StatusChange
   emphasis?: number
@@ -323,34 +382,12 @@ export function RelationshipItem({
       style={style}
     >
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
-        <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'}>{children}</span>
+        <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'} {...(font === 'code' ? identifierAttributes : {})}>
+          {children}
+        </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>
     </li>
-  )
-}
-
-/**
- * Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels. For human
- * labels ("Runs on"), use `Facts` and `Fact`.
- */
-export function Fields({children}: {children: ReactNode}) {
-  return (
-    <dl className="pk-fields pk-facts" data-label-font="code">
-      {children}
-    </dl>
-  )
-}
-
-/** One row of `Fields`: the name is a code name, in the monospace font. */
-export function Field({name, children}: {name: string; children: ReactNode}) {
-  return (
-    <div className="pk-field pk-fact">
-      <dt className="pk-type-label">
-        <Identifier>{name}</Identifier>
-      </dt>
-      <dd>{children}</dd>
-    </div>
   )
 }
 

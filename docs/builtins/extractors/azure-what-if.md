@@ -16,6 +16,7 @@ deleted, and what depends on them.
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `*.bicep`, `**/*.bicep`
 
 <!-- end generated: facts -->
@@ -61,6 +62,13 @@ file, so pass secrets through a CI-generated file or Key Vault references
 instead. When you use `whatIfJsonPath`, the file is read from each revision
 being extracted, meaning every revision you compare needs its own saved result—a
 good fit when CI runs what-if with its own identity.
+
+`projections explore` proposes running what-if for the deployment's template:
+the one `main.bicep`, or the only Bicep file, as `templateFile`, with the
+`scope` its `targetScope` declares. No file names the live scope to preview
+against, so the proposal lists a configuration need for it (`resourceGroup`, or
+`location` for a subscription or tenant). When no single template stands out,
+the need also asks for `templateFile`.
 
 Each extraction represents the scope **after that revision's deployment**,
 tagging every resource with what-if's predicted action: `create`, `update`

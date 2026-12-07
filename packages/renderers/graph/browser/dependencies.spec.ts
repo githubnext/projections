@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {expect, test, type FrameLocator} from '@playwright/test'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {paneStatusSuite} from '../../kit/browser/status.js'
 
@@ -80,13 +81,15 @@ test('the "All packages" control shows every transitive package', async ({page})
   await expect(renderer.frame.locator('[data-graph-synthetic]')).toHaveCount(0)
 })
 
-test('every change is shown with the path that pulls it in, and version bumps read as upgrades', async ({page}) => {
+test('direct changes are cards, the packages they bring are on their cards, and version bumps read as upgrades', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, progress: 0})
   const frame = renderer.frame
-  // body-parser is transitive but changed: it and express, which pulls it in, are cards.
-  for (const id of ['package:express', 'package:body-parser', 'package:lodash', 'package:react']) {
+  for (const id of ['package:express', 'package:lodash', 'package:react']) {
     await expect(frame.locator(`[data-entity-id="${id}"]`)).toHaveCount(1)
   }
+  // body-parser is transitive and moves with Express 5: express's card presents it.
+  await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('data-entity-aliases', /package:body-parser/u)
   await renderer.seek(1)
   await expect(frame.locator('[data-entity-id="package:zod"]')).toHaveCount(1)
   await expect(frame.locator('[data-entity-id="package:lodash"]')).toHaveCount(0)
@@ -158,6 +161,22 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
 })
 
+test('a package holding a folded change is drawn neutral and says how many changes it holds', async ({page}) => {
+  const stage = await openStage(page, harnessInspector(), {scenario: 'graph/mix-transitive-bump', comparisonMode: 'diff'})
+  const card = stage.frame.locator('[data-entity-aliases*="package:plug"]')
+  await expect(card).toHaveClass(/pk-holds-changes/u)
+  await expect(card.locator('.pk-status-part')).toHaveText(['1 change below'])
+  // Said the same way: the card itself is unchanged, and holds one change.
+  await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
+})
+
+test("a project's own change, such as its Ruby version, is a line on its diff card", async ({page}) => {
+  const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff'})
+  const card = renderer.frame.locator('[data-entity-id="project-root"]')
+  await expect(card.locator('.node-field-key')).toHaveText(['ruby'])
+  await expect(card.locator('.node-field-value')).toHaveText(['3.4.4p34 → 3.4.13'])
+})
+
 test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {
   // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`.
   const crate = (name: string, member: boolean) => ({
@@ -189,15 +208,18 @@ test('a shared package keeps the edge that pulls it in and counts its other depe
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, comparisonMode: 'diff'})
   const frame = renderer.frame
   const edgesInto = (id: string) => frame.locator(`.graph-link[data-to="${id}"]`).count()
+  // Express 5's packages fold into its card; with every package shown,
   // debug is pulled in by express first, and also used by body-parser, send and finalhandler: one edge, and a count.
+  await renderer.setOptions({transitive: true})
   const debug = frame.locator('[data-entity-id="package:debug"]')
-  await expect(debug.locator('.node-kind')).toContainText(/\+\d+ dependents?/u)
+  // The count describes the view around the card (the SDK's `contextAttribute`): beside its kind, or on a line of its own.
+  await expect(debug.locator('[data-projections-context]').first()).toContainText(/\+\d+ dependents?/u)
   const primary = await edgesInto('package:debug')
   // Every dependency draws them all again.
-  await renderer.setOptions({paths: true})
-  await expect(debug.locator('.node-kind')).not.toContainText('dependent')
+  await renderer.setOptions({transitive: true, paths: true})
+  await expect(debug.locator('[data-projections-context]')).toHaveCount(0)
   await expect.poll(() => edgesInto('package:debug')).toBeGreaterThan(primary)
-  await renderer.setOptions({paths: false})
+  await renderer.setOptions({transitive: true, paths: false})
   await expect.poll(() => edgesInto('package:debug')).toBe(primary)
   // Selected, its dependents and dependencies come forward, drawn edge or not; everything else recedes.
   await renderer.select('package:debug')
@@ -308,7 +330,18 @@ test('the first paint the renderer acknowledges is drawn at its final fit', asyn
     const document = page.frames().find(frame => frame !== page.mainFrame())!
     const scale = () => document.evaluate(() => globalThis.document.querySelector('svg.graph')?.getAttribute('data-scale'))
     const acknowledged = await scale()
-    await page.waitForTimeout(300)
+    // Ten painted frames later, a late refit would have landed.
+    await document.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          let frames = 10
+          const paint = () => {
+            if (--frames > 0) requestAnimationFrame(paint)
+            else resolve()
+          }
+          requestAnimationFrame(paint)
+        }),
+    )
     expect(await scale(), `run ${run}`).toBe(acknowledged)
   }
 })

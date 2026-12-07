@@ -1204,7 +1204,8 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
     assert!(output.status.success(), "{output:?}");
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
     let notice = format!(
-        "`packages/api/prisma/schema.prisma` doesn't exist at `{}`, so its contents show as added.",
+        "`packages/api/prisma/schema.prisma` is new at `{}`: it doesn't exist at `{}`, so everything in it shows as added.",
+        short(&second),
         short(&first)
     );
     assert_eq!(document["notices"], json!([notice]));
@@ -1224,11 +1225,15 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(
         text.contains(&format!(
-            "Note: `packages/api/prisma/schema.prisma` doesn't exist at `{}`, so its contents show as removed.",
-            short(&first)
+            "Note: `packages/api/prisma/schema.prisma` is removed at `{}`: it exists at `{}`, so everything in it shows as removed.",
+            short(&first),
+            short(&second)
         )),
         "{text}"
     );
+    // Every item it had shows as removed: the summary says the change removed it, rather than counting each.
+    assert!(text.contains("\nRemoved in this change: "), "{text}");
+    assert!(!text.contains(" changes in "), "{text}");
     let output = run_cli(root.path(), &["compare", &range, "-p", "database", "--json"]);
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
     let removed = changes(&document);
@@ -1243,6 +1248,10 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
             "Note: Projection `database` has nothing to show at `{}`: `packages/api/prisma/schema.prisma` doesn't exist there.",
             short(&first)
         )),
+        "{output:?}"
+    );
+    assert!(
+        !String::from_utf8_lossy(&output.stdout).contains("The extraction is empty."),
         "{output:?}"
     );
 }
@@ -1628,4 +1637,427 @@ fn an_ignored_relative_command_is_reported_as_not_starting() {
         "{stderr}"
     );
     assert!(stderr.contains("Could not start"), "{stderr}");
+}
+
+/// The repository with projection `outputs` (repository-map) and `built` (the
+/// probe) declaring `ignored/report.txt`, which Git ignores, as build output.
+fn with_build_outputs() -> (Repository, String) {
+    let repository = Repository::new("");
+    let execution = json!({"buildOutputs": ["ignored/*.txt"], "environment": ["PROBE"]});
+    fs::write(
+        repository.path().join(".projections/outputs.json"),
+        serde_json::to_vec(&json!({"id":"outputs","extractor":"repository-map","renderer":"file-packing",
+            "execution":{"buildOutputs":["ignored/*.txt"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        repository.path().join(".projections/built.json"),
+        serde_json::to_vec(&json!({"id":"built","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("cat > \"$PROBE\"; printf '%s' '{EXTRACTION}'")]},
+            "execution":execution}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    fs::create_dir_all(repository.path().join("ignored")).unwrap();
+    fs::write(repository.path().join("ignored/report.txt"), "built").unwrap();
+    (repository, head)
+}
+
+fn listed(document: &Value) -> Vec<&str> {
+    document["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["id"].as_str()?.strip_prefix("file:"))
+        .collect()
+}
+
+#[test]
+fn build_outputs_are_read_in_place_though_git_ignores_them() {
+    let (repository, head) = with_build_outputs();
+    let runner = repository.runner();
+    // A built-in that only reads files reads the clean HEAD in place, not from Git objects.
+    for revision in ["working-tree", head.as_str()] {
+        let document = runner.show("outputs", revision, None).unwrap();
+        assert!(
+            listed(&document).contains(&"ignored/report.txt"),
+            "{revision}: {:?}",
+            listed(&document)
+        );
+        let execution = &document["provenance"]["execution"];
+        assert_eq!(execution["source"], "local-in-place", "{revision}");
+        assert_eq!(
+            execution["buildOutputs"],
+            json!([{"path": "ignored/report.txt", "sha256": sha256("built")}])
+        );
+    }
+    // Without them, a commit of a files-only extractor still reads Git objects.
+    let document = runner.show("files", &head, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["source"], "local-git-objects");
+    assert!(!listed(&document).contains(&"ignored/report.txt"));
+    // A command extractor is told which files they are.
+    let document = runner.show("built", "working-tree", None).unwrap();
+    assert_eq!(repository.request()["repository"]["buildOutputs"], json!(["ignored/report.txt"]));
+    assert!(
+        document["provenance"]["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|text| text.as_str().unwrap().contains("execution.buildOutputs (ignored/*.txt)")),
+        "{}",
+        document["provenance"]["limitations"]
+    );
+}
+
+fn sha256(text: &str) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(text.as_bytes()))
+}
+
+#[test]
+fn build_outputs_are_unavailable_where_nothing_produced_them() {
+    let (repository, head) = with_build_outputs();
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let runner = repository.runner();
+    // An older commit is read from Git objects, or run in a copy, which hold only what Git tracks.
+    for id in ["outputs", "built"] {
+        let error = runner.show(id, &head, None).unwrap_err();
+        assert_eq!(
+            projections_cli::runtime::diagnostic_code(&error),
+            "BUILD_OUTPUTS_UNAVAILABLE",
+            "{id}"
+        );
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("Build outputs unavailable at") && message.contains("ignored/*.txt"),
+            "{message}"
+        );
+    }
+    assert!(!repository.probe_ran(), "the extractor doesn't run without them");
+    // In place, a glob that matches nothing is unavailable too, not an empty projection.
+    fs::remove_file(repository.path().join("ignored/report.txt")).unwrap();
+    let error = runner.show("outputs", "working-tree", None).unwrap_err();
+    assert_eq!(projections_cli::runtime::diagnostic_code(&error), "BUILD_OUTPUTS_UNAVAILABLE");
+    assert!(format!("{error:#}").contains("no file matches ignored/*.txt"), "{error:#}");
+}
+
+#[test]
+fn a_build_output_added_while_the_extractor_runs_makes_the_extraction_stale() {
+    let (repository, _) = with_build_outputs();
+    let added = repository.path().join("ignored/added.txt");
+    fs::write(
+        repository.path().join(".projections/adds.json"),
+        serde_json::to_vec(&json!({"id":"adds","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("printf more > '{}'; printf '%s' '{EXTRACTION}'", added.display())]},
+            "execution":{"buildOutputs":["ignored/*.txt"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner();
+    // The glob matched one file when it started, and two when it finished.
+    let document = runner.show("adds", "working-tree", None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "stale");
+    assert_eq!(execution["buildOutputs"].as_array().unwrap().len(), 1);
+    // Run again, it rewrites the same bytes: nothing changed.
+    let document = runner.show("adds", "working-tree", None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "exact");
+    assert_eq!(execution["buildOutputs"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
+    let (repository, _) = with_build_outputs();
+    // A built-in needs no trust to say whether its result is current.
+    let runner = Runner::new(repository.path().into(), false);
+    let observe = || {
+        (
+            runner.working_identity("outputs").unwrap(),
+            projections_cli::workspace::state(&runner, repository.path())["working-tree"].clone(),
+        )
+    };
+    let (identity, mut state) = observe();
+    assert_eq!(
+        identity["buildOutputs"],
+        json!([{"path": "ignored/report.txt", "sha256": sha256("built")}])
+    );
+    assert!(runner.working_identity("files").unwrap().get("buildOutputs").is_none());
+    let mut identities = vec![identity["buildOutputs"].clone()];
+    let ignored = repository.path().join("ignored");
+    for change in ["rebuilt", "added", "removed"] {
+        match change {
+            "rebuilt" => fs::write(ignored.join("report.txt"), "rebuilt"),
+            "added" => fs::write(ignored.join("other.txt"), "other"),
+            _ => fs::remove_file(ignored.join("report.txt")),
+        }
+        .unwrap();
+        let (now, now_state) = observe();
+        // Git ignores them, so the tree is the same.
+        assert_eq!(now["tree"], identity["tree"], "{change}");
+        assert!(!identities.contains(&now["buildOutputs"]), "{change}: {}", now["buildOutputs"]);
+        assert_ne!(now_state, state, "{change}");
+        identities.push(now["buildOutputs"].clone());
+        state = now_state;
+    }
+}
+
+/// A graph extraction of `count` entities, each with `label` bytes of label.
+fn graph_of(count: usize, label: usize) -> String {
+    let entities: Vec<Value> = (0..count)
+        .map(|index| json!({"id": format!("e{index}"), "kind": "item", "label": format!("{index:0>label$}")}))
+        .collect();
+    json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": []}).to_string()
+}
+
+/// Defines `id` in `repository`, extracting by printing the file `name` in the examined revision.
+fn printing(repository: &Repository, id: &str, name: &str, execution: Value) {
+    let script = format!("root=$(grep -o '\"root\":\"[^\"]*\"' | head -n 1 | cut -d '\"' -f 4); cat \"$root/{name}\"");
+    fs::write(
+        repository.path().join(format!(".projections/{id}.json")),
+        serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": execution,
+            "extractor": {"command": ["/bin/sh", "-c", script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn an_extraction_over_its_limits_says_which_setting_to_raise_and_to_what() {
+    let repository = Repository::new("");
+    let small = graph_of(3, 1);
+    fs::write(repository.path().join("small.json"), &small).unwrap();
+    printing(&repository, "bytes", "small.json", json!({"maxOutputBytes": 100}));
+    let message = format!("{:#}", repository.runner().show("bytes", "working-tree", None).unwrap_err());
+    assert!(
+        message.contains(&format!("wrote {} bytes", small.len()))
+            && message.contains("limit of 100 bytes (100 bytes, execution.maxOutputBytes is 100)")
+            && message.contains(&format!("set execution.maxOutputBytes to at least {}", small.len())),
+        "{message}"
+    );
+    printing(&repository, "entities", "small.json", json!({"maxEntities": 2}));
+    let message = format!("{:#}", repository.runner().show("entities", "working-tree", None).unwrap_err());
+    assert!(
+        message.contains("The extraction has 3 entities, more than its limit of 2 (execution.maxEntities is 2)")
+            && message.contains("set execution.maxEntities to at least 3"),
+        "{message}"
+    );
+    // Extractor output from a file is held to the same limits.
+    let supplied = |id: &str| {
+        format!(
+            "{:#}",
+            repository.runner().supplied(id, &repository.path().join("small.json")).unwrap_err()
+        )
+    };
+    let message = supplied("bytes");
+    assert!(message.contains("set execution.maxOutputBytes to at least"), "{message}");
+    let message = supplied("entities");
+    assert!(message.contains("set execution.maxEntities to at least 3"), "{message}");
+    // Doctor says which came near a limit in its latest extraction.
+    printing(&repository, "near", "small.json", json!({"maxEntities": 3}));
+    let cache = tempfile::tempdir().unwrap();
+    let runner = repository.runner().with_cache_base(cache.path());
+    runner.show("near", "working-tree", None).unwrap();
+    let report = projections_cli::doctor::doctor(&runner, &["near".to_owned()]);
+    let item = report["projections"][0]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["title"] == "Extraction size")
+        .cloned()
+        .unwrap_or_else(|| panic!("{report}"));
+    assert_eq!(item["status"], "warn");
+    assert!(
+        item["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("its latest extraction held 3 entities, 100% of its limit of 3 (execution.maxEntities raises it"),
+        "{item}"
+    );
+    // Over the ceiling, no setting helps.
+    printing(&repository, "ceiling", "small.json", json!({"maxEntities": 250_001}));
+    let message = format!("{:#}", repository.runner().show("ceiling", "working-tree", None).unwrap_err());
+    assert!(
+        message.contains("execution.maxEntities must be a positive safe integer <= 250000"),
+        "{message}"
+    );
+}
+
+#[test]
+fn more_than_ten_thousand_entities_extract_by_default() {
+    let repository = Repository::new("");
+    fs::write(repository.path().join("many.json"), graph_of(12_000, 1)).unwrap();
+    printing(&repository, "many", "many.json", json!({}));
+    let document = repository.runner().show("many", "working-tree", None).unwrap();
+    assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 12_000);
+}
+
+#[test]
+fn a_long_stderr_never_fails_an_extraction_and_all_of_it_is_logged() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    fs::write(repository.path().join("small.json"), graph_of(1, 1)).unwrap();
+    // 2.4 MB of tool chatter, over the 1 MiB kept, then the extraction.
+    let chatter = "i=0; while [ $i -lt 40000 ]; do echo \"line $i of a chatty tool's build output, which goes on\" >&2; i=$((i+1)); done";
+    fs::write(
+        repository.path().join(".projections/chatty.json"),
+        serde_json::to_vec(&json!({"id": "chatty", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", format!("{chatter}; cat small.json")]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner().with_cache_base(cache.path());
+    runner.show("chatty", "working-tree", None).unwrap();
+    // One that fails says why at the end, and where the rest is.
+    fs::write(
+        repository.path().join(".projections/failing.json"),
+        serde_json::to_vec(&json!({"id": "failing", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", format!("{chatter}; echo 'error: the real problem' >&2; exit 3")]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = runner.show("failing", "working-tree", None).unwrap_err();
+    // What the terminal shows: where all of it is, and how it ended.
+    let shown = format!("{error:#}");
+    assert!(
+        shown.contains("[earlier output omitted; all of it is in ") && shown.ends_with("error: the real problem\n"),
+        "{shown}"
+    );
+    assert!(shown.len() < 8 * 1024, "{}", shown.len());
+    let failure = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<projections_cli::runtime::ProcessFailure>())
+        .unwrap();
+    let stderr = failure.stderr();
+    assert!(stderr.len() <= 1024 * 1024 + 1024, "{}", stderr.len());
+    assert!(stderr.ends_with("error: the real problem\n"), "{}", &stderr[stderr.len() - 200..]);
+    let first = stderr.lines().next().unwrap();
+    let log = first
+        .strip_prefix("[earlier output omitted; all of it is in ")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or_else(|| panic!("{first}"));
+    let logged = fs::read_to_string(log).unwrap();
+    assert!(logged.starts_with("line 0 of a chatty tool's build output"), "{}", &logged[..100]);
+    assert!(logged.ends_with("line 39999 of a chatty tool's build output, which goes on\nerror: the real problem\n"));
+    assert!(Path::new(log).starts_with(cache.path().join("logs")));
+}
+
+/// The most memory any child process of this one has used, in bytes.
+fn children_peak_memory() -> u64 {
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    assert_eq!(unsafe { libc::getrusage(libc::RUSAGE_CHILDREN, &mut usage) }, 0);
+    // Kilobytes on Linux, bytes on macOS.
+    let peak = usage.ru_maxrss as u64;
+    if cfg!(target_os = "macos") { peak } else { peak * 1024 }
+}
+
+#[test]
+fn a_large_extraction_within_the_default_limits_compares_in_bounded_memory() {
+    let repository = Repository::new("");
+    let root = repository.path();
+    // 50,000 entities, the default limit, in about 9 MiB: over the old limits on both counts.
+    printing(&repository, "large", "large.json", json!({}));
+    fs::write(root.join("large.json"), graph_of(50_000, 150)).unwrap();
+    assert!(fs::metadata(root.join("large.json")).unwrap().len() > 8 * 1024 * 1024);
+    let before = commit(root);
+    fs::write(root.join("large.json"), graph_of(49_500, 150)).unwrap();
+    let after = commit(root);
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["compare", &format!("{before}..{after}"), "-p", "large", "--trust", "--json"])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let comparison: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(comparison["before"]["extraction"]["entities"].as_array().unwrap().len(), 50_000);
+    assert_eq!(comparison["comparison"]["changes"].as_array().unwrap().len(), 500);
+    // A few times the documents' size, not gigabytes.
+    let peak = children_peak_memory();
+    assert!(peak < 1536 * 1024 * 1024, "the CLI peaked at {} MiB", peak / (1024 * 1024));
+}
+
+#[test]
+fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    let user = tempfile::tempdir().unwrap();
+    let user_cache = user.path().join("go-build");
+    let log = user.path().join("seen.log");
+    // Like `go build`: before adding a 400-byte entry, it notes how many entries the cache has.
+    let script = format!(
+        "mkdir -p \"$GOCACHE/ab\" && find \"$GOCACHE\" -mindepth 2 -type f | wc -l >> '{}' && head -c 400 /dev/zero > \"$GOCACHE/ab/$(date +%s)-$$-d\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/go.json"),
+        serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":["GOCACHE"]},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..6 {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            "5",
+            "--concurrency",
+            "1",
+            "-p",
+            "go",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_GO_CACHE_BYTES", "1000")
+        .env("GOCACHE", &user_cache)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let seen: Vec<usize> = fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.trim().parse().unwrap())
+        .collect();
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    // Over its 1000-byte budget (three entries) it's trimmed to 750 (one entry) before the next revision.
+    assert_eq!(seen, [0, 1, 2, 1, 2, 1]);
+    assert!(!user_cache.exists(), "the user's own cache is never touched");
+    let cache = root.join(".git/test-cache/toolchains/go-build/ab");
+    assert_eq!(fs::read_dir(&cache).unwrap().count(), 2);
+
+    // Pruning trims it to its budget too.
+    let prune = |budget: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["cache", "prune", "--json"])
+            .current_dir(root)
+            .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+            .env("PROJECTIONS_GO_CACHE_BYTES", budget)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let pruned = prune("1000");
+    assert_eq!(pruned["format"], "projections.cache-prune");
+    assert_eq!(pruned["caches"][0]["id"], "go");
+    assert_eq!(
+        (pruned["caches"][0]["before"].as_u64(), pruned["caches"][0]["removed"].as_u64()),
+        (Some(800), Some(0))
+    );
+    let pruned = prune("500");
+    assert_eq!(pruned["caches"][0]["after"], 0);
+    assert_eq!(pruned["caches"][0]["removed"], 2);
+    assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
 }

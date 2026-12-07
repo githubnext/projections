@@ -7,7 +7,7 @@ use super::values::{code, evidence, flag, list, locate, object, scalars, text, u
 use super::{Document, ENGINE, Mode, Model, Policy, Probe, Summary};
 use crate::scope::{Workloads, selector_terms};
 use crate::terms::Terms;
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail};
 use projections_extractor_sdk::key;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -43,16 +43,17 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
         Some(namespace) => key(&["policy", ENGINE, kind, namespace, name]),
         None => key(&["policy", ENGINE, kind, name]),
     };
-    ensure!(
-        model.identities.insert(policy.clone()),
-        "{label}{} is declared more than once (again in {})",
-        namespace
-            .as_deref()
-            .filter(|namespace| !namespace.is_empty())
-            .map(|namespace| format!(" in namespace {namespace}"))
-            .unwrap_or_default(),
-        document.source
-    );
+    if let Some(first) = model.identities.get(&policy) {
+        bail!(
+            "{label}{} is declared more than once (first in {first}, again in {})",
+            namespace
+                .as_deref()
+                .filter(|namespace| !namespace.is_empty())
+                .map(|namespace| format!(" in namespace {namespace}"))
+                .unwrap_or_default(),
+            document.source
+        );
+    }
     let spec = object(&value["spec"], &format!("{label} spec"))?;
     let spec_unmodelled = unmodelled(spec, SPEC_FIELDS, &format!("{label} spec"), &mut model.limitations);
 
@@ -170,6 +171,8 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
         "id":policy,"kind":"policy","label":name,"confidence":"authoritative","data":data,
         "evidence":evidence(document, locate(document, r"^\s*kind:")),
     }));
+    // Last, so a policy that fails leaves no identity behind.
+    model.identities.insert(policy.clone(), document.source.to_owned());
     model.scopes.push((policy, workloads));
     Ok(())
 }

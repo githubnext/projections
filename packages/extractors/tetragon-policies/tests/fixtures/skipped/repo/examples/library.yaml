@@ -1,0 +1,18 @@
+# A valid policy, then one Tetragon rejects: it names an undefined list.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: module-loading
+spec:
+  kprobes:
+    - call: do_init_module
+      syscall: false
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: undefined-list
+spec:
+  kprobes:
+    - call: list:missing
+      syscall: false

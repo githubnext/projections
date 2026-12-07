@@ -15,8 +15,13 @@
       "items": {"$ref": "#/$defs/vocabulary"},
       "uniqueItems": true
     },
-    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}, "maxItems": 10000},
-    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationship"}, "maxItems": 50000},
+    "entities": {
+      "description": "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/entity"},
+      "maxItems": 250000
+    },
+    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationship"}, "maxItems": 500000},
     "volatile": {
       "description": "Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest.",
       "type": "array",
@@ -30,7 +35,19 @@
       "maxItems": 256,
       "uniqueItems": true
     },
+    "presence": {
+      "description": "Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written.",
+      "anyOf": [
+        {"type": "string", "const": "present"},
+        {"type": "string", "const": "absent"}
+      ]
+    },
     "metadata": {"$ref": "#/$defs/data"}
+  },
+  "if": {"required": ["presence"], "properties": {"presence": {"const": "absent"}}},
+  "then": {
+    "required": ["missingInputs"],
+    "properties": {"entities": {"maxItems": 0}, "relationships": {"maxItems": 0}, "missingInputs": {"minItems": 1}}
   },
   "allOf": [
     {

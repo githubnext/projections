@@ -147,7 +147,16 @@ impl Artifacts {
             "official": origin.authentication.is_some(),
             "ci": ci,
         });
-        for field in ["tree", "strategy", "prepared", "scope", "determinism", "environment", "at"] {
+        for field in [
+            "tree",
+            "strategy",
+            "prepared",
+            "scope",
+            "buildOutputs",
+            "determinism",
+            "environment",
+            "at",
+        ] {
             if let Some(value) = previous.get(field) {
                 execution[field] = value.clone();
             }
@@ -294,7 +303,7 @@ fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Ve
             continue;
         };
         ensure!(path.is_match(file), "Invalid document path {file} in {}", manifest_path.display());
-        let bytes = artifact::read_artifact(&directory.join(file), 32 * 1024 * 1024)?;
+        let bytes = artifact::read_artifact(&directory.join(file), artifact::MAX_DOCUMENT_BYTES)?;
         if artifact::byte_sha256(&bytes) != sha256 {
             // A document that fails its own checks is skipped, never used.
             continue;

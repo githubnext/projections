@@ -4,6 +4,8 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 import {scenarios} from './scenarios.js'
 
 const scenarioKeys = scenarios.map(scenario => scenario.key)
+/** runtime-policy/deployment with labels that wrap, in several fonts and sizes, added to it. */
+const wrapped = 'runtime-policy/deployment (wrapped labels)'
 
 /**
  * Labels centred on their capitals: the kit's `pk-label` trims a label's text box to its capitals and baseline and pads
@@ -30,29 +32,40 @@ test('the label-centring probe finds labels a line box leaves off centre, and no
  * is trimmed to the font's capitals and padded back by its cap height (`1cap`). An engine trimming to other capitals
  * than `1cap` measures would leave every such box, and the frames around them, a fraction of a pixel off. A label that
  * wraps is a whole number of pixels tall too, where its line height is.
+ *
+ * One test per scenario, so each has a scenario's budget and the shards share them: one test walking every scenario
+ * outgrew five minutes on CI's Linux WebKit.
  */
-test("a label's box is its line height, or whole pixels when it wraps, in every scenario", async ({page}) => {
-  test.setTimeout(300_000)
-  const off: string[] = []
-  for (const key of [...scenarioKeys, 'wrapped']) {
+for (const key of [...scenarioKeys, wrapped]) {
+  test(`${key}: a label's box is its line height, or whole pixels when it wraps`, async ({page}) => {
     const stage = await openStage(page, harnessInspector(), {
-      scenario: key === 'wrapped' ? 'runtime-policy/deployment' : key,
+      scenario: key === wrapped ? 'runtime-policy/deployment' : key,
       progress: 1,
       comparisonMode: 'diff',
     })
     await stage.measure('settle')
-    if (key === 'wrapped') {
-      // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset.
+    if (key === wrapped) {
+      // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset, with and without an
+      // identifier in their text (code in the monospace font, a pixel smaller, whose own metrics mustn't grow a line).
       await stage.frame.locator('.pk').evaluate(root => {
         const fixture = document.createElement('div')
         for (const family of ['inherit', 'var(--projections-font-family-mono)', 'Georgia, serif']) {
           for (const size of ['xs', 'sm', 'md', 'lg']) {
             for (const inset of [0, 2]) {
-              const label = document.createElement('span')
-              label.className = 'pk-label'
-              label.style.cssText = `display:block;width:90px;line-height:1.5;font-family:${family};font-size:var(--projections-font-size-${size});--pk-label-inset:${inset}px`
-              label.textContent = 'Eb cd ef gh ij kl mn op qr st uv'
-              fixture.append(label)
+              for (const identifier of [false, true]) {
+                const label = document.createElement('span')
+                label.className = 'pk-label'
+                label.style.cssText = `display:block;width:90px;line-height:1.5;font-family:${family};font-size:var(--projections-font-size-${size});--pk-label-inset:${inset}px`
+                label.textContent = 'Eb cd ef gh ij kl mn op qr st uv'
+                if (identifier) {
+                  const code = document.createElement('code')
+                  code.className = 'pk-code'
+                  code.dataset.projectionsIdentifier = ''
+                  code.textContent = 'app.kubernetes.io/part-of'
+                  label.append(' ', code)
+                }
+                fixture.append(label)
+              }
             }
           }
         }
@@ -88,10 +101,9 @@ test("a label's box is its line height, or whole pixels when it wraps, in every 
         return Math.abs(height - Math.round(height)) > 0.001 ? [`${name}: wrapped to ${height.toFixed(4)}px, not whole pixels`] : []
       }),
     )
-    off.push(...[...new Set(found)].map(line => `${key}: ${line}`))
-  }
-  expect(off).toEqual([])
-})
+    expect([...new Set(found)]).toEqual([])
+  })
+}
 
 // A renderer that fits its drawing with a transform (database scales its content) draws its labels scaled: they are
 // measured in their own laid-out pixels, so a centred label stays centred at any scale.
@@ -187,7 +199,8 @@ test('the centred-pixels probe sees inline images, skips invisible and laid-out 
  * its descenders, and a gutter sized in `ch` on a `pk-label` (border-box) leaves no room for its padding. A `pk-label`
  * pads its trimmed box back, so it may truncate; a trimmed box clipped only across keeps its descenders; a gutter that
  * holds its padding holds its digits. Only glyphs that show count: the characters an ellipsis hides, and text a nearer
- * scroll container scrolls out of view, don't.
+ * scroll container scrolls out of view, don't. A box with an ellipsis but no line height (an identifier's cut segment
+ * in a label) hides its text whole, which is said as such; one holding only smaller text, as tall as its lines, doesn't.
  */
 test('the clipping probe finds descenders a trimmed box cuts and digits past their gutter, and none where they fit', async ({
   page,
@@ -207,6 +220,8 @@ test('the clipping probe finds descenders a trimmed box cuts and digits past the
       <span class="pk-label gutter-narrow" style="${gutter};width:2ch">10</span>
       <span class="pk-label gutter-wide" style="${gutter};width:calc(2ch + 2 * var(--projections-space-2))">10</span>
       <span class="cut-hidden-caps" style="${trimmed};overflow:hidden;width:40px">EEEEEEEEEE gjpy</span>
+      <span class="pk-label">-- <span class="flat" style="display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:0;vertical-align:top">subscription</span></span>
+      <div class="small-text" style="display:flex;height:12px;font-size:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="font-size:8px;line-height:12px">small text, whole</span></div>
       <div class="outer-hidden" style="overflow:hidden;height:40px;font-size:16px">
         <div class="scrolled" style="overflow:auto;height:20px"><div style="height:32px"></div><div>gjpy below the scrollport</div></div>
       </div>`
@@ -216,5 +231,6 @@ test('the clipping probe finds descenders a trimmed box cuts and digits past the
   expect(found).toEqual([
     expect.stringMatching(/^span\.cut-hidden cuts [\d.]+px off the bottom of the glyphs of "jobs hidden by scope gjpy"/u),
     expect.stringMatching(/^span\.pk-label\.gutter-narrow's text "10" runs [\d.]+px past its right edge/u),
+    expect.stringMatching(/^span\.flat hides its text "subscription": it shows [\d.]+×0px for text \d+px tall/u),
   ])
 })

@@ -158,8 +158,22 @@ fn definition_change(root: &Path, directory: &str, candidates: &[Value], id: &st
     if let Some(adopted) = candidate["adopted"].as_str() {
         bail!("{id} is already adopted: the repository defines it as {adopted}");
     }
-    let definition = artifact::validate_definition(&candidate["definition"]).with_context(|| format!("{id}'s template is invalid"))?;
     let path = format!("{directory}/{id}.json");
+    // A need that blocks leaves the definition unable to extract as proposed: writing it would only fail later.
+    let blocking: Vec<&str> = candidate["needs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|need| need["blocking"] == true)
+        .filter_map(|need| need["message"].as_str())
+        .collect();
+    ensure!(
+        blocking.is_empty(),
+        "{id} isn't adopted: as explore proposes it, it can't extract, because {}. Meet {} and adopt it again, or write {path} yourself",
+        blocking.join("; and "),
+        if blocking.len() == 1 { "that need" } else { "those needs" }
+    );
+    let definition = artifact::validate_definition(&candidate["definition"]).with_context(|| format!("{id}'s template is invalid"))?;
     ensure!(
         format!("{id}.json") != crate::environment::FILE,
         "{} is the environment file, not a definition",
@@ -205,6 +219,27 @@ pub fn text(result: &Value, contents: bool) -> String {
         ));
     }
     text
+}
+
+/// The changes a result passed over for bookmarks (its `skipped`), one line each.
+pub fn skipped_text(result: &Value) -> String {
+    result["skipped"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|skipped| {
+            let change = &skipped["change"];
+            let label = change["number"].as_u64().map_or_else(
+                || change["after"].as_str().unwrap_or_default().chars().take(8).collect(),
+                |number| format!("#{number}"),
+            );
+            format!(
+                "  skipped {label} for {}: {}\n",
+                skipped["projection"].as_str().unwrap_or_default(),
+                skipped["message"].as_str().unwrap_or_default()
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

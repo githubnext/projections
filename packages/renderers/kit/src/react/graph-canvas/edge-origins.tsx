@@ -1,5 +1,6 @@
 // Where each relationship leaves its source: one dot per start point, which the edges leaving there share.
 import type {Point} from '../../edge-arrows.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /** The radius of an edge's origin dot, in the drawing's units. */
 export const edgeOriginRadius = 2.6
@@ -42,7 +43,7 @@ export function EdgeOrigins({edges}: {edges: readonly EdgeOrigin[]}) {
     })
   }
   return (
-    <g className="graph-edge-origins" aria-hidden="true">
+    <g className="graph-edge-origins" aria-hidden="true" {...surfaceMark('route')}>
       {[...starts].map(([at, start]) => (
         <circle
           key={at}

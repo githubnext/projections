@@ -1,5 +1,5 @@
 // The extractor helpers agree: each case of packages/schemas/fixtures/extractor-helpers.json runs through the Python
-// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections/extractor, as the runner gives it
+// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections-sdk/extractor, as the runner gives it
 // (preloaded into `node`), and both give the expected values, extraction or message.
 import assert from 'node:assert/strict'
 import {execFileSync, spawnSync} from 'node:child_process'
@@ -30,8 +30,29 @@ const helpers = {
   ],
 }
 
+/** A case's `files`, written to a fresh directory that becomes its request's `repository.root`. */
+function revision(testCase) {
+  if (!testCase.files) return testCase
+  const root = mkdtempSync(join(tmpdir(), 'projections-subject-'))
+  for (const name of testCase.files) {
+    mkdirSync(join(root, name, '..'), {recursive: true})
+    writeFileSync(join(root, name), '')
+  }
+  const stdin = {...testCase.stdin, repository: {...testCase.stdin.repository, root}}
+  return {...testCase, stdin, root}
+}
+
 /** What a helper did with a case: `{value}`, its output, or `{error}`, its message. */
-function run(helper, testCase) {
+function run(helper, given) {
+  const testCase = revision(given)
+  try {
+    return attempt(helper, testCase)
+  } finally {
+    if (testCase.root) rmSync(testCase.root, {recursive: true, force: true})
+  }
+}
+
+function attempt(helper, testCase) {
   const [program, argv, variables] = helpers[helper](JSON.stringify(testCase))
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
   const outcome = spawnSync(program, argv, {input, encoding: 'utf8', env: {...environment, ...variables}})
@@ -56,7 +77,8 @@ for (const testCase of cases) {
   })
 }
 
-// files() lists the revision the way it is given: what Git lists in a checkout, everything in a copy without `.git`.
+// files() lists the runner's list of the revision's own files (repository.files), taken before prepare steps ran; a
+// request without one lists what Git lists in a checkout, and everything in a copy without `.git`.
 test('files lists a checkout the way Git does and a copy whole', {skip: python ? false : 'no Python 3.9 or later'}, t => {
   const base = mkdtempSync(join(tmpdir(), 'projections-files-'))
   t.after(() => rmSync(base, {recursive: true, force: true}))
@@ -101,8 +123,39 @@ test('files lists a checkout the way Git does and a copy whole', {skip: python ?
     [{mode: 'materialized', root: copy, project: 'packages/app'}, ['package.json']],
     [{mode: 'in-place', root: checkout, scope: ['src', 'a.txt']}, ['a.txt', 'src/b.js']],
     [{mode: 'materialized', root: copy}, ['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']],
+    // Declared build output joins the listing though Git ignores it, within the project and scope.
+    [
+      {mode: 'in-place', root: checkout, buildOutputs: ['debug.log']},
+      ['.gitignore', 'a.txt', 'c.txt', 'debug.log', 'packages/app/package.json', 'src/b.js'],
+    ],
+    [{mode: 'in-place', root: checkout, scope: ['src'], buildOutputs: ['debug.log']}, ['src/b.js']],
   ]
   for (const [repository, files] of listings) {
+    for (const helper of Object.keys(helpers)) {
+      const outcome = run(helper, {stdin: request(repository), calls: ['files']})
+      assert.deepEqual(outcome, {value: {files}}, `${helper} ${JSON.stringify(repository)}`)
+    }
+  }
+  // Prepare steps then install dependencies and generate files, ignored or not, in the checkout and the copy alike.
+  const prepared = {'node_modules/y/index.js': 'installed', 'dist/generated.js': 'generated', 'debug.log': 'generated'}
+  write(checkout, prepared)
+  write(copy, prepared)
+  // The runner's list, taken before they ran (repository.files), is what files() lists in every mode.
+  const list = join(base, 'files.json')
+  writeFileSync(list, JSON.stringify(['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']))
+  const own = ['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']
+  const before = [
+    ...['in-place', 'workspace'].map(mode => [{mode, root: checkout, files: {file: list}}, own]),
+    [{mode: 'materialized', root: copy, files: {file: list}}, own],
+    [{mode: 'materialized', root: copy, files: {file: list}, project: 'packages/app'}, ['package.json']],
+    [{mode: 'workspace', root: checkout, files: {file: list}, scope: ['src', 'dist']}, ['src/b.js']],
+    // Generated files reach files() only as declared build outputs.
+    [
+      {mode: 'materialized', root: copy, files: {file: list}, buildOutputs: ['dist/generated.js']},
+      [...own, 'dist/generated.js'].toSorted(),
+    ],
+  ]
+  for (const [repository, files] of before) {
     for (const helper of Object.keys(helpers)) {
       const outcome = run(helper, {stdin: request(repository), calls: ['files']})
       assert.deepEqual(outcome, {value: {files}}, `${helper} ${JSON.stringify(repository)}`)

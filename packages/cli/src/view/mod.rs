@@ -15,6 +15,7 @@
 
 pub mod address;
 pub mod client;
+pub mod documents;
 mod named;
 mod pages;
 pub mod registry;
@@ -76,7 +77,7 @@ pub(crate) fn script_nonce() -> String {
     rand::rng().fill_bytes(&mut bytes);
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
-const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 /// How long a stopping viewer lets its open requests finish: a page's event streams never do on their own.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
 
@@ -321,7 +322,7 @@ fn view_url(shared: &Shared, view: &NamedView) -> String {
 
 /// The projections the viewers show, each once.
 fn shown_projections(shared: &Shared) -> Vec<String> {
-    let mut projections: Vec<String> = shared.views.all().iter().filter_map(|view| view.projection()).collect();
+    let mut projections: Vec<String> = shared.views.all().iter().filter_map(|view| view.live_projection()).collect();
     projections.sort();
     projections.dedup();
     projections

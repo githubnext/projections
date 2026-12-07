@@ -88,7 +88,10 @@ export function inspectorSummary(
         ? 'extracting'
         : status === 'failed' || status === 'ok' || status === 'trust'
           ? status
-          : 'idle',
+          : // A saved document extracts nothing: presented, it is shown as an extraction that finished would be.
+            state.showing === 'artifact' && controller
+            ? 'ok'
+            : 'idle',
     ...(state.running ? {running: state.running} : {}),
     executionAuthorized: Boolean(state.definitions?.executionAuthorized),
     ...(controller && !state.switching

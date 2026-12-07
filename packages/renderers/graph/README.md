@@ -19,10 +19,12 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   node of its own, with a menu to inspect each dependency.
 - `dependencies` is a package dependency graph, left to right from the workspace
   members (`data.workspaceMember`, as `workspace-dependencies` and
-  `cargo-dependencies` write them) or NuGet projects and target frameworks: what
-  each one pulls in, directly and transitively. It replaces the former list
-  renderer (`@githubnext/projections-renderer-dependencies`), which only
-  repeated the flat package list GitHub's dependency review already shows. See
+  `cargo-dependencies` write them), NuGet projects and target frameworks, Python
+  projects (`python-dependencies`), or the `project` entities of
+  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
+  one pulls in, directly and transitively. It replaces the former list renderer
+  (`@githubnext/projections-renderer-dependencies`), which only repeated the
+  flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
 - `graph`, `graph-horizontal`, `dag` and `architecture` show facts from `data`
   when asked, through controls a definition presets in
@@ -42,10 +44,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   language names in their GitHub colors), **Relationships** (`relationships`:
   `all` or one kind) draws one kind of relationship, and **Relationship colors**
   (`relationshipColors`, offered when two or more relationship kinds are drawn,
-  off by default) colors each relationship kind. The host legend lists the
-  colors and what width means. Only fields the document has are offered
-  (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
-  `weight`, `badges`, `accent`).
+  on by default only when two cards are linked by relationships of different
+  kinds) colors each relationship kind. The host legend lists the colors and
+  what width means. Only fields the document has are offered (`src/facts.ts`);
+  the kit's `GraphCanvas` draws them (`subtitle`, `icon`, `weight`, `badges`,
+  `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -62,20 +65,24 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   (`src/architecture/collapse.ts`).
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
-  (`terraform-infrastructure`, `azure-what-if`) as a resource graph. A card's
-  kind line is its resource type, as code (`aws_db_instance`,
-  `virtualNetworks/subnets`), and its label the resource name. Modules, resource
-  groups and containment-only parent resources (a virtual network around its
-  subnets) are boundaries. A change is worded as its planned action, as a badge
-  and a word in the status footer: Create, Destroy, Replace
-  (`Replace, create first` when created before destroyed), Update in place,
-  Redeploy, Read, Import, Forget and Moved, so a replacement never reads like an
-  update and a destruction never rests on red alone. One revision shows each
-  pending action after its type (`aws_db_instance · Replace`). The host's
-  summary bar states the plan, each action with its count, filtering to its
-  resources (below). With the **Dependents** control (on by default), selecting
-  a resource brings forward everything with a path of `references` to it and
-  recedes the rest; the caption says how many resources depend on it.
+  (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a
+  resource graph. A card's kind line is its resource type, as code
+  (`aws_db_instance`, `virtualNetworks/subnets`), and its label the resource
+  name. Modules, resource groups and containment-only parent resources (a
+  virtual network around its subnets) are boundaries. A change is worded as its
+  planned action, as a badge and a word in the status footer: Create, Destroy,
+  Replace (`Replace, create first` when created before destroyed), Update in
+  place, Redeploy, Read, Import, Forget and Moved, so a replacement never reads
+  like an update and a destruction never rests on red alone. An extraction of
+  what configuration declares rather than a plan (`metadata.planned: false`, as
+  `terraform-modules` writes) has no planned actions: its changes keep the plain
+  words (Added, Removed, Modified) and the summary bar counts kinds (resources,
+  variables, outputs, local values) instead of stating a plan. One revision
+  shows each pending action after its type (`aws_db_instance · Replace`). The
+  host's summary bar states the plan, each action with its count, filtering to
+  its resources (below). With the **Dependents** control (on by default),
+  selecting a resource brings forward everything with a path of `references` to
+  it and recedes the rest; the caption says how many resources depend on it.
 
 Graphs are laid out densely with ELK's layered algorithm, in level layers (each
 layer's cards share one top, or one left edge), with each card over the card it
@@ -108,16 +115,18 @@ Every presentation also has a **Diff** mode: one static union of both revisions,
 laid out once (the union layout the animation passes through, so it stays close
 to Before and After), with every change marked where it is: added cards and
 relationships in the added hue, removed ones kept in place, dashed and struck
-through, modified cards amber with a renamed label or a changed version shown
-old (struck through) then new, a modified card's changed `data` fields listed on
-it (each old value struck through, then the new; `infrastructure` lists its
-attribute changes instead, below), and a relationship rewired between other
-endpoints drawn twice, its old route dashed and removed, its new one added. The
-host's summary bar along the bottom of every view counts each kind and its
-changes, in the renderer's nouns (the dependency graph says workspaces, packages
-and dependencies; containment drawn as boundaries is no figure), then states as
-facts what those counts can't; no presentation draws a summary line over the
-graph:
+through, modified cards that hold coloured changes neutral (change colours never
+nest) with a renamed label or a changed version shown old (struck through) then
+new and their status in its change's hue (a card whose only change is a summary
+note, such as a bulky object's, keeps its amber fill and edge), a modified
+card's changed `data` fields listed on it (each old value struck through, then
+the new; `infrastructure` lists its attribute changes instead, below), and a
+relationship rewired between other endpoints drawn twice, its old route dashed
+and removed, its new one added. The host's summary bar along the bottom of every
+view counts each kind and its changes, in the renderer's nouns (the dependency
+graph says workspaces, packages and dependencies; containment drawn as
+boundaries is no figure), then states as facts what those counts can't; no
+presentation draws a summary line over the graph:
 
 - `graph`, `dag` and `architecture`: the bar's counts are their summary (and
   architecture's component kinds, which no legend lists); a DAG's `precedes`
@@ -161,7 +170,17 @@ the structure that explains a change and summarizes the rest:
 - **Always shown:** the roots, every package they depend on directly, every
   changed package, both ends of every changed relationship, and the shortest
   path from a root that pulls each of them in (breadth-first in ID order, so the
-  same documents always present the same graph).
+  same documents always present the same graph). The exception is transitive
+  churn (`churn.ts`): a changed package that, in each revision it's in, is
+  reachable only through changed direct dependencies, or that only moved to
+  another version (a version bump, or npm installing it under another key while
+  a package of its name is in the other revision). It is summarized like an
+  unchanged package, counted per revision on the card of the shown package that
+  pulls it in there, and that card presents it (`data-entity-aliases`). A
+  migration such as webpack to Rspack, even across a pull request that also
+  refreshes the lockfile, reads as its direct changes. A summary card whose
+  count differs between revisions is marked modified, and steps referencing
+  folded packages map to their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that
   pulls it in, nearest the roots first, and that package gets one summary card
   ("12 more packages"). Selecting a summary expands its owner by one level, and
@@ -171,8 +190,8 @@ the structure that explains a change and summarizes the rest:
   open again with it. The host-drawn **All packages** toggle shows everything
   (up to the canvas's entity limit) and no collapse cards. Summaries are
   presentation only: they carry `data-graph-synthetic`, never a selection ID,
-  and arrive and leave in the step of the package that owns them, so they never
-  look changed at either endpoint.
+  and arrive and leave in the step of the package that owns them, so they look
+  changed at either endpoint only when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
   edge from each of its dependents across the graph, so each shown package keeps
   the edge from the package that first pulls it in (its primary path,
@@ -198,8 +217,23 @@ the structure that explains a change and summarizes the rest:
   Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
   card's reserved status footer (Modified when the versions can't be ordered),
   and its accessible name says so; the summary label is sans.
+- **Declared ranges:** a package with no resolved version in either revision (no
+  lockfile, or one that doesn't record it) shows the ranges its dependents
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
+  from the whole comparison, so every scope shows the same ranges. When a
+  declaration changes its range, or one is added or removed, the package is
+  modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
+  upgrades and downgrades (or as changed otherwise), and it changes in the first
+  step that changes one of its declarations (`src/dependencies/ranges.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
+- **Indirect requirements:** a relationship from a root with `data.indirect`
+  (Go's `// indirect` requirements, which `go.mod` doesn't say what needs, or a
+  locked package nothing declared reaches) is drawn, but its package isn't a
+  direct dependency: it folds into the root's summary card like any transitive
+  package, an upgrade of it is churn the summary card carries, one added or
+  removed shows on its own, and it isn't counted among the changed direct
+  dependencies (`isIndirect` in `src/dependencies/kinds.ts`).
 - **Target frameworks:** when every NuGet project targets exactly one, the same
   row in both revisions, and neither changes by itself
   (`src/dependencies/fold.ts`), a project and its framework are one card: the
@@ -215,4 +249,6 @@ Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with
 `node packages/renderers/graph/fixtures/make-dependencies.mjs`;
 `fixtures/nuget-*.json` are synthetic NuGet-shaped extractions written by
-`fixtures/make-nuget.mjs`.
+`fixtures/make-nuget.mjs`; `fixtures/python-workspace-{2025,2026}.json` are real
+extractions of the uv workspace revisions in `fixtures/python-workspace/`,
+regenerated with `node packages/renderers/graph/fixtures/make-python.mjs`.

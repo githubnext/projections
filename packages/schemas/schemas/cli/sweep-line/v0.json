@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/sweep-line/v0.json",
+  "title": "CLI sweep line",
+  "description": "One line of a streamed sweep (`projections explore --sweep --json-lines`).",
+  "anyOf": [{"$ref": "#/$defs/start"}, {"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/projection"}, {"$ref": "#/$defs/summary"}],
+  "$defs": {
+    "start": {
+      "description": "The first line: the changes the sweep tries, the candidates it leaves out and its notes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "format", "version", "changes", "botChanges", "notes"],
+      "properties": {
+        "type": {"type": "string", "const": "start"},
+        "format": {"type": "string", "const": "projections.sweep"},
+        "version": {"type": "number", "const": 0},
+        "changes": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"}
+        },
+        "window": {
+          "description": "The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "botChanges": {
+          "description": "How many of the changes a bot made.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "notSwept": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
+        },
+        "notes": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/note"}
+        }
+      }
+    },
+    "cell": {
+      "description": "One projection on one change (`cli/sweep#/$defs/cell`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "projection", "before", "after", "status"],
+      "properties": {
+        "type": {"type": "string", "const": "cell"},
+        "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "before": {"type": "string"},
+        "after": {"type": "string"},
+        "status": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/cellStatus"},
+        "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "steps": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "counts": {
+          "description": "Changes by status (`added`, `removed`, `modified`, …).",
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+        },
+        "items": {
+          "description": "The items the comparison's picture draws: those of either side, each once.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "versionOnly": {
+          "description": "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+          "type": "boolean",
+          "const": true
+        },
+        "bot": {
+          "description": "A bot made the change, so it counts a quarter as much when ranking.",
+          "type": "boolean",
+          "const": true
+        },
+        "presence": {
+          "description": "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's `presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`.",
+          "enum": ["added", "removed", "absent"]
+        },
+        "error": {"type": "string"},
+        "reason": {
+          "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+          "type": "string"
+        },
+        "stderr": {"description": "The end of a failed extractor's stderr.", "type": "string"},
+        "skipped": {
+          "description": "Failed because a revision it compares was skipped once its projection timed out 3 times in a row.",
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "projection": {
+      "description": "A finished candidate and its tally (`cli/sweep#/$defs/projection`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "projection", "status"],
+      "properties": {
+        "type": {"type": "string", "const": "projection"},
+        "projection": {
+          "description": "The projection, as given: a failed row keeps an ID that names no definition.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/projectionStatus"
+        },
+        "requiresTrust": {"type": "boolean"},
+        "error": {"description": "Why it was skipped or failed.", "type": "string"},
+        "signal": {
+          "description": "How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.",
+          "enum": ["rare", "steady", "unknown", "noisy", "quiet", "partial", "failed"]
+        },
+        "changed": {
+          "description": "Changes it showed a change on, besides version-only ones.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bots": {
+          "description": "Of the changes it changed on, those a bot made.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "versionOnly": {
+          "description": "Changes where only the versions in its definition's `presentation.versionAttributes` moved.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "description": "Changes it failed on.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "presence": {
+          "description": "For a ready projection, the changes that added or removed what it describes, or lacked it on both sides (each such cell's `presence`): none of them is judged, counted in `changed` or ranked by its size. Omitted when every change had it on both sides.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["added", "removed", "absent"],
+          "properties": {
+            "added": {
+              "description": "Changes that added what it describes.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "removed": {
+              "description": "Changes that removed what it describes.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "absent": {
+              "description": "Changes at neither of whose revisions what it describes exists.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "timeouts": {
+          "description": "For a `timedOut` projection, the revisions it timed out on.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "skipped": {
+          "description": "For a `timedOut` projection, the revisions the sweep skipped once it stopped.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "touched": {
+          "description": "For a candidate of an extractor whose per-project candidates were capped: the window's changes that touched its project's files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "touching": {
+          "description": "The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sampled": {
+          "description": "The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "summary": {
+      "description": "The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "format", "version", "changes", "botChanges", "projections", "cells", "notes"],
+      "properties": {
+        "type": {"type": "string", "const": "summary"},
+        "format": {"type": "string", "const": "projections.sweep"},
+        "version": {"type": "number", "const": 0},
+        "changes": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"}
+        },
+        "window": {
+          "description": "The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "botChanges": {
+          "description": "How many of the changes a bot made.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "projections": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/projection"}
+        },
+        "notSwept": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
+        },
+        "cells": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/cell"}
+        },
+        "notes": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/note"}
+        }
+      }
+    }
+  }
+}

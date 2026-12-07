@@ -1,4 +1,4 @@
-import {defineConfig} from 'vite'
+import {build, defineConfig, transformWithEsbuild} from 'vite'
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {collectRenderers, rendererNotices} from '@githubnext/projections-host/build'
@@ -22,6 +22,7 @@ const rendererPackages = [
 
 const workerDirectory = new URL('./', import.meta.resolve('@githubnext/projections-engine/worker'))
 const comparatorDirectory = new URL('./', import.meta.resolve('@githubnext/projections-comparator-runtime/browser'))
+const fontsStylesheet = import.meta.resolve('@githubnext/projections-renderer-sdk/fonts.css')
 const assets = new Map([
   ...['worker-entry.js', 'wasm-transport.js', 'comparator-transport.js', 'transport.js'].map(
     name => [`/engine/${name}`, {type: 'text/javascript', path: new URL(name, workerDirectory)}] as const,
@@ -90,6 +91,7 @@ export default defineConfig({
               new URL('./THIRD_PARTY_NOTICES.txt', import.meta.resolve('@githubnext/projections-engine/engine.wasm')),
               new URL('./LICENSE.schemasafe.txt', import.meta.resolve('@githubnext/projections-engine/artifacts')),
               new URL('LICENSE.rules-interpreter.txt', comparatorDirectory),
+              ...['Sans', 'Mono'].map(face => new URL(`./vendor/fonts/LICENSE-Projector-${face}.txt`, fontsStylesheet)),
             ])) + (await hostUiNotices())
           }\n${await rendererNotices({packages: rendererPackages, from: import.meta.url, exclude: browserNoticePackages})}`,
         })
@@ -128,6 +130,50 @@ export default defineConfig({
       apply: 'build',
       async closeBundle() {
         await collectRenderers({packages: rendererPackages, outDir, from: import.meta.url})
+      },
+    },
+    {
+      // The page script of an HTML export (`projections show|compare --html`) and the engine's Worker, each one
+      // module that imports nothing, so the CLI can write them into one file that opens from `file://`. Built without
+      // this config (`configFile: false`), so these builds don't run its plugins again.
+      name: 'projections-export-page',
+      apply: 'build',
+      async closeBundle() {
+        for (const [entry, name] of [
+          [fileURLToPath(new URL('./src/export/page.ts', import.meta.url)), 'page'],
+          [fileURLToPath(new URL(`${outDir}/engine/worker-entry.js`, import.meta.url)), 'engine-worker'],
+        ] as const) {
+          await build({
+            configFile: false,
+            logLevel: 'warn',
+            root: fileURLToPath(new URL('./', import.meta.url)),
+            define: {'process.env.NODE_ENV': JSON.stringify('production')},
+            // Lib mode keeps an ES module's whitespace; each byte here is a byte of every exported page.
+            plugins: [
+              {
+                name: 'projections-export-minify',
+                async renderChunk(code) {
+                  return (await transformWithEsbuild(code, `${name}.js`, {minify: true})).code
+                },
+              },
+            ],
+            build: {
+              outDir: `${outDir}/export`,
+              emptyOutDir: false,
+              copyPublicDir: false,
+              // One file by design: the page is one module.
+              chunkSizeWarningLimit: 8192,
+              assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+              lib: {entry, formats: ['es'], fileName: () => `${name}.js`},
+              rollupOptions: {
+                output: {inlineDynamicImports: true},
+                onwarn(warning, warn) {
+                  if (warning.code !== 'MODULE_LEVEL_DIRECTIVE' && warning.code !== 'SOURCEMAP_ERROR') warn(warning)
+                },
+              },
+            },
+          })
+        }
       },
     },
   ],

@@ -146,7 +146,7 @@ export const VolatileSchema = define(
 )
 
 /**
- * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 10,000 entities, 50,000
+ * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 250,000 entities, 500,000
  * relationships and 256 `volatile` declarations. Structure only; the engine also checks the domain schema's and
  * vocabularies' rules, endpoints and identity.
  */
@@ -164,8 +164,12 @@ export const ExtractionSchema = define(
           uniqueItems: true,
         }),
       ),
-      entities: Type.Array(EntitySchema, {maxItems: 10_000}),
-      relationships: Type.Array(RelationshipSchema, {maxItems: 50_000}),
+      entities: Type.Array(EntitySchema, {
+        maxItems: 250_000,
+        description:
+          "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
+      }),
+      relationships: Type.Array(RelationshipSchema, {maxItems: 500_000}),
       volatile: Type.Optional(
         Type.Array(VolatileSchema, {
           maxItems: 256,
@@ -181,8 +185,24 @@ export const ExtractionSchema = define(
             "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
         }),
       ),
+      presence: Type.Optional(
+        Type.Union([Type.Literal('present'), Type.Literal('absent')], {
+          description:
+            'Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. ' +
+            "`present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the " +
+            'extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is ' +
+            'unknown, never present; v1 will require it. Part of the digest when written.',
+        }),
+      ),
       metadata: Type.Optional(Data),
     },
-    {description: 'One aspect of the code at one revision, as produced by an extractor on stdout.'},
+    {
+      description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',
+      if: {properties: {presence: {const: 'absent'}}, required: ['presence']},
+      then: {
+        properties: {entities: {maxItems: 0}, relationships: {maxItems: 0}, missingInputs: {minItems: 1}},
+        required: ['missingInputs'],
+      },
+    },
   ),
 )

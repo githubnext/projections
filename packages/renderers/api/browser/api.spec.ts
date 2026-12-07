@@ -97,11 +97,12 @@ test("a whole added or removed signature's box is as wide as its text, aligned w
         const pre = view.querySelector<HTMLElement>(`[data-entity-id="${id}"] pre`)
         const column = pre?.parentElement
         if (!pre || !column) throw new Error(`${id} has no signature`)
-        const text = [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
+        // The signature's text, beside its marker: in the kit's `BreakableText`, or bare.
+        const text = pre.querySelector(':scope > .pk-breakable') ?? [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
         const range = document.createRange()
         if (text) range.selectNodeContents(text)
         const box = pre.getBoundingClientRect()
-        const lines = text ? [...range.getClientRects()] : []
+        const lines = text ? [...range.getClientRects()].filter(line => line.width > 0) : []
         return {
           box: {left: box.left, right: box.right},
           column: column.getBoundingClientRect().right,
@@ -174,7 +175,9 @@ test('without highlighting the diff keeps its content and layout and drops only 
   expect((await tints()).backgrounds).toEqual([])
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its own side', async ({page}) => {
+test("side-by-side panes list each revision; with highlighting each marks its own side's changes in their hue, with no sign", async ({
+  page,
+}) => {
   for (const [progress, document] of [
     [0, before],
     [1, after],
@@ -205,9 +208,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   expect(await rows(start.frame.locator('.api-view'))).toEqual([
-    {id: 'hello', status: ['Modified'], lines: ['removed:hello(): string'], runs: []},
+    {id: 'hello', status: ['Modified'], lines: ['modified:hello(): string'], runs: []},
     {id: 'legacy', status: ['Removed'], lines: ['removed:legacy(): void'], runs: []},
-    {id: 'parse', status: ['Modified'], lines: ['removed:parse(text: string): Node'], runs: []},
+    {id: 'parse', status: ['Modified'], lines: ['modified:parse(text: string): Node'], runs: []},
     {id: 'stable', status: [], lines: ['plain:stable(): void'], runs: []},
   ])
   const end = await openRenderer(page, {
@@ -220,7 +223,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   const hello = (await rows(end.frame.locator('.api-view'))).find(row => row.id === 'hello')
-  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['added:hello(name: string): string'], runs: ['mark:name: string']})
+  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['modified:hello(name: string): string'], runs: ['mark:name: string']})
+  // A pane draws no sign in its gutter.
+  await expect(end.frame.locator('.api-line-mark')).toHaveCount(0)
 })
 
 test('selecting a declaration reports it and reflects the host selection', async ({page}) => {
@@ -240,6 +245,41 @@ test('an extraction lists declarations with no change decoration', async ({page}
   expect(await rows(view)).toEqual(signatures(after).map(([id, signature]) => ({id, status: [], lines: [`plain:${signature}`], runs: []})))
   await expect(view.locator('.api-declaration-footer')).toHaveCount(0)
   expect(await overflow(view)).toBeLessThanOrEqual(0)
+})
+
+/** A schema of `count` properties, each a row it contains. */
+const schemaOf = (count: number) =>
+  extraction(
+    'api/v0',
+    [
+      {...declaration('Pet', 'object', 'schema'), label: 'Pet'},
+      ...Array.from({length: count}, (_, index) => ({
+        ...declaration(`Pet field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ],
+    Array.from({length: count}, (_, index) => ({
+      id: `c${index}`,
+      kind: 'contains',
+      from: 'Pet',
+      to: `Pet field${index}`,
+      confidence: 'authoritative' as const,
+    })),
+  )
+
+test('a long list draws each nested row on one line, closer together', async ({page}) => {
+  const height = async (count: number) => {
+    const renderer = await openRenderer(page, {renderer: 'api', extraction: schemaOf(count)})
+    const row = renderer.frame.locator('[data-entity-id="Pet field3"]')
+    await expect(row).toBeVisible()
+    const box = await row.boundingBox()
+    if (!box) throw new Error('the row has no box')
+    return box.height
+  }
+  const short = await height(5)
+  const long = await height(40)
+  // A short list's nested row has its qualified name on a second line; a long list's names it on one.
+  expect(long).toBeLessThan(short * 0.75)
 })
 
 const renamedBefore = extraction('api/v0', [
@@ -342,7 +382,7 @@ for (const [mode, width] of [
   ['diff', 1100],
   ['side-by-side', 660],
 ] as const) {
-  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in each row's footer`, async ({page}) => {
+  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in its column or footer`, async ({page}) => {
     const renderer = await openRenderer(page, {
       renderer: 'api',
       before: fixture('http-client-v1'),
@@ -354,10 +394,17 @@ for (const [mode, width] of [
     })
     const lines = await nameLines(renderer.frame.locator('.api-view'))
     expect(lines.length).toBeGreaterThan(10)
+    // Unclassified, a diff wide enough states each row's status in a column after its signature; a pane, or a narrow
+    // frame, in the row's footer.
+    const column = await renderer.frame
+      .locator('.api-declarations')
+      .first()
+      .evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length > 2)
+    if (mode === 'diff' && (page.viewportSize()?.width ?? 0) >= width) expect(column).toBe(true)
     expect(lines.filter(line => line.ellipsis).map(line => line.id)).toEqual([])
     for (const line of lines) {
       for (const part of line.status) {
-        expect(part, `${line.id} ${part.text}`).toEqual({text: part.text, belowName: true, inside: true, whole: true})
+        expect(part, `${line.id} ${part.text}`).toEqual({text: part.text, belowName: !column, inside: true, whole: true})
       }
     }
     const previous = await renderer.frame
@@ -421,4 +468,27 @@ test('a classified comparison states compatibility as text, lists breaking chang
   await renderer.setOptions({breakingOnly: true})
   await expect(view.locator('[data-entity-id]')).toHaveCount(8)
   expect(await levels()).toEqual(Array.from({length: 8}, () => 'breaking'))
+})
+
+test("a modified declaration's status takes the modified hue whatever changed, its signature or only its other data", async ({page}) => {
+  const tool = (id: string, signature: string, description: string) => ({id, kind: 'function', label: id, data: {signature, description}})
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: extraction('api/v0', [tool('signature', 'signature(): void', 'Same'), tool('data', 'data(): void', 'Before')]),
+    after: extraction('api/v0', [tool('signature', 'signature(force: boolean): void', 'Same'), tool('data', 'data(): void', 'After')]),
+    comparisonMode: 'diff',
+  })
+  const status = (id: string) =>
+    renderer.frame.locator(`[data-entity-id="${id}"] .pk-status-part.modified`).evaluate(part => getComputedStyle(part).color)
+  await expect(renderer.frame.locator('[data-entity-id="data"] .api-data-changes')).toBeVisible()
+  expect(await status('data')).toBe(await status('signature'))
+  const muted = await renderer.frame.locator('.api-view').evaluate(view => {
+    const probe = view.ownerDocument.createElement('span')
+    probe.style.color = 'var(--muted)'
+    view.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  })
+  expect(await status('data')).not.toBe(muted)
 })

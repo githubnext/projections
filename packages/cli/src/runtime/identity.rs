@@ -23,7 +23,7 @@ impl Runner {
             "A parity check compares a commit with CI's artifact; name a commit, not the working tree"
         );
         let definition = self.definition(&revision, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
         let Some(ci) = self.artifacts.find(self, commit, id, &digest)? else {
@@ -35,7 +35,9 @@ impl Runner {
 
     /// The working tree's current identity for projection `id`, which a result
     /// of it can be compared with to tell whether it is out of date:
-    /// `{"tree", "definitionDigest"}`. It runs nothing.
+    /// `{"tree", "definitionDigest"}`, and the scope's identity and the
+    /// declared build outputs (`{path, sha256}` each) where it has them. It
+    /// runs nothing.
     pub fn working_identity(&self, id: &str) -> Result<Value> {
         let revision = self.capture("working-tree")?;
         let definition = self.definition(&revision, id)?;
@@ -48,6 +50,10 @@ impl Runner {
             identity["scope"] = json!(scope);
             identity["scopedTree"] = json!(self.scoped_tree(&revision, &scope)?);
             identity["scopeVerified"] = json!(files_only || self.scope_verified(&definition, &digest)?);
+        }
+        // Build outputs aren't in the tree: rebuilding them leaves it as it was.
+        if !super::build_outputs::declared(&definition).is_empty() {
+            identity["buildOutputs"] = json!(super::build_outputs::current(&self.repository_root()?, &definition)?);
         }
         Ok(identity)
     }
@@ -83,7 +89,7 @@ impl Runner {
             projections_extractor_sdk::Determinism::Pure => None,
             _ => Some(json!([
                 self.fingerprint(definition)?,
-                self.dependencies(examined, program, files_only)?
+                self.dependencies(examined, program, definition, files_only)?
             ])),
         };
         // A custom program from another revision may read files it doesn't declare.
@@ -111,9 +117,11 @@ impl Runner {
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
-    /// (trusted), else the working tree's lockfiles it borrows. The steps come
-    /// from the environment file in `program` (the definition revision).
-    pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, files_only: bool) -> Result<Value> {
+    /// (trusted), the runner's own install of its Node packages when it runs
+    /// (trusted, and a lockfile governing the extraction differs), else the
+    /// working tree's lockfiles it borrows. The steps come from the environment
+    /// file in `program` (the definition revision).
+    pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
         }
@@ -129,6 +137,12 @@ impl Runner {
                 .map(|step| json!([step.id, keys.get(&step.id)]))
                 .collect();
             return Ok(json!({"prepared": prepared}));
+        }
+        if self.trust
+            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)
+        {
+            let keys = self.prepare_keys(examined, &install.environment)?;
+            return Ok(json!({"installed": keys}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
@@ -198,7 +212,7 @@ impl Runner {
         let Some(scope) = effective_scope(&definition) else {
             return Ok(None);
         };
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, materialized; the definition's program from the working tree.
@@ -209,6 +223,14 @@ impl Runner {
         let key = digest.clone();
         *self.current.lock().expect("revision lock") = working.repository.clone();
         let repository = self.repository_root()?;
+        // The full run's build outputs, copied in: they're in the scope, but not in Git.
+        let build_outputs = full["provenance"]["execution"]["buildOutputs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        // The copy's own files, listed before the build outputs join them.
+        let files = Some(super::listing::files_list(&copy.files)?);
+        super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -222,6 +244,10 @@ impl Runner {
             limitations: vec!["Extracted from the scope alone, to verify it.".into()],
             check: None,
             prepared: Vec::new(),
+            build_outputs,
+            files,
+            install_failed: false,
+            unprepared: None,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

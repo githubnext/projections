@@ -1,9 +1,9 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
-import type {Definition, ExtractionDocument} from '@githubnext/projections-schemas'
+import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
 import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
-import {CircleAlert, Inbox, Square, X} from 'lucide-react'
+import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
 import type {InspectorApi} from '../client/api.js'
 import type {ControllerStore} from '../details.js'
 import type {InspectorRunning} from '../control.js'
@@ -13,7 +13,7 @@ import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
-import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
 
@@ -67,6 +67,34 @@ export function PlainMessage({text}: {text: string}) {
     <div className="pi-plain pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
       <p className="pj:text-sm pj:text-muted-foreground">{text}</p>
     </div>
+  )
+}
+
+/**
+ * What a change does to what the projection describes, in words that name no file, so the viewer, which leaves paths
+ * to the agent (`mentionsPath`), still says it: undefined while it exists throughout.
+ */
+export function presenceWords(presence: SubjectPresence | undefined): {title: string; text: string} | undefined {
+  const described = "What this projection describes doesn't exist"
+  const title = presenceLabel(presence)
+  if (!title) return undefined
+  if (presence?.change === 'added') return {title, text: `${described} before this change, so everything in it shows as added.`}
+  if (presence?.change === 'removed') return {title, text: `${described} after this change, so everything in it shows as removed.`}
+  return presence?.before
+    ? {title, text: `${described} at either revision, so there is nothing to compare.`}
+    : {title, text: `${described} at this revision, so there is nothing to show.`}
+}
+
+/** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */
+export function PresenceBanner({presence}: {presence: SubjectPresence | undefined}) {
+  const words = presenceWords(presence)
+  if (!words) return null
+  return (
+    <Alert role="status" className="pi-presence pj:py-2" data-presence={presence?.change}>
+      <Info className="pj:h-4 pj:w-4" />
+      <AlertTitle>{words.title}</AlertTitle>
+      <AlertDescription>{words.text}</AlertDescription>
+    </Alert>
   )
 }
 
@@ -133,6 +161,7 @@ export function PresentedView({
   rendererNotice,
   onOpen,
   controllers,
+  verification,
   running,
   toolbarStart,
   utilityArea,
@@ -155,6 +184,8 @@ export function PresentedView({
   rendererNotice: ComparisonPair['resolution']['notice']
   onOpen: ((path: string, line?: number) => void) | undefined
   controllers: ControllerStore
+  /** What enforcing the projection's structural rules found in the extraction shown, when it has a rules file. */
+  verification?: Verification | undefined
   /** What the shown pair's job is doing (`null` while none runs), for a host UI's view; none for the default UI's. */
   running?: InspectorRunning | null
   /** What a one-revision view shows, at its toolbar's start (`InspectorAppProps.toolbarStart`); a comparison has its modes there. */
@@ -193,6 +224,7 @@ export function PresentedView({
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}
+        {...(verification ? {verification} : {})}
         // The docked Details panel presents the selection, so the view draws no detail card of its own.
         details="none"
         controllerRef={controllers.set}

@@ -25,9 +25,12 @@ extraction in a saved document with `format: "projections.extraction"` and
 
 Extractors never write provenance themselves—the runner attaches it. Provenance
 captures the immutable revision, actual dirty state, extractor metadata,
-definition and its digest, reproducibility class, and any limitations. When the
-runner executes an extractor, it also records `execution` to describe how that
-run happened:
+definition and its digest, reproducibility class, and any limitations. A
+built-in extractor's `extractor.version` is its identity version, which changes
+whenever a release changes how it writes IDs (see
+[structural rules](structural-rules.md#identity-versions)); a command extractor
+is `unversioned`. When the runner executes an extractor, it also records
+`execution` to describe how that run happened:
 
 - `source` records where the extraction came from (`local-in-place`,
   `local-git-objects`, `local-workspace`, `local-materialized`, or `ci` when
@@ -90,18 +93,33 @@ saved document per projection at `projections/<id>.json`:
 }
 ```
 
+A projection with [structural rules](structural-rules.md) also has its
+verification document beside its extraction, at
+`projections/<id>.verification.json`, and its entry records it:
+`"verification": {"path": "projections/<id>.verification.json", "sha256": "<hex>", "enforcement": "pass"}`,
+or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
+enforced.
+
 For a push event, `subject` is
-`{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. Projection
-statuses match the CLI's batch items: `changed` and `unchanged` (a saved
-comparison from `mergeBase` to `head`, where `changed` means the engine's
+`{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
+request run projects the commit the job checked out unless the Action's
+`compare` input is set, and its `subject` then records that commit, GitHub's
+merge commit, as `revision`, with the pull request's `base` and `head` as the
+event reported them, and no `mergeBase` or `definition`:
+`{"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"}`.
+The example above is a comparison (`compare: true`). Projection statuses match
+the CLI's batch items: `changed` and `unchanged` (a saved comparison from
+`mergeBase` to `head`, where `changed` means the engine's
 [`review`](../contracts.md#one-implementation-native-and-browser) found at least
 one reviewable change—CLIs 0.2.0 and earlier also marked comparisons with only
 expected variation as `changed`, so hosts accept that label and display the
 engine's review of the rerun comparison, while never accepting `unchanged` when
-a reviewable change exists), `extracted` (a push's saved extraction),
-`head-only` and `base-only` (a single side's saved extraction), and `error` (no
-document, with bounded diagnostics). Each entry's `sha256` hashes the document
-file's bytes. Artifacts hold at most 60 projections and 8 MiB per document.
+a reviewable change exists), `extracted` (the projected commit's saved
+extraction, on a push or a pull request without `compare`), `head-only` and
+`base-only` (a single side's saved extraction), and `error` (no document, with
+bounded diagnostics). Each entry's `sha256` hashes the document file's bytes.
+Artifacts hold at most 60 projections and 320 MiB per document: a comparison of
+two extractions at their 128 MiB ceiling, and more.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:
@@ -115,8 +133,9 @@ part of its identity:
   [`--ci`](../runner/caches.md#ci-artifacts-as-a-source), without its per-user
   `ciWorkflows`).
 - The manifest matches that repository, run, pull request number, and head (or
-  pushed) commit, and GitHub's merge base of `base` and `head` equals
-  `mergeBase`.
+  pushed) commit. For a comparison, GitHub's merge base of `base` and `head`
+  equals `mergeBase`; for a pull request's projected commit, `revision` is a
+  merge commit whose second parent is `head`.
 - Every file in the archive is listed in the manifest with a matching SHA-256,
   and no unlisted files are present.
 - Every document passes the shared loader (which recomputes extraction digests
@@ -138,6 +157,9 @@ separate artifact named `projections-snapshots` (`<artifact-name>-snapshots`),
 never mixed into `projections` (which must contain only the files listed in its
 manifest). Its `snapshots.json` (`format: "projections.snapshots"`,
 `version: 0`) repeats the manifest's `subject` and lists each image as
-`{"id", "side"?: "before" | "after", "theme": "light" | "dark", "path", "sha256"}`,
-alongside any `skipped` and `failed` projections. Snapshot artifacts are purely
+`{"id", "side"?: "before" | "after", "theme": "light" | "dark", "path", "sha256", "notes"?}`,
+alongside any `skipped` and `failed` projections. `notes` lists what the CLI
+noted while drawing the image as `{"severity": "note" | "warning", "message"}`,
+such as a warning that it scaled a wide projection down until its text may be
+too small to read; the run shows each warning too. Snapshot artifacts are purely
 informational; hosted views do not read them.

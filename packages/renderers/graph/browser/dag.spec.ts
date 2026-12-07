@@ -1,14 +1,33 @@
+import {readFileSync} from 'node:fs'
 import {expect, test} from '@playwright/test'
+import type {Extraction} from '@githubnext/projections-schemas'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
-import {pipeline} from '../../kit/browser/fixtures.js'
+import {pipeline, type FixturePair} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
 
 // Close-ups for review (SOURCE_DOT_SHOTS=<directory>) are taken at three times the size.
 if (process.env.SOURCE_DOT_SHOTS) test.use({deviceScaleFactor: 3})
 
-scrubSuite([pipeline()])
+const isExtraction = (value: unknown): value is Extraction =>
+  typeof value === 'object' && value !== null && 'entities' in value && 'relationships' in value
+
+function fixture(name: string): Extraction {
+  const value: unknown = JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+  if (!isExtraction(value)) throw new Error(`${name} is not an extraction`)
+  return value
+}
+
+/** 22 jobs that all start on push, one traded for another: a layer that wraps into rows. */
+const parallelJobs: FixturePair = {
+  name: 'parallel-jobs',
+  renderer: 'dag',
+  before: fixture('parallel-jobs-before'),
+  after: fixture('parallel-jobs-after'),
+}
+
+scrubSuite([pipeline(), parallelJobs])
 selectionSuite(pipeline(), 'package')
 statusSuite(pipeline())
 paneStatusSuite(pipeline())
@@ -66,4 +85,49 @@ test("a relationship's junction dot takes its line's color while the relationshi
     expect(dot, `${state}: the junction dot takes the line's color`).toBe(line)
     await (state === 'hover' ? stage.hover(null) : stage.select(null))
   }
+})
+
+/** Each card's centre, in layout units, by entity ID. */
+async function centres(renderer: Awaited<ReturnType<typeof openRenderer>>) {
+  return new Map(
+    await renderer.frame.locator('.graph-node[data-entity-id]').evaluateAll(nodes =>
+      nodes.map(node => {
+        const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/u.exec(node.getAttribute('transform') ?? '') ?? []
+        return [node.getAttribute('data-entity-id') ?? '', {x: Number(x), y: Number(y)}] as const
+      }),
+    ),
+  )
+}
+
+test('22 parallel jobs wrap into rows six wide, each job in the same cell in both side-by-side panes', async ({page}) => {
+  const {before, after} = parallelJobs
+  const panes = []
+  for (const pane of ['before', 'after'] as const) {
+    const renderer = await openRenderer(page, {renderer: 'dag', before, after, progress: pane === 'before' ? 0 : 1, pane})
+    await renderer.measure('settle')
+    panes.push(await centres(renderer))
+  }
+  const [was, now] = panes
+  if (!was || !now) throw new Error('both panes')
+  const unwrapped = new Set(['push', 'check', 'compat', 'coverage', 'release'])
+  for (const side of panes) {
+    const jobs = [...side].filter(([id]) => !unwrapped.has(id)).map(([, centre]) => centre)
+    expect(jobs).toHaveLength(22)
+    expect(new Set(jobs.map(centre => Math.round(centre.y))).size, 'four rows').toBe(4)
+    expect(new Set(jobs.map(centre => Math.round(centre.x))).size, 'six columns').toBe(6)
+  }
+  const kept = [...was.keys()].filter(id => now.has(id) && !unwrapped.has(id))
+  expect(kept).toHaveLength(21)
+  for (const id of kept) {
+    const [from, to] = [was.get(id), now.get(id)]
+    if (!from || !to) throw new Error(`${id} in both panes`)
+    expect(Math.abs(to.x - from.x), `${id} keeps its column`).toBeLessThan(0.5)
+    expect(Math.abs(to.y - from.y), `${id} keeps its row`).toBeLessThan(0.5)
+  }
+  // Both panes keep the union's cells: Python 3.14's tests arrive in a cell of their own, and Python 3.9's leave theirs empty.
+  const cells = new Set(
+    [...was, ...now].filter(([id]) => !unwrapped.has(id)).map(([, centre]) => `${Math.round(centre.x)},${Math.round(centre.y)}`),
+  )
+  expect(now.get('test-py314')).not.toEqual(was.get('test-py39'))
+  expect(cells.size, 'the 23 jobs of either revision, each in a cell of its own').toBe(23)
 })

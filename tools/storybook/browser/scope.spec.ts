@@ -1,4 +1,5 @@
 import {test as base, expect, type Frame, type Page} from '@playwright/test'
+import {settled} from './settled.js'
 import type {Theme} from './smoke.spec.js'
 
 const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
@@ -53,14 +54,25 @@ async function sampleMove(frame: Frame, act: () => Promise<void>): Promise<Sampl
         // By relationship: one drawn another way in each layout (between rows, or the tables' headers) is the same link.
         return {key: group.dataset.entityId!, opacity: layer * Number(group.getAttribute('opacity') ?? 1), x: x!, y: y!, attached}
       })
-      samples.push({moving: view.hasAttribute('data-moving'), links})
+      const moving = view.hasAttribute('data-moving')
+      samples.push({moving, links})
+      // Frames painted at rest since the layout last changed, for sampleMove to wait on: unset until it first changes.
+      const key = JSON.stringify(samples.at(-1))
+      const rest = document.documentElement.dataset
+      if (samples.length > 1 && key !== JSON.stringify(samples.at(-2))) rest.sampledRest = '0'
+      else if (rest.sampledRest !== undefined && !moving) rest.sampledRest = String(Number(rest.sampledRest) + 1)
       if (window_.sampling) requestAnimationFrame(read)
     }
+    delete document.documentElement.dataset.sampledRest
     requestAnimationFrame(read)
   })
   await act()
-  // Past the move (320 ms) and a few frames more.
-  await frame.waitForTimeout(700)
+  // Past the change, moved or jumped to, and a few frames more painted at rest.
+  await expect
+    .poll(async () => Number((await frame.locator('html').getAttribute('data-sampled-rest')) ?? -1), {
+      message: 'the schema changes, then rests',
+    })
+    .toBeGreaterThanOrEqual(3)
   return frame.evaluate(() => {
     const window_ = globalThis as unknown as {samples: Sample[]; sampling: boolean}
     window_.sampling = false
@@ -254,8 +266,9 @@ for (const story of ['api', 'database', 'text-diff', 'text-diff-one-column', 'co
         await expect(page.locator('.ph[data-renderer-status="ready"]').first()).toBeVisible({timeout: 30_000})
         const element = page.locator('.ph iframe').first()
         const frame = (await (await element.elementHandle()).contentFrame())!
-        await page.waitForTimeout(800)
-        expect(await doubledLines(frame), `${story}, ${mode}, ${changesOnly ? 'Changes' : 'All'}`).toEqual([])
+        // Measured once the drawing holds still: every entity where it stays, and the lines between them.
+        const [, doubled] = await settled(() => Promise.all([entities(frame), doubledLines(frame)]))
+        expect(doubled, `${story}, ${mode}, ${changesOnly ? 'Changes' : 'All'}`).toEqual([])
       }
     }
   })
@@ -317,8 +330,8 @@ for (const [story, noun] of [
     for (const scope of ['changes', 'all']) {
       await page.locator(`.ph-scope [data-scope="${scope}"]`).first().click()
       await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready')
-      await page.waitForTimeout(500)
-      const before = await entities(frame)
+      // The scope's layout, once it holds still.
+      const before = await settled(() => entities(frame))
       expect(
         before.filter(entity => entity.filtered).map(entity => entity.id),
         scope,

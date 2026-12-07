@@ -54,10 +54,21 @@ pub(super) fn sources(value: &Value, normalized: &mut Value, label: &str) -> Res
 
 /// Every repository path whose content belongs to the definition's components
 /// (declared relative to its project; see [`crate::project::check`]).
-/// A custom comparator's comparator file always belongs to it, declared or not, so
-/// the definition digest identifies exactly what explains a comparison.
+/// A custom comparator's comparator file always belongs to it, declared or not.
 pub fn definition_sources(definition: &Value) -> Vec<String> {
-    let mut paths: Vec<String> = ["extractor", "comparator", "renderer"]
+    component_sources(definition, &["extractor", "comparator", "renderer"])
+}
+
+/// The [`definition_sources`] of the components that produce extractions and
+/// comparisons, the extractor and the comparator: what the definition digest
+/// covers, so it identifies exactly what explains a comparison. A renderer
+/// only draws them, so editing its sources never makes extractions incomparable.
+pub fn extraction_sources(definition: &Value) -> Vec<String> {
+    component_sources(definition, &["extractor", "comparator"])
+}
+
+fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
+    let mut paths: Vec<String> = components
         .iter()
         .filter_map(|component| definition[component]["sources"].as_array())
         .flatten()
@@ -218,7 +229,17 @@ fn normalized_correspondence(correspondence: &Value) -> Result<Value> {
 fn normalized_execution(execution: &Value) -> Result<Value> {
     fields(
         execution,
-        &["timeoutMs", "environment", "network", "reproducibility", "determinism", "scope"],
+        &[
+            "timeoutMs",
+            "environment",
+            "network",
+            "reproducibility",
+            "determinism",
+            "scope",
+            "buildOutputs",
+            "maxOutputBytes",
+            "maxEntities",
+        ],
         "execution",
     )?;
     let mut normalized = json!({});
@@ -240,6 +261,16 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
             );
         }
     }
+    let limits = [
+        ("maxOutputBytes", crate::runtime::limits::MAX_OUTPUT_BYTES),
+        ("maxEntities", crate::runtime::limits::MAX_ENTITIES),
+    ];
+    for (name, ceiling) in limits {
+        if let Some(value) = execution.get(name) {
+            let value = safe_positive_integer(value, ceiling as f64, &format!("execution.{name}"))?;
+            normalized[name] = json!(value as u64);
+        }
+    }
     if let Some(network) = execution.get("network") {
         ensure!(network.is_boolean(), "execution.network must be boolean");
         normalized["network"] = network.clone();
@@ -257,7 +288,35 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
     if let Some(value) = execution.get("scope") {
         normalized["scope"] = scope(value)?;
     }
+    if let Some(value) = execution.get("buildOutputs") {
+        normalized["buildOutputs"] = build_outputs(value)?;
+    }
     Ok(normalized)
+}
+
+/// `execution.buildOutputs`: 1–50 distinct globs relative to the project, in
+/// their declared order, naming files a build step produces. They stay inside
+/// the project: no `.` or `..` segments.
+pub fn build_outputs(value: &Value) -> Result<Value> {
+    let globs = value.as_array().context("execution.buildOutputs must be an array of globs")?;
+    ensure!((1..=50).contains(&globs.len()), "execution.buildOutputs lists 1-50 globs");
+    let mut seen = std::collections::BTreeSet::new();
+    for glob in globs {
+        let glob = text(glob, "execution.buildOutputs[]")?;
+        ensure!(
+            glob.len() <= 1024
+                && !glob.starts_with('/')
+                && !glob.contains(['\\', '\0'])
+                && glob.split('/').all(|part| !part.is_empty() && part != "." && part != ".."),
+            "execution.buildOutputs holds globs relative to the project, inside it: {glob}"
+        );
+        globset::GlobBuilder::new(glob)
+            .literal_separator(true)
+            .build()
+            .with_context(|| format!("execution.buildOutputs has an invalid glob {glob}"))?;
+        ensure!(seen.insert(glob), "execution.buildOutputs lists {glob} twice");
+    }
+    Ok(value.clone())
 }
 
 /// A scope: 1–100 files or directories relative to the project, `/`-separated,

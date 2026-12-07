@@ -89,10 +89,18 @@ export interface GraphCanvasProps extends RendererProps {
   /**
    * A card's kind line (and a boundary's heading) instead of the entity's
    * kind, for example a resource type. `identifier` draws it in the monospace
-   * font; a long one keeps its end, the most specific part. `note` follows it
-   * in the text font (`aws_db_instance · Replace`).
+   * font. `note` follows it in the text font (`aws_db_instance · Replace`).
+   * The kind is the more important label: where the two don't fit, the note
+   * gives way first (to the tooltip), and a kind still too long is cut at its
+   * end.
    */
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
+  /**
+   * Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting
+   * changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards
+   * is, so change colors never nest. Its status words still say what it holds (`describeStatus`).
+   */
+  holdsChanges?: ((id: string) => boolean) | undefined
   /** The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). */
   describeStatus?: ((node: TransitionNode) => StatusPart[] | undefined) | undefined
   /**

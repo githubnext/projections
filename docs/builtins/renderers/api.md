@@ -21,7 +21,8 @@ Use the API renderer to review changes to a public surface—a removed export, a
 new parameter, or a widened return type. Because it uses a compact list rather
 than a diagram, it stays readable even across hundreds of changes. It works the
 same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as Rails
-routes ([`rails-routes`](../extractors/rails-routes.md)). Pair it with the
+routes ([`rails-routes`](../extractors/rails-routes.md)) and OpenAPI documents
+([`openapi-spec`](../extractors/openapi-spec.md)). Pair it with the
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
 comparator file to classify each change using that ecosystem's compatibility
 rules.
@@ -41,6 +42,7 @@ Built-in extractors that use it by default:
 | [`swift-public-api`](../extractors/swift-public-api.md)           | `api`                  |
 | [`dotnet-public-api`](../extractors/dotnet-public-api.md)         | `api`                  |
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
+| [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 
 <!-- end generated: extractors -->
 
@@ -53,11 +55,19 @@ readable ID if two declarations would otherwise share a name). Its signature
 (`data.signature`) sits to the right, or stacks underneath in narrow frames;
 entities without a signature show their kind instead.
 
+After the signature come the declaration's attributes (`data.attributes`), such
+as an HTTP operation's security or a vendor extension, each a muted name and its
+value; quiet ones, such as a type's `format` or `pattern`, are muted whole so
+they never outweigh the row.
+
 Labels, names, and signatures are rendered in monospace. Long labels truncate
 with an ellipsis only when the column runs out of room, with the full label in a
-tooltip. Containment relationships aren't drawn. The list caps at 500
-declarations with a notice; in Diff mode, changed declarations come first so any
-truncation only drops unchanged rows.
+tooltip. Signatures wrap between their parameters, so each moves to the next
+line whole. Containment relationships aren't drawn. A list of more than 30 rows
+is compact: rows sit closer, and a nested declaration is named by its qualified
+name on one line instead of its label with the qualified name underneath. The
+list caps at 500 declarations with a notice, but always draws every change with
+the declarations containing it, so truncation only drops unchanged rows.
 
 ## Options
 
@@ -79,21 +89,35 @@ scrubbing between two lists would just pop rows in and out.
   `→ Renamed`) and highlight how the signature changed: added and removed
   declarations appear as a single `+` or `−` line, small edits strike through
   removed runs and underline added runs inline, and heavily rewritten signatures
-  split into a removed line above an added line. Relabelled declarations strike
-  through the old label before the new one, and changed qualified names show
-  `old → new`.
+  split into a removed line above an added line. A signature of overloads
+  (separated by `;` or line breaks) is compared overload by overload, each
+  matched to its most similar, so a change to one of many marks only that one. A
+  long signature, such as a type of many properties, is compared member by
+  member (its properties, parameters and union members), so a change to one
+  property marks only that property. Relabelled declarations strike through the
+  old label before the new one, and changed qualified names show `old → new`.
+  When two declarations share a name in either revision, both revisions show the
+  declaration's ID so it doesn't look like a rename. Under its signature, a
+  modified declaration lists other changed `data` fields with the old value
+  struck through before the new one. Fields like `description` always appear;
+  `contract` facts (such as `contract.attributes`) appear when the signature
+  itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting
   the runs missing from the other revision.
 
 Every row reserves space for its footer so toggling status labels never shifts
-the layout, and removed and added runs use strikethrough and underline rather
-than relying on color alone. Turning highlighting off removes change colors and
-status words while keeping the markers and runs intact.
+the layout (without a compatibility classification, the footer is a column after
+the signature, so a row is no taller than its name and signature), and removed
+and added runs use strikethrough and underline rather than relying on color
+alone. Turning highlighting off removes change colors and status words while
+keeping the markers and runs intact.
 
-The **summary bar** totals every declaration regardless of kind into one figure
-(`36 declarations +10 −1 ~6`).
+The **summary bar** totals every declaration into one count, regardless of kind
+(`36 declarations +10 −1 ~6`). A definition's `presentation.kinds.<kind>.noun`
+labels that kind's count instead (`157 tools`), and folds and notices use the
+same noun when all their declarations share it.
 
 **With the `api-compatibility` comparator file**, each change also gets a
 compatibility level:
@@ -126,9 +150,6 @@ table, where the details panel shows the comparator's summary.
 
 ```json
 {
-  "execution": {
-    "timeoutMs": 120000
-  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",
@@ -148,16 +169,17 @@ their added runs inline.
 
 ## Limitations
 
-- It shows declarations and signatures only—not doc comments, attributes, or
-  relationships between declarations.
+- It shows declarations, signatures and `data.attributes` only—not doc comments
+  or relationships between declarations.
 - Without the `api-compatibility` comparator file (or another comparator that
   writes `metadata.compatibility`), every change is simply added, removed, or
   modified, with no indication of whether it is breaking.
-- At most 500 declarations are shown (changed rows first in Diff mode). Use
-  **Breaking only** to focus a classified comparison, or check the host's table
-  for the full list.
-- Very long signatures are diffed as whole lines (one removed, one added) rather
-  than inline run by run.
+- At most 500 declarations are shown (every change, with the declarations
+  containing it, before any other). Use **Breaking only** to focus a classified
+  comparison, or check the host's table for the full list.
+- A changed run of members too long to compare token by token keeps the text it
+  starts and ends with, and the rest between is marked as one removal and one
+  addition.
 
 ## Related
 

@@ -34,11 +34,12 @@ or upstream extractors:
   example, `{"crates": {"protocolVersion": 0, "schema": "graph/v0", …}}`).
   Before launching the command, the runner extracts each upstream from the same
   revision as `<id>.<name>` using the built-in's `inputs` and the definition's
-  `execution.scope` and `timeoutMs`. If any upstream fails, the projection fails
-  before the command runs. Only command extractors can declare `upstream`, and
-  only built-ins (1 to 8 of them) can serve as upstream, which rules out
-  recursion. Because upstream payloads can exceed 2 MiB, the Rust SDK accepts
-  requests up to 66 MiB (`MAX_REQUEST_BYTES` plus `MAX_UPSTREAM_BYTES`).
+  `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`. If any
+  upstream fails, the projection fails before the command runs. Only command
+  extractors can declare `upstream`, and only built-ins (1 to 8 of them) can
+  serve as upstream, which rules out recursion. Because upstream payloads can
+  exceed 2 MiB, the Rust SDK accepts requests up to 66 MiB (`MAX_REQUEST_BYTES`
+  plus `MAX_UPSTREAM_BYTES`).
 
 `repository.mode` tells the extractor how the runner is exposing the examined
 revision (see [why](../design/local-execution.md)):
@@ -55,10 +56,14 @@ SDK, through the context (`files`, `entry`, `read_source`), which handles every
 mode transparently. **An extractor must behave correctly in place.** In
 `in-place` mode, `root` is the user's live checkout and may contain ignored
 files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. List the revision's files through the SDK or the helpers'
-`request.files()`, which handle every mode. Otherwise, list them the way Git
-does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
-`workspace` mode, and walk `root` only in `materialized` mode, whose copy has no
+of the revision. In a workspace or temporary copy, the environment's
+[prepare steps](../runner/environments.md) may also have installed dependencies
+and generated files under `root` before the extractor ran. List the revision's
+files through the SDK or the helpers' `request.files()`, which read
+`repository.files` (below) and handle every mode. Otherwise, read the list that
+`repository.files.file` names; only for a request without one, list them the way
+Git does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+`workspace` mode, and walk `root` in `materialized` mode, whose copy has no
 `.git`. Never write into `root` except to ignored scratch or build directories.
 
 The process working directory is always the definition's project in the revision
@@ -90,6 +95,31 @@ as the repository root.
 Submodules and other special Git entries are omitted from examined revisions,
 matching `git archive`, and the runner logs any skipped paths in the saved
 extraction's `limitations`.
+
+`repository.buildOutputs` lists, repository-relative, the files under `root`
+that the definition's
+[`execution.buildOutputs`](../runner/execution.md#build-outputs) matched: build
+output the revision doesn't track, which Git may ignore. It's present only when
+the definition declares some, and never in `git-objects` mode. Treat these files
+as part of the revision: the SDKs' file listings (`Context::files`,
+`request.files()`) include them. An extractor that lists files with
+`git ls-files` itself should add them.
+
+`repository.files.file` names a read-only JSON file holding the examined
+revision's own files: an array of repository-relative, `/`-separated paths in
+byte order. They're what Git lists for the revision (a commit's tree; in the
+working tree, tracked files and untracked ones Git doesn't ignore), and the
+runner lists them before any prepare step runs, so installed dependencies and
+generated files are never among them, and the list is the same whether the
+revision is read in place, in a workspace or in a temporary copy. The SDKs'
+`Context::files` and `request.files()` list these, with
+`repository.buildOutputs`, within `repository.scope`. Files a prepare step left
+under `root` stay there to read by path (a TypeScript program resolving
+`node_modules`, for example), but they're not part of the revision; generated
+files an extractor should treat as input reach it only as
+[build outputs](../runner/execution.md#build-outputs). The runner gives
+`repository.files` whenever the revision is on disk; it's absent in
+`git-objects` mode, where the Git tree is the list.
 
 `repository.checkout` points to where the repository's dependencies
 (`node_modules`, a virtual environment) and toolchain configuration are
@@ -133,6 +163,7 @@ The runner gives the extractor process a minimal, explicit environment:
 | `PYTHONPATH` (custom extractors)     | See below                                                      |
 | `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR`  | The runner's own, only for a built-in that reads Git objects   |
 | `TMPDIR`, `TMP`, `TEMP`              | A private directory the runner removes when the extractor ends |
+| `GOCACHE`                            | Projections' own Go build cache, replacing a granted value     |
 
 Each extractor run gets a new temporary directory inside the one granted by
 `execution.environment`, or the system temp directory if none is granted. The
@@ -141,6 +172,14 @@ or cancellation), so interrupted build tools leave nothing behind. If the runner
 itself is killed, the next run removes the directory. Containerized runs keep
 the container's `/tmp`. The Rust extractor SDK passes `TMPDIR`, `TMP` and `TEMP`
 on to every tool an extractor runs, so a built-in's tools use the directory too.
+
+`GOCACHE` names the Go build cache Projections keeps in its per-user cache and
+trims to a size budget, so the Go toolchain an extractor runs never grows the
+user's own `~/.cache/go-build` (see
+[toolchain caches](../runner/caches.md#toolchain-caches)). It replaces a value
+the definition grants, every extractor gets it whether or not it runs Go, and
+the Rust extractor SDK passes it on to every tool. Containerized runs don't get
+it.
 
 Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
 definition explicitly lists them (aside from the runner's own preload for
@@ -166,15 +205,15 @@ prepends `--require` pointing to a preload script unpacked into its cache (and
 when the command enables Node's permission model with `--permission`, grants
 read access to that directory; before Node 22.15 the hook also requires
 `--allow-worker`, otherwise the import resolves normally). The preload registers
-a resolve hook for a single specifier, `@githubnext/projections/extractor`,
+a resolve hook for a single specifier, `@githubnext/projections-sdk/extractor`,
 loading the module bundled with the runner ahead of any installed copy while
 leaving every other import untouched. Because ES modules don't search
 `NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can import
 `{request, result}` without installing anything. Installing
-`@githubnext/projections` adds its TypeScript types and lets other runners such
-as `npx tsx` import it. Run `projections __node-require` to print the preload
-script's path when running an extractor by hand. Both the Python and Node
-modules share the same behavior and error messages, enforced by
+`@githubnext/projections-sdk` adds its TypeScript types and lets other runners
+such as `npx tsx` import it. Run `projections __node-require` to print the
+preload script's path when running an extractor by hand. Both the Python and
+Node modules share the same behavior and error messages, enforced by
 `packages/schemas/fixtures/extractor-helpers.json`.
 
 When a command starts with the bare program name `python3` or `python`, the
@@ -197,11 +236,37 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of 300 seconds). Stdout is capped at 8 MiB and stderr
-at 64 KiB, with both captured for diagnostics. On overflow, timeout,
+seconds (up to a maximum of 300 seconds). Stdout, the extraction, is capped at
+64 MiB and the extraction at 50,000 entities by default; a definition raises
+them with `execution.maxOutputBytes` (up to 128 MiB) and `execution.maxEntities`
+(up to 250,000), and an extraction over either fails with an error naming the
+setting and the value it needs. Stderr is never a failure, however long: the
+runner keeps its last 1 MiB for diagnostics and writes all of it to a log in the
+per-user cache (`logs/`, the latest 32 runs), which the error names. On timeout,
 cancellation, missing tools, invalid output, or partial extraction, fail
 explicitly with a nonzero exit status and a clear message on stderr—never
 recover by emitting a valid-looking empty extraction.
+
+## An absent subject
+
+If what the projection describes doesn't exist at the revision, emit an absent
+extraction instead of failing or returning a bare empty one. Examples: a
+workflow the revision predates, or a manifest it removed. An absent extraction
+has `presence: "absent"`, no items, and the missing path in `missingInputs` (see
+[presence](extractions.md#presence)). A pull request that adds the subject then
+compares an absent base with a present head and shows it as added.
+
+The helpers do this for you. Check each anchor of the subject, meaning a path or
+glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
+`request.subjectExists()`/`request.subjectMatches()` in Node, or
+`request.subject_exists()`/`request.subject_matches()` in Python. Each one
+records a missing anchor in `missingInputs`. At the end, the extraction is
+`absent` when no anchor checked exists and `present` otherwise. An extractor
+that finds none of its subject but still returns items fails with a message
+naming the anchors. Check auxiliary inputs, whose absence leaves the subject in
+place, with Rust's `input_exists` instead; they never affect `presence`. An
+extractor that checks no anchor reports no `presence` unless it sets it itself,
+and hosts read an unreported presence as unknown.
 
 ## Built-in extractors
 

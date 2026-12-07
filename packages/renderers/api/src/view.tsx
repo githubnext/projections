@@ -266,8 +266,11 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
     const listed = all.filter(row => sectionOf(row) === id)
-    // Its title says what the section holds in the revisions shown, whatever **Breaking only** leaves of it.
-    const entities = model.entities.filter(row => sectionOf(row) === id).flatMap(row => row[side] ?? row.after ?? row.before ?? [])
+    // Its title says what the section holds in what is shown (a pane's revision, or both in the diff), whatever
+    // **Breaking only** leaves of it.
+    const entities = model.entities
+      .filter(row => (diff || row[side]) && sectionOf(row) === id)
+      .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
     // As the summary bar counts them: the declarations of the revision shown (After in the diff).
     const count = listed.filter(row => row[side]).length
     // The definition's noun for what it lists, when it has one: the section's title already says the rest.

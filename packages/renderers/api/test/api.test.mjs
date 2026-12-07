@@ -704,6 +704,15 @@ test('a section is titled by everything it holds, not only what Breaking only le
   assert.doesNotMatch(markup, />Components</u)
 })
 
+test("a pane's section is titled by its own revision's declarations", async () => {
+  const pet = declaration('schema:Pet', 'object', 'schema')
+  const model = await comparison(api([pet]), api([pet, declaration('class:Pets', 'class Pets', 'class')]))
+  const title = markup => /<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
+  assert.equal(title(render(props(model, {progress: 0}))), 'Components')
+  assert.equal(title(render(props(model, {progress: 1}))), 'Declarations')
+  assert.equal(title(render(props(model, {diff: true}))), 'Declarations')
+})
+
 test("a row's section is its shown revision's, looked up by its entity's ID", () => {
   const contains = (from, to) => ({id: `contains:${from}:${to}`, kind: 'contains', from, to})
   const operation = declaration('operation:get', 'get()', 'operation')

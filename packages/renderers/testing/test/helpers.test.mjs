@@ -228,6 +228,7 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   let moving = false
   let scrolls = true
   let beside = false
+  let fraction = 0
   const items = ['a', 'b', 'c']
   const sample = (key, index) => ({
     key,
@@ -237,7 +238,9 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
       index * 40 -
         (highlighted && !beside ? 3639 : 0) -
         (highlighted && beside && key === (moving ? 'b' : 'a') ? 100 : 0) +
-        (highlighted && moving && key === 'c' ? 4 : 0),
+        (highlighted && moving && key === 'c' ? 4 : 0) -
+        // Sampled to half pixels, as entitySamples rounds them.
+        (highlighted ? Math.round(fraction * 2) / 2 : 0),
       10,
       10,
     ],
@@ -266,7 +269,7 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
           ['c', [0, 0]],
         ]
         if (beside) return alone
-        return items.map(key => [key, [0, highlighted && scrolls ? 3639 : 0]])
+        return items.map(key => [key, [0, highlighted && scrolls ? 3639 + fraction : 0]])
       }
       return []
     },
@@ -284,6 +287,12 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   const [header] = await runChecks(driver, subject, {checks: ['stable-layout']})
   assert.equal(header.status, 'fail')
   assert.equal(header.details.filter(line => / is at /u.test(line)).length, 3)
+  // Scrolled a fraction of a pixel, its items sampled to half pixels: a scroll, not a shift.
+  scrolls = true
+  fraction = 0.2
+  const [fractional] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(fractional.status, 'pass', fractional.details.join('\n'))
+  fraction = 0
   // Two scrollers side by side: the first scrolls its item; the other's item keeps its place, or moves and fails.
   scrolls = true
   beside = true

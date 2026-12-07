@@ -1,9 +1,10 @@
 // The checks of change status: in reserved space, and stated as text.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
-import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
+import type {EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import {changedEntities, pick} from './support.js'
+import {shifted} from './shifted.js'
 
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
@@ -137,34 +138,6 @@ async function framed(driver: CheckDriver): Promise<string> {
  */
 async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
-}
-
-/**
- * Where items moved between two loads, less how far each was scrolled between them (`scroll`, measured with each, by
- * the boxes around it): a view scrolled to a change below the fold moves everything in it by that much, which is a
- * scroll, not a shift, and a box scrolled beside an item moves nothing.
- */
-function shifted(
-  on: Map<string, EntitySample>,
-  off: Map<string, EntitySample>,
-  where: string,
-  scrollOn: ReadonlyMap<string, readonly [number, number]> = new Map(),
-  scrollOff: ReadonlyMap<string, readonly [number, number]> = new Map(),
-): string[] {
-  const failures: string[] = []
-  for (const [key, sample] of on) {
-    const other = off.get(key)
-    const [onX, onY] = scrollOn.get(key) ?? [0, 0]
-    const [offX, offY] = scrollOff.get(key) ?? [0, 0]
-    const [dx, dy] = [offX - onX, offY - onY]
-    const [x, y, width, height] = sample.box
-    if (other && [x - dx, y - dy, width, height].join(',') !== other.box.join(',')) {
-      failures.push(
-        `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,
-      )
-    }
-  }
-  return failures
 }
 
 /** Entities whose change a status should name, with the word expected. */

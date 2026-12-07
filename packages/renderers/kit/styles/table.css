@@ -361,7 +361,7 @@
   flex-wrap: nowrap;
   margin-inline-start: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
 }
-.pk .pk-table-cell .pk-change-pill {
+.pk .pk-table-cell :is(.pk-change-pill, .pk-table-value-room) {
   flex: none;
   gap: var(--projections-space-1);
   max-width: none;
@@ -381,10 +381,13 @@
   flex: 0 1 auto;
   max-width: 100%;
 }
-.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-table-value.pk-change-pill {
+.pk
+  .pk-table-row
+  > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child)
+  .pk-table-value:is(.pk-change-pill, .pk-table-value-room) {
   max-width: calc(100% + 2 * (var(--projections-label-padding-x) + var(--stroke)));
 }
-.pk .pk-table-value.pk-change-pill {
+.pk .pk-table-value:is(.pk-change-pill, .pk-table-value-room) {
   margin-inline: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
   border-color: transparent;
   background: none;

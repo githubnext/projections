@@ -48,7 +48,8 @@
 .pk-value-arrow {
   color: var(--muted);
 }
-.pk .pk-change-pill {
+/* A pill's room (`pk-table-value-room`) takes its geometry, unseen and unmarked (table.css). */
+.pk :is(.pk-change-pill, .pk-table-value-room) {
   appearance: none;
   display: inline-flex;
   align-items: baseline;

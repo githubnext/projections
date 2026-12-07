@@ -10,6 +10,7 @@ import {ChangeStatus} from './components.js'
 import {ValueChange} from './diff-components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
+import {CellReserve, ValuePill} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -89,6 +90,12 @@ export function Row<T>({
           const attributes = toneAttributes(tone?.(version))
           return attributes['data-projections-tone'] && shown(content) ? <span {...attributes}>{content}</span> : content
         }
+        // A version as a pill in its side's hue, in its own font.
+        const pill = (version: T, at: 'before' | 'after', room = false) => (
+          <ValuePill at={at} code={codeCell(column, version)} room={room}>
+            {toned(version)}
+          </ValuePill>
+        )
         // Only a changed row's cells are changes: an unchanged one may still differ within a volatile value's tolerance.
         const differs =
           changed &&
@@ -103,14 +110,7 @@ export function Row<T>({
         // The version shown, as a pill in its side's hue while the change is emphasized; at the endpoints, plain text
         // exactly as an unchanged cell draws it.
         {
-          content = (
-            <span className="pk-change-pill pk-table-value" data-change={side === 'before' ? 'removed' : 'added'}>
-              <span className="sr-only">{side === 'before' ? 'was ' : 'now '}</span>
-              <span className="pk-label" {...identifier}>
-                {toned(item)}
-              </span>
-            </span>
-          )
+          content = pill(item, side)
         } else {
           content = (
             <span className={join('pk-table-text', struck && 'pk-diff-text')} {...identifier}>
@@ -120,15 +120,17 @@ export function Row<T>({
         }
         // Outside the diff a cell shows one version at a time; the other is laid out under it, unseen, so the column
         // keeps one width for the whole transition and nothing moves when the value switches. Every cell has the same
-        // structure, changed or not.
+        // structure, changed or not. Each version is in its own font, and a changed cell also reserves both as the pills
+        // emphasis draws them, so a value that wraps keeps the row's height whether or not it is marked.
         if (!diff) {
+          const other = (side === 'before' ? row.after : row.before) ?? item
           content = (
-            <span className="pk-table-reserve">
-              {content}
-              <span className="pk-table-reserve-other" aria-hidden="true" {...identifier}>
-                {toned((side === 'before' ? row.after : row.before) ?? item)}
-              </span>
-            </span>
+            <CellReserve
+              shown={content}
+              other={toned(other)}
+              otherCode={codeCell(column, other)}
+              pills={differs ? [pill(item, side, true), pill(other, side === 'before' ? 'after' : 'before', true)] : undefined}
+            />
           )
         }
         const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')

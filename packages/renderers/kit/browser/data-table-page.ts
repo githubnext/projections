@@ -64,7 +64,11 @@ const rows: TableRow<Package>[] = [
 
 const summary = (version: string) =>
   `Parses workflow files, resolves every action and reusable workflow they use, checks their permissions against the repository policy and reports each violation with its line and the rule it breaks, in ${version}`
-const longColumns: DataTableColumn<Package>[] = [...columns, {id: 'summary', label: 'Summary', value: item => item.summary}]
+// The summary's font follows its version: code once it names its fixes, words before.
+const longColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  {id: 'summary', label: 'Summary', value: item => item.summary, font: item => (item.summary?.includes('fixes') ? 'code' : 'text')},
+]
 const longRows: TableRow<Package>[] = [
   ...rows,
   {

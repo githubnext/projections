@@ -41,7 +41,8 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   const {type, returns} = text
   /** A type as compatibility compares it: the checker's text and its union constituents. */
   const fact = (value: ts.Type, expand?: ts.Symbol): Json => {
-    const constituents = value.isUnion() ? value.types : [value]
+    // As signatures write them: an enum spelled by name is one constituent, so a member added to it changes it alone.
+    const constituents = value.isUnion() ? text.constituents(value.types) : [value]
     const union = constituents
       .map(item => {
         const kind = primitive(item)

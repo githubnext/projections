@@ -3,7 +3,8 @@ import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
-import {canonicalTypeText, enumOf, enumValue, propertyKey, textOrder, withoutOptionality} from './printing.js'
+import {canonicalTypeText, enumValue, propertyKey, textOrder, withoutOptionality} from './printing.js'
+import {enumsOf} from './enums.js'
 import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
@@ -103,17 +104,10 @@ export function typeText(
    */
   const union = (types: readonly ts.Type[], next: Trail): string => {
     const booleans = types.filter(item => item.flags & ts.TypeFlags.BooleanLiteral).length === 2
-    // The checker writes an enum in a union (`order?: AssetOrder`) as its members: one whose members are all there is
-    // the enum, by its name.
-    const enums = [...new Set(types.map(item => enumOf(checker, item)).filter(item => item !== undefined))].filter(item =>
-      item.types.every(member => types.includes(member)),
-    )
-    const enumMembers = new Set(enums.flatMap(item => item.types))
     return [
       ...(booleans ? ['boolean'] : []),
-      ...enums.map(item => type(item, next)),
-      ...types
-        .filter(item => (!booleans || !(item.flags & ts.TypeFlags.BooleanLiteral)) && !enumMembers.has(item))
+      ...constituents(types)
+        .filter(item => !booleans || !(item.flags & ts.TypeFlags.BooleanLiteral))
         .map(item => operand(type(item, next))),
     ]
       .toSorted(textOrder)
@@ -199,6 +193,7 @@ export function typeText(
     exported.has(named) ||
     declaredIn(named, source => source.isDeclarationFile) ||
     Boolean(named.flags & DECLARED && !declaredIn(named, source => local(source.fileName)))
+  const enums = enumsOf(checker, spelled)
   /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */
   const hidden = (named: ts.Symbol): boolean => !spelled(named) && Boolean(named.flags & DECLARED)
   const reference = (value: ts.Type, named: ts.Symbol, next: Trail, recurring = false): string => {
@@ -296,15 +291,24 @@ export function typeText(
     if (alias && hidden(alias)) return budgeted(value, alias, seen, next, trail => body(value, trail, seen, expand))
     return body(value, next, seen, expand)
   }
+  /** A union's constituents as code writes them (see `enumsOf`). */
+  function constituents(types: readonly ts.Type[]): ts.Type[] {
+    return enums.constituents(types)
+  }
+  /** One member of an enum spelled by name, as code writes it: `AssetOrder.Asc`, or `(typeof E)["a-b"]`, not its value. */
+  function memberOfEnum(value: ts.Type, next: Trail): string | undefined {
+    const found = enums.member(value)
+    if (!found) return undefined
+    const owner = reference(found.owner, found.named, next)
+    return found.indexed ? `(typeof ${owner})[${found.key}]` : `${owner}.${found.key}`
+  }
   /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */
   function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
     if (value.isUnion()) return union(value.types, next)
     if (value.isIntersection()) return value.types.map(item => operand(type(item, next))).join(' & ')
     if (value.flags & ts.TypeFlags.TypeParameter) return symbolOf(value)?.name ?? 'unknown'
-    // One member of an enum is written as code writes it: `AssetOrder.Asc`, not its value.
-    const owner = enumOf(checker, value)
-    const enumMember = owner && symbolOf(value)
-    if (owner && enumMember) return `${type(owner, next)}.${enumMember.name}`
+    const enumMember = memberOfEnum(value, next)
+    if (enumMember) return enumMember
     if (value.flags & ts.TypeFlags.StringLiteral) return JSON.stringify((value as ts.StringLiteralType).value)
     if (value.flags & ts.TypeFlags.NumberLiteral) return String((value as ts.NumberLiteralType).value)
     if (checker.isTupleType(value)) return tuple(value, next)
@@ -342,6 +346,7 @@ export function typeText(
   }
   return {
     type,
+    constituents,
     signature,
     member,
     typeParameters,

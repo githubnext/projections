@@ -4,7 +4,7 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
-import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
+import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions, modifiedLabels} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
 import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Extraction, Json} from '../src/types.js'
@@ -217,8 +217,9 @@ test('signatures write members as their declarations do: `boolean`, function typ
   }
 })
 test('an enum is written by its name wherever it is used, and by its values where it is declared', async t => {
-  const source = `export enum AssetOrder { Asc = 'asc', Desc = 'desc' }
+  const source = (members: string) => `export enum AssetOrder { ${members} }
     export enum Level { Low, High }
+    export enum Quoted { 'a-b' = 'a', B = 'b' }
     enum Hidden { One = 'one', Two = 'two' }
     export interface Options {
       order: AssetOrder;
@@ -227,12 +228,13 @@ test('an enum is written by its name wherever it is used, and by its values wher
       both: AssetOrder | Level;
       one?: AssetOrder.Asc;
       partial: AssetOrder.Asc | null;
+      quoted?: (typeof Quoted)['a-b'];
       hidden?: Hidden;
     }`
-  const state = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source("Asc = 'asc', Desc = 'desc'")}, 'typescript-public-api'))
   const signature = (label: string): string =>
     stringData(
-      state.entities.find(node => node.label === label),
+      before.entities.find(node => node.label === label),
       'signature',
     )
   assert.equal(signature('order'), 'order: AssetOrder')
@@ -241,8 +243,15 @@ test('an enum is written by its name wherever it is used, and by its values wher
   assert.equal(signature('both'), 'both: AssetOrder | Level')
   assert.equal(signature('one'), 'one?: AssetOrder.Asc')
   assert.equal(signature('partial'), 'partial: AssetOrder.Asc | null')
-  assert.equal(signature('hidden'), 'hidden?: Hidden')
+  assert.equal(signature('quoted'), 'quoted?: (typeof Quoted)["a-b"]')
   assert.equal(signature('AssetOrder'), 'AssetOrder: { Asc: "asc"; Desc: "desc" }')
+  // An unexported enum has no declaration of its own in the API: its values, where it is used, are its record.
+  assert.equal(signature('hidden'), 'hidden?: "one" | "two"')
+  // A member added to an exported enum changes the enum alone, never the declarations that use it.
+  const after = await collectTypeScript(
+    await fixture(t, {'index.ts': source("Asc = 'asc', Desc = 'desc', Random = 'random'")}, 'typescript-public-api'),
+  )
+  assert.deepEqual([...modifiedLabels(await compareExtractions(before, after), after)], ['AssetOrder'])
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')

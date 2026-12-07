@@ -101,13 +101,6 @@ export function withoutOptionality(checker: ts.TypeChecker, value: ts.Type, at: 
   return rest.length < value.types.length ? rest : undefined
 }
 
-/** The enum an enum member's literal type belongs to, when the enum has more than that one member. */
-export function enumOf(checker: ts.TypeChecker, value: ts.Type): ts.UnionType | undefined {
-  if (!(value.flags & ts.TypeFlags.EnumLiteral) || value.isUnion()) return undefined
-  const base = checker.getBaseTypeOfLiteralType(value)
-  return base !== value && base.isUnion() ? base : undefined
-}
-
 /** An enum member's own value, as its enum's declaration is written: never spelled by the enum's name. */
 export function enumValue(symbol: ts.Symbol, value: ts.Type): string | undefined {
   if (!(symbol.flags & ts.SymbolFlags.EnumMember)) return undefined

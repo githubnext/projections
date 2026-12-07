@@ -816,6 +816,14 @@ opens on empty canvas above it. Neither edge cuts a box the view reaches, as non
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
 the view's edge, on the host's column.
 
+### `contextLength`
+
+```ts
+contextLength(kind: KindLineText | undefined): number
+```
+
+How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`).
+
 ### `ContextPaths`
 
 ```ts
@@ -1046,7 +1054,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
-| `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `kind` | `"kind"?: undefined \| { "context"?: false \| true; "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |
 | `reserve` | `"reserve"?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `"status"?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1090,6 +1098,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `"text": string` | The text, verbatim. |
 | `tone` | `"tone"?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2098,6 +2107,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't compare across views, and stays out of the card's tooltip. |
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
 | `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
@@ -2532,6 +2542,15 @@ class NoRouteError extends Error
 | `prepareStackTrace` | `static "prepareStackTrace"(err: Error, stackTraces: Array<CallSite>): any` |  |
 | `stack` | `"stack"?: string` |  |
 | `stackTraceLimit` | `static "stackTraceLimit": number` |  |
+
+### `noteParts`
+
+```ts
+noteParts(shown: string, context: number): Array<{ "context": false | true; "text": string }>
+```
+
+A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
 ### `numericValue`
 
@@ -3523,7 +3542,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `"floor"?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `"hold"?: { "key": unknown; "scale": number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
-| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start centres a focus in the view, so it isn't moved clear of a stage cover as a reading start is. |
+| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `"start"?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `statusGlyphs`
@@ -4452,7 +4471,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { "next"?: string | undefined; "text": string }): Element | string
+BreakableText(__0: { "next"?: string | undefined; "suffix"?: ReactNode; "text": string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -4461,7 +4480,7 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs.
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment.
 
 ### `CardChangeMarks`
 
@@ -4786,7 +4805,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `id` | `"id": string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `"identifier"?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
 | `kind` | `"kind"?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
-| `label` | `"label": ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. |
+| `label` | `"label": ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
 | `mark` | `"mark"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
 | `onSelect` | `"onSelect": { (id: string): void }` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `"presence"?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
@@ -5016,7 +5035,8 @@ band holds the subject's `icon`, if any, the title (`titleFont="code"` when the 
 its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
 is the button that selects it.
 The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
-`padded` insets it instead, by the header band's inset, for content that isn't a table.
+`padded` insets it instead, by the header band's inset, for content that isn't a table. A group may hold groups (a
+chart's components): each sits under the outer group's paint, so the outer group's ring stays whole over them.
 
 ### `GroupProps`
 
@@ -5958,7 +5978,8 @@ default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
 arrow, then the new one in the added hue (always on one line); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
-change's hue (modified when both sides have one), struck through nowhere.
+change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
+(`BreakableText`).
 
 ### `ValueItem`
 
@@ -6010,7 +6031,8 @@ ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
 in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
-its change's hue (modified when both sides have one), struck through nowhere.
+its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
+words (`BreakableText`).
 
 ### `VariedMarker`
 

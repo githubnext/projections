@@ -58,7 +58,11 @@ Build the bundle before the tests. The checks:
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
-  its own content (`overflow` hidden or clip with more content than fits).
+  its own content (`overflow` hidden or clip with more content than fits), no
+  box that truncates with an ellipsis draws its text before its start (an
+  inherited negative `text-indent`), and no item's text is drawn past its top or
+  bottom over another item (a row that keeps a fixed height while its text
+  wraps).
 - `affordances`: Host hover, selection and keyboard focus draw inside their
   unit; nested parts are tinted, not outlined; SVG elements never take an
   outline; focus always changes what is painted.

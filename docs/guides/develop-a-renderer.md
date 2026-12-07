@@ -245,7 +245,11 @@ what broke and where), or skipped:
 - **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
   be emphasized. Every entity should look the same as it would in an unchanged
   comparison of that revision. A renderer without animated mode skips it: its
-  panes are static comparisons.
+  panes are static comparisons. Text that describes the view around an item
+  rather than the item, such as a count of what else the view shows, differs
+  between views of one revision: mark it `data-projections-context` (the SDK's
+  `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
+  note) and the checks that compare an item across views leave it out.
 - **Each pane marks its own side's changes** — In side by side (and swipe),
   Before marks only its removals and changes and After only its additions and
   changes, and a changed card's border, band and tint share its change's hue, as
@@ -302,7 +306,8 @@ what broke and where), or skipped:
   kit's `wrapText` and mark each line of one value with the same `wrapped(key)`
   (`data-projections-wrap`), as the kit's cards do. HTML identifiers: put them
   in the kit's `Identifier` or `BreakableText`, which adds a break opportunity
-  where a line may break.
+  where a line may break. The kit's `ValueList` items are checked too, their
+  separators with them: a comma alone on a line breaks before it.
 - **Kind labels cut at their end, after their note** — A card's kind label
   (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
   the note gives way first, and a kind still too long is cut at its end, never

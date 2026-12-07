@@ -79,6 +79,10 @@ tries per extractor tries them first.
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
   ends, even on timeout.
 
+The four-minute default covers most first runs. A large module on a cold build
+cache and a small machine can take longer: set `execution.timeoutMs` (up to
+3600000, an hour) to give it more.
+
 Source locations are always relative to the repository root, including for a
 module below it. A revision without the module's `go.mod` (before it was added)
 yields an absent, empty API rather than failing.
@@ -165,8 +169,8 @@ The summary bar groups counts by severity with breaking changes first
 (`2 breaking changes · 5 additive changes`), and clicking any count filters to
 those changes. Breaking changes appear at the top of the diff with their
 reasons, and the **Breaking only** toggle (`breakingOnly` in
-`presentation.rendererOptions`) hides the rest. CI workflows can fail a pull
-request on `metadata.compatibility.counts.breaking`. See
+`presentation.rendererOptions`) hides the rest. The counts are also in
+`metadata.compatibility.counts` for tools that report on them. See
 [API compatibility](../../models/api-compatibility.md#go-apidiffs-rules) for the
 full rule list.
 

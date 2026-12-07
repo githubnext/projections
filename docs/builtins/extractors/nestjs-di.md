@@ -30,6 +30,10 @@ instantiation along with it), or a token now resolving from a different module.
 Because it queries Nest's own container composition, you see the resolved graph
 rather than a static parse of decorators.
 
+`projections explore` proposes it only when a `package.json` depends on
+`@nestjs/core` or a file beside the `*.module.ts` files calls `NestFactory`, so
+an Angular application's `@NgModule` files don't suggest it.
+
 Loading your application's modules executes import-time code, so extraction
 requires `--trust` (see [What it reads](#what-it-reads)). For .NET use
 [`dotnet-di`](dotnet-di.md), and for Spring Boot use

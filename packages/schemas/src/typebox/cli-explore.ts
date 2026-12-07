@@ -3,7 +3,7 @@ import Type from 'typebox'
 import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
 import {DefinitionSchema, Identifier} from './definition.js'
 import {PrepareStepSchema} from './environment.js'
-import {annotated, Closed, define, Dictionary} from './support.js'
+import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
 // Explore --------------------------------------------------------------------------------------------------------
 
@@ -51,7 +51,7 @@ export const CandidateSchema = define(
       timeoutMs: Type.Optional(
         Type.Integer({
           minimum: 1,
-          maximum: 300000,
+          maximum: MaxTimeoutMs,
           description:
             "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
         }),
@@ -143,7 +143,10 @@ export const SweepProjectionSchema = define(
       signal: Type.Optional(
         Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
           description:
-            'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
+            'How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady`, `noisy` (changed on nearly all of them), ' +
+            '`quiet` (never changed apart from versions or bot changes, or no change touched it), ' +
+            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4, and not every change touching it was swept), ' +
+            '`partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),

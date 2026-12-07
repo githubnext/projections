@@ -1,16 +1,18 @@
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
-import {defaultChrome, type MeasureText, type TextChrome, type TextRole} from './text.js'
+import {defaultChrome, wrapCut, type MeasureText, type TextChrome, type TextRole} from './text.js'
 
 /**
  * Text drawn in the lines the layout counted (see text.ts): each line whole,
  * the only break opportunities between them, so the browser's lines are the
- * layout's and the text reads (and copies) as one string.
+ * layout's and the text reads (and copies) as one string. Lines cut short
+ * (`wrapCut`) give the whole `text` as their tooltip.
  */
-export function Breakable({lines}: {lines: readonly string[]}): ReactNode {
+export function Breakable({lines, text}: {lines: readonly string[]; text: string}): ReactNode {
+  const title = wrapCut(text, lines) ? text : undefined
   return keyed(lines, line => line).map(([key, line], index) => (
-    <span key={key} className="database-line">
+    <span key={key} className="database-line" title={title}>
       {index > 0 && <wbr />}
       {line}
     </span>

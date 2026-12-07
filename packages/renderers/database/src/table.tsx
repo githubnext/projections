@@ -93,7 +93,7 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
       <span className="database-key" />
       <span className="database-rowtext">
         <code className={`database-value-name pk-label${text}`} {...identifier}>
-          <Breakable lines={wrap('value', version.label, fits)} />
+          <Breakable lines={wrap('value', version.label, fits)} text={version.label} />
         </code>
       </span>
       <GlyphStatus change={column} emphasis={valueEmphasis} />
@@ -134,12 +134,12 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} title={title} {...identifier}>
               <span className="pk-label">
-                <Breakable lines={wrap('key', keyRow.text, fits)} />
+                <Breakable lines={wrap('key', keyRow.text, fits)} text={keyRow.text} />
               </span>
             </button>
             {keyRow.name && (
               <code className={`pk-label${text}`} {...identifier}>
-                <Breakable lines={wrap('key', keyRow.name, fits)} />
+                <Breakable lines={wrap('key', keyRow.name, fits)} text={keyRow.name} />
               </code>
             )}
           </span>
@@ -312,7 +312,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
               <span className="pk-label">
-                <Breakable lines={wrap('column', version.label, fits)} />
+                <Breakable lines={wrap('column', version.label, fits)} text={version.label} />
               </span>
             </button>
             <code
@@ -320,7 +320,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
               title={declaredType(version) ? `${type} (${declaredType(version)})` : undefined}
               {...identifier}
             >
-              <Breakable lines={wrap('type', type, fits)} />
+              <Breakable lines={wrap('type', type, fits)} text={type} />
             </code>
           </span>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
@@ -361,13 +361,13 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
         {renamed ? (
           <ValueChange
             layout={headerFits ? 'inline' : 'stacked'}
-            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} />}
-            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} />}
+            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} text={renamed} />}
+            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} text={entity.label} />}
             className="database-change-values"
           />
         ) : (
           <span className="database-name pk-label">
-            <Breakable lines={wrap('name', entity.label, headerFits)} />
+            <Breakable lines={wrap('name', entity.label, headerFits)} text={entity.label} />
           </span>
         )}
       </button>

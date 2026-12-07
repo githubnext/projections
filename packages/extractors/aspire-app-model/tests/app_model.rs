@@ -220,3 +220,71 @@ fn a_revision_without_an_app_host_is_absent() {
     let excluded = try_extract("shop/after", json!({"exclude": ["src/Shop.AppHost/**"]})).unwrap();
     assert_eq!(excluded["presence"], "absent");
 }
+
+/// `shared-names` names its resources with `const` fields of a shared project the AppHost references, names one
+/// project by its directory, adds some through helpers in another file of its project, and has two test fixtures that
+/// build throwaway AppHosts in instance methods.
+#[test]
+fn names_from_referenced_constants_and_test_fixtures() {
+    let extraction = extract("shared-names");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    assert_eq!(extraction["metadata"]["appHosts"], 1, "test projects' AppHosts are skipped");
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "billing-worker",
+            "shop-bus",
+            "shop-postgres",
+            "shop-worker",
+            "shopdb",
+            "webapi",
+            "webfrontend"
+        ]
+    );
+    // Added by helpers another file of the AppHost's project declares (one in a C# 14 extension block), and read there.
+    let worker = entity(&extraction, &id("billing-worker"));
+    assert_eq!(worker["evidence"][0]["source"], "src/AppHost/Resources/Messaging.cs");
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("webapi")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert_eq!(
+        entity(&extraction, &id("shop-bus"))["data"]["calls"],
+        json!(["WithManagementPlugin"])
+    );
+    assert!(relationship(&extraction, "references", &id("webapi"), &id("shopdb")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("webfrontend"), &id("webapi")).is_some());
+    assert!(relationship(&extraction, "references", &id("shop-worker"), &id("webapi")).is_some());
+    // A project named by its directory is its project file, as one named by its `Projects` type is.
+    assert_eq!(entity(&extraction, &id("webapi"))["data"]["project"], "src/Web/Web.csproj");
+    assert_eq!(
+        entity(&extraction, &id("shop-worker"))["data"]["project"],
+        "src/Worker/Worker.csproj"
+    );
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["src/AppHost/Program.cs:22: AddRedis: the resource's name `Names.Cache` isn't a constant string"])
+    );
+
+    // Read back in, each fixture is an AppHost with the resources its instance method adds.
+    let all = try_extract("shared-names", json!({"includeTests": true})).unwrap();
+    assert_eq!(all["metadata"]["appHosts"], 3);
+    for (host, resource) in [
+        ("src/AppHost.Specs", "fixture-cache"),
+        ("src/AppHost.Specs", "fixture-postgres"),
+        ("tests/Integration", "integration-broker"),
+    ] {
+        let resource = format!("{host}:{resource}");
+        assert!(
+            relationship(&all, "contains", &format!("app-host:{host}"), &resource).is_some(),
+            "{resource}"
+        );
+    }
+    assert!(try_extract("shared-names", json!({"includeTests": "yes"})).is_err());
+}

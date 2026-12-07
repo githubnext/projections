@@ -2,28 +2,16 @@ import {devices, expect, test} from '@playwright/test'
 import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
-import {scenarios} from './scenarios.js'
+import {everyScenario, stress} from './scenarios.js'
 
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
-  'graph/npm-bundler-migration': {
-    'neutral-endpoints':
-      "A package's \"+N dependents\" note counts the dependents of both revisions whose edges aren't drawn, so at either endpoint it can differ from that revision alone: html-webpack-plugin's removed edge to lodash is drawn, so Before shows lodash without the note its unchanged Before has.",
-  },
   'graph/npm-mass-removal': {
     'neutral-endpoints':
-      'A package\'s "+N dependents" note counts the removed admin app\'s edges at After, and cards share one width from both revisions, so @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
-  },
-  'graph/bundler-rails-update': {
-    'neutral-endpoints':
-      'Cards share one width from both revisions: Rails\'s Before version, 7.1.3.4, is longer than 7.1.4, so at After its card is wider than After alone draws it and its "+1 dependents" note wraps at a different point.',
-  },
-  'graph/mix-phoenix-update': {
-    'neutral-endpoints':
-      'A package\'s "+N dependents" note counts the dependents whose edges aren\'t drawn, and an added edge is drawn: Oban arrives depending on ecto_sql, jason and postgrex, so at After their notes count one fewer than After alone, where those edges are unchanged and undrawn. Cards also share one width from both revisions, so LiveView (0.20.17 Before, 1.0.1 After) wraps its note at a different point.',
+      'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
   'github-actions/fanout': {
     'opens-fitted':
@@ -43,28 +31,30 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * The Inspector's built-in checks (neutral endpoints, still holds, per-step
  * highlighting scope, affordances, a host-drawn legend, no overflow at phone width,
  * the selection round trip, and colors, type and spacing from the theme) for every
- * built-in renderer scenario. They size their own frames, so each scenario's run
+ * built-in renderer scenario, the `stress` ones included. They size their own frames, so each scenario's run
  * is once, in desktop Chromium. They are the suite's longest tests, so each
  * scenario's checks are split into parts, and the parts are spread over the
  * first three projects, which CI shards separately, so that no one project's
  * jobs take them all: all of graph/terraform-modules-nat-per-az's checks in one
  * test took three minutes on a workstation and outgrew `test.slow()`'s six minutes
- * on CI's Linux runners.
+ * on CI's Linux runners. A `stress` scenario, whose every layout takes seconds, is split
+ * into twice as many parts.
  */
 test.use({...devices['Desktop Chrome']})
 // Chromium, even in the WebKit project: no retry for WebKit's Wasm tier-up bug (webkit-wasm in the testing package).
 test.describe.configure({retries: 0})
 const projects = ['chromium-desktop', 'webkit-desktop', 'chromium-mobile']
 const parts = 4
-/** Every `parts`th check of the catalog, from `part`, so the slowest checks fall in different parts. */
-const checksOf = (part: number) => allChecks.filter((_, index) => index % parts === part)
+/** Every `count`th check of the catalog, from `part`, so the slowest checks fall in different parts. */
+const checksOf = (part: number, count: number) => allChecks.filter((_, index) => index % count === part)
 
-for (const [index, {key}] of scenarios.entries()) {
-  for (let part = 0; part < parts; part++) {
-    test(`${key}: built-in renderer checks pass (part ${part + 1} of ${parts})`, async ({page}, info) => {
+for (const [index, {key}] of everyScenario.entries()) {
+  const count = stress.has(key) ? 2 * parts : parts
+  for (let part = 0; part < count; part++) {
+    test(`${key}: built-in renderer checks pass (part ${part + 1} of ${count})`, async ({page}, info) => {
       test.skip(info.project.name !== projects[(index * parts + part) % projects.length], 'Each check runs once, in desktop Chromium.')
       test.slow()
-      const checks = checksOf(part)
+      const checks = checksOf(part, count)
       const known = Object.fromEntries(Object.entries(knownIssues[key] ?? {}).filter(([id]) => checks.some(check => check === id)))
       const results = await checkScenario(page, harnessInspector(), key, {checks})
       const failures = results.filter(result => result.status === 'fail')

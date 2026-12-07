@@ -40,9 +40,9 @@ explicitly named in its definition. No `HOME`, tokens, or proxies are passed
 through unless declared.
 
 The extractor and every child process it spawns are terminated together if it
-hits its timeout (at most 300 seconds), and its output size is capped. When you
-want stronger isolation, you can run extractors inside a pinned container image
-with no network access, a read-only filesystem, and dropped capabilities.
+hits its timeout (at most an hour), and its output size is capped. When you want
+stronger isolation, you can run extractors inside a pinned container image with
+no network access, a read-only filesystem, and dropped capabilities.
 
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).

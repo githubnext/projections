@@ -293,6 +293,11 @@ fn a_few_changes_are_too_few_to_judge() {
     let tally = super::signal::tally("map", &cells, None);
     assert_eq!((tally.changed, tally.judged, tally.failed), (3, 3, 0));
     assert_eq!(tally.signal, super::signal::Signal::Unknown);
+    // An unknown projection always says why, and what would judge it.
+    assert_eq!(
+        super::signal::note(&tally).as_deref(),
+        Some("swept on only 3 changes, too few to judge (it takes 4): --last N sweeps more")
+    );
     let cells: Vec<_> = (0..5)
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
@@ -1394,7 +1399,14 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
     assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
     // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
     assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
-    assert_eq!(tally("p", &cells("p", 2, 2), touch(4, 10)).signal, Signal::Unknown);
+    let unknown = tally("p", &cells("p", 2, 2), touch(4, 10));
+    assert_eq!(unknown.signal, Signal::Unknown);
+    assert_eq!(
+        super::signal::note(&unknown).as_deref(),
+        Some(
+            "swept on only 2 changes, sampled from the 4 of 10 that touched its files, too few to judge (it takes 4): --last N sweeps more"
+        )
+    );
     // No change touched it: quiet, and said so.
     let none = tally("p", std::iter::empty(), touch(0, 10));
     assert_eq!(none.signal, Signal::Quiet);

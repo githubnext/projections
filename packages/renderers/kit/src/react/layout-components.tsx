@@ -8,6 +8,7 @@ import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {breakable} from './breakable.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
@@ -97,7 +98,8 @@ export interface GroupProps {
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
  * The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
- * `padded` insets it instead, by the header band's inset, for content that isn't a table.
+ * `padded` insets it instead, by the header band's inset, for content that isn't a table. A group may hold groups (a
+ * chart's components): each sits under the outer group's paint, so the outer group's ring stays whole over them.
  */
 export function Group({
   title,
@@ -183,7 +185,10 @@ export function CardGrid({children, label}: {children: ReactNode; label?: string
 export interface EntityCardProps {
   /** The selection ID: the card's `data-entity-id`. */
   id: string
-  /** The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. */
+  /**
+   * The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only
+   * between its words (`BreakableText`), a word too long for the card cut with an ellipsis.
+   */
   label: ReactNode
   /** The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. */
   titleFont?: TextFont
@@ -261,7 +266,7 @@ export function EntityCard({
         className={join('pk-entity-card-label pk-type-title', mark !== undefined && 'pk-diff-text')}
         {...(titleFont === 'code' ? identifierAttributes : {})}
       >
-        {label}
+        {breakable(label)}
       </span>
     </NameLine>
   )

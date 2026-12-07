@@ -43,19 +43,24 @@
   overflow-wrap: anywhere;
 }
 .pk .pk-value-item {
-  /* Each item stays whole where it fits, so a line breaks between items rather than inside one. */
+  /*
+   * Each item stays whole where it fits, so a line breaks between items rather than inside one. Its value wraps
+   * between its words where it is wider than the line, and its separator stays on the value's last line: after it
+   * with no break between them, or, after a word set whole (`BreakableText`), inside that word's box, which a word
+   * too long for the line cuts short to leave the separator room.
+   */
   display: inline-block;
   max-width: 100%;
+  white-space: nowrap;
+}
+.pk .pk-value-item > :not(.pk-value-separator) {
+  white-space: normal;
 }
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
 }
-.pk .pk-value-list[data-separator='comma'] > .pk-value-item:not(:last-child)::after {
-  content: ',';
-  color: var(--muted);
-}
-.pk .pk-value-list[data-separator='dot'] > .pk-value-item:not(:last-child)::after {
-  content: ' ·';
+.pk .pk-value-separator {
+  flex: none;
   color: var(--muted);
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
@@ -76,6 +81,7 @@
   text-decoration: none;
 }
 .pk del.pk-value-mark {
+  --pk-text-decoration: line-through color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
 }
@@ -109,6 +115,7 @@
   background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
 }
 .pk .pk-value-select:hover {
+  --pk-text-decoration: underline var(--subtle);
   text-decoration: underline;
   text-decoration-color: var(--subtle);
   text-underline-offset: 0.2em;

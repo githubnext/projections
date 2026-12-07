@@ -43,6 +43,26 @@ pub struct Constraint {
     pub own: bool,
 }
 
+/// A `constraints` block's (`keyed`) identity: the keys it constrains, sorted, then each constraint object or lambda as written up
+/// to its arguments or block (`AdminConstraint.new`, `lambda`), so changing a value modifies the block rather than
+/// replacing it, and adding another block doesn't renumber it.
+pub fn identity(constraints: &[Constraint], keyed: bool) -> Option<String> {
+    if !keyed {
+        return None;
+    }
+    let mut keys: Vec<&str> = constraints.iter().filter_map(|c| c.key.as_deref()).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let objects = constraints.iter().filter(|c| c.key.is_none()).map(|c| {
+        let text = c.text.trim();
+        match text.split(|ch: char| ch.is_whitespace() || ch == '(' || ch == '{').next() {
+            Some(head) if !head.is_empty() => head,
+            _ => text,
+        }
+    });
+    Some(keys.into_iter().chain(objects).collect::<Vec<_>>().join(", "))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Frame {
     pub path: String,

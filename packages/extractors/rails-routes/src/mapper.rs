@@ -55,6 +55,10 @@ pub struct Scope {
     /// Its place among the application's constrained scopes, in the order they're declared.
     pub index: usize,
     pub path: String,
+    /// What tells a `constraints` block from other constrained blocks at its path: the keys it constrains, or a
+    /// constraint object as written up to its arguments. A `scope`, `namespace` or `controller` block has none: its path
+    /// identifies it, and its constraints are options it may gain or lose.
+    pub identity: Option<String>,
     /// The constraints it adds to those of the scope it is in (`parent`).
     pub constraints: Vec<Constraint>,
     pub parent: Option<Rc<Scope>>,
@@ -138,8 +142,8 @@ impl<'a> Mapper<'a> {
     }
 
     /// `frame`, a block's scope declared at `line`, as a constrained scope when it adds constraints: they are the
-    /// scope's, not the routes' own.
-    fn constrained(&mut self, mut frame: Frame, line: usize) -> Frame {
+    /// scope's, not the routes' own. A `constraints` block (`keyed`) is identified by what it constrains.
+    fn constrained(&mut self, mut frame: Frame, line: usize, keyed: bool) -> Frame {
         let parent = self.top();
         if frame.constraints.len() > parent.constraints.len() {
             for constraint in &mut frame.constraints[parent.constraints.len()..] {
@@ -152,6 +156,7 @@ impl<'a> Mapper<'a> {
                     Some(resource) => join_path(&frame.path, &resource.collection_scope()),
                     None => crate::scope::normalize_path(&frame.path),
                 },
+                identity: crate::scope::identity(&frame.constraints[parent.constraints.len()..], keyed),
                 constraints: frame.constraints[parent.constraints.len()..].to_vec(),
                 parent: parent.scope.clone(),
                 source: self.source.clone(),
@@ -267,7 +272,7 @@ impl<'a> Mapper<'a> {
                     return Ok(());
                 };
                 let frame = self.scope(&options, (!path.is_empty()).then(|| path.join("/")));
-                let frame = self.constrained(frame, expr.line);
+                let frame = self.constrained(frame, expr.line, false);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "controller" => {
@@ -276,7 +281,7 @@ impl<'a> Mapper<'a> {
                     options.0.push(("controller".into(), controller.clone()));
                 }
                 let frame = self.scope(&options, None);
-                let frame = self.constrained(frame, expr.line);
+                let frame = self.constrained(frame, expr.line, false);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "defaults" | "constraints" => {
@@ -294,7 +299,8 @@ impl<'a> Mapper<'a> {
                 } else {
                     frame.constraints.extend(value.as_ref().map(constraints).unwrap_or_default());
                 }
-                let frame = self.constrained(frame, expr.line);
+                // A `defaults` block adds no constraints, so only a `constraints` block becomes a scope here.
+                let frame = self.constrained(frame, expr.line, true);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "shallow" => {
@@ -387,7 +393,7 @@ impl<'a> Mapper<'a> {
         ]);
         self.within(frame, |m| {
             let frame = m.scope(&scoped, None);
-            let frame = m.constrained(frame, expr.line);
+            let frame = m.constrained(frame, expr.line, false);
             m.within(frame, |m| m.run(Self::block(call)))
         })
     }

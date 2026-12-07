@@ -153,8 +153,12 @@ test("a printed object type's properties are sorted, but its overloads and signa
     'new (x: string): 3',
     'new (x: number): 4',
   ]
-  const swap = (values: string[], first: number, second: number) =>
-    values.map((value, index) => (index === first ? values[second] : index === second ? values[first] : value))
+  /** The members with the one at `first` and the one after it swapped. */
+  const swap = (values: string[], first: number): string[] => [
+    ...values.slice(0, first),
+    ...values.slice(first, first + 2).toReversed(),
+    ...values.slice(first + 2),
+  ]
   const extract = async (variant: string[]) =>
     stringData(
       (await collectTypeScript(await fixture(t, {'index.ts': literal(variant)}, 'typescript-public-api'))).entities.find(
@@ -167,10 +171,10 @@ test("a printed object type's properties are sorted, but its overloads and signa
     original,
     'shape<T>(): T extends string ? { (x: string): 1; (x: number): 2; new (x: string): 3; new (x: number): 4; a: 2; m(x: string): 1; m(x: number): 2; z: 1; } : never',
   )
-  assert.equal(await extract(swap(members, 0, 1)), original, 'properties reordered')
-  assert.notEqual(await extract(swap(members, 2, 3)), original, 'method overloads swapped')
-  assert.notEqual(await extract(swap(members, 4, 5)), original, 'call signatures swapped')
-  assert.notEqual(await extract(swap(members, 6, 7)), original, 'construct signatures swapped')
+  assert.equal(await extract(swap(members, 0)), original, 'properties reordered')
+  assert.notEqual(await extract(swap(members, 2)), original, 'method overloads swapped')
+  assert.notEqual(await extract(swap(members, 4)), original, 'call signatures swapped')
+  assert.notEqual(await extract(swap(members, 6)), original, 'construct signatures swapped')
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')

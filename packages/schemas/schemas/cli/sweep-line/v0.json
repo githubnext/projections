@@ -212,6 +212,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "failedOutsideHints": {
+          "description": "For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it failed on: they checked nothing, and like the rest of them they count toward neither `failed` nor its signal.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       }
     },

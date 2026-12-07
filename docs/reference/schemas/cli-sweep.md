@@ -69,6 +69,7 @@ One projection of the sweep, and its tally over the changes it sampled.
 | `sampled` | integer |  | The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none when no change touched it. At least 0. At most 9007199254740991. |
 | `outsideHints` | integer |  | For a projection sampled by its relevance hints: the changes it also sampled from those touching none of them, one for every ten it samples from those `touching` it (at least one), spread across them. They check the hints rather than judge it: each one's cell is marked `outsideHints`, and none counts toward `changed` or its signal. At least 0. At most 9007199254740991. |
 | `changedOutsideHints` | integer |  | For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it changed on: more than 0 means its hints miss files it reads, so it changes more often than its signal says. Widen its definition's `relevance`. At least 0. At most 9007199254740991. |
+| `failedOutsideHints` | integer |  | For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it failed on: they checked nothing, and like the rest of them they count toward neither `failed` nor its signal. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 

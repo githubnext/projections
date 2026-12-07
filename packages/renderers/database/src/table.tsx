@@ -2,7 +2,7 @@ import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
-import {ChangeStatus, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, StatusNotice, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
@@ -472,9 +472,9 @@ function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][nu
         ),
       )}
       {!columns.length && (
-        <p className="database-empty" style={{top: header}}>
-          {enumCard ? 'No values at this point.' : 'No columns at this point.'}
-        </p>
+        <div className="database-empty" style={{top: header}}>
+          <StatusNotice className="database-empty-note">{enumCard ? 'No values at this point.' : 'No columns at this point.'}</StatusNotice>
+        </div>
       )}
     </section>
   )

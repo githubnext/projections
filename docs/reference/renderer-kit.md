@@ -1136,7 +1136,7 @@ the card's top-left corner.
 ### `DiffCounts`
 
 ```ts
-type DiffCounts = { unchanged: number; added: number; removed: number; modified: number; renamed: number; }
+type DiffCounts = { added: number; modified: number; removed: number; renamed: number; unchanged: number; }
 ```
 
 How many items have each change, every classification present (zero when none).
@@ -1436,7 +1436,7 @@ shows the host's highlighting unscaled.
 ### `Entity`
 
 ```ts
-interface Entity extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }
+interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }
 ```
 
 A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
@@ -1447,7 +1447,7 @@ across entities and relationships.
 |---|---|---|
 | `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
 | `data` | `"data"?: Record<string, Json>` |  |
-| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `evidence` | `"evidence"?: Array<{ kind: string; location?: { column?: number; line: number; }; source: string; }>` |  |
 | `id` | `"id": string` |  |
 | `kind` | `"kind": string` |  |
 | `label` | `"label": string` |  |
@@ -1475,7 +1475,7 @@ Linear presence for renderers without staged timing: arrivals fade in, departure
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; presence?: "present" | "absent"; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -1490,7 +1490,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `relationships` | `"relationships": Array<Relationship>` |  |
 | `schema` | `"schema": "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
 | `vocabularies` | `"vocabularies"?: Array<"agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
-| `volatile` | `"volatile"?: Array<{ collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }>` |  |
+| `volatile` | `"volatile"?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
 
 ### `extractionModel`
 
@@ -2934,7 +2934,7 @@ reading time is decided; renderers never add their own.
 ### `Relationship`
 
 ```ts
-interface Relationship extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }
+interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }
 ```
 
 A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
@@ -2945,7 +2945,7 @@ entity.
 |---|---|---|
 | `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
 | `data` | `"data"?: Record<string, Json>` |  |
-| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `evidence` | `"evidence"?: Array<{ kind: string; location?: { column?: number; line: number; }; source: string; }>` |  |
 | `from` | `"from": string` |  |
 | `id` | `"id": string` |  |
 | `kind` | `"kind": string` |  |
@@ -4532,7 +4532,7 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 | `color` | `"color": { (key: string): string }` | A category key's color, as CSS paint; the neutral "other" color for a key the items don't have. |
 | `legend` | `"legend": RendererLegend` | The host's legend: the categories ranked over both revisions. Report it with `useLegend`. |
 | `palette` | `"palette": Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
-| `swatch` | `"swatch": { (key: string): ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| Promise<ReactNode> \| ReactElement<unknown, string \| JSXElementConstructor<any>> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> }` | A category's color as a dot (`Swatch`). |
+| `swatch` | `"swatch": { (key: string): ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| Promise<ReactNode> \| ReactElement<unknown, JSXElementConstructor<any> \| string> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> }` | A category's color as a dot (`Swatch`). |
 
 ### `ChangeFooter`
 
@@ -5345,7 +5345,7 @@ Contains a presentation failure and reports it; the host's table and text views 
 ### `RendererExtraction`
 
 ```ts
-type RendererExtraction<T extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0" | Array<RendererAccepts> | undefined> = T extends "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0" ? ExtractionOf<T, never> : T extends readonly RendererAccepts[] ? AcceptedExtraction<T> : Extraction
+type RendererExtraction<T extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0" | Array<RendererAccepts> | undefined> = T extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0" ? ExtractionOf<T, never> : T extends readonly RendererAccepts[] ? AcceptedExtraction<T> : Extraction
 ```
 
 The extraction type a renderer receives: `RendererProps<'database/v0'>` types a renderer of one domain
@@ -6050,7 +6050,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; uncheckedSurfaces?: Readonly<Record<string, string>>; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

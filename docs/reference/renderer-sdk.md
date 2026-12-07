@@ -173,13 +173,13 @@ Handlers for host messages. Each is optional; unknown or foreign messages never 
 | `action` | `"action"?: { (message: { id: string; }): void }` | The person activated one of the renderer's `action` controls. |
 | `annotations` | `"annotations"?: { (items: Array<AnnotationMark>): void }` | Markers to draw on items, replacing earlier ones (capability `annotations`). |
 | `environment` | `"environment"?: { (message: RendererEnvironment): void }` | A new theme, motion preference, locale, pane or sizing; `applyEnvironment` applies it to CSS. |
-| `filter` | `"filter"?: { (message: { scope?: string[] \| null; ids: string[] \| null; query: string; changesOnly: boolean; }): void }` | The host's find and "changes only" settings changed. |
-| `hover` | `"hover"?: { (message: { id: string \| null; }): void }` | The entity the person points at in any pane, or `null` (capability `hover`). |
+| `filter` | `"filter"?: { (message: { changesOnly: boolean; ids: null \| string[]; query: string; scope?: null \| string[]; }): void }` | The host's find and "changes only" settings changed. |
+| `hover` | `"hover"?: { (message: { id: null \| string; }): void }` | The entity the person points at in any pane, or `null` (capability `hover`). |
 | `init` | `"init"?: { (message: InitPayload): void }` | The document to present and the environment, first after `ready` and again whenever the host replaces the document; reset any per-document state. |
 | `options` | `"options"?: { (options: RendererOptions): void }` | New settings, replacing the earlier ones: declared controls' values by `id` (see `controlValues`). |
 | `progress` | `"progress"?: { (message: ProgressPayload): void }` | A new position to draw; acknowledge it with `client.rendered` once painted. |
 | `scroll` | `"scroll"?: { (position: ScrollPosition): void }` | Scroll a container to mirror another pane (capability `scrollSync`); don't report that scroll as `viewport`. |
-| `select` | `"select"?: { (message: { path?: string; id: string \| null; }): void }` | The host's selection: an item ID or `null`, and optionally a property of it (`path`, an RFC 6901 pointer). |
+| `select` | `"select"?: { (message: { id: null \| string; path?: string; }): void }` | The host's selection: an item ID or `null`, and optionally a property of it (`path`, an RFC 6901 pointer). |
 | `viewport` | `"viewport"?: { (message: { height: number; width: number; }): void }` | The frame's size in CSS px, on load and whenever it changes. |
 
 ## Interactions (`@githubnext/projections-sdk/renderer`)
@@ -528,7 +528,7 @@ mirrors its timeline exactly.
 ### `ContainmentSource`
 
 ```ts
-type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; }
+type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
 ```
 
 The parts of an extraction `isContainment` reads.
@@ -1817,7 +1817,7 @@ Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; vocabulary: infer V extends "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.

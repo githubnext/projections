@@ -1,0 +1,2191 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "embedded:Storefront.Accounts.Address",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "id": "column:embedded%3AStorefront.Accounts.Address/city",
+      "kind": "column",
+      "label": "city"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "\"US\"",
+        "hasDefault": true,
+        "primaryKey": false,
+        "table": "embedded:Storefront.Accounts.Address",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "id": "column:embedded%3AStorefront.Accounts.Address/country",
+      "kind": "column",
+      "label": "country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "embedded:Storefront.Accounts.Address",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "id": "column:embedded%3AStorefront.Accounts.Address/line1",
+      "kind": "column",
+      "label": "line1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "embedded:Storefront.Accounts.Address",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "id": "column:embedded%3AStorefront.Accounts.Address/postal_code",
+      "kind": "column",
+      "label": "postal_code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "address",
+        "default": null,
+        "hasDefault": false,
+        "options": {
+          "embeds": "Storefront.Accounts.Address"
+        },
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": "embeds_one Address"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/address",
+      "kind": "column",
+      "label": "address"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "options": {
+          "redact": "true"
+        },
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/hashed_password",
+      "kind": "column",
+      "label": "hashed_password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "options": {
+          "autogenerate": "true"
+        },
+        "primaryKey": true,
+        "table": "table:/customers",
+        "type": ":binary_id"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "timestamps",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":utc_datetime"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/inserted_at",
+      "kind": "column",
+      "label": "inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/phone",
+      "kind": "column",
+      "label": "phone"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": ":shopper",
+        "hasDefault": true,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": "Ecto.Enum",
+        "values": "@roles"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/role",
+      "kind": "column",
+      "label": "role"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "timestamps",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/customers",
+        "type": ":utc_datetime"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fcustomers/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "order",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:/line_items",
+        "type": ":binary_id"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/order_id",
+      "kind": "column",
+      "label": "order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "product",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/line_items",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/product_sku",
+      "kind": "column",
+      "label": "product_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "1",
+        "hasDefault": true,
+        "primaryKey": false,
+        "table": "table:/line_items",
+        "type": ":integer"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/quantity",
+      "kind": "column",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:/line_items",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/line_items",
+        "type": ":integer"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/unit_price_cents",
+      "kind": "column",
+      "label": "unit_price_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "customer",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/orders",
+        "type": ":binary_id"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "column:table%3A%2Forders/customer_id",
+      "kind": "column",
+      "label": "customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "options": {
+          "autogenerate": "true"
+        },
+        "primaryKey": true,
+        "table": "table:/orders",
+        "type": ":binary_id"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "column:table%3A%2Forders/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "timestamps",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/orders",
+        "type": ":utc_datetime"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "column:table%3A%2Forders/inserted_at",
+      "kind": "column",
+      "label": "inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/orders",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "column:table%3A%2Forders/number",
+      "kind": "column",
+      "label": "number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/orders",
+        "type": ":integer"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "column:table%3A%2Forders/total_cents",
+      "kind": "column",
+      "label": "total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "options": {
+          "autogenerate": "true"
+        },
+        "primaryKey": true,
+        "table": "table:/products",
+        "type": ":id"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "timestamps",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": ":utc_datetime_usec"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/inserted_at",
+      "kind": "column",
+      "label": "inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": ":integer"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/price_cents",
+      "kind": "column",
+      "label": "price_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "[]",
+        "hasDefault": true,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": "{:array, :string}"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/tags",
+      "kind": "column",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": ":string"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "timestamps",
+        "default": null,
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:/products",
+        "type": ":utc_datetime_usec"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:/customers",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": "customers_email_index",
+        "table": "table:/customers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcustomers/unique/customers_email_index",
+      "kind": "constraint",
+      "label": "customers_email_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "belongs_to :order",
+        "columns": [
+          "order_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/orders",
+        "targetModule": "Storefront.Orders.Order",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D%2Ftable%3A%2Forders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "belongs_to :product",
+        "columns": [
+          "product_sku"
+        ],
+        "references": [
+          "sku"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/products",
+        "targetModule": "Storefront.Catalog.Product",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_sku%22%5D%2Ftable%3A%2Fproducts",
+      "kind": "constraint",
+      "label": "foreign-key (product_sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id",
+          "sku"
+        ],
+        "table": "table:/line_items",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (order_id, sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "total_cents_not_negative",
+        "expression": "total_cents >= 0",
+        "table": "table:/orders",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/check/total_cents_not_negative",
+      "kind": "constraint",
+      "label": "total_cents_not_negative"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "belongs_to :customer",
+        "columns": [
+          "customer_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/customers",
+        "targetModule": "Storefront.Accounts.Customer",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3A%2Fcustomers",
+      "kind": "constraint",
+      "label": "foreign-key (customer_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customer_id"
+        ],
+        "databaseName": "orders_customer_id_index",
+        "table": "table:/orders",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/index/orders_customer_id_index",
+      "kind": "constraint",
+      "label": "orders_customer_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "number"
+        ],
+        "databaseName": "orders_number_index",
+        "table": "table:/orders",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/unique/orders_number_index",
+      "kind": "constraint",
+      "label": "orders_number_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tags"
+        ],
+        "databaseName": "products_tags_index",
+        "table": "table:/products",
+        "type": "index",
+        "using": ":gin"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/index/products_tags_index",
+      "kind": "constraint",
+      "label": "products_tags_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:/products",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "sku"
+        ],
+        "databaseName": "products_sku_index",
+        "table": "table:/products",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/unique/products_sku_index",
+      "kind": "constraint",
+      "label": "products_sku_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "embedded": true,
+        "module": "Storefront.Accounts.Address"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "id": "embedded:Storefront.Accounts.Address",
+      "kind": "table",
+      "label": "Address (embedded)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "module": "Storefront.Accounts.Customer",
+        "name": "customers"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "id": "table:/customers",
+      "kind": "table",
+      "label": "customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "module": "Storefront.Orders.LineItem",
+        "name": "line_items"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "id": "table:/line_items",
+      "kind": "table",
+      "label": "line_items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "module": "Storefront.Orders.Order",
+        "name": "orders"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "id": "table:/orders",
+      "kind": "table",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "module": "Storefront.Catalog.Product",
+        "name": "products"
+      },
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "id": "table:/products",
+      "kind": "table",
+      "label": "products"
+    }
+  ],
+  "metadata": {
+    "authority": "Ecto schema modules and migrations, read statically by Projections",
+    "framework": "ecto",
+    "limitations": [
+      "The data model the schema modules declare, not a live database: columns come from fields, belongs_to, embeds and timestamps, so nullability, database defaults and columns no schema declares aren't known.",
+      "Column types are Ecto types as written (:string, {:array, :string}, Ecto.Enum), not the database's types.",
+      "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
+      "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
+      "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
+      "Embedded schemas are drawn as cards of their own; the columns that embed them name their module in their type."
+    ],
+    "migrations": 3,
+    "skipped": [
+      {
+        "line": 5,
+        "reason": "SQL the migration executes isn't read",
+        "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+      }
+    ],
+    "sources": [
+      "lib/storefront/accounts/address.ex",
+      "lib/storefront/accounts/customer.ex",
+      "lib/storefront/catalog/product.ex",
+      "lib/storefront/orders/line_item.ex",
+      "lib/storefront/orders/order.ex"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcustomers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcustomers/unique/customers_email_index",
+      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Funique%2Fcustomers_email_index/column%3Atable%253A%252Fcustomers%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D%2Ftable%3A%2Forders",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253A%252Forders/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_sku%22%5D%2Ftable%3A%2Fproducts",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_sku%2522%255D%252Ftable%253A%252Fproducts/column%3Atable%253A%252Fline_items%2Fproduct_sku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/column%3Atable%253A%252Fline_items%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3A%2Fcustomers",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/orders_customer_id_index",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Forders_customer_id_index/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/unique/orders_number_index",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Funique%2Forders_number_index/column%3Atable%253A%252Forders%2Fnumber/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/index/products_tags_index",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Findex%2Fproducts_tags_index/column%3Atable%253A%252Fproducts%2Ftags/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/unique/products_sku_index",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Funique%2Fproducts_sku_index/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "from": "embedded:Storefront.Accounts.Address",
+      "id": "contains:embedded%3AStorefront.Accounts.Address/column%3Aembedded%253AStorefront.Accounts.Address%2Fcity/",
+      "kind": "contains",
+      "to": "column:embedded%3AStorefront.Accounts.Address/city"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "from": "embedded:Storefront.Accounts.Address",
+      "id": "contains:embedded%3AStorefront.Accounts.Address/column%3Aembedded%253AStorefront.Accounts.Address%2Fcountry/",
+      "kind": "contains",
+      "to": "column:embedded%3AStorefront.Accounts.Address/country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "from": "embedded:Storefront.Accounts.Address",
+      "id": "contains:embedded%3AStorefront.Accounts.Address/column%3Aembedded%253AStorefront.Accounts.Address%2Fline1/",
+      "kind": "contains",
+      "to": "column:embedded%3AStorefront.Accounts.Address/line1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/accounts/address.ex"
+        }
+      ],
+      "from": "embedded:Storefront.Accounts.Address",
+      "id": "contains:embedded%3AStorefront.Accounts.Address/column%3Aembedded%253AStorefront.Accounts.Address%2Fpostal_code/",
+      "kind": "contains",
+      "to": "column:embedded%3AStorefront.Accounts.Address/postal_code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Faddress/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/address"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fhashed_password/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/hashed_password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Finserted_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fphone/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/phone"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Frole/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/role"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcustomers/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/accounts/customer.ex"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+        }
+      ],
+      "from": "table:/customers",
+      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Funique%2Fcustomers_email_index/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcustomers/unique/customers_email_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fproduct_sku/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/product_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fquantity/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Funit_price_cents/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/unit_price_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253A%252Forders/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D%2Ftable%3A%2Forders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_sku%2522%255D%252Ftable%253A%252Fproducts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_sku%22%5D%2Ftable%3A%2Fproducts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Finserted_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fnumber/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Ftotal_cents/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fcheck%2Ftotal_cents_not_negative/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/check/total_cents_not_negative"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3A%2Fcustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2Forders_customer_id_index/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/index/orders_customer_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Funique%2Forders_number_index/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/unique/orders_number_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Finserted_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/inserted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fprice_cents/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/price_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Ftags/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Findex%2Fproducts_tags_index/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/index/products_tags_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "lib/storefront/catalog/product.ex"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Funique%2Fproducts_sku_index/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/unique/products_sku_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/order_id",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Forder_id/column%3Atable%253A%252Forders%2Fid/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253A%252Forders",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/product_sku",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Fproduct_sku/column%3Atable%253A%252Fproducts%2Fsku/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_sku%2522%255D%252Ftable%253A%252Fproducts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "column:table%3A%2Forders/customer_id",
+      "id": "foreign-key:column%3Atable%253A%252Forders%2Fcustomer_id/column%3Atable%253A%252Fcustomers%2Fid/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fcustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D%2Ftable%3A%2Forders",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253A%252Forders/table%3A%2Forders/",
+      "kind": "references",
+      "to": "table:/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "lib/storefront/orders/line_item.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_sku%22%5D%2Ftable%3A%2Fproducts",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_sku%2522%255D%252Ftable%253A%252Fproducts/table%3A%2Fproducts/",
+      "kind": "references",
+      "to": "table:/products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "ecto-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "lib/storefront/orders/order.ex"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3A%2Fcustomers",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers/table%3A%2Fcustomers/",
+      "kind": "references",
+      "to": "table:/customers"
+    }
+  ],
+  "schema": "database/v0"
+}

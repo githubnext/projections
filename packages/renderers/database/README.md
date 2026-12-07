@@ -172,4 +172,8 @@ in `fixtures/prisma-shop/`, `fixtures/prisma-partners/`,
 `fixtures/django-library/` and `fixtures/django-migrations/` (a Django app's
 committed migrations), regenerated with
 `node packages/renderers/database/fixtures/make-schemas.mjs --python <python with Django>`.
-`fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.
+`fixtures/ecto-storefront-{before,after}.json` are `ecto-schema`'s extractions
+of its own `tests/fixtures/storefront/{v1,v2}`; its tests check them and
+`PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-ecto-schema`
+regenerates them. `fixtures/invoicing-*.json` are EF Core–shaped synthetic
+extractions.

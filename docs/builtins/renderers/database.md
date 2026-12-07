@@ -18,10 +18,10 @@ columns, keys, and types a migration adds, drops, or alters.
 ## When to use it
 
 Use it when you want to review schema changes directly from the application's
-model (EF Core, Django, Prisma, or Rails) rather than piecing them together from
-migration scripts. It makes it easy to spot a column made required, a widened
-type, a new foreign key, or a renamed table. It covers one schema at a time and
-doesn't include row data, row counts, or query plans.
+model (EF Core, Django, Prisma, Rails, or Ecto) rather than piecing them
+together from migration scripts. It makes it easy to spot a column made
+required, a widened type, a new foreign key, or a renamed table. It covers one
+schema at a time and doesn't include row data, row counts, or query plans.
 
 The renderer also responds to `schema`, an older alias for the same renderer;
 the output is identical.
@@ -38,6 +38,7 @@ Built-in extractors that use it by default:
 | [`prisma-schema`](../extractors/prisma-schema.md)         | `database`             |
 | [`jpa-schema`](../extractors/jpa-schema.md)               | `database`             |
 | [`rails-schema`](../extractors/rails-schema.md)           | `database`             |
+| [`ecto-schema`](../extractors/ecto-schema.md)             | `database`             |
 
 <!-- end generated: extractors -->
 

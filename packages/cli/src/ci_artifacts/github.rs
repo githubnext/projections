@@ -153,10 +153,8 @@ impl<'a> GitHub<'a> {
     /// says why. An artifact without its manifest fails.
     pub fn download(&self, commit: &str, base: &Path) -> Result<Download> {
         let mut lookups = vec![(commit.to_owned(), false)];
-        let parents = self
-            .runner
-            .git_text(&self.root, &["rev-list", "--parents", "-n", "1", commit])
-            .unwrap_or_default();
+        // The commit was captured, so it's in the checkout.
+        let parents = self.runner.git_text(&self.root, &["rev-list", "--parents", "-n", "1", commit])?;
         if let [_, _, head] = parents.split_whitespace().collect::<Vec<_>>()[..] {
             lookups.push((head.to_owned(), true));
         }

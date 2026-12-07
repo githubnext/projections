@@ -138,7 +138,9 @@ function rowStart(
  * opening that can't hold every card holds as many of as it can first.
  */
 export interface FocusCards {
+  /** Every card the view opens on. */
   cards: readonly ContentBox[]
+  /** The changed cards among `cards`, held first (default none). */
   changed?: readonly ContentBox[]
 }
 

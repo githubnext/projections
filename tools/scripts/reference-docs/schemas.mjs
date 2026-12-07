@@ -12,7 +12,7 @@ comparators, each drawn beside the default comparison of the same change:
 - [Domain verdicts](${to('docs/guides/comparators.md', from)}#domain-verdicts-runtime-security-policies): runtime security
   policy changes interpreted as Scope broadened, Newly enforced and No longer covered.
 - [Classification](${to('docs/guides/comparators.md', from)}#classification-api-compatibility): API changes classified as
-  breaking, additive or compatible, which a workflow can gate on.
+  breaking, additive or compatible, for reviewers to weigh.
 - [Identity](${to('docs/guides/comparators.md', from)}#identity-renames-moves-splits-and-merges): a component moved between
   modules declared as one item, not one removed and another added.
 - [Order](${to('docs/guides/comparators.md', from)}#order-telling-the-change-in-the-right-sequence): steps told by severity

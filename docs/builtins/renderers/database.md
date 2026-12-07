@@ -30,13 +30,14 @@ Built-in extractors that use it by default:
 
 <!-- generated: extractors -->
 
-| Built-in extractor                                | Its default `renderer` |
-| ------------------------------------------------- | ---------------------- |
-| [`efcore-schema`](../extractors/efcore-schema.md) | `database`             |
-| [`django-schema`](../extractors/django-schema.md) | `database`             |
-| [`prisma-schema`](../extractors/prisma-schema.md) | `database`             |
-| [`jpa-schema`](../extractors/jpa-schema.md)       | `database`             |
-| [`rails-schema`](../extractors/rails-schema.md)   | `database`             |
+| Built-in extractor                                        | Its default `renderer` |
+| --------------------------------------------------------- | ---------------------- |
+| [`efcore-schema`](../extractors/efcore-schema.md)         | `database`             |
+| [`django-migrations`](../extractors/django-migrations.md) | `database`             |
+| [`django-schema`](../extractors/django-schema.md)         | `database`             |
+| [`prisma-schema`](../extractors/prisma-schema.md)         | `database`             |
+| [`jpa-schema`](../extractors/jpa-schema.md)               | `database`             |
+| [`rails-schema`](../extractors/rails-schema.md)           | `database`             |
 
 <!-- end generated: extractors -->
 
@@ -64,10 +65,13 @@ Built-in extractors that use it by default:
   stack in a single column with links routed along the left edge.
 - **Other entities** from the extraction appear as tags beneath the cards.
 
-Names, types, keys, and enum values use a monospace font and never truncate—long
-entries wrap onto multiple lines. The diagram opens fitted to the viewport
-unless doing so would shrink the smallest text below 8 px, in which case it
-opens at 8 px on its first table (a diff on its first change) so you can scroll.
+Names, types, keys, and enum values use a monospace font. Long entries wrap onto
+multiple lines between words (after `_`, `.`, `/`, `-`, `,` or a space, and at
+case and digit changes); a single word wider than its card is cut with an
+ellipsis and shown whole in its tooltip. The diagram opens fitted to the
+viewport unless doing so would shrink the smallest text below 8 px, in which
+case it opens at 8 px on its first table (a diff on its first change) so you can
+scroll.
 
 ## Options
 

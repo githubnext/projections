@@ -7,13 +7,17 @@ use projections_extractor_sdk::relationship;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// One crate's rustdoc JSON: the documented crate's, or a dependency's whose glob re-exports it expands.
+/// One crate's rustdoc JSON: the documented crate's, or a dependency's whose re-exports it expands.
 pub(super) struct Document<'a> {
     pub(super) name: &'a str,
     pub(super) root: String,
     pub(super) index: &'a Map<String, Value>,
     pub(super) paths: Option<&'a Map<String, Value>>,
     pub(super) external_crates: Option<&'a Map<String, Value>>,
+    /// A dependency's items by the first public path its own crate exports them at, such as
+    /// `inner::Limiter` for a `Limiter` in a private module, which `reexportedFrom` names
+    /// (see `Builder::origins`).
+    pub(super) origins: BTreeMap<String, String>,
 }
 
 pub(super) struct Builder<'a> {
@@ -154,6 +158,23 @@ impl<'a> Builder<'a> {
             entity["evidence"] = evidence;
         }
         self.entities.insert(id.to_owned(), entity);
+    }
+
+    /// Records on entity `id`, emitted for item `item_id` of the current document as another
+    /// crate's module re-exports it, the path its own crate exports it at.
+    pub(super) fn re_exported_from(&mut self, item_id: &str, id: &str) {
+        if self.emitted.get(&self.scoped(item_id)).map(String::as_str) != Some(id) {
+            return;
+        }
+        let document = &self.documents[self.current];
+        let origin = document.origins.get(item_id).cloned().or_else(|| {
+            let path = document.paths?.get(item_id)?["path"].as_array()?;
+            let path: Vec<&str> = path.iter().map(Value::as_str).collect::<Option<_>>()?;
+            Some(path.join("::"))
+        });
+        if let (Some(origin), Some(entity)) = (origin, self.entities.get_mut(id)) {
+            entity["data"]["attributes"] = json!([{"name": "reexportedFrom", "value": origin}]);
+        }
     }
 
     pub(super) fn contains(&mut self, parent: &str, child: &str) {

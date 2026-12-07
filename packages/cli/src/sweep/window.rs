@@ -84,18 +84,22 @@ pub fn spread<T>(changes: Vec<T>, last: usize) -> Vec<T> {
 
 /// The changes a window holds: the first-parent commits since it starts, newest first, merges and squashes alike.
 /// Hashes only, so a window of any size stays small.
-fn window(runner: &Runner, root: &Path, since: &Window) -> Result<Vec<String>> {
+pub(super) fn window(runner: &Runner, root: &Path, since: &Window) -> Result<Vec<String>> {
     let after = format!("--max-age={}", since.start);
     let text = runner.git_text(root, &["rev-list", "--first-parent", "--parents", after.as_str(), "HEAD"])?;
-    Ok(text
-        .lines()
+    Ok(with_parents(&text))
+}
+
+/// The commits `git rev-list --parents` lists that have a parent to compare with: a root commit (or a shallow clone's
+/// first) has none.
+pub(super) fn with_parents(text: &str) -> Vec<String> {
+    text.lines()
         .filter_map(|line| {
             let mut hashes = line.split(' ');
             let commit = hashes.next().filter(|commit| !commit.is_empty())?;
-            // A root commit (or a shallow clone's first) has no parent to compare with.
             hashes.next().is_some().then(|| commit.to_owned())
         })
-        .collect())
+        .collect()
 }
 
 /// `last` changes spaced evenly across the window `since`, chosen from their hashes, then read in full.
@@ -109,40 +113,60 @@ pub(super) fn read(runner: &Runner, root: &Path, commits: &[String]) -> Result<V
     if commits.is_empty() {
         return Ok(vec![]);
     }
-    let mut args = vec!["log", "-z", "--no-walk=unsorted", LOG_FORMAT];
-    args.extend(commits.iter().map(String::as_str));
-    Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
+    // On standard input, so any number fits on a command line.
+    let input: String = commits.iter().map(|commit| format!("{commit}\n")).collect();
+    let listed = runner.git(
+        root,
+        &["log", "-z", "--stdin", "--no-walk=unsorted", LOG_FORMAT],
+        Some(input.as_bytes()),
+        16 * 1024 * 1024,
+    )?;
+    Ok(parse_log(runner, root, String::from_utf8_lossy(&listed).trim()))
 }
 
-/// How many changes a `--since` window holds and where it starts, for the note that says how sparsely it was swept.
-pub fn window_note(runner: &Runner, root: &Path, since: &Window, swept: usize) -> Option<String> {
-    let total = window(runner, root, since).ok()?.len();
-    let changes = |count: usize| if count == 1 { "change" } else { "changes" };
-    Some(if total > swept {
+/// How each projection sampled the window `since`, for the note that says how sparsely it was swept: up to `last` of
+/// the changes it holds, from those that touched each projection's files.
+pub fn window_note(since: &Window, pool: &super::sample::Pool, last: usize) -> String {
+    let held = pool.held;
+    let changes = if held == 1 { "change" } else { "changes" };
+    let read = if pool.commits.len() < held {
+        format!(", read at {} spread across them", pool.commits.len())
+    } else {
+        String::new()
+    };
+    if held > last {
         format!(
-            "Swept {swept} {} spread across the {total} since {}",
-            changes(swept),
+            "Each projection sampled up to {last} of the {held} {changes} since {}, spread across those that touched its files{read}",
             since.describe()
         )
     } else {
-        format!("Swept all {total} {} since {}", changes(total), since.describe())
-    })
+        format!(
+            "Each projection swept those of the {held} {changes} since {} that touched its files",
+            since.describe()
+        )
+    }
 }
 
-/// `count` changes swept from the window `since`, in words: `the 20 changes sampled from the 1975 since
-/// 2026-11-06T00:00:00Z (--since 30d)`, or `the 5 changes since …` when those are all it holds.
-pub(super) fn span(runner: &Runner, root: &Path, since: &Window, count: usize) -> String {
-    let changes = if count == 1 { "change" } else { "changes" };
-    match window(runner, root, since) {
-        Ok(commits) if commits.len() > count => {
+/// Why fewer than `last` changes were found, when it is because the clone is
+/// shallow: its history stops before them.
+pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> Option<String> {
+    let last = last.clamp(1, MAX_LAST);
+    if found >= last {
+        return None;
+    }
+    let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;
+    (shallow == "true").then(|| {
+        if found == 0 {
+            "This is a shallow clone (--depth), so it has no history to sweep. \
+             Fetch the history with `git fetch --unshallow`, then sweep again"
+                .to_owned()
+        } else {
             format!(
-                "the {count} {changes} sampled from the {} since {}",
-                commits.len(),
-                since.describe()
+                "This is a shallow clone (--depth), so only {found} of the last {last} changes could be swept. \
+                 Fetch the full history with `git fetch --unshallow` to sweep them all"
             )
         }
-        _ => format!("the {count} {changes} since {}", since.describe()),
-    }
+    })
 }
 
 /// A shallow clone's history stops early, so a window may reach past it: what to do about it.

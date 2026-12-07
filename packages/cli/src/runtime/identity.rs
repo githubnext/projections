@@ -26,7 +26,7 @@ impl Runner {
         self.require_trust(&definition, super::TrustRequired::One)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
-        let Some(ci) = self.artifacts.find(self, commit, id, &digest)? else {
+        let crate::ci_artifacts::Lookup::Found(ci) = self.artifacts.find(self, commit, id, &digest)? else {
             return Ok(None);
         };
         let extracted = self.uncached().extract(&revision, &definition, &revision)?;
@@ -125,17 +125,28 @@ impl Runner {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
         }
+        // A command that only reads files depends on nothing prepared; an upstream it builds on that reads a
+        // checkout depends on what is prepared or installed for it, as its own run does.
+        if crate::environment::reads_files(definition) {
+            let mut upstream = Vec::new();
+            for (name, entry) in crate::environment::checkout_upstreams(definition) {
+                let built_in = json!({"extractor": entry["extractor"], "inputs": entry["inputs"], "execution": definition["execution"]});
+                upstream.push(json!([name, self.dependencies(examined, program, &built_in, false)?]));
+            }
+            return Ok(if upstream.is_empty() {
+                Value::Null
+            } else {
+                json!({"upstream": upstream})
+            });
+        }
         if let Some(environment) = self.environment_of(program)?
-            && !environment.prepare.is_empty()
+            && let selected = crate::environment::selected(definition, &environment.prepare)
+            && !selected.is_empty()
             && self.trust
         {
             // In the order the steps run: a later step can overwrite what an earlier one wrote.
             let keys = self.prepare_keys(examined, &environment)?;
-            let prepared: Vec<Value> = environment
-                .prepare
-                .iter()
-                .map(|step| json!([step.id, keys.get(&step.id)]))
-                .collect();
+            let prepared: Vec<Value> = selected.iter().map(|step| json!([step.id, keys.get(&step.id)])).collect();
             return Ok(json!({"prepared": prepared}));
         }
         if self.trust
@@ -247,6 +258,7 @@ impl Runner {
             build_outputs,
             files,
             install_failed: false,
+            unprepared: None,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

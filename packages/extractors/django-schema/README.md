@@ -14,10 +14,36 @@ queries, or schema writes.
 
 ## Django
 
-Install the target project's Django and database-backend dependencies into a
-compatible Python environment. `helper/requirements.txt` declares the helper's
-Django range (`>=4.2,<6`). Prefer the project's locked environment for
-reproducibility; the requirements range alone is not a lockfile.
+[`django-migrations`](../django-migrations/README.md) reads the same schema from
+the project's committed migrations without Python, and `projections explore`
+proposes it wherever a project has migrations. `django-schema` is the opt-in for
+a project that wants exactly what Django's model registry builds at runtime, or
+has no migrations: explore offers it then, or when asked for
+(`projections explore --sweep -p django-schema`,
+`projections adopt django-schema`).
+
+It imports the project, so every revision it reads needs the project's Django
+and database-backend dependencies installed in a compatible Python environment.
+`helper/requirements.txt` declares the helper's Django range (`>=4.2,<6`).
+Prefer the project's locked environment for reproducibility; the requirements
+range alone is not a lockfile. Declare a prepare step that installs it in the
+repository's [environment file](../../../docs/runner/environments.md), which
+runs in each revision's workspace (with `--trust`), and point `inputs.python` at
+the interpreter it installs:
+
+```json
+{
+  "format": "projections.environment",
+  "version": 0,
+  "prepare": [
+    {
+      "id": "python",
+      "run": ["uv", "sync", "--frozen"],
+      "key": ["uv.lock", "pyproject.toml"]
+    }
+  ]
+}
+```
 
 ```json
 {
@@ -25,8 +51,10 @@ reproducibility; the requirements range alone is not a lockfile.
   "extractor": "django-schema",
   "renderer": "schema",
   "inputs": {
-    "python": "/absolute/path/to/project/.venv/bin/python",
+    "python": "./.venv/bin/python",
     "settings": "myproject.settings",
+    "root": "web",
+    "apps": ["orders", "catalog"],
     "database": "default"
   },
   "execution": { "timeoutMs": 30000, "environment": ["MYPROJECT_ENV"] }
@@ -35,10 +63,20 @@ reproducibility; the requirements range alone is not a lockfile.
 
 - `python`: interpreter executable or path, default `python3` (a bare `python3`
   or `python` runs the machine's Python 3, found as `python` or `py -3` on
-  Windows). Choose the interpreter/environment matching the project and its
-  Python version.
+  Windows). A relative path (`./.venv/bin/python`) is found from the project's
+  root in each revision's workspace. Choose the interpreter/environment matching
+  the project and its Python version.
 - `settings`: dotted Django settings module. Explicitly overrides an environment
   variable forwarded using `execution.environment`.
+- `root`: the directory, relative to the project, that the Django project's
+  packages are imported from: the one holding `manage.py`, for a project in a
+  subdirectory (`web/manage.py` importing `myproject.settings` from
+  `web/myproject/settings.py`). Default the project's root. With it, the
+  settings module is looked for only under it.
+- `apps`: the app labels whose tables to keep, such as a library's own apps when
+  its test settings install test apps too. A key to another app's table names
+  its table but links to none, and `metadata.limitations` says so. A label no
+  installed app has fails, listing the installed ones.
 - Environment values come only from the per-invocation source through the
   declared allowlist. `inputs.env` is rejected so values are never embedded in
   artifact configuration. Ambient environment and `HOME` are not automatically
@@ -49,6 +87,29 @@ reproducibility; the requirements range alone is not a lockfile.
   Missing settings, missing packages, import/setup errors, unsupported metadata,
   and database access attempted during startup are explicit errors.
 
+`projections explore` proposes these inputs: `settings` is the module the
+project's `manage.py`, `wsgi.py` or `asgi.py` names, imported from the project's
+root, or else from the nearest directory above the naming file that holds it
+(`root`). A library whose only settings are its tests' (`mylib/test/manage.py`)
+reads those, and keeps the apps it ships, those with migrations outside test
+directories (`apps`, also read from migrations `.gitattributes` marks
+generated). Until the environment file declares a prepare step that installs
+Python packages, the proposal needs one (an `environment` need, with the step it
+proposes for the project's `uv.lock`, `poetry.lock`, `Pipfile.lock`,
+requirements or own package, keyed on every requirements file a `-r` could
+include), and `python` is that step's `./.venv/bin/python`
+(`./.venv/Scripts/python.exe` on Windows). Once one is declared, `python` is the
+interpreter of the virtual environment the first such step that explore can
+locate installs into (`.venv` for `uv sync`, the directory `-m venv` creates or
+whose `pip` installs, in the step's directory, read from a `sh -c` or `cmd /c`
+script); if none can be located (a script that changes directory, an environment
+outside the project), the proposal needs `inputs.python` set. Asked for by name
+where explore found no models, `django-schema` is prepared the same way. Only
+test directories (`test`, `tests`, `testing`) are searched for a library's
+settings, never examples, fixtures or vendored code. A proposal whose settings
+or interpreter explore can't find, or whose environment isn't declared, needs
+them: `projections adopt` doesn't write it until they are met.
+
 The helper `helper/django_schema.py` receives one `ExtractorRequest` JSON object
 on stdin and writes one extraction JSON object on stdout. It imports its sibling
 modules (`projections_django_values.py`, stable values, and
@@ -56,8 +117,9 @@ modules (`projections_django_values.py`, stable values, and
 inserted into `sys.path`, so the repository's modules cannot shadow them; the
 helper need not be copied into the target project. The executable embeds the
 helper directory and unpacks it to `helpers/python` in its per-user helper cache
-on first use. Model initialization output is redirected to stderr to preserve
-the protocol. Direct usage from a source checkout:
+on first use. The project's root, or the directory `inputs.root` names, joins
+`sys.path` after them. Model initialization output is redirected to stderr to
+preserve the protocol. Direct usage from a source checkout:
 
 ```sh
 /path/to/project/.venv/bin/python /path/to/projections/extractors/django-schema/helper/django_schema.py < collector-input.json

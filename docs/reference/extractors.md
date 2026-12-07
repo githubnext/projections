@@ -14,7 +14,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 
 Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
 that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
-`execution.timeoutMs` (at most 300000) overrides it, and `projections doctor` and `projections explore` show the
+`execution.timeoutMs` (at most 3600000, an hour) overrides it, and `projections doctor` and `projections explore` show the
 timeout that applies.
 
 | Extractor | Schema | Default renderer | Needs `--trust` |
@@ -46,6 +46,7 @@ timeout that applies.
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
 | [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`django-migrations`](#django-migrations) | `database/v0` | `database` | No (`none`) |
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
@@ -630,6 +631,7 @@ A definition to start from:
 |---|---|
 | `exclude` | Array of globs to skip, in addition to bin and obj directories. |
 | `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+| `includeTests` | Set true to read AppHosts in test projects too (a project that sets IsTestProject or references a test SDK or framework, or a tests directory); by default they are skipped. |
 
 A definition to start from:
 
@@ -960,6 +962,35 @@ A definition to start from:
 }
 ```
 
+## `django-migrations`
+
+**Django migrations.** The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. See [its page](../builtins/extractors/django-migrations.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `apps` | Globs of the app directories to read (the directories holding migrations/); default every app. |
+| `backend` | The database backend whose column types are shown: postgresql (default), mysql or sqlite. |
+| `exclude` | Globs of app directories to leave out; default test, fixture, example and vendored directories. |
+| `fields` | Custom field classes' Django field classes, as {"package.fields.MoneyField": "DecimalField"}. |
+| `swappable` | Other swappable settings' models, as {"SETTING": "app_label.ModelName"}. |
+| `userModel` | The model settings.AUTH_USER_MODEL names, as app_label.ModelName; default auth.User. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "django-migrations",
+  "id": "django-migrations",
+  "renderer": "database",
+  "title": "Django migrations"
+}
+```
+
 ## `django-schema`
 
 **Django schema.** Initialized Django application model registry. See [its page](../builtins/extractors/django-schema.md).
@@ -971,8 +1002,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python` | Python interpreter; default python3. |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
 | `settings` | Django settings module. |
 | `snapshot` | Pre-exported effective schema. |
 

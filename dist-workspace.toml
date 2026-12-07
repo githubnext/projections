@@ -29,6 +29,10 @@ install-updater = false
 github-attestations = true
 # The release is created only after every native proof passes (see release-proof.yml).
 github-release = "announce"
+# Once a person approves the release, release-approval.yml drafts it with its notes, read from dist-manifest.json and
+# shortened if GitHub would reject them; announce then uploads the assets to that draft and publishes it. dist's own
+# create step passes the notes through an environment variable, which long notes put over Linux's 128 KiB limit (v0.3.5).
+create-release = false
 # Required: without it dist skips publish jobs, release-approval among them, for a prerelease, and announces it
 # unapproved.
 publish-prereleases = true
@@ -53,7 +57,7 @@ post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "
 
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
-release-approval = { actions = "read", attestations = "write", id-token = "write" }
+release-approval = { actions = "read", attestations = "write", contents = "write", id-token = "write" }
 schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }

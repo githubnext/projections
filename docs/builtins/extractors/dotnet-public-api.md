@@ -158,9 +158,9 @@ The summary bar groups counts by severity, listing breaking changes first
 count acting as a filter and a tooltip noting the rule set
 (`ApiCompat (default mode), reproduced`). Breaking changes also appear at the
 top of the diff with their explanations, and the **Breaking only** toggle
-(`breakingOnly` in `presentation.rendererOptions`) hides everything else. CI
-workflows can fail a pull request based on
-`metadata.compatibility.counts.breaking`. See
+(`breakingOnly` in `presentation.rendererOptions`) hides everything else. The
+counts are also in `metadata.compatibility.counts` for tools that report on
+them. See
 [API compatibility](../../models/api-compatibility.md#net-apicompats-default-mode-reproduced)
 for the complete rule list.
 

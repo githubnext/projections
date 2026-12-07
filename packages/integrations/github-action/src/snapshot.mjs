@@ -1,6 +1,5 @@
 // Renders the projections the `snapshots` input lists as PNGs, light and dark,
-// from the documents collect.mjs saved: the projected commit's extractions, or,
-// only for a pull request's comparison (`compare: true`), both of its sides. No
+// from the documents collect.mjs saved: the projected commit's extractions. No
 // extractor runs again, and no token is available to this step; renderers run
 // sandboxed in the runner's own Chrome. A custom renderer is repository code, so
 // it draws only with `trust: true`; otherwise the CLI uses the built-in renderer
@@ -34,10 +33,8 @@ const failed = []
 for (const render of renders) {
   const document = path.join(artifact, render.path)
   for (const theme of snapshotThemes) {
-    const name = snapshotName(render.id, render.side, theme)
+    const name = snapshotName(render.id, theme)
     const args = ['-C', repo, 'show', '--from', document, '--png', path.join(directory, name), '--theme', theme]
-    // One side of the comparison, drawn by the renderer of the definition that explained it (the base's, as collected).
-    if (render.part) args.push('--side', render.part)
     if (environment.INPUT_TRUST === 'true') args.push('--trust')
     // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
     if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
@@ -57,7 +54,7 @@ for (const render of renders) {
         '',
       )
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
-      failed.push({id: render.id, ...(render.side ? {side: render.side} : {}), theme, message})
+      failed.push({id: render.id, theme, message})
       continue
     }
     // Such as that the image draws the content too small to read, or cuts it off: kept with the snapshot, and warnings
@@ -68,7 +65,6 @@ for (const render of renders) {
     }
     snapshots.push({
       id: render.id,
-      ...(render.side ? {side: render.side} : {}),
       theme,
       path: name,
       sha256: sha256(readFileSync(path.join(directory, name))),

@@ -1,6 +1,6 @@
 //! GitHub's side of CI artifacts, through `gh`: which runs' artifacts are the
-//! repository's own CI output, downloading one, and authenticating an imported
-//! artifact by its attestation.
+//! repository's own CI output, downloading one (or saying why there is none
+//! yet), and authenticating an imported artifact by its attestation.
 //!
 //! A run's artifact is the repository's own CI output only when GitHub's API
 //! says the run succeeded, ran in this repository for a `push` or a
@@ -25,6 +25,15 @@ use std::{
 
 /// The events the Projections Action runs on.
 const EVENTS: [&str; 2] = ["push", "pull_request"];
+
+/// What looking for a commit's artifact found.
+pub enum Download {
+    /// The downloaded artifact's directory.
+    Found(PathBuf),
+    /// Why there is none: a run still queued or in progress, one that didn't
+    /// succeed, or no run of the Projections workflow at all.
+    Absent(String),
+}
 
 /// `gh` for this checkout's `origin` repository.
 pub struct GitHub<'a> {
@@ -133,68 +142,108 @@ impl<'a> GitHub<'a> {
         Ok(uses)
     }
 
-    /// Downloads into `base/<run>` the `name` artifact of the newest
-    /// successful run for `commit` whose artifact is this repository's own CI
-    /// output, recording the run beside it (`base/<run>.json`). `None` when no
-    /// such run has the artifact; an artifact without its manifest fails.
-    pub fn download(&self, commit: &str, base: &Path) -> Result<Option<PathBuf>> {
-        let runs = self.api(&format!(
-            "repos/{}/actions/runs?head_sha={commit}&status=success&per_page=20",
-            self.repository
-        ))?;
-        for run in runs["workflow_runs"].as_array().into_iter().flatten() {
-            let Some(id) = run["id"].as_u64().filter(|id| *id > 0) else {
-                continue;
-            };
-            let Some((workflow, basis)) = self.accepted(run)? else {
-                continue;
-            };
-            let artifacts = self.api(&format!("repos/{}/actions/runs/{id}/artifacts?name=projections", self.repository))?;
-            let available = artifacts["artifacts"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|artifact| artifact["name"] == "projections" && artifact["expired"] != true);
-            if !available {
-                continue;
-            }
-            let target = base.join(id.to_string());
-            crate::cache::private_directory(base)?;
-            if !target.join(super::MANIFEST).is_file() {
-                let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(base)?;
-                let directory = staging.path().to_string_lossy().into_owned();
-                let repository = format!("{}/{}", self.host, self.repository);
-                let run = id.to_string();
-                self.gh(&[
-                    "run",
-                    "download",
-                    &run,
-                    "--repo",
-                    &repository,
-                    "--name",
-                    "projections",
-                    "--dir",
-                    &directory,
-                ])?;
-                let staged = staging.keep();
-                if fs::rename(&staged, &target).is_err() {
-                    let _ = fs::remove_dir_all(&staged);
+    /// Downloads into `base/<run>` the `projections` artifact of the newest
+    /// successful run that projected `commit` and whose artifact is this
+    /// repository's own CI output, recording the run beside it
+    /// (`base/<run>.json`). Runs are looked up by the commit they ran for; a
+    /// pull request's run projects GitHub's merge commit instead, so a merge
+    /// commit is also looked up through the pull request runs of its second
+    /// parent (the pull request's head), and every downloaded artifact must
+    /// name `commit` as what it projected. Without one, [`Download::Absent`]
+    /// says why. An artifact without its manifest fails.
+    pub fn download(&self, commit: &str, base: &Path) -> Result<Download> {
+        let mut lookups = vec![(commit.to_owned(), false)];
+        // The commit was captured, so it's in the checkout.
+        let parents = self.runner.git_text(&self.root, &["rev-list", "--parents", "-n", "1", commit])?;
+        if let [_, _, head] = parents.split_whitespace().collect::<Vec<_>>()[..] {
+            lookups.push((head.to_owned(), true));
+        }
+        let mut pending = Vec::new();
+        let mut unsuccessful = Vec::new();
+        for (head_sha, pull_requests_only) in lookups {
+            let runs = self.api(&format!("repos/{}/actions/runs?head_sha={head_sha}&per_page=20", self.repository))?;
+            for run in runs["workflow_runs"].as_array().into_iter().flatten() {
+                let Some(id) = run["id"].as_u64().filter(|id| *id > 0) else {
+                    continue;
+                };
+                if pull_requests_only && run["event"] != "pull_request" {
+                    continue;
+                }
+                let Some((workflow, basis)) = self.accepted(run)? else {
+                    continue;
+                };
+                if run["status"].as_str().is_some_and(|status| status != "completed") {
+                    pending.push(format!("run {id} is {}", run["status"].as_str().unwrap_or_default()));
+                    continue;
+                }
+                if run["conclusion"].as_str().is_some_and(|conclusion| conclusion != "success") {
+                    unsuccessful.push(format!("run {id} finished {}", run["conclusion"].as_str().unwrap_or_default()));
+                    continue;
+                }
+                if let Some(directory) = self.download_run(id, &workflow, basis, base)?
+                    && projected(&directory) == Some(commit.to_owned())
+                {
+                    return Ok(Download::Found(directory));
                 }
             }
-            // A run with no artifact is `None`; an artifact without its manifest is broken, not absent.
-            ensure!(
-                target.join(super::MANIFEST).is_file(),
-                "Run {id}'s projections artifact has no {}: it isn't a Projections CI artifact, or it didn't download whole",
-                super::MANIFEST
-            );
-            // The record, not the artifact's own manifest, says whose run it is,
-            // and on what basis its workflow was accepted.
-            let record = json!({"host": self.host, "repository": self.repository, "run": id,
-                "workflow": workflow, "basis": basis.as_str()});
-            fs::write(super::record_path(&target), serde_json::to_vec(&record)?)?;
-            return Ok(Some(target));
         }
-        Ok(None)
+        let reason = if !pending.is_empty() {
+            format!("{}, so it may not be produced yet", pending.join(", "))
+        } else if !unsuccessful.is_empty() {
+            format!("{} without publishing it", unsuccessful.join(", "))
+        } else {
+            "no successful run of the Projections workflow published it".to_owned()
+        };
+        Ok(Download::Absent(reason))
+    }
+
+    /// Downloads run `id`'s `projections` artifact into `base/<id>` (once),
+    /// recording the run beside it; `None` when the run has no such artifact.
+    fn download_run(&self, id: u64, workflow: &str, basis: Basis, base: &Path) -> Result<Option<PathBuf>> {
+        let artifacts = self.api(&format!("repos/{}/actions/runs/{id}/artifacts?name=projections", self.repository))?;
+        let available = artifacts["artifacts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|artifact| artifact["name"] == "projections" && artifact["expired"] != true);
+        if !available {
+            return Ok(None);
+        }
+        let target = base.join(id.to_string());
+        crate::cache::private_directory(base)?;
+        if !target.join(super::MANIFEST).is_file() {
+            let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(base)?;
+            let directory = staging.path().to_string_lossy().into_owned();
+            let repository = format!("{}/{}", self.host, self.repository);
+            let run = id.to_string();
+            self.gh(&[
+                "run",
+                "download",
+                &run,
+                "--repo",
+                &repository,
+                "--name",
+                "projections",
+                "--dir",
+                &directory,
+            ])?;
+            let staged = staging.keep();
+            if fs::rename(&staged, &target).is_err() {
+                let _ = fs::remove_dir_all(&staged);
+            }
+        }
+        // A run with no artifact is `None`; an artifact without its manifest is broken, not absent.
+        ensure!(
+            target.join(super::MANIFEST).is_file(),
+            "Run {id}'s projections artifact has no {}: it isn't a Projections CI artifact, or it didn't download whole",
+            super::MANIFEST
+        );
+        // The record, not the artifact's own manifest, says whose run it is,
+        // and on what basis its workflow was accepted.
+        let record = json!({"host": self.host, "repository": self.repository, "run": id,
+            "workflow": workflow, "basis": basis.as_str()});
+        fs::write(super::record_path(&target), serde_json::to_vec(&record)?)?;
+        Ok(Some(target))
     }
 
     /// The run that published the imported artifact whose manifest is at
@@ -283,6 +332,17 @@ fn not_found(error: &anyhow::Error) -> bool {
         .chain()
         .find_map(|cause| cause.downcast_ref::<ProcessFailure>())
         .is_some_and(|failure| !failure.timed_out() && failure.stderr().contains("(HTTP 404)"))
+}
+
+/// The commit a downloaded artifact's run projected, as its manifest names
+/// it; `None` for an earlier version's comparison, which names its head.
+fn projected(directory: &Path) -> Option<String> {
+    let manifest = super::manifest(directory).ok()?;
+    let subject = &manifest["subject"];
+    subject["revision"]
+        .as_str()
+        .or_else(|| subject["head"].as_str().filter(|_| subject["mergeBase"].is_string()))
+        .map(str::to_owned)
 }
 
 /// Whether `workflows` (paths or file names) names the workflow file `workflow`.

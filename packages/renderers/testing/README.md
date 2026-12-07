@@ -58,7 +58,11 @@ Build the bundle before the tests. The checks:
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
-  its own content (`overflow` hidden or clip with more content than fits).
+  its own content (`overflow` hidden or clip with more content than fits), no
+  box that truncates with an ellipsis draws its text before its start (an
+  inherited negative `text-indent`), and no item's text is drawn past its top or
+  bottom over another item (a row that keeps a fixed height while its text
+  wraps).
 - `affordances`: Host hover, selection and keyboard focus draw inside their
   unit; nested parts are tinted, not outlined; SVG elements never take an
   outline; focus always changes what is painted.
@@ -189,7 +193,10 @@ Build the bundle before the tests. The checks:
   its contents), or as an outline its contents sit under. Where a fill's curve
   meets the edge's, whichever is painted last dilutes the other's antialiased
   pixels, so an edge painted first is thinner around the curve than along its
-  sides. Checked in the primary view, in light and dark.
+  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
+  every row across it draws the edge where the others do, and no bordered box
+  inside a frame runs its border against the frame's. Checked in the primary
+  view, in light and dark.
 - `label-centring`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font
@@ -260,8 +267,8 @@ Build the bundle before the tests. The checks:
 
 ### Craft notes
 
-Two checks (`adviceChecks`) advise rather than fail. Their findings have status
-`advice`: craft notes to review before showing a renderer to anyone.
+Three checks (`adviceChecks`) advise rather than fail. Their findings have
+status `advice`: craft notes to review before showing a renderer to anyone.
 `projections check` reports them as warnings, and the workbench shows them
 separately from failures. They follow the visual craft rules in the authoring
 guide, though a renderer may have good reason to break them.
@@ -273,6 +280,32 @@ guide, though a renderer may have good reason to break them.
   decorative color (a hue other than a change or category color, such as the
   accent) to code or bold, or uses all three. Muted text counts as plain, and
   change marks and status words are excluded.
+- `code-font`: Monospace for code, the UI font for words. A run (text laid out
+  in one element in one font) is reported when it is in the UI font and holds a
+  token that is code:
+  - a path: `/api/embeds/{embed}`, `./src`, `.github`, `src/app/main.ts`,
+    `a/b/c`, `@scope/name`;
+  - a handler or package reference: `EmbedController@getPayload`,
+    `actions/checkout@v5`;
+  - a flag: `--force`;
+  - an identifier: `snake_case`, `SCREAMING_CASE`, a dotted name starting with a
+    lowercase word (`user.currentLicenseId`), a call (`getPayload()`),
+    `Foo::bar`, `App\Http\Kernel` or `Order#total`;
+  - an expression: `throttle:60,1,embeds`, `node:22`, `env=production`;
+  - a version: `1.2.3`, `^18.2.0`, `v4`.
+
+  Words joined by one slash (`and/or`), hyphenated words (`fail-fast`),
+  camelCase, acronyms and names such as `Node.js` are not code. A run in the
+  monospace font is reported when it reads as prose: a sentence of four or more
+  plain words (letters only, capitalized at most at the start, and no brackets
+  or `=`) with a word such as `the`, `of` or `for` among them, starting with a
+  capital or ending in a full stop, or six or more plain words. So a type
+  (`timestamp with time zone`), a command (`bundle exec rails server`) or an
+  expression (`name in (api, web)`) is not prose. A document's own text, quoted
+  as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
+  is left out. Set code in monospace (`Code`, `Identifier`,
+  `Text variant="code"`, or a component's `font="code"`), and labels, prose,
+  counts and descriptions in the UI font.
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light
@@ -297,7 +330,9 @@ that doesn't apply (no steps, a single extraction) is skipped with a reason.
 ## Rings in pixels
 
 `ringGeometry(frame, id, {focused?})` reads a unit's ring geometry (an HTML
-unit's border box and radii, or an SVG unit's marked edge), and
+unit's border box and radii, or an SVG unit's marked edge: of several marked
+shapes, the one with the largest painted box, stroke included, so a straight
+line outranks its arrowhead), and
 `ringPixelReport(page, frame, geometry, {ring, clear, offset})` compares a
 picture of the item with the ring shown and hidden (for example with the SDK's
 `style[data-projections-rings]` disabled) along lines across every side and

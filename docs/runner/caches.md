@@ -63,6 +63,45 @@ The extraction cache is capped at 512 MiB across all repositories (override with
 `PROJECTIONS_EXTRACTION_CACHE_BYTES`) and evicts least-recently-used entries.
 Pass `--no-cache` to bypass it; deleting it manually is always safe.
 
+## Toolchain caches
+
+A toolchain an extractor runs keeps what it builds in a cache, and a sweep
+builds a slightly different set of dependencies for every revision. So the
+toolchains extractors run build into caches Projections keeps under
+`toolchains/` in the same per-user cache directory, never into your own:
+
+| Cache          | Directory             | Variable  | Default budget | Budget variable              |
+| -------------- | --------------------- | --------- | -------------- | ---------------------------- |
+| Go build cache | `toolchains/go-build` | `GOCACHE` | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES` |
+
+Every extractor the runner starts on this machine gets the cache in its
+variable, replacing any value the definition grants, so `go-public-api`, a Go
+starter and any other extractor that runs `go` build there rather than in
+`~/.cache/go-build`. When the per-user cache can't hold it, an extraction gets a
+private one in its temporary directory instead, removed when it ends.
+Containerized runs keep the container's own. The cache is shared by every
+extraction and every sweep, so a repeat sweep stays warm.
+
+Between the revisions of a sweep, and when you run `projections cache prune`, a
+cache over its budget is trimmed: its least recently used files (Go marks the
+entries it uses) are removed until it holds three quarters of the budget, so it
+isn't trimmed again after every revision. Its use stays near its budget during a
+sweep, not just after it. Because a tool may read what it cached a moment ago,
+trimming waits for the extractions this process is running and holds new ones
+back until it's done, and it leaves a cache alone while another Projections
+process is extracting with it (`cache prune` reports it as busy).
+
+Set a budget in bytes with the budget variable or in your
+[user configuration](environments.md) (`config.json`); the variable wins:
+
+```json
+{"toolchainCaches": {"go": {"budgetBytes": 4294967296}}}
+```
+
+`projections doctor` shows each cache's size, budget and directory, and warns
+when one is over its budget. Deleting a toolchain cache is always safe: the
+toolchain rebuilds what it needs.
+
 ## Generation store
 
 [Generated values](../contracts/extractions.md#generated-values)—such as
@@ -109,13 +148,30 @@ adds, and they happen only when `--ci` is passed. A CI extraction is reused only
 when its file's SHA-256 matches the manifest, its own digest verifies, it
 describes that exact clean commit, and its definition digest matches the active
 definition. Reused extractions record `source: ci` and the run in their
-provenance. When a pull request run compares (the Action's `compare: true`),
-both sides of its comparisons are stored, so its head and a merge base that CI
-already compared can be reused too. By default, a pull request run projects
-GitHub's merge commit instead, and `--ci` doesn't find that extraction: it looks
-runs up by the commit they ran for (the pull request's head), and the merge
-commit isn't one. Download that run's artifact and pass it with `--artifact DIR`
-to reuse it.
+provenance.
+
+The Action projects only the commit each run checked out, so a comparison joins
+extractions from separate runs. On a pull request that commit is GitHub's merge
+commit, which no run is listed under: runs are looked up by the commit they ran
+for, the pull request's head. So when a commit asked for is a merge commit, the
+CLI also looks at the `pull_request` runs for its second parent and uses the one
+whose artifact's manifest names that merge commit. Compare a pull request as CI
+built it with `projections compare --ci --all <sha>^1..<sha>`, after
+`git fetch origin <sha>` (see
+[Comparing a pull request](../setup/ci.md#comparing-a-pull-request)).
+
+When `--ci` or `--artifact DIR` is given and CI hasn't projected a side, the CLI
+says so instead of silently extracting it locally. Each affected comparison gets
+a notice such as "CI hasn't projected `files` at `abc1234def567`: run 123 is
+in_progress, so it may not be produced yet. It was extracted here instead." The
+reason is one of: a run for that commit is still queued or in progress; the run
+finished without succeeding; its artifact recorded the projection as not
+produced or failed (with its diagnostic); it projected it with another
+definition; or no run of the Projections workflow has published an artifact for
+that commit. If the side can't be extracted locally either, for example because
+its build outputs exist only in CI, the error leads with that reason. Older
+artifacts whose pull request runs stored comparisons still work: both sides of
+each comparison document are reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI
 downloads only from runs that GitHub's API reports as succeeded in this

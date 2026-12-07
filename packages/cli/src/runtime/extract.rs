@@ -54,28 +54,56 @@ impl Runner {
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
-        let key = (self.cache.is_some() && !observed && !built && (files_only || examined.is_commit()))
+        // Nor is a run that skips its prepare steps, for want of --trust.
+        let skips = self.skips_preparation(program, definition, files_only)?;
+        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.
-        if examined.is_commit()
-            && self.same_environment(examined, program)?
-            && let Some(mut document) = self.artifacts.find(
+        let mut unprojected = None;
+        if examined.is_commit() && self.same_environment(examined, program)? {
+            match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),
                 definition["id"].as_str().unwrap_or_default(),
                 &definition_digest,
-            )?
-        {
-            Self::restamp(&mut document, examined, definition);
-            let document = artifact::validate_extraction(&document)?;
-            // Not cached: whether CI's extraction is official depends on the
-            // artifact policy, which is checked again on every run.
-            self.harvest(definition, &document, crate::generation_store::Source::Ci);
-            return Ok(document);
+            )? {
+                crate::ci_artifacts::Lookup::Found(mut document) => {
+                    Self::restamp(&mut document, examined, definition);
+                    let document = artifact::validate_extraction(&document)?;
+                    // Not cached: whether CI's extraction is official depends on the
+                    // artifact policy, which is checked again on every run.
+                    self.harvest(definition, &document, crate::generation_store::Source::Ci);
+                    return Ok(document);
+                }
+                // Why CI hasn't projected it, said whether it is extracted here instead or that fails too.
+                crate::ci_artifacts::Lookup::Missing(reason) => unprojected = reason,
+            }
         }
+        let document = self.extract_here(examined, definition, program, definition_digest, key, files_only);
+        match (&unprojected, document) {
+            (Some(reason), Ok(document)) => {
+                self.artifacts.extracted_instead(reason);
+                Ok(document)
+            }
+            (Some(reason), Err(error)) => Err(error.context(reason.clone())),
+            (None, document) => document,
+        }
+    }
+
+    /// [`Runner::extract`] once CI's artifacts had no extraction: from the
+    /// persistent cache under `key`, else by running the extractor.
+    fn extract_here(
+        &self,
+        examined: &Revision,
+        definition: &Value,
+        program: &Revision,
+        definition_digest: String,
+        key: Option<String>,
+        files_only: bool,
+    ) -> Result<Value> {
         if let Some(key) = &key
             && let Some(document) = self.cached(key, examined, definition, &definition_digest)
         {
@@ -85,7 +113,9 @@ impl Runner {
         // Upstream extractions run (or come from the cache) before this extractor is placed.
         let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
-        placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
+        placement.build_outputs = self
+            .build_outputs(examined, definition, &mut placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         let argv = self.extractor_argv(definition, program, &placement)?;
         let store = self.generation_store(definition);
         // The snapshot file lives until the extractor has finished.
@@ -100,7 +130,9 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self.run_request(definition, &argv, request, &placement)?;
+        let extraction = self
+            .run_request(definition, &argv, request, &placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -114,8 +146,8 @@ impl Runner {
         if let Some(store) = &store {
             document = record_generations(store, &placement, document)?;
         }
-        if placement.fidelity != "stale"
-            && !placement.install_failed
+        if placement.cacheable()
+            && !super::freshness::upstream_approximate(&upstream_runs)
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.
@@ -247,6 +279,14 @@ impl Runner {
             .then(|| self.node_module())
             .flatten();
         let timeout = timeout_ms(definition);
+        // Stdout is the extraction, bounded by the definition; stderr is never a
+        // failure, its end kept and the rest written to this run's log.
+        let log = super::limits::extraction_log(self, definition);
+        let bounds = super::process::Bounds {
+            stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
+            drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
+            log: log.as_deref(),
+        };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
                 engine,
@@ -262,8 +302,10 @@ impl Runner {
                     selected: &names,
                     python: python.as_deref(),
                     node: node.as_deref(),
+                    bounds,
                 },
             )
+            .map_err(|error| super::limits::output_advice(definition, error))
             .map_err(|error| self.timeout_advice(definition, error))?
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
@@ -281,17 +323,31 @@ impl Runner {
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
-            self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
-                .map_err(|error| self.timeout_advice(definition, error))
-                .map_err(|error| start_advice(definition, error))
-                .map_err(|error| super::temporary::disk_advice(error, &parent))?
+            // Toolchains build into Projections' own caches, never the user's.
+            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
+            self.run_bounded(
+                argv,
+                &directory,
+                Some(&serde_json::to_string(&request)?),
+                timeout,
+                &environment,
+                &bounds,
+            )
+            .map_err(|error| super::limits::output_advice(definition, error))
+            .map_err(|error| self.timeout_advice(definition, error))
+            .map_err(|error| start_advice(definition, error))
+            .map_err(|error| super::temporary::disk_advice(error, &parent))?
         };
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
             &output.stderr,
         );
-        engine("decode", json!({"json":output.stdout}))
+        let bytes = output.stdout.len() as u64;
+        let extraction = super::limits::decode(definition, output.stdout)?;
+        let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
+        super::sizes::record(self, definition, bytes, entities);
+        Ok(extraction)
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's
@@ -311,11 +367,13 @@ impl Runner {
     /// extractor writes to stdout), as the working tree's definition of `id`
     /// would make it, without running the extractor.
     pub fn supplied(&self, id: &str, path: &Path) -> Result<Value> {
-        // The extractor protocol's stdout limit.
-        let bytes = artifact::read_artifact(path, 8 * 1024 * 1024)?;
+        // The most any extractor may write to stdout.
+        let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
+        let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
         let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_documents(id, vec![(extraction, path.to_path_buf())])?.remove(0)
+        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)
     }
 
     /// The extraction document for a file to compare or show: a saved
@@ -330,7 +388,7 @@ impl Runner {
         let Err(error) = saved else {
             return saved;
         };
-        let bytes = artifact::read_artifact(path, 64 * 1024 * 1024)?;
+        let bytes = artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES)?;
         let value = artifact::parse(std::str::from_utf8(&bytes).with_context(|| format!("{} is not UTF-8", path.display()))?)?;
         let edited = value["format"] == "projections.extraction" && format!("{error:#}").contains("Extraction digest mismatch");
         if !edited {
@@ -349,12 +407,23 @@ impl Runner {
     /// file it came from, made with the working tree's definition of `id`
     /// (captured once). Each fails on its own.
     pub fn supplied_documents(&self, id: &str, extractions: Vec<(Value, PathBuf)>) -> Result<Vec<Result<Value>>> {
+        self.supplied_within(
+            id,
+            extractions.into_iter().map(|(extraction, path)| (extraction, path, None)).collect(),
+        )
+    }
+
+    /// [`Runner::supplied_documents`], each extraction held to the definition's
+    /// limits as an extractor's output is: its entities, and the bytes it was
+    /// written in, when it came as extractor output.
+    fn supplied_within(&self, id: &str, extractions: Vec<(Value, PathBuf, Option<u64>)>) -> Result<Vec<Result<Value>>> {
         let working = self.capture("working-tree")?;
         let definition = self.definition(&working, id)?;
         let digest = self.definition_digest(&definition, &working)?;
         Ok(extractions
             .into_iter()
-            .map(|(extraction, path)| {
+            .map(|(extraction, path, written)| {
+                super::limits::supplied(&definition, &extraction, written)?;
                 self.extraction_document(&working, &working, &definition, digest.clone(), extraction, Origin::Supplied(&path))
             })
             .collect())
@@ -397,8 +466,9 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
     ))
 }
 
-/// The longest `execution.timeoutMs` a definition may set.
-pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
+/// The longest `execution.timeoutMs` a definition may set, and so the longest any extractor runs: an hour, since a
+/// toolchain's first run on a cold cache can take many minutes on a small machine.
+pub(crate) const MAX_TIMEOUT_MS: u64 = 3_600_000;
 
 /// How long a custom extractor may run when its definition doesn't say.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
@@ -512,6 +582,10 @@ mod tests {
         assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
         assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
         assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+        // A definition may give a cold toolchain longer than any default, up to an hour.
+        let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
+        assert_eq!(timeout_ms(&go), 3_600_000);
+        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 240_000);
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");

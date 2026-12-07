@@ -533,6 +533,17 @@ type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; sc
 
 The parts of an extraction `isContainment` reads.
 
+### `contextAttribute`
+
+```ts
+contextAttribute: "data-projections-context"
+```
+
+Marks text that describes the view around an item rather than the item: a count of what else the view shows or
+leaves out (`+3 dependents`), which differs between views of one revision as what they show differs. It is not the
+item's change, so the renderer checks that compare an item's text across views (neutral endpoints, unchanged items
+neutral in the diff) leave it out.
+
 ### `createFrame`
 
 ```ts

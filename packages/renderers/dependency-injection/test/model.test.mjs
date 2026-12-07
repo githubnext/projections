@@ -66,6 +66,45 @@ test('the layered layout puts every unit below the units that construct it, with
   }
 })
 
+test("a container's wide layer wraps into rows of at most six, and a layer of up to twelve keeps one row", () => {
+  // `count` services registered with their own implementations, which inject nothing: one layer.
+  const container = count => {
+    const entities = [],
+      relationships = []
+    for (let index = 0; index < count; index++) {
+      const name = `Service${String(index).padStart(3, '0')}`
+      const service = `service:App:${name}:unkeyed`,
+        registration = `${service}:registration:0`,
+        implementation = `implementation:App:${name}`
+      entities.push(
+        {id: service, kind: 'service', label: name, data: {key: 'unkeyed'}},
+        {id: registration, kind: 'registration', label: `${name} [0]`, data: {lifetime: 'Singleton', ordinal: 0, registrationKind: 'type'}},
+        {id: implementation, kind: 'implementation', label: name},
+      )
+      relationships.push(
+        {id: `registration:${name}`, kind: 'registration', from: service, to: registration},
+        {id: `implements:${name}`, kind: 'implements', from: registration, to: implementation},
+      )
+    }
+    return {protocolVersion: 0, schema: 'architecture/v0', entities, relationships}
+  }
+  const rows = count => {
+    const byRow = new Map()
+    for (const {x, y, depth} of layoutDiModel(buildDiModel(container(count))).values()) {
+      byRow.set(depth, [...(byRow.get(depth) ?? []), {x, y}])
+    }
+    return [...byRow.values()]
+  }
+  const wrapped = rows(200)
+  assert.equal(wrapped.length, Math.ceil(200 / 6))
+  for (const row of wrapped) {
+    assert.ok(row.length <= 6, `a row of ${row.length}`)
+    assert.equal(new Set(row.map(position => position.y)).size, 1)
+  }
+  assert.ok(new Set(wrapped.map(row => row[0].y)).size === wrapped.length, 'each row below the last')
+  assert.equal(rows(12).length, 1)
+})
+
 /** The renderer's props for a comparison at `progress`, with the host's highlighting at `highlighting`. */
 const rendererProps = (model, schedule = scheduleSteps(model), progress = 1, highlighting = 0) => ({
   init: {},

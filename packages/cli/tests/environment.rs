@@ -164,6 +164,101 @@ fn prepare_runs_in_the_working_tree_on_demand_only_when_its_key_changes() {
 }
 
 #[test]
+fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
+    // The extractor reads a file only the prepare step writes: Git ignores it, so no revision has it.
+    let root = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let path = root.path();
+    git(path, &["init", "--template=", "--quiet"]);
+    fs::write(path.join(".gitignore"), "cargo-metadata.json\n").unwrap();
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/cargo-dependencies/tests/fixtures/cargo-metadata.json"),
+        path.join("metadata.source.json"),
+    )
+    .unwrap();
+    fs::create_dir_all(path.join(".projections")).unwrap();
+    fs::write(
+        path.join(".projections/cargo.json"),
+        serde_json::to_vec(&json!({"id":"cargo","renderer":"dependencies","extractor":"cargo-dependencies",
+            "inputs":{"metadataPath":"cargo-metadata.json"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    // The same, running none of the environment's steps.
+    fs::write(
+        path.join(".projections/none.json"),
+        serde_json::to_vec(&json!({"id":"none","renderer":"dependencies","extractor":"cargo-dependencies",
+            "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"prepare":[]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    // The same, declaring the file as a build output.
+    fs::write(
+        path.join(".projections/built.json"),
+        serde_json::to_vec(&json!({"id":"built","renderer":"dependencies","extractor":"cargo-dependencies",
+            "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"buildOutputs":["cargo-metadata.json"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"metadata","run":["/bin/sh","-c","cp metadata.source.json cargo-metadata.json"],"key":["metadata.source.json"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let absent = commit(path);
+    // Then committed, as a placeholder the step replaces, which the extractor can't read.
+    fs::write(path.join(".gitignore"), "").unwrap();
+    fs::write(path.join("cargo-metadata.json"), "not generated yet").unwrap();
+    let placeholder = commit(path);
+    fs::write(path.join("README.md"), "later").unwrap();
+    commit(path);
+    let runner = |trust: bool| {
+        Runner::new(path.into(), trust)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(cache.path())
+            .with_workspace(Some(Strategy::Worktree))
+    };
+    let skipped = "the prepare step metadata in .projections/environment.json didn't run";
+    // Untrusted, the step doesn't run: an extraction is approximate, saying so, and a failure says so before the
+    // extractor's own words.
+    let document = runner(false).show("cargo", &absent, None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "approximate");
+    let limitations = document["provenance"]["limitations"].as_array().unwrap();
+    assert!(
+        limitations.iter().any(|limitation| limitation.as_str().unwrap().contains(skipped)),
+        "{limitations:?}"
+    );
+    let error = format!("{:#}", runner(false).show("cargo", &placeholder, None).unwrap_err());
+    assert!(error.contains(skipped) && error.contains("Rerun with --trust"), "{error}");
+    // One that runs none skips none: its result is exact, saying nothing of them.
+    let document = runner(false).show("none", &absent, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    assert!(
+        !document["provenance"]["limitations"].to_string().contains("prepare step"),
+        "{document}"
+    );
+    let error = format!("{:#}", runner(false).show("built", &absent, None).unwrap_err());
+    assert!(error.contains(skipped) && error.contains("Build outputs unavailable"), "{error}");
+    // Trusted, it runs and the extraction is exact.
+    let document = runner(true).show("cargo", &placeholder, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
+    assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 2);
+    // A result cached before the step was declared (here, by the working tree's definitions, which don't declare it
+    // yet) isn't reused once it is: this run skips the step.
+    let environment = fs::read(path.join(".projections/environment.json")).unwrap();
+    fs::remove_file(path.join(".projections/environment.json")).unwrap();
+    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    fs::write(path.join(".projections/environment.json"), environment).unwrap();
+    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate");
+}
+
+#[test]
 fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
     // `install` writes `deps/` afresh from the lockfile; `amend` adds to what it installed, as a step adding a package
     // explore asks for does. Its own key never changes.
@@ -227,6 +322,102 @@ fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
         "three amended\n"
     );
     assert_eq!(runner.environment_report().unwrap()["prepare"][1]["state"], "current");
+}
+
+#[test]
+fn a_definition_runs_only_the_prepare_steps_it_needs() {
+    // `install` installs; `broken` fails, as a step the projection doesn't need may on an old revision.
+    let repository = Repository::new(INSTALL, true);
+    let path = repository.path();
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]},
+            {"id":"broken","run":["/bin/sh","-c","echo broken >&2; exit 3"],"key":["deps.lock"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    let define = |probe: &Value| fs::write(path.join(".projections/probe.json"), serde_json::to_vec(probe).unwrap()).unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    let runner = |trust: bool| repository.runner(trust).with_workspace(Some(Strategy::Worktree));
+    let show = |trust: bool| runner(trust).show("probe", &first, Some("working-tree"));
+    // Every step, by default: the broken one fails the extraction.
+    let error = format!("{:#}", show(true).unwrap_err());
+    assert!(error.contains("Prepare step broken"), "{error}");
+    // Only those execution.prepare names, in the environment's order.
+    probe["execution"]["prepare"] = json!(["install"]);
+    define(&probe);
+    let document = show(true).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(
+        execution["prepared"],
+        json!([{"id": "install", "key": execution["prepared"][0]["key"]}])
+    );
+    assert_eq!(runs(Path::new(repository.request()["repository"]["root"].as_str().unwrap())), 1);
+    // None: nothing runs.
+    probe["execution"]["prepare"] = json!([]);
+    define(&probe);
+    let document = show(true).unwrap();
+    assert_eq!(document["provenance"]["execution"]["prepared"], Value::Null);
+    // An extractor that only reads files runs in a copy of the commit, with nothing prepared, whatever the environment.
+    probe["execution"] = json!({"environment": ["PROBE"]});
+    probe["extractor"]["access"] = json!("files");
+    define(&probe);
+    let document = show(true).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["source"], "local-materialized", "{execution}");
+    assert_eq!(execution["prepared"], Value::Null);
+    let request = repository.request();
+    assert_eq!(request["repository"]["mode"], "materialized");
+    assert!(request["repository"].get("checkout").is_none(), "{request}");
+    let limitations = document["provenance"]["limitations"].as_array().unwrap();
+    assert!(
+        limitations
+            .iter()
+            .any(|limitation| limitation.as_str().unwrap().contains("access: files")),
+        "{limitations:?}"
+    );
+    // An upstream built-in that reads a checkout runs the steps the definition names: none, so the broken one doesn't
+    // fail it; and every one when it names none.
+    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
+    probe["execution"]["prepare"] = json!([]);
+    define(&probe);
+    show(true).unwrap();
+    probe["execution"] = json!({"environment": ["PROBE"]});
+    define(&probe);
+    let error = format!("{:#}", show(true).unwrap_err());
+    assert!(error.contains("Prepare step broken"), "{error}");
+}
+
+#[test]
+fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() {
+    // No environment: an upstream that reads a checkout borrows the working tree's dependencies, whose lockfile now
+    // differs from the commit's, so it is approximate.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    probe["extractor"]["access"] = json!("files");
+    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
+    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::write(path.join("package-lock.json"), r#"{"changed": true}"#).unwrap();
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    let limitations = document["provenance"]["limitations"].to_string();
+    assert!(
+        limitations.contains("an upstream extraction it builds on is approximate"),
+        "{limitations}"
+    );
+    // Not reused: the command runs again.
+    fs::remove_file(repository.requests.path().join("request.json")).unwrap();
+    runner.show("probe", &first, None).unwrap();
+    assert!(repository.requests.path().join("request.json").is_file());
 }
 
 #[test]

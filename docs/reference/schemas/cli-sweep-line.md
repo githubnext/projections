@@ -21,6 +21,7 @@ The first line: the changes the sweep tries, the candidates it leaves out and it
 | `format` | `"projections.sweep"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `changes` | array of [`change`](cli-sweep.md#change) | Yes |  |
+| `window` | integer |  | The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files. At least 0. At most 9007199254740991. |
 | `botChanges` | integer | Yes | How many of the changes a bot made. At least 0. At most 9007199254740991. |
 | `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |
 | `notes` | array of [`note`](cli-sweep.md#note) | Yes |  |
@@ -63,7 +64,7 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `status` | [`projectionStatus`](cli-sweep.md#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |
-| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
+| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady`, `noisy` (changed on nearly all of them), `quiet` (never changed apart from versions or bot changes, or no change touched it), `unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4, and not every change touching it was swept), `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `bots` | integer |  | Of the changes it changed on, those a bot made. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only the versions in its definition's `presentation.versionAttributes` moved. At least 0. At most 9007199254740991. |
@@ -74,7 +75,9 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `presence.absent` | integer | Yes | Changes at neither of whose revisions what it describes exists. At least 0. At most 9007199254740991. |
 | `timeouts` | integer |  | For a `timedOut` projection, the revisions it timed out on. At least 0. At most 9007199254740991. |
 | `skipped` | integer |  | For a `timedOut` projection, the revisions the sweep skipped once it stopped. At least 0. At most 9007199254740991. |
-| `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files. At least 0. At most 9007199254740991. |
+| `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the window's changes that touched its project's files. At least 0. At most 9007199254740991. |
+| `touching` | integer |  | The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it. At least 0. At most 9007199254740991. |
+| `sampled` | integer |  | The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 
@@ -88,6 +91,7 @@ The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`)
 | `format` | `"projections.sweep"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `changes` | array of [`change`](cli-sweep.md#change) | Yes |  |
+| `window` | integer |  | The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files. At least 0. At most 9007199254740991. |
 | `botChanges` | integer | Yes | How many of the changes a bot made. At least 0. At most 9007199254740991. |
 | `projections` | array of [`projection`](cli-sweep.md#projection) | Yes |  |
 | `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |

@@ -15,8 +15,13 @@
       "items": {"$ref": "#/$defs/vocabulary"},
       "uniqueItems": true
     },
-    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}, "maxItems": 10000},
-    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationship"}, "maxItems": 50000},
+    "entities": {
+      "description": "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/entity"},
+      "maxItems": 250000
+    },
+    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationship"}, "maxItems": 500000},
     "volatile": {
       "description": "Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest.",
       "type": "array",

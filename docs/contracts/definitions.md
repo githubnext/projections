@@ -25,7 +25,11 @@ outside the repository itself.
 
 The core component fields work as follows:
 
-- `extractor` is either a built-in extractor ID or `{command, sources?}`.
+- `extractor` is either a built-in extractor ID or
+  `{command, access?, sources?, upstream?}`. `access: "files"` says the command
+  only reads the revision's files, as `projections init`'s starters do: another
+  commit is then a temporary copy, and the environment's prepare steps never run
+  for it. The default, `checkout`, may read what they install or generate.
 - `comparator` is optional; when omitted, Projections uses the default
   comparator with no options. To use a custom comparator, point to a
   [comparator file](comparisons.md#comparator-files) whose path ends in
@@ -77,6 +81,13 @@ Execution settings control caching and what files an extractor depends on:
   `["target/rewrite/datatables/**/*.csv"]`. They're read from disk where the
   revision is extracted in place, even when Git ignores them, and are otherwise
   unavailable. See [build outputs](../runner/execution.md#build-outputs).
+- `execution.prepare` names the environment's prepare steps the extractor needs
+  before it reads another revision, by ID; `[]` runs none of them, though the
+  runner still installs a commit's Node packages for an extractor that reads
+  them (see
+  [Node packages](../runner/environments.md#node-packages-a-commit-installs-itself)).
+  Omitted, every step runs. See
+  [which projections run them](../runner/environments.md#which-projections-run-prepare-steps).
 
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,
@@ -183,7 +194,9 @@ still override in the UI:
   (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
   update that only adds or drops transitive packages. Without it, no change is
   version-only. `projections explore` and `projections init` fill it in for the
-  built-in dependency and GitHub Actions extractors. Leave it out of a
+  built-in dependency and GitHub Actions extractors, and when `projections init`
+  replaces a projection's extractor it replaces this list with the new
+  extractor's, removing it for a command or starter. Leave it out of a
   projection whose versions are what it shows, such as one of releases. It never
   changes an extraction, a comparison or a picture.
 
@@ -202,9 +215,10 @@ gets extracted or compared.
 
 The **definition digest** is `sha256:` computed over the RFC 8785 canonical JSON
 of the definition **without `presentation`**, followed by the path and content
-bytes of every file under the declared sources in sorted path order (Git blob
-contents for a commit, or working-tree bytes otherwise). Leaving `presentation`
-out of the digest means tweaking a viewer default never invalidates existing
-extractions—two extractions whose definitions differ only in `presentation`
-share the same digest and compare cleanly, with viewers picking up the
-presentation recorded on the after extraction.
+bytes of every file under the extractor's and comparator's declared sources (not
+the renderer's, which never changes what is extracted or compared) in sorted
+path order (Git blob contents for a commit, or working-tree bytes otherwise).
+Leaving `presentation` out of the digest means tweaking a viewer default never
+invalidates existing extractions—two extractions whose definitions differ only
+in `presentation` share the same digest and compare cleanly, with viewers
+picking up the presentation recorded on the after extraction.

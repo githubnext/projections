@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 /// The limits of reading an AppHost's source rather than running it.
 pub(crate) const LIMITATIONS: [&str; 5] = [
-    "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in another file adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
-    "Helper methods (extension methods and local functions) are followed when the same file declares them; calls into other files or packages are read as the integration methods they name.",
+    "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in a package or another project adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
+    "Helper methods (extension methods, including C# 14 extension blocks', and local functions) are followed when the AppHost's project declares them; calls into packages or other projects are read as the integration methods they name.",
     "Conditions and loops aren't evaluated: what they add is included and marked conditional, a value a condition chooses (a variable assigned in a branch, a conditional expression, a helper's returns) is each alternative, conditionally, and a loop's resources are only found when their names are constant.",
     "Kinds come from the Add method's name: an integration Projections doesn't know is a resource, with its method in data.method. Default images, ports and companion containers that integrations add (WithPgAdmin, WithRedisInsight) aren't modeled; their calls are listed in data.calls.",
     "Parameter and connection-string values are never read, only whether a parameter is secret.",

@@ -1,5 +1,6 @@
 //! Expressions as an AppHost writes them: fluent call chains, constant strings and what combines them.
 
+use super::construct::{construction, elements};
 use super::{closing, find, split};
 use crate::lexer::{Kind, Token};
 
@@ -46,6 +47,13 @@ pub(crate) enum Expr {
     Concat(Vec<Expr>),
     /// `c ? a : b`, `a ?? b`: either value.
     Either(Vec<Expr>),
+    /// `new T(args) { A = a, … }`, `new[] { a, b }` or a collection expression `[a, b]`: what an object or
+    /// collection is made of, each with the member it sets when it names one. `type_name` is the type's own name.
+    New {
+        type_name: Option<String>,
+        args: Vec<Arg>,
+        members: Vec<(Option<String>, Expr)>,
+    },
     Lambda,
     Other(String),
 }
@@ -58,7 +66,7 @@ pub(crate) struct Arg {
 }
 
 /// The index after a generic argument list that opens at `open` (`<`), when one does.
-fn generics_end(tokens: &[Token], open: usize) -> Option<usize> {
+pub(super) fn generics_end(tokens: &[Token], open: usize) -> Option<usize> {
     if !tokens.get(open)?.is("<") {
         return None;
     }
@@ -115,16 +123,30 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
 /// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
 fn chain(tokens: &[Token]) -> Option<Expr> {
     // `global::Aspire.Hosting.DistributedApplication` names what `Aspire.Hosting.DistributedApplication` does.
+    // The first name keeps its `global::`, so a constant it names is only the one in that namespace.
     if tokens.first().is_some_and(|t| t.keyword("global")) && tokens.get(1).is_some_and(|t| t.is("::")) {
-        return chain(&tokens[2..]);
+        return chain(&tokens[2..]).map(global);
     }
     let first = tokens.first()?;
     let (mut expr, mut index) = match &first.kind {
         Kind::Str(value) => (Expr::Str(value.clone()), 1),
+        Kind::Ident if first.keyword("new") => construction(tokens)?,
         Kind::Ident => member(None, tokens, 0)?,
         Kind::Punct if first.is("(") => {
             let close = closing(tokens, 0)?;
             (expression(&tokens[1..close]), close + 1)
+        }
+        Kind::Punct if first.is("[") => {
+            let close = closing(tokens, 0)?;
+            let members = elements(&tokens[1..close]);
+            (
+                Expr::New {
+                    type_name: None,
+                    args: Vec::new(),
+                    members,
+                },
+                close + 1,
+            )
         }
         _ => return None,
     };
@@ -141,6 +163,31 @@ fn chain(tokens: &[Token]) -> Option<Expr> {
         }
     }
     Some(expr)
+}
+
+/// `expr` with its first name qualified from the global namespace (`global::Shop`).
+fn global(expr: Expr) -> Expr {
+    match expr {
+        Expr::Name(name) => Expr::Name(format!("global::{name}")),
+        Expr::Member { target, name } => Expr::Member {
+            target: Box::new(global(*target)),
+            name,
+        },
+        Expr::Call {
+            target: Some(target),
+            name,
+            generics,
+            args,
+            line,
+        } => Expr::Call {
+            target: Some(Box::new(global(*target))),
+            name,
+            generics,
+            args,
+            line,
+        },
+        other => other,
+    }
 }
 
 /// The member access or call whose name is at `at`, on `target`, and the index after it.
@@ -188,7 +235,7 @@ fn member(target: Option<Expr>, tokens: &[Token], at: usize) -> Option<(Expr, us
     Some((expr, index))
 }
 
-fn argument(tokens: &[Token]) -> Arg {
+pub(super) fn argument(tokens: &[Token]) -> Arg {
     let named = tokens.len() > 2 && tokens[0].kind == Kind::Ident && tokens[1].is(":");
     let (name, value) = if named {
         (Some(tokens[0].text.clone()), &tokens[2..])

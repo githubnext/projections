@@ -12,7 +12,7 @@ use tokio::{
     time::timeout,
 };
 
-const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 
 /// A response: its status, content type and body.
 pub struct Response {

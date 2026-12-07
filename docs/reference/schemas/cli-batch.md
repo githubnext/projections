@@ -38,5 +38,7 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `review.variation` | integer | Yes | At least 0. At most 9007199254740991. |
 | `diagnostics` | array of [`diagnostic`](cli-error.md#diagnostic) |  | Why it failed, for `error`. |
 | `definition` | [Projection definition](definition.md) |  | Its definition, for `error` once it resolved. |
+| `verification` | [Verification](verification.md) |  | What enforcing the projection's structural rules found in its extraction (`show --all`), when it has a rules file. |
+| `verificationDiagnostics` | array of [`diagnostic`](cli-error.md#diagnostic) |  | Why the projection's rules couldn't be enforced: an invalid rules file, say. |
 
 No other properties are allowed.

@@ -2,7 +2,8 @@
 import Type from 'typebox'
 import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
 import {DefinitionSchema, Identifier} from './definition.js'
-import {annotated, Closed, define, Dictionary} from './support.js'
+import {PrepareStepSchema} from './environment.js'
+import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
 // Explore --------------------------------------------------------------------------------------------------------
 
@@ -10,7 +11,19 @@ import {annotated, Closed, define, Dictionary} from './support.js'
 export const CandidateNeedSchema = define(
   'cli/explore',
   'need',
-  Closed({kind: Type.Enum(['configuration', 'install']), message: Type.String()}),
+  Closed({
+    kind: Type.Enum(['configuration', 'install', 'build', 'environment'], {
+      description:
+        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).',
+    }),
+    message: Type.String(),
+    blocking: Type.Optional(
+      Type.Boolean({
+        description: "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+      }),
+    ),
+    prepare: Type.Optional(PrepareStepSchema),
+  }),
 )
 
 /** The JSON Schema of one explore candidate, `cli/explore#/$defs/candidate`: a built-in projection that applies, as a trial definition. */
@@ -25,11 +38,20 @@ export const CandidateSchema = define(
       extractor: Identifier,
       schema: Type.String({description: 'The domain schema its extractions use, such as `graph/v0`.'}),
       renderer: Type.String(),
-      requiresTrust: Type.Boolean(),
+      requiresTrust: Type.Boolean({
+        description:
+          "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+      }),
+      prepares: Type.Optional(
+        Type.Array(Type.String(), {
+          description:
+            "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+        }),
+      ),
       timeoutMs: Type.Optional(
         Type.Integer({
           minimum: 1,
-          maximum: 300000,
+          maximum: MaxTimeoutMs,
           description:
             "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
         }),
@@ -121,7 +143,10 @@ export const SweepProjectionSchema = define(
       signal: Type.Optional(
         Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
           description:
-            'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
+            'How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady`, `noisy` (changed on nearly all of them), ' +
+            '`quiet` (never changed apart from versions or bot changes, or no change touched it), ' +
+            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4, and not every change touching it was swept), ' +
+            '`partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
@@ -152,11 +177,23 @@ export const SweepProjectionSchema = define(
       touched: Type.Optional(
         annotated(Count, {
           description:
-            "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+            "For a candidate of an extractor whose per-project candidates were capped: the window's changes that touched its project's files.",
+        }),
+      ),
+      touching: Type.Optional(
+        annotated(Count, {
+          description:
+            "The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+        }),
+      ),
+      sampled: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it.',
         }),
       ),
     },
-    {description: 'One projection of the sweep, and its tally over the swept changes.'},
+    {description: 'One projection of the sweep, and its tally over the changes it sampled.'},
   ),
 )
 
@@ -213,7 +250,7 @@ export const SweepCellSchema = define(
 
 /**
  * The JSON Schema of a candidate a sweep left out, `cli/sweep#/$defs/notSwept`: of an extractor's per-project
- * candidates, the sweep tries the 5 whose project files the swept changes touched most.
+ * candidates, the sweep tries the 5 whose project files the window's changes touched most.
  */
 export const SweepNotSweptSchema = define(
   'cli/sweep',
@@ -222,7 +259,7 @@ export const SweepNotSweptSchema = define(
     {
       projection: Identifier,
       extractor: Type.String(),
-      touched: annotated(Count, {description: "The swept changes that touched its project's files."}),
+      touched: annotated(Count, {description: "The window's changes that touched its project's files."}),
     },
     {description: 'A candidate left out of the sweep: `--all`, or `-p` with its ID, sweeps it.'},
   ),
@@ -239,6 +276,12 @@ export const CliSweepSchema = define(
     'projections.sweep',
     {
       changes: Type.Array(SweepChangeSchema),
+      window: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.',
+        }),
+      ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       projections: Type.Array(SweepProjectionSchema),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
@@ -261,6 +304,12 @@ export const SweepStartLineSchema = define(
       format: Type.Literal('projections.sweep'),
       version: Type.Literal(0),
       changes: Type.Array(SweepChangeSchema),
+      window: Type.Optional(
+        annotated(Count, {
+          description:
+            'The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.',
+        }),
+      ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       notes: Type.Array(SweepNoteSchema),

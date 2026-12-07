@@ -139,7 +139,8 @@ test('cards say what starts the workflow, what each job runs on and uses, and it
   const frame = {props, side: 'after', comparing: false, strength: () => 0}
   const row = id => model.entities.find(item => item.id === id)
   const trigger = renderToStaticMarkup(createElement(TriggerCard, {row: row('trigger:on'), frame}))
-  assert.match(trigger, /Build and test/u)
+  // The title wraps only between its words (`BreakableText`), so its markup has break opportunities between them.
+  assert.match(trigger, /Build (?:<span class="pk-wbr"><\/span>)?and (?:<span class="pk-wbr"><\/span>)?test/u)
   assert.match(trigger, /not paths/u)
   assert.match(trigger, /nightly/u)
   const build = renderToStaticMarkup(createElement(JobCard, {row: row('job:build'), frame}))

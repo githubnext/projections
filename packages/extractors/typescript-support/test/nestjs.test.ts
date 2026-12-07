@@ -306,19 +306,31 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const here = { dirname: __dirname, metaDirname: import.meta.dirname, filename: import.meta.filename, metadata: require.resolve('reflect-metadata') };
+const { requiredUrl } = require('./required.js');
+export const here = { dirname: __dirname, metaDirname: import.meta.dirname, filename: import.meta.filename, metadata: require.resolve('reflect-metadata'), required: requiredUrl };
+`,
+    // Required, it still runs as the ES module its package makes it.
+    'src/required.ts': `export const requiredUrl: string = import.meta.url;\n`,
+    // The application's own JavaScript, and a CommonJS source that assigns its exports.
+    'src/plain.mjs': `export class PlainService {}\n`,
+    'src/legacy.cts': `import { Injectable } from '@nestjs/common';
+@Injectable() class LegacyService {}
+const api = { LegacyService };
+export = api;
 `,
     'src/app.module.ts': `import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module.js';
 import { OrdersModule } from 'src/orders/orders.module.js';
 import { here } from './paths.mjs';
 import { CLOCK } from '#tokens';
+import { PlainService } from './plain.mjs';
+import legacy from './legacy.cjs';
 // An optional import that fails, which the application catches, doesn't stop it loading.
 await import('./optional.js').catch(() => undefined);
 if (typeof CLOCK !== 'symbol') throw new Error('#tokens does not name the revision source');
 const settled = await Promise.resolve(here.dirname === here.metaDirname);
-if (!settled || !here.filename.endsWith('paths.mts')) throw new Error('import.meta does not describe the module');
-@Module({ imports: [ConfigModule, OrdersModule] })
+if (!settled || !here.filename.endsWith('paths.mts') || !here.required.endsWith('required.ts')) throw new Error('import.meta does not describe the module');
+@Module({ imports: [ConfigModule, OrdersModule], providers: [PlainService, legacy.LegacyService] })
 export class AppModule {}
 `,
   }
@@ -327,12 +339,16 @@ export class AppModule {}
   assert.equal(state.metadata?.rootModule, 'AppModule')
   assert.equal(entity(state, 'implementation:PaymentsModule:class:PaymentGateway').label, 'StripeGateway')
   assert.ok(edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').length > 0)
-  // The same application as CommonJS composes the same graph.
+  // The same application as CommonJS composes the same graph, and the application's JavaScript and CommonJS classes
+  // are its own.
   const commonjs = await collect(await revision(t))
+  const ids = new Set(state.entities.map(item => item.id))
   assert.deepEqual(
-    state.entities.map(item => item.id),
-    commonjs.entities.map(item => item.id),
+    commonjs.entities.map(item => item.id).filter(id => !ids.has(id)),
+    [],
   )
+  assert.deepEqual(entity(state, 'implementation:AppModule:class:PlainService').evidence, [{kind: 'nestjs', source: 'src/plain.mjs'}])
+  assert.deepEqual(entity(state, 'implementation:AppModule:class:LegacyService').evidence, [{kind: 'nestjs', source: 'src/legacy.cts'}])
 
   // Node.js without module.registerHooks can't import it, and says which Node.js can.
   const older = await runHelper('nestjs-di', request(root), await checkout(), {

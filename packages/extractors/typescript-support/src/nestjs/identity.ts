@@ -11,8 +11,10 @@ import {slash, within, type NestModule, type Token} from './model.js'
 export function applicationClasses(root: string, esModules: Map<string, unknown>): Map<unknown, string> {
   const classes = new Map<unknown, string>()
   const cache = createRequire(import.meta.url).cache
-  const loaded = new Map<string, unknown>(esModules)
-  for (const [file, module] of Object.entries(cache)) if (module && !loaded.has(file)) loaded.set(file, module.exports)
+  // A source CommonJS loaded exports what it assigned, which an import's namespace only wraps.
+  const loaded = new Map<string, unknown>()
+  for (const [file, module] of Object.entries(cache)) if (module) loaded.set(file, module.exports)
+  for (const [file, exports] of esModules) if (!loaded.has(file)) loaded.set(file, exports)
   for (const [file, exports] of [...loaded].toSorted(([a], [b]) => compareIds(a, b))) {
     if (!within(root, file) || file.split(path.sep).includes('node_modules')) continue
     const values = typeof exports === 'function' ? [exports] : typeof exports === 'object' && exports !== null ? Object.values(exports) : []

@@ -12,7 +12,7 @@ export const MODULE_HOOKS = 'Node.js 22.15 or newer'
  * Loads repository TypeScript with the repository's own compiler as Node runs it: each source as a native ES module
  * or as CommonJS by its extension and its package's `"type"`, through `module.registerHooks`, which reaches both
  * `import` and `require`. `options` are the CommonJS ones {@link compilerOptions} gives; an ES module keeps its
- * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, as its URL.
+ * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, and each of the application's own ES modules in JavaScript, as its URL.
  * `undefined` when this Node.js has no `registerHooks`.
  */
 export function installModuleHooks(
@@ -81,7 +81,13 @@ export function installModuleHooks(
     },
     load(url, context, nextLoad) {
       const compiled = file(url)
-      if (!compiled || !sourceFile.test(compiled) || compiled.endsWith('.d.ts') || !source(compiled)) return nextLoad(url, context)
+      if (!compiled || !source(compiled)) return nextLoad(url, context)
+      if (!sourceFile.test(compiled) || compiled.endsWith('.d.ts')) {
+        // The application's own JavaScript needs no compiling, but its classes are the application's too.
+        const plain = nextLoad(url, context)
+        if (plain.format === 'module' && !loaded.includes(url)) loaded.push(url)
+        return plain
+      }
       const format = moduleFormat(root, compiled).kind === 'module' ? 'module' : 'commonjs'
       const output = ts.transpileModule(readFileSync(compiled, 'utf8'), {
         compilerOptions: format === 'module' ? module : options,

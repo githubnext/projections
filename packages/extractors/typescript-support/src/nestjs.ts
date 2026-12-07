@@ -62,7 +62,7 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
         `which needs ${MODULE_HOOKS} (module.registerHooks); this is Node.js ${process.versions.node}.`,
     )
   }
-  const loader = installLoader(root, context.toolchain.checkout, options)
+  const loader = installLoader(root, context.toolchain.checkout, options, !hooks)
   const restore = (): void => {
     loader()
     hooks?.restore()

@@ -1,0 +1,456 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "entities": [
+    {
+      "id": "adapter:alpha-fn",
+      "kind": "adapter",
+      "label": "gateways/alpha-fn"
+    },
+    {
+      "id": "adapter:bravo",
+      "kind": "adapter",
+      "label": "gateways/bravo"
+    },
+    {
+      "id": "adapter:charlie",
+      "kind": "adapter",
+      "label": "gateways/charlie"
+    },
+    {
+      "id": "adapter:delta",
+      "kind": "adapter",
+      "label": "gateways/delta"
+    },
+    {
+      "id": "adapter:echo",
+      "kind": "adapter",
+      "label": "gateways/echo"
+    },
+    {
+      "id": "adapter:echo-app",
+      "kind": "adapter",
+      "label": "gateways/echo-app"
+    },
+    {
+      "id": "adapter:foxtrot-http",
+      "kind": "adapter",
+      "label": "gateways/foxtrot-http"
+    },
+    {
+      "id": "adapter:golf",
+      "kind": "adapter",
+      "label": "gateways/golf"
+    },
+    {
+      "id": "adapter:hotel-ws",
+      "kind": "adapter",
+      "label": "gateways/hotel-ws"
+    },
+    {
+      "id": "handler:dispatchRequest",
+      "kind": "handler",
+      "label": "dispatchRequest"
+    },
+    {
+      "id": "link:edge_cachedSender",
+      "kind": "link",
+      "label": "edge_cachedSender"
+    },
+    {
+      "id": "link:edge_fetchSender",
+      "kind": "link",
+      "label": "edge_fetchSender"
+    },
+    {
+      "id": "link:edge_formSender",
+      "kind": "link",
+      "label": "edge_formSender"
+    },
+    {
+      "id": "link:queueBatchSender",
+      "kind": "link",
+      "label": "queueBatchSender"
+    },
+    {
+      "id": "link:queueBatchStreamSender",
+      "kind": "link",
+      "label": "queueBatchStreamSender"
+    },
+    {
+      "id": "link:queueSender",
+      "kind": "link",
+      "label": "queueSender"
+    },
+    {
+      "id": "link:queueWatchSender",
+      "kind": "link",
+      "label": "queueWatchSender"
+    },
+    {
+      "id": "link:relaySender",
+      "kind": "link",
+      "label": "relaySender"
+    },
+    {
+      "id": "link:reportSender",
+      "kind": "link",
+      "label": "reportSender"
+    },
+    {
+      "id": "link:retrySender",
+      "kind": "link",
+      "label": "retrySender"
+    },
+    {
+      "id": "link:routeSender",
+      "kind": "link",
+      "label": "routeSender"
+    },
+    {
+      "id": "link:socketSender",
+      "kind": "link",
+      "label": "socketSender"
+    },
+    {
+      "id": "package:@acme/client",
+      "kind": "package",
+      "label": "@acme/client"
+    },
+    {
+      "id": "package:@acme/edge",
+      "kind": "package",
+      "label": "@acme/edge"
+    },
+    {
+      "id": "package:@acme/server",
+      "kind": "package",
+      "label": "@acme/server"
+    },
+    {
+      "id": "transport:fetch",
+      "kind": "transport",
+      "label": "Fetch request"
+    },
+    {
+      "id": "transport:fetch-batch",
+      "kind": "transport",
+      "label": "Batched fetch"
+    },
+    {
+      "id": "transport:in-memory",
+      "kind": "transport",
+      "label": "In-memory call"
+    },
+    {
+      "id": "transport:ndjson",
+      "kind": "transport",
+      "label": "NDJSON stream"
+    },
+    {
+      "id": "transport:rpc-action",
+      "kind": "transport",
+      "label": "RPC form action"
+    },
+    {
+      "id": "transport:sse-feed",
+      "kind": "transport",
+      "label": "Event feed"
+    },
+    {
+      "id": "transport:web-socket",
+      "kind": "transport",
+      "label": "Web socket"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "builds-on:alpha-fn->dispatchRequest",
+      "kind": "builds-on",
+      "from": "adapter:alpha-fn",
+      "to": "handler:dispatchRequest"
+    },
+    {
+      "id": "builds-on:bravo->foxtrot-http",
+      "kind": "builds-on",
+      "from": "adapter:bravo",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "builds-on:charlie->foxtrot-http",
+      "kind": "builds-on",
+      "from": "adapter:charlie",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "builds-on:charlie->hotel-ws",
+      "kind": "builds-on",
+      "from": "adapter:charlie",
+      "to": "adapter:hotel-ws"
+    },
+    {
+      "id": "builds-on:charlie->dispatchRequest",
+      "kind": "builds-on",
+      "from": "adapter:charlie",
+      "to": "handler:dispatchRequest"
+    },
+    {
+      "id": "builds-on:delta->dispatchRequest",
+      "kind": "builds-on",
+      "from": "adapter:delta",
+      "to": "handler:dispatchRequest"
+    },
+    {
+      "id": "builds-on:echo->foxtrot-http",
+      "kind": "builds-on",
+      "from": "adapter:echo",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "builds-on:foxtrot-http->dispatchRequest",
+      "kind": "builds-on",
+      "from": "adapter:foxtrot-http",
+      "to": "handler:dispatchRequest"
+    },
+    {
+      "id": "builds-on:golf->foxtrot-http",
+      "kind": "builds-on",
+      "from": "adapter:golf",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "builds-on:hotel-ws->foxtrot-http",
+      "kind": "builds-on",
+      "from": "adapter:hotel-ws",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "builds-on:edge_fetchSender->queueBatchSender",
+      "kind": "builds-on",
+      "from": "link:edge_fetchSender",
+      "to": "link:queueBatchSender"
+    },
+    {
+      "id": "builds-on:edge_fetchSender->queueSender",
+      "kind": "builds-on",
+      "from": "link:edge_fetchSender",
+      "to": "link:queueSender"
+    },
+    {
+      "id": "contains:@acme/client->queueBatchSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:queueBatchSender"
+    },
+    {
+      "id": "contains:@acme/client->queueBatchStreamSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:queueBatchStreamSender"
+    },
+    {
+      "id": "contains:@acme/client->queueSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:queueSender"
+    },
+    {
+      "id": "contains:@acme/client->queueWatchSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:queueWatchSender"
+    },
+    {
+      "id": "contains:@acme/client->relaySender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:relaySender"
+    },
+    {
+      "id": "contains:@acme/client->reportSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:reportSender"
+    },
+    {
+      "id": "contains:@acme/client->retrySender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:retrySender"
+    },
+    {
+      "id": "contains:@acme/client->routeSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:routeSender"
+    },
+    {
+      "id": "contains:@acme/client->socketSender",
+      "kind": "contains",
+      "from": "package:@acme/client",
+      "to": "link:socketSender"
+    },
+    {
+      "id": "contains:@acme/edge->edge_cachedSender",
+      "kind": "contains",
+      "from": "package:@acme/edge",
+      "to": "link:edge_cachedSender"
+    },
+    {
+      "id": "contains:@acme/edge->edge_fetchSender",
+      "kind": "contains",
+      "from": "package:@acme/edge",
+      "to": "link:edge_fetchSender"
+    },
+    {
+      "id": "contains:@acme/edge->edge_formSender",
+      "kind": "contains",
+      "from": "package:@acme/edge",
+      "to": "link:edge_formSender"
+    },
+    {
+      "id": "contains:@acme/server->alpha-fn",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:alpha-fn"
+    },
+    {
+      "id": "contains:@acme/server->bravo",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:bravo"
+    },
+    {
+      "id": "contains:@acme/server->charlie",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:charlie"
+    },
+    {
+      "id": "contains:@acme/server->delta",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:delta"
+    },
+    {
+      "id": "contains:@acme/server->echo",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:echo"
+    },
+    {
+      "id": "contains:@acme/server->echo-app",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:echo-app"
+    },
+    {
+      "id": "contains:@acme/server->foxtrot-http",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:foxtrot-http"
+    },
+    {
+      "id": "contains:@acme/server->golf",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:golf"
+    },
+    {
+      "id": "contains:@acme/server->hotel-ws",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "adapter:hotel-ws"
+    },
+    {
+      "id": "contains:@acme/server->dispatchRequest",
+      "kind": "contains",
+      "from": "package:@acme/server",
+      "to": "handler:dispatchRequest"
+    },
+    {
+      "id": "serves:charlie->web-socket",
+      "kind": "serves",
+      "from": "adapter:charlie",
+      "to": "transport:web-socket"
+    },
+    {
+      "id": "serves:hotel-ws->web-socket",
+      "kind": "serves",
+      "from": "adapter:hotel-ws",
+      "to": "transport:web-socket"
+    },
+    {
+      "id": "serves:dispatchRequest->fetch",
+      "kind": "serves",
+      "from": "handler:dispatchRequest",
+      "to": "transport:fetch"
+    },
+    {
+      "id": "serves:dispatchRequest->fetch-batch",
+      "kind": "serves",
+      "from": "handler:dispatchRequest",
+      "to": "transport:fetch-batch"
+    },
+    {
+      "id": "serves:dispatchRequest->ndjson",
+      "kind": "serves",
+      "from": "handler:dispatchRequest",
+      "to": "transport:ndjson"
+    },
+    {
+      "id": "serves:dispatchRequest->sse-feed",
+      "kind": "serves",
+      "from": "handler:dispatchRequest",
+      "to": "transport:sse-feed"
+    },
+    {
+      "id": "speaks:edge_cachedSender->in-memory",
+      "kind": "speaks",
+      "from": "link:edge_cachedSender",
+      "to": "transport:in-memory"
+    },
+    {
+      "id": "speaks:edge_formSender->rpc-action",
+      "kind": "speaks",
+      "from": "link:edge_formSender",
+      "to": "transport:rpc-action"
+    },
+    {
+      "id": "speaks:queueBatchSender->fetch-batch",
+      "kind": "speaks",
+      "from": "link:queueBatchSender",
+      "to": "transport:fetch-batch"
+    },
+    {
+      "id": "speaks:queueBatchStreamSender->ndjson",
+      "kind": "speaks",
+      "from": "link:queueBatchStreamSender",
+      "to": "transport:ndjson"
+    },
+    {
+      "id": "speaks:queueSender->fetch",
+      "kind": "speaks",
+      "from": "link:queueSender",
+      "to": "transport:fetch"
+    },
+    {
+      "id": "speaks:queueWatchSender->sse-feed",
+      "kind": "speaks",
+      "from": "link:queueWatchSender",
+      "to": "transport:sse-feed"
+    },
+    {
+      "id": "speaks:relaySender->in-memory",
+      "kind": "speaks",
+      "from": "link:relaySender",
+      "to": "transport:in-memory"
+    },
+    {
+      "id": "speaks:socketSender->web-socket",
+      "kind": "speaks",
+      "from": "link:socketSender",
+      "to": "transport:web-socket"
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 # Proposal: structural verification
 
-Status: **proposal**. Nothing here is implemented yet. This document lays out
-the premise, boundaries and phased plan for writing rules over extractions and
-having the projection step enforce them. It absorbs the shelved
+Status: **implemented**, phases 2 to 5 of the [plan](#plan), with the deviations
+and what remains listed under [Implementation notes](#implementation-notes).
+[Structural verification](../../guides/structural-verification.md) is the guide
+and [structural rules](../../contracts/structural-rules.md) the reference. This
+document lays out the premise, boundaries and phased plan for writing rules over
+extractions and having the projection step enforce them. It absorbs the shelved
 [assertions proposal](assertions-proposal.md).
 
 **Decided.** These names are settled, and the rest of this document uses them:
@@ -136,10 +139,13 @@ companion proposal,
 [project, a development verb](https://github.com/githubnext/projections/pull/365),
 describes that step. It projects the commit the job checked out and only that
 commit; on a pull request that is GitHub's merge commit, which is what lets a
-rule about the extraction catch the example above before merge. A violation of a
-required rule is reported as a failed check, separately from an extraction
-failure, the way a failing test is reported separately from a build break.
-[Enforcement in CI](#enforcement-in-ci) gives the step's flow.
+rule about the extraction catch the example above before merge. The step
+produces that commit's extractions and verifies them; it never compares, so its
+verdict depends on no other run. Comparisons are made later, by whatever reads
+the saved extractions. A violation of a required rule is reported as a failed
+check, separately from an extraction failure, the way a failing test is reported
+separately from a build break. [Enforcement in CI](#enforcement-in-ci) gives the
+step's flow.
 
 ## Why Projections is a good home for it
 
@@ -725,9 +731,33 @@ evaluation can show that the debt is gone:
 - **Inputs.** The extraction was made with the canonical inputs (below).
   Otherwise a violation that exists only under other inputs may be absent from
   this one.
+- **Identities.** The exceptions were recorded against the extractor and
+  identity version that made the extraction (below). Otherwise an ID may name
+  another item, or the same item may have another ID
+  ([#460](https://github.com/githubnext/projections/issues/460)).
 
-When either fails, entries are kept as they are, and neither state is reported.
+When any fails, entries are kept as they are, and neither state is reported.
 Observed violations are still matched and enforced.
+
+### Identity versions
+
+An exception keys its violation by IDs, and an ID names the same unit only as
+long as the extractor writes IDs the same way. A release can change that: #440
+gave every non-local `cargo-dependencies` package a new ID. With the `@v0`
+Action, the first run on that release is in a pull request that changed nothing,
+and without a guard every exception there would be stale while the same
+violations returned unexcepted under their new IDs.
+
+Each built-in extractor therefore has an **identity version**, recorded as the
+extraction's `provenance.extractor.version`, which changes whenever a release
+changes how it writes IDs (`cargo-dependencies` is at 2 since #440; the others
+are at 1). The rules file records the version its exceptions were recorded
+against, in `recorded-with: {extractor, version}`, which the recording command
+writes. When the extraction's differ, the step treats it like non-canonical
+inputs: it enforces what it observes, concludes nothing from an absence (no
+exception is stale or loose), and warns that the exceptions need re-recording.
+Both values come from the commit and its extraction, so the verdict still judges
+one revision. A file without `recorded-with` is never checked.
 
 ### Canonical inputs
 
@@ -748,9 +778,24 @@ Agents record and pay down exceptions through the CLI rather than by editing
 YAML: a command such as `projections enforce --record` rewrites the rules file
 from a canonical, fully covered evaluation. It removes stale entries and lowers
 loose budgets to the current count, and it refuses to run on any other
-evaluation. With `--add`, it also appends an exact entry for each violation that
-no entry matches, with an empty `reason` that the schema rejects until someone
-writes one; it never adds a budget. It adds nothing for a rule with
+evaluation. It records the extraction's extractor and identity version in
+`recorded-with`, so recording is also how exceptions are brought up to a new
+identity version.
+
+A rename would otherwise lose the reason: the renaming pull request makes the
+entry stale, and the violation returns under the new ID with no entry. A
+definition already declares renames for comparisons, as `correspondence`, which
+the runner records as each renamed item's `previousIds`. When a stale entry's
+IDs, renamed that way, name a violation no entry accepts, the verification
+document lists the entry as moved, and the recording command rewrites its IDs in
+place, keeping its reason, so the diff reads as one debt renamed rather than one
+debt paid and one new. The renaming revision still fails until the entry moves,
+since it changed what the entry names. A built-in whose IDs change could ship
+the same mapping as `previousIds`; until one does, re-recording after an
+identity version change keeps only the entries whose IDs didn't change. With
+`--add`, it also appends an exact entry for each violation that no entry
+matches, with an empty `reason` that the schema rejects until someone writes
+one; it never adds a budget. It adds nothing for a rule with
 `reach: transitive`, which takes no exceptions, nor for a violation an entry
 matches but does not accept (a relationship outside its `via`, or a budget
 exceeded): an added entry would mix exact entries with a budget or repeat an
@@ -1599,6 +1644,67 @@ only on the revision it projected.
    describes.
 7. **Escape hatch.** Choose Rego, GQL or Wasm rule modules based on real rules
    users couldn't express with the built-in bodies.
+
+## Implementation notes
+
+Implemented in #550 (evaluator, formats, schemas, identity versions), #558
+(`projections enforce`, `check` steps, the projection step and the verification
+document), #561 (this repository's rules, enforced in CI) and #566 (the viewer).
+Where this proposal left a choice open, or the implementation differs, it is
+recorded here.
+
+- **Where rules run.** The evaluator is a module of the rules interpreter
+  (`packages/comparators/rules/src/structural`), exported from `rules.wasm` as
+  `projections_rules_enforce` and `projections_rules_test`, so every host runs
+  it in the comparator runtime's sandbox under its fuel and memory bounds. There
+  is no cost metering inside rules beyond the sandbox's fuel; a rule that
+  reports more than 10,000 violations is an error.
+- **Completeness (plan phase 1)** is not implemented: no extractor declares it.
+  An extraction without a declaration counts as complete, and the verification
+  document records `completenessDeclared: false`. Rule test cases can declare
+  completeness, so `inconclusive` is tested.
+- **Absence in `must`.** Rather than recording, per item, whether the result
+  depended on an absent field, a failing `must` on a rule whose coverage is
+  partial is inconclusive. Coverage counts every entity kind and field when an
+  expression calls `entity(id)` or reads a relationship's `from` or `to`.
+- **Type checking.** CEL expressions are parsed when the file loads, and every
+  variable and qualified function they name is checked; fields are not typed
+  against schema families, whose extractor `data` is mostly undeclared anyway.
+- **Strictness.** An inconclusive rule's enforcement is `warn` (`fail` with
+  `--strict`), so it is visible without failing; a rule whose outcome is `error`
+  fails.
+- **The verification document** adds `exceptions` (whether the exceptions are
+  current, #460), per-rule `movedExceptions`, `pointer`, `takesExceptions`,
+  `description`, `body`, `missing` and `error`, per-violation `reason` and
+  `rejectedBy`, and each selector's `collection` and `description`.
+  `unmatchedGlobs` entries are `{field, glob}`.
+- **Identity versions and renames (#460)** are as described under
+  [Matching](#matching) and
+  [Recording and paying down](#recording-and-paying-down).
+- **Rule tests** take extractions inline only.
+- **Exit status.** `projections enforce` exits 0 for `pass` and `warn` and 1 for
+  `fail`.
+- **The projection step** is the GitHub Action: it projects only the commit the
+  job checked out and never compares. `show --all` carries each verification
+  document and the Action writes it beside the extraction, fails the job
+  (`enforce: true` by default) and annotates violations.
+- **First rules.** The layer table and crate rules moved into the rules files,
+  and `tools/scripts/check-boundaries/layers.mjs` reads them from there rather
+  than being deleted, so the fast local check and the projection step judge one
+  table. The self-topology comparator keeps its violation bookkeeping, which
+  powers the comparison view's emphasis, until the comparison surface below
+  replaces it. The Engine's untyped JSON in `src/presence`, new since this
+  proposal was written, is recorded as an exception.
+- **The viewer** (#566) verifies single-revision views: violating items are
+  marked, the summary bar counts and filters them and opens the document-level
+  violations and rules not judged, and the detail card lists an item's broken
+  rules. Violations of a `no-cycles` component or a `same-value` rule count as
+  document-level.
+- **Not yet built**: change impact for selectors and tables; violations in
+  comparisons (from both revisions, new ones emphasised) and in pull request
+  comments beyond the Action's summary; picking up a saved artifact's
+  verification document in the viewer; agents' `current_view`; VS Code support
+  beyond schema registration (plan phase 6); the escape hatch (phase 7).
 
 ## Open questions
 

@@ -4,6 +4,17 @@ import type {OverflowMeasurement} from '../types.js'
 import {visuallyHidden, visible, describe} from './paint.js'
 import {cutText} from './text-bounds.js'
 
+/** The smallest font size an element's text is set in: of each element holding a run of its text, itself included. */
+function textSize(element: HTMLElement): number {
+  let size = Number.POSITIVE_INFINITY
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || !node.parentElement) continue
+    size = Math.min(size, Number.parseFloat(getComputedStyle(node.parentElement).fontSize))
+  }
+  return Number.isFinite(size) ? size : Number.parseFloat(getComputedStyle(element).fontSize)
+}
+
 /** How far the document extends past its viewport, and the outermost elements that do. */
 export function horizontalOverflow(): OverflowMeasurement {
   const root = document.documentElement
@@ -30,7 +41,8 @@ export function horizontalOverflow(): OverflowMeasurement {
  * more content than fits on it, for example a row collapsed to a
  * zero-height track or text pushed past a fixed box. Scroll containers, text
  * truncated with an ellipsis or a line clamp, and visually hidden content
- * (`sr-only`) are deliberate and don't count. Text cut or spilling out of its
+ * (`sr-only`) are deliberate and don't count, but text in a box less than half
+ * its height (an ellipsis box with no line height) is hidden, not truncated. Text cut or spilling out of its
  * box (`cutText`) is reported too.
  */
 export function clippedContent(root: Element = document.body): string[] {
@@ -43,6 +55,18 @@ export function clippedContent(root: Element = document.body): string[] {
     const inset = style.clipPath.startsWith('inset(')
     const cuts = (overflow: string) => inset || overflow === 'hidden' || overflow === 'clip'
     const truncated = style.textOverflow === 'ellipsis' || (style.getPropertyValue('-webkit-line-clamp') || 'none') !== 'none'
+    // An ellipsis cuts a line short; a box less than half as tall as its text (the smallest font its text is set in, in
+    // its own coordinates, so a rotated heading reads as drawn) hides the text instead. An inline box's height isn't a
+    // clip (`clientHeight` is 0). Only a box that could hide its text measures the fonts it is set in.
+    const size = truncated && style.display !== 'inline' && cuts(style.overflowY) ? textSize(element) : 0
+    if (size > 0 && element.textContent.trim() !== '' && element.clientHeight * 2 < size) {
+      // Whatever else was said of its glyphs, they are hidden whole.
+      const said = found.findIndex(text => text.startsWith(describe(element)))
+      const words = `${describe(element)} hides its text "${element.textContent.trim().slice(0, 40)}": it shows ${element.clientWidth}×${element.clientHeight}px for text ${Math.round(size)}px tall`
+      if (said >= 0) found[said] = words
+      else found.push(words)
+      continue
+    }
     const vertical = cuts(style.overflowY) && !truncated && element.scrollHeight > element.clientHeight + 1
     const horizontal = cuts(style.overflowX) && !truncated && element.scrollWidth > element.clientWidth + 1
     if (!vertical && !horizontal) continue

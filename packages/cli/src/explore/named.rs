@@ -1,7 +1,7 @@
 //! Adopting a built-in extractor by name, though explore doesn't propose it
 //! for this repository: `projections adopt repository-map`.
 
-use super::{authored, candidate, candidates};
+use super::{authored, candidate, requested};
 use crate::{extractors, runtime::Runner};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -14,7 +14,7 @@ use std::path::Path;
 /// definition has its ID, or uses its extractor to read the same file or
 /// project ([`target`]).
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
-    let mut candidates = candidates(runner, root)?;
+    let mut candidates = requested(runner, root, ids)?;
     let authored = authored(runner, root)?;
     let named: Vec<&String> = ids
         .iter()
@@ -110,6 +110,10 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             .trim_start_matches("./")
             .trim_end_matches('/');
         return Some(json!(if project.is_empty() { "." } else { project }));
+    }
+    if id == super::prisma::EXTRACTOR {
+        // Its schema files and folders, as the extractor selects them.
+        return Some(super::prisma::target(inputs));
     }
     if super::go::EXTRACTORS.contains(&id) {
         return Some(json!(super::go::module(inputs)));

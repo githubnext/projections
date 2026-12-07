@@ -81,11 +81,11 @@ const definitionParts: Record<keyof Definition, string> = {
 
 /**
  * Explains why two extractions can't be compared as one definition's (`ProjectionEngine.pair`): which parts of their
- * definitions differ or, when the definitions agree, that the content of their declared component sources does.
+ * definitions differ or, when the definitions agree, that the content of their extractor's or comparator's declared sources does.
  */
 export function explainDefinitionMismatch(pairing: Exclude<DefinitionPairing, {pairing: 'same' | 'projection'}>): string[] {
   if (pairing.pairing === 'components') {
-    return ['The definitions are identical, so the content of their declared component sources differs.']
+    return ["The definitions are identical, so the content of their extractor's or comparator's declared sources differs."]
   }
   return pairing.differing.map(key => `The ${(definitionParts as Partial<Record<string, string>>)[key] ?? key} differs.`)
 }

@@ -293,13 +293,20 @@ fn an_explicit_import_decides_a_name_the_sources_dont_declare() {
 
 #[test]
 fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
-    let names = "package shop\nconst val TABLE = \"orders\"\n";
+    let names = "package shop\nconst val TABLE = \"orders\"\nconst val NEGATIVE = -0x1F\nconst val UPPER = 0X1E\ntypealias WideId = Long\nconst val WIDE: WideId = 2147483647\n";
     let order = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = TABLE) class Order(@Id val id: Long = 0)\n";
-    assert_eq!(
-        tables(&jpa(&[("shop/Names.kt", names), ("shop/Order.kt", order)])),
-        ["table:/orders"]
-    );
-    let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; }";
+    // An inferred hexadecimal `Int`, whatever its sign or prefix's case, is an integer.
+    let line = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = \"l\" + NEGATIVE + \"_\" + UPPER) class Line(@Id val id: Long = 0)\n";
+    // A `Long` through a `typealias`, which isn't resolved, doesn't wrap at 32 bits.
+    let item = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = \"i\" + (WIDE + 1)) class Item(@Id val id: Long = 0)\n";
+    let files = [
+        ("shop/Names.kt", names),
+        ("shop/Order.kt", order),
+        ("shop/Line.kt", line),
+        ("shop/Item.kt", item),
+    ];
+    assert_eq!(tables(&jpa(&files)), ["table:/orders", "table:/l-31_30", "table:/i2147483648"]);
+    let tables_java = "package billing;\npublic final class Tables { public static final String PAYMENTS = \"payments\"; static final int WIDTH = 0x10; static final long WIDE = 2147483647; }";
     let payment = r#"package billing;
         import static billing.Tables.*;
         import jakarta.persistence.*;
@@ -308,11 +315,17 @@ fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
             @Column(name = "code_" + (1 + 2), length = WIDTH + 4) String code;
             @Column(name = "v" + 1 + 2) String version;
             @Column(name = "ratio_" + 1.5) String ratio;
+            @Column(name = "w" + (0x80000000 + -1)) String wrapped;
+            @Column(name = "l" + (WIDE + 1)) String widened;
         }"#;
     let extraction = jpa(&[("billing/Tables.java", tables_java), ("billing/Payment.java", payment)]);
     assert_eq!(tables(&extraction), ["table:/payments"]);
     assert_eq!(column(&extraction, "table:/payments", "code_3")["length"], 20);
     column(&extraction, "table:/payments", "v12");
+    // An `int` sum wraps at 32 bits, as Java's does.
+    column(&extraction, "table:/payments", "w2147483647");
+    // A `long` field widens the `int` it holds.
+    column(&extraction, "table:/payments", "l2147483648");
     // A floating-point operand isn't evaluated: the default name stays, and the argument is reported.
     column(&extraction, "table:/payments", "ratio");
     assert_eq!(

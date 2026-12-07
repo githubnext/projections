@@ -149,14 +149,15 @@ def definition(deconstructed):
     return serialize({"class": symbol(type(item)), "args": args, "options": kwargs})
 
 
-def add_relations(graph, model, models):
-    """The foreign keys and ORM-only relations of a model to other tables."""
+def add_relations(graph, model, models, registry):
+    """The foreign keys and ORM-only relations of a model to other tables. A key to a model of the registry that
+    isn't among `models` (another app's, when inputs.apps keeps some) names its table but links to none."""
     for field in model._meta.local_fields:
         if not field.is_relation or not field.many_to_one and not field.one_to_one:
             continue
         pairs = field.related_fields
         target = pairs[0][1].model if pairs else field.remote_field.model
-        if target not in models:
+        if target not in registry:
             raise ValueError("Relation target missing from Django registry: " + str(target))
         from_columns = [local.column for local, _ in pairs]
         to_columns = [remote.column for _, remote in pairs]
@@ -166,6 +167,8 @@ def add_relations(graph, model, models):
             "target": table_id(target), "references": to_columns, "databaseConstraint": enforced,
             "onDelete": graph.value(model._meta.label + "." + field.name + " onDelete", field.remote_field.on_delete),
         })
+        if target not in models:
+            continue
         graph.edge("references", key, table_id(target))
         for local, remote in pairs:
             graph.edge(kind, column_id(local.model, local), column_id(remote.model, remote), key)

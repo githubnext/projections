@@ -17,7 +17,7 @@ instead of a raw size:
 |---|---|---|
 | `title` | Card name | Body size, semibold |
 | `heading` | Section inside a card or group header band | One step smaller, semibold |
-| `kind` | Category word above a title ("Job", "Service") | Smallest step, muted |
+| `kind` | Category word above a title ("Job", "Service") | Smallest step, medium, muted |
 | `label` | Key beside a value ("Runs on") | Muted, matching the value's size |
 | `value` | Body text | Matches surrounding text |
 | `code` | Identifier, path, version, or expression | Monospace, one pixel smaller |
@@ -54,6 +54,34 @@ a host can draw its own icon set. Choose a subject only for a kind the renderer
 knows; never guess one from an arbitrary data field. The built-in
 `subject-icons` check fails an icon in a row, cell, chip, value or status, one
 without its word beside it, and one exposed to assistive technology.
+
+## Code and words
+
+Text is sans by default, and monospace only for what a person would type or
+search for: identifiers, paths, versions, expressions and commands. Labels,
+prose, counts and descriptions stay sans, even beside code. The kit never
+guesses from what text looks like, so each component that draws a value says
+which font it takes:
+
+<!-- prettier-ignore -->
+| Component | Prop | Default |
+|---|---|---|
+| `ValueChange`, `ValueList`, `RelationshipItem`, `Tag`, `Chip` | `font` | `text` (`code` for `Chip`) |
+| `Facts` | `labelFont`, `valueFont` | `text` |
+| `Fact`, `Field` | `font`, for the value | The list's `valueFont` |
+| `Fields` | `valueFont` | `code`: raw data keys and values |
+| `EntityCard` | `titleFont`, `subtitleFont` | `text` |
+| `Group` | `titleFont` | `text` |
+| `MatrixGrid` axis | `font` | `text` |
+| `DataTable` column | `font` | `text` |
+
+`font="code"` sets a value in monospace and marks it as an identifier. For code
+inside words ("Runs `npm test` on push"), keep the line sans and wrap the code
+in `Code` (or `Identifier` for a name). The older `code` prop of `ValueChange`,
+`ValueList`, `Tag` and a `MatrixGrid` axis still works, but `font` replaces it.
+
+The `code-font` check reports code set in sans and prose set in monospace
+([renderer checks](../../packages/renderers/testing/README.md#craft-notes)).
 
 ## Facts and value lists
 

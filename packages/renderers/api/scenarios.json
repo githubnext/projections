@@ -157,6 +157,42 @@
       "after": "fixtures/long-type-after.json"
     },
     {
+      "id": "long-names",
+      "title": "Long names with no parameters",
+      "description": "A client's methods whose names are one long camelCase word and which take no parameters, so nothing in their signatures breaks before the name: send keeps its first letters, and broadcastReconnectNotification arrives whole.",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {"id": "send", "kind": "function", "label": "send", "data": {"signature": "send(): Promise<void>"}},
+          {"id": "reconnect", "kind": "function", "label": "reconnect", "data": {"signature": "reconnectAfterConnectionTimeout(): void"}}
+        ],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {"id": "send", "kind": "function", "label": "send", "data": {"signature": "send(): Promise<boolean>"}},
+          {"id": "reconnect", "kind": "function", "label": "reconnect", "data": {"signature": "reconnectAfterConnectionTimeout(): void"}},
+          {
+            "id": "broadcast",
+            "kind": "function",
+            "label": "broadcastReconnectNotification",
+            "data": {"signature": "broadcastReconnectNotification(): void"}
+          }
+        ],
+        "relationships": []
+      }
+    },
+    {
+      "id": "long-operations",
+      "title": "Operations whose filters wrap",
+      "description": "List operations that take three dozen filters each, so their signatures wrap onto several lines before their response, beside short retrieve operations: each changes its count of lookups, and half gain a filter. Every row is as tall as its signature.",
+      "before": "fixtures/long-operations-before.json",
+      "after": "fixtures/long-operations-after.json"
+    },
+    {
       "id": "http-client-surface",
       "title": "HTTP client surface",
       "description": "The exported declarations of one release, with their signatures.",

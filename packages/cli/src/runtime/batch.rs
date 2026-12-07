@@ -48,7 +48,18 @@ impl Runner {
             let result = (|| -> Result<Value> {
                 let copy = revision.copy()?;
                 let extraction = self.show_from(&copy, &copy, &id)?;
-                Ok(json!({"id":id,"status":"extracted","extraction":extraction}))
+                let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
+                // The projection step enforces the rules read from the same revision.
+                match self.rules_source_in(&revision, &id).and_then(|source| {
+                    source
+                        .map(|source| super::verify(&id, &source, &item["extraction"], super::Verify::default()))
+                        .transpose()
+                }) {
+                    Ok(Some(verification)) => item["verification"] = verification,
+                    Ok(None) => {}
+                    Err(error) => item["verificationDiagnostics"] = json!([diagnostic(&error)]),
+                }
+                Ok(item)
             })();
             results.push(self.batch_result(&id, definition.as_ref(), result)?);
         }
@@ -89,7 +100,7 @@ impl Runner {
     }
 
     fn batch_result(&self, id: &str, definition: Option<&Value>, result: Result<Value>) -> Result<Value> {
-        Ok(match result {
+        let mut item = match result {
             Ok(value) => value,
             Err(error) => {
                 self.check_cancelled()?;
@@ -99,7 +110,16 @@ impl Runner {
                 }
                 item
             }
-        })
+        };
+        // Sides CI hasn't projected that were extracted here for this item and no comparison has said yet: one shown
+        // alone, or one extracted before the other side failed.
+        let unprojected = self.take_ci_notices();
+        if !unprojected.is_empty() {
+            let mut notices = item["notices"].as_array().cloned().unwrap_or_default();
+            notices.extend(unprojected.into_iter().map(Value::from));
+            item["notices"] = Value::Array(notices);
+        }
+        Ok(item)
     }
 
     pub fn bookmarks(&self, reference: &str) -> Result<Value> {

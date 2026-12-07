@@ -112,9 +112,10 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario
-    #[arg(long, value_name = "SECONDS", default_value_t = 120)]
-    pub timeout: u64,
+    /// Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond
+    /// 1,000 in the scenario's larger revision (at most 900)
+    #[arg(long, value_name = "SECONDS")]
+    pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
     #[arg(long)]
     pub update: bool,
@@ -417,11 +418,15 @@ pub fn extractor(command: Extractor) -> Result<()> {
 pub fn validate(args: Validate) -> Result<()> {
     let (bytes, file) = if args.file.as_os_str() == "-" {
         let mut bytes = Vec::new();
-        io::stdin().take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-        ensure!(bytes.len() <= 32 * 1024 * 1024, "Standard input exceeds 32 MiB");
+        let maximum = artifact::MAX_DOCUMENT_BYTES;
+        io::stdin().take(maximum as u64 + 1).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() <= maximum, "Standard input exceeds {} MiB", maximum / (1024 * 1024));
         (bytes, None)
     } else {
-        (artifact::read_artifact(&args.file, 32 * 1024 * 1024)?, Some(args.file.clone()))
+        (
+            artifact::read_artifact(&args.file, artifact::MAX_DOCUMENT_BYTES)?,
+            Some(args.file.clone()),
+        )
     };
     let value = artifact::parse(std::str::from_utf8(&bytes).context("The document must be UTF-8")?)?;
     let mut result = match value["format"].as_str() {
@@ -433,7 +438,7 @@ pub fn validate(args: Validate) -> Result<()> {
             let rules = args
                 .comparator
                 .as_ref()
-                .map(|path| artifact::read_artifact(path, 64 * 1024 * 1024))
+                .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
             artifact::validate_comparison_with(&value, rules.as_deref())?;
             json!({"valid": true, "format": "projections.comparison"})
@@ -489,7 +494,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
             sandbox: browser::Sandbox::chosen(args.browser_no_sandbox),
             png: args.png,
             from: args.from,
-            timeout: Duration::from_secs(args.timeout),
+            timeout: args.timeout.map(Duration::from_secs),
             cancel: runner.cancel.clone(),
             update: args.update,
             coverage: args.coverage,

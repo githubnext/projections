@@ -9,8 +9,12 @@ use sha2::{Digest, Sha256};
 
 use super::{parse, validate_comparison, validate_extraction};
 
-pub const MAX_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
-pub const MAX_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
+/// A saved extraction document: an extraction at the Engine's ceiling and its provenance.
+pub const MAX_ARTIFACT_BYTES: usize = projections_engine::MAX_EXTRACTION_BYTES + 16 * 1024 * 1024;
+/// A saved document of any kind, a comparison of two extractions at the Engine's ceiling included.
+pub const MAX_DOCUMENT_BYTES: usize = projections_engine::MAX_JSON_BYTES;
+/// A response that carries a saved document, and room around it.
+pub const MAX_RESPONSE_BYTES: usize = MAX_DOCUMENT_BYTES + 16 * 1024 * 1024;
 
 /// Standard padded base64, for bytes in JSON responses.
 pub fn base64(bytes: &[u8]) -> String {

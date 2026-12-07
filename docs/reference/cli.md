@@ -22,11 +22,14 @@ These apply to every command.
 | [`projections adopt`](#projections-adopt) | Keep explored projections: write their definitions and bookmark their best changes. |
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
+| [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
 | [`projections prepare`](#projections-prepare) | Run the environment's prepare steps: in the working tree, or in the workspace for a commit. |
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
 | [`projections workspace list`](#projections-workspace-list) | The workspaces: strategy, commit, prepared steps and whether one is in use. |
 | [`projections workspace clean`](#projections-workspace-clean) | Remove every workspace no run is using (and its Git worktree registration). |
+| [`projections cache`](#projections-cache) | Trim the caches Projections keeps for the toolchains extractors run. |
+| [`projections cache prune`](#projections-cache-prune) | Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first. |
 | [`projections show`](#projections-show) | Show one revision (the working tree by default) through a projection. |
 | [`projections serve`](#projections-serve) | Serve the VS Code extension over standard input and output (--stdio). |
 | [`projections mcp`](#projections-mcp) | Serve Projections' tools to a coding agent (an MCP server over standard input and output). |
@@ -64,9 +67,9 @@ projections explore [OPTIONS]
 | `--list` | Print only the candidates. |
 | `--sweep` | Try the candidates (and the projections already adopted) on recent changes and print what each shows. |
 | `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates. Repeatable. |
-| `--all` | With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the swept changes touched most. |
-| `--last <N>` | The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Default: `20`. |
-| `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
+| `--all` | With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the window's changes touched most. |
+| `--last <N>` | The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Each projection sweeps those of them that touch the files it reads. Default: `20`. |
+| `--since <DATE\|DURATION>` | Sample each projection's --last changes from every change since this date (2026-11-01) or duration (30d, 2w, 3m) that touches the files it reads, spread evenly across them, not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
 | `--json` | With --list or --sweep, print JSON. |
 | `--json-lines` | With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line. |
@@ -131,12 +134,41 @@ projections check [OPTIONS]
 | `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
-| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: `120`. |
+| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond 1,000 in the scenario's larger revision (at most 900). |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |
 | `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
 | `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift. |
 | `--strict-determinism` | Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors). |
 | `--json` | Print the projections.check document. |
+| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
+| `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
+| `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
+| `--no-cache` | Don't read or write the persistent extraction cache. |
+| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
+| `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
+| `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
+
+## `projections enforce`
+
+Enforce projections' structural rules on one revision: rules files beside their definitions.
+
+```sh
+projections enforce [OPTIONS] [REVISION]
+```
+
+| Argument | Description |
+|---|---|
+| `<REVISION>` | Revision to extract and judge: a commit, branch, tag or working-tree. Default: working-tree. |
+| `-p, --projection <ID>` | The projections whose rules to enforce. Default: every one the revision defines with a rules file. Repeatable. |
+| `--from <FILE>` | Judge this extractor output (what the extractor writes to stdout) for the one projection instead of extracting; with it, no exception is found stale or loose. |
+| `--strict` | Fail on an inconclusive rule, rather than warn. |
+| `--record` | Rewrite the working tree's rules files from this evaluation: remove stale exceptions, move renamed ones with their reasons, lower loose budgets and record the extractor's identity version. |
+| `--add` | With --record, also add an exact exception, with an empty reason to write, for each violation no entry matches. |
+| `--json` | Print the JSON document instead of text. |
+| `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
@@ -220,6 +252,28 @@ projections workspace clean [OPTIONS]
 |---|---|
 | `--json` |  |
 
+## `projections cache`
+
+Trim the caches Projections keeps for the toolchains extractors run.
+
+```sh
+projections cache [OPTIONS] <COMMAND>
+```
+
+Its commands: [`projections cache prune`](#projections-cache-prune).
+
+## `projections cache prune`
+
+Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first.
+
+```sh
+projections cache prune [OPTIONS]
+```
+
+| Argument | Description |
+|---|---|
+| `--json` | Print the projections.cache-prune document. |
+
 ## `projections show`
 
 Show one revision (the working tree by default) through a projection.
@@ -237,10 +291,11 @@ projections show [OPTIONS] [REVISION]
 | `--all` | Show every projection the revision defines, keeping each one's failure. |
 | `--definition-revision <REVISION>` | Apply the definition and component code from this revision, so extractions of several revisions compare. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates. |
-| `--projections <DIR>` | With --from and --png or --frames, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
+| `--projections <DIR>` | With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
+| `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
 | `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
@@ -496,6 +551,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
+| `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
 | `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |

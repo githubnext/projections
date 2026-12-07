@@ -212,8 +212,10 @@ adopt.
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never, or only on bot changes), `unknown` (fewer than
-   four changes swept), `partial` (failed on some changes, so not judged) or
-   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   four judged changes, such as when what it describes is absent from most of
+   them: sweep more with `--last N`), `partial` (failed on some changes, so
+   not judged) or `failed` (failed on every change); any failure is counted
+   (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
@@ -275,8 +277,9 @@ adopt.
    workflow's job, say), after those steps, so nothing installs twice, with
    that job's checkout changed to `persist-credentials: false`. A workflow
    of its own is the fallback. The step projects only the commit the job
-   checked out; comparing pull requests (`compare: true`, with
-   `fetch-depth: 0`) is opt-in.
+   checked out (a pull request's merge commit) and uploads its extractions;
+   it never compares. Reviewers compare saved extractions with
+   `projections compare --ci <before>..<after>` or a viewer.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -457,9 +460,16 @@ Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
 `overlay.json` containing absolute paths:
 `{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
 
+**If the extractor only reads the revision's files**, as the starters
+`projections init` writes do, keep `"access": "files"` in its `extractor`: other
+commits are then a quick copy, and none of the environment's prepare steps run
+for it, so another projection's install or build can neither slow it down nor
+fail it.
+
 **If the extractor needs installed dependencies** (it runs `tsc`, a build, the
-project's own code), add `.github/projections/environment.json` so a workspace
-for another commit installs that commit's own, as CI would:
+project's own code), leave `access` out and add
+`.github/projections/environment.json` so a workspace for another commit
+installs that commit's own, as CI would:
 
 ```json
 {"format": "projections.environment", "version": 0,
@@ -474,8 +484,11 @@ own packages when its JavaScript lockfile differs: with `--trust`, the runner
 installs them with scripts disabled (`npm ci --ignore-scripts` or the package
 manager's equivalent), and a failed install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
-scripts or a build. `projections prepare --trust` runs the steps in the working
-tree; `projections doctor` shows what is prepared.
+scripts or a build. When the environment declares steps other projections
+need, name the ones this one does in `execution.prepare` (`["install"]`), and
+only those run before it. `projections prepare --trust` runs the steps in the
+working tree; `projections doctor` shows what is prepared and which steps each
+projection runs.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",
@@ -597,8 +610,9 @@ missing path in `missingInputs` when the subject doesn't exist.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 8 MiB of
-  stdout, 10000 entities. Declare what it reads in `execution.scope`, so other
+- Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 64 MiB of
+  stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
+  (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 
 To debug it directly, pipe a request in:
@@ -634,7 +648,8 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes),
+`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
+`font="code"` on a value that is code),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -832,7 +847,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier` so they use the monospace font.
+  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
+  the monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -876,7 +892,33 @@ tokens, but they can't tell whether it reads well:
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
-  steps") stay in the sans font, even beside code.
+  steps") stay in the sans font, even beside code. Plain `Text` and the kit's
+  value components are sans unless told otherwise, so say so where a value is
+  code: `font="code"` on `ValueChange`, `ValueList`, `RelationshipItem`, `Fact`
+  and `Tag`, `valueFont="code"` on `Facts`, `titleFont` and `subtitleFont` on
+  `EntityCard`, and `Code` (or `Text variant="code"`) for code inside words.
+  `Fields` sets raw data keys and values as code already.
+
+  ```tsx
+  <EntityCard
+    id={id}
+    label="Embed payload"
+    subtitle="GET /api/embeds/{embed}"
+    subtitleFont="code"
+    selected={selected}
+    onSelect={onSelect}
+  >
+    <Facts>
+      <Fact label="Handler" font="code">EmbedController@getPayload</Fact>
+      <Fact label="Middleware">
+        <ValueList label="Middleware" font="code" items={[{key: 'throttle', label: 'throttle:60,1,embeds'}]} />
+      </Fact>
+      <Fact label="Cache">
+        <ValueChange variant="text" before="5 minutes" after="1 hour" />
+      </Fact>
+    </Facts>
+  </EntityCard>
+  ```
 - **Chips are rare.** Use chips or pills for a few distinct items to pick out
   or select, such as tools, services or tags (about five in a card at most).
   Show values, settings and versions as key-value text, and lists as
@@ -928,7 +970,7 @@ width and in dark mode, and check:
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces` and `subject-icons` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 
@@ -1024,6 +1066,46 @@ them. Reference:
 
 Examples of each kind:
 {{docs}}docs/guides/comparators.md
+
+## Structural rules
+
+When the person states a constraint on the system ("the UI never depends on the
+database", "every route is authenticated"), write it as a rule over one
+extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+the projection step enforces it. Name the sets a rule constrains as selectors,
+keep shared data in tables, and prefer the fixed bodies a reviewer reads without
+CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
+(every relationship in `scope` matches an `allow`ed form), `values` (`none-of`
+or `subset-of` in a list field), `no-cycles` and `same-value`; `must` with a CEL
+`expression` and `message` covers the rest. Select by `name` and `path`, not by
+IDs that encode extractor details.
+
+```yaml
+format: projections.rules
+version: 0
+selectors:
+  entities:
+    ui: {description: The UI packages., path: 'packages/ui/**'}
+rules:
+  - id: ui-never-reaches-db
+    description: The UI never depends on the database layer, directly or not.
+    enforcement: required # or advisory: reports without failing
+    never:
+      select: {from: ui, to: {name: '@acme/db'}, via: {kind: dependencies}}
+      reach: transitive
+```
+
+Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+case is one small extraction and, per rule, its `outcome` and every violation by
+its keys. Every rule needs a case where it fires and a conforming witness (an
+item it judges and doesn't report). `projections check -p <id> --no-render` runs
+the tests and the rules; `projections enforce -p <id>` explains each violation.
+Existing violations the person accepts become exceptions under the rule, each
+with a `reason` the person agrees to: `projections enforce -p <id> --record
+--add` appends them with empty reasons to fill in, and `--record` alone removes
+the ones that no longer apply. Never add an exception to make a failure go away
+without the person's say. Reference:
+{{docs}}docs/contracts/structural-rules.md
 
 ## Definition
 

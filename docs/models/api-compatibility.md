@@ -201,6 +201,7 @@ missing contracts or an unrecognized ecosystem.
 | A declaration is removed | `breaking` (.NET: binary and source) | `removed` |
 | A declaration is renamed or moved (`declared`, `split` or `merge` correspondence) | `breaking`; code naming the old identity fails | `renamed` |
 | A declaration is added | `additive`, unless an ecosystem rule below says adding it breaks | `added` |
+| Only a declaration's attributes (`data.attributes`) change, such as the crate a Rust item is re-exported from | `compatible` | `attributes` |
 | A declaration changes and no rule explains it | `unknown` | `unclassified` |
 
 ## .NET: ApiCompat's default mode, reproduced
@@ -419,7 +420,7 @@ Contract (`go`):
 |---|---|---|
 | `declaration` (`term`) | all | `constant` (`const`), `variable` (`var`), `function` (`func`), `method`, `field`, `package`; types (`type`): `struct`, `interface`, `alias`, or `type` for other defined types |
 | `visibility` | all | `public`: the API is what is exported |
-| `type` | consts, vars, funcs, methods, fields, aliases | The type, package-qualified relative to the module (a function's without parameter names); an alias's aliased type |
+| `type` | consts, vars, funcs, methods, fields, aliases | The type, package-qualified relative to the module (a function's without parameter names, the predeclared `any` written as the empty interface it stands for); an alias's aliased type |
 | `value` | consts | The exact constant value |
 | `underlying` | defined types other than structs and interfaces | The underlying type |
 | `typeParameters` | generic types | Each name and its constraint |

@@ -36,6 +36,13 @@ impl Runner {
                 "An upstream extraction's inputs changed while it or this extractor ran, so this extraction may describe neither version; extract again.",
             );
         }
+        if placement.fidelity == "exact" && upstream_approximate(upstream) {
+            placement.fidelity = "approximate";
+            placement.limitations.push(
+                "Approximate: an upstream extraction it builds on is approximate (its own limitations say why: dependencies borrowed, an install that failed, prepare steps that didn't run)."
+                    .into(),
+            );
+        }
         Ok(())
     }
 }
@@ -43,6 +50,12 @@ impl Runner {
 fn stale(placement: &mut Placement, limitation: &str) {
     placement.fidelity = "stale";
     placement.limitations.push(limitation.into());
+}
+
+/// Whether an upstream extraction this run was given is approximate, as one whose install failed or whose prepare
+/// steps didn't run is: what is built on it is too, and isn't reused, so a later run tries again.
+pub(super) fn upstream_approximate(upstream: &[Value]) -> bool {
+    upstream.iter().any(|execution| execution["fidelity"] == "approximate")
 }
 
 /// Whether an upstream extraction this run was given went stale, or read other

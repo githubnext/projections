@@ -291,12 +291,7 @@ The summary bar groups counts by severity, breaking changes first
 count filtering the list. The diff puts breaking changes at the top with their
 reasons, and **Breaking only** (`breakingOnly` in
 `presentation.rendererOptions`) hides everything else. Counts are exposed in
-`metadata.compatibility` so CI can gate pull requests on breaking changes:
-
-```sh
-projections compare main...HEAD -p api --json > api.comparison.json
-jq -e '.comparison.metadata.compatibility.counts.breaking == 0' api.comparison.json
-```
+`metadata.compatibility` for tools that report on them.
 
 See
 [API compatibility](../../models/api-compatibility.md#typescript-assignability-over-the-checkers-types)

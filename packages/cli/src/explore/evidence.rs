@@ -10,4 +10,5 @@ pub(super) fn lacking(extractor: &str, root: &Path, files: &[String], matched: &
     super::django::excluded(extractor, root, files)
         || super::spring::excluded(extractor, root, files, matched)
         || super::terraform::excluded(extractor, root, files)
+        || super::nestjs::excluded(extractor, root, files, matched)
 }

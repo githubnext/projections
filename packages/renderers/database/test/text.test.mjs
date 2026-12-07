@@ -8,6 +8,7 @@ import {
   segments,
   subsegments,
   textMetrics,
+  wrapCut,
   wrapText,
 } from '../node_modules/.cache/test/text.js'
 import {cardHeight, rowGeometry} from '../node_modules/.cache/test/geometry.js'
@@ -27,18 +28,27 @@ test('names break after separators first, then at case and digit changes, and re
   }
 })
 
-test('wrapping fills lines greedily at break points, and breaks a piece longer than a line between characters', () => {
+test('wrapping fills lines greedily at break points, and cuts a word longer than a line with an ellipsis', () => {
   assert.deepEqual(wrapText('OrderStatus', 200, mono), ['OrderStatus'])
   assert.deepEqual(wrapText('loan_member_due', 64, mono), ['loan_', 'member_', 'due'])
   assert.deepEqual(wrapText('loan_member_due', 100, mono), ['loan_member_', 'due'])
-  assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Supercal', 'ifragili', 'stic'])
+  assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Superca…'])
+  // Never inside a word: a word wider than a line starts its own, cut, and the text ends there.
+  const name = 'display_name_representation_id'
+  assert.deepEqual(wrapText(name, 112, mono), ['display_name_', 'representatio…'])
+  assert.ok(wrapCut(name, wrapText(name, 112, mono)))
+  assert.ok(!wrapCut(name, wrapText(name, 128, mono)))
+  assert.deepEqual(wrapText(name, 128, mono), ['display_name_', 'representation_', 'id'])
   // A separator wins over a case change: `orderId, productId` breaks after the comma, not inside `productId`.
   assert.deepEqual(wrapText('orderId, productId', 128, mono), ['orderId, ', 'productId'])
   assert.deepEqual(wrapText('shippingAddressId', 96, mono), ['shipping', 'AddressId'])
   for (const room of [24, 40, 64, 100, 300]) {
-    const lines = wrapText('ExternalSettlementReferenceIdentifier_FromUpstream', room, mono)
-    assert.equal(lines.join(''), 'ExternalSettlementReferenceIdentifier_FromUpstream')
-    for (const line of lines) assert.ok(mono(line) <= room || line.length === 1, `${line} fits ${room}`)
+    const text = 'ExternalSettlementReferenceIdentifier_FromUpstream'
+    const lines = wrapText(text, room, mono)
+    // Whole, or its start up to a cut word.
+    if (wrapCut(text, lines)) assert.ok(text.startsWith(lines.join('').slice(0, -1)) && lines.at(-1).endsWith('…'), `${lines} at ${room}`)
+    else assert.equal(lines.join(''), text)
+    for (const line of lines) assert.ok(mono(line) <= room || line.length <= 2, `${line} fits ${room}`)
   }
 })
 
@@ -83,4 +93,47 @@ test("a card's edge, the host's border width, is counted inside its size: its he
   assert.equal(thin.height, textMetrics.header + 2 * textMetrics.rowPad + textMetrics.line + 1)
   assert.equal(thick.height, thin.height + 1)
   assert.equal(thick.width, thin.width + 2)
+})
+
+test('a cut word keeps whole characters: a symbol outside the BMP is never split in two', () => {
+  assert.deepEqual(wrapText('a😀😀', 24, mono), ['a…'])
+  const points = text => [...text].length * 8
+  const lines = wrapText('a😀😀😀_b', 32, points)
+  assert.deepEqual(lines, ['a😀😀…'])
+  for (const line of lines) assert.ok(line.isWellFormed(), line)
+})
+
+test('cutting a long word measures only the start it shows, not every shorter start of the rest', () => {
+  let measured = 0
+  const counting = text => {
+    measured += text.length
+    return mono(text)
+  }
+  const lines = wrapText(`${'x'.repeat(10_000)} tail`, 100, counting)
+  assert.deepEqual(lines, [`${'x'.repeat(11)}…`])
+  // The word and its parts once each, then a dozen short starts: not the ~50 million characters of every prefix.
+  assert.ok(measured < 50_000, `${measured} characters measured`)
+})
+
+test('a row of one word wider than its line is one line tall, and still draws that word cut, not whole', () => {
+  const word = 'supercalifragilisticexpialidocious'
+  const sizer = createTextSizer(
+    () => [{label: 'catalog'}],
+    id => (id === 'value' ? [{kind: 'value', text: word}] : [{kind: 'key', text: word}]),
+    estimateText,
+  )
+  const oneLine = 2 * textMetrics.rowPad + textMetrics.line
+  for (const [id, role] of [
+    ['value', 'value'],
+    ['key', 'key'],
+  ]) {
+    assert.equal(sizer.row(id, 160), oneLine, id)
+    // The view sees a one-line row and asks for its lines as fitting.
+    const lines = sizer.lines(role, word, 160, true)
+    assert.equal(lines.length, 1, id)
+    assert.ok(wrapCut(word, lines) && lines[0].endsWith('…'), `${id}: ${lines}`)
+    // A row wide enough still draws the word whole.
+    const wide = sizer.cardNeed('catalog', [id])
+    assert.deepEqual(sizer.lines(role, word, wide, true), [word], id)
+  }
 })

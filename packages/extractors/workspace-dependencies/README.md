@@ -115,10 +115,10 @@ skipped. A malformed or unsupported lockfile is an error.
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |
 |---|---|---|---|
-| Workspace root | `workspace-root` | `package` | `workspaceMember: true`, `path` (`.`), `version` from its manifest; labelled with its name, or `(workspace root)` |
+| Workspace root | `workspace-root` | `package` | `workspaceMember: true`, `path` (`.`), `name` and `version` from its manifest; labelled with its name, or `(workspace root)` |
 | Workspace member | `workspace:./<path>` | `package` | as above; labelled with its name, or its path when it has none |
-| Installed package | `package:<name>`; when several versions are installed at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>`, so the copy already installed keeps its ID when another version appears | `external-package` | `version`: the installed version |
-| Unresolved package | `package:<name>` | `external-package` | none: no lockfile, or the lockfile doesn't record it |
+| Installed package | `package:<name>`; when several versions are installed at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>`, so the copy already installed keeps its ID when another version appears | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
+| Unresolved package | `package:<name>` | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
 
 Each declaration in `dependencies`, `devDependencies`, `peerDependencies` or
 `optionalDependencies` is a relationship of that kind from the declaring package

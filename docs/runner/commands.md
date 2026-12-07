@@ -369,9 +369,8 @@ to parse remains an error.
 ## Images
 
 Pass `--png FILE` to `show` or `compare` to save a PNG of what the Inspector
-renders—useful for READMEs, pull request comments, or anywhere that displays
-images but cannot run a live renderer. Normal text (or JSON) output is still
-printed as usual:
+renders, for READMEs, pull request comments, or anywhere that shows images but
+can't run a renderer. Text (or JSON) output still prints as usual:
 
 ```sh
 projections show -p files --png files.png                          # the working tree
@@ -406,7 +405,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
-| `--side before\|after` | | Comparisons only: renders a single side as an extraction using the renderer from the comparison's definition (so a pull request's head is drawn by the base's renderer). Used by the Action's before and after thumbnails. |
+| `--side before\|after` | | Comparisons only: renders a single side as an extraction using the renderer from the comparison's definition (so a pull request's head is drawn by the base's renderer). |
 | `--browser PATH` | | Path to the browser executable (see below). |
 | `--timeout SECONDS` | `60`, plus a second for every five entities (at most 600) | Maximum time the renderer has to finish painting. |
 
@@ -529,6 +528,9 @@ launches; different machines, browser versions, or system fonts can vary more.
 
 **Not SVG.** Image output is raster-only. Because renderers are untrusted code
 running inside sandboxed frames, an SVG they emit could contain scripts,
-external references, or markup that escapes its frame. Supporting safe vector
-export would require a sanitizer and a dedicated vector renderer contract, which
-remains future work.
+external references, or markup that escapes its frame. Safe vector export would
+need a sanitizer and a dedicated vector renderer contract, which is future work.
+
+## HTML pages
+
+For an interactive page, pass `--html FILE`: see [HTML pages](html-pages.md).

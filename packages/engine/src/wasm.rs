@@ -26,7 +26,10 @@ pub unsafe extern "C" fn engine_free(pointer: u32, length: u32) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn engine_call(pointer: u32, length: u32) -> u64 {
     let response = if length as usize > MAX_REQUEST_BYTES {
-        diagnostic_response("request-size-limit", "Engine request exceeds 128 MiB")
+        diagnostic_response(
+            "request-size-limit",
+            &format!("Engine request exceeds {}", crate::mib(MAX_REQUEST_BYTES)),
+        )
     } else {
         handle(unsafe { std::slice::from_raw_parts(pointer as *const u8, length as usize) })
     };

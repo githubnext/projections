@@ -1,40 +1,8 @@
 // Text drawn cut or out of its box: glyphs an ancestor's overflow cuts, and a line running past the side of its box.
 import {fontMetrics} from './labels.js'
-import {canvasContext, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
-
-/**
- * How far past an edge text may reach before it counts, in CSS px: a pixel, for layout's rounding and for capitals'
- * ink, which the canvas measures a fraction of a pixel taller than the `cap` a trimmed box ends at.
- */
-const textTolerance = 1
-
-interface Edges {
-  top: number
-  bottom: number
-  left: number
-  right: number
-}
-
-/** How far glyphs reach above and below their baseline, unscaled. */
-interface Ink {
-  ascent: number
-  descent: number
-}
-
-/** A text node to measure: its words' line fragments as drawn, its font's baseline and ink, and its drawn scale. */
-interface Measured {
-  node: Text
-  text: string
-  fragments: DOMRect[]
-  /** The baseline's depth under a fragment's top, unscaled. */
-  baseline: number
-  /** Its font, for the canvas, and the ink of all its glyphs: an upper bound on any line's. */
-  font: string
-  ink: Ink
-  scale: number
-  /** The box holding its lines: the nearest ancestor that isn't inline. */
-  block: HTMLElement
-}
+import {drawnScale, paddingBox, rounded, textTolerance, type Edges, type Ink, type Measured} from './text-geometry.js'
+import {noteEdges} from './text-edges.js'
+import {canvasContext, describe, effectiveOpacity, visuallyHidden} from './paint.js'
 
 const everywhere: Edges = {top: -Infinity, bottom: Infinity, left: -Infinity, right: Infinity}
 
@@ -45,24 +13,6 @@ function inkOf(font: string, text: string): Ink | undefined {
   context.font = font
   const metrics = context.measureText(text)
   return {ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent}
-}
-
-/** How much an element is drawn scaled from its layout: its drawn height over its laid-out height, 1 when it has none. */
-function drawnScale(element: HTMLElement): number {
-  return element.offsetHeight > 0 ? element.getBoundingClientRect().height / element.offsetHeight : 1
-}
-
-/** An element's padding box as drawn, where its overflow clips (`overflow: clip` past its `overflow-clip-margin`). */
-function paddingBox(element: HTMLElement, style: CSSStyleDeclaration): Edges {
-  const box = element.getBoundingClientRect()
-  const scale = drawnScale(element)
-  const margin = style.overflowY === 'clip' ? px(/[\d.]+px/u.exec(style.getPropertyValue('overflow-clip-margin'))?.[0] ?? '0') * scale : 0
-  return {
-    top: box.top + px(style.borderTopWidth) * scale - margin,
-    bottom: box.bottom - px(style.borderBottomWidth) * scale + margin,
-    left: box.left + px(style.borderLeftWidth) * scale,
-    right: box.right - px(style.borderRightWidth) * scale,
-  }
 }
 
 /** A text node's words without the white space around them, which may hang past a line's end. */
@@ -187,8 +137,6 @@ function spill(text: Measured): {amount: number; side: string} | undefined {
   return right >= left ? {amount: right, side: 'right'} : {amount: left, side: 'left'}
 }
 
-const rounded = (value: number) => Math.round(value * 10) / 10
-
 /**
  * Text drawn cut or out of its box:
  *
@@ -196,6 +144,10 @@ const rounded = (value: number) => Math.round(value * 10) / 10
  *   ink above and below the baseline. A box trimmed to its capitals and baseline (`text-box`) that also hides its
  *   overflow, say to truncate with an ellipsis, cuts its descenders unless it pads them back as the kit's `pk-label`
  *   does. Text an ellipsis or a line clamp hides whole, or that a scroll container scrolls out of view, isn't cut;
+ * - text a box that cuts it with an ellipsis draws before its start, which it hides (an inherited negative
+ *   `text-indent`): an ellipsis only ever hides a line's end;
+ * - an item's text drawn past its top or bottom (the nearest element with a `data-entity-id`), over the items beside
+ *   it: a row that keeps a fixed height while its text wraps;
  * - one line of text that runs past the side of the box holding it (a line number wider than its gutter), over
  *   whatever is beside it.
  *
@@ -214,6 +166,7 @@ export function cutText(root: Element = document.body): string[] {
         `${describe(cut.clipper)} cuts ${rounded(cut.amount)}px off the ${cut.side} of the glyphs of "${text.text}": a box trimmed to its capitals and baseline (text-box) that hides its overflow cuts its descenders, so pad it back to its line height (the kit's \`pk-label\`) or clip only the inline direction`,
       )
     }
+    noteEdges(text, found, (fragment, left, right) => inkOf(text.font, shown(text, fragment, left, right)))
     const out = spill(text)
     if (out && !found.has(describe(text.block))) {
       found.set(

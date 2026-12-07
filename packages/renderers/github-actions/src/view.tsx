@@ -4,6 +4,7 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {
   contentStart,
+  focusStart,
   focusedIds,
   isChanged,
   layoutGraph,
@@ -146,8 +147,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, bounds && {content: bounds.height, view: fit.height})
   // A view that opens at the text floor opens on its top left corner, the first column in view, with no card cut at its
-  // edges (the kit's `contentStart`): of the cards the host's focus request names (a job, or a need's two jobs), else
-  // of them all.
+  // edges (the kit's `contentStart`), the top row in view too: of the cards the host's focus request names (a job, or a
+  // need's two jobs) or a diff's changes, where the view holds them all, else on the most of them, changed jobs first
+  // (`focusStart`); else of them all.
   const focus = props.focusRequest
   const start = useMemo((): ScrollStart => {
     if (!ready) return {x: 0.5, y: 0}
@@ -167,7 +169,12 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
       )
     const focused = cards ? boxes.filter(box => cards.has(box.id)) : []
     const area = {x: 0, y: 0, width: ready.layout.width, height: ready.layout.height}
-    return contentStart(focused.length ? focused : boxes, area, drawnPadding, 12, 'top-left')
+    // On what it focuses, the most of it where it doesn't fit the view (a phone's view of jobs fanning out of a trigger):
+    // the most of the jobs it names first (a diff's changed jobs), then of the jobs at the ends of the needs it names.
+    const changed = focused.filter(box => named?.has(box.id))
+    return focused.length
+      ? focusStart({cards: focused, changed}, area, drawnPadding, 12, 'top-left', 'horizontal')
+      : contentStart(boxes, area, drawnPadding, 12, 'top-left')
   }, [ready, drawnPadding, model, focus, side])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)

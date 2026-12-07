@@ -4661,7 +4661,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `align` | `"align"?: "end" \| "start"` | The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. |
 | `changed` | `"changed"?: { (before: T, after: T): false \| true }` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
 | `firstDirection` | `"firstDirection"?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
-| `font` | `"font"?: "code" \| "text"` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. |
+| `font` | `"font"?: "code" \| "text" \| { (item: T): "code" \| "text" }` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
 | `id` | `"id": string` | Stable ID: letters, digits, `_`, `.` and `-`, at most 48 characters. It names the column in the sort control. |
 | `label` | `"label": string` | The column's heading, in words. |
 | `render` | `"render"?: { (item: T): ReactNode }` | A cell's content for one version of a row; the formatted `value` by default. |

@@ -20,8 +20,11 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
    * in the progress modes. By default, whether `value` differs.
    */
   changed?: (before: T, after: T) => boolean
-  /** `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. */
-  font?: 'text' | 'code'
+  /**
+   * `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words.
+   * A function chooses it per row, for a column whose rows hold code in some and words in others.
+   */
+  font?: 'text' | 'code' | ((item: T) => 'text' | 'code')
   /** The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. */
   align?: 'start' | 'end'
   /**

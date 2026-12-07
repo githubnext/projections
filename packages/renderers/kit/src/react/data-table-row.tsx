@@ -9,6 +9,7 @@ import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import {ValueChange} from './diff-components.js'
 import type {DataTableColumn} from './data-table.js'
+import {codeCell} from './data-table-font.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -79,7 +80,7 @@ export function Row<T>({
       {columns.map((column, index) => {
         // A code column's font is the font of the element its text is trimmed to the capitals of (the cell's text, a
         // pill's label), so the capitals it centres are the ones drawn.
-        const code = column.font === 'code'
+        const code = codeCell(column, item)
         const identifier = code ? identifierAttributes : {}
         const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.

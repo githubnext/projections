@@ -212,8 +212,10 @@ adopt.
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never, or only on bot changes), `unknown` (fewer than
-   four changes swept), `partial` (failed on some changes, so not judged) or
-   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   four judged changes, such as when what it describes is absent from most of
+   them: sweep more with `--last N`), `partial` (failed on some changes, so
+   not judged) or `failed` (failed on every change); any failure is counted
+   (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
@@ -597,7 +599,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 64 MiB of
+- Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 64 MiB of
   stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
   (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.

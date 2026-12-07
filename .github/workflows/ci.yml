@@ -252,7 +252,10 @@ jobs:
       - uses: $/.github/actions/verus
   # The browser suites: native Chromium and WebKit, desktop and mobile. The jobs, and how the large suites are sharded,
   # are the plan's (tools/cli/src/lib/ci-browser.ts): each affected suite, and `rest` for every other affected browser
-  # suite. A change to renderers alone leaves the other renderers' tests out of the renderer harness.
+  # suite. A change to renderers alone leaves the other renderers' tests out of the renderer harness. The harness's shards
+  # deal each file's tests in turn (tools/cli/src/lib/ci-shard.ts): Playwright's own, contiguous runs in file order,
+  # gave each project's first shard the renderers' specs, which run in every project, and its last the harness's, which
+  # mostly run in desktop Chromium alone (webkit-mobile 1/3 took 45 minutes, 3/3 13).
   browser:
     needs: changes
     if: needs.changes.outputs.browser != '[]'
@@ -443,9 +446,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   # WebKit on macOS, the platform Safari runs on: the renderer harness's desktop WebKit project, which runs on Linux
-  # WebKit in `browser`. Its tests take 20 to 70 minutes on a macOS runner, whose speed varies, after a 15-minute
-  # build: three shards keep each job inside its limit (two reached it). Like `browser`, it leaves the other renderers' tests out for a
-  # change to renderers alone.
+  # WebKit in `browser`. Its tests take about an hour on a macOS runner, whose speed varies, after a 13-minute
+  # build: three shards keep each job inside its limit. As in `browser`, each file's tests are dealt in turn between
+  # them: Playwright's own shards gave the first the renderers' specs (29 minutes of tests) and the others the
+  # harness's, which mostly skip outside desktop Chromium (12 and 19). Like `browser`, it leaves the other
+  # renderers' tests out for a change to renderers alone.
   browser-macos:
     needs: changes
     if: needs.changes.outputs.browser-macos != '[]'

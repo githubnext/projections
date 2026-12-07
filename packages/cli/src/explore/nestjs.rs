@@ -15,6 +15,31 @@ const MINIMUM_NEST: [u32; 2] = [9, 3];
 /// Source files read for a `NestFactory` call at most.
 const MOST_READ: usize = 2_000;
 
+/// Whether the project in the repository at `root`, whose `files` hold the detected modules `matched` (pattern, file),
+/// lacks NestJS: no `package.json` depends on `@nestjs/core` and no file beside its modules calls `NestFactory`. An
+/// Angular application's `@NgModule` classes are `*.module.ts` files too.
+pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
+    if extractor != EXTRACTOR {
+        return false;
+    }
+    let project = crate::project::directory(root);
+    let depends = files
+        .iter()
+        .filter(|file| *file == "package.json" || file.ends_with("/package.json"))
+        .any(|manifest| {
+            let Ok(text) = std::fs::read_to_string(project.join(manifest)) else {
+                return false;
+            };
+            let Ok(parsed) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else {
+                return false;
+            };
+            ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+                .iter()
+                .any(|section| parsed[section].get("@nestjs/core").is_some())
+        });
+    !depends && bootstraps(&project, files, matched).is_empty()
+}
+
 /// Prepares the `nestjs-di` `definition` (the extractor `id`) for the project in the repository at `root`, whose
 /// `files` hold the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
 /// `src/main.ts` that calls `NestFactory`, and returns what the proposal needs. `None` for another extractor.
@@ -184,6 +209,35 @@ fn core_here(project: &Path, directory: &str, older: impl Fn((u32, u32)) -> bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_project_that_uses_nest_is_proposed() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        // An Angular client's `@NgModule`s.
+        write("client/package.json", r#"{"dependencies": {"@angular/core": "^20.0.0"}}"#);
+        write(
+            "client/src/app/app.module.ts",
+            "import {NgModule} from '@angular/core'\n@NgModule({})\nexport class AppModule {}\n",
+        );
+        let mut files: Vec<String> = ["client/package.json", "client/src/app/app.module.ts"].map(str::to_owned).into();
+        let module = files[1].clone();
+        let matched = vec![("**/*.module.ts", &module)];
+        assert!(excluded(EXTRACTOR, root.path(), &files, &matched));
+        assert!(!excluded("typescript-public-api", root.path(), &files, &matched));
+        // A package that depends on Nest proposes it, as does a bootstrap file without one (a vendored install).
+        write("server/package.json", r#"{"devDependencies": {"@nestjs/core": "^11.0.0"}}"#);
+        files.push("server/package.json".to_owned());
+        assert!(!excluded(EXTRACTOR, root.path(), &files, &matched));
+        files.pop();
+        write("client/src/main.ts", "NestFactory.create(AppModule)\n");
+        files.push("client/src/main.ts".to_owned());
+        assert!(!excluded(EXTRACTOR, root.path(), &files, &matched));
+    }
 
     #[test]
     fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {

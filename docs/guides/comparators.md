@@ -118,14 +118,13 @@ Modified entity add: Additive: Optional parameter `signal` was added.
 Modified entity get: Compatible: Returns the narrower `Job<T>`.
 ```
 
-Because those classifications live in the comparison itself, automation can act
-on them too. The counts are stored in `metadata.compatibility.counts`, so a CI
-job can block pull requests that introduce breaking changes:
-
-```sh
-projections compare main...HEAD -p api --trust --json > api.comparison.json
-jq -e '.comparison.metadata.compatibility.counts.breaking == 0' api.comparison.json
-```
+Because those classifications live in the comparison itself, automation can read
+them too: the counts are stored in `metadata.compatibility.counts`, for example
+to call out breaking changes in a pull request comment. They inform review
+rather than gate it: a breaking change is sometimes the right change, and a
+failing build would leave no way to say so. What a build should hold to is a
+rule about one extraction, such as "the UI never depends on the database", which
+[structural verification](structural-verification.md) enforces.
 
 See [the API compatibility design](../models/api-compatibility.md) for which
 rules each ecosystem implements and what gets flagged as unknown.

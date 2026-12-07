@@ -91,6 +91,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: var(--pk-text-decoration, none);
+  /* Its own line starts at its start: a hanging indent around it (a signature's) would pull its first letters out of sight. */
+  text-indent: 0;
 }
 .pk :is(del, s) {
   --pk-text-decoration: line-through;

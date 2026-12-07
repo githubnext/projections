@@ -181,8 +181,8 @@ async function routedToTheEnd(nodes, edges) {
  */
 test('a try that is redone stops routing once its crowding is final, and the layout is the same', async () => {
   for (const [name, stops] of [
-    // Its two wide layers wrap into rows, whose routes take three tries to grow the gap they need.
-    ['mcp-tools-after', 3],
+    // Its two wide layers wrap into rows, whose routes take two tries to grow the gap they need.
+    ['mcp-tools-after', 2],
     ['terraform-before', 1],
     ['module-graph-hub-heavy', 1],
   ]) {

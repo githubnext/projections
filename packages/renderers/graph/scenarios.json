@@ -2392,6 +2392,13 @@
       "description": "The same access map drawn by the architecture renderer: at 390 px it opens at the readable text floor on its top row.",
       "renderer": "architecture",
       "extraction": "fixtures/access-map.json"
+    },
+    {
+      "id": "boundary-transports",
+      "title": "Senders beside a gateway package",
+      "description": "Senders in one package, each speaking a channel below, beside a taller gateway package laid out on its own: the senders' runs keep tracks of their own.",
+      "renderer": "architecture",
+      "extraction": "fixtures/boundary-transports.json"
     }
   ]
 }

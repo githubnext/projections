@@ -58,7 +58,7 @@ extractor uses:
   Dependencies come from your local Gradle or Maven caches; if a first run needs
   to download artifacts, enable `execution.network`. A build plus a JVM start
   take longer than most extractors, so `spring-di` defaults to a 180-second
-  timeout; set `execution.timeoutMs` (up to 300000) to change it.
+  timeout; set `execution.timeoutMs` (up to 3600000) to change it.
 - **Your JDK** (17 or newer, including `javac` via `JAVA_HOME` or `java` and
   `javac` on `PATH`) and Spring Boot 3.0+. Because extractors only see
   environment variables explicitly allowed by the definition, the starter

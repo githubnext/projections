@@ -382,7 +382,7 @@ mod tests {
         for extractor in EXTRACTORS {
             let descriptor = (extractor.descriptor)();
             let id = extractor.id;
-            assert!(extractor.timeout_ms <= 300_000, "{id} exceeds the longest execution.timeoutMs");
+            assert!(extractor.timeout_ms <= 3_600_000, "{id} exceeds the longest execution.timeoutMs");
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {

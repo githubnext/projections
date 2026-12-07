@@ -297,21 +297,11 @@ fn names_from_referenced_constants_and_test_fixtures() {
 fn resources_added_by_helpers_in_other_files_of_the_project() {
     let extraction = extract("resource-helpers");
     let id = |name: &str| format!("AppHost:{name}");
-/// `layered` is a layered solution's AppHost: every resource is named by a `const string` field of a static class in a
-/// Shared project its project file references for its code, one by a `static readonly string` field there, the
-/// template's `#if` branches each add the database, and a test AppHost beside it is skipped.
-#[test]
-fn names_from_a_referenced_shared_project() {
-    let extraction = extract("layered");
-    let id = |name: &str| format!("src/AppHost:{name}");
-    assert_eq!(extraction["metadata"]["appHosts"], 1);
-    assert_eq!(extraction["metadata"]["unresolved"], json!([]));
     let names: Vec<&str> = extraction["entities"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|e| e["kind"] != "app-host" && e["data"]["method"] != "AddResourceGroup")
-        .filter(|e| e["kind"] != "app-host")
         .map(|e| e["label"].as_str().unwrap())
         .collect();
     assert_eq!(
@@ -365,6 +355,26 @@ fn names_from_a_referenced_shared_project() {
         extraction["metadata"]["unresolved"],
         json!(["AppHost/AppHost.cs:18: ConfigureTelemetry: not a helper the AppHost's project declares, so what it adds isn't drawn"])
     );
+}
+
+/// `layered` is a layered solution's AppHost: every resource is named by a `const string` field of a static class in a
+/// Shared project its project file references for its code, one by a `static readonly string` field there, the
+/// template's `#if` branches each add the database, and a test AppHost beside it is skipped.
+#[test]
+fn names_from_a_referenced_shared_project() {
+    let extraction = extract("layered");
+    let id = |name: &str| format!("src/AppHost:{name}");
+    assert_eq!(extraction["metadata"]["appHosts"], 1);
+    assert_eq!(extraction["metadata"]["unresolved"], json!([]));
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
         ["LayeredDb", "aca-env", "dbserver", "layered-cache", "webapi", "webfrontend"]
     );
     assert_eq!(entity(&extraction, &id("webapi"))["data"]["project"], "src/Web/Web.csproj");

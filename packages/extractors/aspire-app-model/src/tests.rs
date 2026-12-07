@@ -609,6 +609,9 @@ static Services Make<T>(IDistributedApplicationBuilder builder) where T : IProje
 record Services(Func<string, string> Format, IResourceBuilder<ProjectResource> Api, IResourceBuilder<ProjectResource> Identity);
 "#);
     assert_eq!(edges(&helpers, "references"), [pair("web", "api")]);
+}
+
+#[test]
 fn static_readonly_string_fields_name_resources() {
     let shared = r#"
         namespace Shop.Shared;

@@ -1291,7 +1291,7 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
         &data[index..index + 3]
     };
     let canvas = pixel(40, 10);
-    let reach = (10..height).filter(|&y| (0..width).any(|x| pixel(x, y) == canvas)).last().unwrap();
+    let reach = (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap();
     assert!(
         reach > height - 80,
         "the drawing ends {reach} px down a {width}x{height} image: {notes}"

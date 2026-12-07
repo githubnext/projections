@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.4/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.5/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -219,14 +219,21 @@ adopt.
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never), `unknown` (fewer than four changes swept),
-   `partial` (failed on some changes, so not judged) or `failed` (failed on
-   every change); any failure is counted (`failed 13/20`). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. A cell with `presence`
-   (`added`, `removed` or `absent`) is a change that added or removed what the
-   projection describes, or lacked it on both sides: it isn't judged either,
-   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell with `presence` (`added`, `removed` or `absent`) is a change that
+   added or removed what the projection describes, or lacked it on both sides:
+   it isn't judged, whoever made it, and the row's `presence` counts them. Of
+   the rest, a cell marked `versionOnly` changed only versions (a dependency or
+   action bump, or a lockfile update that only moved transitive packages) and
+   doesn't count as a change. Only a projection whose definition lists its
+   version attributes in `presentation.versionAttributes` can be version-only;
+   explore fills it in for the built-in dependency and GitHub Actions
+   projections. A custom projection whose versions are what it shows leaves it
+   out and always counts them. A change marked `bot` (Renovate, Dependabot, a
+   release bot; `botChanges` counts them) counts a quarter as much. Both affect
+   only the ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -550,7 +557,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
   - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
-- `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `dependency-injection`, `infrastructure`, `runtime-policy`.
+- `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `architecture`, `dependency-injection`, `infrastructure`, `runtime-policy`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/architecture.md).
   - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys. Fields and strictness: the engine checks, on entities, `data.key` (string on `service`), `data.module` (string on `service` and `registration`), `data.name` (string on `service`), `data.type` (string on `service` and `implementation`), `data.declaredLifetime` (string on `registration`), `data.implementation` (string on `registration`), `data.lifetime` (string on `registration`), `data.ordinal` (number on `registration`) and `data.scope` (string on `registration`); and on relationships, `data.collection` (boolean on `dependsOn`), `data.optional` (boolean on `dependsOn`) and `data.parameter` (string on `dependsOn`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-dependency-injection.md).
   - With `"vocabularies": ["infrastructure/v0"]`: resources, data sources, modules and resource groups with their `data.type`, `data.provider` and planned `data.action`. Fields and strictness: the engine checks, on entities, `data.action` (string), `data.provider` (string), `data.replaceOrder` (string) and `data.type` (string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-infrastructure.md).
@@ -616,8 +623,9 @@ missing path in `missingInputs` when the subject doesn't exist.
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
-- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 8 MiB of
-  stdout, 10000 entities. Declare what it reads in `execution.scope`, so other
+- Limits: 30 s by default (`execution.timeoutMs`, up to 300000), 64 MiB of
+  stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
+  (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 
 To debug it directly, pipe a request in:
@@ -663,7 +671,8 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes),
+`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
+`font="code"` on a value that is code),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -861,7 +870,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier` so they use the monospace font.
+  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
+  the monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -905,7 +915,33 @@ tokens, but they can't tell whether it reads well:
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
-  steps") stay in the sans font, even beside code.
+  steps") stay in the sans font, even beside code. Plain `Text` and the kit's
+  value components are sans unless told otherwise, so say so where a value is
+  code: `font="code"` on `ValueChange`, `ValueList`, `RelationshipItem`, `Fact`
+  and `Tag`, `valueFont="code"` on `Facts`, `titleFont` and `subtitleFont` on
+  `EntityCard`, and `Code` (or `Text variant="code"`) for code inside words.
+  `Fields` sets raw data keys and values as code already.
+
+  ```tsx
+  <EntityCard
+    id={id}
+    label="Embed payload"
+    subtitle="GET /api/embeds/{embed}"
+    subtitleFont="code"
+    selected={selected}
+    onSelect={onSelect}
+  >
+    <Facts>
+      <Fact label="Handler" font="code">EmbedController@getPayload</Fact>
+      <Fact label="Middleware">
+        <ValueList label="Middleware" font="code" items={[{key: 'throttle', label: 'throttle:60,1,embeds'}]} />
+      </Fact>
+      <Fact label="Cache">
+        <ValueChange variant="text" before="5 minutes" after="1 hour" />
+      </Fact>
+    </Facts>
+  </EntityCard>
+  ```
 - **Chips are rare.** Use chips or pills for a few distinct items to pick out
   or select, such as tools, services or tags (about five in a card at most).
   Show values, settings and versions as key-value text, and lists as
@@ -946,7 +982,7 @@ width and in dark mode, and check:
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands` and `unchecked-surfaces` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands` and `unchecked-surfaces` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ### Comparator
 
@@ -1042,6 +1078,46 @@ https://github.com/githubnext/projections/blob/main/docs/design/declarative-comp
 
 Examples of each kind:
 https://github.com/githubnext/projections/blob/main/docs/guides/comparators.md
+
+### Structural rules
+
+When the person states a constraint on the system ("the UI never depends on the
+database", "every route is authenticated"), write it as a rule over one
+extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+the projection step enforces it. Name the sets a rule constrains as selectors,
+keep shared data in tables, and prefer the fixed bodies a reviewer reads without
+CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
+(every relationship in `scope` matches an `allow`ed form), `values` (`none-of`
+or `subset-of` in a list field), `no-cycles` and `same-value`; `must` with a CEL
+`expression` and `message` covers the rest. Select by `name` and `path`, not by
+IDs that encode extractor details.
+
+```yaml
+format: projections.rules
+version: 0
+selectors:
+  entities:
+    ui: {description: The UI packages., path: 'packages/ui/**'}
+rules:
+  - id: ui-never-reaches-db
+    description: The UI never depends on the database layer, directly or not.
+    enforcement: required # or advisory: reports without failing
+    never:
+      select: {from: ui, to: {name: '@acme/db'}, via: {kind: dependencies}}
+      reach: transitive
+```
+
+Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+case is one small extraction and, per rule, its `outcome` and every violation by
+its keys. Every rule needs a case where it fires and a conforming witness (an
+item it judges and doesn't report). `projections check -p <id> --no-render` runs
+the tests and the rules; `projections enforce -p <id>` explains each violation.
+Existing violations the person accepts become exceptions under the rule, each
+with a `reason` the person agrees to: `projections enforce -p <id> --record
+--add` appends them with empty reasons to fill in, and `--record` alone removes
+the ones that no longer apply. Never add an exception to make a failure go away
+without the person's say. Reference:
+https://github.com/githubnext/projections/blob/main/docs/contracts/structural-rules.md
 
 ### Definition
 

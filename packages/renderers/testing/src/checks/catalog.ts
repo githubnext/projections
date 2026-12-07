@@ -101,6 +101,7 @@ export const checkTitles: Record<CheckId, string> = {
   'unchecked-surfaces': 'Edges, bands and labels drawn by checked primitives',
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
+  'code-font': 'Code in monospace, words in sans',
 }
 
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
@@ -161,7 +162,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'nested-accents':
     "Change and accent colors never nest: an element that contains changed elements stays neutral, and only the innermost changed elements are drawn in a change color (added, removed, modified, moved) or the accent. No element whose background (its color or a gradient's), border or box shadow, its own or its ::before's or ::after's (an SVG shape's fill or outline), is one of those hues contains, or has drawn over it inside its box, another element painted in one, including text and lines. Checked in the diff and after the animation's steps, with the host's highlighting on.",
   'frame-edges':
-    "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge.",
+    "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge." +
+    "Its sides hold too: in a rounded frame its rows draw (a data table's, each row its stretch of the edge), a row across the frame that draws no edge where at least two others do breaks the edge off beside it, and a bordered box inside a frame whose border runs against the frame's on the same side reads with it as one thick line: set it in from the edge.",
   'label-centring':
     "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size); text in SVG is not checked. Checked at full width in the light theme.",
   'centred-pixels':
@@ -184,10 +186,23 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
+  'code-font':
+    'Advice: monospace for code, the UI font for words. Reported for text in the UI font that holds code, a token that is ' +
+    'a path (`/api/embeds/{embed}`, `./src`, `src/app/main.ts`, `a/b/c`, `@scope/name`), a handler or package reference ' +
+    '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
+    '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
+    '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
+    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
+    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
+    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
+    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
+    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
+    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
+    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

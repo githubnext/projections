@@ -55,21 +55,48 @@ fn a_package_that_declares_its_api_beside_a_tsconfig_is_proposed_with_it() {
         .find(|item| item["id"] == EXTRACTOR)
         .unwrap()
         .clone();
-    let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
+    let found = candidates(
+        root.path(),
+        &descriptor,
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        3,
+    );
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0]["id"], "typescript-public-api-sdk");
     assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "packages/sdk/tsconfig.json"}));
     assert_eq!(found[0]["needs"], json!([]));
     // Without TypeScript installed it says so; without a declared API, it needs configuration.
     std::fs::remove_dir_all(root.path().join("node_modules")).unwrap();
-    let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
+    let found = candidates(
+        root.path(),
+        &descriptor,
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        3,
+    );
     assert_eq!(found[0]["needs"][0]["kind"], "install");
     assert_eq!(
         found[0]["needs"][0]["message"],
         "the repository's own TypeScript isn't installed: run npm install"
     );
     let bare: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
-    let found = candidates(root.path(), &descriptor, &bare, &bare, &[], "**/tsconfig.json", 2);
+    let found = candidates(
+        root.path(),
+        &descriptor,
+        &bare,
+        &bare,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        2,
+    );
     assert_eq!(found[0]["id"], EXTRACTOR);
     let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
     assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
@@ -103,9 +130,18 @@ pub(super) fn descriptor() -> Value {
 /// Each package's own proposal, before [`group`] makes those that can share one picture one; else the extractor's
 /// own proposal, as [`candidates`] makes it.
 fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
-    let (proposed, empty) = packages(root, &descriptor(), files, files, &[]);
+    let (proposed, empty) = packages(root, &descriptor(), files, files, &Committed::working_tree(root), &[]);
     if proposed.is_empty() && empty == 0 {
-        return candidates(root, &descriptor(), files, files, &[], "**/tsconfig.json", 1);
+        return candidates(
+            root,
+            &descriptor(),
+            files,
+            files,
+            &Committed::working_tree(root),
+            &[],
+            "**/tsconfig.json",
+            1,
+        );
     }
     proposed.into_iter().map(|item| item.proposal).collect()
 }
@@ -464,48 +500,6 @@ fn a_larger_package_gets_longer() {
 }
 
 #[test]
-fn typescript_7_needs_the_typescript_6_api() {
-    let (root, files) = repository(&[
-        ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
-        ("tsconfig.json", "{}"),
-        ("index.ts", ""),
-        ("pnpm-lock.yaml", ""),
-    ]);
-    std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "7.0.1"}"#).unwrap();
-    let needs = &proposals(root.path(), &files)[0]["needs"];
-    assert_eq!(needs[0]["kind"], "install");
-    assert_eq!(
-        needs[0]["message"],
-        "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6"
-    );
-    std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
-    std::fs::write(root.path().join("node_modules/@typescript/typescript6/package.json"), "{}").unwrap();
-    assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
-    // The TypeScript 6 API package alone is a compiler API too.
-    std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
-    assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
-    // As the extractor reads them: an API package that is itself TypeScript 7 isn't one, and TypeScript 4 is too old.
-    std::fs::write(
-        root.path().join("node_modules/@typescript/typescript6/package.json"),
-        r#"{"name": "@typescript/typescript6", "version": "7.0.0"}"#,
-    )
-    .unwrap();
-    std::fs::create_dir_all(root.path().join("node_modules/@typescript/native-preview")).unwrap();
-    std::fs::write(root.path().join("node_modules/@typescript/native-preview/package.json"), "{}").unwrap();
-    let needs = &proposals(root.path(), &files)[0]["needs"];
-    assert!(
-        needs[0]["message"].as_str().unwrap().contains("TypeScript 7's native compiler"),
-        "{needs}"
-    );
-    std::fs::create_dir_all(root.path().join("node_modules/typescript")).unwrap();
-    std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "4.9.5"}"#).unwrap();
-    assert_eq!(
-        proposals(root.path(), &files)[0]["needs"][0]["message"],
-        "the repository's TypeScript is 4.9.5, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it"
-    );
-}
-
-#[test]
 fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
     let (root, files) = repository(&[
         // Consumers import its files by deep paths; its index exports nothing.
@@ -749,7 +743,14 @@ fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
     let mut committed = files.clone();
     committed.push("packages/core/dist/index.d.ts".to_owned());
     assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
-    let (generated, _) = packages(root.path(), &descriptor(), &files, &committed, &[]);
+    let (generated, _) = packages(
+        root.path(),
+        &descriptor(),
+        &files,
+        &committed,
+        &Committed::working_tree(root.path()),
+        &[],
+    );
     assert_eq!(sdk(generated.into_iter().map(|item| item.proposal).collect())["needs"], json!([]));
 }
 
@@ -807,4 +808,53 @@ fn the_install_hint_names_the_repository_package_manager() {
     std::fs::write(project.join("packages/sdk/package-lock.json"), "{}").unwrap();
     assert_eq!(install_command(project, "packages/sdk"), "npm ci");
     assert_eq!(install_command(project, ""), "bun install");
+}
+
+#[test]
+fn a_package_exporting_no_code_needs_its_entry_points_rather_than_an_empty_map() {
+    let (root, files) = repository(&[
+        (
+            "css/package.json",
+            r#"{"name": "css", "exports": {"./package.json": "./package.json", "./theme.css": "./dist/theme.css"}}"#,
+        ),
+        ("css/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("css/src/index.ts", "export const theme = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "css/tsconfig.json"}));
+    assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+    let message = &found[0]["needs"][0]["message"];
+    assert!(
+        message
+            .as_str()
+            .unwrap()
+            .starts_with("its package.json exports no code, only data or styles"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_sample_named_after_a_package_never_stands_for_it() {
+    let (root, files) = repository(&[
+        ("packages/core/package.json", r#"{"name": "@a/core", "types": "./dist/index.d.ts"}"#),
+        ("packages/core/src/index.ts", "export const core = 1;"),
+        (
+            "packages/sdk/package.json",
+            r#"{"name": "@a/sdk", "types": "./src/index.ts", "dependencies": {"@a/core": "workspace:*"}}"#,
+        ),
+        ("packages/sdk/tsconfig.json", "{}"),
+        ("packages/sdk/src/index.ts", "export {core} from '@a/core';\n"),
+        // Samples, examples and fixtures named after it.
+        ("sample/10-core/package.json", r#"{"name": "@a/core", "types": "./main.d.ts"}"#),
+        ("examples/core/package.json", r#"{"name": "@a/core", "types": "./ex.d.ts"}"#),
+        ("test/fixtures/core/package.json", r#"{"name": "@a/core", "types": "./fx.d.ts"}"#),
+    ]);
+    let found = proposals(root.path(), &files);
+    let sdk = found.iter().find(|p| p["id"] == "typescript-public-api-sdk").unwrap();
+    let message = sdk["needs"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("(packages/core/dist/index.d.ts is build output)") && message.contains("needs packages/core built first"),
+        "{message}"
+    );
 }

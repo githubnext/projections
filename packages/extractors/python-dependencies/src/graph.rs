@@ -140,7 +140,7 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         by_name,
     };
     let reached = builder.reached();
-    let package_ids = identity::identities(&builder, &reached);
+    let package_ids = identity::identities(packages, &reached);
     let target_id = |target: Target| match target {
         Target::Project(i) => project_ids[i].clone(),
         Target::Package(i) => package_ids[&i].clone(),

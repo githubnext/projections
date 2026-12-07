@@ -45,6 +45,9 @@ Register all referenced schemas together when validating.
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
 | `artifact` | `https://schemas.projections.githubnext.com/artifact/v0.json` | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
+| `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>.rules.yaml` |
+| `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>.rules.test.yaml` |
+| `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
 
 ### Versioning and publishing
 
@@ -181,6 +184,8 @@ rules shared across all of them.
   and saved comparisons.
 - [Scenarios](contracts/scenarios.md) describes renderer and comparator fixture
   scenarios.
+- [Structural rules](contracts/structural-rules.md) specifies rules files, their
+  exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
 
@@ -285,9 +290,10 @@ and `presence`.
   different projections; `definition` (with the `differing` top-level fields)
   when their recorded definitions differ outside `presentation` (regardless of
   digests); or `components` when the definitions agree but the digests differ
-  because the declared sources' bytes changed. It is the single implementation
-  of that rule: the CLI calls `projections_engine::pairing`, JavaScript hosts
-  call `engine.pair(before, after)`, and the shared conformance corpus
+  because the bytes of the extractor's or comparator's declared sources changed.
+  It is the single implementation of that rule: the CLI calls
+  `projections_engine::pairing`, JavaScript hosts call
+  `engine.pair(before, after)`, and the shared conformance corpus
   (`packages/schemas/fixtures/conformance.json`) runs it both natively and in
   Wasm. Code outside the engine never compares digests or definitions on its
   own; the `no-restricted-syntax` rules in `tools/scripts/engine-contracts.mjs`

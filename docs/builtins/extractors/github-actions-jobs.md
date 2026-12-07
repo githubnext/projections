@@ -121,6 +121,15 @@ a plain job graph.
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
   },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "container",
+      "image",
+      "action"
+    ]
+  },
   "renderer": "github-actions",
   "title": "GitHub Actions jobs"
 }

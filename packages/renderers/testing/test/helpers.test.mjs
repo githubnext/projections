@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 40)
+  assert.equal(allChecks.length, 41)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1163,4 +1163,74 @@ test('status-text fails a row in view whose status words are drawn out of view',
   assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
   const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
   assert.equal(shown.status, 'pass', shown.details.join('\n'))
+})
+
+test('status-text expects status after a step only from what that step changes, not the ends of its relationships', async () => {
+  // The scaffold's split scenario (`projections init --renderer custom`), with the steps the default comparator gives
+  // it: removing checkout's call to billing touches checkout, whose own change (its owner) comes in step 2.
+  const service = (id, data) => ({id, kind: 'service', label: id, ...(data ? {data} : {})})
+  const calls = (from, to) => ({id: `calls:${from}->${to}`, kind: 'calls', from: `service:${from}`, to: `service:${to}`})
+  const change = (id, collection, status) => ({
+    id,
+    collection,
+    before: status === 'added' ? [] : [id],
+    after: status === 'removed' ? [] : [id],
+    status,
+    correspondence: status === 'modified' ? 'exact' : 'none',
+  })
+  const split = {
+    mode: 'comparison',
+    before: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [service('service:checkout', {owner: 'web'}), service('service:billing'), service('service:orders')],
+      relationships: [calls('checkout', 'billing'), calls('checkout', 'orders')],
+    },
+    after: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [service('service:checkout', {owner: 'payments'}), service('service:orders'), service('service:payments')],
+      relationships: [calls('checkout', 'orders'), calls('checkout', 'payments')],
+    },
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        change('service:billing', 'entities', 'removed'),
+        change('service:checkout', 'entities', 'modified'),
+        change('service:payments', 'entities', 'added'),
+        change('calls:checkout->billing', 'relationships', 'removed'),
+        change('calls:checkout->payments', 'relationships', 'added'),
+      ],
+      steps: [
+        {changes: ['service:billing', 'calls:checkout->billing']},
+        {changes: ['service:checkout']},
+        {changes: ['service:payments', 'calls:checkout->payments']},
+      ],
+    },
+  }
+  // A table, as the kit's DataTable draws it: every row always, each stating its status once its own step has played.
+  const stepOf = {'service:billing': 0, 'service:checkout': 1, 'service:payments': 2}
+  const words = {'service:billing': 'Removed', 'service:checkout': 'Modified', 'service:payments': 'Added'}
+  let progress = 0
+  const table = {
+    async load(_subject, options) {
+      progress = options.progress
+      return {status: 'ready', steps: [0.25, 0.5, 0.75, 1], capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}
+    },
+    async seek(next) {
+      progress = next
+      return {status: 'ready', steps: [0.25, 0.5, 0.75, 1]}
+    },
+    async measure(call) {
+      if (call !== 'statusText') return undefined
+      const played = Math.round(progress / 0.25) - 1
+      return ['service:billing', 'service:checkout', 'service:orders', 'service:payments'].map(id => ({
+        id,
+        text: stepOf[id] !== undefined && stepOf[id] <= played ? `${id} ${words[id]}` : id,
+      }))
+    },
+    sleep: () => Promise.resolve(),
+  }
+  const [result] = await runChecks(table, split, {checks: ['status-text']})
+  assert.equal(result.status, 'pass', result.details.join('\n'))
 })

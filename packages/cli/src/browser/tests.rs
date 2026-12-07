@@ -221,6 +221,23 @@ fn a_browser_that_exits_fails_at_once_while_a_process_it_started_holds_its_conne
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_browser_that_exits_at_once_reports_its_exit_status_and_output_rather_than_a_timeout() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = "Running as root without --no-sandbox is not supported";
+    for _ in 0..5 {
+        let (exiting, _) = fake_browser(directory.path(), &format!("echo '{output}' >&2\nexit 1"));
+        let error = launch_fake(&exiting).err().expect("an exiting browser fails");
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("The browser exited (exit status: 1)") && message.contains(output) && !message.contains("within"),
+            "{message}"
+        );
+        assert_eq!(message.contains("Chrome won't run as root"), super::as_root(), "{message}");
+    }
+}
+
 /// A stand-in browser that records each start, then answers every DevTools command on the pipe.
 #[cfg(unix)]
 fn answering_browser(directory: &Path) -> (std::path::PathBuf, std::path::PathBuf) {

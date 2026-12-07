@@ -389,7 +389,7 @@ export interface PairingSide {
  * Whether two extractions can be compared (`ProjectionEngine.pair`): `same` when they come from one projection, one
  * definition and one version of its component code; otherwise why not: different projections, recorded definitions
  * that differ in the `differing` top-level fields (`presentation`, viewers' initial settings, never counts), or equal
- * definitions whose digests differ because the bytes of their declared component sources do.
+ * definitions whose digests differ because the bytes of their extractor's or comparator's declared sources do.
  */
 export type DefinitionPairing =
   | {pairing: 'same'}
@@ -569,6 +569,7 @@ export type {
   CheckStep,
   CliAdopt,
   CliBatch,
+  CliCachePrune,
   CliCheck,
   CliDiagnostic,
   CliDoctor,
@@ -595,3 +596,6 @@ export type {
   SweepProjection,
   Workspace,
 } from './typebox/cli.js'
+
+/** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
+export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'

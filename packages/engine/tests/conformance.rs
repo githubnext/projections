@@ -226,13 +226,13 @@ fn domain_requirements_for_all_standard_irs() {
 
 #[test]
 fn entity_and_relationship_limits_and_depth_bound() {
-    let nodes: Vec<_> = (0..10_001).map(|id| node(&id.to_string())).collect();
+    let nodes: Vec<_> = (0..=projections_engine::MAX_ENTITIES).map(|id| node(&id.to_string())).collect();
     error(
         &call("normalize", state("graph/v0", json!(nodes), json!([]))),
         "entity-limit",
         "/extraction/entities",
     );
-    let edges: Vec<_> = (0..50_001)
+    let edges: Vec<_> = (0..=projections_engine::MAX_RELATIONSHIPS)
         .map(|id| json!({"id":format!("e{id}"),"kind":"e","from":"n","to":"n"}))
         .collect();
     error(

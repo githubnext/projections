@@ -42,8 +42,27 @@ pub(super) fn recount(candidates: &mut [Value], authored: &[Value]) {
             candidate["id"].as_str().unwrap_or_default().to_owned(),
             candidate["extractor"].as_str().unwrap_or_default().to_owned(),
         );
-        candidate["adopted"] = adopted(authored, &id, &extractor, &candidate["definition"]["inputs"]);
+        candidate["adopted"] = adopted_or_same_api(authored, &id, &extractor, candidate);
     }
+}
+
+/// [`adopted`], or, for a candidate standing for other documents of the same API (`basis.sameApi`), the definition
+/// that reads one of them: a definition already reading the generated document adopts the source explore proposes.
+fn adopted_or_same_api(authored: &[Value], id: &str, extractor: &str, candidate: &Value) -> Value {
+    let inputs = &candidate["definition"]["inputs"];
+    let found = adopted(authored, id, extractor, inputs);
+    let Some(input) = extractors::per_file_input(extractor).filter(|_| found.is_null()) else {
+        return found;
+    };
+    let others = candidate["basis"]["sameApi"].as_array().into_iter().flatten();
+    others
+        .map(|other| {
+            let mut alternative = inputs.clone();
+            alternative[input] = other.clone();
+            adopted(authored, id, extractor, &alternative)
+        })
+        .find(|adopted| !adopted.is_null())
+        .unwrap_or(found)
 }
 
 /// The ID of the definition among `authored` that adopts candidate `id` of `extractor` with `inputs`, or null.
@@ -106,6 +125,19 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_definition_reading_another_document_of_the_same_api_adopts_its_candidate() {
+        let candidate = |file: &str, same: Value| json!({"id": "openapi-spec", "extractor": "openapi-spec", "definition": {"inputs": {"document": file}}, "basis": {"file": file, "sameApi": same}});
+        let authored = [json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "api/generated/openapi.json"}})];
+        let mut candidates = [
+            candidate("api/swagger.yaml", json!(["api/generated/openapi.json"])),
+            candidate("admin/openapi.yaml", json!([])),
+        ];
+        recount(&mut candidates, &authored);
+        assert_eq!(candidates[0]["adopted"], json!("api"));
+        assert_eq!(candidates[1]["adopted"], Value::Null);
+    }
 
     #[test]
     fn a_root_spring_application_is_one_target_however_its_project_is_written() {

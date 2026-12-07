@@ -387,6 +387,8 @@ or read [generated values](../design/generated-values.md) for the full design.
 
 From here, pick the guide that matches what you're building:
 
+- [Beyond change review](beyond-review.md) — what else projections are for, from
+  planning a system to enforcing its structure.
 - [Embedding Projections](embedding.md) — place the host inside your own
   application and add commenting on projections.
 - [Write your first extractor](first-extractor.md) — write a custom extractor,

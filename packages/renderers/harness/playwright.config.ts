@@ -10,10 +10,14 @@ import {webkitWasmAffected, webkitWasmRetries} from '@githubnext/projections-ren
 // swapped, until the runner's WebKit processes die or stop answering mid-test (githubnext/projections#94).
 const webkitTrace = process.platform === 'darwin' ? {trace: 'off' as const} : {}
 
+const ignored = /[\\/]node_modules[\\/]/u
+/** The renderer checks timed on large documents (check-performance.spec.ts). */
+const performance = /[\\/]harness[\\/]browser[\\/]check-performance\.spec\.ts$/u
+
 export default defineConfig({
   testDir: '..',
   testMatch: /[\\/]browser[\\/][^\\/]+\.spec\.ts$/u,
-  testIgnore: /[\\/]node_modules[\\/]/u,
+  testIgnore: ignored,
   fullyParallel: true,
   // CI runners have few cores (two for private repositories); more workers than cores starve Linux WebKit.
   workers: process.env.CI ? '100%' : 4,
@@ -34,10 +38,18 @@ export default defineConfig({
   ],
   outputDir: './test-results',
   projects: [
-    {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
+    {name: 'chromium-desktop', testIgnore: [ignored, performance], use: {...devices['Desktop Chrome']}},
     // WebKit on Apple silicon retries a failed test once, for its Wasm tier-up bug (webkit-wasm in the testing package).
-    {name: 'webkit-desktop', retries: webkitWasmRetries, use: {...devices['Desktop Safari'], ...webkitTrace}},
-    {name: 'chromium-mobile', use: {...devices['Pixel 7']}},
-    {name: 'webkit-mobile', retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},
+    {
+      name: 'webkit-desktop',
+      testIgnore: [ignored, performance],
+      retries: webkitWasmRetries,
+      use: {...devices['Desktop Safari'], ...webkitTrace},
+    },
+    {name: 'chromium-mobile', testIgnore: [ignored, performance], use: {...devices['Pixel 7']}},
+    {name: 'webkit-mobile', testIgnore: [ignored, performance], retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},
+    // The timed checks, alone: CI gives them a job of their own, so no other test competes for the runner's cores while
+    // they're timed. Run them alone locally too: npm run test:browser -- --project=performance.
+    {name: 'performance', testMatch: performance, use: {...devices['Desktop Chrome']}},
   ],
 })

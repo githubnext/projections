@@ -192,6 +192,63 @@ fn native_go_public_api_reads_a_module_below_the_root() {
 /// when `PROJECTIONS_APIDIFF=1` allows downloading it.
 const APIDIFF: &str = "golang.org/x/exp/cmd/apidiff@v0.0.0-20261014143641-f0251eb4aa3e";
 
+/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, in fields,
+/// methods, a generic alias's argument and an abbreviated constraint among others, and makes
+/// three real changes: a parameter's type, a struct tag that reads `interface{}` and then `any`, and a parameter of a
+/// package whose own type is named `any`. Only the real changes are breaking.
+#[test]
+fn native_go_public_api_compares_any_and_interface_as_one_type() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let go = tool("PROJECTIONS_GO", "go");
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    let fixture = fixtures("go-public-api").join("respelled");
+    let collect_side = |side: &str| {
+        let _ = fs::remove_dir_all(root);
+        copy(&fixture.join(side), root, &[]);
+        let d = definition(
+            "go-public-api",
+            json!({"goPath": go}),
+            json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+        );
+        let extraction = collect(root, &d, true).unwrap();
+        engine("normalize", json!({"extraction":extraction})).unwrap()
+    };
+    let before = collect_side("before");
+    let after = collect_side("after");
+    // The display text keeps each side's spelling; the contract has one.
+    let put = |extraction: &Value| -> Value {
+        items(extraction, "entities")
+            .iter()
+            .find(|entity| entity["label"] == "Put")
+            .cloned()
+            .unwrap()
+    };
+    assert!(
+        put(&before)["data"]["signature"].as_str().unwrap().contains("interface{}"),
+        "{}",
+        put(&before)
+    );
+    assert!(
+        put(&after)["data"]["signature"].as_str().unwrap().contains("any"),
+        "{}",
+        put(&after)
+    );
+    assert_eq!(put(&before)["data"]["contract"], put(&after)["data"]["contract"]);
+    let comparison = api_compatibility(&before, &after);
+    let verdicts = verdicts(&comparison, &before, &after);
+    let mut breaking: Vec<&str> = verdicts
+        .iter()
+        .filter(|(_, level, _)| level == "breaking")
+        .map(|(label, ..)| label.as_str())
+        .collect();
+    breaking.sort_unstable();
+    assert_eq!(breaking, ["Convert", "Encode", "Tagged"], "{verdicts:?}");
+    assert!(!verdicts.iter().any(|(_, level, _)| level == "unknown"), "{verdicts:?}");
+}
+
 /// go-public-api on two real revisions of a module, classified by the
 /// api-compatibility comparator. With `PROJECTIONS_APIDIFF=1`, apidiff runs on
 /// the same pair and must report exactly the changes classified as breaking as

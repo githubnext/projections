@@ -69,8 +69,8 @@
 .pk .pk-table > .pk-table-row + .pk-table-row {
   margin-top: calc(-1 * var(--stroke));
 }
-/* The frame's left edge, drawn by each row's first cell (see the frozen column). */
-.pk .pk-table > .pk-table-row > .pk-table-cell:first-child {
+/* The frame's left edge, drawn by each row's first cell (see the frozen column), a fold's included. */
+.pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
@@ -86,7 +86,7 @@
 .pk .pk-table > .pk-table-row:last-child {
   border-radius: 0 0 var(--projections-radius) var(--projections-radius);
 }
-.pk .pk-table > .pk-table-row:last-child > .pk-table-cell:first-child {
+.pk .pk-table > .pk-table-row:last-child > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
   border-bottom-left-radius: var(--projections-radius);
 }
 .pk .pk-table > .pk-table-head:last-child {
@@ -151,6 +151,29 @@
 .pk .pk-table-fold-cell {
   grid-column: 1 / -1;
   min-width: 0;
+  /* Room for the frame's left edge (its inset shadow), which the button's hover would cover. */
+  padding-left: var(--stroke);
+}
+/*
+ * In a table with a frozen column the frame's left edge stays put when the table scrolls sideways, drawn by each row's
+ * sticky first cell: a fold spans the table, so it draws the edge again in a sticky line of its own, layered with it.
+ */
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell {
+  display: grid;
+}
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell > * {
+  grid-area: 1 / 1;
+}
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell::before {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  grid-area: 1 / 1;
+  width: var(--stroke);
+  margin-left: calc(-1 * var(--stroke));
+  background: var(--pk-table-edge);
+  pointer-events: none;
 }
 .pk .pk-table-fold .pk-fold-button {
   border-block: 0;

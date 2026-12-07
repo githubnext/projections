@@ -30,7 +30,7 @@ impl Runner {
         {
             return Ok(None);
         }
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
@@ -58,6 +58,7 @@ impl Runner {
             build_outputs: Vec::new(),
             files: Some(super::listing::files_list(&own_working)?),
             install_failed: false,
+            unprepared: None,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

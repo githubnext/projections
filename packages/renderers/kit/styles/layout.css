@@ -166,8 +166,9 @@
   margin-inline-start: 0;
 }
 /* A body that isn't a table, such as a card grid or a padded group's body (`padded`), keeps the band's inset from the
-   group's edge. */
-.pk .pk-group > :is(.pk-card-grid, .pk-group-body) {
+   group's edge, a card grid stacked between folds (`Stack`) as well: the folds run across the group, the cards inside. */
+.pk .pk-group > :is(.pk-card-grid, .pk-group-body),
+.pk .pk-group > .pk-stack > .pk-card-grid {
   padding: var(--projections-space-3);
 }
 .pk .pk-card-grid {

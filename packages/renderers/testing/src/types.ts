@@ -415,6 +415,12 @@ export interface CoveredFrame {
   fill?: string
   /** The rule drawing in the kit frame's `::after`: its selector and what it sets there. */
   rule?: string
+  /**
+   * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
+   * box's (without `gap`).
+   */
+  side?: 'left' | 'right'
+  gap?: boolean
 }
 
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */
@@ -553,6 +559,16 @@ export interface CraftReport {
   tables: {table: string; repeated: number; cells: number; example: string}[]
   /** Status words in a unit that no kit band, status cell or chip holds (`data-projections-surface`), by unit and status element. */
   bands: {card: string; status: string}[]
+  /**
+   * Text in the wrong font: code (a path, a handler, a flag, an identifier, an expression or a version) in the UI font,
+   * or several plain words in the monospace font, by unit.
+   */
+  fonts: {
+    kind: 'code' | 'prose'
+    unit: string
+    text: string
+    shape?: 'path' | 'handler' | 'flag' | 'identifier' | 'expression' | 'version'
+  }[]
 }
 
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
@@ -595,6 +611,7 @@ export type CheckId =
   | 'unchecked-surfaces'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
 

@@ -139,17 +139,21 @@ test('progress is acknowledged by the renderer after painting and flow-controlle
 test('table and text views present the same changes and entities', async ({page}) => {
   await open(page, 'before=v1&after=v3&view=table')
   await expect(page.locator('[data-active-view]')).toHaveText('Built-in table view')
-  // Both list the Changes scope's rows: the changes and the items that give them context.
-  const tableIds = await page
+  // Both list the Changes scope's changes; the table lists the unchanged items that give them context besides (here
+  // the one the graph draws to place them), which the text view, stating the changes step by step, leaves out.
+  const tableRows = await page
     .locator('.ph-table-view tbody tr[data-row-id]')
-    .evaluateAll(rows => rows.map(row => row.getAttribute('data-row-id') ?? '').toSorted())
+    .evaluateAll(rows => rows.map(row => ({id: row.getAttribute('data-row-id') ?? '', status: row.getAttribute('data-status')})))
+  const tableIds = new Set(tableRows.map(row => row.id))
   await showAs(page, 'Text')
   await expect(page.locator('[data-active-view]')).toHaveText('Built-in text view')
   const textIds = await page
     .locator('.ph-text-view [data-item-id]')
     .evaluateAll(items => items.map(item => item.getAttribute('data-item-id') ?? '').toSorted())
   expect(textIds.length).toBeGreaterThan(0)
-  expect(textIds).toEqual(tableIds)
+  const contextOnly = tableRows.filter(row => !textIds.includes(row.id))
+  expect(contextOnly.filter(row => row.status !== null && row.status !== 'unchanged')).toEqual([])
+  expect(textIds.filter(id => !tableIds.has(id))).toEqual([])
   await expect(page.locator('.ph-text-view')).toContainText('Removed entity Legacy inventory [legacy].')
 
   await open(page, 'single&after=v2&view=table')

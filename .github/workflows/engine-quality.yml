@@ -1,9 +1,10 @@
 # The weekly full mutation run of the core Engine, the default and rules comparators (.cargo/mutants.toml) and the CLI's
 # structural verification (.cargo/mutants-cli.toml). Coverage and mutation testing of a pull request's diff run in ci.yml
 # (`coverage`, `mutants-diff`), when the change reaches them. The Engine's and default comparator's ~900 mutants take
-# ~10 a minute with --jobs 2; the rules comparator's ~1,800 rebuild an optimized crate and run its slower suites, about
-# 1-2 a minute, so the first configuration takes 16 shards of up to ~100 minutes. The CLI's ~160 rebuild its library
-# alone and run its record and verification tests, two shards of ~30 minutes.
+# ~10 a minute with --jobs 2; the rules comparator's ~1,800 each rebuild an optimized crate and run its slower suites,
+# about one a minute a shard (measured: a shard of ~110 of them took 150 minutes with slice sharding, which keeps one
+# file's mutants together). Round-robin over 20 shards spreads them to ~90 rules mutants and ~45 Engine ones each, about
+# 95 minutes. The CLI's ~160 rebuild its library alone and run its record and verification tests: two shards.
 name: Engine quality
 on:
   schedule:
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -35,7 +36,7 @@ jobs:
         with:
           task: mutants
           configs: .cargo/mutants.toml
-          shard: ${{ matrix.shard }}/16
+          shard: ${{ matrix.shard }}/20
           artifact: mutants-${{ matrix.shard }}
   mutants-cli:
     runs-on: ubuntu-latest

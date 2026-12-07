@@ -107,7 +107,7 @@ pull request that changes a file a cargo-mutants configuration examines
 (`mutants-diff`, both configurations in each of six shards), alongside the main
 check ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). The `Engine quality`
 workflow runs every mutant weekly and on manual dispatch: `.cargo/mutants.toml`
-in 16 shards and `.cargo/mutants-cli.toml` in two.
+in 20 shards and `.cargo/mutants-cli.toml` in two.
 
 ## The CLI's structural verification
 

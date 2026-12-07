@@ -193,8 +193,10 @@ test('the facts come from the repository', () => {
   assert.ok(facts.mutants.examine.includes('packages/cli/src/verification.rs'))
 })
 
-test('TOML arrays skip comments and read either quote', () => {
+test('TOML arrays skip comments, read either quote and end at the first bracket outside a string', () => {
   assert.deepEqual(tomlStrings('a = [\n  # "not this"\n  "x", \'y\',\n]\nb = ["z"]\n', 'a'), ['x', 'y'])
+  assert.deepEqual(tomlStrings('a = ["x[0-9]", \'y]\'] # "not this"\nb = ["z"]\n', 'a'), ['x[0-9]', 'y]'])
+  assert.deepEqual(tomlStrings('b = ["z"]\n', 'a'), [])
 })
 
 test('a renderer grep matches its specs and the tests titled for it alone; inverted, it keeps the rest', () => {

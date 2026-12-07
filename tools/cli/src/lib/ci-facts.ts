@@ -62,9 +62,16 @@ function workspacesNamed(units: readonly Unit[], script: string): string[] {
 
 /** The strings of a TOML array (`key = [...]`), skipping comment lines. */
 export function tomlStrings(text: string, key: string): string[] {
-  const body = new RegExp(`^${key}\\s*=\\s*\\[([\\s\\S]*?)^\\]`, 'm').exec(text)?.[1] ?? ''
-  const lines = body.split('\n').filter(line => !line.trim().startsWith('#'))
-  return [...lines.join('\n').matchAll(/"([^"]*)"|'([^']*)'/gu)].map(match => (match[1] ?? match[2])!)
+  const start = new RegExp(`^${key}\\s*=\\s*\\[`, 'm').exec(text)
+  if (!start) return []
+  // Strings, comments and the closing bracket, in order: the array ends at the first `]` outside a string.
+  const tokens = text.slice(start.index + start[0].length).matchAll(/"([^"]*)"|'([^']*)'|#[^\n]*|\]/gu)
+  const strings: string[] = []
+  for (const [token, double, single] of tokens) {
+    if (token === ']') break
+    if (!token.startsWith('#')) strings.push((double ?? single)!)
+  }
+  return strings
 }
 
 const includes = [

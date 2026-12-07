@@ -171,6 +171,31 @@ test('a value only one version has is one pill, and a changed cell reserves both
   )
 })
 
+test('a column whose font differs between versions sets each side of a change in its own font', () => {
+  const summary = [
+    ...columns,
+    {id: 'summary', label: 'Summary', value: item => item.summary, font: item => (item.summary === 'run()' ? 'code' : 'text')},
+  ]
+  const changed = {
+    id: 's',
+    before: {name: 's', owner: 'x', summary: 'Runs it'},
+    after: {name: 's', owner: 'x', summary: 'run()'},
+    status: 'modified',
+  }
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Jobs', columns: summary, rows: [changed], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  // The old words in the text font, the new code marked as code.
+  assert.match(
+    diff,
+    /<del class="pk-change-pill" data-change="removed"[^>]*><span class="sr-only">was <\/span><span class="pk-label"><span class="pk-breakable">Runs /u,
+  )
+  assert.match(
+    diff,
+    /<ins class="pk-change-pill" data-change="added"[^>]*>(?:(?!<\/ins>).)*<span data-projections-identifier="">(?:(?!<\/ins>).)*run\(\)/u,
+  )
+})
+
 test('the progress modes show the version reached and nothing changed at the endpoints', () => {
   const before = table({progress: 0, emphasis: () => 0})
   assert.doesNotMatch(before, /data-change="/u)

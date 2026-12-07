@@ -5,6 +5,7 @@ import type {EntitySample} from '../../types.js'
 const roundings = 0.5
 /** A scroll smaller than this, in px, is none: floating point's noise, or `-0`. */
 const noScroll = 1e-6
+const settled = (delta: number) => (Math.abs(delta) < noScroll ? 0 : delta)
 
 /**
  * Where items moved between two loads, less how far each was scrolled between them (`scroll`, measured with each, by
@@ -23,11 +24,12 @@ export function shifted(
     const other = off.get(key)
     const [onX, onY] = scrollOn.get(key) ?? [0, 0]
     const [offX, offY] = scrollOff.get(key) ?? [0, 0]
-    const [dx, dy] = [offX - onX, offY - onY]
+    // A delta under `noScroll` is floating point's noise: none, compared exactly.
+    const [dx, dy] = [settled(offX - onX), settled(offY - onY)]
     const [x, y, width, height] = sample.box
     // Samples are rounded to half pixels and scrolls aren't: an axis scrolled between the loads may be off by both
     // roundings; one that didn't scroll, and every size, compare exactly.
-    const near = (a: number, b: number, scrolled: number) => Math.abs(a - b) <= (Math.abs(scrolled) < noScroll ? 0 : roundings)
+    const near = (a: number, b: number, scrolled: number) => Math.abs(a - b) <= (scrolled === 0 ? 0 : roundings)
     if (other && !(near(x - dx, other.box[0], dx) && near(y - dy, other.box[1], dy) && width === other.box[2] && height === other.box[3])) {
       failures.push(
         `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,

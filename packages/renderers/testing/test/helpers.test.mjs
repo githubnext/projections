@@ -307,6 +307,29 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   )
 })
 
+test('stable-layout takes a scroll of floating point noise as none', async () => {
+  let highlighted = false
+  const driver = {
+    async load(_subject, options) {
+      highlighted = options.highlighting === 1
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}, steps: []}
+    },
+    seek: () => Promise.resolve(),
+    state: () => ({selections: []}),
+    async measure(call) {
+      const item = {key: 'a', id: 'a', box: [10, 10, 10, 10], opacity: 1, paint: 'plain', text: 'a', parts: [], categories: {}}
+      if (call === 'samples') return [item]
+      if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
+      // One load scrolled by a ten-millionth of a pixel, the other not at all; the item hasn't moved.
+      if (call === 'scroll') return [['a', [highlighted ? 1e-7 : 0, 0]]]
+      return []
+    },
+    sleep: () => Promise.resolve(),
+  }
+  const [noise] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(noise.status, 'pass', noise.details.join('\n'))
+})
+
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
   // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
   // presents it; an unchanged comparison draws the same card plain and presenting nothing.

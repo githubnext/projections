@@ -25,6 +25,8 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-direct" style="width:900px">direct name<span class="pk-change-status" data-change-status="added" style="margin-left:700px">Added</span></div></div>
       <div style="width:300px;overflow:hidden"><svg width="900" height="40"><g data-entity-id="fixture-svg"><title>a tooltip</title><text x="10" y="20">svg name</text><g data-change-status="added"><text x="800" y="20">Added</text></g></g></svg></div>
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-icon" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" data-change-status="added" style="display:inline-block;width:24px;overflow:hidden;white-space:nowrap"><i style="display:inline-block;width:16px;height:8px;background:currentColor"></i><span style="margin-left:40px">Added</span></span></div></div>
+      <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-segmented" style="display:flex;width:900px"><span style="flex:none;width:600px;white-space:nowrap"><span>name</span><span style="margin-left:500px">rest</span></span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
+      <div style="width:300px;overflow:hidden;transform:scale(0.5);transform-origin:0 0"><div data-entity-id="fixture-scaled" style="display:flex;width:600px"><span style="flex:none;width:400px">name</span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
       <style>.fixture-generated::before { content: 'Added' }</style>
       <div style="width:300px"><div data-entity-id="fixture-generated" style="width:280px">generated name <span class="pk-change-status fixture-generated" data-change-status="added" aria-label="Added"></span></div></div>`
     body.prepend(fixture)
@@ -40,6 +42,10 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   expect(texts.get('fixture-svg')?.outOfView).toEqual(['Added'])
   // An icon in view doesn't stand for words out of it.
   expect(texts.get('fixture-icon')?.outOfView).toEqual(['Added'])
+  // A name cut at the edge, its last segment out of view with its status, is the reader's to scroll.
+  expect(texts.get('fixture-segmented')?.outOfView ?? []).toEqual([])
+  // In a box drawn at half its size, past its padding edge as drawn, the status is out of view.
+  expect(texts.get('fixture-scaled')?.outOfView).toEqual(['Added'])
   // Words only generated (\`::before\`) can't be measured, so they are never called out of view.
   expect(texts.get('fixture-generated')?.outOfView ?? []).toEqual([])
 })

@@ -10,6 +10,9 @@ export function hiddenWithin(part: Element, element: Element): boolean {
   return visuallyHidden(element, getComputedStyle(element))
 }
 
+/** How much a box is drawn scaled from its layout along one axis: 1 when it has no laid-out size. */
+const scaleOf = (drawn: number, laidOut: number) => (laidOut > 0 ? drawn / laidOut : 1)
+
 /**
  * How much of a box shows where it is, as a fraction: the box cut to every box from `from` out that clips or scrolls its
  * overflow (at that box's padding edge). The page's own scrolling is the reader's, so the viewport doesn't cut.
@@ -19,13 +22,16 @@ function shownOf(box: DOMRect, from: Element | null): number {
   for (let node = from; node && node !== document.documentElement; node = node.parentElement) {
     const style = getComputedStyle(node)
     const outer = node.getBoundingClientRect()
+    // Its padding edge as drawn: client sizes are its layout's, which a transform may scale.
+    const [sx, sy] =
+      node instanceof HTMLElement ? [scaleOf(outer.width, node.offsetWidth), scaleOf(outer.height, node.offsetHeight)] : [1, 1]
     if (style.overflowX !== 'visible') {
-      left = Math.max(left, outer.left + node.clientLeft)
-      right = Math.min(right, outer.left + node.clientLeft + node.clientWidth)
+      left = Math.max(left, outer.left + node.clientLeft * sx)
+      right = Math.min(right, outer.left + (node.clientLeft + node.clientWidth) * sx)
     }
     if (style.overflowY !== 'visible') {
-      top = Math.max(top, outer.top + node.clientTop)
-      bottom = Math.min(bottom, outer.top + node.clientTop + node.clientHeight)
+      top = Math.max(top, outer.top + node.clientTop * sy)
+      bottom = Math.min(bottom, outer.top + (node.clientTop + node.clientHeight) * sy)
     }
   }
   const area = box.width * box.height
@@ -39,21 +45,32 @@ function textShown(text: Text): number {
   return shownOf(range.getBoundingClientRect(), text.parentElement)
 }
 
+/** Whether a text node is painted text of the entity's own, outside its status parts and nested entities. */
+function ownText(node: Node, element: Element, parts: readonly Element[]): node is Text {
+  const holder = node.parentElement
+  if (!(node instanceof Text) || !holder || node.data.trim() === '' || holder.closest('title, desc, style, script')) return false
+  if (holder.closest('[data-entity-id]') !== element || parts.some(part => part.contains(holder))) return false
+  return visible(holder) && !hiddenWithin(holder, element)
+}
+
 /**
- * The text that names an entity: its first painted run of text outside its status parts and nested entities (a table
- * row's heading, a card's title, or text of the entity's own). A tooltip (`<title>`) or text only for assistive
- * technology isn't painted.
+ * The text that names an entity: every painted run of the label its first painted run of text is in (a table row's
+ * heading, a card's title, or text of the entity's own), outside its status parts and nested entities, so a name broken
+ * into segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or text only for assistive technology isn't
+ * painted.
  */
-function nameOf(element: Element, parts: readonly Element[]): Text | undefined {
+function nameOf(element: Element, parts: readonly Element[]): Text[] {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const holder = node.parentElement
-    if (!(node instanceof Text) || !holder || node.data.trim() === '' || holder.closest('title, desc, style, script')) continue
-    if (holder.closest('[data-entity-id]') !== element || parts.some(part => part.contains(holder))) continue
-    if (!visible(holder) || hiddenWithin(holder, element)) continue
-    return node
-  }
-  return undefined
+  let first: Text | undefined
+  for (let node = walker.nextNode(); node && !first; node = walker.nextNode()) if (ownText(node, element, parts)) first = node
+  if (!first) return []
+  // The label: the nearest box around the first run that isn't laid out inline.
+  let label: Element = first.parentElement ?? element
+  while (label !== element && getComputedStyle(label).display.startsWith('inline') && label.parentElement) label = label.parentElement
+  const runs: Text[] = []
+  const within = document.createTreeWalker(label, NodeFilter.SHOW_TEXT)
+  for (let node = within.nextNode(); node; node = within.nextNode()) if (ownText(node, element, parts)) runs.push(node)
+  return runs
 }
 
 /** A name this much in view shows whole: a hundredth less allows for edges that fall between pixels. */
@@ -66,8 +83,8 @@ const noneInView = 0.01
  * the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
  */
 export function outOfViewStatus(element: Element, parts: readonly Element[]): string[] {
-  const name = parts.length ? nameOf(element, parts) : undefined
-  if (!name || textShown(name) < wholeInView) return []
+  const name = parts.length ? nameOf(element, parts) : []
+  if (!name.length || name.some(run => textShown(run) < wholeInView)) return []
   return parts.flatMap(part => {
     const text = paintOf(part).text
     const shown = text === '' ? undefined : wordsShown(part)

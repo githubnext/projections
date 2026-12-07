@@ -7,10 +7,9 @@ import {isChanged} from '../emphasis.js'
 import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
-import {ValueChange} from './diff-components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
-import {CellReserve, ValuePill} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -105,8 +104,9 @@ export function Row<T>({
             ? column.changed(row.before, row.after)
             : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
         let content: ReactNode
-        if (differs && diff) content = <ValueChange layout="inline" code={code} before={toned(row.before!)} after={toned(row.after!)} />
-        else if (differs && emphasis > 0)
+        if (differs && diff) {
+          content = <CellChange row={row} column={column} toned={toned} />
+        } else if (differs && emphasis > 0)
         // The version shown, as a pill in its side's hue while the change is emphasized; at the endpoints, plain text
         // exactly as an unchanged cell draws it.
         {

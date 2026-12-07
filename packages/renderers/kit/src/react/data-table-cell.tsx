@@ -1,6 +1,10 @@
 // Parts of a data table's cell outside the diff: a version as a pill, and the versions it reserves room for.
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {ValueChange} from './diff-components.js'
+import type {DataTableColumn} from './data-table.js'
+import {codeCell} from './data-table-font.js'
+import type {TableRow} from '../table.js'
 
 /**
  * A version as a pill in its side's hue while its change is emphasized, in its own font; as `room`, the same box
@@ -64,5 +68,24 @@ export function CellReserve({
         </span>
       )}
     </span>
+  )
+}
+
+/**
+ * A changed cell in the diff: its old and new versions, each in its own font (`codeCell`). When both are in one font,
+ * the pills' labels take it; when they differ, each version's code is marked on its own.
+ */
+export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: DataTableColumn<T>; toned: (version: T) => ReactNode}) {
+  if (row.before === undefined || row.after === undefined) return null
+  const [codeBefore, codeAfter] = [codeCell(column, row.before), codeCell(column, row.after)]
+  const one = codeBefore === codeAfter
+  const side = (value: ReactNode, code: boolean) => (one || !code ? value : <span {...identifierAttributes}>{value}</span>)
+  return (
+    <ValueChange
+      layout="inline"
+      code={one && codeBefore}
+      before={side(toned(row.before), codeBefore)}
+      after={side(toned(row.after), codeAfter)}
+    />
   )
 }

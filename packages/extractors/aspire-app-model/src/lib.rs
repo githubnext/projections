@@ -15,11 +15,13 @@ mod lexer;
 mod model;
 mod msbuild;
 mod parse;
+mod scope;
 
 use anyhow::{Context as _, Result};
 use constants::Constants;
 use model::AppHost;
 use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, basename, globs, parent};
+pub use scope::scope;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 

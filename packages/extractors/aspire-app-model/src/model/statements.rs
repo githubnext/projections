@@ -31,6 +31,9 @@ impl Evaluator<'_, '_> {
                     if head.first().is_some_and(|t| t.keyword("using")) {
                         self.statement(head);
                     }
+                    if head.first().is_some_and(|t| t.keyword("foreach")) {
+                        self.foreach(head);
+                    }
                     self.conditional += usize::from(conditional);
                     let returned = self.items(body);
                     self.conditional -= usize::from(conditional);
@@ -55,6 +58,9 @@ impl Evaluator<'_, '_> {
                 && tokens.get(1).is_some_and(|t| t.is("("))
             {
                 let close = parse::closing(tokens, 1)?;
+                if first.keyword("foreach") {
+                    self.foreach(tokens);
+                }
                 conditional |= !first.keyword("using") && !first.keyword("lock") && !first.keyword("fixed");
                 tokens = &tokens[close + 1..];
             } else if first.keyword("else") {
@@ -140,6 +146,22 @@ impl Evaluator<'_, '_> {
             }
         }
         None
+    }
+
+    /// Binds a `foreach` loop's variable (`foreach (var database in databases)`) to each element it iterates.
+    fn foreach(&mut self, head: &[Token]) {
+        let Some(close) = parse::closing(head, 1) else {
+            return;
+        };
+        let inner = &head[2..close];
+        let Some(at) = inner.iter().position(|t| t.keyword("in")) else {
+            return;
+        };
+        let collection = self.eval(&parse::expression(&inner[at + 1..]));
+        // A deconstruction (`var (name, value)`) binds nothing it can follow.
+        if let Some(name) = inner[..at].last().and_then(Token::ident) {
+            self.bind(name, super::objects::elements(collection));
+        }
     }
 
     /// Binds `name`; under a condition, to what it held or this, since either path may run.

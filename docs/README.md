@@ -115,6 +115,7 @@ single renderer and comparator can work for all of them:
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),
   [what CI runs for what](maintainers/ci-plan.md),
+  [flaky tests](maintainers/flaky-tests.md),
   [dependency advisories](maintainers/dependency-advisories.md), and
   [developing the VS Code extension](maintainers/vscode-extension.md).
 

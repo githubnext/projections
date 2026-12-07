@@ -43,6 +43,7 @@ export function CommandPalette({
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<Element | null>(null)
   const id = useId()
   const shown = useMemo(() => commands.filter(command => !command.disabled && matches(command, query)), [commands, query])
@@ -59,8 +60,16 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) return undefined
     returnFocus.current = document.activeElement
-    requestAnimationFrame(() => input.current?.focus())
+    const focusInput = () => input.current?.focus()
+    requestAnimationFrame(focusInput)
+    // A modal keeps focus while it is open. A menu that closed just before it opened returns focus to its button a task
+    // after it unmounts, which can be after the palette took focus.
+    const keep = (event: FocusEvent) => {
+      if (!(event.target instanceof Node && dialog.current?.contains(event.target))) focusInput()
+    }
+    document.addEventListener('focusin', keep)
     return () => {
+      document.removeEventListener('focusin', keep)
       ;(returnFocus.current as HTMLElement | null)?.focus()
     }
   }, [open])
@@ -85,6 +94,7 @@ export function CommandPalette({
         }}
       >
         <div
+          ref={dialog}
           role="dialog"
           aria-modal="true"
           aria-label="Command palette"

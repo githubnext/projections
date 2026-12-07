@@ -1,0 +1,42 @@
+# Flaky tests
+
+No suite retries a failed test to hide it. The one exception is the renderer
+harness's WebKit on Apple silicon, which retries a failed test once for its Wasm
+tier-up bug. A test that fails and then passes on the same commit is a bug in
+the test or in the code it tests.
+
+## Finding them
+
+CI's history shows them without running anything. Look for a job that failed and
+then passed on a re-run of the same run, or that failed on `main` and passed on
+the next push with no related change.
+`gh api repos/githubnext/projections/actions/runs/<id>/jobs?filter=all` lists
+every attempt's jobs. Each job's log names its failed tests: Playwright's
+`1) [project] › file:line › title` lines and cargo-nextest's `FAIL [` lines.
+
+## Reproducing them
+
+Repeat the test alone, then under the load CI puts on it. In CI, a 2-core runner
+runs two Playwright workers:
+
+- Playwright's `--repeat-each 20` with `--workers 2`, beside a busy CPU.
+- Chromium with its CPU throttled: `Emulation.setCPUThrottlingRate` through a
+  CDP session (`page.context().newCDPSession(page)`). This turns a timing flake
+  into a failure that happens every run, which makes a good regression test.
+
+Prove a fix with a fresh 20× repeat that passes, and show that the regression
+test fails without the fix.
+
+## Causes so far
+
+- **Motion on the wall clock.** A move timed by `requestAnimationFrame`
+  timestamps jumps most of its way after one slow frame. A move advances by at
+  most a bounded step each painted frame, and renders its step in that frame.
+- **Focus taken back late.** A Radix menu returns focus to its button in a task
+  after it closes. An `aria-modal` dialog that opens just after it must keep
+  focus inside itself.
+- **A port found free, then used later.** By the time it's used, it may be
+  another test's. Find it free just before it's used.
+- **Time budgets with little slack.** An expiry 200 ms apart from the test's
+  next step, or a job a minute inside its limit, fails on a loaded runner. Leave
+  room, and poll for a condition instead of sleeping a fixed time.

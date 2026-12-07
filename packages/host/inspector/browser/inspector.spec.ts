@@ -1563,6 +1563,10 @@ test('the command palette input has no focus ring; the active command row is hig
     const palette = page.getByRole('dialog', {name: 'Command palette'})
     const input = palette.getByRole('combobox', {name: 'Command'})
     await expect(input).toBeFocused()
+    // Focus that lands outside the open palette, as the Settings menu returns it to its button a task after closing,
+    // comes back to its input.
+    await page.locator('button[aria-label="Settings"]').first().focus()
+    await expect(input).toBeFocused()
     await page.keyboard.press('ArrowDown')
     expect(await input.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('none')
     const active = palette.locator('[role="option"][aria-selected="true"]')

@@ -725,9 +725,11 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
         "{}",
         String::from_utf8_lossy(&refused.stderr)
     );
-    // Asked for a free one, it listens there, keeping its token, and keeps that port for the next start.
-    let moved = show(&["--port", &other.to_string()]);
-    assert_eq!(port_of(&moved), (other, port_of(&second).1));
+    // Asked for a free one, it listens there, keeping its token, and keeps that port for the next start. Found free just
+    // now: `other`, free a while ago, may since be another test's.
+    let free = free_port();
+    let moved = show(&["--port", &free.to_string()]);
+    assert_eq!(port_of(&moved), (free, port_of(&second).1));
     assert!(projections(&["view", "stop"]).status.success());
     assert_eq!(show(&[]), moved);
     assert!(projections(&["view", "stop"]).status.success());

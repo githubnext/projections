@@ -447,7 +447,8 @@ jobs:
           retention-days: 7
   # WebKit on macOS, the platform Safari runs on: the renderer harness's desktop WebKit project, which runs on Linux
   # WebKit in `browser`. Its tests take about an hour on a macOS runner, whose speed varies, after a 13-minute
-  # build: three shards keep each job inside its limit. As in `browser`, each file's tests are dealt in turn between
+  # build: three shards take 30-40 minutes each, but a slow runner's reached 49, so they get the hour `browser` jobs
+  # get. As in `browser`, each file's tests are dealt in turn between
   # them: Playwright's own shards gave the first the renderers' specs (29 minutes of tests) and the others the
   # harness's, which mostly skip outside desktop Chromium (12 and 19). Like `browser`, it leaves the other
   # renderers' tests out for a change to renderers alone.
@@ -455,7 +456,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser-macos != '[]'
     name: browser-macos (${{ matrix.name }})
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

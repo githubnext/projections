@@ -196,7 +196,9 @@ impl Fixture {
     }
 
     pub(super) async fn finished(&self, id: &str) -> Value {
-        timeout(Duration::from_secs(10), async {
+        // A job runs an extractor process or a comparison: on a loaded CI runner (Windows and macOS above all) that can
+        // take far longer than on a workstation.
+        timeout(Duration::from_secs(60), async {
             loop {
                 let response = self.request("GET", &format!("/api/jobs/{id}"), self.auth(), b"").await;
                 assert_eq!(response.status, 200);
@@ -208,7 +210,7 @@ impl Fixture {
             }
         })
         .await
-        .unwrap()
+        .unwrap_or_else(|_| panic!("job {id} still running after 60 s"))
     }
 
     pub(super) async fn close(self) {

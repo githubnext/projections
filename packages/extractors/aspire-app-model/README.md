@@ -18,10 +18,11 @@ entity as a boundary around its resources.
 
 ## Inputs
 
-| Input     | Meaning                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `include` | Globs selecting the `.cs` files to read; default every `.cs` file                                  |
-| `exclude` | Globs to skip, for example `["samples/**"]`; `bin` and `obj` directories (build output) always are |
+| Input          | Meaning                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `include`      | Globs selecting the `.cs` files to read; default every `.cs` file                                  |
+| `exclude`      | Globs to skip, for example `["samples/**"]`; `bin` and `obj` directories (build output) always are |
+| `includeTests` | `true` to read AppHosts in test projects too; by default they are skipped                          |
 
 No input needs `--trust`. A revision without an AppHost is `absent`.
 
@@ -45,20 +46,37 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    the builder or on a resource whose name argument is a constant string is a
    resource (`kinds.rs` names its kind from the method); variables hold
    builders, resources, constant strings or a resource's endpoint
-   (`api.GetEndpoint("https")`). A call to a method the same file declares is
-   followed with its parameters bound to the arguments (and defaults), up to 16
-   calls deep (a local function also sees its declaring method's locals). A
-   resource added more than once (in both branches of an `if`) is one entity.
-   Statements under `if`, `else`, `switch` or a loop mark what they add as
-   conditional, and so does what follows a `return` under a condition in a
-   helper. A value a condition chooses (a variable assigned in a branch,
-   `a ? b : c`, a helper's different returns) is every alternative, and a
-   reference to it is a conditional relationship to each. A `Main` method runs
-   as the entry point; other methods run only when called.
+   (`api.GetEndpoint("https")`). A name that isn't a variable may be a `const`
+   string field (`Services.WebApi`, or `WebApi` in its own file or through
+   `using static`) that the AppHost's project, or a project its project file
+   references, declares (`constants.rs`), concatenations of them included. A
+   call to a method the AppHost's project declares (in the same file, else in
+   another of its `.cs` files that names `IDistributedApplicationBuilder` or
+   `IResourceBuilder`; a C# 14 `extension(… builder)` block's members extend its
+   receiver) is followed, read in its own file, with its parameters bound to the
+   arguments (and defaults), up to 16 calls deep (a local function also sees its
+   declaring method's locals). A resource added more than once (in both branches
+   of an `if`) is one entity. Statements under `if`, `else`, `switch` or a loop
+   mark what they add as conditional, and so does what follows a `return` under
+   a condition in a helper. A value a condition chooses (a variable assigned in
+   a branch, `a ? b : c`, a helper's different returns) is every alternative,
+   and a reference to it is a conditional relationship to each. A `Main` method
+   runs as the entry point, and so does any other method that calls
+   `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
+   test fixture's instance method); other methods run only when called. A
+   project named by its directory (`AddProject("api", "../Api")`) is the one
+   project file there, as its `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`
    relationships, each with the calls that make it in `data.via`.
+
+An AppHost in a test project is skipped unless `includeTests` is set
+(`msbuild.rs`): a project file that sets `IsTestProject` or references a test
+SDK or framework (`Microsoft.NET.Test.Sdk`, xUnit, NUnit, MSTest, TUnit,
+`Aspire.Hosting.Testing`), or a directory named `test` or `tests` (or ending
+`.Tests`, `.UnitTests` and the like). Their fixtures build throwaway
+`DistributedApplication`s that aren't the application's.
 
 What needs the program to run (a computed name, a call whose receiver or
 argument isn't traced to a resource) is recorded in `metadata.unresolved` as
@@ -83,4 +101,5 @@ AppHost (`tests/fixtures/shop`) before and after a change that adds ordering
 through helper extension methods. Its extractions are goldens
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Aspire
 scenario. `tests/fixtures/file-based` is a file-based AppHost with `#:project`
-directives.
+directives, and `tests/fixtures/shared-names` names its resources with a shared
+project's constants beside two test fixtures.

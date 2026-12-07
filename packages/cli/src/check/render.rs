@@ -5,7 +5,7 @@ use super::{
     failed,
     projection::{Checker, Rendered},
     scenarios::write_scenarios,
-    stage::{Scenarios, renderer_checks},
+    stage::{Scenarios, Timeouts, renderer_checks},
     step,
 };
 use crate::{assets, browser, fixtures, runtime::DefinitionSource, snapshot};
@@ -104,7 +104,10 @@ impl Checker<'_> {
             },
             (executable, self.options.sandbox),
             &self.browsers,
-            self.options.timeout,
+            Timeouts {
+                given: self.options.timeout,
+                scenarios: &loaded.value["scenarios"],
+            },
             self.options.cancel.clone(),
         )
         .await
@@ -155,7 +158,11 @@ impl Checker<'_> {
                 browser: executable.to_path_buf(),
                 transport: browser::Transport::default(),
                 sandbox: self.options.sandbox,
-                timeout: self.options.timeout,
+                // Never less than the checks' own time, which --png had before it grew with the document.
+                timeout: self
+                    .options
+                    .timeout
+                    .unwrap_or_else(|| snapshot::paint_timeout(document).max(super::stage::CHECKS_TIMEOUT)),
                 cancel: self.options.cancel.clone(),
             },
             &self.browsers,

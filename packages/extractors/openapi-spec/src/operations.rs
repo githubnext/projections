@@ -6,7 +6,7 @@
 
 use crate::document::Document;
 use crate::messages::{body, located_text, parameters, responses};
-use crate::{attributes, evidence, id_part, security};
+use crate::{attributes, evidence, headers, id_part, security};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -98,6 +98,7 @@ pub fn operations(document: &Document, source: &str) -> Vec<Value> {
 fn entity(document: &Document, operation: &Operation, id: String, source: &str) -> Value {
     document.take_details();
     let signature = signature(document, operation);
+    let headers = headers::of_operation(document, operation.operation);
     let details = document.take_details();
     let mut data = json!({
         "signature": signature,
@@ -123,7 +124,7 @@ fn entity(document: &Document, operation: &Operation, id: String, source: &str) 
     });
     attributes::set(
         &mut data,
-        attributes::attributes(security, document.extensions(operation.operation), details),
+        attributes::attributes(security, headers, document.extensions(operation.operation), details),
     );
     json!({
         "id": id,

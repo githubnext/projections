@@ -220,11 +220,11 @@ test('a value change is the old value struck through in a removed pill, then the
   assert.match(markup, /data-layout="stacked"/u)
   assert.match(
     markup,
-    /<del class="pk-change-pill" data-change="removed"><span class="sr-only">was <\/span><span class="pk-label">enforce<\/span><\/del>/u,
+    /<del class="pk-change-pill" data-change="removed"><span class="sr-only">was <\/span><span class="pk-label"><span class="pk-breakable">enforce<\/span><\/span><\/del>/u,
   )
   assert.match(
     markup,
-    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">, now <\/span><span class="pk-label">monitor<\/span><\/ins>/u,
+    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">, now <\/span><span class="pk-label"><span class="pk-breakable">monitor<\/span><\/span><\/ins>/u,
   )
   const inline = html(createElement(ValueChange, {before: 'a', after: 'b', layout: 'inline'}))
   assert.match(inline, /<span class="pk-value-arrow pk-label" aria-hidden="true">→<\/span>/u)

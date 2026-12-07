@@ -94,7 +94,7 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
         sandbox: crate::browser::Sandbox::from_environment(),
         png: None,
         from: None,
-        timeout: Duration::from_secs(60),
+        timeout: Some(Duration::from_secs(60)),
         cancel: runner.cancel.clone(),
         update: false,
         coverage: false,

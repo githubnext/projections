@@ -54,7 +54,7 @@ pub struct Explore {
 pub async fn explore(directory: &Path, args: Explore) -> Result<()> {
     let runner = Runner::at_checkout(directory.to_path_buf(), false);
     let root = runner.repository_root()?;
-    let candidates = crate::explore::candidates(&runner, &root)?;
+    let candidates = crate::explore::requested(&runner, &root, &args.projections)?;
     if args.sweep {
         return explore_sweep(&root, args, candidates);
     }

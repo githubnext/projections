@@ -1,12 +1,18 @@
 //! `django-schema` and `django-migrations` proposals need Django: a
 //! `models.py` or `migrations/` package alone is any Python package's module of
 //! that name. The project must have a `manage.py` or a Python dependency
-//! manifest that names Django. A `django-schema` proposal's settings module is
-//! the one the project's `manage.py`, `wsgi.py` or `asgi.py` names, when the
-//! extractor can import it from the project's root; otherwise the proposal
-//! needs `inputs.settings` set, never the template's placeholder. A
-//! `django-migrations` proposal's `inputs.userModel` is the
-//! `AUTH_USER_MODEL` the project's settings set, when they set one.
+//! manifest that names Django. Where the project has migrations, explore
+//! proposes `django-migrations`, which reads them without Python, and
+//! `django-schema`, which runs the project, only when asked
+//! ([`prefer_migrations`]), unless its only migrations are test apps'. A `django-migrations` proposal's
+//! `inputs.userModel` is the `AUTH_USER_MODEL` the project's settings set,
+//! when they set one; a `django-schema` proposal's settings, import root and
+//! environment are [`settings`]' and [`environment`]'s.
+
+mod environment;
+mod settings;
+#[cfg(test)]
+mod tests;
 
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -38,39 +44,69 @@ fn uses_django(root: &Path, files: &[String]) -> bool {
     })
 }
 
-/// Prepares a `django-schema` proposal for the project in the repository at
-/// `root`, whose files are `files`: sets `inputs.settings` to the one settings
-/// module its entry points name, or returns the configuration it needs; and a
-/// `django-migrations` one's `inputs.userModel`. Nothing for any other
-/// extractor.
-pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, files: &[String]) -> Vec<Value> {
-    if extractor == MIGRATIONS {
-        return user_model(definition, root, files);
-    }
-    if extractor != EXTRACTOR {
-        return Vec::new();
-    }
-    if let Some(inputs) = definition["inputs"].as_object_mut() {
-        inputs.remove("settings");
-    }
-    let named = settings(&crate::project::directory(root), files);
-    let importable: Vec<&String> = named.iter().filter(|module| importable(module, files)).collect();
-    let message = match (importable.as_slice(), named.len()) {
-        ([module], _) => {
-            definition["inputs"]["settings"] = json!(module);
-            return Vec::new();
+/// The project's files, as explore lists them: outside ignored directories and those `.gitattributes` marks
+/// (`files`); outside ignored directories and vendored ones, generated ones included (`subjects`); and every one
+/// (`every`). Each is sorted.
+pub(super) struct Listing<'a> {
+    pub(super) files: &'a [String],
+    pub(super) subjects: &'a [String],
+    pub(super) every: &'a [String],
+}
+
+/// Prepares a proposal for the project in the repository at `root`, whose files `listing` lists: a `django-schema`
+/// one's settings module, import root, Python and the prepare step its environment needs, or a `django-migrations`
+/// one's `inputs.userModel`. Returns what else it needs; nothing for any other extractor.
+pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, listing: &Listing) -> Vec<Value> {
+    let files = listing.files;
+    match extractor {
+        MIGRATIONS => user_model(definition, root, files),
+        EXTRACTOR => {
+            let mut needs = settings::prepare(definition, root, files, listing.subjects, listing.every);
+            needs.extend(environment::prepare(definition, root, files));
+            needs
         }
-        ([], 0) => "no manage.py, wsgi.py or asgi.py names a settings module: set inputs.settings to the Django settings module, such as mysite.settings".to_owned(),
-        ([], _) => format!(
-            "the settings module the project names ({}) can't be imported from its root, where the extractor runs: set inputs.settings to the module's path from the root",
-            named.iter().cloned().collect::<Vec<_>>().join(", ")
-        ),
-        (several, _) => format!(
-            "the project names several settings modules ({}): set inputs.settings to the one to read",
-            several.iter().map(|module| module.as_str()).collect::<Vec<_>>().join(", ")
-        ),
+        _ => Vec::new(),
+    }
+}
+
+/// A `django-schema` candidate prepared as explore prepares one it proposes, when `requested` names it but explore
+/// found no models to propose it for (a project of Django's own apps only, say): its needs then say what it lacks,
+/// rather than adopt writing the template's placeholder settings.
+pub(super) fn named(candidates: &mut Vec<Value>, requested: &[String], root: &Path, listing: &Listing) {
+    if !requested.iter().any(|id| id == EXTRACTOR) || candidates.iter().any(|candidate| candidate["id"] == EXTRACTOR) {
+        return;
+    }
+    let catalog = crate::extractors::catalog();
+    let Some(descriptor) = catalog["extractors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|descriptor| descriptor["id"] == EXTRACTOR)
+    else {
+        return;
     };
-    vec![json!({"kind": "configuration", "message": message})]
+    let mut definition = descriptor["template"].clone();
+    let needs = prepare(&mut definition, EXTRACTOR, root, listing);
+    let basis = json!({"named": true, "count": 0, "examples": []});
+    let mut candidate = super::candidate(descriptor, EXTRACTOR, basis, None, definition);
+    if !needs.is_empty() {
+        candidate["needs"] = json!(needs);
+    }
+    candidates.push(candidate);
+}
+
+/// Keeps one Django schema proposal per project: `django-migrations`, which reads the committed migrations, where the
+/// project has them; `django-schema`, which runs the project, only where it has none, where `requested` names it, or
+/// where a definition already adopts it. Migrations count only in apps `django-migrations` reads by default among
+/// `subjects`: those of test, fixture, example and vendored apps alone leave `django-schema` proposed.
+pub(super) fn prefer_migrations(candidates: &mut Vec<Value>, requested: &[String], subjects: &[String]) {
+    if requested.iter().any(|id| id == EXTRACTOR)
+        || !candidates.iter().any(|candidate| candidate["extractor"] == MIGRATIONS)
+        || projections_extractor_catalog::django_app_labels(subjects, |_| None).is_empty()
+    {
+        return;
+    }
+    candidates.retain(|candidate| candidate["extractor"] != EXTRACTOR || candidate["adopted"].is_string());
 }
 
 /// Sets a `django-migrations` proposal's `inputs.userModel` to the
@@ -105,27 +141,6 @@ fn user_model(definition: &mut Value, root: &Path, files: &[String]) -> Vec<Valu
     }
 }
 
-/// The settings modules the project's `manage.py`, `wsgi.py` and `asgi.py` files name for `DJANGO_SETTINGS_MODULE`.
-fn settings(project: &Path, files: &[String]) -> BTreeSet<String> {
-    static NAMED: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(r#"DJANGO_SETTINGS_MODULE['"]\s*(?:,|\]\s*=)\s*['"]([A-Za-z_][\w.]*)['"]"#).expect("valid pattern")
-    });
-    files
-        .iter()
-        .filter(|file| matches!(file.rsplit('/').next(), Some("manage.py" | "wsgi.py" | "asgi.py")))
-        .filter_map(|file| read(&project.join(file)))
-        .flat_map(|text| NAMED.captures_iter(&text).map(|found| found[1].to_owned()).collect::<Vec<_>>())
-        .collect()
-}
-
-/// Whether the module `module` is one of `files`: Python imports it from the project's root.
-fn importable(module: &str, files: &[String]) -> bool {
-    let path = module.replace('.', "/");
-    files
-        .iter()
-        .any(|file| *file == format!("{path}.py") || *file == format!("{path}/__init__.py"))
-}
-
 /// Whether `file` (named `name`) declares Python dependencies.
 fn manifest(file: &str, name: &str) -> bool {
     ["pyproject.toml", "setup.py", "setup.cfg", "Pipfile"].contains(&name)
@@ -142,143 +157,4 @@ fn read(path: &Path) -> Option<String> {
     let mut text = String::new();
     std::fs::File::open(path).ok()?.take(MAX_MANIFEST).read_to_string(&mut text).ok()?;
     Some(text)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{excluded, prepare, uses_django};
-    use serde_json::json;
-    use std::fs;
-
-    #[test]
-    fn settings_are_the_module_the_project_names_never_a_placeholder() {
-        let root = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let path = root.path().join(path);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-        };
-        let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
-        let template = || json!({"id": "django-schema", "extractor": "django-schema", "inputs": {"settings": "app.settings"}});
-        write(
-            "manage.py",
-            "def main():\n    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'shop.settings.dev')\n",
-        );
-        let mut definition = template();
-        let project = files(&["manage.py", "shop/settings/dev.py", "shop/orders/models.py"]);
-        assert!(prepare(&mut definition, "django-schema", root.path(), &project).is_empty());
-        assert_eq!(definition["inputs"], json!({"settings": "shop.settings.dev"}));
-
-        // A module the extractor can't import from the root, or none named, needs setting; the placeholder never stays.
-        let mut definition = template();
-        let needs = prepare(
-            &mut definition,
-            "django-schema",
-            root.path(),
-            &files(&["manage.py", "src/shop/settings/dev.py"]),
-        );
-        assert_eq!(definition["inputs"], json!({}));
-        assert_eq!(needs[0]["kind"], "configuration");
-        assert!(
-            needs[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("(shop.settings.dev) can't be imported"),
-            "{needs:?}"
-        );
-        let needs = prepare(
-            &mut template(),
-            "django-schema",
-            root.path(),
-            &files(&["requirements.txt", "app/models.py"]),
-        );
-        assert!(needs[0]["message"].as_str().unwrap().starts_with("no manage.py"), "{needs:?}");
-
-        // Several the project can import: it says which.
-        write("asgi.py", "os.environ[\"DJANGO_SETTINGS_MODULE\"] = \"shop.settings.prod\"\n");
-        let several = files(&["asgi.py", "manage.py", "shop/settings/dev.py", "shop/settings/prod.py"]);
-        let needs = prepare(&mut template(), "django-schema", root.path(), &several);
-        assert!(
-            needs[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("(shop.settings.dev, shop.settings.prod)"),
-            "{needs:?}"
-        );
-        assert!(prepare(&mut template(), "prisma-schema", root.path(), &several).is_empty());
-    }
-
-    #[test]
-    fn django_needs_a_manage_py_or_a_manifest_that_names_it() {
-        let root = tempfile::tempdir().unwrap();
-        let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
-        fs::write(root.path().join("pyproject.toml"), "[project]\ndependencies = [\"typer\"]\n").unwrap();
-        assert!(!uses_django(root.path(), &files(&["pyproject.toml", "src/app/models.py"])));
-        assert!(excluded(
-            "django-schema",
-            root.path(),
-            &files(&["pyproject.toml", "src/app/models.py"])
-        ));
-        assert!(!excluded("prisma-schema", root.path(), &files(&["pyproject.toml"])));
-        assert!(uses_django(root.path(), &files(&["src/manage.py", "src/app/models.py"])));
-        fs::create_dir(root.path().join("requirements")).unwrap();
-        fs::write(root.path().join("requirements/base.txt"), "Django>=5.0\n").unwrap();
-        assert!(uses_django(root.path(), &files(&["requirements/base.txt", "app/models.py"])));
-        fs::write(
-            root.path().join("pyproject.toml"),
-            "dependencies = [\"django-environ\", \"Django~=5.1\"]\n",
-        )
-        .unwrap();
-        assert!(uses_django(root.path(), &files(&["pyproject.toml"])));
-    }
-
-    #[test]
-    fn migrations_read_the_user_model_the_settings_set() {
-        let root = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let path = root.path().join(path);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-        };
-        let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
-        let template = || json!({"id": "django-migrations", "extractor": "django-migrations"});
-        write("shop/settings/base.py", "AUTH_USER_MODEL = \"accounts.Customer\"\n");
-        write("shop/settings/test.py", "from .base import *\nAUTH_USER_MODEL = 'auth.User'\n");
-        let mut definition = template();
-        let project = files(&[
-            "shop/settings/base.py",
-            "shop/settings/test.py",
-            "shop/accounts/migrations/0001_initial.py",
-        ]);
-        assert!(prepare(&mut definition, "django-migrations", root.path(), &project).is_empty());
-        assert_eq!(definition["inputs"], json!({"userModel": "accounts.Customer"}));
-        // Django's own model needs nothing; several need choosing.
-        let mut definition = template();
-        assert!(
-            prepare(
-                &mut definition,
-                "django-migrations",
-                root.path(),
-                &files(&["shop/settings/test.py"])
-            )
-            .is_empty()
-        );
-        assert!(definition.get("inputs").is_none());
-        write("shop/other_settings.py", "AUTH_USER_MODEL = 'staff.Member'\n");
-        let needs = prepare(
-            &mut template(),
-            "django-migrations",
-            root.path(),
-            &files(&["shop/settings/base.py", "shop/other_settings.py"]),
-        );
-        assert!(
-            needs[0]["message"].as_str().unwrap().contains("(accounts.Customer, staff.Member)"),
-            "{needs:?}"
-        );
-        assert!(excluded(
-            "django-migrations",
-            root.path(),
-            &files(&["pyproject.toml", "app/migrations/0001_initial.py"])
-        ));
-    }
 }

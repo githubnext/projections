@@ -4,6 +4,7 @@ import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
 import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
+import {breakable} from './breakable.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
@@ -34,7 +35,8 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * text, with no pills: the old value struck through in the removed hue, an
  * arrow, then the new one in the added hue (always on one line); use it in
  * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
- * change's hue (modified when both sides have one), struck through nowhere.
+ * change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
+ * (`BreakableText`).
  *
  * It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
  * identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
@@ -95,7 +97,7 @@ export function ValueChange({
         <span className="pk-change-pill" data-change={shown.change} title={pane === 'before' ? was.whole : now.whole}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           <span className="pk-label" {...label}>
-            {shown.value}
+            {breakable(shown.value)}
           </span>
         </span>
       </span>
@@ -105,7 +107,7 @@ export function ValueChange({
     const text = (value: ReactNode, whole: string | undefined) =>
       has(value) ? (
         <span {...label} title={whole}>
-          {value}
+          {breakable(value)}
         </span>
       ) : undefined
     return (
@@ -118,7 +120,7 @@ export function ValueChange({
         <del className="pk-change-pill" data-change="removed" title={was.whole}>
           <span className="sr-only">was </span>
           <span className="pk-label" {...label}>
-            {was.shown}
+            {breakable(was.shown)}
           </span>
         </del>
       )}
@@ -132,7 +134,7 @@ export function ValueChange({
         <ins className="pk-change-pill" data-change="added" title={now.whole}>
           <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
           <span className="pk-label" {...label}>
-            {now.shown}
+            {breakable(now.shown)}
           </span>
         </ins>
       )}
@@ -242,7 +244,8 @@ export function SvgValueChange({
 /**
  * A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
  * in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
- * its change's hue (modified when both sides have one), struck through nowhere.
+ * its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
+ * words (`BreakableText`).
  */
 export function ValueText({before, after, className}: {before?: ReactNode; after?: ReactNode; className?: string}) {
   const has = present
@@ -254,7 +257,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
       <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
         <span className="pk-value-mark" data-change={shown.change}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
-          {shown.value}
+          {breakable(shown.value)}
         </span>
       </span>
     )
@@ -264,7 +267,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
       {has(before) && (
         <del className="pk-value-mark" data-change="removed">
           <span className="sr-only">was </span>
-          {before}
+          {breakable(before)}
         </del>
       )}
       {has(before) && has(after) && (
@@ -275,7 +278,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
       {has(after) && (
         <ins className="pk-value-mark" data-change="added">
           <span className="sr-only">{has(before) ? ', now ' : 'now '}</span>
-          {after}
+          {breakable(after)}
         </ins>
       )}
     </span>

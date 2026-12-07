@@ -30,7 +30,13 @@ file-based `apphost.cs`, that calls `DistributedApplication.CreateBuilder`. It
 answers what the distributed application is made of and what depends on what,
 which a review of `AppHost.cs` alone makes hard to see once the app grows past a
 handful of resources. `projections explore` proposes it when an `AppHost.cs`,
-`apphost.cs` or `Program.cs` calls `DistributedApplication.CreateBuilder`.
+`apphost.cs` or `Program.cs` calls `DistributedApplication.CreateBuilder`, with
+an `execution.scope` of what it reads: each AppHost's project directory (a
+file-based AppHost's own file), the project files of the projects it adds as
+resources, and the directories of those it references for their code
+(`IsAspireProjectResource="false"`). A sweep then samples the changes that touch
+the AppHost rather than every change in the repository. An AppHost project at
+the repository's root is proposed without a scope.
 
 It shows the app model as the source declares it, not the one a running AppHost
 builds. Resources an integration adds by itself (such as a pgAdmin container
@@ -118,18 +124,27 @@ another of its `.cs` files, such as an extension method (including a C# 14
 resource, or a local function that wires up references (with the locals of the
 method it is declared in). A helper in the same file is preferred to one of the
 same name elsewhere, and helpers nest at most 16 calls deep. Arguments bind to
-parameters as C# binds them, by name or position. Resources added inside an
-`if`, `else`, `switch` or loop, or after a helper's conditional `return`, are
-marked `data.conditional`, as are relationships only made there. A variable
-assigned under a condition, a conditional expression (`a ? b : c`) or a helper
-that returns different resources on different paths may be any of them: a
-reference to it is a conditional relationship to each.
+parameters as C# binds them, by name or position, and type arguments to type
+parameters, so a generic helper's `AddProject<TProject>(name)` is the project
+its call names (`AddService<Projects.Api>("api")`). A helper named like an
+integration (`AddService`) is followed rather than drawn as one. Objects a
+helper returns are followed too: a record or object initializer
+(`new Databases { Orders = server.AddDatabase("ordersdb") }`) adds what it
+holds, its members are what they were set to, a property it computes (such as
+one listing them all) may be any of them, and a `foreach` over it visits each.
+Resources added inside an `if`, `else`, `switch` or loop, or after a helper's
+conditional `return`, are marked `data.conditional`, as are relationships only
+made there. A variable assigned under a condition, a conditional expression
+(`a ? b : c`) or a helper that returns different resources on different paths
+may be any of them: a reference to it is a conditional relationship to each.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource
-whose name is computed (`$"{prefix}-db"`), a reference to a resource a helper in
-a package or another project returns, or a `WaitFor` on a value that isn't a
-resource the AppHost declares.
+whose name is computed (`$"{prefix}-db"`), a call on the builder to a method
+that isn't an integration's `Add*` method or a helper the AppHost's project
+declares (one a package or another project declares), a reference to a resource
+such a helper returns, or a `WaitFor` on a value that isn't a resource the
+AppHost declares.
 
 ## Options
 
@@ -179,8 +194,14 @@ collapses unchanged parts of it.
   ports and companion containers (`WithPgAdmin`, `WithRedisInsight`) aren't
   modeled, and their calls are listed in `data.calls`.
 - Helper methods are followed only within the AppHost's project. A resource
-  added by a helper in a package or another project isn't drawn, and references
-  to it are listed as unresolved.
+  added by a helper in a package or another project isn't drawn: the call is
+  listed as unresolved, and so are references to what it returns.
+- The `execution.scope` explore proposes reads only the AppHost's projects and
+  the project files of its resource projects. A `const` name a resource
+  project's own code declares is then unresolved; add that file to the scope. So
+  is the project file of a project the AppHost adds only by its directory
+  (`AddProject("api", "../Api")`) without referencing it, whose directory stands
+  for it in `data.project` instead.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
 - Kinds come from method names. An integration that isn't in the table above is

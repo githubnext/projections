@@ -9,17 +9,14 @@ import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
 import {
   artifactManifest,
-  artifactRuns,
-  workflowPath,
   cliArguments,
   commentBody,
   commentMarker,
   eventSubject,
   expectedDigest,
+  extractionPresence,
   gitBlobSha,
-  isComparison,
   newestInMajor,
-  presenceChange,
   releaseAsset,
   releaseTag,
   repositoryDirectory,
@@ -88,13 +85,12 @@ test('a major tag installs its newest stable release, never a prerelease, draft 
   assert.throws(() => newestInMajor([{tagName: 'v3.0.0-rc.1', isDraft: false, isPrerelease: true}], 'v3'), /No stable/u)
 })
 
-test('events: a pull request projects the checked-out merge commit unless compare compares merge base to head; push shows one commit; others are refused', () => {
+test('events: a pull request projects the checked-out merge commit, a push its commit; others are refused', () => {
   const event = {pull_request: {number: 7, base: {sha: repeatedSha('a')}, head: {sha: repeatedSha('b')}}}
-  // By default, the commit the job checked out (GITHUB_SHA, GitHub's merge commit), and nothing else.
+  // The commit the job checked out (GITHUB_SHA, GitHub's merge commit), and nothing else.
   const projected = eventSubject('pull_request', event, 'refs/pull/7/merge', {sha: repeatedSha('e')})
   assert.deepEqual(projected, {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')})
-  assert.equal(isComparison(projected), false)
-  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o', artifacts: ['/tmp/base']}), [
+  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o'}), [
     'show',
     '--all',
     repeatedSha('e'),
@@ -104,25 +100,6 @@ test('events: a pull request projects the checked-out merge commit unless compar
     '--in-place',
   ])
   assert.throws(() => eventSubject('pull_request', event, 'refs/pull/7/merge'), /GITHUB_SHA/u)
-  const subject = eventSubject('pull_request', event, 'refs/pull/7/merge', {sha: repeatedSha('e'), compare: true})
-  assert.deepEqual(subject, {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b')})
-  assert.equal(isComparison(subject), true)
-  assert.deepEqual(
-    cliArguments({...subject, mergeBase: repeatedSha('c')}, {trust: false, output: '/tmp/x.json', artifacts: ['/tmp/base']}),
-    [
-      'compare',
-      `${repeatedSha('c')}..${repeatedSha('b')}`,
-      '--all',
-      '--definition',
-      'base',
-      '--json',
-      '--output',
-      '/tmp/x.json',
-      '--in-place',
-      '--artifact',
-      '/tmp/base',
-    ],
-  )
   assert.deepEqual(cliArguments({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, {trust: true, output: 'o'}), [
     'show',
     '--all',
@@ -133,35 +110,6 @@ test('events: a pull request projects the checked-out merge commit unless compar
     '--trust',
     '--in-place',
   ])
-  const own = {
-    event: 'push',
-    path: '.github/workflows/ci.yml',
-    repository: {full_name: 'octo-org/delivery'},
-    head_repository: {full_name: 'Octo-Org/delivery'},
-  }
-  assert.deepEqual(
-    artifactRuns(
-      {
-        workflow_runs: [
-          {id: 1, created_at: '2026-01-01T00:00:00Z', conclusion: 'success', ...own},
-          {id: 2, created_at: '2026-01-02T00:00:00Z', conclusion: 'success', ...own, event: 'pull_request'},
-          {id: 3, created_at: '2026-01-03T00:00:00Z', conclusion: 'failure', ...own},
-          {id: 'x', ...own},
-          // A fork's pull request, another workflow file and another event are never reused.
-          {id: 4, created_at: '2026-01-04T00:00:00Z', ...own, event: 'pull_request', head_repository: {full_name: 'mallory/delivery'}},
-          {id: 5, created_at: '2026-01-05T00:00:00Z', ...own, path: '.github/workflows/other.yml'},
-          {id: 6, created_at: '2026-01-06T00:00:00Z', ...own, event: 'pull_request_target'},
-        ],
-      },
-      {repository: 'octo-org/delivery', workflow: '.github/workflows/ci.yml'},
-    ),
-    [2, 1],
-  )
-  assert.equal(
-    workflowPath('Octo-Org/delivery/.github/workflows/ci.yml@refs/pull/7/merge', 'octo-org/delivery'),
-    '.github/workflows/ci.yml',
-  )
-  assert.equal(workflowPath('mallory/delivery/.github/workflows/ci.yml@refs/heads/main', 'octo-org/delivery'), undefined)
   assert.deepEqual(eventSubject('push', {after: repeatedSha('d')}, 'refs/heads/main'), {
     kind: 'push',
     ref: 'refs/heads/main',
@@ -176,26 +124,33 @@ test('events: a pull request projects the checked-out merge commit unless compar
 })
 
 test('a batch splits into one verified document per projection, error items keep bounded diagnostics, and the comment summarizes them', () => {
-  const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), mergeBase: repeatedSha('c')}
-  const comparison = {format: 'projections.comparison', version: 0}
+  const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
+  const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'services', title: 'Services'}}
   const batch = {
     format: 'projections.batch',
     version: 0,
-    operation: 'compare',
-    failed: 1,
+    operation: 'show',
+    failed: 2,
     results: [
-      {id: 'services', status: 'changed', comparison, notices: []},
+      {id: 'services', status: 'extracted', extraction, notices: []},
       {
         id: 'flags',
         status: 'error',
         definition: {title: 'Feature flags'},
         diagnostics: [{severity: 'error', code: 'TRUST_REQUIRED', path: '', message: 'x'.repeat(5000)}],
       },
+      // Its build outputs aren't on disk: nothing in this job produced them.
       {
-        id: 'routes',
-        status: 'head-only',
-        extraction: {format: 'projections.extraction'},
-        notices: ['Projection routes is not defined at the base revision'],
+        id: 'api-usage',
+        status: 'error',
+        diagnostics: [
+          {
+            severity: 'error',
+            code: 'BUILD_OUTPUTS_UNAVAILABLE',
+            path: '',
+            message: 'Build outputs unavailable at eeeeeee: no file matches target/rewrite/**/*.csv',
+          },
+        ],
       },
     ],
   }
@@ -209,29 +164,47 @@ test('a batch splits into one verified document per projection, error items keep
   }
   const {manifest, files} = splitBatch(batch, options)
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-  assert.deepEqual([...files.keys()].toSorted(), [artifactManifest, 'projections/routes.json', 'projections/services.json'])
+  assert.deepEqual(manifest.subject, subject)
+  assert.deepEqual([...files.keys()].toSorted(), [artifactManifest, 'projections/services.json'])
   assert.equal(manifest.projections[0].sha256, sha256(files.get('projections/services.json')))
+  assert.equal(manifest.projections[1].status, 'error')
   assert.equal(manifest.projections[1].title, 'Feature flags')
   assert.equal(manifest.projections[1].diagnostics[0].message.length, 4096)
+  assert.equal(manifest.projections[2].status, 'not-produced')
   assert.equal(manifest.projections[0].notices, undefined)
-  assert.throws(() => splitBatch({...batch, operation: 'show'}, options), /compare batch/u)
-  assert.throws(() => splitBatch({...batch, results: [{id: '../x', status: 'changed', comparison}]}, options), /Invalid/u)
+  // A comparison is never what the Action produces.
+  assert.throws(() => splitBatch({...batch, operation: 'compare'}, options), /show batch/u)
+  assert.throws(() => splitBatch({...batch, results: [{id: '../x', status: 'extracted', extraction}]}, options), /Invalid/u)
   assert.throws(
-    () => splitBatch({...batch, results: [{id: 'a', status: 'changed', extraction: {format: 'projections.extraction'}}]}, options),
-    /no projections.comparison/u,
+    () => splitBatch({...batch, results: [{id: 'a', status: 'changed', comparison: {format: 'projections.comparison'}}]}, options),
+    /Unknown status changed/u,
   )
+  assert.throws(() => splitBatch({...batch, results: [{id: 'a', status: 'extracted'}]}, options), /no extraction document/u)
   assert.throws(
     () => splitBatch({...batch, results: Array.from({length: 61}, (_, index) => ({id: `p${index}`, status: 'error'}))}, options),
     /At most 60/u,
+  )
+  // An old manifest's comparison subject and statuses aren't this version's.
+  assert.equal(
+    validateManifest({...manifest, subject: {...subject, revision: undefined, mergeBase: repeatedSha('c'), definition: 'base'}}),
+    false,
   )
   const documents = new Map(
     [...files].filter(([file]) => file !== artifactManifest).map(([file, bytes]) => [file.slice(12, -5), JSON.parse(bytes)]),
   )
   const body = commentBody(manifest, documents)
   assert.ok(body.startsWith(commentMarker))
-  assert.match(body, /1 changed, 1 failed, 1 new in this pull request/u)
+  assert.match(body, /Projected \x60eeeeeee\x60 \(the merge commit of pull request #7\): 1 extracted, 1 failed, 1 not produced\./u)
+  assert.match(body, /\| \x60api-usage\x60 \| Not produced \|/u)
   assert.match(body, /<strong>Feature flags<\/strong> \(<code>flags<\/code>\): failed/u)
+  assert.match(body, /<strong>api-usage<\/strong> \(<code>api-usage<\/code>\): not produced<\/summary>/u)
+  assert.match(body, /- \x60BUILD_OUTPUTS_UNAVAILABLE\x60: Build outputs unavailable/u)
   assert.match(body, /- \x60TRUST_REQUIRED\x60: x{100}/u)
+  // How to compare it: CI's extractions of the merge commit and of the base branch commit it merged.
+  assert.match(
+    body,
+    new RegExp(`\x60git fetch origin ${repeatedSha('e')}\x60 and \x60projections compare --ci --all e{12}\\^1\\.\\.e{12}\x60`, 'u'),
+  )
   // A hosted view is linked only when one is configured.
   assert.doesNotMatch(body, /https?:\/\//u)
   assert.match(
@@ -241,145 +214,81 @@ test('a batch splits into one verified document per projection, error items keep
   // eslint-disable-next-line no-script-url -- The script URL is the input the test refuses.
   assert.throws(() => commentBody(manifest, documents, {hostedUrl: 'javascript:alert(1)'}), /http\(s\) origin/u)
 
-  // Without compare, a pull request's run is a show batch of its merge commit, and says so.
-  const merge = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
-  const shown = splitBatch(
-    {
-      format: 'projections.batch',
-      version: 0,
-      operation: 'show',
-      failed: 0,
-      results: [{id: 'services', status: 'extracted', extraction: {format: 'projections.extraction'}}],
-    },
-    {...options, subject: merge},
-  )
+  // A push says which ref, and compares with the commit's parent.
+  const push = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
+  const shown = splitBatch({...batch, results: [batch.results[0]]}, {...options, subject: push})
   assert.equal(validateManifest(shown.manifest), true, JSON.stringify(validateManifest.errors))
-  assert.deepEqual(shown.manifest.subject, merge)
-  assert.throws(() => splitBatch(batch, {...options, subject: merge}), /show batch/u)
-  assert.match(
-    summaryMarkdown(shown.manifest, new Map()),
-    /Extracted \x60eeeeeee\x60 \(the merge commit of pull request #7\): 1 extracted\./u,
-  )
+  const summary = summaryMarkdown(shown.manifest, new Map())
+  assert.match(summary, /Projected \x60ddddddd\x60 \(\x60refs\/heads\/main\x60\): 1 extracted\./u)
+  assert.match(summary, /\x60projections compare --ci --all d{12}\^\.\.d{12}\x60/u)
 })
 
-test('the summary tells each comparison in steps and changes, escapes repository text and fits the limit', () => {
+test('the summary lists each extraction, escapes repository text and fits the limit', () => {
   const entity = (id, label) => ({id, kind: 'service', label})
-  const before = {
-    projection: {id: 'services', title: 'Services'},
-    extraction: {entities: [entity('orders', 'Orders'), entity('billing', '@octocat <img src=x>')], relationships: []},
-  }
-  const after = {
-    projection: {id: 'services', title: 'Services'},
-    extraction: {
-      entities: [entity('orders', 'Orders'), entity('payments', 'Pay`ments'), entity('cache', 'Cache')],
-      relationships: [{id: 'orders->payments', kind: 'calls', from: 'orders', to: 'payments'}],
-    },
-  }
-  const comparison = {
-    changes: [
-      {id: 'billing', collection: 'entities', before: ['billing'], after: [], status: 'removed', correspondence: 'none'},
-      {
-        id: 'payments',
-        collection: 'entities',
-        before: [],
-        after: ['payments'],
-        status: 'added',
-        correspondence: 'none',
-        summary: 'Split out of *orders* [link](https://x.invalid)',
-      },
-      {id: 'cache', collection: 'entities', before: [], after: ['cache'], status: 'added', correspondence: 'none'},
-      {
-        id: 'orders->payments',
-        collection: 'relationships',
-        before: [],
-        after: ['orders->payments'],
-        status: 'added',
-        correspondence: 'none',
-      },
-    ],
-    steps: [
-      {kind: 'remove', changes: ['billing'], summary: 'Legacy billing retires'},
-      {kind: 'add', changes: ['payments', 'orders->payments']},
-      {changes: ['cache']},
-    ],
-  }
   const manifest = {
     repository: {owner: 'octo-org', name: 'delivery'},
-    subject: {kind: 'pull-request', number: 7, mergeBase: repeatedSha('c'), head: repeatedSha('b')},
+    subject: {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')},
     run: {id: 10},
     trust: true,
     projections: [
-      {id: 'services', status: 'changed', path: 'projections/services.json'},
-      {id: 'files', status: 'unchanged', path: 'projections/files.json'},
-      {id: 'timings', status: 'unchanged', path: 'projections/timings.json'},
+      {id: 'services', status: 'extracted', path: 'projections/services.json', notices: ['Read by @octocat <img src=x>']},
+      {id: 'workflow', status: 'extracted', path: 'projections/workflow.json'},
+      {
+        id: 'flags',
+        status: 'error',
+        title: 'Flags *now* [link](https://x.invalid)',
+        diagnostics: [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: `@octocat broke ${'x'.repeat(600)}`}],
+      },
     ],
   }
-  const varied = {id: 'test:a', collection: 'entities', before: ['test:a'], after: ['test:a'], status: 'unchanged', correspondence: 'exact'}
   const documents = new Map([
-    ['services', {before, after, comparison}],
-    ['files', {before: {projection: {title: 'Files'}}, after: {}, comparison: {changes: [], steps: []}}],
     [
-      'timings',
+      'services',
       {
-        before: {projection: {title: 'Timings'}},
-        after: {},
-        comparison: {changes: [{...varied, varied: [{path: '/data/durationMs', within: true}]}], steps: []},
+        projection: {id: 'services', title: 'Services'},
+        extraction: {
+          entities: [entity('orders', 'Orders'), entity('payments', 'Payments'), entity('cache', 'Cache')],
+          relationships: [{id: 'orders->payments', kind: 'calls', from: 'orders', to: 'payments'}],
+        },
       },
+    ],
+    // What it describes isn't at this commit.
+    [
+      'workflow',
+      {projection: {id: 'workflow'}, extraction: {entities: [], relationships: [], missingInputs: ['.github/workflows/ci.yml']}},
     ],
   ])
   const text = summaryMarkdown(manifest, documents)
+  assert.match(text, /^### Projections\n\nProjected \x60eeeeeee\x60 \(the merge commit of pull request #7\): 2 extracted, 1 failed\./u)
+  assert.match(text, /\| \x60services\x60 \| Extracted: 3 entities, 1 relationship \|/u)
+  assert.match(text, /\| \x60workflow\x60 \| Extracted: not at this revision \|/u)
+  assert.match(text, /\| \x60flags\x60 \| Failed \|/u)
   assert.match(
     text,
-    /^### Projections\n\nCompared \x60ccccccc\x60 \(merge base\) with \x60bbbbbbb\x60 for pull request #7: 1 changed, 2 unchanged\./u,
+    /<details><summary><strong>Services<\/strong> \(<code>services<\/code>\): extracted, 3 entities, 1 relationship<\/summary>/u,
   )
-  assert.match(text, /\| \x60services\x60 \| Changed: 4 changes in 3 steps: 3 added, 1 removed \|/u)
-  assert.match(text, /\| \x60files\x60 \| Unchanged: no changes \|/u)
-  // Expected variation alone leaves a comparison unchanged, and is never called a rename.
-  assert.match(text, /\| \x60timings\x60 \| Unchanged: no changes to review \(1 varied within tolerance\) \|/u)
-  assert.match(
-    text,
-    /<details><summary><strong>Services<\/strong> \(<code>services<\/code>\): changed, 4 changes in 3 steps: 3 added, 1 removed<\/summary>/u,
-  )
-  assert.match(text, /^1\. \*\*Step 1 of 3\*\* \(remove\): Legacy billing retires$/mu)
-  assert.match(text, /^ {3}- Removed entity \x60@\u2060octocat <img src=x>\x60 \(\x60billing\x60\)$/mu)
-  assert.match(
-    text,
-    /^ {3}- Added entity \x60\x60Pay\x60ments\x60\x60 \(\x60payments\x60\): Split out of \\\*orders\\\* \\\[link\\\]\\\(https:\/\/x\.invalid\\\)$/mu,
-  )
-  assert.match(
-    text,
-    /^ {3}- Added relationship \x60Orders\x60 \(\x60orders\x60\) calls \x60\x60Pay\x60ments\x60\x60 \(\x60payments\x60\)$/mu,
-  )
-  assert.match(text, /^3\. \*\*Step 3 of 3\*\*$/mu)
-  // An unchanged projection has nothing to detail.
-  assert.doesNotMatch(text, /<strong>Files<\/strong>/u)
-  assert.match(text, /\*\*Projections: Open Artifact…\*\* in VS Code, or run \x60projections pr 7\x60 in a clone\./u)
+  assert.match(text, /^> Read by @\u2060octocat \\<img src=x\\>$/mu)
+  assert.match(text, /<strong>Flags \*now\* \[link\]\(https:\/\/x\.invalid\)<\/strong> \(<code>flags<\/code>\): failed<\/summary>/u)
+  assert.match(text, /- \x60RUNNER_ERROR\x60: @\u2060octocat broke x+/u)
   assert.match(text, /extractors that run repository code were trusted/u)
   assert.doesNotMatch(text, /@octocat/u)
   // Details that don't fit are left out, never cut mid-way.
-  const short = summaryMarkdown(manifest, documents, {limit: 900})
-  assert.ok(Buffer.byteLength(short) <= 900, String(Buffer.byteLength(short)))
+  const short = summaryMarkdown(manifest, documents, {limit: 1400})
+  assert.ok(Buffer.byteLength(short) <= 1400, String(Buffer.byteLength(short)))
   assert.match(short, /The details of 1 projection didn't fit here\./u)
-  assert.match(short, /\| \x60services\x60 \| Changed/u)
-  // A push lists its extractions.
-  const push = summaryMarkdown(
-    {
-      ...manifest,
-      subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')},
-      projections: [{id: 'services', status: 'extracted', path: 'x'}],
-    },
-    new Map([['services', after]]),
-    {hostedUrl: 'https://projections.example'},
-  )
+  assert.match(short, /\| \x60flags\x60 \| Failed \|/u)
+  // A push links its hosted view by commit.
+  const push = summaryMarkdown({...manifest, subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}}, documents, {
+    hostedUrl: 'https://projections.example',
+  })
   assert.match(
     push,
-    /Extracted \x60ddddddd\x60 \(\x60refs\/heads\/main\x60\): 1 extracted\. \[View them on projections\.example\]\(https:\/\/projections\.example\/octo-org\/delivery\/commit\/d{40}\)\./u,
+    /Projected \x60ddddddd\x60 \(\x60refs\/heads\/main\x60\): 2 extracted, 1 failed\. \[View them on projections\.example\]\(https:\/\/projections\.example\/octo-org\/delivery\/commit\/d{40}\)\./u,
   )
-  assert.match(push, /\| \x60services\x60 \| Extracted: 3 entities, 1 relationship \|/u)
-  assert.match(push, /\x60projections show --all dddddddddddd\x60/u)
   // A repository that defines no projections is pointed at explore and init.
   const none = summaryMarkdown({...manifest, projections: []}, new Map())
-  assert.match(none, /for pull request #7: no projections defined\./u)
+  assert.match(none, /of pull request #7\): no projections defined\./u)
+  assert.doesNotMatch(none, /projections compare --ci/u)
   assert.match(none, /with \x60projections explore\x60, or make one with \x60projections init <id>\x60\./u)
 })
 
@@ -455,62 +364,6 @@ function collect(directory, repo, eventName, event, ref = 'refs/pull/7/merge', e
   }
 }
 
-test('with compare, the collect script runs the real CLI on a pull request: merge base to head, base definition, untrusted', t => {
-  const {directory, repo, base, head} = repository()
-  // The PR's base branch moved on after the branch point; the merge base is still the comparison's start.
-  git(repo, 'checkout', '-q', 'main')
-  writeFileSync(path.join(repo, 'CHANGELOG.md'), 'later\n')
-  git(repo, 'add', '-A')
-  git(repo, 'commit', '-qm', 'later base')
-  const movedBase = git(repo, 'rev-parse', 'HEAD')
-  t.diagnostic(`base ${base} head ${head}`)
-  const {outputs, stdout} = collect(
-    directory,
-    repo,
-    'pull_request',
-    {pull_request: {number: 7, base: {sha: movedBase}, head: {sha: head}}},
-    undefined,
-    {INPUT_COMPARE: 'true'},
-  )
-  assert.equal(outputs.failed, '1')
-  assert.equal(outputs.projections, '2')
-  assert.match(stdout, /::error title=Projection flags::TRUST_REQUIRED/u)
-  const artifact = outputs.directory
-  assert.deepEqual(readdirSync(artifact).toSorted(), ['projections', artifactManifest])
-  const manifest = JSON.parse(readFileSync(path.join(artifact, artifactManifest), 'utf8'))
-  assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-  assert.deepEqual(manifest.subject, {kind: 'pull-request', number: 7, base: movedBase, head, mergeBase: base, definition: 'base'})
-  assert.deepEqual(manifest.repository, {provider: 'github', id: 42, owner: 'octo-org', name: 'delivery'})
-  assert.deepEqual(manifest.run, {id: 1001, attempt: 1})
-  assert.equal(manifest.trust, false)
-  assert.equal(manifest.producer.cli, `projections ${cliVersion}`)
-  const [files, flags] = manifest.projections
-  assert.equal(flags.status, 'error')
-  assert.equal(flags.diagnostics[0].code, 'TRUST_REQUIRED')
-  assert.equal(files.status, 'changed')
-  const bytes = readFileSync(path.join(artifact, files.path))
-  assert.equal(sha256(bytes), files.sha256)
-  const document = JSON.parse(bytes)
-  assert.equal(document.before.provenance.revision.commit, base)
-  assert.equal(document.after.provenance.revision.commit, head)
-  // The engine accepts the document exactly as uploaded.
-  const validated = spawnSync(cli, ['validate', path.join(artifact, files.path)], {encoding: 'utf8'})
-  assert.equal(validated.status, 0, validated.stderr)
-  // The summary step reports the comparison from the saved documents alone.
-  const summary = path.join(directory, 'summary.md')
-  const written = spawnSync(process.execPath, [fileURLToPath(new URL('../src/summary.mjs', import.meta.url))], {
-    encoding: 'utf8',
-    env: {PATH: process.env.PATH, PROJECTIONS_MANIFEST: outputs.manifest, GITHUB_STEP_SUMMARY: summary, INPUT_HOSTED_URL: ''},
-  })
-  assert.equal(written.status, 0, written.stderr)
-  const text = readFileSync(summary, 'utf8')
-  assert.match(text, /Compared \x60[0-9a-f]{7}\x60 \(merge base\) with \x60[0-9a-f]{7}\x60 for pull request #7: 1 changed, 1 failed\./u)
-  assert.match(text, /\| \x60files\x60 \| Changed: \d+ changes? in \d+ steps?/u)
-  assert.match(text, /^ {3}- Added entity .*delivery\.ts/mu)
-  assert.match(text, /- \x60TRUST_REQUIRED\x60: /u)
-  assert.doesNotMatch(text, /https?:\/\//u)
-})
-
 test('the collect script shows every projection of a pushed commit', () => {
   const {directory, repo, head} = repository()
   const {outputs} = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature')
@@ -531,7 +384,7 @@ test('the collect script shows every projection of a pushed commit', () => {
 // gh stand-ins are /bin/sh scripts; on Windows a process finds only gh.exe, which a script can't stand in for.
 const ghStandIn = {skip: process.platform === 'win32' && 'Stands in for gh with a /bin/sh script'}
 
-test('by default, the collect script projects only the merge commit a pull request job checked out, in place with its build output', () => {
+test('the collect script projects only the merge commit a pull request job checked out, in place with its build output', () => {
   const {directory, repo, base} = repository()
   // A projection that reads what an earlier step of the job built, which Git ignores.
   git(repo, 'checkout', '-q', 'feature')
@@ -552,6 +405,16 @@ test('by default, the collect script projects only the merge commit a pull reque
       renderer: 'graph',
     }),
   )
+  // A projection of data tables a recipe step writes, which this job skipped: its build outputs aren't produced.
+  writeFileSync(
+    path.join(repo, '.github/projections/tables.json'),
+    JSON.stringify({
+      id: 'tables',
+      extractor: {command: [process.execPath, '-e', 'process.exit(9)']},
+      renderer: 'graph',
+      execution: {buildOutputs: ['build/tables/*.csv']},
+    }),
+  )
   git(repo, 'add', '-A')
   git(repo, 'commit', '-qm', 'flags from the build')
   const head = git(repo, 'rev-parse', 'HEAD')
@@ -561,10 +424,17 @@ test('by default, the collect script projects only the merge commit a pull reque
   const merge = git(repo, 'rev-parse', 'HEAD')
   mkdirSync(path.join(repo, 'build'))
   writeFileSync(path.join(repo, 'build/flag.txt'), 'built-here\n')
-  const {outputs} = collect(directory, repo, 'pull_request', {pull_request: {number: 7, base: {sha: base}, head: {sha: head}}}, undefined, {
-    GITHUB_SHA: merge,
-    INPUT_TRUST: 'true',
-  })
+  const {outputs, stdout} = collect(
+    directory,
+    repo,
+    'pull_request',
+    {pull_request: {number: 7, base: {sha: base}, head: {sha: head}}},
+    undefined,
+    {
+      GITHUB_SHA: merge,
+      INPUT_TRUST: 'true',
+    },
+  )
   const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
   assert.deepEqual(manifest.subject, {kind: 'pull-request', number: 7, base, head, revision: merge})
@@ -574,8 +444,14 @@ test('by default, the collect script projects only the merge commit a pull reque
     [
       ['files', 'extracted'],
       ['flags', 'extracted'],
+      ['tables', 'not-produced'],
     ],
   )
+  // Not produced is reported, as a warning, and isn't a failure.
+  assert.equal(outputs.failed, '0')
+  assert.equal(outputs['not-produced'], '1')
+  assert.equal(manifest.projections[2].diagnostics[0].code, 'BUILD_OUTPUTS_UNAVAILABLE')
+  assert.match(stdout, /::warning title=Projection tables::BUILD_OUTPUTS_UNAVAILABLE: .*build\/tables\/\*\.csv/u)
   const read = id => JSON.parse(readFileSync(path.join(outputs.directory, `projections/${id}.json`), 'utf8'))
   // Only the merge commit: no merge base and no head side.
   for (const id of ['files', 'flags']) {
@@ -594,28 +470,27 @@ test('by default, the collect script projects only the merge commit a pull reque
     env: {PATH: process.env.PATH, PROJECTIONS_MANIFEST: outputs.manifest, GITHUB_STEP_SUMMARY: summary, INPUT_HOSTED_URL: ''},
   })
   assert.equal(written.status, 0, written.stderr)
-  assert.match(readFileSync(summary, 'utf8'), /Extracted \x60[0-9a-f]{7}\x60 \(the merge commit of pull request #7\): 2 extracted\./u)
+  const text = readFileSync(summary, 'utf8')
+  assert.match(text, /Projected \x60[0-9a-f]{7}\x60 \(the merge commit of pull request #7\): 2 extracted, 1 not produced\./u)
+  assert.match(text, /\| \x60tables\x60 \| Not produced \|/u)
 })
 
-test(
-  'by default no Git command runs: collect projects GITHUB_SHA and the base step does nothing; compare opts in to Git',
-  ghStandIn,
-  () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'projections-pure-'))
-    const bin = path.join(directory, 'bin')
-    mkdirSync(bin)
-    const log = path.join(directory, 'commands.log')
-    writeFileSync(log, '')
-    // git and gh fail, and record that something called them.
-    for (const name of ['git', 'gh']) {
-      writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\nexit 1\n`)
-      chmodSync(path.join(bin, name), 0o755)
-    }
-    // A stand-in CLI: it records its arguments and writes a one-projection show batch.
-    const fakeCli = path.join(bin, 'projections')
-    writeFileSync(
-      fakeCli,
-      `#!${process.execPath}
+test('no Git command runs and no other run is looked up: collect projects GITHUB_SHA', ghStandIn, () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pure-'))
+  const bin = path.join(directory, 'bin')
+  mkdirSync(bin)
+  const log = path.join(directory, 'commands.log')
+  writeFileSync(log, '')
+  // git and gh fail, and record that something called them.
+  for (const name of ['git', 'gh']) {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\nexit 1\n`)
+    chmodSync(path.join(bin, name), 0o755)
+  }
+  // A stand-in CLI: it records its arguments and writes a one-projection show batch.
+  const fakeCli = path.join(bin, 'projections')
+  writeFileSync(
+    fakeCli,
+    `#!${process.execPath}
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, 'projections ' + JSON.stringify(args) + '\\n')
@@ -623,228 +498,76 @@ if (args[0] === '--version') console.log('projections 0.0.0')
 else fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0,
   results: [{id: 'files', status: 'extracted', extraction: {format: 'projections.extraction'}}]}))
 `,
-    )
-    chmodSync(fakeCli, 0o755)
-    // Not even a Git repository: the step reads only what's on disk.
-    const checkout = path.join(directory, 'checkout')
-    mkdirSync(checkout)
-    const event = {pull_request: {number: 7, base: {sha: repeatedSha('a')}, head: {sha: repeatedSha('b')}}}
-    const environment = {PATH: `${bin}${path.delimiter}${process.env.PATH}`, PROJECTIONS_CLI: fakeCli, GITHUB_SHA: repeatedSha('e')}
-    const commands = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean)
-    const runScript = (script, extra) => {
-      const eventPath = path.join(directory, 'event.json')
-      writeFileSync(eventPath, JSON.stringify(event))
-      writeFileSync(path.join(directory, 'outputs.txt'), '')
-      return spawnSync(process.execPath, [fileURLToPath(new URL(`../src/${script}`, import.meta.url))], {
-        encoding: 'utf8',
-        env: {
-          ...environment,
-          RUNNER_TEMP: directory,
-          INPUT_WORKING_DIRECTORY: checkout,
-          GITHUB_EVENT_NAME: 'pull_request',
-          GITHUB_EVENT_PATH: eventPath,
-          GITHUB_REF: 'refs/pull/7/merge',
-          GITHUB_OUTPUT: path.join(directory, 'outputs.txt'),
-          GITHUB_REPOSITORY: 'octo-org/delivery',
-          GITHUB_WORKFLOW_REF: 'octo-org/delivery/.github/workflows/ci.yml@refs/pull/7/merge',
-          ...extra,
-        },
-      })
-    }
-
-    // The base step, without compare, exits before any Git command or API request.
-    const base = runScript('base.mjs', {})
-    assert.equal(base.status, 0, base.stderr)
-    assert.equal(readFileSync(path.join(directory, 'outputs.txt'), 'utf8'), '')
-    assert.deepEqual(commands(), [])
-
-    const {outputs} = collect(directory, checkout, 'pull_request', event, undefined, environment)
-    const [run, version] = commands()
-    assert.equal(commands().length, 2, commands().join('\n'))
-    assert.deepEqual(JSON.parse(run.slice('projections '.length)), [
-      '-C',
-      checkout,
-      'show',
-      '--all',
-      repeatedSha('e'),
-      '--json',
-      '--output',
-      path.join(directory, 'projections-run', 'batch.json'),
-      '--in-place',
-    ])
-    assert.equal(version, 'projections ["--version"]')
-    const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
-    assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-    assert.deepEqual(manifest.subject, {
-      kind: 'pull-request',
-      number: 7,
-      base: repeatedSha('a'),
-      head: repeatedSha('b'),
-      revision: repeatedSha('e'),
-    })
-
-    // A push projects the pushed commit, also without Git.
-    writeFileSync(log, '')
-    collect(directory, checkout, 'push', {after: repeatedSha('d')}, 'refs/heads/main', environment)
-    assert.deepEqual(
-      commands().map(line => line.split(' ')[0]),
-      ['projections', 'projections'],
-    )
-
-    // compare: true opts in to Git: the base step looks for the merge base, and collect needs both commits.
-    writeFileSync(log, '')
-    const comparedBase = runScript('base.mjs', {INPUT_COMPARE: 'true'})
-    assert.equal(comparedBase.status, 0, comparedBase.stderr)
-    assert.match(comparedBase.stdout, /::warning title=Projections::The merge base's CI artifact couldn't be reused/u)
-    assert.ok(
-      commands().some(line => line.startsWith('git ')),
-      commands().join('\n'),
-    )
-    writeFileSync(log, '')
-    const compared = runScript('collect.mjs', {INPUT_COMPARE: 'true'})
-    assert.notEqual(compared.status, 0)
-    assert.match(compared.stderr, /is not in the checkout/u)
-    assert.ok(commands().every(line => line.startsWith('git ')) && commands().length > 0, commands().join('\n'))
-  },
-)
-
-test("the base side reuses the merge base's own CI artifact, which the base step downloads", ghStandIn, () => {
-  const {directory, repo, base, head} = repository()
-  // The merge base's push run published its extractions.
-  git(repo, 'checkout', '-q', base)
-  const published = collect(directory, repo, 'push', {after: base}, 'refs/heads/main').outputs.directory
-  git(repo, 'checkout', '-q', head)
-  const bin = path.join(directory, 'bin')
-  mkdirSync(bin)
-  writeFileSync(
-    path.join(bin, 'gh'),
-    `#!/bin/sh
-case "$*" in
-  *"actions/runs?head_sha=${base}"*) printf '%s' '{"workflow_runs":[{"id":555,"conclusion":"success","created_at":"2026-01-01T00:00:00Z","event":"push","path":".github/workflows/ci.yml","repository":{"full_name":"octo-org/delivery"},"head_repository":{"full_name":"octo-org/delivery"}}]}' ;;
-  *"actions/runs/555/artifacts"*) printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}' ;;
-  "run download 555 --repo octo-org/delivery --name projections --dir "*) cp -R '${published}/.' "$9" ;;
-  *) echo "unexpected gh $*" >&2; exit 1 ;;
-esac
-`,
   )
-  chmodSync(path.join(bin, 'gh'), 0o755)
-  const eventPath = path.join(directory, 'pr.json')
-  writeFileSync(eventPath, JSON.stringify({pull_request: {number: 7, base: {sha: base}, head: {sha: head}}}))
-  const outputs = path.join(directory, 'base-outputs.txt')
-  writeFileSync(outputs, '')
-  const downloaded = spawnSync(process.execPath, [fileURLToPath(new URL('../src/base.mjs', import.meta.url))], {
-    encoding: 'utf8',
-    env: {
-      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-      RUNNER_TEMP: directory,
-      INPUT_WORKING_DIRECTORY: repo,
-      INPUT_COMPARE: 'true',
-      GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_EVENT_PATH: eventPath,
-      GITHUB_REF: 'refs/pull/7/merge',
-      GITHUB_REPOSITORY: 'octo-org/delivery',
-      GITHUB_WORKFLOW_REF: 'octo-org/delivery/.github/workflows/ci.yml@refs/pull/7/merge',
-      GITHUB_OUTPUT: outputs,
-    },
-  })
-  assert.equal(downloaded.status, 0, downloaded.stderr + downloaded.stdout)
-  assert.doesNotMatch(downloaded.stdout, /::warning/u)
-  const baseArtifact = readFileSync(outputs, 'utf8').match(/^directory=(.*)$/mu)[1]
-  // The comparison's base side is CI's extraction, labelled imported (the CLI can't authenticate the base step's
-  // download); the head is extracted in place.
-  const {outputs: collected} = collect(
-    directory,
-    repo,
-    'pull_request',
-    {pull_request: {number: 7, base: {sha: base}, head: {sha: head}}},
-    undefined,
-    {
-      INPUT_COMPARE: 'true',
-      PROJECTIONS_BASE_ARTIFACT: baseArtifact,
-    },
-  )
-  const manifest = JSON.parse(readFileSync(collected.manifest, 'utf8'))
-  const files = manifest.projections.find(projection => projection.id === 'files')
-  const document = JSON.parse(readFileSync(path.join(collected.directory, files.path), 'utf8'))
-  assert.equal(document.before.provenance.execution.source, 'ci')
-  assert.equal(document.before.provenance.execution.official, false)
-  assert.equal(document.before.provenance.execution.ci.authentication, undefined)
-  assert.equal(document.after.provenance.execution.source, 'local-git-objects')
-})
-
-test('without a base artifact, the base side runs in a workspace the environment prepares (trusted)', () => {
-  const {directory, repo, base} = repository()
-  // An extractor that needs installed dependencies, and the steps that install them.
-  git(repo, 'checkout', '-q', 'main')
-  writeFileSync(path.join(repo, '.gitignore'), 'deps/\n')
-  writeFileSync(path.join(repo, 'deps.lock'), 'one\n')
-  writeFileSync(
-    path.join(repo, '.github/projections/environment.json'),
-    JSON.stringify({
-      format: 'projections.environment',
-      version: 0,
-      prepare: [
-        {
-          id: 'install',
-          run: [
-            'node',
-            '-e',
-            "const fs = require('node:fs'); fs.mkdirSync('deps', {recursive: true}); fs.copyFileSync('deps.lock', 'deps/installed')",
-          ],
-          key: ['deps.lock'],
-        },
-      ],
-    }),
-  )
-  writeFileSync(
-    path.join(repo, '.github/projections/flags.json'),
-    JSON.stringify({
-      id: 'flags',
-      // It reads the examined revision's installed dependencies through the request.
-      extractor: {
-        command: [
-          process.execPath,
-          '-e',
-          `const request = JSON.parse(require('fs').readFileSync(0, 'utf8'))
-           if (!require('fs').existsSync(require('path').join(request.repository.checkout, 'deps/installed'))) process.exit(9)
-           process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'flag', kind: 'flag', label: 'on'}], relationships: []}))`,
-        ],
+  chmodSync(fakeCli, 0o755)
+  // Not even a Git repository: the step reads only what's on disk.
+  const checkout = path.join(directory, 'checkout')
+  mkdirSync(checkout)
+  const event = {pull_request: {number: 7, base: {sha: repeatedSha('a')}, head: {sha: repeatedSha('b')}}}
+  const environment = {PATH: `${bin}${path.delimiter}${process.env.PATH}`, PROJECTIONS_CLI: fakeCli, GITHUB_SHA: repeatedSha('e')}
+  const commands = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean)
+  const runScript = (script, extra) => {
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify(event))
+    writeFileSync(path.join(directory, 'outputs.txt'), '')
+    return spawnSync(process.execPath, [fileURLToPath(new URL(`../src/${script}`, import.meta.url))], {
+      encoding: 'utf8',
+      env: {
+        ...environment,
+        RUNNER_TEMP: directory,
+        INPUT_WORKING_DIRECTORY: checkout,
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REF: 'refs/pull/7/merge',
+        GITHUB_OUTPUT: path.join(directory, 'outputs.txt'),
+        GITHUB_REPOSITORY: 'octo-org/delivery',
+        GITHUB_WORKFLOW_REF: 'octo-org/delivery/.github/workflows/ci.yml@refs/pull/7/merge',
+        ...extra,
       },
-      renderer: 'graph',
-    }),
-  )
-  git(repo, 'add', '-A')
-  git(repo, 'commit', '-qm', 'environment')
-  const prepared = git(repo, 'rev-parse', 'HEAD')
-  git(repo, 'checkout', '-q', 'feature')
-  git(repo, 'merge', '-q', '--no-edit', 'main')
-  const merged = git(repo, 'rev-parse', 'HEAD')
-  // The head is CI's checkout: prepared there by the workflow, as tests would be.
-  mkdirSync(path.join(repo, 'deps'))
-  writeFileSync(path.join(repo, 'deps/installed'), 'one\n')
-  const {outputs} = collect(
-    directory,
-    repo,
-    'pull_request',
-    {pull_request: {number: 7, base: {sha: prepared}, head: {sha: merged}}},
-    undefined,
-    {
-      INPUT_COMPARE: 'true',
-      INPUT_TRUST: 'true',
-    },
-  )
+    })
+  }
+
+  const {outputs} = collect(directory, checkout, 'pull_request', event, undefined, environment)
+  const [run, version] = commands()
+  assert.equal(commands().length, 2, commands().join('\n'))
+  assert.deepEqual(JSON.parse(run.slice('projections '.length)), [
+    '-C',
+    checkout,
+    'show',
+    '--all',
+    repeatedSha('e'),
+    '--json',
+    '--output',
+    path.join(directory, 'projections-run', 'batch.json'),
+    '--in-place',
+  ])
+  assert.equal(version, 'projections ["--version"]')
   const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
-  const flags = manifest.projections.find(projection => projection.id === 'flags')
-  assert.equal(flags.status, 'unchanged', JSON.stringify(flags))
-  const document = JSON.parse(readFileSync(path.join(outputs.directory, flags.path), 'utf8'))
-  // A tiny repository is copied fresh; a larger one gets a reused worktree.
-  assert.match(document.before.provenance.execution.source, /^local-(workspace|materialized)$/u)
+  assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+  assert.deepEqual(manifest.subject, {
+    kind: 'pull-request',
+    number: 7,
+    base: repeatedSha('a'),
+    head: repeatedSha('b'),
+    revision: repeatedSha('e'),
+  })
+
+  // A push projects the pushed commit, also without Git.
+  writeFileSync(log, '')
+  collect(directory, checkout, 'push', {after: repeatedSha('d')}, 'refs/heads/main', environment)
   assert.deepEqual(
-    document.before.provenance.execution.prepared.map(step => step.id),
-    ['install'],
+    commands().map(line => line.split(' ')[0]),
+    ['projections', 'projections'],
   )
-  assert.equal(document.after.provenance.execution.source, 'local-in-place')
-  assert.notEqual(base, prepared)
+
+  // An input that once asked for a comparison changes nothing.
+  writeFileSync(log, '')
+  const compared = runScript('collect.mjs', {INPUT_COMPARE: 'true', PROJECTIONS_BASE_ARTIFACT: directory})
+  assert.equal(compared.status, 0, compared.stderr)
+  assert.deepEqual(
+    commands().map(line => line.split(' ')[0]),
+    ['projections', 'projections'],
+  )
 })
 
 test('install verifies the release checksum before the attestation and refuses a mismatch', ghStandIn, () => {
@@ -917,18 +640,16 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   const collectStep = action.runs.steps.find(step => step.id === 'collect')
   assert.equal(collectStep.env.ACTION_REPOSITORY, '${{ github.action_repository }}')
   assert.equal(collectStep.env.ACTION_REF, '${{ github.action_ref }}')
-  // The base step downloads with the token and runs nothing; the artifact reaches extraction as a directory.
-  const base = action.runs.steps.find(step => step.id === 'base')
-  assert.equal(base.env.GH_TOKEN, '${{ inputs.token }}')
-  assert.equal(action.inputs['reuse-base-artifact'].default, 'true')
-  // Pure by default: comparing (and the base step's Git and API calls) and commenting run only when opted in.
-  assert.equal(action.inputs.compare.default, 'false')
-  assert.match(base.if, /^inputs\.compare == 'true' && /u)
-  assert.equal(base.env.INPUT_COMPARE, '${{ inputs.compare }}')
-  assert.equal(action.runs.steps.find(step => step.id === 'collect').env.INPUT_COMPARE, '${{ inputs.compare }}')
+  // The Action only produces: nothing compares, and no step looks up another run's artifact.
+  for (const input of ['compare', 'reuse-base-artifact']) assert.equal(action.inputs[input], undefined, input)
+  assert.equal(
+    action.runs.steps.some(step => step.id === 'base' || step.run?.includes('base.mjs')),
+    false,
+  )
+  assert.doesNotMatch(JSON.stringify(collectStep.env), /COMPARE|BASE_ARTIFACT/u)
+  assert.equal(action.outputs['not-produced'].value, '${{ steps.collect.outputs.not-produced }}')
   const comment = action.runs.steps.find(step => step.run?.includes('comment.mjs'))
   assert.match(comment.if, /^inputs\.comment == 'true' && /u)
-  assert.equal(action.runs.steps.find(step => step.id === 'collect').env.PROJECTIONS_BASE_ARTIFACT, '${{ steps.base.outputs.directory }}')
   // Neither extraction nor rendering (which runs renderer code in a browser) sees a token.
   for (const id of ['collect', 'snapshots']) {
     const step = action.runs.steps.find(candidate => candidate.id === id)
@@ -970,8 +691,7 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.deepEqual(snapshotIds(''), [])
   assert.throws(() => snapshotIds('../x'), /invalid projection ID/u)
   assert.throws(() => snapshotIds(Array.from({length: 21}, (_, index) => `p${index}`).join(',')), /at most 20/u)
-  assert.equal(snapshotName('files', undefined, 'dark'), 'files.dark.png')
-  assert.equal(snapshotName('files', 'before', 'light'), 'files.before.light.png')
+  assert.equal(snapshotName('files', 'dark'), 'files.dark.png')
   assert.deepEqual(
     snapshotNotes(
       'projections: note: The custom renderer is withheld\r\nprojections: warning: The image draws the files projection at 40% of its size\nWrote files.png\n',
@@ -982,44 +702,23 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
     ],
   )
   assert.deepEqual(snapshotNotes(''), [])
+  // Each listed projection's extraction of the projected commit renders once; the rest are skipped, saying why.
+  const merge = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
   const manifest = {
-    subject: {
-      kind: 'pull-request',
-      number: 7,
-      base: repeatedSha('a'),
-      head: repeatedSha('b'),
-      mergeBase: repeatedSha('c'),
-      definition: 'base',
-    },
+    subject: merge,
     projections: [
-      {id: 'files', status: 'changed', path: 'projections/files.json'},
-      {id: 'routes', status: 'head-only', path: 'projections/routes.json'},
-      {id: 'old', status: 'base-only', path: 'projections/old.json'},
+      {id: 'files', status: 'extracted', path: 'projections/files.json'},
       {id: 'flags', status: 'error', diagnostics: []},
+      {id: 'tables', status: 'not-produced', diagnostics: []},
     ],
   }
-  const plan = snapshotPlan(manifest, ['files', 'routes', 'old', 'flags', 'missing'])
-  assert.deepEqual(plan.renders, [
-    {id: 'files', side: 'before', path: 'projections/files.json', part: 'before'},
-    {id: 'files', side: 'after', path: 'projections/files.json', part: 'after'},
-    {id: 'routes', side: 'after', path: 'projections/routes.json'},
-    {id: 'old', side: 'before', path: 'projections/old.json'},
+  const plan = snapshotPlan(manifest, ['files', 'flags', 'tables', 'missing'])
+  assert.deepEqual(plan.renders, [{id: 'files', path: 'projections/files.json'}])
+  assert.deepEqual(plan.skipped, [
+    {id: 'flags', reason: 'the projection failed'},
+    {id: 'tables', reason: 'the projection was not produced'},
+    {id: 'missing', reason: 'it is not defined at the projected commit'},
   ])
-  assert.deepEqual(
-    plan.skipped.map(item => item.id),
-    ['flags', 'missing'],
-  )
-  // Only a comparison has a base side: a pull request's projected merge commit, like a push, renders once.
-  const merge = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
-  for (const subject of [merge, {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}]) {
-    assert.deepEqual(snapshotPlan({subject, projections: [{id: 'files', status: 'extracted', path: 'p.json'}]}, ['files']).renders, [
-      {id: 'files', path: 'p.json'},
-    ])
-    assert.deepEqual(snapshotPlan({...manifest, subject}, ['files', 'old']).renders, [
-      {id: 'files', path: 'projections/files.json'},
-      {id: 'old', path: 'projections/old.json'},
-    ])
-  }
   assert.equal(repositoryDirectory('/docs/images/'), 'docs/images')
   for (const bad of ['', '../x', 'a/../b', '.git/hooks', 'a b']) assert.throws(() => repositoryDirectory(bad), /snapshots-path/u)
 
@@ -1034,7 +733,7 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   })
   assert.match(snapshotTarget({...push, ref: 'refs/heads/feature'}, event, inputs, 'o/r').reason, /default branch \(main\)/u)
   assert.match(snapshotTarget(push, event, {...inputs, commit: false}, 'o/r').reason, /snapshots-commit/u)
-  const pull = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), mergeBase: repeatedSha('c')}
+  const pull = merge
   const pullEvent = {
     repository: {default_branch: 'main'},
     pull_request: {base: {ref: 'main'}, head: {ref: 'feature', repo: {full_name: 'octo-org/delivery'}}},
@@ -1059,35 +758,30 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.equal(gitBlobSha(bytes), git(directory, 'hash-object', 'file'))
 })
 
-test('the pull request comment shows before and after snapshots, theme-aware, or links the snapshots artifact', () => {
+test('the pull request comment shows each projection snapshot, theme-aware, or links the snapshots artifact', () => {
   const manifest = {
     repository: {owner: 'octo-org', name: 'delivery'},
-    subject: {kind: 'pull-request', number: 7, mergeBase: repeatedSha('c'), head: repeatedSha('b')},
+    subject: {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')},
     run: {id: 10},
     trust: false,
     projections: [
-      {id: 'files', status: 'changed'},
-      {id: 'routes', status: 'head-only'},
+      {id: 'files', status: 'extracted'},
+      {id: 'routes', status: 'extracted'},
     ],
   }
-  const snapshots = [
-    ...['before', 'after'].flatMap(side => ['light', 'dark'].map(theme => ({id: 'files', side, theme}))),
-    ...['light', 'dark'].map(theme => ({id: 'routes', side: 'after', theme})),
-  ].map(file => ({...file, path: snapshotName(file.id, file.side, file.theme)}))
+  const snapshots = ['files', 'routes'].flatMap(id => ['light', 'dark'].map(theme => ({id, theme, path: snapshotName(id, theme)})))
   const index = {snapshots}
   const images = Object.fromEntries(
-    snapshots.map(file => [file.path, `https://github.com/octo-org/delivery/raw/${repeatedSha('e')}/pull/7/${file.path}`]),
+    snapshots.map(file => [file.path, `https://github.com/octo-org/delivery/raw/${repeatedSha('f')}/pull/7/${file.path}`]),
   )
   const body = commentBody(manifest, new Map(), {snapshots: {index, images, artifactUrl: 'https://example.invalid/artifact'}})
   assert.match(body, /#### Snapshots/u)
-  assert.match(body, /\| Before \| After \|/u)
   assert.match(
     body,
-    /<picture><source media="\(prefers-color-scheme: dark\)" srcset="[^"]+\/pull\/7\/files\.before\.dark\.png"><img src="[^"]+\/pull\/7\/files\.before\.light\.png" alt="files before" width="420"><\/picture>/u,
+    /\*\*\x60files\x60\*\*\n\n<picture><source media="\(prefers-color-scheme: dark\)" srcset="[^"]+\/pull\/7\/files\.dark\.png"><img src="[^"]+\/pull\/7\/files\.light\.png" alt="files" width="420"><\/picture>/u,
   )
-  // A projection new in the pull request has no before.
-  assert.match(body, /\| — \| <picture>.*routes\.after\.light\.png.*\|/u)
-  assert.doesNotMatch(body, /snapshots artifact/u)
+  assert.match(body, /\*\*\x60routes\x60\*\*\n\n<picture>/u)
+  assert.doesNotMatch(body, /Before|After|snapshots artifact/u)
   const linked = commentBody(manifest, new Map(), {snapshots: {index, artifactUrl: 'https://example.invalid/artifact'}})
   assert.match(
     linked,
@@ -1095,24 +789,12 @@ test('the pull request comment shows before and after snapshots, theme-aware, or
   )
   assert.doesNotMatch(linked, /<picture>/u)
   assert.equal(commentBody(manifest, new Map(), {snapshots: {index}}), commentBody(manifest, new Map()))
-
-  // Without compare, each projection of the merge commit gets one thumbnail and no before and after table.
-  const merged = {
-    ...manifest,
-    subject: {kind: 'pull-request', number: 7, revision: repeatedSha('e')},
-    projections: [{id: 'files', status: 'extracted'}],
-  }
-  const single = ['light', 'dark'].map(theme => ({id: 'files', theme, path: snapshotName('files', undefined, theme)}))
-  const singleImages = Object.fromEntries(single.map(file => [file.path, `https://github.com/raw/${file.path}`]))
-  const pure = commentBody(merged, new Map(), {snapshots: {index: {snapshots: single}, images: singleImages}})
-  assert.match(pure, /\*\*\x60files\x60\*\*\n\n<picture><source [^>]+files\.dark\.png"><img src="[^"]+files\.light\.png" alt="files"/u)
-  assert.doesNotMatch(pure, /Before|After/u)
 })
 
-test('the snapshot script renders both sides of a compared pull request, and only the projected commit otherwise, with the real CLI', t => {
+test('the snapshot script renders the projected commit with the real CLI', t => {
   const {directory, repo, base, head} = repository()
   const pullEvent = {pull_request: {number: 7, base: {sha: base}, head: {sha: head}}}
-  const pull = collect(directory, repo, 'pull_request', pullEvent, undefined, {INPUT_COMPARE: 'true'})
+  const pull = collect(directory, repo, 'pull_request', pullEvent, undefined, {GITHUB_SHA: head})
   const run = (outputs, extra = {}) => {
     const results = path.join(directory, 'snapshot-outputs.txt')
     writeFileSync(results, '')
@@ -1154,10 +836,10 @@ test('the snapshot script renders both sides of a compared pull request, and onl
   }
   assert.match(first.result.stdout, /::warning title=Projection snapshot flags::No snapshot: the projection failed/u)
   assert.equal(first.values.failed, '0', first.result.stdout)
-  assert.equal(first.values.count, '4')
+  assert.equal(first.values.count, '2')
   assert.deepEqual(
     first.index.snapshots.map(file => file.path),
-    ['files.before.light.png', 'files.before.dark.png', 'files.after.light.png', 'files.after.dark.png'],
+    ['files.light.png', 'files.dark.png'],
   )
   assert.deepEqual(first.index.subject, JSON.parse(readFileSync(pull.outputs.manifest, 'utf8')).subject)
   const read = name => readFileSync(path.join(first.values.directory, name))
@@ -1165,17 +847,9 @@ test('the snapshot script renders both sides of a compared pull request, and onl
     assert.ok(read(file.path).subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')))
     assert.equal(sha256(read(file.path)), file.sha256)
   }
-  assert.ok(!read('files.before.light.png').equals(read('files.after.light.png')))
-  assert.ok(!read('files.after.light.png').equals(read('files.after.dark.png')))
+  assert.ok(!read('files.light.png').equals(read('files.dark.png')))
   // The artifact directory itself is unchanged: it holds only the files its manifest lists.
   assert.deepEqual(readdirSync(pull.outputs.directory).toSorted(), ['projections', artifactManifest])
-
-  // Without compare, a pull request renders only the commit the job checked out: no base side.
-  const projected = collect(directory, repo, 'pull_request', pullEvent, undefined, {GITHUB_SHA: head})
-  assert.deepEqual(
-    run(projected.outputs, {INPUT_SNAPSHOTS: 'files'}).index.snapshots.map(file => file.path),
-    ['files.light.png', 'files.dark.png'],
-  )
 
   const push = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature')
   // Snapshots render saved documents, so no extractor runs; trust lets a custom renderer, repository code, draw them.
@@ -1380,10 +1054,10 @@ test('publish commits snapshots to the default branch only when they changed and
 test('publish puts pull request snapshots on a dedicated branch for the comment, never from forks, and a read-only token only warns', async () => {
   const api = await fakeGitHub()
   try {
-    const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), mergeBase: repeatedSha('c')}
+    const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
     const directory = snapshotDirectory(subject, [
-      ['files.before.light.png', 'before'],
-      ['files.after.light.png', 'after'],
+      ['files.light.png', 'light'],
+      ['files.dark.png', 'dark'],
     ])
     const event = {
       repository: {default_branch: 'main'},
@@ -1395,7 +1069,7 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
     const commit = api.refs.get('projections-snapshots')
     assert.deepEqual(api.commits.get(commit).parents, [])
     const images = JSON.parse(created.outputs.images)
-    assert.equal(images['files.after.light.png'], `https://github.com/octo-org/delivery/raw/${commit}/pull/7/files.after.light.png`)
+    assert.equal(images['files.light.png'], `https://github.com/octo-org/delivery/raw/${commit}/pull/7/files.light.png`)
     assert.ok(api.requests.some(request => request.method === 'POST' && request.route === '/git/refs'))
     const fork = await publish(
       api,
@@ -1419,75 +1093,17 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
   }
 })
 
-test("the summary says a pull request added or removed a projection's subject, not that every item changed", () => {
-  const job = id => ({id, kind: 'job', label: id})
-  const absent = {presence: 'absent', entities: [], relationships: [], missingInputs: ['.github/workflows/ci.yml']}
-  const present = {
-    presence: 'present',
-    entities: [job('build'), job('test')],
-    relationships: [{id: 'r', kind: 'needs', from: 'test', to: 'build'}],
-  }
-  const changes = ['build', 'test'].map(id => ({
-    id,
-    collection: 'entities',
-    before: [],
-    after: [id],
-    status: 'added',
-    correspondence: 'none',
-  }))
-  const manifest = {
-    repository: {owner: 'octo-org', name: 'delivery'},
-    subject: {kind: 'pull-request', number: 7, mergeBase: repeatedSha('c'), head: repeatedSha('b')},
-    run: {id: 10},
-    projections: [
-      {id: 'ci', status: 'changed', path: 'projections/ci.json'},
-      {id: 'old', status: 'changed', path: 'projections/old.json'},
-      {id: 'none', status: 'unchanged', path: 'projections/none.json'},
-      // An extraction whose presence is omitted is inferred, as before: empty with missing inputs is absent.
-      {id: 'legacy', status: 'changed', path: 'projections/legacy.json'},
-      // Reported present wins: empty, with an auxiliary input missing, isn't absent.
-      {id: 'aux', status: 'changed', path: 'projections/aux.json'},
-    ],
-  }
-  const {presence: _presence, ...inferred} = absent
-  const documents = new Map([
-    ['ci', {before: {extraction: absent}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}}],
-    ['old', {before: {extraction: present}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
-    ['none', {before: {extraction: absent}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
-    [
-      'legacy',
-      {before: {extraction: inferred}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}},
-    ],
-    [
-      'aux',
-      {
-        before: {extraction: {...absent, presence: 'present'}},
-        after: {extraction: present},
-        comparison: {changes, steps: [{changes: ['build', 'test']}]},
-      },
-    ],
-  ])
-  const text = summaryMarkdown(manifest, documents)
-  assert.match(text, /\| \x60ci\x60 \| Changed: added in this pull request \(2 entities, 1 relationship\) \|/u)
-  assert.match(text, /\| \x60old\x60 \| Changed: removed in this pull request \(2 entities, 1 relationship\) \|/u)
-  assert.match(text, /\| \x60none\x60 \| Unchanged: not at either revision \|/u)
-  assert.match(text, /\| \x60legacy\x60 \| Changed: added in this pull request \(2 entities, 1 relationship\) \|/u)
-  assert.match(text, /\| \x60aux\x60 \| Changed: 2 changes in 1 step: 2 added \|/u)
-  // Pushes extract one revision: an absent one says so instead of counting nothing.
-  const push = {
-    ...manifest,
-    subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('a')},
-    projections: [{id: 'ci', status: 'extracted', path: 'projections/ci.json'}],
-  }
-  assert.match(summaryMarkdown(push, new Map([['ci', {extraction: absent}]])), /\| \x60ci\x60 \| Extracted: not at this revision \|/u)
-})
-
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {
   const corpus = JSON.parse(readFileSync(path.join(root, 'packages/schemas/fixtures/conformance.json'), 'utf8'))
   const cases = corpus.cases.filter(item => item.request.operation === 'presence' && item.expectedResult)
   assert.ok(cases.length > 0)
+  // The summary reads one extraction's presence; the corpus holds it to the engine's through what each pair changed.
+  const change = (before, after) =>
+    ({'absent/present': 'added', 'present/absent': 'removed', 'absent/absent': 'absent', 'present/present': 'present'})[
+      `${extractionPresence(before)}/${extractionPresence(after)}`
+    ] ?? 'unknown'
   for (const {id, request, expectedResult} of cases) {
-    assert.equal(presenceChange(request.before, request.after), expectedResult.change, id)
+    assert.equal(change(request.before, request.after), expectedResult.change, id)
   }
 })
 

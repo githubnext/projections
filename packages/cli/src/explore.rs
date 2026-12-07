@@ -35,6 +35,7 @@ mod python;
 mod rust;
 mod scip;
 mod spring;
+mod steps;
 mod templates;
 mod terraform;
 mod tetragon;
@@ -239,6 +240,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
+        aspire::scope(&mut definition, id, root, &files, &matched);
         let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
@@ -299,7 +301,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     named::recount(&mut specific, &definitions);
     django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
-    needs::prepare_trust(root, &mut specific);
+    steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }

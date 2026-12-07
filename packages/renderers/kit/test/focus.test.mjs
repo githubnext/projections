@@ -70,11 +70,11 @@ test("in the Changes scope, identity changes and changed containment links are f
 })
 
 test("a diff's opening holds a changed card as wide as the view, from the card's own corner", async () => {
-  const {busiestWindow} = await import('../dist/react/graph-canvas/framing.js')
+  const {busiestWindow} = await import('../dist/index.js')
   const card = (x, width) => ({x, y: 100, width, height: 60})
   const changed = card(1000, 280)
   const area = {cards: [card(0, 100), card(120, 100), changed], changed: [changed]}
-  assert.deepEqual(busiestWindow(area, {width: 280, height: 400}, 'vertical'), {x: 1000, y: 92, own: 1, count: 1})
+  assert.deepEqual(busiestWindow(area, {width: 280, height: 400}, 'vertical'), {x: 1000, y: 92})
   // With room to spare, the window keeps its margin before the card.
   assert.equal(busiestWindow(area, {width: 400, height: 400}, 'vertical').x, 992)
 })

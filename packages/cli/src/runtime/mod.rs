@@ -13,8 +13,10 @@ mod document;
 mod entries;
 mod environment;
 mod extract;
+mod files_access;
 mod freshness;
 mod identity;
+mod in_place;
 mod install;
 mod install_report;
 pub mod limits;
@@ -192,6 +194,13 @@ impl Runner {
     /// command that ran them can say why once ([`install_notices`]) rather than per extraction.
     pub fn take_install_failures(&self) -> Vec<InstallFailure> {
         std::mem::take(&mut *self.install_failures.lock().unwrap_or_else(|error| error.into_inner()))
+    }
+
+    /// What to say about the commits CI hasn't projected (with `--ci` or `--artifact`) that were extracted here
+    /// instead since this was last called: each once, such as ``CI hasn't projected `files` at `abc1234`: run 7 is
+    /// in_progress, so it may not be produced yet. It was extracted here instead.``
+    pub fn take_ci_notices(&self) -> Vec<String> {
+        self.artifacts.take_notices()
     }
 
     /// Hands extractors no snapshot of the generation store (`--regenerate`):

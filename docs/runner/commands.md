@@ -405,7 +405,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
-| `--side before\|after` | | Comparisons only: renders a single side as an extraction using the renderer from the comparison's definition (so a pull request's head is drawn by the base's renderer). Used by the Action's before and after thumbnails. |
+| `--side before\|after` | | Comparisons only: renders a single side as an extraction using the renderer from the comparison's definition (so a pull request's head is drawn by the base's renderer). |
 | `--browser PATH` | | Path to the browser executable (see below). |
 | `--timeout SECONDS` | `60`, plus a second for every five entities (at most 600) | Maximum time the renderer has to finish painting. |
 

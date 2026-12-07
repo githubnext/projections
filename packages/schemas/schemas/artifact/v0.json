@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/artifact/v0.json",
   "title": "Projections CI artifact manifest",
-  "description": "projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run extracted or compared, and the full-byte SHA-256 of every document it uploaded.",
+  "description": "projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run projected, and the full-byte SHA-256 of every document it uploaded.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "protocolVersion", "producer", "repository", "run", "subject", "trust", "projections"],
@@ -41,19 +41,6 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "number", "base", "head", "mergeBase", "definition"],
-          "properties": {
-            "kind": {"type": "string", "const": "pull-request"},
-            "number": {"$ref": "#/$defs/id"},
-            "base": {"$ref": "#/$defs/commit"},
-            "head": {"$ref": "#/$defs/commit"},
-            "mergeBase": {"$ref": "#/$defs/commit"},
-            "definition": {"enum": ["base", "head"]}
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
           "required": ["kind", "number", "base", "head", "revision"],
           "properties": {
             "kind": {"type": "string", "const": "pull-request"},
@@ -89,7 +76,7 @@
             "required": ["id", "status", "path", "sha256"],
             "properties": {
               "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
-              "status": {"enum": ["changed", "unchanged", "extracted", "head-only", "base-only"]},
+              "status": {"type": "string", "const": "extracted"},
               "path": {"$ref": "#/$defs/path"},
               "sha256": {"$ref": "#/$defs/sha256"},
               "notices": {"$ref": "#/$defs/notices"},
@@ -130,7 +117,10 @@
             "required": ["id", "status", "diagnostics"],
             "properties": {
               "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
-              "status": {"type": "string", "const": "error"},
+              "status": {
+                "description": "`not-produced` when the projection's declared build outputs (`execution.buildOutputs`) weren't in the checkout, because nothing in this run produced them; `error` when it failed.",
+                "enum": ["not-produced", "error"]
+              },
               "title": {"type": "string", "minLength": 1, "maxLength": 200},
               "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}, "minItems": 1, "maxItems": 20},
               "notices": {"$ref": "#/$defs/notices"}

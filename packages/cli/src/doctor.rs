@@ -12,6 +12,7 @@ pub(crate) mod dotnet;
 mod lookup;
 mod needs;
 mod paths;
+mod prepare;
 pub(crate) mod programs;
 pub(crate) mod toolchains;
 
@@ -23,7 +24,14 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 
 /// The checks for one definition, whose paths are relative to its project in
 /// the checkout at `root`.
-fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value], sizes: &Value) -> Value {
+fn projection(
+    root: &Path,
+    definition: &Value,
+    catalog: &Value,
+    candidates: &[Value],
+    sizes: &Value,
+    steps: &[crate::environment::Step],
+) -> Value {
     let id = definition["id"].as_str().unwrap_or_default();
     let project = crate::project::directory(root);
     let mut items = Vec::new();
@@ -34,6 +42,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Va
         items.push(command_extractor(&project, command));
     }
     items.push(timeout(definition));
+    items.extend(prepare::item(definition, steps));
     if let Some(near) = crate::runtime::sizes::near(definition, sizes) {
         items.push(item("warn", "Extraction size", near));
     }
@@ -267,12 +276,18 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                     .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
             valid.clone_from(&definitions);
+            let steps = runner
+                .working_environment()
+                .ok()
+                .flatten()
+                .map(|environment| environment.prepare)
+                .unwrap_or_default();
             let sizes = crate::runtime::sizes::read(runner);
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog, &candidates, &sizes));
+                projections.push(projection(&root, definition, &catalog, &candidates, &sizes, &steps));
             }
         }
     }

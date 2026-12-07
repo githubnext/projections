@@ -177,9 +177,7 @@ Consumers read the pair's presence rather than counting those items. Hosts'
 summary bars, the text view's summary and PNG snapshots lead with "Added in this
 change" or "Removed in this change" and count the items of the side that has the
 subject, without `+N` or `−N` changes (see
-[the summary bar](../guides/host-ui.md#the-summary-bar)). The CI job summary and
-pull request comment say "added in this pull request" or "removed in this pull
-request" with that side's size (see [CI](../setup/ci.md#reviewing-the-results)).
+[the summary bar](../guides/host-ui.md#the-summary-bar)).
 `projections explore --sweep` marks such a change, and one where the subject is
 absent on both sides, with the cell's `presence`, and doesn't judge it (see
 [`explore`](../runner/commands.md)). `projections check` says that the

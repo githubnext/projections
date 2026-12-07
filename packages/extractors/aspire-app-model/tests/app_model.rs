@@ -288,3 +288,71 @@ fn names_from_referenced_constants_and_test_fixtures() {
     }
     assert!(try_extract("shared-names", json!({"includeTests": "yes"})).is_err());
 }
+
+/// `resource-helpers` adds every resource through helpers in other files of its project (`AppHost/Resources/*.cs`),
+/// each a member of a C# 14 extension block: a generic one constrained `where TProject : IProjectMetadata, new()`
+/// called with `Projects.*` type arguments, one that returns a record of the databases it adds in an object
+/// initializer, another a positional record of the services, and one that loops over the databases.
+#[test]
+fn resources_added_by_helpers_in_other_files_of_the_project() {
+    let extraction = extract("resource-helpers");
+    let id = |name: &str| format!("AppHost:{name}");
+    let names: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host" && e["data"]["method"] != "AddResourceGroup")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "accountsdb",
+            "api",
+            "cache",
+            "identity",
+            "mail",
+            "ordersdb",
+            "postgres",
+            "postgres-password",
+            "storage",
+            "storage-setup",
+            "web"
+        ]
+    );
+    // `AddService<TProject>` is a helper, not an integration, and its `AddProject<TProject>` is the type it was given.
+    let api = entity(&extraction, &id("api"));
+    assert_eq!(api["kind"], "project");
+    assert_eq!(api["data"]["project"], "src/Api/Api.csproj");
+    assert_eq!(api["evidence"][0]["source"], "AppHost/Resources/ServiceResources.cs");
+    assert_eq!(
+        entity(&extraction, &id("identity"))["data"]["project"],
+        "src/Identity/Identity.csproj"
+    );
+    // Databases an object initializer adds under a condition, each referenced in a loop over the record's members.
+    assert_eq!(entity(&extraction, &id("ordersdb"))["data"]["conditional"], true);
+    for service in ["api", "identity"] {
+        for database in ["ordersdb", "accountsdb"] {
+            assert!(
+                relationship(&extraction, "references", &id(service), &id(database)).is_some(),
+                "{service} references {database}"
+            );
+            assert!(
+                relationship(&extraction, "waits-for", &id(service), &id(database)).is_some(),
+                "{service} waits for {database}"
+            );
+        }
+    }
+    // A positional record's property is the argument in its position; an extension property is its resource's.
+    assert!(relationship(&extraction, "references", &id("web"), &id("api")).is_some());
+    assert!(relationship(&extraction, "references", &id("web"), &id("identity")).is_none());
+    assert!(relationship(&extraction, "references", &id("identity"), &id("mail")).is_some());
+    assert!(relationship(&extraction, "references", &id("postgres"), &id("postgres-password")).is_some());
+    assert!(relationship(&extraction, "parent", &id("cache"), &id("backing-services")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("storage-setup"), &id("storage")).is_some());
+    // A helper no file of the project declares is reported, not silently dropped.
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["AppHost/AppHost.cs:18: ConfigureTelemetry: not a helper the AppHost's project declares, so what it adds isn't drawn"])
+    );
+}

@@ -11,8 +11,11 @@ import {createHash} from 'node:crypto'
 /** A test of a project, as Playwright's --test-list names it: its file (from the config's rootDir) and title path. */
 export interface ListedTest {
   project: string
+  /** Where the test is declared: its spec, or a module the spec imports tests from (kit/browser/status.ts). */
   file: string
   titles: string[]
+  /** The spec Playwright loads to declare it. */
+  spec: string
 }
 
 /** The parts of a Playwright JSON report (`playwright test --list --reporter=json`) that name its tests. */
@@ -26,14 +29,16 @@ export interface JsonReportSuite {
 /** The tests a Playwright JSON report lists, in its order. A file's top-level suite is titled with its path. */
 export function listedTests(report: {suites?: JsonReportSuite[]}): ListedTest[] {
   const tests: ListedTest[] = []
-  const walk = (suite: JsonReportSuite, titles: string[]) => {
+  const walk = (suite: JsonReportSuite, titles: string[], loads: string) => {
     for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests) tests.push({project: test.projectName, file: spec.file, titles: [...titles, spec.title]})
+      for (const test of spec.tests) {
+        tests.push({project: test.projectName, file: spec.file, titles: [...titles, spec.title], spec: loads})
+      }
     }
     // An anonymous describe adds no title, as in Playwright's own title paths.
-    for (const child of suite.suites ?? []) walk(child, child.title ? [...titles, child.title] : titles)
+    for (const child of suite.suites ?? []) walk(child, child.title ? [...titles, child.title] : titles, loads)
   }
-  for (const file of report.suites ?? []) walk(file, [])
+  for (const file of report.suites ?? []) walk(file, [], file.file ?? file.title)
   return tests
 }
 
@@ -58,6 +63,23 @@ export function interleave(tests: readonly ListedTest[], {current, total}: {curr
     group.map(test => ({test, key: key(test)})).toSorted((a, b) => a.key.localeCompare(b.key)),
   )
   return dealt.filter((_, index) => index % total === current - 1).map(({test}) => test)
+}
+
+/** No test has this title: a line ending in it loads its spec and selects none of the spec's tests. */
+const loadOnly = '(loads the spec for the tests it imports)'
+
+/**
+ * The --test-list lines for `tests`. Playwright loads only the specs a list names, so a test a spec imports from another
+ * module, which its line names by that module, also needs a line that loads the spec without selecting its tests.
+ */
+export function testList(tests: readonly ListedTest[]): string[] {
+  const named = new Set(tests.map(test => `${test.project}\u001E${test.file}`))
+  const loaders = new Set(
+    tests
+      .filter(test => test.file !== test.spec && !named.has(`${test.project}\u001E${test.spec}`))
+      .map(test => `[${test.project}] › ${test.spec} › ${loadOnly}`),
+  )
+  return [...tests.map(testListLine), ...loaders]
 }
 
 /** A --test-list line naming one test. Playwright splits the line at `›` and trims each part, so no title may hold one. */

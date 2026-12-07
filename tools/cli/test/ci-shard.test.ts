@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {interleave, listedTests, parseShard, testListLine, type ListedTest} from '../src/lib/ci-shard.ts'
+import {interleave, listedTests, parseShard, testList, testListLine, type ListedTest} from '../src/lib/ci-shard.ts'
 
 const tests = (file: string, count: number, project = 'webkit-desktop'): ListedTest[] =>
-  Array.from({length: count}, (_, index) => ({project, file, titles: [`test ${index}`]}))
+  Array.from({length: count}, (_, index) => ({project, file, titles: [`test ${index}`], spec: file}))
 
 test('listedTests reads a JSON report in order, with describe titles and without anonymous ones', () => {
   const report = {
@@ -15,15 +15,15 @@ test('listedTests reads a JSON report in order, with describe titles and without
         suites: [
           {
             title: 'outer',
-            suites: [{title: '', specs: [{title: 'inner', file: 'graph/browser/a.spec.ts', tests: [{projectName: 'webkit-desktop'}]}]}],
+            suites: [{title: '', specs: [{title: 'inner', file: 'kit/browser/status.ts', tests: [{projectName: 'webkit-desktop'}]}]}],
           },
         ],
       },
     ],
   }
   assert.deepEqual(listedTests(report), [
-    {project: 'webkit-desktop', file: 'graph/browser/a.spec.ts', titles: ['first']},
-    {project: 'webkit-desktop', file: 'graph/browser/a.spec.ts', titles: ['outer', 'inner']},
+    {project: 'webkit-desktop', file: 'graph/browser/a.spec.ts', titles: ['first'], spec: 'graph/browser/a.spec.ts'},
+    {project: 'webkit-desktop', file: 'kit/browser/status.ts', titles: ['outer', 'inner'], spec: 'graph/browser/a.spec.ts'},
   ])
 })
 
@@ -46,10 +46,23 @@ test('interleave spreads a file whose every third test runs, which dealing in fi
   for (const count of counts) assert.ok(count > 20 && count < 50, counts.join(', '))
 })
 
+test('testList loads the spec of a test it imports, unless the list already names the spec', () => {
+  const imported: ListedTest = {project: 'p', file: 'kit/browser/status.ts', titles: ['graph/x: status'], spec: 'graph/browser/a.spec.ts'}
+  const own: ListedTest = {project: 'p', file: 'graph/browser/a.spec.ts', titles: ['own'], spec: 'graph/browser/a.spec.ts'}
+  const [line, loader, ...rest] = testList([imported])
+  assert.equal(line, '[p] › kit/browser/status.ts › graph/x: status')
+  assert.match(loader ?? '', /^\[p\] › graph\/browser\/a\.spec\.ts › /u)
+  assert.deepEqual(rest, [])
+  assert.equal(testList([imported, own]).length, 2)
+})
+
 test('testListLine names a test as --test-list reads it, and refuses titles it would misread', () => {
-  assert.equal(testListLine({project: 'p', file: 'a/b.spec.ts', titles: ['d', 't > u']}), '[p] › a/b.spec.ts › d › t > u')
+  assert.equal(
+    testListLine({project: 'p', file: 'a/b.spec.ts', titles: ['d', 't > u'], spec: 'a/b.spec.ts'}),
+    '[p] › a/b.spec.ts › d › t > u',
+  )
   for (const title of ['a › b', ' padded', '']) {
-    assert.throws(() => testListLine({project: 'p', file: 'a.spec.ts', titles: [title]}), /can't name/u)
+    assert.throws(() => testListLine({project: 'p', file: 'a.spec.ts', titles: [title], spec: 'a.spec.ts'}), /can't name/u)
   }
 })
 

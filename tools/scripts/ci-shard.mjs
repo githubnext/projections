@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes one CI shard of a workspace's Playwright suite as a --test-list, its tests dealt in turn between the shards
 // rather than Playwright's --shard's contiguous runs (tools/cli/src/lib/ci-shard.ts says why). The browser action runs
-// it for the jobs that ask for it, before the suite:
+// it for each shard of the renderer harness, before the suite:
 //
 //   node tools/scripts/ci-shard.mjs <workspace> <current/total> <list file> [playwright options, such as --project=x]
 //
@@ -10,7 +10,7 @@
 import {execFileSync} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {interleave, listedTests, parseShard, testListLine} from '../cli/src/lib/ci-shard.ts'
+import {interleave, listedTests, parseShard, testList, testListLine} from '../cli/src/lib/ci-shard.ts'
 
 const [workspace, shard, file, ...options] = process.argv.slice(2)
 if (!workspace || !shard || !file) {
@@ -33,8 +33,9 @@ const listed = (...extra) =>
   )
 
 const all = listed()
-const lines = interleave(all, parseShard(shard)).map(testListLine)
-writeFileSync(list, `# Shard ${shard} of ${workspace}: ${lines.length} of ${all.length} tests\n${lines.join('\n')}\n`)
+const mine = interleave(all, parseShard(shard))
+const lines = mine.map(testListLine)
+writeFileSync(list, `# Shard ${shard} of ${workspace}: ${lines.length} of ${all.length} tests\n${testList(mine).join('\n')}\n`)
 
 const selected = lines.length ? listed(`--test-list=${list}`).map(testListLine) : []
 const expected = new Set(lines)

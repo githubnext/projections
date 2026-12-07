@@ -65,11 +65,12 @@ folds them into one card:
 
 Cards are arranged in layers from the application's roots downward. A layer of
 more than twelve cards, such as a container's many registrations nothing else
-injects, wraps into rows of at most six. Arrows leaving a wrapped layer's upper
-rows run down the gaps between the cards below them, where arrows to different
-services can share a run. The view opens fitted to the viewport unless that
-would shrink the smallest text below 8 px, in which case it opens at 8 px at the
-top center so you can scroll. At most 400 cards are drawn.
+injects, wraps into rows of at most six that share its columns. Arrows leaving a
+wrapped layer's upper rows run down the gaps between the columns, each on a lane
+of its own, and the gaps between rows and columns grow to hold every arrow's run
+apart from the others. The view opens fitted to the viewport unless that would
+shrink the smallest text below 8 px, in which case it opens at 8 px at the top
+center so you can scroll. At most 400 cards are drawn.
 
 ## Options
 

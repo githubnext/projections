@@ -126,7 +126,10 @@ than `false | true`, a type that is only one call or construct signature as a
 function type (`() => void`), an optional method as a method
 (`handler?(event: string): void`), an optional member's or parameter's type
 without the `undefined` its optionality adds unless its annotation writes one,
-and keys quoted only when they aren't identifiers. Private fields, private
+and keys quoted only when they aren't identifiers. A parameter's, property's,
+return or type parameter's type written as a non-generic indexed access through
+a named type (`ClientOptions['options']`) is written as that access, in its
+signature and contract facts, rather than resolved. Private fields, private
 methods, `#private` members and all implementation bodies are excluded. Class
 export entities retain `data.contract.native.nominalBrand` and
 `staticNominalBrand` markers for private instance/static members, including

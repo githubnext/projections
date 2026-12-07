@@ -64,7 +64,7 @@ export interface DiDiff {
  * one added.
  */
 export function createDiDiff(model: ComparisonModel<DependencyInjectionExtraction>): DiDiff {
-  const {before, after, ids, positions, statuses, links, relationshipStatus, entityRows} = diUnion(model)
+  const {before, after, ids, positions, statuses, links, entityRows} = diUnion(model)
   const shownName = (id: string) => {
     const unit = (after.get(id) ?? before.get(id))!
     return unit.contract ?? unit.implementation
@@ -129,7 +129,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     return {...unit, x: position.x, y: position.y + (offsets[position.depth] ?? 0), wrapped: position.wrapped}
   })
   const byId = new Map(placed.map(unit => [unit.id, unit]))
-  const frames = links.flatMap(({key, link, side}): DiLinkFrame[] => {
+  const frames = links.flatMap(({key, link, status}): DiLinkFrame[] => {
     const from = byId.get(link.from),
       to = byId.get(link.to)
     if (!from || !to) return []
@@ -141,7 +141,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
         toId: link.to,
         from: {x: from.x, y: from.y - diMetrics.height / 2 + from.height},
         to: {x: to.x, y: to.y - diMetrics.height / 2},
-        status: side === 'both' ? (relationshipStatus.get(link.id) ?? 'unchanged') : side === 'before' ? 'removed' : 'added',
+        status,
         opacity: 1,
         parameter: link.parameter,
         collection: link.collection,

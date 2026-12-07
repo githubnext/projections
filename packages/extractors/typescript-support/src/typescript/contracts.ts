@@ -2,6 +2,7 @@ import ts from 'typescript'
 import type {Json} from '../types.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
 import type {UntypedModule} from './untyped.js'
+import {annotation, unwrap} from './written.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -39,8 +40,30 @@ function primitive(value: ts.Type): string | undefined {
 /** Types and signatures as the api/v0 contract facts compatibility compares. */
 export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   const {type, returns} = text
-  /** A type as compatibility compares it: the checker's text and its union constituents. */
-  const fact = (value: ts.Type, expand?: ts.Symbol): Json => {
+  /** A type a declaration writes by reference (`ClientOptions['options']`), as its signature writes it, and its members. */
+  const writtenFact = (node: ts.TypeNode): Json | undefined => {
+    const written = text.written(node, new Set())
+    if (written === undefined) return undefined
+    const whole = unwrap(node)
+    // A member written by reference is opaque: what it resolves to (its primitive) changes with its target.
+    const union = (ts.isUnionTypeNode(whole) ? whole.types : [whole])
+      .map(member => {
+        const reference = text.written(member, new Set())
+        if (reference !== undefined) return {text: reference}
+        const value = checker.getTypeFromTypeNode(member)
+        const kind = primitive(value)
+        return {text: type(value), ...(kind ? {primitive: kind} : {})}
+      })
+      .toSorted((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
+    return {text: written, union}
+  }
+  /**
+   * A type as compatibility compares it: the checker's text and its union constituents, or, for the type a declaration
+   * writes (`node`) by reference, that reference.
+   */
+  const fact = (value: ts.Type, expand?: ts.Symbol, node?: ts.TypeNode): Json => {
+    const written = node ? writtenFact(node) : undefined
+    if (written !== undefined) return written
     // As signatures write them: an enum spelled by name is one constituent, so a member added to it changes it alone.
     const constituents = value.isUnion() ? text.constituents(value.types) : [value]
     const union = constituents
@@ -52,12 +75,13 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
     return {text: type(value, new Set(), expand), union}
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})
+  const named = (node: ts.TypeNode): string => text.written(node, new Set()) ?? type(checker.getTypeFromTypeNode(node), new Set())
   /** Generic parameters as api/v0 contract facts: each name, its constraint and its default. */
   const typeParameterFacts = (parameters: readonly ts.TypeParameterDeclaration[] | undefined): Json[] =>
     (parameters ?? []).map(parameter => ({
       name: parameter.name.text,
-      constraints: parameter.constraint ? [type(checker.getTypeFromTypeNode(parameter.constraint), new Set())] : [],
-      ...(parameter.default ? {default: type(checker.getTypeFromTypeNode(parameter.default), new Set())} : {}),
+      constraints: parameter.constraint ? [named(parameter.constraint)] : [],
+      ...(parameter.default ? {default: named(parameter.default)} : {}),
     }))
   /** One call signature's parameters and return type, for callers. */
   const declaredSignatureFact = (value: ts.Signature, declaration: ts.SignatureDeclaration | undefined): Json => {
@@ -69,7 +93,9 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
         const parameterDeclaration = at && ts.isParameter(at) ? at : undefined
         return {
           name: parameter.name,
-          type: at ? text.within(at, () => fact(checker.getTypeOfSymbolAtLocation(parameter, at))) : textFact('unknown'),
+          type: at
+            ? text.within(at, () => fact(checker.getTypeOfSymbolAtLocation(parameter, at), undefined, annotation(at)))
+            : textFact('unknown'),
           optional:
             (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
             parameterDeclaration?.questionToken !== undefined ||
@@ -78,7 +104,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
           passing: 'value',
         }
       }),
-      returns: predicate ? textFact(returns(value)) : fact(checker.getReturnTypeOfSignature(value)),
+      returns: predicate ? textFact(returns(value)) : fact(checker.getReturnTypeOfSignature(value), undefined, annotation(declaration)),
       ...(generics.length ? {typeParameters: generics} : {}),
     }
   }

@@ -1,11 +1,11 @@
 import {useMemo, type CSSProperties, type KeyboardEvent} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {
+  corridorLanes,
   routeBoxEdge,
   cardBorderOutset,
   routeRadius,
   routeTracks,
-  spreadPorts,
   changeMark,
   classifyChange,
   describeChange,
@@ -32,6 +32,7 @@ import type {DiUnit, Lifetime} from './model.js'
 import type {DiLinkFrame} from './transition.js'
 import {advance, rightX, textGap, textX} from './geometry.js'
 import {lifetimeBlocks, lifetimeMark, type LifetimePattern} from './lifetime-mark.js'
+import {arrivalPorts, departurePorts} from './ports.js'
 
 export {
   advance,
@@ -147,51 +148,21 @@ export function routeLinks(
   /** How far each head's tip stays outside its target card (see the kit's `cardBorderOutset`). */
   outset = cardBorderOutset(),
 ): Map<string, LinkRoute> {
-  // A card's arrows down to cards below leave from the middle of its bottom, as one trunk, and arrive spread evenly
-  // over a band centred on the top of the card they reach, in the order they come from (see the kit's `spreadPorts`).
-  // Arrows drawn differently (removed, added, plain…) leave from ports of their own, so none runs on another's trunk,
-  // hidden under it: each change's arrows heading one way (left, straight down or right) leave together, those heading
-  // left from the ports on the left and those heading right from the right, each side in the order their targets lie.
-  const downward = (link: DiLinkFrame) => cards.get(link.toId)!.y > cards.get(link.fromId)!.y
-  const heading = (link: DiLinkFrame) => {
-    const offset = link.to.x - link.from.x
-    return Math.abs(offset) < (cards.get(link.fromId)?.width ?? 0) / 2 ? 0 : Math.sign(offset)
-  }
-  const leaving = new Map<string, DiLinkFrame[]>()
-  for (const link of links) if (downward(link)) leaving.set(link.fromId, [...(leaving.get(link.fromId) ?? []), link])
-  const departure = new Map<string, number>()
-  for (const [id, list] of leaving) {
-    if (new Set(list.map(link => link.status)).size < 2) continue
-    const bundles = new Map<string, {way: number; group: DiLinkFrame[]}>()
-    for (const link of list) {
-      const key = `${heading(link)}\u0000${link.status}`
-      bundles.set(key, {way: heading(link), group: [...(bundles.get(key)?.group ?? []), link]})
-    }
-    const toward = (group: readonly DiLinkFrame[]) => group.reduce((sum, link) => sum + link.to.x, 0) / group.length
-    const order = [...bundles].toSorted(([a, p], [b, q]) => p.way - q.way || toward(p.group) - toward(q.group) || (a < b ? -1 : 1))
-    const offsets = spreadPorts(order.length, cards.get(id)?.width ?? 0)
-    order.forEach(([, {group}], index) => {
-      for (const link of group) departure.set(link.key, link.from.x + (offsets[index] ?? 0))
-    })
-  }
+  // A card's arrows down to cards below leave from the middle of its bottom, as one trunk, or, drawn differently, from
+  // ports of their own (`departurePorts`), and arrive spread evenly over a band centred on the top of the card they
+  // reach, in the order they come from (`arrivalPorts`). The layout's estimates of their room place them alike.
+  const downward = (link: DiLinkFrame) => (cards.get(link.toId)?.y ?? 0) > (cards.get(link.fromId)?.y ?? 0)
+  const down = links.filter(downward)
+  const widthOf = (id: string) => cards.get(id)?.width ?? 0
+  const departure = departurePorts(down, widthOf)
   const laidOut = (departs: ReadonlyMap<string, number>) => {
     const startOf = (link: DiLinkFrame): Point => ({x: departs.get(link.key) ?? link.from.x, y: link.from.y})
-    const arrivals = new Map<string, DiLinkFrame[]>()
-    for (const link of links) if (downward(link)) arrivals.set(link.toId, [...(arrivals.get(link.toId) ?? []), link])
-    const arrival = new Map<string, number>()
-    for (const [id, list] of arrivals) {
-      const box = cards.get(id)!
-      const ordered = list.toSorted((a, b) => startOf(a).x - startOf(b).x || (a.key < b.key ? -1 : 1))
-      const offsets = spreadPorts(ordered.length, box.width)
-      ordered.forEach((link, index) => {
-        arrival.set(link.key, link.to.x + offsets[index]!)
-      })
-    }
+    const arrival = arrivalPorts(down, widthOf, link => departs.get(link.key) ?? link.from.x)
     const portsOf = (link: DiLinkFrame) =>
       downward(link)
-        ? {start: startOf(link), end: {x: arrival.get(link.key)!, y: link.to.y - outset}}
+        ? {start: startOf(link), end: {x: arrival.get(link.key) ?? link.to.x, y: link.to.y - outset}}
         : ({} as {start?: Point; end?: Point})
-    const route = (link: DiLinkFrame, tracks: readonly number[] = []) => {
+    const route = (link: DiLinkFrame, tracks: readonly number[] = [], lane = 0) => {
       const from = cards.get(link.fromId)!,
         to = cards.get(link.toId)!
       const ports = portsOf(link)
@@ -205,11 +176,18 @@ export function routeLinks(
         ports,
         outset,
         tracks,
+        lane,
       )
       return 'blocked' in routed ? {...routed.least, crossing: routed.crossed.map(index => others[index]![0])} : routed
     }
-    // Every S the arrows turn on, then again with the runs that share a gap on separate tracks (see the kit's `routeTracks`).
-    const first = links.map(link => ({link, turns: route(link).turns ?? []}))
+    // Every run down a corridor, on lanes of their own where they share one (see the kit's `corridorLanes`); then every S
+    // the arrows turn on, then again with the runs that share a gap on separate tracks (see the kit's `routeTracks`).
+    const plain = links.map(link => ({link, routed: route(link)}))
+    const lanes = new Map(corridorLanes(plain.map(({routed}) => routed.corridor)).map((lane, index) => [plain[index]?.link.key, lane]))
+    const first = plain.map(({link, routed}) => ({
+      link,
+      turns: ((lanes.get(link.key) ?? 0) === 0 ? routed : route(link, [], lanes.get(link.key))).turns ?? [],
+    }))
     const turns = first.flatMap(({link, turns: linkTurns}) => linkTurns.map((turn, index) => ({...turn, key: link.key, index})))
     const tracks = new Map<string, number[]>()
     routeTracks(turns).forEach((track, index) => {
@@ -217,12 +195,12 @@ export function routeLinks(
       tracks.set(turn.key, [...(tracks.get(turn.key) ?? [])])
       tracks.get(turn.key)![turn.index] = track
     })
-    return {route, turns, tracks}
+    return {route, turns, tracks, lanes}
   }
   // A card whose arrows its row's gap can't hold on tracks of their own (a run held short of its track) keeps one trunk.
   const fromOf = new Map(links.map(link => [link.key, link.fromId]))
   const first = laidOut(departure)
-  let {route, tracks} = first
+  let {route, tracks, lanes} = first
   const {turns} = first
   const cramped = new Set(
     turns.flatMap(turn => {
@@ -231,8 +209,8 @@ export function routeLinks(
       return departure.has(turn.key) && Math.abs(track) > slack + 0.01 ? [fromOf.get(turn.key)] : []
     }),
   )
-  if (cramped.size) ({route, tracks} = laidOut(new Map([...departure].filter(([key]) => !cramped.has(fromOf.get(key))))))
-  return new Map(links.map(link => [link.key, route(link, tracks.get(link.key) ?? [])] as const))
+  if (cramped.size) ({route, tracks, lanes} = laidOut(new Map([...departure].filter(([key]) => !cramped.has(fromOf.get(key))))))
+  return new Map(links.map(link => [link.key, route(link, tracks.get(link.key) ?? [], lanes.get(link.key) ?? 0)] as const))
 }
 
 /** Each link's origin dot, for the kit's `EdgeOrigins`: where its route starts, in its line's color as drawn now. */

@@ -244,7 +244,7 @@ Fits a legend to the protocol's bounds: labels are clipped, and past
 ### `boxEdge`
 
 ```ts
-boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>): BoxEdge
+boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
 ```
 
 An arrow from one card to another, around `obstacles`, ending at the base
@@ -266,6 +266,7 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | Member | Signature | Description |
 |---|---|---|
 | `base` | `base: Point` | The base of the arrowhead, where the path ends. |
+| `corridor` | `corridor?: CorridorRun` | A drafted route's run down a corridor between cards, for `corridorLanes`. |
 | `d` | `d: string` | The SVG path, from `start` to the head's `base`. |
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
@@ -577,7 +578,7 @@ Identity change and content change are orthogonal; presentation folds them into 
 ### `changeMark`
 
 ```ts
-changeMark(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }): { "data-change"?: "added" | "modified" | "removed" | "renamed" }
+changeMark(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: EntityChange<unknown>["status"] }): { "data-change"?: "added" | "modified" | "removed" | "renamed" }
 ```
 
 The standard change marking for one item of a diff view: `data-change`
@@ -626,7 +627,7 @@ clampZoom(value: number, fit: number): number
 ### `classifyChange`
 
 ```ts
-classifyChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): ChangeClassification
+classifyChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): ChangeClassification
 ```
 
 The one change a row presents: its status, except that a renamed row whose content is unchanged is `renamed`. A
@@ -858,6 +859,51 @@ Which relationships `followContext` follows, by kind: to an item's sources (`inc
 | `incoming` | `incoming?: (kind: string) => boolean` | Follow a relationship of this kind from its target back to its source (a dependency to the package that needs it). |
 | `outgoing` | `outgoing?: (kind: string) => boolean` | Follow a relationship of this kind from its source to its target (a probe to the hook it attaches to). |
 
+### `corridorLanes`
+
+```ts
+corridorLanes(runs: Array<CorridorRun | undefined>, spacing?: number): Array<number>
+```
+
+Lanes (`routeBoxEdge`'s `lane`) for drafted routes drawn together, so no
+two runs down one corridor lie on one another: runs that overlap along it
+less than `trackSpacing` apart across are spread `trackSpacing` apart about
+their common middle, moved across as a whole to lie between the corridor's
+sides (`CorridorRun.low` and `high`), so a corridor outside the cards spreads
+them over its open side. Routes leaving one point share a lane, as a trunk.
+Runs entering from the left take the lanes on the left and those from the
+right the lanes on the right, each side's later entries outermost, so a run
+entering lower never crosses one already down the corridor on its way in.
+Returns 0 for a run that shares its corridor with none, and for a route with
+no corridor run.
+
+### `CorridorRun`
+
+```ts
+interface CorridorRun
+```
+
+A drafted route's run down a corridor between cards (`BoxEdge.corridor`), for `corridorLanes`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `bottom` | `bottom: number` | Where the run leaves the corridor: the middle of the S out of it. |
+| `end` | `end: Point` | Where the route ends: the arrowhead's tip. |
+| `high` | `high: number` | The corridor's right side: the farthest right a lane may lie, clear of the card there; `Infinity` when none is. |
+| `low` | `low: number` | The corridor's left side: the farthest left a lane may lie, clear of the card there; `-Infinity` when none is. |
+| `start` | `start: Point` | Where the route starts. |
+| `top` | `top: number` | Where the run starts down the corridor: the middle of the S into it. |
+| `x` | `x: number` | The corridor's middle, across: where the run lies on lane 0. |
+
+### `corridorWidth`
+
+```ts
+corridorWidth(lanes: number, spacing?: number): number
+```
+
+The gap between two cards a corridor needs to hold `lanes` runs a track apart (see `corridorLanes`), each clear of
+the cards on either side.
+
 ### `CountedRow`
 
 ```ts
@@ -1071,7 +1117,7 @@ The default theme's widths, used before the document's are read.
 ### `describeChange`
 
 ```ts
-describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): string
+describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): string
 ```
 
 A change in words for titles and accessible names: its label, or both for a renamed and changed row.
@@ -1417,7 +1463,7 @@ A document-unique marker ID for an arbitrary key, safe in `url(#…)`.
 ### `edgePaint`
 
 ```ts
-edgePaint(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }, emphasis: number, weight: number, base?: string): { stroke: string; strokeWidth: string }
+edgePaint(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, weight: number, base?: string): { stroke: string; strokeWidth: string }
 ```
 
 Explicit stroke paint for a relationship, blended toward its change color by
@@ -1460,7 +1506,7 @@ How far a change border (`strong`) is inset from the card's box, so its outer ed
 ### `EmphasisOf`
 
 ```ts
-type EmphasisOf = (change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined } & { id?: string }, id?: string) => number
+type EmphasisOf = (change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined } & { id?: string }, id?: string) => number
 ```
 
 Step-scoped emphasis for one row: pass the row, and its row ID when the row object has none.
@@ -2120,7 +2166,7 @@ Whether a value names a card icon (`cardIconNames`).
 ### `isChanged`
 
 ```ts
-isChanged(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): boolean
+isChanged(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): boolean
 ```
 
 Whether a row carries a change worth emphasizing.
@@ -2215,7 +2261,7 @@ The note after a kind line (the renderer's, then `Inferred`), or nothing.
 ### `kindNoun`
 
 ```ts
-kindNoun(kind: string, kinds?: Record<string, RendererKind> | undefined, nouns?: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>): SummaryNoun
+kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>): SummaryNoun
 ```
 
 A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
@@ -2560,7 +2606,7 @@ The largest zoom multiple for a stage fitted at `fit`.
 ### `mixedChange`
 
 ```ts
-mixedChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): boolean
+mixedChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): boolean
 ```
 
 Whether a row changed in two ways, renamed and changed: no one hue is right for it, so a card draws it neutral and
@@ -2596,7 +2642,7 @@ reading lead and tail.
 ### `moveEasing`
 
 ```ts
-moveEasing(_easing: "add" | "remove" | "restructure", fraction: number): number
+moveEasing(_easing: StepWindows["easing"], fraction: number): number
 ```
 
 Layout easing for a step's move window: a pronounced ease-in-out (quintic
@@ -2752,7 +2798,7 @@ One category's place in a `Palette`: its color and how it was chosen.
 ### `paletteLegend`
 
 ```ts
-paletteLegend(palette: Palette, title: string, limit?: number, shape?: "circle" | "dashed" | "dotted" | "line" | "square" | undefined): RendererLegend
+paletteLegend(palette: Palette, title: string, limit?: number, shape?: LegendItem["shape"]): RendererLegend
 ```
 
 The host legend for a palette: the heaviest categories with their swatches,
@@ -2791,7 +2837,7 @@ The change a value or item shows in a held pane (`paneShows`), else unchanged; o
 ### `paneShows`
 
 ```ts
-paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }, pane: "after" | "before" | undefined): boolean
+paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, pane: "after" | "before" | undefined): boolean
 ```
 
 Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
@@ -2941,7 +2987,7 @@ Most space between the ports of neighbouring routes on one side of a card.
 ### `presentedEmphasis`
 
 ```ts
-presentedEmphasis(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }, highlighting: number): number
+presentedEmphasis(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, highlighting: number): number
 ```
 
 How strongly to emphasize a change, ignoring steps: the host's
@@ -3127,7 +3173,7 @@ than a stair-step.
 ### `routeBoxEdge`
 
 ```ts
-routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>): BlockedBoxEdge | BoxEdge
+routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
 ```
 
 `boxEdge`, with no route around the cards as a result rather than an error: a `BlockedBoxEdge` with the
@@ -3245,7 +3291,11 @@ axis overlap are spread `trackSpacing` apart about their common middle,
 ordered so they cross as little as possible (of two routes heading the same
 way, the one leaving later turns first, clear of the other's first leg).
 Routes leaving one point the same way share their first stretch, as a
-trunk. Returns 0 for a run that shares its place with none.
+trunk. A run that shares its place with none turns as early as its band
+allows when it leaves within `trackSpacing` of where another run in its gap
+arrives, so its first leg ends before the other's last begins, and as late
+as it allows when it arrives beside where another leaves; otherwise it
+takes 0.
 
 ### `rowIcons`
 
@@ -3714,7 +3764,7 @@ as long as glyph and word say what the color says.
 ### `statusParts`
 
 ```ts
-statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): Array<StatusPart>
+statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Array<StatusPart>
 ```
 
 A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item.
@@ -4027,7 +4077,7 @@ The attributes that mark an element as a kit primitive's `kind` of surface.
 ### `svgStatusWidth`
 
 ```ts
-svgStatusWidth(parts: Array<StatusPart>, change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }, textScale?: number): number
+svgStatusWidth(parts: Array<StatusPart>, change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, textScale?: number): number
 ```
 
 The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: per part an
@@ -4439,7 +4489,7 @@ A span of progress, centred on `time` and reaching `radius` either side: `[time 
 ### `withDefinitionNouns`
 
 ```ts
-withDefinitionNouns<T extends SummaryItem>(items: Array<T>, kinds: Record<string, RendererKind> | undefined): Array<T>
+withDefinitionNouns<T extends SummaryItem>(items: Array<T>, kinds: RendererProjection["kinds"]): Array<T>
 ```
 
 Count figures worded with the definition's nouns (`presentation.kinds.<kind>.noun`, sent as
@@ -4585,7 +4635,7 @@ their file names, each with its full path as a tooltip.
 ### `Badge`
 
 ```ts
-Badge({ status, renamed, varied, emphasis }: { emphasis?: number; renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }): Element | null
+Badge({ status, renamed, varied, emphasis }: { emphasis?: number; renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Element | null
 ```
 
 Change badges, faded by emphasis. At zero emphasis they render nothing, so
@@ -4610,7 +4660,7 @@ collapses white space and still ends the line where text keeps it.
 ### `CardChangeMarks`
 
 ```ts
-CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
+CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
 ```
 
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
@@ -4662,7 +4712,7 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter({ change, emphasis, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
+ChangeFooter({ change, emphasis, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
@@ -4675,7 +4725,7 @@ the change; give them the same fade.
 ### `ChangeGlyph`
 
 ```ts
-ChangeGlyph({ change, emphasis, description, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; className?: string; description?: string | undefined; emphasis: number }): Element
+ChangeGlyph({ change, emphasis, description, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; description?: string | undefined; emphasis: number }): Element
 ```
 
 A change-status cell holding only the icon of the change's last status part, for rows too narrow for a word (a
@@ -4695,7 +4745,7 @@ context. Each says its change to assistive technology. Pills with an `entityId` 
 ### `ChangeStatus`
 
 ```ts
-ChangeStatus({ change, emphasis, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; className?: string; emphasis: number }): Element
+ChangeStatus({ change, emphasis, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; emphasis: number }): Element
 ```
 
 A change-status cell of fixed width, for table-like rows that keep their
@@ -4738,7 +4788,7 @@ Props of `Chip`.
 | `paint` | `paint?: boolean \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `selected?: boolean \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
 | `sign` | `sign?: boolean \| number \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0 at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`). |
-| `status` | `status?: undefined \| { renamed?: boolean \| undefined; status: ChangeStatus; varied?: Array<Varied> \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
+| `status` | `status?: undefined \| { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
 | `tone` | `tone?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
 | `unit` | `unit?: boolean \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
 
@@ -5181,7 +5231,7 @@ Props of `Group`: only `title` and `children` are required.
 | Member | Signature | Description |
 |---|---|---|
 | `actions` | `actions?: ReactNode` | Content buttons at the header's end, before the status: never settings, which the host draws. |
-| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: Array<Varied> \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
+| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
 | `children` | `children: ReactNode` | The body: a table, list or rows, which reach the group's sides under its header band; a card grid, and cards or groups straight in it or stacked, keep its inset. |
 | `className` | `className?: string` | The renderer's own class, for styling its body. |
 | `emphasis` | `emphasis?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
@@ -5588,7 +5638,7 @@ renderer checks see (`surfaceMark`).
 ### `StatusTab`
 
 ```ts
-StatusTab({ change, emphasis, measure }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; emphasis: number; measure?: boolean }): Element
+StatusTab({ change, emphasis, measure }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; measure?: boolean }): Element
 ```
 
 A pill's or chip's status as a tab hanging off its bottom edge: the icon and
@@ -5614,7 +5664,7 @@ assistive technology.
 ### `SvgChangeStatus`
 
 ```ts
-SvgChangeStatus({ change, emphasis, x, y, anchor, room, parts: worded, band }: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; emphasis: number; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
+SvgChangeStatus({ change, emphasis, x, y, anchor, room, parts: worded, band }: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
 ```
 
 `StatusText` for SVG cards: one line at `x`, `y` (the text baseline) with
@@ -5754,7 +5804,7 @@ this from a renderer that fits content another way. Nothing is reported while `r
 ### `useControlActions`
 
 ```ts
-useControlActions(onAction: (listener: (id: string) => void) => () => void, handlers: Record<string, () => void>): void
+useControlActions(onAction: RendererProps<undefined>["onAction"], handlers: Record<string, () => void>): void
 ```
 
 Runs `handlers[id]` when the host activates the declared action control
@@ -5843,7 +5893,7 @@ the frame. Nothing is reported while `preferredHeight` is undefined.
 ### `useFrameSizing`
 
 ```ts
-useFrameSizing(): "content" | "fill" | undefined
+useFrameSizing(): RendererEnvironment["sizing"]
 ```
 
 How the host sizes the frame (`RendererEnvironment.sizing`): `content` when it gives the frame the height the
@@ -6060,7 +6110,7 @@ fitted canvas's padding.
 ### `useStageZoom`
 
 ```ts
-useStageZoom(scroller: RefObject<HTMLElement | null>, onAction: (listener: (id: string) => void) => () => void, fit: number, options?: StageZoomOptions): StageZoom
+useStageZoom(scroller: RefObject<HTMLElement | null>, onAction: RendererProps<undefined>["onAction"], fit: number, options?: StageZoomOptions): StageZoom
 ```
 
 Zoom for content fitted to the scroll container `scroller` at `fit` (see
@@ -6184,7 +6234,7 @@ words (`BreakableText`).
 ### `VariedMarker`
 
 ```ts
-VariedMarker({ emphasis, change }: { change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: Array<Varied> | undefined }; emphasis?: number }): Element | null
+VariedMarker({ emphasis, change }: { change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis?: number }): Element | null
 ```
 
 The volatile marker: a `modified` change with a volatile value beyond its

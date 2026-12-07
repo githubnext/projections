@@ -1736,7 +1736,7 @@ How a varied value relates to its tolerance, in words: `within tolerance` or `be
 ### `ViewerAction`
 
 ```ts
-type ViewerAction = { direction: -1 | 1; type: "play" } | { durationMs: number; elapsedMs: number; type: "advance" } | { id: null | string; type: "select" } | { id: string; type: "collapse" } | { progress?: number; type: "reset" } | { type: "kind"; value: string } | { type: "pause" } | { type: "presentation"; value: Presentation } | { type: "search"; value: string } | { type: "seek"; value: number } | { type: "statistics"; value: Partial<CodeStatisticsOptions> } | { type: "status"; value: "added" | "all" | "modified" | "removed" | "unchanged" }
+type ViewerAction = { direction: -1 | 1; type: "play" } | { durationMs: number; elapsedMs: number; type: "advance" } | { id: null | string; type: "select" } | { id: string; type: "collapse" } | { progress?: number; type: "reset" } | { type: "kind"; value: string } | { type: "pause" } | { type: "presentation"; value: Presentation } | { type: "search"; value: string } | { type: "seek"; value: number } | { type: "statistics"; value: Partial<CodeStatisticsOptions> } | { type: "status"; value: ViewerState["status"] }
 ```
 
 A change to `ViewerState`. `search`, `kind`, `status`, `presentation` and `select` set their field; `statistics`
@@ -3225,7 +3225,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 |---|---|---|
 | `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents, written to `renderer.json` (and, with `view`, passed to `mountRenderer`): hosts don't send it others, and `AcceptedExtraction<typeof accepts>` types what it receives. Omit it for a renderer of any extraction. |
 | `capabilities` | `capabilities?: Omit<RendererCapabilities, "changeHighlighting" \| "comparisonModes">` | With `view`: the generated entry's other capabilities (`drawsRelationships`, `pace`, …); `changeHighlighting` and `comparisonModes` are options of their own. |
-| `changeHighlighting` | `changeHighlighting?: "none" \| "supported"` | With `view`: whether the view visibly emphasizes changes using `highlighting` (default `supported`), for the generated entry's capabilities. |
+| `changeHighlighting` | `changeHighlighting?: RendererCapabilities["changeHighlighting"]` | With `view`: whether the view visibly emphasizes changes using `highlighting` (default `supported`), for the generated entry's capabilities. |
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `entry?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |

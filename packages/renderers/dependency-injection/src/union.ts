@@ -25,6 +25,8 @@ interface UnionLink {
   key: string
   link: DiLink
   side: 'before' | 'after' | 'both'
+  /** How it is drawn: removed or added when one revision alone has it, else its relationship's change. */
+  status: ChangeStatus
 }
 
 /**
@@ -80,13 +82,6 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
   const beforeUnits = new Map(beforeModel.units.map(unit => [unit.id, unit]))
   const afterUnits = new Map(afterModel.units.map(unit => [unit.id, unit]))
   const ids = [...new Set([...beforeUnits.keys(), ...afterUnits.keys()])].toSorted(compareIds)
-  const positions = layoutDiModel(
-    {
-      units: ids.map(id => (afterUnits.get(id) ?? beforeUnits.get(id))!),
-      links: [...beforeModel.links, ...afterModel.links],
-    },
-    height,
-  )
 
   function unitStatus(id: string, a: DiUnit | undefined, b: DiUnit | undefined): {status: ChangeStatus; renamed: boolean} {
     if (!a) return {status: 'added', renamed: false}
@@ -112,11 +107,22 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
   const links = [...new Set([...beforeLinks.keys(), ...afterLinks.keys()])].toSorted(compareIds).flatMap((row): UnionLink[] => {
     const a = beforeLinks.get(row),
       b = afterLinks.get(row)
-    if (a && a.from === b?.from && a.to === b.to) return [{key: row, link: b, side: 'both'}]
+    if (a && a.from === b?.from && a.to === b.to) {
+      return [{key: row, link: b, side: 'both', status: relationshipStatus.get(b.id) ?? 'unchanged'}]
+    }
     return [
-      ...(a ? [{key: b ? `${row}:before` : row, link: a, side: 'before'} satisfies UnionLink] : []),
-      ...(b ? [{key: a ? `${row}:after` : row, link: b, side: 'after'} satisfies UnionLink] : []),
+      ...(a ? [{key: b ? `${row}:before` : row, link: a, side: 'before', status: 'removed'} satisfies UnionLink] : []),
+      ...(b ? [{key: a ? `${row}:after` : row, link: b, side: 'after', status: 'added'} satisfies UnionLink] : []),
     ]
   })
+  // Laid out with room for the arrows drawn, each with its change, which decides the ports it leaves from.
+  const positions = layoutDiModel(
+    {
+      units: ids.map(id => (afterUnits.get(id) ?? beforeUnits.get(id))!),
+      links: [...beforeModel.links, ...afterModel.links],
+    },
+    height,
+    links.map(({key, link, status}) => ({key, from: link.from, to: link.to, status})),
+  )
   return {before: beforeUnits, after: afterUnits, ids, positions, statuses, links, relationshipStatus, entityRows}
 }

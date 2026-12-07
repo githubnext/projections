@@ -192,11 +192,15 @@ symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
 their declarations do: `flag?: boolean`, `run?: () => void` and
 `handler?(event: string): void`, with the `undefined` an optional member or
 parameter adds left out unless the declaration writes it, and only names that
-aren't identifiers quoted (`"kebab-key": number`). Union members and object
-properties are written in text order, including inside conditional and mapped
-types, so an unrelated edit that changes the order TypeScript first meets types
-in doesn't reorder them. Intersection members keep their written order, because
-it decides which overload a call resolves to.
+aren't identifiers quoted (`"kebab-key": number`). A type a declaration writes
+as an indexed access through a named type, such as
+`Options extends ClientOptions['options']`, is written that way rather than as
+the type at that key, so a change elsewhere in `ClientOptions` doesn't change
+every declaration that names it. Union members and object properties are written
+in text order, including inside conditional and mapped types, so an unrelated
+edit that changes the order TypeScript first meets types in doesn't reorder
+them. Intersection members keep their written order, because it decides which
+overload a call resolves to.
 
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows

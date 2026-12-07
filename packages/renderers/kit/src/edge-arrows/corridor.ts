@@ -4,6 +4,7 @@ import {cardBorderOutset} from '../border.js'
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import {smoothRoute} from '../routes/smooth.js'
+import {trackSpacing} from '../routes/tracks.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
 import {clearance, contains} from './boxes.js'
 
@@ -62,9 +63,11 @@ export const fitTrack = (band: readonly [number, number], track: number) => {
 /**
  * A downward arrow from `start` to `end` around the cards in its way, drafted:
  * one S in the gap below its source (where its card's other arrows turn, as
- * one trunk) into the nearest clear corridor between cards, straight down it,
- * and one S in the gap above its target, ending at the arrowhead's base; each
- * S's run on its track (`tracks`). Undefined when no corridor is clear.
+ * one trunk) into the nearest clear corridor between cards (of those as near,
+ * the one nearest its source), straight down it on its lane (`lane`, kept
+ * inside the corridor), and one S in the gap above its target, ending at the
+ * arrowhead's base; each S's run on its track (`tracks`). Undefined when no
+ * corridor is clear.
  */
 export function corridorRoute(
   start: Point,
@@ -74,6 +77,7 @@ export function corridorRoute(
   headLength: number,
   tracks: readonly [number, number],
   outset: number,
+  lane = 0,
 ) {
   const axis = {x: 0, y: 1}
   const span = end.y - arrowHeadReach - start.y
@@ -94,7 +98,12 @@ export function corridorRoute(
   const candidates = edges.length ? [edges[0]! - routeRadius, edges.at(-1)! + routeRadius] : []
   for (let index = 0; index + 1 < edges.length; index++) candidates.push((edges[index]! + edges[index + 1]!) / 2)
   const cost = (x: number) => Math.abs(x - start.x) + Math.abs(x - end.x)
-  for (const x of candidates.filter(candidate => !blocked(candidate)).toSorted((a, b) => cost(a) - cost(b))) {
+  const near = (x: number) => Math.abs(x - start.x)
+  for (const middle of candidates.filter(candidate => !blocked(candidate)).toSorted((a, b) => cost(a) - cost(b) || near(a) - near(b))) {
+    // The lane, kept between the corridor's sides.
+    const low = Math.max(...edges.filter(edge => edge <= middle)),
+      high = Math.min(...edges.filter(edge => edge >= middle))
+    const x = Math.max(low, Math.min(high, middle + lane))
     const course = [start, {x: start.x, y: first}, {x, y: first}, {x, y: last}, {x: end.x, y: last}, end]
     const route = smoothRoute(course, axis)
     if (!route) continue
@@ -102,9 +111,99 @@ export function corridorRoute(
     const base = {x: end.x, y: end.y - headLength}
     const turns: EdgeTurn[] = [
       {start, end: {x, y: start.y + upperBand[1]}, axis, lead: false, band: upperBand},
-      {start: {x, y: start.y}, end, axis, lead: true, band: lowerBand},
+      // From the top of its band, so the arrows a card sends down one corridor into different gaps aren't one trunk.
+      {start: {x, y: above}, end, axis, lead: true, band: [0, span - (above - start.y)]},
     ]
-    return {d: splinePath(route.slice(0, -3).concat(lineSpline(route.at(-4)!, base).slice(1))), start, base, end, turns}
+    const corridor: CorridorRun = {start, end, x: middle, low, high, top: first, bottom: last}
+    return {d: splinePath(route.slice(0, -3).concat(lineSpline(route.at(-4)!, base).slice(1))), start, base, end, turns, corridor}
   }
   return undefined
+}
+
+/**
+ * The gap between two cards a corridor needs to hold `lanes` runs a track apart (see `corridorLanes`), each clear of
+ * the cards on either side.
+ */
+export function corridorWidth(lanes: number, spacing = trackSpacing): number {
+  return 2 * clearance + Math.max(0, lanes - 1) * spacing
+}
+
+/** A drafted route's run down a corridor between cards (`BoxEdge.corridor`), for `corridorLanes`. */
+export interface CorridorRun {
+  /** Where the route starts. */
+  start: Point
+  /** Where the route ends: the arrowhead's tip. */
+  end: Point
+  /** The corridor's middle, across: where the run lies on lane 0. */
+  x: number
+  /** The corridor's left side: the farthest left a lane may lie, clear of the card there; `-Infinity` when none is. */
+  low: number
+  /** The corridor's right side: the farthest right a lane may lie, clear of the card there; `Infinity` when none is. */
+  high: number
+  /** Where the run starts down the corridor: the middle of the S into it. */
+  top: number
+  /** Where the run leaves the corridor: the middle of the S out of it. */
+  bottom: number
+}
+
+/**
+ * Lanes (`routeBoxEdge`'s `lane`) for drafted routes drawn together, so no
+ * two runs down one corridor lie on one another: runs that overlap along it
+ * less than `trackSpacing` apart across are spread `trackSpacing` apart about
+ * their common middle, moved across as a whole to lie between the corridor's
+ * sides (`CorridorRun.low` and `high`), so a corridor outside the cards spreads
+ * them over its open side. Routes leaving one point share a lane, as a trunk.
+ * Runs entering from the left take the lanes on the left and those from the
+ * right the lanes on the right, each side's later entries outermost, so a run
+ * entering lower never crosses one already down the corridor on its way in.
+ * Returns 0 for a run that shares its corridor with none, and for a route with
+ * no corridor run.
+ */
+export function corridorLanes(runs: readonly (CorridorRun | undefined)[], spacing = trackSpacing): number[] {
+  interface Item {
+    run: CorridorRun
+    index: number
+    up?: Item
+  }
+  const lanes = runs.map(() => 0)
+  const items: Item[] = runs.flatMap((run, index) => (run ? [{run, index}] : []))
+  const root = (item: Item): Item => (item.up ? (item.up = root(item.up)) : item)
+  for (const [at, p] of items.entries()) {
+    for (const q of items.slice(at + 1)) {
+      if (Math.abs(p.run.x - q.run.x) >= spacing || Math.min(p.run.bottom, q.run.bottom) - Math.max(p.run.top, q.run.top) <= 2) continue
+      const [a, b] = [root(p), root(q)]
+      if (a !== b) a.up = b
+    }
+  }
+  const groups = new Map<Item, Item[]>()
+  for (const item of items) groups.set(root(item), [...(groups.get(root(item)) ?? []), item])
+  for (const group of groups.values()) {
+    const bundles = new Map<string, {first: Item; members: Item[]}>()
+    for (const item of group) {
+      const id = `${item.run.start.x.toFixed(1)},${item.run.start.y.toFixed(1)}`
+      const bundle = bundles.get(id)
+      if (bundle) bundle.members.push(item)
+      else bundles.set(id, {first: item, members: [item]})
+    }
+    if (bundles.size < 2) continue
+    // Left of the corridor first, latest entry outermost on each side; then from farther out, then by index.
+    const key = ({first: {run, index}}: {first: Item}) => {
+      const side = run.start.x < run.x ? 0 : 1
+      return [side, side ? run.top : -run.top, side ? run.start.x : -run.start.x, index] as const
+    }
+    const order = [...bundles.values()].toSorted((a, b) => {
+      const [p, q] = [key(a), key(b)]
+      return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || p[3] - q[3]
+    })
+    // About their common middle, moved as a whole between the corridor's sides; centred between them if too wide.
+    const middle = group.reduce((sum, item) => sum + item.run.x, 0) / group.length
+    const low = Math.max(...group.map(item => item.run.low)),
+      high = Math.min(...group.map(item => item.run.high))
+    const reach = ((order.length - 1) / 2) * spacing
+    const centre = 2 * reach > high - low ? (low + high) / 2 : Math.max(low + reach, Math.min(high - reach, middle))
+    order.forEach((bundle, position) => {
+      for (const item of bundle.members) lanes[item.index] = centre + (position - (order.length - 1) / 2) * spacing - item.run.x
+    })
+  }
+  return lanes
 }

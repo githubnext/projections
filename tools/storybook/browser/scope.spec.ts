@@ -120,6 +120,8 @@ async function open(page: Page, theme: Theme) {
 test('opening and closing a fold and switching to All move the schema with every link attached', async ({page, theme}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-light', 'motion does not depend on the theme or browser')
   const frame = await open(page, theme)
+  // Slow frames, as on a loaded CI runner: a move must still glide rather than jump past them.
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: 4})
   const fold = frame.locator('.database-fold-button').first()
   await expect(fold).toHaveAttribute('aria-expanded', 'false')
   const table = (await fold.evaluate(button => button.closest('[data-entity-id]')!.getAttribute('data-entity-id')))!

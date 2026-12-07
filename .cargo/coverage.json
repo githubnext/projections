@@ -31,8 +31,8 @@
       "thresholds": [
         {
           "paths": ["packages/comparators/rules/src/**"],
-          "lines": 84,
-          "regions": 82
+          "lines": 99,
+          "regions": 97.5
         }
       ]
     },

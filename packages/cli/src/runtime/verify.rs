@@ -1,11 +1,11 @@
 //! Structural verification: enforcing a projection's rules (`<id>.rules.yaml`,
 //! beside its definition) against its extraction, and running the rules'
-//! tests (`<id>.rules.test.yaml`). The rules interpreter module evaluates
-//! them in the comparator runtime's sandbox; this assembles the verification
-//! document around what it returns.
+//! tests (`<id>.rules.test.yaml`), and recording the rules' exceptions. The
+//! rules interpreter module evaluates them in the comparator runtime's
+//! sandbox; this assembles the verification document around what it returns.
 
 use anyhow::{Context, Result, bail};
-use projections_comparator_runtime::{Limits, RULES_ENFORCE_EXPORT, RULES_TEST_EXPORT};
+use projections_comparator_runtime::{Limits, RULES_ENFORCE_EXPORT, RULES_RECORD_EXPORT, RULES_TEST_EXPORT};
 use serde_json::{Map, Value, json};
 
 use super::{Runner, definition_directories, revision::Revision};
@@ -118,9 +118,10 @@ impl Runner {
 
 /// Calls one of the interpreter's structural rules entry points.
 fn call(export: &'static str, input: &Value, path: &str) -> Result<Map<String, Value>> {
+    let done = if export == RULES_RECORD_EXPORT { "recorded" } else { "evaluated" };
     let mut output = artifact::rules_interpreter()?
         .structural(export, input, &Limits::rules())
-        .map_err(|error| anyhow::anyhow!("{path} couldn't be evaluated ({}): {error}", error.code()))?;
+        .map_err(|error| anyhow::anyhow!("{path} couldn't be {done} ({}): {error}", error.code()))?;
     if let Some(Value::Array(diagnostics)) = output.remove("diagnostics") {
         let lines: Vec<String> = diagnostics
             .iter()
@@ -177,6 +178,31 @@ pub fn verify(id: &str, source: &RulesSource, document: &Value, options: Verify)
         "enforcement": evaluated["enforcement"].take(),
         "results": evaluated["results"].take(),
     }))
+}
+
+/// Records a projection's rules file from its extraction, which must have been
+/// made with the definition's own inputs: the rewritten text and what changed
+/// (`{text, removed, moved, lowered, added, undecided}`). The interpreter
+/// decides every change from its own judgement of the exceptions, so enforcing
+/// the rewritten file against the same extraction accepts what it recorded.
+pub fn record(source: &RulesSource, document: &Value, add: bool) -> Result<Value> {
+    if !canonical_inputs(document) {
+        bail!("--record needs an extraction made with the definition's own inputs");
+    }
+    let extractor = &document["provenance"]["extractor"];
+    let mut input = json!({
+        "protocolVersion": 0,
+        "rules": source.text,
+        "extraction": document["extraction"],
+        "canonicalInputs": true,
+        "add": add,
+    });
+    if extractor["id"].is_string() && extractor["version"].is_string() && extractor["version"] != "unversioned" {
+        input["extractor"] = json!({"id": extractor["id"], "version": extractor["version"]});
+    }
+    call(RULES_RECORD_EXPORT, &input, &source.path)?
+        .remove("recording")
+        .context("The rules interpreter returned no recording")
 }
 
 /// Runs a projection's rule tests: a `projections.rule-test-report`.

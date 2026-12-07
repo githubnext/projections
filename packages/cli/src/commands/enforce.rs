@@ -3,8 +3,8 @@
 //! from the same revision) are enforced against the extraction.
 
 use super::{Execution, Format, install_cancellation, present, reported};
-use crate::{help_text, record, runtime, verification};
-use anyhow::{Context, Result, bail, ensure};
+use crate::{help_text, runtime, verification};
+use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};
 use std::{io::Write, path::Path, path::PathBuf};
@@ -93,11 +93,10 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
                 Some(file) => runner.supplied(id, file)?,
                 None => runner.show(id, reference, None)?,
             };
-            let verification = runtime::verify(id, source, &document, options)?;
             if !args.record {
-                return Ok(verification);
+                return runtime::verify(id, source, &document, options);
             }
-            let (line, text) = record_file(&runner, source, &verification, &document, args.add)?;
+            let (line, text) = record_file(&runner, source, &document, args.add)?;
             recorded.push(line);
             // What the rewritten file says of the same extraction.
             let rewritten = runtime::RulesSource { text, ..source.clone() };
@@ -136,38 +135,35 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     })
 }
 
-/// Rewrites one rules file in the working tree from its verification.
-fn record_file(
-    runner: &runtime::Runner,
-    source: &runtime::RulesSource,
-    verification: &Value,
-    document: &Value,
-    add: bool,
-) -> Result<(String, String)> {
-    if !runtime::canonical_inputs(document) {
-        bail!("--record needs an extraction made with the definition's own inputs");
-    }
-    let extractor = &document["provenance"]["extractor"];
-    let versioned = match (extractor["id"].as_str(), extractor["version"].as_str()) {
-        (Some(id), Some(version)) if version != "unversioned" => Some((id, version)),
-        _ => None,
-    };
-    let rewritten = record::record(&source.text, verification, versioned, add)?;
+/// Rewrites one rules file in the working tree from its extraction.
+fn record_file(runner: &runtime::Runner, source: &runtime::RulesSource, document: &Value, add: bool) -> Result<(String, String)> {
+    let recording = runtime::record(source, document, add)?;
+    let text = recording["text"].as_str().context("The recording has no text")?.to_owned();
     let path = runner.repository_root()?.join(&source.path);
-    if rewritten.text != source.text {
-        std::fs::write(&path, &rewritten.text).with_context(|| format!("Write {}", path.display()))?;
+    if text != source.text {
+        std::fs::write(&path, &text).with_context(|| format!("Write {}", path.display()))?;
     }
+    let count = |key: &str| recording[key].as_u64().unwrap_or_default();
     let mut line = format!(
         "Recorded {}: {} removed, {} moved, {} lowered, {} added.\n",
-        source.path, rewritten.removed, rewritten.moved, rewritten.lowered, rewritten.added
+        source.path,
+        count("removed"),
+        count("moved"),
+        count("lowered"),
+        count("added")
     );
-    if rewritten.added > 0 {
+    if count("added") > 0 {
         line.push_str("  Write a reason for each added exception: the file doesn't load until every one has one.\n");
     }
-    for (rule, message, entry) in &rewritten.undecided {
+    for undecided in recording["undecided"].as_array().into_iter().flatten() {
+        let text = |key: &str| undecided[key].as_str().unwrap_or_default();
         line.push_str(&format!(
-            "  {rule}: {message} An entry matches it but doesn't accept it: {entry}. Decide by hand.\n"
+            "  {}: {} An entry matches it but doesn't accept it: {} ({}). Decide by hand.\n",
+            text("rule"),
+            text("message"),
+            text("exception"),
+            text("why")
         ));
     }
-    Ok((line, rewritten.text))
+    Ok((line, text))
 }

@@ -32,3 +32,4 @@ editing = []
 
 [dev-dependencies]
 projections-comparator-runtime = { path = "../runtime" }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

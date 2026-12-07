@@ -29,7 +29,7 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   align?: 'start' | 'end'
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
-   * up to 24rem, past which its cells wrap between their words.
+   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words.
    */
   width?: 'fill' | 'fit'
 }
@@ -81,10 +81,11 @@ export interface DataTableProps<T> {
 }
 
 /**
- * The widest a fitted column grows before its cells wrap between their words: a long cell (a list of a dozen
- * middleware) takes more lines rather than pushing the columns after it, the Change column among them, out of the frame.
+ * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
+ * cell (a list of a dozen middleware) takes more lines rather than pushing the columns after it, the Change column
+ * among them, out of the frame.
  */
-const longestCell = '24rem'
+const longestCell = 'var(--pk-table-fit-max)'
 
 /** The width each column's grid track takes. */
 function track<T>(column: DataTableColumn<T>, index: number): string {

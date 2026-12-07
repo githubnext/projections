@@ -97,10 +97,12 @@ test('a long changed value wraps within its column, in the diff and while it cha
     const measured = await cell.evaluate(element => {
       const box = element.getBoundingClientRect()
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+      // The table's own limit (`--pk-table-fit-max`), in rem.
+      const fit = Number.parseFloat(getComputedStyle(element.closest('.pk-table') ?? element).getPropertyValue('--pk-table-fit-max'))
       const parts = [...element.querySelectorAll('.pk-change-pill, .pk-table-reserve')].map(part => part.getBoundingClientRect())
-      return {width: box.width, limit: 24 * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
+      return {width: box.width, limit: fit * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
     })
-    // Its column grows to 24rem, the cell's padding beside it, and no further: its values wrap inside it.
+    // Its column grows to the table's limit, the cell's padding beside it, and no further: its values wrap inside it.
     expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
     expect(measured.outside, JSON.stringify(mode)).toBe(0)
   }

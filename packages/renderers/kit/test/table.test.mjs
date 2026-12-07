@@ -163,14 +163,11 @@ test('a value only one version has is one pill, and a changed cell reserves both
   const moving = renderToStaticMarkup(
     createElement(DataTable, {label: 'Files', columns, rows: [shrunk], comparing: true, progress: 0.8, emphasis: () => 0}),
   )
+  // The version shown, the other unseen, and both as the pills emphasis draws them, unmarked, so marking the cell moves
+  // nothing.
   assert.match(
     moving,
-    /<span class="pk-table-reserve"><span class="pk-table-text">1<\/span><span class="pk-table-reserve-other" aria-hidden="true">1,000,000<\/span>/u,
-  )
-  // And both versions as the pills emphasis draws them, unmarked, so marking the cell moves nothing.
-  assert.match(
-    moving,
-    /<span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1<\/span><\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1,000,000<\/span><\/span><\/span><\/span>/u,
+    /<span class="pk-table-reserve"><span class="pk-table-text">1<\/span><span class="pk-table-reserve-other" aria-hidden="true">1,000,000<\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1<\/span><\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1,000,000<\/span><\/span><\/span><\/span>/u,
   )
 })
 
@@ -262,6 +259,7 @@ test('a value a modified row gains, its column giving an empty string before, is
   assert.doesNotMatch(diff, /<del/u, 'no empty was pill')
   assert.match(
     diff,
-    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label">instagram_login<\/span><\/ins>/u,
+    // Its words break where an identifier may (`BreakableText`).
+    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label"><span class="pk-breakable">instagram_<span class="pk-wbr"><\/span>login<\/span><\/span><\/ins>/u,
   )
 })

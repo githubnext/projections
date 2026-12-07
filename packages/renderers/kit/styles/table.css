@@ -44,6 +44,8 @@
   background: var(--raised);
 }
 .pk .pk-table {
+  /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
+  --pk-table-fit-max: 24rem;
   display: grid;
   width: max-content;
   min-width: 100%;
@@ -199,10 +201,12 @@
   white-space: nowrap;
 }
 /*
- * A cell longer than its column's widest (`DataTable`, 24rem) wraps between its words. It keeps the cell's padding, so
- * a one-line cell is the row's height whatever it holds, and a row never grows when its change is marked.
+ * A cell longer than its column's widest (`--pk-table-fit-max`) wraps between its words. It keeps the cell's padding, so
+ * a one-line cell is the row's height whatever it holds, and a row never grows when its change is marked; and a sliver
+ * above and below, so the descenders of a wrapped value's last line stay inside its row.
  */
 .pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) {
+  padding-block: calc(var(--projections-space-1) / 2);
   white-space: normal;
 }
 .pk .pk-table-cell[data-align='end'] {

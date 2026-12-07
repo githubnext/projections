@@ -274,6 +274,31 @@ test('an enum is written by its name wherever it is used, and by its values wher
   )
   assert.deepEqual([...modifiedLabels(await compareExtractions(one, two), two)], ['Only'])
 })
+test('an indexed access through a named type is written as it is, so a change at another key leaves its users alone', async t => {
+  const source = (mqtt: string) => `interface Tcp { host: string }
+    interface Mqtt { ${mqtt} }
+    export interface ClientOptions { transport: 'mqtt' | 'tcp'; options?: Mqtt | Tcp }
+    export declare class ClientProxy {
+      protected getOptionsProp<Options extends ClientOptions['options']>(options: Options): Options;
+      connect(options: ClientOptions['options']): void;
+      maybe?: ClientOptions['options'] | null;
+      current(): ClientOptions['options'];
+    }`
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('url: string')}, 'typescript-public-api'))
+  const signature = (label: string): string =>
+    stringData(
+      before.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature('getOptionsProp'), 'protected getOptionsProp<Options extends ClientOptions["options"]>(options: Options): Options')
+  assert.equal(signature('connect'), 'connect(options: ClientOptions["options"]): void')
+  assert.equal(signature('maybe'), 'maybe?: ClientOptions["options"] | null')
+  assert.equal(signature('current'), 'current(): ClientOptions["options"]')
+  const after = await collectTypeScript(await fixture(t, {'index.ts': source('url: string; vhost?: string')}, 'typescript-public-api'))
+  const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
+  assert.ok(!modified.some(label => ['getOptionsProp', 'connect', 'maybe', 'current'].includes(label ?? '')), modified.join(', '))
+  assert.ok(modified.includes('options'), modified.join(', '))
+})
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
   const after = await fixture(t, {'index.ts': api.replace('count: number', 'count: number | null')}, 'typescript-public-api')
@@ -1246,7 +1271,8 @@ test('a workspace reads installed packages from the checkout it names, never pac
   const context = await fixture(
     t,
     {
-      'index.ts': 'import type {Money} from "money"; export function total(rate: Money): Money["amount"] { return rate.amount }',
+      // The return type, inferred, is the installed package's.
+      'index.ts': 'import type {Money} from "money"; export function total(rate: Money) { return rate.amount }',
       // Left by an earlier install in the workspace: ignored, so the revision doesn't list it.
       'node_modules/money/package.json': JSON.stringify({name: 'money', types: './index.d.ts'}),
       'node_modules/money/index.d.ts': 'export interface Money { amount: string }',

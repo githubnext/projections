@@ -3,6 +3,7 @@ import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
+import {annotation, writtenOf} from './written.js'
 import {canonicalTypeText, enumValue, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import type {UntypedModule} from './untyped.js'
@@ -81,15 +82,26 @@ export function typeText(
   }
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
+  const writer = writtenOf(checker, (value, seen) => type(value, seen))
+  /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */
+  const asNamed = (node: ts.TypeNode | undefined, value: () => ts.Type, seen: Trail): string =>
+    writer.written(node, seen) ?? type(value(), seen)
   const typeParameters = (parameters: readonly ts.TypeParameterDeclaration[] | undefined, seen: Trail): string =>
     parameters?.length !== undefined && parameters.length > 0
-      ? `<${parameters.map(parameter => `${parameter.name.text}${parameter.constraint ? ` extends ${type(checker.getTypeFromTypeNode(parameter.constraint), seen)}` : ''}${parameter.default ? ` = ${type(checker.getTypeFromTypeNode(parameter.default), seen)}` : ''}`).join(', ')}>`
+      ? `<${parameters
+          .map(parameter => {
+            const {constraint, default: fallback} = parameter
+            const bound = constraint ? ` extends ${asNamed(constraint, () => checker.getTypeFromTypeNode(constraint), seen)}` : ''
+            const initial = fallback ? ` = ${asNamed(fallback, () => checker.getTypeFromTypeNode(fallback), seen)}` : ''
+            return `${parameter.name.text}${bound}${initial}`
+          })
+          .join(', ')}>`
       : ''
   const returns = (value: ts.Signature, seen: Trail = new Set()): string => {
     const predicate = checker.getTypePredicateOfSignature(value)
     return predicate
       ? `${predicate.kind === ts.TypePredicateKind.AssertsIdentifier || predicate.kind === ts.TypePredicateKind.AssertsThis ? 'asserts ' : ''}${predicate.kind === ts.TypePredicateKind.This || predicate.kind === ts.TypePredicateKind.AssertsThis ? 'this' : predicate.parameterName}${predicate.type ? ` is ${type(predicate.type, seen)}` : ''}`
-      : type(checker.getReturnTypeOfSignature(value), seen)
+      : asNamed(annotation(signatureDeclaration(value)), () => checker.getReturnTypeOfSignature(value), seen)
   }
   /** Texts of function and conditional types, which a union or intersection writes in parentheses. */
   const ungrouped = new Set<string>()
@@ -140,7 +152,7 @@ export function typeText(
             parameterDeclaration?.questionToken !== undefined ||
             parameterDeclaration?.initializer !== undefined
           const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
-          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
+          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${parameter.name}${optional ? '?' : ''}: ${within(at, () => writer.written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
         })
         .join(', ')})${separator}${returnType}`
     })
@@ -159,7 +171,7 @@ export function typeText(
       if (own !== undefined) return `${prefix}: ${own}`
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-        : `${prefix}: ${optional ? asWritten(value, at, seen) : type(value, seen)}`
+        : `${prefix}: ${writer.written(annotation(at), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
     })
   }
   const tuple = (value: ts.Type, next: Trail): string => {
@@ -348,6 +360,7 @@ export function typeText(
   }
   return {
     type,
+    written: writer.written,
     constituents,
     signature,
     member,

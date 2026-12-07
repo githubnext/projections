@@ -62,22 +62,48 @@ impl Runner {
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.
-        if examined.is_commit()
-            && self.same_environment(examined, program)?
-            && let Some(mut document) = self.artifacts.find(
+        let mut unprojected = None;
+        if examined.is_commit() && self.same_environment(examined, program)? {
+            match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),
                 definition["id"].as_str().unwrap_or_default(),
                 &definition_digest,
-            )?
-        {
-            Self::restamp(&mut document, examined, definition);
-            let document = artifact::validate_extraction(&document)?;
-            // Not cached: whether CI's extraction is official depends on the
-            // artifact policy, which is checked again on every run.
-            self.harvest(definition, &document, crate::generation_store::Source::Ci);
-            return Ok(document);
+            )? {
+                crate::ci_artifacts::Lookup::Found(mut document) => {
+                    Self::restamp(&mut document, examined, definition);
+                    let document = artifact::validate_extraction(&document)?;
+                    // Not cached: whether CI's extraction is official depends on the
+                    // artifact policy, which is checked again on every run.
+                    self.harvest(definition, &document, crate::generation_store::Source::Ci);
+                    return Ok(document);
+                }
+                // Why CI hasn't projected it, said whether it is extracted here instead or that fails too.
+                crate::ci_artifacts::Lookup::Missing(reason) => unprojected = reason,
+            }
         }
+        let document = self.extract_here(examined, definition, program, definition_digest, key, files_only);
+        match (&unprojected, document) {
+            (Some(reason), Ok(document)) => {
+                self.artifacts.extracted_instead(reason);
+                Ok(document)
+            }
+            (Some(reason), Err(error)) => Err(error.context(reason.clone())),
+            (None, document) => document,
+        }
+    }
+
+    /// [`Runner::extract`] once CI's artifacts had no extraction: from the
+    /// persistent cache under `key`, else by running the extractor.
+    fn extract_here(
+        &self,
+        examined: &Revision,
+        definition: &Value,
+        program: &Revision,
+        definition_digest: String,
+        key: Option<String>,
+        files_only: bool,
+    ) -> Result<Value> {
         if let Some(key) = &key
             && let Some(document) = self.cached(key, examined, definition, &definition_digest)
         {

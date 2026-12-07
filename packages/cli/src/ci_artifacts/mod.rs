@@ -1,13 +1,19 @@
 //! CI artifacts as an extraction source: a commit CI already extracted with
 //! the same definition is reused, verified, instead of extracted again.
 //!
-//! Artifacts come from directories the user names (`--artifact DIR`, such as
-//! the Action's download of the merge base's artifact) and, when downloading
-//! is enabled (`--ci`), from the repository's own successful GitHub Actions runs
-//! for the commit, fetched with `gh` into the per-user cache
+//! Artifacts come from directories the user names (`--artifact DIR`) and,
+//! when downloading is enabled (`--ci`), from the repository's own successful
+//! GitHub Actions runs for the commit (for GitHub's merge commit of a pull
+//! request, its pull request's runs), fetched with `gh` into the per-user cache
 //! (`artifacts/<repository>/<run>`). Every reused extraction is verified: its
 //! file's SHA-256 against the manifest, its own digest, a clean commit equal to
 //! the one asked for, the projection, and the definition digest.
+//!
+//! When CI has no extraction of a projection at a commit, [`Lookup::Missing`]
+//! says why (a run still in progress, one that failed, a projection the run
+//! didn't produce, another definition, or no run at all), so a consumer joining
+//! saved extractions can tell data that isn't produced yet from data that
+//! never will be.
 //!
 //! Only an authenticated extraction is `official`: one downloaded from a run
 //! GitHub's API identifies as the repository's own CI output ([`github`]), or
@@ -21,7 +27,7 @@ use crate::{artifact, runtime::Runner};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -50,6 +56,40 @@ struct Held {
     origin: Origin,
 }
 
+/// A projection an artifact records at a commit without a document: a run
+/// that didn't produce it (`not-produced`) or in which it failed (`error`).
+#[derive(Clone)]
+struct Unproduced {
+    commit: String,
+    id: String,
+    status: String,
+    reason: String,
+    origin: Origin,
+}
+
+/// What the artifacts hold.
+#[derive(Default)]
+struct Index {
+    held: Vec<Held>,
+    unproduced: Vec<Unproduced>,
+}
+
+impl Index {
+    fn extend(&mut self, other: Index) {
+        self.held.extend(other.held);
+        self.unproduced.extend(other.unproduced);
+    }
+}
+
+/// What CI's artifacts hold for one projection at one commit.
+pub enum Lookup {
+    /// Its verified extraction, labelled with the run that produced it.
+    Found(Value),
+    /// None, and, when an artifact source is configured, why: a sentence such
+    /// as ``CI hasn't projected `files` at `abc1234`: run 7 is in_progress``.
+    Missing(Option<String>),
+}
+
 /// The CI artifacts a runner may reuse.
 #[derive(Default)]
 pub struct Artifacts {
@@ -58,8 +98,12 @@ pub struct Artifacts {
     /// The workflow files whose runs' artifacts count (`ciWorkflows`); empty
     /// accepts those that use the Projections Action on the default branch.
     workflows: Vec<String>,
-    index: Mutex<Option<Vec<Held>>>,
+    index: Mutex<Option<Index>>,
     attempted: Mutex<BTreeSet<String>>,
+    /// Why no run for a commit has its artifact, as GitHub's API answered when it was looked up.
+    absent: Mutex<BTreeMap<String, String>>,
+    /// What a command says about sides CI hasn't projected, drained by [`Artifacts::take_notices`].
+    notices: Mutex<Vec<String>>,
 }
 
 impl Artifacts {
@@ -79,20 +123,37 @@ impl Artifacts {
         self.download || !self.directories.is_empty()
     }
 
+    /// Records that a side CI hasn't projected (`reason`, from
+    /// [`Lookup::Missing`]) was extracted here instead, for the command to say.
+    pub fn extracted_instead(&self, reason: &str) {
+        let notice = format!("{reason}. It was extracted here instead.");
+        let mut notices = self.notices.lock().expect("notices");
+        if !notices.contains(&notice) {
+            notices.push(notice);
+        }
+    }
+
+    /// What the command should say about the sides CI hasn't projected, since this was last called.
+    pub fn take_notices(&self) -> Vec<String> {
+        std::mem::take(&mut *self.notices.lock().expect("notices"))
+    }
+
     /// The verified extraction of projection `id` at `commit` with the
     /// definition digest `digest`, with `provenance.execution` naming its CI
-    /// run and saying whether it is official (authenticated).
-    pub fn find(&self, runner: &Runner, commit: &str, id: &str, digest: &str) -> Result<Option<Value>> {
+    /// run and saying whether it is official (authenticated); else why there
+    /// is none.
+    pub fn find(&self, runner: &Runner, commit: &str, id: &str, digest: &str) -> Result<Lookup> {
         if !self.enabled() {
-            return Ok(None);
+            return Ok(Lookup::Missing(None));
         }
         let mut index = self.index.lock().expect("artifact index");
         if index.is_none() {
             *index = Some(self.load_all(runner)?);
         }
         // An authenticated extraction comes before an imported one.
-        let matching = |held: &[Held]| {
-            let mut candidates = held
+        let matching = |index: &Index| {
+            let mut candidates = index
+                .held
                 .iter()
                 .filter(|held| held.commit == commit && held.id == id && held.digest == digest);
             let first = candidates.clone().find(|held| held.origin.authentication.is_some());
@@ -103,12 +164,14 @@ impl Artifacts {
             && self.download
             && self.attempted.lock().expect("attempts").insert(commit.to_owned())
         {
-            let downloaded = github::GitHub::new(runner, &self.workflows).and_then(|github| {
-                let Some(directory) = github.download(commit, &downloads(runner)?)? else {
-                    return Ok(Vec::new());
-                };
-                load(&directory, recorded(&directory, &self.workflows, Some(github.origin())))
-            });
+            let downloaded =
+                github::GitHub::new(runner, &self.workflows).and_then(|github| match github.download(commit, &downloads(runner)?)? {
+                    github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
+                    github::Download::Absent(reason) => {
+                        self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
+                        Ok(Index::default())
+                    }
+                });
             match downloaded {
                 Ok(loaded) => index.as_mut().expect("index").extend(loaded),
                 // Downloading only tried to authenticate a usable import.
@@ -127,7 +190,12 @@ impl Artifacts {
             found = matching(index.as_ref().expect("index"));
         }
         let Some(held) = found else {
-            return Ok(None);
+            let reason = self.missing(index.as_ref().expect("index"), commit, id);
+            return Ok(Lookup::Missing(Some(format!(
+                "CI hasn't projected {} at {}: {reason}",
+                crate::runtime::code(id),
+                crate::runtime::code(&crate::runtime::short(commit)),
+            ))));
         };
         let mut document = held.document;
         let previous = document["provenance"]["execution"].clone();
@@ -162,14 +230,40 @@ impl Artifacts {
             }
         }
         document["provenance"]["execution"] = execution;
-        artifact::validate_extraction(&document).map(Some)
+        artifact::validate_extraction(&document).map(Lookup::Found)
+    }
+
+    /// Why the artifacts hold no extraction of `id` at `commit` with the
+    /// active definition: what a run recorded for it, another definition, or
+    /// what GitHub's API said about the commit's runs.
+    fn missing(&self, index: &Index, commit: &str, id: &str) -> String {
+        let run = |origin: &Origin| format!("run {}", origin.run);
+        if let Some(unproduced) = index.unproduced.iter().find(|entry| entry.commit == commit && entry.id == id) {
+            let what = if unproduced.status == "not-produced" {
+                "didn't produce it"
+            } else {
+                "failed to project it"
+            };
+            return format!("{} {what} ({})", run(&unproduced.origin), unproduced.reason);
+        }
+        if let Some(held) = index.held.iter().find(|held| held.commit == commit && held.id == id) {
+            return format!("{} projected it with another definition", run(&held.origin));
+        }
+        if let Some(reason) = self.absent.lock().expect("absent").get(commit) {
+            return reason.clone();
+        }
+        if self.download {
+            "no artifact of the Projections workflow holds it".to_owned()
+        } else {
+            "no artifact passed with --artifact holds it, and without --ci none is downloaded".to_owned()
+        }
     }
 
     /// The extractions of the named directories (authenticated by their
     /// attestations when downloading is enabled) and of earlier downloads.
-    fn load_all(&self, runner: &Runner) -> Result<Vec<Held>> {
+    fn load_all(&self, runner: &Runner) -> Result<Index> {
         let github = (self.download && !self.directories.is_empty()).then(|| github::GitHub::new(runner, &self.workflows));
-        let mut held = Vec::new();
+        let mut held = Index::default();
         for directory in &self.directories {
             let manifest_path = directory.join(MANIFEST);
             let manifest = manifest(directory)?;
@@ -285,20 +379,44 @@ fn manifest(directory: &Path) -> Result<Value> {
 
 /// The extractions a downloaded artifact directory holds, from the run
 /// `origin` names; none without one.
-fn load(directory: &Path, origin: Option<Origin>) -> Result<Vec<Held>> {
+fn load(directory: &Path, origin: Option<Origin>) -> Result<Index> {
     let Some(origin) = origin else {
-        return Ok(Vec::new());
+        return Ok(Index::default());
     };
     extractions(directory, &manifest(directory)?, &origin)
 }
 
 /// The extractions an artifact directory holds, each checked against the
-/// manifest's SHA-256 and its own digest.
-fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Vec<Held>> {
+/// manifest's SHA-256 and its own digest, and the projections its run
+/// recorded at the commit it projected without a document.
+fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Index> {
     let manifest_path = directory.join(MANIFEST);
     let path = regex::Regex::new(r"^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\.json$")?;
     let mut held = Vec::new();
+    let mut unproduced = Vec::new();
+    // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.
+    let projected = manifest["subject"]["revision"].as_str();
     for entry in manifest["projections"].as_array().into_iter().flatten() {
+        if let (Some(commit), Some(id), Some(status @ ("not-produced" | "error"))) =
+            (projected, entry["id"].as_str(), entry["status"].as_str())
+        {
+            let reason = entry["diagnostics"]
+                .as_array()
+                .and_then(|diagnostics| diagnostics.first())
+                .map(|diagnostic| {
+                    let message: String = diagnostic["message"].as_str().unwrap_or_default().chars().take(300).collect();
+                    format!("{}: {message}", diagnostic["code"].as_str().unwrap_or("RUNNER_ERROR"))
+                })
+                .unwrap_or_else(|| status.to_owned());
+            unproduced.push(Unproduced {
+                commit: commit.to_owned(),
+                id: id.to_owned(),
+                status: status.to_owned(),
+                reason,
+                origin: origin.clone(),
+            });
+            continue;
+        }
         let (Some(file), Some(sha256), Some(id)) = (entry["path"].as_str(), entry["sha256"].as_str(), entry["id"].as_str()) else {
             continue;
         };
@@ -335,7 +453,7 @@ fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Ve
             });
         }
     }
-    Ok(held)
+    Ok(Index { held, unproduced })
 }
 
 /// The GitHub host and `OWNER/REPO` of this checkout's `origin` remote.

@@ -307,19 +307,11 @@ export const DiagnosticSchema = define(
 )
 
 /**
- * The JSON Schema of an `ArtifactSubject`: a pull request's comparison (its number, base, head and merge-base commits,
- * and which side's definitions were used), a pull request's projected commit (its number, base and head, and the
- * `revision` the job checked out, GitHub's merge commit), or a push (its `refs/heads/` or `refs/tags/` ref and commit).
+ * The JSON Schema of an `ArtifactSubject`, the commit a run projected: a pull request's (its number, base and head,
+ * and the `revision` the job checked out, GitHub's merge commit), or a push's (its `refs/heads/` or `refs/tags/` ref
+ * and commit).
  */
 export const ArtifactSubjectSchema = Type.Union([
-  Closed({
-    kind: Type.Literal('pull-request'),
-    number: PositiveId,
-    base: ArtifactCommit,
-    head: ArtifactCommit,
-    mergeBase: ArtifactCommit,
-    definition: Type.Enum(['base', 'head']),
-  }),
   Closed({
     kind: Type.Literal('pull-request'),
     number: PositiveId,
@@ -334,11 +326,14 @@ export const ArtifactSubjectSchema = Type.Union([
   }),
 ])
 
-/** The JSON Schema of an `ArtifactProjection`: a document at `projections/<id>.json`, or an error. */
+/**
+ * The JSON Schema of an `ArtifactProjection`: an extraction at `projections/<id>.json`; or, with no document, why
+ * there is none: `not-produced` when the projection's build outputs weren't produced in the run, `error` when it failed.
+ */
 export const ArtifactProjectionSchema = Type.Union([
   Closed({
     id: ProjectionId,
-    status: Type.Enum(['changed', 'unchanged', 'extracted', 'head-only', 'base-only']),
+    status: Type.Literal('extracted'),
     path: ArtifactPath,
     sha256: ArtifactSha256,
     notices: Type.Optional(Notices),
@@ -357,7 +352,10 @@ export const ArtifactProjectionSchema = Type.Union([
   }),
   Closed({
     id: ProjectionId,
-    status: Type.Literal('error'),
+    status: Type.Enum(['not-produced', 'error'], {
+      description:
+        "`not-produced` when the projection's declared build outputs (`execution.buildOutputs`) weren't in the checkout, because nothing in this run produced them; `error` when it failed.",
+    }),
     title: Type.Optional(Bounded(200)),
     diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: 20}),
     notices: Type.Optional(Notices),
@@ -387,7 +385,7 @@ export const ArtifactManifestSchema = define(
     },
     {
       description:
-        'projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run extracted or compared, and the full-byte SHA-256 of every document it uploaded.',
+        'projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run projected, and the full-byte SHA-256 of every document it uploaded.',
     },
   ),
 )

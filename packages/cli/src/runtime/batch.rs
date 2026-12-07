@@ -49,6 +49,10 @@ impl Runner {
                 let copy = revision.copy()?;
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
+                let unprojected = self.take_ci_notices();
+                if !unprojected.is_empty() {
+                    item["notices"] = json!(unprojected);
+                }
                 // The projection step enforces the rules read from the same revision.
                 match self.rules_source_in(&revision, &id).and_then(|source| {
                     source

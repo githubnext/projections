@@ -26,7 +26,7 @@ impl Runner {
         self.require_trust(&definition, super::TrustRequired::One)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
-        let Some(ci) = self.artifacts.find(self, commit, id, &digest)? else {
+        let crate::ci_artifacts::Lookup::Found(ci) = self.artifacts.find(self, commit, id, &digest)? else {
             return Ok(None);
         };
         let extracted = self.uncached().extract(&revision, &definition, &revision)?;

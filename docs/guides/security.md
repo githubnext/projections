@@ -145,19 +145,19 @@ When the Action uploads projections, it includes a manifest naming the
 repository, workflow run, and commits, along with a SHA-256 digest for every
 document. Before displaying anything, a hosted view confirms with GitHub that
 the artifact came from the latest successful run for that exact head commit in
-the same repository, and that GitHub's merge base matches.
+the same repository, and that a pull request's projected merge commit has that
+head as its second parent.
 
-Next, the view checks every file's digest, recomputes every extraction's digest,
-and reruns every saved comparison using either the default comparator or the
-comparator file named in the definition. It never trusts a comparator file from
-the artifact itself; instead, it fetches the file directly from the repository
-at the pull request's merge base and head, requiring the version matching the
-comparison's recorded digest to reproduce the result. Because the **base**
-revision's comparator judges the pull request, an author can't alter how their
-own PR is judged. If the PR edits the comparator file, the view notes that and
-shows the head's comparison only on request. Any mismatch in the manifest or
-archive rejects the entire artifact, while a single document that fails its own
-checks is withheld and only its projection is marked as failing verification.
+Next, the view checks every file's digest and recomputes every extraction's
+digest. When it compares extractions, it uses either the default comparator or
+the comparator file named in the definition. It never trusts a comparator file
+from an artifact; instead, it fetches the file directly from the repository at
+the pull request's base and head. Because the **base** revision's comparator
+judges the pull request, an author can't alter how their own PR is judged. If
+the PR edits the comparator file, the view notes that and shows the head's
+comparison only on request. Any mismatch in the manifest or archive rejects the
+entire artifact, while a single document that fails its own checks is withheld
+and only its projection is marked as failing verification.
 
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is

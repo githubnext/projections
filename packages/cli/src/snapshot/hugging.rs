@@ -151,13 +151,17 @@ pub(super) fn grow(browser: &mut Browser, session: &str, options: &mut Capture, 
     Ok(())
 }
 
-/// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` (at most
-/// `tallest`), then says when the image still cuts the content off and no height could fit it.
-pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
+/// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` and `growing`
+/// (at most `tallest`), then says when the image still cuts the content off and no height could fit it.
+fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: bool, deadline: Instant) -> Result<Option<Cropped>> {
     if !options.hug {
         return Ok(None);
     }
-    let most = if options.grow { tallest_page(options) } else { options.height };
+    let most = if options.grow && growing {
+        tallest_page(options)
+    } else {
+        options.height
+    };
     grow(browser, session, options, most, deadline)?;
     let short = shortfall(browser, session, deadline)?;
     let needed = options.height + short.ceil() as u32;
@@ -176,26 +180,26 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
 }
 
 /// How many times `open` opens the page at most: again each time it grows, as a renderer can ask for more once its
-/// stage grows.
+/// stage grows. The last opening keeps its height.
 const OPENINGS: usize = 3;
 
 /// Opens the page (`options.url`) and, once it has painted, gives a hugging card the height its content asks for
 /// (`fit`), opening it afresh at that height whenever it grows, so its renderers draw there before the page is ready
 /// again. Grown after they painted, a page can be captured while a renderer still lays its grown frame out, showing the
 /// drawing it had at the height the page opened at above a blank stage; and a renderer keeps the view it opened on as
-/// its frame resizes.
+/// its frame resizes. The last opening doesn't grow, so the page is always captured at a height it opened at, and says
+/// when that cuts the content off.
 pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
-    let mut cropped = None;
-    for _ in 0..OPENINGS {
+    for opening in 1..=OPENINGS {
         navigate(browser, session, &options.url, deadline)?;
         wait_ready(browser, session, options, deadline)?;
         let opened = options.height;
-        cropped = fit(browser, session, options, deadline)?;
+        let cropped = fit(browser, session, options, opening < OPENINGS, deadline)?;
         if options.height == opened {
-            break;
+            return Ok(cropped);
         }
     }
-    Ok(cropped)
+    unreachable!("the last opening doesn't grow")
 }
 
 /// Asks the page for a hugging card, when `hug`.

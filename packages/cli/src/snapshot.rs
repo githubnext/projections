@@ -363,7 +363,7 @@ struct Capture {
     projection: String,
     /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
     hug: bool,
-    /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
+    /// Grows a hugging card's page to the height its content asks for (see `hugging::open`).
     grow: bool,
     /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
     fit_width: bool,
@@ -473,7 +473,7 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::fit`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
+/// for (`hugging::open`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
 /// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
 /// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
 /// the content too small to read or cuts it off at its width, top or bottom.

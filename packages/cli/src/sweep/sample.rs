@@ -274,14 +274,16 @@ impl Sampling {
         let samples = touched
             .iter()
             .map(|(id, touched)| {
-                let (touching, untouched): (Vec<(&String, bool)>, Vec<(&String, bool)>) =
-                    pool.commits.iter().zip(touched.hits.iter().copied()).partition(|(_, hit)| *hit);
+                let (mut touching, mut untouched) = (Vec::new(), Vec::new());
+                for (commit, hit) in pool.commits.iter().zip(touched.hits.iter().copied()) {
+                    if hit { &mut touching } else { &mut untouched }.push(commit);
+                }
                 let count = touching.len();
-                let commits = |changes: Vec<(&String, bool)>, most: usize| -> Vec<String> {
+                let commits = |changes: Vec<&String>, most: usize| -> Vec<String> {
                     if changes.is_empty() {
                         return Vec::new();
                     }
-                    spread(changes.into_iter().map(|(commit, _)| commit.clone()).collect(), most)
+                    spread(changes.into_iter().cloned().collect(), most)
                 };
                 let mut sampled = commits(touching, last);
                 let outside = touched.hinted.then(|| commits(untouched, outside(sampled.len())));

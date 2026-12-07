@@ -6,7 +6,7 @@ use super::msbuild::Msbuild;
 use super::{BUILTINS, Version, built, executable, host_list};
 use serde_json::Value;
 use std::collections::VecDeque;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The package whose build step runs the application it builds, on its target framework's runtime, to write its
 /// OpenAPI document, unless `OpenApiGenerateDocuments` is false.
@@ -37,7 +37,9 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
         // The project built, then each project it references, nearest first: its build builds them too, for the target
         // frameworks of the referencing project's build they are nearest to.
         let mut queue = VecDeque::from([(start.clone(), None::<String>, None::<Vec<(u64, u64)>>)]);
-        let mut seen = vec![start];
+        // Each project reached, with the frameworks it has been read for: another path that builds it for another
+        // framework reads it again for that one.
+        let mut seen: Vec<(PathBuf, Vec<(u64, u64)>)> = vec![(start, Vec::new())];
         while let Some((path, via, referencing)) = queue.pop_front() {
             let Some(msbuild) = Msbuild::read(root, &path) else { continue };
             let frameworks = msbuild.target_frameworks();
@@ -53,11 +55,28 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
             let directory = path.parent()?.to_owned();
             for reference in msbuild.project_references() {
                 let Ok(canonical) = directory.join(&reference).canonicalize() else { continue };
-                if canonical.starts_with(&checkout) && !seen.contains(&canonical) && seen.len() < MAX_PROJECTS {
-                    let shown = canonical.strip_prefix(&base).unwrap_or(&canonical).to_string_lossy().replace('\\', "/");
-                    seen.push(canonical.clone());
-                    queue.push_back((canonical, Some(shown), Some(versions.clone())));
+                if !canonical.starts_with(&checkout) {
+                    continue;
                 }
+                let distinct = seen.len();
+                let new: Vec<(u64, u64)> = match seen.iter_mut().find(|(project, _)| *project == canonical) {
+                    Some((_, read)) => {
+                        let new: Vec<(u64, u64)> = versions.iter().filter(|version| !read.contains(version)).copied().collect();
+                        // Read for every framework once already (or for unknown ones): nothing more to read.
+                        if new.is_empty() || read.is_empty() {
+                            continue;
+                        }
+                        read.extend(&new);
+                        new
+                    }
+                    None if distinct < MAX_PROJECTS => {
+                        seen.push((canonical.clone(), versions.clone()));
+                        versions.clone()
+                    }
+                    None => continue,
+                };
+                let shown = canonical.strip_prefix(&base).unwrap_or(&canonical).to_string_lossy().replace('\\', "/");
+                queue.push_back((canonical, Some(shown), Some(new)));
             }
             let off = msbuild.assignments("OpenApiGenerateDocuments").iter().any(|value| value.eq_ignore_ascii_case("false"));
             if off || !msbuild.references(OPENAPI_AT_BUILD) {
@@ -302,6 +321,35 @@ mod tests {
         )
         .unwrap();
         assert_eq!(apphost(&later), None);
+        // A project two paths build for different frameworks is read for each.
+        let eight = tools.path().join("eight");
+        std::fs::create_dir_all(&eight).unwrap();
+        let eight = fake_dotnet(
+            &eight,
+            "11.0.100",
+            &["Microsoft.AspNetCore.App 8.0.10", "Microsoft.NETCore.App 8.0.10"],
+        );
+        std::fs::create_dir_all(checkout.join("src/Old")).unwrap();
+        std::fs::create_dir_all(checkout.join("src/New")).unwrap();
+        let library = |framework: &str| {
+            format!(
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>{framework}</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../Web/Web.csproj\" /></ItemGroup></Project>"
+            )
+        };
+        std::fs::write(checkout.join("src/Old/Old.csproj"), library("net8.0")).unwrap();
+        std::fs::write(checkout.join("src/New/New.csproj"), library("net10.0")).unwrap();
+        std::fs::write(
+            checkout.join("src/Web/Web.csproj"),
+            format!("<Project Sdk=\"Microsoft.NET.Sdk.Web\"><PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup><ItemGroup>{openapi}</ItemGroup></Project>"),
+        )
+        .unwrap();
+        std::fs::write(
+            checkout.join("src/AppHost/AppHost.csproj"),
+            "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../Old/Old.csproj\" /><ProjectReference Include=\"../New/New.csproj\" /></ItemGroup></Project>",
+        )
+        .unwrap();
+        let missing = apphost(&eight).unwrap();
+        assert!(missing.contains("src/Web/Web.csproj targets net10.0"), "{missing}");
         std::fs::write(
             checkout.join("Directory.Build.props"),
             "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>",

@@ -202,6 +202,7 @@ impl Evaluator<'_, '_> {
         let mut frame = Frame {
             closure: method.local,
             entry: self.conditional,
+            compiled: self.compiled,
             types: method.generics.iter().cloned().zip(generics.iter().cloned()).collect(),
             ..Frame::default()
         };

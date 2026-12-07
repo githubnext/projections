@@ -32,14 +32,27 @@ fn imported(class: &str, imports: &[String]) -> bool {
 
 impl Constants {
     /// The constants `sources` (file, source) declare, each resolved once every constant it names is.
+    #[cfg(test)]
     pub fn read<'a>(sources: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        Self::read_with(sources, |_| None)
+    }
+
+    /// The constants `sources` declare, each file's `#if` branches decided by the symbols `symbols` gives for it (its
+    /// project's), or every branch read when it gives none.
+    pub fn read_with<'a, 's>(
+        sources: impl IntoIterator<Item = (&'a str, &'a str)>,
+        symbols: impl Fn(&str) -> Option<&'s lexer::Symbols>,
+    ) -> Self {
         let mut declared = Vec::new();
         let mut file_imports: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (file, source) in sources {
             if !may_declare(source) {
                 continue;
             }
-            let tokens = lexer::lex(source);
+            let tokens = match symbols(file) {
+                Some(symbols) => lexer::lex_with(source, symbols).tokens,
+                None => lexer::lex(source),
+            };
             declarations(&parse::items(&tokens), &[], file, &mut declared);
             file_imports.insert(file.to_owned(), imports(&tokens));
         }

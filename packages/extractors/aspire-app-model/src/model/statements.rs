@@ -56,6 +56,7 @@ impl Evaluator<'_, '_> {
             .collect();
         self.directives.extend(new.iter().cloned());
         self.conditional += usize::from(!new.is_empty());
+        self.compiled += usize::from(!new.is_empty());
         new.len()
     }
 
@@ -63,6 +64,7 @@ impl Evaluator<'_, '_> {
         if entered > 0 {
             self.directives.truncate(self.directives.len() - entered);
             self.conditional -= 1;
+            self.compiled -= 1;
         }
     }
 
@@ -235,7 +237,9 @@ impl Evaluator<'_, '_> {
 
     /// Binds `name`; under a condition, to what it held or this, since either path may run.
     pub(super) fn bind(&mut self, name: &str, value: Value) {
-        let conditional = self.conditional > self.frames.last().map_or(0, |frame| frame.entry);
+        // Only a runtime condition makes an assignment one alternative: a conditional compilation branch's is exact.
+        let (entry, compiled) = self.frames.last().map_or((0, 0), |frame| (frame.entry, frame.compiled));
+        let conditional = self.conditional - self.compiled > entry - compiled;
         let locals = match self.frames.last_mut() {
             Some(frame) => &mut frame.locals,
             None => &mut self.globals,

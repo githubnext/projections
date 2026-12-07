@@ -124,6 +124,8 @@ struct Frame {
     closure: bool,
     /// How many conditions enclosed the call: more, and a statement is under one of the helper's own.
     entry: usize,
+    /// How many of those were conditional compilation branches.
+    compiled: usize,
     /// What its `return`s under a condition give, and how many conditions that adds to what follows them.
     returns: Vec<Value>,
     diverged: usize,
@@ -182,6 +184,7 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
         globals: HashMap::new(),
         frames: Vec::new(),
         conditional: 0,
+        compiled: 0,
         conditions,
         directives: Vec::new(),
     };
@@ -319,6 +322,9 @@ struct Evaluator<'a, 'm> {
     frames: Vec<Frame>,
     /// How many conditions or loops enclose what is being read.
     conditional: usize,
+    /// How many of those are conditional compilation branches, within which an assignment is exact: each branch
+    /// starts from the variables before its group, and the group merges them after it.
+    compiled: usize,
     /// Each file's conditional compilation branches that the known symbols don't decide, by line.
     conditions: HashMap<String, crate::lexer::Conditions>,
     /// The conditions of those that enclose what is being read (and the calls that led to it), each an operand of

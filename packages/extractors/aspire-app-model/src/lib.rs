@@ -121,10 +121,14 @@ pub fn collect(cx: &Context) -> Result<Value> {
                 .entry(file)
                 .or_insert_with(|| cx.read_source(file).ok().filter(|source| constants::may_declare(source)));
         }
-        app.constants = Constants::read(
+        // The AppHost's own files are compiled with its project's symbols; another project's may define others.
+        let own_symbols = app.symbols.clone();
+        let own_directory = app.project.as_ref().map(|_| app.directory.clone());
+        app.constants = Constants::read_with(
             read_here
                 .iter()
                 .filter_map(|file| Some((*file, constant_sources.get(file)?.as_deref()?))),
+            |file| (own_directory.as_deref() == Some(msbuild::project_directory(&projects, file))).then_some(&own_symbols),
         );
         let helpers = helper_sources(cx, files, &projects, &app, &read, &excluded);
         for (file, source) in &read {

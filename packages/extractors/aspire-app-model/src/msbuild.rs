@@ -161,7 +161,11 @@ pub(crate) fn imported(files: &[String], directory: &str, name: &str, read: impl
         };
         let Some(text) = file.as_deref().and_then(&read) else { break };
         let text = without_comments(&text);
-        if directory != "." && !directory.is_empty() && elements(&text, "Import").iter().any(|attributes| attributes.contains(name)) {
+        // Only an import no condition applies to is certain.
+        let continues = elements(&text, "Import")
+            .iter()
+            .any(|attributes| attributes.contains(name) && !attributes.contains("Condition"));
+        if directory != "." && !directory.is_empty() && continues {
             from = Some(parent(directory).to_owned());
         }
         found.push(text);
@@ -185,10 +189,15 @@ pub(crate) fn defined_symbols<'a>(texts: impl IntoIterator<Item = &'a str>) -> V
             let body = group[open_end..].split("</PropertyGroup").next().unwrap_or_default();
             for element in body.split("<DefineConstants").skip(1) {
                 let Some(open_end) = element.find('>') else { continue };
-                if element[..open_end].contains("Condition") || element[..open_end].ends_with('/') {
+                if element[..open_end].contains("Condition") {
                     continue;
                 }
-                let value = element[open_end + 1..].split('<').next().unwrap_or_default();
+                // `<DefineConstants />` sets none.
+                let value = if element[..open_end].ends_with('/') {
+                    ""
+                } else {
+                    element[open_end + 1..].split('<').next().unwrap_or_default()
+                };
                 if !value.contains("$(DefineConstants)") {
                     symbols.clear();
                 }
@@ -216,6 +225,12 @@ fn without_elements(text: &str, name: &str) -> String {
             continue;
         }
         kept.push_str(&rest[..start]);
+        // A self-closing element (`<Target Name="BeforeBuild" />`) has no close.
+        let tag_end = after.find('>').map_or(rest.len(), |end| start + open.len() + end + 1);
+        if rest[..tag_end].ends_with("/>") {
+            rest = &rest[tag_end..];
+            continue;
+        }
         // The matching close, past any nested element of the same name.
         let mut depth = 1usize;
         let mut at = start + open.len();

@@ -226,7 +226,11 @@ collapses unchanged parts of it.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
   Conditional compilation symbols the project doesn't define are unknown, not
-  false: each branch they decide is drawn, with its condition.
+  false: each branch they decide is drawn, with its condition. Within one
+  statement, branches are read in order: a fluent chain that `#if` and `#else`
+  split into alternative calls (`.AddPostgres(…)` or `.AddSqlServer(…)`, then a
+  shared `.AddDatabase(…)`) is read as one chain, and a helper declared once in
+  each branch is followed only as the first declaration.
 - Kinds come from method names. An integration that isn't in the table above is
   a `resource`, with its method in `data.method`.
 - Parameter and connection-string values are never read; only whether a

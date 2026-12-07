@@ -124,11 +124,12 @@ const baselineSlop = 2
  * How many lines boxes stand on, by their baselines: boxes on one baseline share a line, as runs of different sizes
  * and fonts on one line do, and lines set tighter than their font, whose boxes overlap, stand on lines of their own.
  */
-function lineCount(boxes: readonly LineBox[]): number {
+function lineCount(boxes: readonly LineBox[], scale: number): number {
   let lines = 0
   let baseline = Number.NEGATIVE_INFINITY
   for (const box of boxes.toSorted((a, b) => a.baseline - b.baseline)) {
-    if (box.baseline - baseline > baselineSlop) {
+    // In the region's own CSS px, however a renderer scales its drawing to fit.
+    if ((box.baseline - baseline) / scale > baselineSlop) {
       lines += 1
       baseline = box.baseline
     }
@@ -169,9 +170,9 @@ export function flushText(root: Element = document.body): FlushText[] {
     const lines = ownText(region)
       .flatMap(lineBoxes)
       .filter(line => line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop)
-    if (lineCount(lines) < 2) continue
-    // In the region's own CSS px, however a renderer scales its drawing to fit.
     const scale = drawnScale(region)
+    if (lineCount(lines, scale) < 2) continue
+    // In the region's own CSS px, however a renderer scales its drawing to fit.
     const gaps = {
       top: (Math.min(...lines.map(line => line.top)) - box.top) / scale - edges.top,
       bottom: (box.bottom - Math.max(...lines.map(line => line.bottom))) / scale - edges.bottom,

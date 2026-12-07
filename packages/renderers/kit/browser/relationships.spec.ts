@@ -81,9 +81,23 @@ for (const width of [1280, 390]) {
     expect(await insets()).toEqual(
       expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
     )
+    // Drawn at a fiftieth of its size, as a renderer fitting a large drawing does, its lines are still lines.
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.lineHeight = ''
+    })
+    await target.locator('.pk-entity-card').evaluate(card => {
+      if (card instanceof HTMLElement) card.style.cssText = 'transform: scale(0.02); transform-origin: 0 0'
+    })
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
+    expect(await insets()).toEqual(
+      expect.arrayContaining([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})]),
+    )
     await buttons.evaluateAll(each => {
       for (const button of each) button.removeAttribute('style')
     })
+    await target.locator('.pk-entity-card').evaluate(card => card.removeAttribute('style'))
     // A region of one line in two sizes, on one baseline, set close to its edge: one line, not checked.
     await target.locator('.pk').evaluate(root => {
       const region = document.createElement('div')

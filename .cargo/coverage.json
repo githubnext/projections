@@ -31,28 +31,18 @@
       "thresholds": [
         {
           "paths": ["packages/comparators/rules/src/**"],
-          "lines": 99,
+          "lines": 98.5,
           "regions": 97.5
         }
       ]
     },
     {
       "name": "structural-verification",
-      "description": "The CLI's structural verification text and `enforce --record`, by the CLI library's unit tests of them",
+      "description": "The CLI's structural verification text, by the CLI library's unit tests of it; recording is the rules comparator's",
       "packages": ["projections-cli"],
-      "args": ["--lib", "--", "record::", "verification::"],
-      "watch": [
-        "packages/cli/src/record.rs",
-        "packages/cli/src/record/**",
-        "packages/cli/src/verification.rs",
-        "packages/cli/src/verification/**"
-      ],
+      "args": ["--lib", "--", "verification::"],
+      "watch": ["packages/cli/src/verification.rs", "packages/cli/src/verification/**"],
       "thresholds": [
-        {
-          "paths": ["packages/cli/src/record.rs"],
-          "lines": 97,
-          "regions": 95
-        },
         {
           "paths": ["packages/cli/src/verification.rs"],
           "lines": 100,

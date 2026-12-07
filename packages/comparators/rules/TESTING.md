@@ -21,7 +21,8 @@ root.
   (`abi.rs`).
 - Structural rules: reading (`structural_reading.rs`), evaluation and exceptions
   (`structural_evaluation.rs`), the rule test suites (`structural_suites.rs`),
-  the entry points (`structural_entry_points.rs`) and end to end
+  the entry points (`structural_entry_points.rs`), recording (`recording.rs`,
+  with unit tests in `src/structural/recording`) and end to end
   (`structural.rs`).
 - Equivalence with the default comparator and the built-in comparators over the
   shared corpus and generated pairs (`default.rs`, `api.rs`, `custom.rs`,
@@ -34,7 +35,7 @@ root.
 ## Coverage
 
 `npm run test:rust:coverage -- rules` runs the crate's tests with every feature
-(the editor's `editing` too) and holds `src/` to 99% of lines and 97.5% of
+(the editor's `editing` too) and holds `src/` to 98.5% of lines and 97.5% of
 regions. What stays uncovered is unreachable: guards for what an earlier stage
 rules out, such as a call with the wrong number of arguments (the checker
 rejects it), a map entry that isn't one, an item that isn't an object after

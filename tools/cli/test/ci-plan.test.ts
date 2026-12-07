@@ -188,7 +188,7 @@ test('the facts come from the repository', () => {
   assert.ok(facts.browserSuites.find(suite => suite.path === 'packages/host/core')?.uses.includes('tools/storybook'))
   assert.ok(facts.harnessRenderers.includes('database') && !facts.harnessRenderers.includes('kit'))
   assert.deepEqual(facts.coverage, ['packages/engine', 'packages/comparators/default', 'packages/comparators/rules'])
-  assert.ok(facts.coverageWatch.includes('packages/cli/src/record.rs'))
+  assert.ok(facts.coverageWatch.includes('packages/cli/src/verification.rs'))
   assert.ok(facts.mutants.examine.includes('packages/engine/src/**/*.rs'))
   assert.ok(facts.mutants.examine.includes('packages/cli/src/verification.rs'))
 })

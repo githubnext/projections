@@ -56,9 +56,8 @@ threshold's files, summed, to a line and a region percentage:
 | Gate                      | Files                                                     | Lines | Regions |
 | ------------------------- | --------------------------------------------------------- | ----- | ------- |
 | `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%   | 98%     |
-| `rules`                   | `packages/comparators/rules/src`                          | 99%   | 97.5%   |
-| `structural-verification` | `packages/cli/src/record.rs`                              | 97%   | 95%     |
-|                           | `packages/cli/src/verification.rs`                        | 100%  | 100%    |
+| `rules`                   | `packages/comparators/rules/src`                          | 98.5% | 97.5%   |
+| `structural-verification` | `packages/cli/src/verification.rs`                        | 100%  | 100%    |
 
 Each threshold sits at or just below what the code meets, so a change that
 removes tests or adds untested code fails. Raise a threshold when tests raise
@@ -82,11 +81,11 @@ a time and expects a test to fail. `.cargo/mutants.toml` configures it for the
 Engine, the default comparator and the rules comparator; it turns on every
 feature (the rules comparator's `editing`) and skips the tests that build a Wasm
 module. `.cargo/mutants-cli.toml` configures it for the CLI's structural
-verification, running only the CLI library's `record::` and `verification::`
-tests. Results are in `mutants.out/`; delete it once read. Every mutant of the
-first takes hours on one machine (the rules comparator's ~1,800 each rebuild an
-optimized crate and run suites of about two minutes), so run the files you
-change and leave full runs to CI.
+verification, running only the CLI library's `verification::` tests. Results are
+in `mutants.out/`; delete it once read. Every mutant of the first takes hours on
+one machine (the rules comparator's ~1,800 each rebuild an optimized crate and
+run suites of about two minutes), so run the files you change and leave full
+runs to CI.
 
 ## Proofs
 
@@ -107,14 +106,14 @@ pull request that changes a file a cargo-mutants configuration examines
 (`mutants-diff`, both configurations in each of six shards), alongside the main
 check ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). The `Engine quality`
 workflow runs every mutant weekly and on manual dispatch: `.cargo/mutants.toml`
-in 20 shards and `.cargo/mutants-cli.toml` in two.
+in 20 shards and `.cargo/mutants-cli.toml` in one.
 
 ## The CLI's structural verification
 
 `packages/cli/src/verification.rs` writes verification and enforcement documents
-as text, and `packages/cli/src/record.rs` rewrites a rules file for
-`projections enforce --record`. Their unit tests (`verification/tests.rs`,
-`record/tests.rs`) assert the exact text. The rest of `enforce`
+as text, and its unit tests (`verification/tests.rs`) assert the exact text.
+Recording (`projections enforce --record`) is the rules comparator's
+(`src/structural/recording`), under its gates. The rest of `enforce`
 (`commands/enforce.rs`, `runtime/verify.rs`) needs a repository and the embedded
 rules module, so `packages/cli/tests/enforce.rs` tests it through the
 executable, outside these gates.

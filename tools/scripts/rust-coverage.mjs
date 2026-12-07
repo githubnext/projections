@@ -91,7 +91,9 @@ if (import.meta.main) {
   try {
     for (const gate of config.gates.filter(candidate => !names.length || names.includes(candidate.name))) {
       console.log(`\nCoverage gate ${gate.name}: ${gate.description}`)
-      cargo(['clean', '--profraw-only'])
+      // The workspace's instrumented binaries too, not just the profiles: the report reads every binary in the target
+      // directory, and one left from other sources (a rebase, another gate) reports their lines as uncovered.
+      cargo(['clean', '--workspace'])
       cargo(['--no-report', '--locked', ...gate.packages.flatMap(name => ['-p', name]), ...gate.args])
       const json = join(scratch, `${gate.name}.json`)
       const lcov = join(scratch, `${gate.name}.lcov`)

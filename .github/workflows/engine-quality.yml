@@ -4,7 +4,7 @@
 # ~10 a minute with --jobs 2; the rules comparator's ~1,800 each rebuild an optimized crate and run its slower suites,
 # about one a minute a shard (measured: a shard of ~110 of them took 150 minutes with slice sharding, which keeps one
 # file's mutants together). Round-robin over 20 shards spreads them to ~90 rules mutants and ~45 Engine ones each, about
-# 95 minutes. The CLI's ~160 rebuild its library alone and run its record and verification tests: two shards.
+# 95 minutes. The CLI's ~40 rebuild its library alone and run its verification tests, in one job.
 name: Engine quality
 on:
   schedule:
@@ -41,10 +41,6 @@ jobs:
   mutants-cli:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1]
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -53,5 +49,4 @@ jobs:
         with:
           task: mutants
           configs: .cargo/mutants-cli.toml
-          shard: ${{ matrix.shard }}/2
-          artifact: mutants-cli-${{ matrix.shard }}
+          artifact: mutants-cli

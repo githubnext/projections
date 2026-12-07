@@ -324,7 +324,10 @@ fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
             "producer": {"cli": "projections 0.0.0"},
             "repository": {"provider": "github", "id": 1, "owner": "acme", "name": "demo"},
             "run": {"id": 4242, "attempt": 1},
-            "subject": {"kind": "push", "ref": "refs/heads/main", "revision": "0".repeat(40)},
+            // The commit the run projected: its documents' own.
+            "subject": {"kind": "push", "ref": "refs/heads/main", "revision": documents.first()
+                .and_then(|(_, document)| document["provenance"]["revision"]["commit"].as_str())
+                .unwrap_or("0000000000000000000000000000000000000000")},
             "trust": true, "projections": projections}))
         .unwrap(),
     )

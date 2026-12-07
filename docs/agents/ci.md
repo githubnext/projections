@@ -391,7 +391,7 @@ report.
   objects, without trusting the pull request's code. It's a local tool and
   doesn't read CI's artifacts.
 
-### Comparing a pull request
+## Comparing a pull request
 
 `projections compare --ci` reuses CI's extractions for both sides: it downloads
 each commit's `projections` artifact with `gh` from this repository's own

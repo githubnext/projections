@@ -492,3 +492,36 @@ test("a modified declaration's status takes the modified hue whatever changed, i
   })
   expect(await status('data')).not.toBe(muted)
 })
+
+/**
+ * A signature's first token too long to break (`pk-unbreakable`) starts its first line, set back by the indent, and has
+ * that line's room: it is never cut where it fits there, plain, in the diff's runs or marked in a pane. The signature is
+ * narrowed so the token fits its first line, with the indent, but not a further line.
+ */
+test("a signature's long first token is never cut where its first line fits it", async ({page}) => {
+  const route = (signature: string) =>
+    extraction('api/v0', [{id: 'route:/reviews POST', kind: 'route', label: 'POST /reviews', data: {signature}}])
+  const [was, now] = [route('reviews#create_entry'), route('reviews#create_entry as product_reviews_create_entry')]
+  for (const [request, label] of [
+    [{before: was, after: now, comparisonMode: 'diff'}, 'diff'],
+    [{before: was, after: now, comparisonMode: 'side-by-side', progress: 1}, 'pane'],
+    [{extraction: was}, 'plain'],
+  ] as const) {
+    const renderer = await openRenderer(page, {renderer: 'api', ...request})
+    const cut = await renderer.frame
+      .locator('.api-signature')
+      .last()
+      .evaluate(pre => {
+        const token = pre.querySelector<HTMLElement>('.pk-unbreakable')
+        if (!token) return -1
+        const style = getComputedStyle(pre)
+        const indent = -Number.parseFloat(style.textIndent)
+        const chrome = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+        // Room for the token on the first line (content and indent), less than it on a further line.
+        pre.style.maxWidth = `${chrome + token.scrollWidth - indent / 2}px`
+        return token.scrollWidth - token.clientWidth
+      })
+    expect(cut, `${label}: has a long first token`).toBeGreaterThanOrEqual(0)
+    expect(cut, `${label}: its first token is cut`).toBeLessThanOrEqual(0.5)
+  }
+})

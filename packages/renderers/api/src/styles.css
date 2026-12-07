@@ -234,7 +234,12 @@ del.api-attribute-change .api-attribute-value,
 .api-signature .pk-unbreakable {
   text-indent: 0;
 }
-.api-signature > .pk-breakable > .pk-unbreakable:first-child {
+/* The signature's first token: its text's, or its first run's (a span, or a mark, ins or del when marked), never a parameter part's. */
+.api-signature > :is(.api-line-mark + *, :first-child).pk-breakable > .pk-unbreakable:first-child,
+.api-signature
+  > :is(.api-line-mark + *, :first-child):is(span, mark, ins, del):not(.api-line-mark, .api-part, .pk-breakable)
+  > .pk-breakable:first-child
+  > .pk-unbreakable:first-child {
   max-width: calc(100% + var(--projections-space-4));
 }
 .api-part {

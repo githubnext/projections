@@ -40,7 +40,15 @@ function groupPage() {
   return page
 }
 
-const compositions: Composition[] = ['cards', 'selectable-cards', 'folded-cards', 'nested', 'direct-nested', 'padded-nested']
+const compositions: Composition[] = [
+  'cards',
+  'direct-cards',
+  'selectable-cards',
+  'folded-cards',
+  'nested',
+  'direct-nested',
+  'padded-nested',
+]
 
 for (const composition of compositions) {
   for (const width of [720, 390]) {

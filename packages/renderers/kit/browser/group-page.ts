@@ -1,6 +1,6 @@
 // The group page's script (groups.spec.ts bundles it): groups composed from the kit alone, with no CSS of their own, as
-// renderers compose them. Cards stacked in a group's body (`Group` > `Stack` > `EntityCard`), in a group that presents
-// an item or not; groups stacked in a selectable group's body, one holding a table and one a card grid; and groups in a
+// renderers compose them. Cards in a group's body, stacked (`Group` > `Stack` > `EntityCard`) or straight in it, in a
+// group that presents an item or not; groups stacked in a selectable group's body, one holding a table and one a card grid; and groups in a
 // padded group's body. The SDK rings their items, and the renderer checks' measures run on the page.
 import {createElement as h, type ReactElement, type ReactNode} from 'react'
 import {flushSync} from 'react-dom'
@@ -14,7 +14,7 @@ import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layo
 import {Fold} from '../src/react/fold.js'
 import '../react.css'
 
-export type Composition = 'cards' | 'selectable-cards' | 'folded-cards' | 'nested' | 'direct-nested' | 'padded-nested'
+export type Composition = 'cards' | 'direct-cards' | 'selectable-cards' | 'folded-cards' | 'nested' | 'direct-nested' | 'padded-nested'
 
 declare global {
   var showGroups: (composition: Composition, width: number) => void
@@ -94,6 +94,8 @@ const methods = () => [
 
 const composed: Record<Composition, () => ReactElement> = {
   cards: () => h(Group, {title: 'Services', children: h(Stack, {children: cards()})}),
+  // Cards straight in the group's body, no `Stack` between them.
+  'direct-cards': () => h(Group, {id: 'layer:api', title: 'API', onSelect: select, children: cards()}),
   'selectable-cards': () => h(Group, {id: 'layer:api', title: 'API', onSelect: select, children: h(Stack, {children: cards()})}),
   // Folds of unchanged cards run across the group, the cards between them inside its edge.
   'folded-cards': () =>

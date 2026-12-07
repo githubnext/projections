@@ -448,6 +448,36 @@ containing it, traversed once for all of them. Context is only ever added, and n
 narrows the changes to those row IDs (for example a find or summary filter's); by default every change
 (`isScopeChange`) is in scope.
 
+### `changedValue`
+
+```ts
+changedValue: { "data-projections-changed-value": "" }
+```
+
+Spread onto an element (HTML or SVG) that shows a changed value or member: `<span {...changedValue}>`.
+
+### `changedValueAttribute`
+
+```ts
+changedValueAttribute: "data-projections-changed-value"
+```
+
+Marks a part of an item that shows what changed in it, in diff mode: a value's old and new text (the kit's
+`ValueChange`, `ValueText` and `SvgValueChange`, a graph card's field lines), or a list member it gained or lost
+(`ValueList`, `ChangePills`, `MatrixGrid`). The built-in `changes-shown` check fails a modified item that the diff
+marks without showing any: `<del>` and `<ins>` count too, so a renderer's own old and new values need no mark. Empty,
+the part shows the change of the item it is drawn in; a JSON array of IDs (`changedValueOf`) names the items whose
+change it shows, for a part drawn outside their elements, such as a card's line about one of its parts or a
+relationship's label drawn over the cards.
+
+### `changedValueOf`
+
+```ts
+changedValueOf(ids: Array<string>): { "data-projections-changed-value": string }
+```
+
+Marks an element that shows the change of the items `ids` names, wherever it is drawn (see `changedValueAttribute`).
+
 ### `ChangesScope`
 
 ```ts

@@ -1025,6 +1025,30 @@ current<T>(change: EntityChange<T>, progress: number): T
 
 The version of a row a viewer should read at this point: before until halfway, then after.
 
+### `cutAtBreak`
+
+```ts
+cutAtBreak(text: string, limit: number): string
+```
+
+`text` in at most `limit` characters, the ellipsis included: whole when it fits, else cut at its last break
+opportunity (`textBreaks`: a space, after one of `, . _ / - :`, or before a capital inside a camelCase name) that
+leaves room for the ellipsis, so it ends on a whole word or identifier segment (`orders.fulfillment.…`). A first word
+longer than the limit is cut inside itself, as `wrapText` cuts one. Show the whole text where the reader can find
+it: a tooltip, the details.
+
+### `cutChange`
+
+```ts
+cutChange(before: string, after: string, limit: number): [string, string]
+```
+
+A changed value's two sides in at most `limit` characters each, cut as `cutAtBreak` cuts them. When what they share
+at their start would push where they differ out of sight, both start at the word they first differ in, after an
+ellipsis: `create-issue max 1, only bug, documentation` and the same with `, priority` read `…documentation` and
+`…documentation, priority`. Where that still hides the difference (a word longer than the room), each is an excerpt
+around it instead.
+
 ### `cutText`
 
 ```ts
@@ -1070,7 +1094,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `after` | `after?: Entity \| undefined` | The entity in the After revision; its kind is drawn, else Before's, and a changed label shows both. |
 | `before` | `before?: Entity \| undefined` | The entity in the Before revision; at least one of `before` and `after` must be given. |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
-| `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
+| `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
@@ -1092,6 +1116,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 | `anchor` | `anchor?: "end"` | `end` for a line aligned to the card's right (a detail beside the kind line); starts at `x` otherwise. |
 | `className` | `className: string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
 | `identifier` | `identifier: boolean` | Drawn in the monospace font (an identifier or value). |
+| `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't its card (see `FieldLine.of`). |
 | `spans` | `spans: Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
 | `wrap` | `wrap?: string` | Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see the SDK's `wrapAttribute`). |
 | `x` | `x: number` | Where the line starts, from the card's left side; where it ends when `anchor` is `end`. |
@@ -1593,6 +1618,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `before` | `before: string` | The Before value as written (`formatValue`): `null` when absent. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
+| `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
 | `prose` | `prose?: true` | `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. |
 | `summary` | `summary?: true` | The line only says something changed, in words (`key`, such as `2 other fields changed`), without values: for changes too bulky for a card, which the host's details show. |
 
@@ -1813,6 +1839,15 @@ type FontWeightStep = "bold" | "medium" | "normal" | "semibold"
 ```
 
 Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
+
+### `formatChange`
+
+```ts
+formatChange(before: unknown, after: unknown): { after: string; before: string }
+```
+
+A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
+(`false` and `"false"`, `1` and `"1"`), so the line still shows the change.
 
 ### `formatValue`
 
@@ -2998,6 +3033,29 @@ entity.
 | `label` | `label?: string` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `to: string` |  |
+
+### `relationshipFieldLines`
+
+```ts
+relationshipFieldLines(model: Pick<ComparisonModel<Extraction>, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined): Map<string, Array<FieldLine>>
+```
+
+Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
+(`relationshipLines`, or `pick`'s lines), its key led by the card it comes from (`← checkout version`) and marked as
+the relationship's (`FieldLine.of`). A relationship whose ends moved to other rows is drawn as its old and new routes
+instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw has none.
+
+### `relationshipLines`
+
+```ts
+relationshipLines(row: { after?: Relationship | undefined; before?: Relationship | undefined }, options?: { exclude?: Array<string>; fields?: Array<string> }): Array<FieldLine>
+```
+
+A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
+then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatChange`: as JSON where two would read alike), and a list of
+strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
+between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
+a data field's change (a dependency labelled with its version range) is left to that field.
 
 ### `RendererLegend`
 
@@ -5011,6 +5069,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => Array<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). Pass a stable function: a new one lays out again. |
 | `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => Array<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
+| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `comparing` | `comparing: boolean` | Whether this is a comparison (`init.mode === 'comparison'`). |
 | `comparisonMode` | `comparisonMode: "animated" \| "diff" \| "side-by-side" \| "swipe" \| undefined` | The comparison mode the host announced in `init`, if any. |
@@ -5568,7 +5627,7 @@ badge is its disc with the glyph cut out.
 ### `SvgValueChange`
 
 ```ts
-SvgValueChange(__0: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; x: number; y: number } & Record<`data-${string}`, string>): Element
+SvgValueChange(__0: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
 ```
 
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
@@ -6014,7 +6073,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange(__0: { after?: ReactNode; before?: ReactNode; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; variant?: "pills" | "text" }): Element | null
+ValueChange(__0: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -6028,6 +6087,21 @@ arrow, then the new one in the added hue (always on one line); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
+
+It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
+identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
+share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
+the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
+value (`data-projections-changed-value`), which the `changes-shown` check looks for.
+
+### `valueChangeLimit`
+
+```ts
+valueChangeLimit: 48
+```
+
+Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis.
 
 ### `ValueItem`
 

@@ -118,7 +118,7 @@ export function DiffShareChart(props: ShareProps) {
                 ) : (
                   <span className="pk-diff-text">{item.label}</span>
                 )}
-                <StatNote text={p.note(item)} />
+                <StatNote text={p.note(item)} changes={p.noteChanges(item)} />
                 <DiffValue
                   before={item.before}
                   after={item.after}

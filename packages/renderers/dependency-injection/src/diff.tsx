@@ -52,7 +52,7 @@ import {
   routeLinks,
   unitDescription,
 } from './card.js'
-import {DependencyLine, DiLine} from './diff-lines.js'
+import {DependencyLine, DiLine, partsShown} from './diff-lines.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -266,6 +266,7 @@ function DiffCard({
   const advanceOf = useTextAdvances(text, '.di-lifetime-label', lifetimeText, () =>
     (lifetime?.spans ?? []).reduce((sum, span) => sum + span.text.length * (span.code ? monoAdvance : sansAdvance), 0),
   )
+  const lineOwners = partsShown(unit, implementationId)
   const pill = lifetime && card.text.registration.y === 0 ? textPill(rightX, top + lifetime.y, advanceOf(lifetimeText), 'end') : undefined
   return (
     <g
@@ -368,7 +369,13 @@ function DiffCard({
       {!unit.registrationId && pill && <LifetimePill box={pill} selected={false} />}
       <g className="di-card-text" aria-hidden="true" ref={text}>
         {keyed(card.text.lines, line => `${line.role}:${line.spans.map(span => span.text).join('')}`).map(([key, line]) => (
-          <DiLine key={key} line={line} top={top} lifetime={line.role === 'lifetime' ? unit.lifetime : undefined} />
+          <DiLine
+            key={key}
+            line={line}
+            top={top}
+            lifetime={line.role === 'lifetime' ? unit.lifetime : undefined}
+            owners={lineOwners[line.role]}
+          />
         ))}
         {keyed(card.text.dependencies, line => line.pieces.map(piece => piece.text).join('')).map(([key, line]) => (
           <DependencyLine
@@ -378,6 +385,7 @@ function DiffCard({
             y={top + line.y}
             emphasis={linkEmphasis}
             wrap={card.text.dependencies.length > 1}
+            owners={lineOwners.implementation}
           />
         ))}
       </g>

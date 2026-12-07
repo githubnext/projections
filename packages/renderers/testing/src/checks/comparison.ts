@@ -5,6 +5,7 @@ import {endpointChecks} from './comparison/endpoints.js'
 import {paneChecks} from './comparison/panes.js'
 import {statusChecks} from './comparison/status.js'
 import {stepChecks} from './comparison/steps.js'
+import {shownChecks} from './comparison/shown.js'
 
 export const comparisonChecks: Pick<
   Checks,
@@ -18,4 +19,5 @@ export const comparisonChecks: Pick<
   | 'status-text'
   | 'quiet-endpoints'
   | 'pane-marks'
-> = {...endpointChecks, ...stepChecks, ...diffChecks, ...statusChecks, ...paneChecks}
+  | 'changes-shown'
+> = {...endpointChecks, ...stepChecks, ...diffChecks, ...statusChecks, ...paneChecks, ...shownChecks}

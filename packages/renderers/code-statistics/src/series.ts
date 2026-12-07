@@ -35,7 +35,9 @@ export interface Series {
    * A modified row whose count is the same at both revisions: how the line kinds it doesn't count changed (empty when
    * only its contents did), so the row can say what changed. Absent for every other row.
    */
-  sameCount?: {key: LineKind; delta: number}[] | undefined
+  sameCount?: {key: LineKind; delta: number; before: number; after: number}[] | undefined
+  /** A modified row whose line counts are all the same: its size in bytes, before and after, when that changed. */
+  bytes?: {before: number; after: number} | undefined
   /** The count shown at this progress. */
   value: number
   size: number
@@ -53,6 +55,12 @@ export type LineKind = 'code' | 'comment' | 'blank'
 /** A language's count of `key` in `scope`; a missing measurement or side counts as 0. */
 export function amount(entity: Entity | undefined, key: StatisticsKey, scope: CodeStatisticsScope): number {
   return statisticsCount(entity, key, scope) ?? 0
+}
+
+/** A row's size in bytes before and after (`data.bytes`), when both have one and it changed. */
+function bytesChange(change: EntityChange<Entity>): {before: number; after: number} | undefined {
+  const [was, now] = [change.before?.data?.bytes, change.after?.data?.bytes]
+  return typeof was === 'number' && typeof now === 'number' && was !== now ? {before: was, after: now} : undefined
 }
 
 function label(change: EntityChange<Entity>, local: number): string {
@@ -103,9 +111,13 @@ export function languageSeries({tracked, motions, measure, scope, diff, palette,
           change.status === 'modified' && before === after
             ? (['code', 'comment', 'blank'] as const)
                 .filter(key => key !== measure)
-                .map(key => ({key, delta: amount(change.after, key, scope) - amount(change.before, key, scope)}))
+                .map(key => {
+                  const [was, now] = [amount(change.before, key, scope), amount(change.after, key, scope)]
+                  return {key, delta: now - was, before: was, after: now}
+                })
                 .filter(({delta}) => delta !== 0)
             : undefined,
+        bytes: change.status === 'modified' && before === after ? bytesChange(change) : undefined,
         entity: true,
         value: interpolated(change, measure, scope, motion),
         size: motion.size,

@@ -25,7 +25,8 @@ use std::{
 };
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
-/// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
+/// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?, prepares?}`, `prepares` naming the prepare
+/// steps an untrusted sweep skipped it for;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
 /// error?, reason?, stderr?, skipped?, versionOnly?, bot?}`, `presence` saying whether the change added or removed what
 /// the projection describes, or it is absent on both sides ([`super::presence::of`]), `stderr` being the end of a failed
@@ -107,8 +108,21 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
 fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {
     let mut prepared = Vec::new();
     for id in projections {
-        match runner.prepare(id, "working-tree") {
-            Ok(definition) => {
+        match runner
+            .prepare(id, "working-tree")
+            .and_then(|prepared| Ok((runner.skipped_preparation(&prepared)?, prepared)))
+        {
+            // Its prepare steps run repository code: untrusted, it is skipped as one whose extractor does is, not
+            // extracted on every revision without what they prepare.
+            Ok((steps, _)) if !steps.is_empty() => on_row(json!({
+                "projection": id, "status": "trust",
+                "error": format!(
+                    "It runs the environment's prepare steps ({}), which run repository code: start with --trust to sweep it",
+                    steps.join(", ")
+                ),
+                "prepares": steps,
+            })),
+            Ok((_, definition)) => {
                 on_row(
                     json!({"projection": id, "status": "ready", "requiresTrust": crate::extractors::requires_trust(&definition.definition)}),
                 );

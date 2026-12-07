@@ -44,6 +44,11 @@ pub(super) fn ungenerated(project: &Path, tracked: &[String], directory: &str, m
             .iter()
             .filter(|specifier| specifier.starts_with("./") || specifier.starts_with("../"))
         {
+            // An import with a bundler's query (Vite's `./embed.css?inline`, `./shape.ts?raw`) is an asset the bundler
+            // turns into a value, typed by its declarations for the query, never a module the compiler follows.
+            if specifier.contains(['?', '#']) {
+                continue;
+            }
             let Some(path) = tsconfig::join(parent, specifier) else {
                 continue;
             };
@@ -206,14 +211,69 @@ fn join(base: &str, path: &str) -> String {
     parts.join("/")
 }
 
+/// Flags that name the file a command writes (`tailwindcss --output ./src/out.css`, `esbuild --outfile=dist/a.js`).
+const OUTPUT_FILES: [&str; 5] = ["--output", "--out-file", "--outfile", "--out", "-o"];
+/// Flags that name the directory a command writes into.
+const OUTPUT_DIRECTORIES: [&str; 3] = ["--out-dir", "--outdir", "--outDir"];
+
+/// The files and directories `command` names with an output flag ([`OUTPUT_FILES`], [`OUTPUT_DIRECTORIES`]): each
+/// unquoted, as `--flag value` or `--flag=value`.
+fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
+    let (mut files, mut directories) = (Vec::new(), Vec::new());
+    // A `cd DIR` moves what follows, as with redirects.
+    let mut moved = String::new();
+    let mut rest = command;
+    while !rest.trim().is_empty() {
+        // An opening shell group (`(cd packages/x && …)`) is no part of the word after it.
+        let (token, after) = word(rest.trim_start().trim_start_matches('('));
+        rest = after.trim_start_matches([';', '&', '|', ')']);
+        if token == "cd" {
+            let (directory, after) = word(rest);
+            moved = join(&moved, &directory);
+            rest = after.trim_start_matches([';', '&', '|', ')']);
+            continue;
+        }
+        let (flag, value) = match token.split_once('=') {
+            Some((flag, value)) => (flag.to_owned(), Some(value.to_owned())),
+            None => (token.clone(), None),
+        };
+        let (is_file, is_directory) = (OUTPUT_FILES.contains(&flag.as_str()), OUTPUT_DIRECTORIES.contains(&flag.as_str()));
+        if !is_file && !is_directory {
+            continue;
+        }
+        let value = match value {
+            Some(value) => value,
+            None => {
+                let (value, after) = word(rest);
+                rest = after;
+                value
+            }
+        };
+        if !value.is_empty() {
+            let value = join(&moved, &value);
+            if is_file { files.push(value) } else { directories.push(value) }
+        }
+    }
+    (files, directories)
+}
+
 /// Whether `command`, run in `directory` (project-relative), may write `path` (an import, resolved as the compiler
-/// resolves it): unless it sends its output to some other file.
+/// resolves it): unless it sends its output to some other file, by a redirect or an output flag.
 fn writes_only(command: &str, directory: &str, path: &str) -> bool {
-    let files = candidates(path).unwrap_or_else(|| vec![path.to_owned()]);
-    redirects(command).iter().all(|target| {
+    let mut resolved = candidates(path).unwrap_or_default();
+    resolved.push(path.to_owned());
+    let writes = |target: &String| {
         let written = join(directory, target);
-        files.contains(&written) || written == path
-    })
+        resolved.contains(&written)
+    };
+    // A directory it writes into holds the import when it holds any file the import may resolve to (the root holds all).
+    let holds = |target: &String| {
+        let written = join(directory, target);
+        written.is_empty() || resolved.iter().any(|file| file.starts_with(&format!("{written}/")))
+    };
+    let (named, into) = outputs(command);
+    // An output flag may name a file or a directory (`-o src/api` for a generator writing several files).
+    redirects(command).iter().all(writes) && named.iter().all(|target| writes(target) || holds(target)) && into.iter().all(holds)
 }
 
 /// Whether `command` names `needle` (a package's name or directory) as one to run in: not only after `!` or as what
@@ -370,6 +430,47 @@ mod tests {
             "packages/x/generated/types"
         ));
         assert!(!writes_only("node generate.js > types.ts", x, "packages/x/generated/types"));
+        // An output flag names what a command writes, as a redirect does: a stylesheet build writes its own file.
+        assert!(!writes_only(
+            "tailwindcss --input ./src/styles.css --output ./src/tailwind.generated.css",
+            x,
+            "packages/x/src/generated/types"
+        ));
+        assert!(writes_only(
+            "codegen --out-file=src/generated/types.ts",
+            x,
+            "packages/x/src/generated/types"
+        ));
+        assert!(writes_only(
+            "codegen -o src/generated/types.ts",
+            x,
+            "packages/x/src/generated/types"
+        ));
+        assert!(writes_only("codegen --out-dir src/generated", x, "packages/x/src/generated/types"));
+        assert!(!writes_only("codegen --outDir dist", x, "packages/x/src/generated/types"));
+        // `-o` naming a generator's output directory; a `cd` inside a shell group.
+        assert!(writes_only(
+            "openapi-generator-cli generate -i api.yaml -o src/generated",
+            x,
+            "packages/x/src/generated/api"
+        ));
+        assert!(writes_only(
+            "(cd packages/x && graphql-codegen --output generated/types.ts)",
+            "",
+            "packages/x/generated/types"
+        ));
+        // A directory holding the import's `index.ts`, the root, and an output a `cd` moved.
+        assert!(writes_only(
+            "codegen --out-dir src/generated/types",
+            x,
+            "packages/x/src/generated/types"
+        ));
+        assert!(writes_only("codegen --out-dir .", "", "packages/x/src/generated/types"));
+        assert!(writes_only(
+            "cd packages/x && graphql-codegen --output generated/types.ts",
+            "",
+            "packages/x/generated/types"
+        ));
         // Excluding the package isn't naming it.
         assert!(names("turbo run codegen --filter=@acme/db", "@acme/db"));
         assert!(!names("turbo run codegen --filter='!@acme/db'", "@acme/db"));
@@ -388,5 +489,28 @@ mod tests {
         )
         .unwrap();
         assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script"));
+    }
+
+    #[test]
+    fn a_bundler_query_on_a_committed_file_needs_nothing_generated() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join("x/src")).unwrap();
+        std::fs::write(
+            project.path().join("x/src/embed.ts"),
+            "import css from \"./embed.css?inline\";\nimport raw from \"./shape.ts?raw\";\nexport { css, raw };",
+        )
+        .unwrap();
+        let tracked: Vec<String> = ["x/src/embed.ts", "x/src/embed.css", "x/src/shape.ts"].map(String::from).to_vec();
+        let manifest = json!({"name": "x", "scripts": {"tailwind": "tailwindcss --output ./src/tailwind.generated.css"}});
+        assert_eq!(
+            ungenerated(project.path(), &tracked, "x", &manifest, &["x/src/embed.ts".to_owned()]),
+            None
+        );
+        // Nor is it followed: the imports of a module imported as text aren't the API's.
+        std::fs::write(project.path().join("x/src/shape.ts"), "import { t } from \"./generated/types\";").unwrap();
+        assert_eq!(
+            ungenerated(project.path(), &tracked, "x", &manifest, &["x/src/embed.ts".to_owned()]),
+            None
+        );
     }
 }

@@ -1,6 +1,6 @@
 import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {EmptyDomain, Fold, StatusNotice, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
@@ -175,6 +175,8 @@ function region(kind: string, previous: string | undefined, next: string | undef
   if (kind === 'equal') return {}
   return {
     'data-change': kind === 'delete' ? 'removed' : 'added',
+    // A removed line is old text and an added one new text: what changed in the item.
+    ...changedValue,
     'data-run-start': previous === kind ? undefined : '',
     'data-run-end': next === kind ? undefined : '',
   }

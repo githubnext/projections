@@ -1,6 +1,6 @@
 import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
 import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
@@ -9,6 +9,13 @@ import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type S
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
+/** A line's change hue; a removed or added line is the old or new signature, what changed in the item. */
+const toneAttributes: Record<Tone, Record<string, string>> = {
+  added: {'data-change-hue': 'added', ...changedValue},
+  removed: {'data-change-hue': 'removed', ...changedValue},
+  modified: {'data-change-hue': 'modified'},
+  renamed: {'data-change-hue': 'renamed'},
+}
 
 /**
  * One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. It wraps only between
@@ -17,7 +24,7 @@ const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
 function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?: boolean; children: ReactNode}) {
   const mark = signed && tone ? toneMarks[tone] : undefined
   return (
-    <pre className={`api-signature pk-label${tone ? ` ${tone}` : ''}`} {...(tone ? {'data-change-hue': tone} : {})} {...identifier}>
+    <pre className={`api-signature pk-label${tone ? ` ${tone}` : ''}`} {...(tone ? toneAttributes[tone] : {})} {...identifier}>
       {mark && (
         <span className="api-line-mark pk-label" aria-hidden="true">
           {mark}

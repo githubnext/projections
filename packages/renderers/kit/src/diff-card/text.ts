@@ -6,6 +6,8 @@ import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
 import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
+import type {FieldLine} from '../diff/lines.js'
+import {markOf, shownFields} from './of.js'
 
 interface Label {
   text: string
@@ -51,8 +53,8 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
   const labelRow = Math.max(...labels.map(label => label.text.length * (input.prose ? cardTextMetrics.labelAdvance * scale : mono)))
   const fieldRow = Math.max(
     0,
-    ...(input.fields ?? [])
-      .slice(0, m.fieldLineLimit)
+    ...shownFields(input.fields ?? [], m.fieldLineLimit)
+      .flatMap(entry => ('field' in entry ? [entry.field] : []))
       .flatMap(field => [
         field.key.length * (field.prose || field.summary ? prose : mono),
         field.members
@@ -101,7 +103,22 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
     prose: m.proseCharWidth * scale,
     cut: [],
   }
-  if (kind) writeKindLine(card, kind)
+  // A relationship's change the card's detail already shows (a dependency's resolved version, `1.8.1 → 1.9.1`) isn't
+  // repeated: the detail is marked as showing it too.
+  const repeats = (field: FieldLine) =>
+    field.of !== undefined && kind?.changed === true && field.before === kind.details[0] && field.after === kind.details[1]
+  const fields = (input.fields ?? []).filter(field => !repeats(field))
+  // The detail then shows the card's own change and the relationships': it names them all.
+  const repeated = (input.fields ?? []).filter(repeats).flatMap(field => field.of ?? [])
+  const detailOf = repeated.length ? [entity.id, ...repeated] : []
+  if (kind) {
+    const start = card.lines.length
+    writeKindLine(card, kind)
+    markOf(
+      card.lines.slice(start).filter(line => line.className === 'node-detail'),
+      detailOf,
+    )
+  }
   labels.forEach((label, index) => {
     const parts = wrapIn(card, label.text, card.room)
     parts.forEach((part, line) => {
@@ -118,7 +135,7 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   // A file has no kind line: its detail (a size, a version) takes a line of its own under its path.
   const fileDetail = file ? kindLine(input) : undefined
   if (fileDetail?.detail !== undefined) writeDetail(card, fileDetail, false)
-  writeFields(card, input.fields ?? [])
+  writeFields(card, fields)
   return {
     lines: card.lines,
     width: cardWidth,

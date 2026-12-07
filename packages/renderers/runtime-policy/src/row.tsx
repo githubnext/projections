@@ -88,22 +88,33 @@ export function Sign({item, frame, strength}: {item: Item; frame: Frame; strengt
   )
 }
 
-export function Warnings({entity}: {entity: Entity}) {
+/**
+ * The warnings that hold for the presented revision. In the diff (`was`, the item's Before), a warning the change
+ * brought is marked new, and one it resolved follows, struck through: what changed in the item's findings.
+ */
+export function Warnings({entity, was}: {entity: Entity; was?: Entity | undefined}) {
   const notes = warnings(entity)
-  if (!notes.length) return null
+  const before = was ? warnings(was) : undefined
+  const resolved = before?.filter(note => !notes.includes(note)) ?? []
+  if (!notes.length && !resolved.length) return null
+  const warning = (note: string, change: 'added' | 'removed' | undefined) => {
+    const Text = change === 'removed' ? 'del' : change === 'added' ? 'ins' : 'span'
+    return (
+      <span key={`${change ?? ''}:${note}`} className="rp-warning" data-warning-change={change}>
+        <span className="rp-warning-label">
+          <Icon name="warning" className="rp-icon" />
+          <span className="pk-label">{change === 'removed' ? 'Resolved' : change === 'added' ? 'New warning' : 'Warning'}</span>
+        </span>
+        <Text className="pk-label rp-warning-text">
+          <Prose>{note}</Prose>
+        </Text>
+      </span>
+    )
+  }
   return (
     <span className="rp-cell rp-warnings">
-      {notes.map(note => (
-        <span key={note} className="rp-warning">
-          <span className="rp-warning-label">
-            <Icon name="warning" className="rp-icon" />
-            <span className="pk-label">Warning</span>
-          </span>
-          <span className="pk-label">
-            <Prose>{note}</Prose>
-          </span>
-        </span>
-      ))}
+      {notes.map(note => warning(note, before && !before.includes(note) ? 'added' : undefined))}
+      {resolved.map(note => warning(note, 'removed'))}
     </span>
   )
 }
@@ -163,7 +174,7 @@ export function Row({
         {main}
       </button>
       {cells}
-      <Warnings entity={item.entity} />
+      <Warnings entity={item.entity} was={frame.side === 'diff' && item.row.after ? item.row.before : undefined} />
       {frame.comparing && <Status item={item} strength={strength} inherited={inherited} />}
     </Tag>
   )

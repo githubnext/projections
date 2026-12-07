@@ -1,5 +1,7 @@
 // Parts of a drawn card: its kind line, boundary heading, status footer and diff lines.
 import {
+  changedValue,
+  changedValueOf,
   contextAttribute,
   identifier,
   keyed,
@@ -86,6 +88,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
                     ? contextNoteAttributes
                     : kindNoteAttributes
                   : {})}
+                {...(span.tone === 'was' || span.tone === 'now' ? (line.of ? changedValueOf(line.of) : changedValue) : {})}
               >
                 {span.text}
               </tspan>

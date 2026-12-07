@@ -52,6 +52,7 @@ One projection of the sweep, and its tally over the changes it sampled.
 | `status` | [`projectionStatus`](#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |
+| `prepares` | array of string |  | For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps. |
 | `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady`, `noisy` (changed on nearly all of them), `quiet` (never changed apart from versions or bot changes, or no change touched it), `unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4, and not every change touching it was swept), `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `bots` | integer |  | Of the changes it changed on, those a bot made. At least 0. At most 9007199254740991. |

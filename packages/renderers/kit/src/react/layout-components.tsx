@@ -13,6 +13,7 @@ import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
+import {cardMemberMark} from './changed-value.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
@@ -293,6 +294,7 @@ export function EntityCard({
       hidden={folded}
       data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
+      {...cardMemberMark(mark, pane)}
       style={style as CSSProperties}
     >
       <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>

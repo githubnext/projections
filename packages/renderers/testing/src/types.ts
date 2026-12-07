@@ -176,6 +176,7 @@ export type ProbeCall =
   | 'accents'
   | 'dashes'
   | 'frames'
+  | 'insets'
   | 'labels'
   | 'pixels'
   | 'lines'
@@ -186,6 +187,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'changedValues'
   | 'labelLines'
   | 'viewport'
 
@@ -428,6 +430,15 @@ export interface CoveredFrame {
   gap?: boolean
 }
 
+/** A change region whose text of several lines is drawn against its edge (probe call `insets`). */
+export interface FlushText {
+  /** The region, described. */
+  element: string
+  /** The side its text comes closest to, and how far from the edge's inside it is, in CSS px. */
+  side: 'top' | 'bottom' | 'left'
+  gap: number
+}
+
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */
 export interface HiddenLine {
   /** The lines' entities (or the lines), described. */
@@ -619,6 +630,7 @@ export type CheckId =
   | 'nested-accents'
   | 'dashes-removed'
   | 'frame-edges'
+  | 'region-insets'
   | 'label-centring'
   | 'centred-pixels'
   | 'link-routes'
@@ -632,6 +644,7 @@ export type CheckId =
   | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
+  | 'changes-shown'
   | 'label-lines'
 
 /**

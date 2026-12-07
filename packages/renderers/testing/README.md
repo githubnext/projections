@@ -198,6 +198,12 @@ Build the bundle before the tests. The checks:
   every row across it draws the edge where the others do, and no bordered box
   inside a frame runs its border against the frame's. Checked in the primary
   view, in light and dark.
+- `region-insets`: A change region (marked `data-change`, filled and edged all
+  round, as the kit's `pk-region`) whose text runs to several lines keeps room
+  from its edge: at least 2 px above and below its lines, and 4 px before them.
+  A region of one line, centred in its height, an inline-level one (a chip or
+  pill) and text on a surface of its own inside it (a status band) aren't
+  checked. Checked in the diff (or at progress 1) at full and phone width.
 - `label-centring`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font
@@ -265,6 +271,17 @@ Build the bundle before the tests. The checks:
   the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
   the renderer's root. What they match passes and is listed with its reason.
   Checked at full width in the diff (or the extraction).
+- `changes-shown`: In diff mode, every modified item the renderer draws, entity
+  or relationship, shows what changed in it, not only that it changed: its old
+  and new value, or the members a list gained and lost. Fails when an item whose
+  label, kind or data changed (beyond its tolerance) has no visible part of its
+  own marked `data-projections-changed-value` (the SDK's `changedValue`, which
+  the kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`,
+  `ChangePills`, `MatrixGrid` and graph cards add), nor a `<del>` or `<ins>`. A
+  part drawn outside the item, such as a line on a card about a relationship
+  into it, names the items it shows with `changedValueOf(ids)`. Items the diff
+  doesn't draw, bare marks with no text of their own and aggregates such as a
+  fold are passed by.
 
 ### Craft notes
 

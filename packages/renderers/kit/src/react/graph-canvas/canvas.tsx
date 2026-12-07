@@ -11,6 +11,7 @@ import {usePaintGate} from '../shell/frame.js'
 import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
+import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
@@ -91,16 +92,22 @@ function Canvas(props: GraphCanvasProps) {
   const diff = props.diff && comparing
   // A held pane of side by side or swipe draws one revision, so it lays out only that one.
   const held = comparing && !diff ? props.pane : undefined
-  const {changedFields} = props
+  const {changedFields, changedRelationshipFields} = props
   const fields = useMemo(() => {
-    if (!diff || !changedFields) return undefined
+    if (!diff) return undefined
     const lines = new Map<string, readonly FieldLine[]>()
     for (const row of model.entities) {
-      const found = row.status === 'modified' ? changedFields(row) : undefined
+      const found = row.status === 'modified' ? changedFields?.(row) : undefined
       if (found !== undefined && found.length > 0) lines.set(row.id, found)
     }
-    return lines
-  }, [diff, changedFields, model])
+    // The modified relationships into each card follow its own changes.
+    if (changedRelationshipFields !== false) {
+      for (const [id, found] of relationshipFieldLines(model, changedRelationshipFields)) {
+        lines.set(id, [...(lines.get(id) ?? []), ...found])
+      }
+    }
+    return lines.size ? lines : undefined
+  }, [diff, changedFields, changedRelationshipFields, model])
   // A graph's cards share the width its longest card text needs (`graphCardsWidth`), and a diff card's text is laid out
   // whole, its card growing to hold it. The card's text functions are read as they are when what the cards are laid out
   // from changes, without relaying out when a renderer passes new but equivalent ones.

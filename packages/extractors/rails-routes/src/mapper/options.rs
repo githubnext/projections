@@ -84,7 +84,8 @@ pub fn entries(value: &Expr) -> Vec<String> {
     constraints(value).into_iter().map(|c| c.text).collect()
 }
 
-/// The entries of a constraints option, each with the key it constrains: a computed key or a constraint object has none.
+/// The entries of a constraints option, each with the key it constrains (a computed key or a constraint object has
+/// none), as the declaring route's or resource's own until a block takes them (`Mapper::constrained`).
 pub fn constraints(value: &Expr) -> Vec<Constraint> {
     match &value.kind {
         Kind::Hash(pairs) => pairs
@@ -93,12 +94,14 @@ pub fn constraints(value: &Expr) -> Vec<Constraint> {
                 key: k.name().map(str::to_owned),
                 text: pair_text(k.name().unwrap_or(&k.text), v),
                 regexp: matches!(v.kind, Kind::Regex(_)),
+                own: true,
             })
             .collect(),
         _ => vec![Constraint {
             key: None,
             text: value.text.clone(),
             regexp: false,
+            own: true,
         }],
     }
 }
@@ -109,6 +112,7 @@ pub fn requirement(key: &str, value: &Expr) -> Constraint {
         key: Some(key.to_owned()),
         text: pair_text(key, value),
         regexp: matches!(value.kind, Kind::Regex(_)),
+        own: true,
     }
 }
 

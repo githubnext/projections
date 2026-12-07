@@ -142,7 +142,9 @@ impl<'a> Mapper<'a> {
     fn constrained(&mut self, mut frame: Frame, line: usize) -> Frame {
         let parent = self.top();
         if frame.constraints.len() > parent.constraints.len() {
-            frame.own.truncate(parent.own.len());
+            for constraint in &mut frame.constraints[parent.constraints.len()..] {
+                constraint.own = false;
+            }
             let scope = Rc::new(Scope {
                 index: self.scopes.len(),
                 // Directly in a resource's block, its routes' paths start with the resource's.
@@ -424,7 +426,6 @@ impl<'a> Mapper<'a> {
         }
         if let Some(value) = options.get("constraints") {
             frame.constraints.extend(constraints(value));
-            frame.own.extend(constraints(value));
         }
         if let Some(defaults) = options.get("defaults") {
             frame.defaults.extend(entries(defaults));
@@ -444,10 +445,7 @@ impl<'a> Mapper<'a> {
         }
         for (key, value) in &options.without(SCOPE_OPTIONS).0 {
             match value.kind {
-                Kind::Regex(_) => {
-                    frame.constraints.push(requirement(key, value));
-                    frame.own.push(requirement(key, value));
-                }
+                Kind::Regex(_) => frame.constraints.push(requirement(key, value)),
                 _ => frame.defaults.push(pair_text(key, value)),
             }
         }

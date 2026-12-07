@@ -235,7 +235,7 @@ impl Mapper<'_> {
             );
             return;
         }
-        let mut declared = options.get("constraints").map(constraints).unwrap_or_default();
+        let mut declared = Vec::new();
         let mut defaults = frame.defaults.clone();
         if let Some(value) = options.get("defaults") {
             defaults.extend(entries(value));
@@ -246,6 +246,8 @@ impl Mapper<'_> {
                 _ => defaults.push(pair_text(key, value)),
             }
         }
+        // Rails merges the `constraints:` hash over requirements given as options of their own, so its entries win.
+        declared.extend(options.get("constraints").map(constraints).unwrap_or_default());
         let applied = applied(&frame, &declared, &path);
         if let Some(name) = &name {
             self.names.insert(name.clone());

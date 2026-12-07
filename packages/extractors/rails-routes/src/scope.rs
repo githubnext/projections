@@ -39,6 +39,8 @@ pub struct Constraint {
     pub text: String,
     /// Whether its value is a regular expression literal, which a nested resource's parameter takes over.
     pub regexp: bool,
+    /// Whether the route or its resource declares it, rather than a block (whose constraints are its scope's).
+    pub own: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -50,10 +52,9 @@ pub struct Frame {
     pub module: Option<String>,
     pub controller: Option<String>,
     pub action: Option<String>,
-    /// Requirements as written: `subdomain: "api"`, `id: /\d+/`, a constraint object.
+    /// Requirements as written: `subdomain: "api"`, `id: /\d+/`, a constraint object. Those a resource adds are
+    /// `own`, which its routes list as their own; a block's are its constrained scope's (`scope`).
     pub constraints: Vec<Constraint>,
-    /// Those a resource adds, which its routes list as their own; a block's are its constrained scope's (`scope`).
-    pub own: Vec<Constraint>,
     pub defaults: Vec<String>,
     /// Ruby conditions the routes are declared under: `if Rails.env.development?`.
     pub conditions: Vec<String>,

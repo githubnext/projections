@@ -172,6 +172,7 @@ impl Mapper<'_> {
                     text: format!("{nested}: {value}"),
                     key: Some(nested),
                     regexp: true,
+                    own: constraint.own,
                 });
             }
         }

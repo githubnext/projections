@@ -483,6 +483,49 @@ end
     );
 }
 
+/// Which declaration of a key wins, as Rails merges them: an explicit `:format` segment takes a block's requirement, a
+/// route's `constraints:` hash wins over its own shorthand, and a block's request constraint overrides its resource's.
+#[test]
+fn the_winning_declaration_of_a_constraint_is_the_one_listed() {
+    let inflections = Inflections::default();
+    let none = |_: &str| Ok(None);
+    let draw = |www: &str| {
+        let source = format!(
+            r#"Rails.application.routes.draw do
+  constraints format: /json/ do
+    get "/reports/:format", to: "reports#show", format: false
+  end
+  get "/:id", to: "posts#show", id: /[a-z]+/, constraints: {{ id: /\d+/ }}
+  resources :photos, only: [], constraints: {{ subdomain: "{www}" }} do
+    constraints subdomain: "admin" do
+      get :search, on: :collection
+    end
+  end
+end
+"#
+        );
+        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+            .unwrap()
+            .0
+    };
+    let before = draw("www");
+    let signature = |id: &str| {
+        before.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("{id}: {before:#?}"))["data"]["signature"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        signature("route:web:/reports/:format GET"),
+        "reports#show constraints format: /json/"
+    );
+    assert_eq!(signature("route:web:/:id GET"), "posts#show constraints id: /\\d+/");
+    assert_eq!(signature("route:web:/photos/search GET"), "photos#search as search_photos");
+    // The overridden subdomain isn't in effect, so changing it modifies nothing.
+    let after = draw("staff");
+    assert_eq!(before, after);
+}
+
 #[test]
 fn discovered_or_declared_routes_files_are_the_subject_and_a_revision_without_them_is_absent() {
     use projections_extractor_sdk::testing;

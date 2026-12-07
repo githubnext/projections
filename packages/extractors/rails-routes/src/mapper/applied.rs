@@ -91,11 +91,11 @@ enum Role {
 fn role(constraint: &Constraint, segments: &[String]) -> Role {
     match constraint.key.as_deref() {
         None => Role::Request,
-        // The request's format, whether its `(.:format)` segment or its `Accept` header gives it.
-        Some("format") => Role::Request,
+        // A segment the path names, `:format` included, before any request attribute of the same name.
         Some(key) if segments.iter().any(|segment| segment == key) => Role::Segment,
-        // Rails keeps a `controller` requirement for every route.
-        Some(key) if key == "controller" || REQUEST.contains(&key) => Role::Request,
+        // Rails keeps a `controller` requirement for every route; `format` is the request's, whether its optional
+        // `(.:format)` suffix or its `Accept` header gives it.
+        Some(key) if key == "controller" || key == "format" || REQUEST.contains(&key) => Role::Request,
         Some(_) => Role::Unused,
     }
 }
@@ -129,7 +129,6 @@ pub fn applied(frame: &Frame, declared: &[Constraint], path: &str) -> Applied {
         }
     }
     let all = latest(&frame.constraints.iter().chain(declared).collect::<Vec<_>>());
-    let own = latest(&frame.own.iter().chain(declared).collect::<Vec<_>>());
     // Each segment's requirement in path order, wherever it's declared: moving it between declarations changes nothing,
     // and a block's requirement for a segment the route lacks never reaches it.
     let requirements: Vec<String> = segments
@@ -140,9 +139,11 @@ pub fn applied(frame: &Frame, declared: &[Constraint], path: &str) -> Applied {
                 .map(|constraint| constraint.text.clone())
         })
         .collect();
-    let request = |list: &[&Constraint]| -> Vec<String> {
-        list.iter()
-            .filter(|constraint| role(constraint, &segments) == Role::Request)
+    // The request constraints in effect, all of them or only those it or its resource declares: one a block overrides
+    // is no longer its own.
+    let request = |own: bool| -> Vec<String> {
+        all.iter()
+            .filter(|constraint| (!own || constraint.own) && role(constraint, &segments) == Role::Request)
             .map(|constraint| constraint.text.clone())
             .collect()
     };
@@ -160,8 +161,8 @@ pub fn applied(frame: &Frame, declared: &[Constraint], path: &str) -> Applied {
         scope = current.parent.clone();
     }
     Applied {
-        constraints: requirements.iter().cloned().chain(request(&all)).collect(),
-        listed: requirements.into_iter().chain(request(&own)).collect(),
+        constraints: requirements.iter().cloned().chain(request(false)).collect(),
+        listed: requirements.into_iter().chain(request(true)).collect(),
         scope,
     }
 }

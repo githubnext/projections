@@ -918,3 +918,29 @@ fn a_sample_named_after_a_package_never_stands_for_it() {
         "{message}"
     );
 }
+
+#[test]
+fn a_pattern_export_reaches_a_directory_detection_skips_by_name() {
+    // Detection leaves out `fixtures` directories, but this package's export names one.
+    let (root, tracked) = repository(&[
+        (
+            "testing/package.json",
+            r#"{"name": "testing", "exports": {"./lib/*": "./src/lib/*", "./lib/fixtures/*": "./src/lib/fixtures/*"}}"#,
+        ),
+        ("testing/tsconfig.json", r#"{"include": ["."]}"#),
+        ("testing/src/lib/types.ts", "export type T = number;"),
+        ("testing/src/lib/fixtures/fixtures.ts", "export const fixture = 1;"),
+    ]);
+    let files: Vec<String> = tracked.iter().filter(|file| !crate::explore::ignored(file)).cloned().collect();
+    assert!(files.len() < tracked.len());
+    let (proposed, _) = packages(
+        root.path(),
+        &descriptor(),
+        &files,
+        &tracked,
+        &Committed::working_tree(root.path()),
+        &[],
+    );
+    assert_eq!(proposed.len(), 1);
+    assert_eq!(proposed[0].proposal["needs"], json!([]), "{:?}", proposed[0].proposal);
+}

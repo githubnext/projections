@@ -67,7 +67,7 @@ const IGNORED: [&str; 10] = [
     ".github/projections",
 ];
 
-fn ignored(path: &str) -> bool {
+pub(super) fn ignored(path: &str) -> bool {
     IGNORED
         .iter()
         .any(|directory| path.starts_with(&format!("{directory}/")) || path.contains(&format!("/{directory}/")))

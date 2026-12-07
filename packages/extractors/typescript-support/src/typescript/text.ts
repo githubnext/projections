@@ -160,7 +160,11 @@ export function typeText(
       .getTypeArguments(reference)
       .map((argument, index) => {
         const flag = target.elementFlags[index] ?? ts.ElementFlags.Required
-        return `${flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic) ? '...' : ''}${type(argument, next)}${flag & ts.ElementFlags.Optional ? '?' : ''}${flag & ts.ElementFlags.Rest ? '[]' : ''}`
+        const text = type(argument, next)
+        // An element written with `?` or `[]` after it groups a function, conditional, union or intersection type.
+        const suffixed = flag & (ts.ElementFlags.Optional | ts.ElementFlags.Rest)
+        const element = suffixed && /[|&]/u.test(text) ? `(${text})` : suffixed ? operand(text) : text
+        return `${flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic) ? '...' : ''}${element}${flag & ts.ElementFlags.Optional ? '?' : ''}${flag & ts.ElementFlags.Rest ? '[]' : ''}`
       })
       .join(', ')}]`
   }

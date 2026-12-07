@@ -185,7 +185,12 @@ test('signatures write members as their declarations do: `boolean`, function typ
       "kebab-key": number;
       either: (() => void) | string;
     }
-    export declare function configure(options?: Options, retries?: number): void;`
+    export declare function configure(options?: Options, retries?: number): void;
+    export interface Factory { "new"(): void }
+    interface Box<T, U> { value?: T & U }
+    export declare const box: Box<string | undefined, string | undefined>;
+    export type Callbacks = [number, (() => number)?, ...(() => number)[]];
+    export type Mixed = [boolean, ...(string | number)[]];`
   for (const compilerOptions of [{strict: true}, {strict: true, exactOptionalPropertyTypes: true}]) {
     const context = await fixture(
       t,
@@ -205,6 +210,10 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('kebab-key'), '"kebab-key": number')
     assert.equal(signature('either'), 'either: (() => void) | string')
     assert.equal(signature('configure'), 'configure(options?: Options, retries?: number): void')
+    assert.equal(signature('new'), '"new"(): void', 'a method named `new` is not a construct signature')
+    assert.equal(signature('box'), 'box: { value?: string | undefined }', 'a generic type keeps its `undefined`')
+    assert.equal(signature('Callbacks'), 'type Callbacks = [number, ((() => number) | undefined)?, ...(() => number)[]]')
+    assert.equal(signature('Mixed'), 'type Mixed = [boolean, ...(number | string)[]]')
   }
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {

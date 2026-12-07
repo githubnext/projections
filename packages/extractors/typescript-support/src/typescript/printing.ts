@@ -62,10 +62,15 @@ export function canonicalTypeText(checker: ts.TypeChecker, value: ts.Type): {tex
   return {text: printNode(canonicalNode(node)), bare}
 }
 
-/** A member's key as code writes it: an identifier or a symbol key as it is, any other name quoted. */
+/**
+ * A member's key as code writes it: an identifier or a symbol key as it is, any other name quoted. A method named
+ * `new` is quoted too: unquoted, it would read as a construct signature.
+ */
 export function propertyKey(symbol: ts.Symbol): string {
   const name = memberName(symbol)
-  return String(symbol.escapedName).startsWith('__@') || isIdentifier(name) ? name : JSON.stringify(name)
+  if (String(symbol.escapedName).startsWith('__@')) return name
+  const construct = name === 'new' && Boolean(symbol.flags & ts.SymbolFlags.Method)
+  return isIdentifier(name) && !construct ? name : JSON.stringify(name)
 }
 
 /** Whether a name is an identifier, which a key needn't quote. */
@@ -87,8 +92,11 @@ export function withoutOptionality(checker: ts.TypeChecker, value: ts.Type, at: 
   const annotation = at && (ts.isPropertySignature(at) || ts.isPropertyDeclaration(at) || ts.isParameter(at)) ? at.type : undefined
   if (!annotation || !value.isUnion() || value.aliasSymbol) return undefined
   const declared = checker.getTypeFromTypeNode(annotation)
-  const undefinedOrGeneric = (item: ts.Type): boolean => Boolean(item.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Instantiable))
-  if (undefinedOrGeneric(declared) || (declared.isUnion() && declared.types.some(undefinedOrGeneric))) return undefined
+  // A union or intersection may hold either in any constituent (`T & U` is generic).
+  const undefinedOrGeneric = (item: ts.Type): boolean =>
+    Boolean(item.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Instantiable)) ||
+    (item.isUnionOrIntersection() && item.types.some(undefinedOrGeneric))
+  if (undefinedOrGeneric(declared)) return undefined
   const rest = value.types.filter(item => !(item.flags & ts.TypeFlags.Undefined))
   return rest.length < value.types.length ? rest : undefined
 }

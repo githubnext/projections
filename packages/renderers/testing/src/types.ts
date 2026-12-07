@@ -194,6 +194,11 @@ export interface EntitySample {
   key: string
   id: string
   box: [number, number, number, number]
+  /**
+   * Where its box's corner sits in what scrolls around it: its left and top with the scroll of every container around
+   * it (the document's included) added back, so `stable-layout` tells a box that only scrolled from one that moved.
+   */
+  placed?: [number, number]
   opacity: number
   paint: string
   text: string

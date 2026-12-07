@@ -8,6 +8,7 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
   const samples: EntitySample[] = []
   // Read in one go, changing nothing: each element's opacity is read once.
   const opacities: OpacityCache = new Map()
+  const scrolls: ScrollCache = new Map()
   for (const element of root.querySelectorAll('[data-entity-id]')) {
     if (!visible(element, opacities)) continue
     const id = element.getAttribute('data-entity-id') ?? ''
@@ -19,6 +20,7 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
       key: count ? `${id}#${count}` : id,
       id,
       box: [round(box.left), round(box.top), round(box.width), round(box.height)],
+      placed: placedAt(element, box, scrolls),
       opacity: Math.round(effectiveOpacity(element, opacities) * 100) / 100,
       ...paintOf(element, opacities),
       status: statusTexts(element, opacities),
@@ -27,6 +29,26 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
     })
   }
   return samples
+}
+
+/** How far each element and those around it are scrolled, summed, by element: read once per sampling. */
+type ScrollCache = Map<Element, [number, number]>
+
+/** How far `element` and every element around it are scrolled, summed: across, then down. */
+function scrolledWithin(element: Element | null, cache: ScrollCache): [number, number] {
+  if (!element) return [0, 0]
+  const known = cache.get(element)
+  if (known) return known
+  const [x, y] = scrolledWithin(element.parentElement, cache)
+  const sum: [number, number] = [x + element.scrollLeft, y + element.scrollTop]
+  cache.set(element, sum)
+  return sum
+}
+
+/** Where a box's corner sits in what scrolls around its element: with the scroll of every element around it added back. */
+function placedAt(element: Element, box: DOMRect, cache: ScrollCache): [number, number] {
+  const [x, y] = scrolledWithin(element.parentElement, cache)
+  return [Math.round((box.left + x) * 2) / 2, Math.round((box.top + y) * 2) / 2]
 }
 
 /** An element's `data-entity-aliases`, the SDK's JSON array of IDs; none when absent or unreadable. */

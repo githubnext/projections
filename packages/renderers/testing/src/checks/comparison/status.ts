@@ -122,17 +122,27 @@ async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
+/**
+ * Entities that status moved or resized: each whose box differs with highlighting and without it, unless the boxes are
+ * one size at one place in what scrolls around them (highlighting scrolled a change into view, which moves nothing).
+ */
 function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
   const failures: string[] = []
   for (const [key, sample] of on) {
     const other = off.get(key)
-    if (other && other.box.join(',') !== sample.box.join(',')) {
+    if (other && other.box.join(',') !== sample.box.join(',') && !scrolledOnly(other, sample)) {
       failures.push(
         `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,
       )
     }
   }
   return failures
+}
+
+/** Whether two samples of an entity differ only by scrolling: one size, at one place in what scrolls around them. */
+function scrolledOnly(a: EntitySample, b: EntitySample): boolean {
+  const placed = a.placed?.join(',')
+  return placed !== undefined && placed === b.placed?.join(',') && a.box.slice(2).join(',') === b.box.slice(2).join(',')
 }
 
 /** Entities whose change a status should name, with the word expected. */

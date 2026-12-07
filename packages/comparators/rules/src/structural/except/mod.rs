@@ -2,15 +2,15 @@
 //! each rule's outcome means in CI once its level and exceptions apply.
 
 mod document;
-mod keys;
+pub(super) mod keys;
 
 pub use document::enforce;
-use document::takes_exceptions;
-use keys::{matches, renamed, subject_of};
+pub(super) use document::takes_exceptions;
+use keys::{clashes, matches, renamed, subject_of};
 
 use super::evaluate::{Evaluation, Outcome, Subject, Violation};
-use super::model::{Level, Recorded, Rule};
-use serde_json::{Value, json};
+use super::model::{Keys, Level, Recorded, Ref, RelationshipSelector, Rule};
+use serde_json::{Map, Value, json};
 
 /// How a verification is run.
 #[derive(Clone, Debug, Default)]
@@ -26,52 +26,106 @@ pub struct Options {
     pub extractor: Option<Recorded>,
 }
 
-enum State {
+/// What became of one violation.
+pub(in crate::structural) enum State {
     Unexcepted,
+    /// The entry at this position accepted it.
     Excepted(usize),
+    /// The entry at this position matched it but didn't accept it, and why.
     Rejected(usize, String),
 }
 
-/// One rule's result in the verification document.
-pub fn result(subject: &Subject, rule: &Rule, evaluation: Evaluation, options: &Options, current: bool) -> Value {
-    let mut states: Vec<State> = evaluation.violations.iter().map(|_| State::Unexcepted).collect();
+/// A stale entry whose IDs the extraction declares renamed, and which, renamed,
+/// names violations no entry matches: recording moves it, with its reason.
+pub(in crate::structural) struct Moved {
+    pub position: usize,
+    /// The entry's keys once moved.
+    pub keys: Keys,
+    /// Each renamed ID to its current one.
+    pub renames: Map<String, Value>,
+    /// The violations the entry will match once moved, and how it will judge each.
+    pub states: Vec<(usize, State)>,
+}
+
+/// One rule's exceptions judged against its violations: what the verification
+/// document reports, and what recording rewrites.
+pub(in crate::structural) struct Judgement {
+    pub outcome: Outcome,
+    pub error: Option<String>,
+    /// Each violation's state, by index.
+    pub states: Vec<State>,
+    /// The violations each entry matches, by position.
+    pub matched: Vec<Vec<usize>>,
+    /// Entries matching no violation, by position: only from a conclusive evaluation.
+    pub stale: Vec<usize>,
+    /// Budgets above the violations they match.
+    pub loose: Vec<usize>,
+    pub moved: Vec<Moved>,
+}
+
+/// How an entry, its keys, budget and `via` (at `position`), judges the
+/// violations it matches: over its budget it accepts none of them, and it
+/// accepts no violation with a relationship outside its `via`. `Err` when
+/// `via` can't be evaluated.
+fn accept(
+    subject: &Subject,
+    entry: (&Keys, Option<usize>, Option<&Ref<RelationshipSelector>>),
+    position: usize,
+    indexes: &[usize],
+    violations: &[Violation],
+) -> Vec<(usize, Result<State, String>)> {
+    let (keys, max, via) = entry;
+    if let Some(max) = max
+        && indexes.len() > max
+    {
+        let why = format!(
+            "{} violations on {}, more than the budget of {max}",
+            indexes.len(),
+            subject_of(keys)
+        );
+        return indexes.iter().map(|&index| (index, Ok(State::Rejected(position, why.clone())))).collect();
+    }
+    indexes
+        .iter()
+        .map(|&index| {
+            let accepted = match via {
+                None => Ok(true),
+                Some(via) => subject.within(via, &violations[index]),
+            };
+            let state = accepted.map(|accepted| {
+                if accepted {
+                    State::Excepted(position)
+                } else {
+                    State::Rejected(position, "a relationship of the violation is outside the entry's `via`".into())
+                }
+            });
+            (index, state)
+        })
+        .collect()
+}
+
+/// Judges a rule's exceptions against its evaluation.
+pub(in crate::structural) fn judge(subject: &Subject, rule: &Rule, evaluation: &Evaluation, options: &Options, current: bool) -> Judgement {
+    let violations = &evaluation.violations;
+    let mut states: Vec<State> = violations.iter().map(|_| State::Unexcepted).collect();
     let mut matched: Vec<Vec<usize>> = vec![Vec::new(); rule.exceptions.len()];
-    for (index, violation) in evaluation.violations.iter().enumerate() {
-        if let Some(position) = rule.exceptions.iter().position(|exception| matches(exception, &violation.keys)) {
+    for (index, violation) in violations.iter().enumerate() {
+        if let Some(position) = rule
+            .exceptions
+            .iter()
+            .position(|exception| matches(&exception.keys, exception.max, &violation.keys))
+        {
             matched[position].push(index);
         }
     }
     let mut error = evaluation.error.clone();
     for (position, exception) in rule.exceptions.iter().enumerate() {
-        let indexes = &matched[position];
-        if let Some(max) = exception.max
-            && indexes.len() > max
-        {
-            for &index in indexes {
-                states[index] = State::Rejected(
-                    position,
-                    format!(
-                        "{} violations on {}, more than the budget of {max}",
-                        indexes.len(),
-                        subject_of(&exception.keys)
-                    ),
-                );
-            }
-            continue;
-        }
-        for &index in indexes {
-            let accepted = match &exception.via {
-                None => Ok(true),
-                Some(via) => subject.within(via, &evaluation.violations[index]),
-            };
-            states[index] = match accepted {
-                Ok(true) => State::Excepted(position),
-                Ok(false) => State::Rejected(position, "a relationship of the violation is outside the entry's `via`".into()),
-                Err(message) => {
-                    error.get_or_insert(message);
-                    State::Unexcepted
-                }
-            };
+        let entry = (&exception.keys, exception.max, exception.via.as_ref());
+        for (index, state) in accept(subject, entry, position, &matched[position], violations) {
+            states[index] = state.unwrap_or_else(|message| {
+                error.get_or_insert(message);
+                State::Unexcepted
+            });
         }
     }
     let mut outcome = evaluation.outcome;
@@ -82,35 +136,93 @@ pub fn result(subject: &Subject, rule: &Rule, evaluation: Evaluation, options: &
     let conclusive = options.canonical_inputs && current && evaluation.gaps.is_empty() && outcome != Outcome::Error;
     let mut stale = Vec::new();
     let mut loose = Vec::new();
-    let mut moved = Vec::new();
     if conclusive {
         for (position, exception) in rule.exceptions.iter().enumerate() {
             let count = matched[position].len();
             if count == 0 {
-                stale.push(json!(exception.pointer));
-                // An entry whose IDs the extraction declares renamed names a violation still there: it moves, with its reason.
-                if let Some((keys, renames)) = renamed(&exception.keys, &subject.renames) {
-                    let probe = super::model::Exception {
-                        keys,
-                        via: None,
-                        max: exception.max,
-                        reason: String::new(),
-                        pointer: String::new(),
-                    };
-                    if evaluation
-                        .violations
-                        .iter()
-                        .zip(&states)
-                        .any(|(violation, state)| matches!(state, State::Unexcepted) && matches(&probe, &violation.keys))
-                    {
-                        moved.push(json!({"exception": exception.pointer, "renames": renames}));
-                    }
-                }
+                stale.push(position);
             } else if exception.max.is_some_and(|max| count < max) {
-                loose.push(json!(exception.pointer));
+                loose.push(position);
             }
         }
     }
+    // An entry whose IDs the extraction declares renamed names a violation still there: it moves, with its reason,
+    // unless, moved, it would stand beside an entry it clashes with.
+    let mut moved: Vec<Moved> = Vec::new();
+    for &position in &stale {
+        let exception = &rule.exceptions[position];
+        let Some((keys, renames)) = renamed(&exception.keys, &subject.renames) else {
+            continue;
+        };
+        let staying = rule
+            .exceptions
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| !stale.contains(other))
+            .map(|(_, other)| (&other.keys, other.max))
+            .chain(moved.iter().map(|other| (&other.keys, rule.exceptions[other.position].max)));
+        if staying.into_iter().any(|other| clashes((&keys, exception.max), other)) {
+            continue;
+        }
+        let indexes: Vec<usize> = violations
+            .iter()
+            .zip(&states)
+            .enumerate()
+            .filter(|(_, (violation, state))| matches!(state, State::Unexcepted) && matches(&keys, exception.max, &violation.keys))
+            .map(|(index, _)| index)
+            .collect();
+        if indexes.is_empty() {
+            continue;
+        }
+        let entry = (&keys, exception.max, exception.via.as_ref());
+        // A `via` that can't be evaluated leaves the entry stale, rather than moving it to fail.
+        let Ok(judged) = accept(subject, entry, position, &indexes, violations)
+            .into_iter()
+            .map(|(index, state)| state.map(|state| (index, state)))
+            .collect::<Result<Vec<_>, String>>()
+        else {
+            continue;
+        };
+        moved.push(Moved {
+            position,
+            keys,
+            renames,
+            states: judged,
+        });
+    }
+    Judgement {
+        outcome,
+        error,
+        states,
+        matched,
+        stale,
+        loose,
+        moved,
+    }
+}
+
+/// One rule's result in the verification document.
+pub fn result(subject: &Subject, rule: &Rule, evaluation: Evaluation, options: &Options, current: bool) -> Value {
+    let Judgement {
+        outcome,
+        error,
+        states,
+        stale,
+        loose,
+        moved,
+        ..
+    } = judge(subject, rule, &evaluation, options, current);
+    let pointers = |positions: Vec<usize>| -> Vec<Value> {
+        positions
+            .into_iter()
+            .map(|position| json!(rule.exceptions[position].pointer))
+            .collect()
+    };
+    let moved: Vec<Value> = moved
+        .into_iter()
+        .map(|moved| json!({"exception": rule.exceptions[moved.position].pointer, "renames": moved.renames}))
+        .collect();
+    let (stale, loose) = (pointers(stale), pointers(loose));
     let violations: Vec<Value> = if outcome == Outcome::Error {
         Vec::new()
     } else {

@@ -1,6 +1,7 @@
 //! Reading a rule's exceptions, keyed by its body's keys.
 
 use super::*;
+use crate::structural::except::keys::clashes;
 
 impl Reader<'_> {
     pub(super) fn exceptions(&mut self, rule: &Rule, value: &Value, path: &str) -> Vec<Exception> {
@@ -122,7 +123,10 @@ impl Reader<'_> {
                 reason,
                 pointer: at.clone(),
             };
-            if let Some(clash) = out.iter().find(|other| clashes(other, &exception)) {
+            if let Some(clash) = out
+                .iter()
+                .find(|other| clashes((&other.keys, other.max), (&exception.keys, exception.max)))
+            {
                 self.error(
                     &at,
                     &format!(
@@ -137,21 +141,4 @@ impl Reader<'_> {
         }
         out
     }
-}
-
-fn subject(keys: &Keys) -> Option<&str> {
-    match keys {
-        Keys::Ends { from, .. } => Some(from),
-        Keys::Entity { entity, .. } => Some(entity),
-        _ => None,
-    }
-}
-
-/// Whether two entries of one rule could cover one violation: the same keys,
-/// or a budget beside any entry on its `from` or entity.
-fn clashes(a: &Exception, b: &Exception) -> bool {
-    if a.max.is_some() || b.max.is_some() {
-        return subject(&a.keys).is_some() && subject(&a.keys) == subject(&b.keys);
-    }
-    a.keys == b.keys
 }

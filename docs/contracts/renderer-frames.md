@@ -95,6 +95,13 @@ handshake by sending `ready`.
   or a fact
   `{type: "fact", id, icon?, count, noun {singular, plural}, tone?: "added" | "removed" | "modified" | "neutral", ids?, added?, removed?, modified?, description?}`.
   Sending no items hands wording back to the host.
+- `scope` lists, in `context`, the unchanged items a renderer draws in the
+  Changes scope beyond the host's `filter` `scope` to place its changes (a
+  changed package's dependents, the item a changed part belongs to), at most
+  `rendererLimits.filterIds`. Hosts don't count them among what the Changes
+  scope hides. Each report replaces the last, and an empty list says the
+  renderer adds nothing. Kit renderers with a `subset` scope send it. A renderer
+  that doesn't honor the Changes scope hides nothing, so it has no effect there.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

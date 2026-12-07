@@ -113,3 +113,22 @@ export function placingContext(model: ComparisonModel, changes: ReadonlySet<stri
   }
   return found
 }
+
+/** What a subset renderer names to place its changes (`MountOptions.scope` `context`). */
+export type NamedContext = (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
+
+/**
+ * What a subset canvas shows beyond a Changes scope, as context: the items the renderer names (`named`) that the scope
+ * doesn't show, then what places them and the scope's own (`placingContext`). Returns their row IDs, none the scope
+ * shows.
+ */
+export function subsetContext(
+  model: ComparisonModel,
+  scope: {changes: ReadonlySet<string>; shown: ReadonlySet<string>},
+  named: NamedContext | undefined,
+  renderer: string,
+): string[] {
+  const more = named ? [...new Set(named(model, scope.changes, renderer))].filter(id => !scope.shown.has(id)) : []
+  const shown = more.length ? new Set([...scope.shown, ...more]) : scope.shown
+  return [...more, ...placingContext(model, scope.changes, shown)]
+}

@@ -246,7 +246,8 @@ export interface MountOptions {
    * whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no
    * change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
-   * every item, the changes in scope and its renderer name; they show as context. Passing it declares the
+   * every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds
+   * (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the
    * `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares
    * `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope.
    */

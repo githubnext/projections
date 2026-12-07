@@ -77,7 +77,14 @@ export interface RowFilter {
  * changes, and every item of both revisions, so All is more than Changes whenever Changes hides any.
  */
 export function createRowFilter(): Selector<
-  [rows: readonly Row[], subject: ViewSubject, state: FilterState, summary: readonly SummaryFigure[], changesScope?: boolean],
+  [
+    rows: readonly Row[],
+    subject: ViewSubject,
+    state: FilterState,
+    summary: readonly SummaryFigure[],
+    changesScope?: boolean,
+    drawnContext?: readonly string[],
+  ],
   RowFilter
 > {
   return selector(({memo}) => {
@@ -118,11 +125,13 @@ export function createRowFilter(): Selector<
         }
       },
     )
-    // What the Changes scope leaves out, whatever the scope shown now: the scope switch and the view say so.
-    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, unchanged: boolean) => {
+    // What the Changes scope leaves out, whatever the scope shown now: the scope switch and the view say so. What the
+    // renderer draws besides, to place the changes (its `scope` report), isn't left out.
+    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, unchanged: boolean, drawn: readonly string[] | undefined) => {
       if (subject.mode !== 'comparison' || unchanged) return []
       const {shown} = changeContext(rows, subject)
-      return rows.filter(row => !shown.has(row.id))
+      const context = new Set(drawn)
+      return rows.filter(row => !shown.has(row.id) && !context.has(row.id))
     })
     const hiddenOf = memo(scopeHidden)
     const countsOf = memo((rows: readonly Row[], summary: readonly SummaryFigure[], hidden: ScopeHidden[]): ScopeCounts => {
@@ -139,7 +148,7 @@ export function createRowFilter(): Selector<
       counts,
       hidden,
     }))
-    return (rows, subject, state, summary, changesScope = true) => {
+    return (rows, subject, state, summary, changesScope, drawnContext) => {
       const {variedOnly, regeneratedOnly, summaryFilter, search} = state
       const query = search.trim().toLocaleLowerCase()
       const unchanged = unchangedOf(rows)
@@ -149,7 +158,7 @@ export function createRowFilter(): Selector<
       const visibleRows = visibleOf(scopedRows, kept)
       const filter = filterOf(query, search, scope, summaryFilter, rows, kept, visibleRows, scopedRows)
       // A renderer that ignores the Changes scope shows everything, so nothing is said to be hidden.
-      const hidden = hiddenOf(changesScope ? hiddenRowsOf(rows, subject, unchanged) : none, summary)
+      const hidden = hiddenOf(changesScope !== false ? hiddenRowsOf(rows, subject, unchanged, drawnContext) : none, summary)
       return resultOf(visibleRows, filter, countsOf(rows, summary, hidden), hidden)
     }
   })

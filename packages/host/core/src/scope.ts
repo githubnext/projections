@@ -13,13 +13,16 @@ export function scopeHiddenText(hidden: readonly ScopeHidden[]): string | undefi
 }
 
 /**
- * The summary bar's short word for what the Changes scope leaves out: its first noun (the renderer's main kind), `57
- * unchanged tables hidden`, or `1 unchanged item hidden`… when its words are others'. Undefined when it hides nothing.
+ * The summary bar's short words for what the Changes scope leaves out: `57 unchanged tables hidden` when it is of one
+ * kind, else the generic `60 unchanged items hidden` (its tooltip, `scopeHiddenText`, names each kind). Undefined when it
+ * hides nothing.
  */
 export function scopeHiddenShort(hidden: readonly ScopeHidden[]): string | undefined {
   const [first] = hidden
   if (!first) return undefined
-  return `${first.count.toLocaleString('en-US')} unchanged ${first.count === 1 ? first.noun.singular : first.noun.plural} hidden`
+  const count = hidden.reduce((total, item) => total + item.count, 0)
+  const noun = hidden.length === 1 ? first.noun : {singular: 'item', plural: 'items'}
+  return `${count.toLocaleString('en-US')} unchanged ${count === 1 ? noun.singular : noun.plural} hidden`
 }
 
 /** Why the scope switch has nothing to switch: every item is a change or gives one context. */

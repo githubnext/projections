@@ -33,6 +33,7 @@ export type PaneLifecycleEvent =
   | {readonly type: 'height'; readonly px: number}
   | ({readonly type: 'legend'} & RendererLegend)
   | {readonly type: 'summary'; readonly items: SummaryItem[]}
+  | {readonly type: 'scope'; readonly context: string[]}
   | {readonly type: 'error'; readonly message: string}
   | {readonly type: 'rejected'}
   /** The host sent the frame a new document: what was painted and stepped belongs to the old one. */
@@ -101,6 +102,11 @@ const reports = {
       ? state
       : reporting(state, {...state.reports, summary: event.items})
   },
+  scope: (state: Reporting, event: {context: string[]}) => {
+    if (event.context.length) return reporting(state, {...state.reports, scopeContext: event.context})
+    const {scopeContext: _context, ...rest} = state.reports
+    return reporting(state, rest)
+  },
   error: (state: Reporting, event: {message: string}) =>
     reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-5)}),
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
@@ -151,6 +157,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         height: ignore,
         legend: ignore,
         summary: ignore,
+        scope: ignore,
         error: ignore,
         rejected: ignore,
         reinit,

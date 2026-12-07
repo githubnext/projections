@@ -210,6 +210,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const violatingOf = byValue<string[]>()
   const resolvedFilterOf = memo(resolveSummaryFilter)
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
+  const scopeContextOf = byValue<string[] | undefined>()
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
@@ -253,9 +254,17 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const annotationMarks = marksOf(mergedOf(placed.marks, verified.marks))
     const violatingRows = violatingOf(verified.marks.filter(mark => mark.tone === 'attention').map(mark => mark.id))
     const rowFilters = {...filters, summaryFilter: resolvedFilterOf(filters.summaryFilter, verification, violatingRows)}
-    const summaryItems = twoPaneMode(mode) ? (panes.after.summary ?? panes.before.summary) : panes.main.summary
+    const reporting = twoPaneMode(mode) ? [panes.after, panes.before] : [panes.main]
+    const summaryItems = reporting.find(pane => pane.summary)?.summary
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
-    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, rowFilters, summary, changesScope)
+    // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
+    const drawnContext = scopeContextOf(reporting.find(pane => pane.scopeContext)?.scopeContext)
+    const {
+      visibleRows,
+      filter,
+      counts: scopeCounts,
+      hidden: scopeHidden,
+    } = rowFilter(rows, subject, rowFilters, summary, changesScope, drawnContext)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls

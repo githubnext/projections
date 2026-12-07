@@ -19,6 +19,7 @@ import {
 } from '../node_modules/.cache/test/model.js'
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
+import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
@@ -702,6 +703,24 @@ test('a modified declaration shows what changed besides its signature', async ()
   const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
   const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
   assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
+})
+
+test("a changed field's value is code in monospace, but for the fields that hold words", async () => {
+  const session = (options, reason) => ({
+    id: 'live_session:account',
+    kind: 'live_session',
+    label: 'account',
+    data: {signature: options.join(', '), options, reason},
+  })
+  const was = session(['on_mount: [{Auth, :ensure_authenticated}]'], 'the path is computed')
+  const now = session(['on_mount: [{Auth, :ensure_authenticated}]', 'layout: {Layouts, :account}'], 'the path is now computed')
+  const row = rowsOf(render(props(await comparison(api([was]), api([now])), {diff: true})))['live_session:account']
+  const marks = [...row.matchAll(/<(del|ins) class="pk-value-mark".*?<\/\1>/gsu)].map(([mark]) => mark)
+  const code = text => marks.filter(mark => plain(mark).includes(text)).map(mark => mark.includes('data-projections-identifier'))
+  assert.deepEqual(code('on_mount'), [true, true], 'route options are code')
+  assert.deepEqual(code('the path'), [false, false], 'a reason is words')
+  assert.equal(fieldIsCode('description'), false)
+  assert.equal(fieldIsCode('contract.type.text'), true)
 })
 
 test("folds and notices name declarations with the definition's noun for their kind", () => {

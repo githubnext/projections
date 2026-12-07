@@ -1,0 +1,10 @@
+[package]
+name = "projections-extractor-elixir-support"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1"

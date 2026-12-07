@@ -1,0 +1,2226 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "Plug.Swoosh.MailboxPreview",
+        "name": null,
+        "options": [],
+        "path": "/dev/mailbox",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "forward Plug.Swoosh.MailboxPreview pipe_through [:browser]",
+        "target": "forward",
+        "verbs": [
+          "ANY"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 104
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "forward:/dev/mailbox",
+      "kind": "forward",
+      "label": "/dev/mailbox"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "options": [
+          "on_mount: [{StorefrontWeb.Accounts.Auth, :ensure_authenticated}]",
+          "layout: {StorefrontWeb.Layouts, :account}"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "on_mount: [{StorefrontWeb.Accounts.Auth, :ensure_authenticated}], layout: {StorefrontWeb.Layouts, :account}"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 55
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "live_session:account",
+      "kind": "live_session",
+      "label": "account"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "options": [
+          "on_mount: [{StorefrontWeb.Accounts.Auth, :mount_current_customer}]"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "on_mount: [{StorefrontWeb.Accounts.Auth, :mount_current_customer}]"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "live_session:storefront",
+      "kind": "live_session",
+      "label": "storefront"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "plugs": [
+          ":accepts, [\"json\"]",
+          "StorefrontWeb.Plugs.ApiKey, header: \"x-api-key\""
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": ":accepts, [\"json\"] → StorefrontWeb.Plugs.ApiKey, header: \"x-api-key\""
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "pipeline:api",
+      "kind": "pipeline",
+      "label": "api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "plugs": [
+          ":accepts, [\"html\"]",
+          ":fetch_session",
+          ":fetch_live_flash",
+          ":put_root_layout, html: {StorefrontWeb.Layouts, :root}",
+          ":protect_from_forgery",
+          ":put_secure_browser_headers",
+          ":fetch_current_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": ":accepts, [\"html\"] → :fetch_session → :fetch_live_flash → :put_root_layout, html: {StorefrontWeb.Layouts, :root} → :protect_from_forgery → :put_secure_browser_headers → :fetch_current_customer"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "pipeline:browser",
+      "kind": "pipeline",
+      "label": "browser"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "plugs": [
+          ":require_authenticated_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": ":require_authenticated_customer"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "pipeline:require_customer",
+      "kind": "pipeline",
+      "label": "require_customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "plugs": [
+          "StorefrontWeb.Plugs.RequireRole, role: :staff",
+          "StorefrontWeb.Plugs.AuditTrail (if Application.compile_env(:storefront, :audit_staff, true))"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Plugs.RequireRole, role: :staff → StorefrontWeb.Plugs.AuditTrail (if Application.compile_env(:storefront, :audit_staff, true))"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 28
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "pipeline:staff",
+      "kind": "pipeline",
+      "label": "staff"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":home",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.PageController",
+        "name": null,
+        "options": [],
+        "path": "/",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.PageController :home pipe_through [:browser]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 39
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/ GET",
+      "kind": "route",
+      "label": "GET /"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":about",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.PageController",
+        "name": "about",
+        "options": [],
+        "path": "/about",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.PageController :about as about pipe_through [:browser]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 40
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/about GET",
+      "kind": "route",
+      "label": "GET /about"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": "account",
+        "module": "StorefrontWeb.Accounts.OrderLive.Index",
+        "name": null,
+        "options": [],
+        "path": "/account/orders",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "live StorefrontWeb.Accounts.OrderLive.Index :index pipe_through [:browser, :require_customer] live_session :account",
+        "target": "live",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 58
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/orders GET",
+      "kind": "route",
+      "label": "GET /account/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": "account",
+        "module": "StorefrontWeb.Accounts.OrderLive.Show",
+        "name": null,
+        "options": [],
+        "path": "/account/orders/:id",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "live StorefrontWeb.Accounts.OrderLive.Show :show pipe_through [:browser, :require_customer] live_session :account",
+        "target": "live",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 59
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/orders/:id GET",
+      "kind": "route",
+      "label": "GET /account/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :show pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile GET",
+      "kind": "route",
+      "label": "GET /account/profile"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :update pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile PATCH",
+      "kind": "route",
+      "label": "PATCH /account/profile"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :create pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile POST",
+      "kind": "route",
+      "label": "POST /account/profile"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :update pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile PUT",
+      "kind": "route",
+      "label": "PUT /account/profile"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":edit",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile/edit",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :edit pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile/edit GET",
+      "kind": "route",
+      "label": "GET /account/profile/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":new",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.ProfileController",
+        "name": null,
+        "options": [],
+        "path": "/account/profile/new",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.ProfileController :new pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/profile/new GET",
+      "kind": "route",
+      "label": "GET /account/profile/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":delete",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Accounts.SessionController",
+        "name": null,
+        "options": [],
+        "path": "/account/session",
+        "pipelines": [
+          "browser",
+          "require_customer"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Accounts.SessionController :delete pipe_through [:browser, :require_customer]",
+        "target": "controller",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 53
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/account/session DELETE",
+      "kind": "route",
+      "label": "DELETE /account/session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :index pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers GET",
+      "kind": "route",
+      "label": "GET /admin/customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :create pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers POST",
+      "kind": "route",
+      "label": "POST /admin/customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.ImpersonationController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:customer_id/impersonate",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.ImpersonationController :create pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 68
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:customer_id/impersonate POST",
+      "kind": "route",
+      "label": "POST /admin/customers/:customer_id/impersonate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.NoteController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:customer_id/notes",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.NoteController :index pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 67
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:customer_id/notes GET",
+      "kind": "route",
+      "label": "GET /admin/customers/:customer_id/notes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.NoteController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:customer_id/notes",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.NoteController :create pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 67
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:customer_id/notes POST",
+      "kind": "route",
+      "label": "POST /admin/customers/:customer_id/notes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":delete",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.NoteController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:customer_id/notes/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.NoteController :delete pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 67
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:customer_id/notes/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /admin/customers/:customer_id/notes/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":delete",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :delete pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /admin/customers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :show pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:id GET",
+      "kind": "route",
+      "label": "GET /admin/customers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :update pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /admin/customers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :update pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:id PUT",
+      "kind": "route",
+      "label": "PUT /admin/customers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":edit",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/:id/edit",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :edit pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/:id/edit GET",
+      "kind": "route",
+      "label": "GET /admin/customers/:id/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":new",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.CustomerController",
+        "name": null,
+        "options": [],
+        "path": "/admin/customers/new",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.CustomerController :new pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/customers/new GET",
+      "kind": "route",
+      "label": "GET /admin/customers/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :index pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards GET",
+      "kind": "route",
+      "label": "GET /admin/gift_cards"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":disabled",
+        "conditions": [
+          "within within_feature :gift_cards else"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.FeatureController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.FeatureController :disabled pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards else",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 78
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards GET #2",
+      "kind": "route",
+      "label": "GET /admin/gift_cards"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :create pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards POST",
+      "kind": "route",
+      "label": "POST /admin/gift_cards"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":delete",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :delete pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /admin/gift_cards/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :show pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/:id GET",
+      "kind": "route",
+      "label": "GET /admin/gift_cards/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :update pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /admin/gift_cards/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :update pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/:id PUT",
+      "kind": "route",
+      "label": "PUT /admin/gift_cards/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":edit",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/:id/edit",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :edit pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/:id/edit GET",
+      "kind": "route",
+      "label": "GET /admin/gift_cards/:id/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":new",
+        "conditions": [
+          "within within_feature :gift_cards"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.GiftCardController",
+        "name": null,
+        "options": [],
+        "path": "/admin/gift_cards/new",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.GiftCardController :new pipe_through [:browser, :require_customer, :staff] within within_feature :gift_cards",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 76
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/gift_cards/new GET",
+      "kind": "route",
+      "label": "GET /admin/gift_cards/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.OrderController :index pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders GET",
+      "kind": "route",
+      "label": "GET /admin/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.OrderController :show pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:id GET",
+      "kind": "route",
+      "label": "GET /admin/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.OrderController :update pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /admin/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:id",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.OrderController :update pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:id PUT",
+      "kind": "route",
+      "label": "PUT /admin/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":edit",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:id/edit",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.OrderController :edit pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:id/edit GET",
+      "kind": "route",
+      "label": "GET /admin/orders/:id/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.RefundController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:order_id/refunds",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.RefundController :create pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 72
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:order_id/refunds POST",
+      "kind": "route",
+      "label": "POST /admin/orders/:order_id/refunds"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":new",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Admin.RefundController",
+        "name": null,
+        "options": [],
+        "path": "/admin/orders/:order_id/refunds/new",
+        "pipelines": [
+          "browser",
+          "require_customer",
+          "staff"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Admin.RefundController :new pipe_through [:browser, :require_customer, :staff]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 72
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/admin/orders/:order_id/refunds/new GET",
+      "kind": "route",
+      "label": "GET /admin/orders/:order_id/refunds/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :index pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders GET",
+      "kind": "route",
+      "label": "GET /api/v1/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":preflight",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.CorsController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.CorsController :preflight pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "OPTIONS"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 87
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders OPTIONS",
+      "kind": "route",
+      "label": "OPTIONS /api/v1/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":create",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :create pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders POST",
+      "kind": "route",
+      "label": "POST /api/v1/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders/:id",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :show pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders/:id GET",
+      "kind": "route",
+      "label": "GET /api/v1/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":head",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders/:id",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :head pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "HEAD"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 88
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders/:id HEAD",
+      "kind": "route",
+      "label": "HEAD /api/v1/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders/:id",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :update pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /api/v1/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.OrderController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/orders/:id",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.OrderController :update pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/orders/:id PUT",
+      "kind": "route",
+      "label": "PUT /api/v1/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":ping",
+        "conditions": [],
+        "hosts": [
+          "api."
+        ],
+        "liveSession": null,
+        "module": "StorefrontWeb.API.V1.HealthController",
+        "name": null,
+        "options": [],
+        "path": "/api/v1/ping",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.API.V1.HealthController :ping pipe_through [:api] host \"api.\"",
+        "target": "controller",
+        "verbs": [
+          "ANY"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 86
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/api/v1/ping ANY",
+      "kind": "route",
+      "label": "ANY /api/v1/ping"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": "storefront",
+        "module": "StorefrontWeb.CatalogLive.Index",
+        "name": null,
+        "options": [],
+        "path": "/catalog",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "live StorefrontWeb.CatalogLive.Index :index pipe_through [:browser] live_session :storefront",
+        "target": "live",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 44
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/catalog GET",
+      "kind": "route",
+      "label": "GET /catalog"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":category",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": "storefront",
+        "module": "StorefrontWeb.CatalogLive.Index",
+        "name": null,
+        "options": [],
+        "path": "/catalog/:category",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "live StorefrontWeb.CatalogLive.Index :category pipe_through [:browser] live_session :storefront",
+        "target": "live",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 45
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/catalog/:category GET",
+      "kind": "route",
+      "label": "GET /catalog/:category"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [
+          "if Application.compile_env(:storefront, :dev_routes)"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.FlagController",
+        "name": null,
+        "options": [],
+        "path": "/dev/flags",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.FlagController :index pipe_through [:browser] if Application.compile_env(:storefront, :dev_routes)",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 108
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/dev/flags GET",
+      "kind": "route",
+      "label": "GET /dev/flags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.ProductController",
+        "name": null,
+        "options": [],
+        "path": "/products",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.ProductController :index pipe_through [:browser]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/products GET",
+      "kind": "route",
+      "label": "GET /products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":show",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.ProductController",
+        "name": null,
+        "options": [],
+        "path": "/products/:slug",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.ProductController :show pipe_through [:browser]",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/products/:slug GET",
+      "kind": "route",
+      "label": "GET /products/:slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "InventoryController",
+        "name": null,
+        "options": [],
+        "path": "/webhooks/inventory/:sku",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "InventoryController :update pipe_through [:api]",
+        "target": "controller",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 95
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/webhooks/inventory/:sku PUT",
+      "kind": "route",
+      "label": "PUT /webhooks/inventory/:sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":receive",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Webhooks.PaymentController",
+        "name": null,
+        "options": [
+          "private: %{raw_body: true}"
+        ],
+        "path": "/webhooks/payments",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Webhooks.PaymentController :receive pipe_through [:api] private: %{raw_body: true}",
+        "target": "controller",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 94
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/webhooks/payments POST",
+      "kind": "route",
+      "label": "POST /webhooks/payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":update",
+        "conditions": [],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.Webhooks.ShipmentController",
+        "name": null,
+        "options": [],
+        "path": "/webhooks/shipments/:id",
+        "pipelines": [
+          "api"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.Webhooks.ShipmentController :update pipe_through [:api]",
+        "target": "controller",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 96
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/webhooks/shipments/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /webhooks/shipments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "the path is computed",
+        "router": "StorefrontWeb.Router",
+        "signature": "the path is computed",
+        "text": "get @health_path, StorefrontWeb.HealthController, :show"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 99
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "unresolved:lib/storefront_web/router.ex:get @health_path, StorefrontWeb.HealthController, :show",
+      "kind": "unresolved",
+      "label": "get @health_path, StorefrontWeb.HealthController, :show"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [
+          "if Application.compile_env(:storefront, :dev_routes)"
+        ],
+        "reason": "`live_dashboard` isn't part of Phoenix's router",
+        "router": "StorefrontWeb.Router",
+        "signature": "`live_dashboard` isn't part of Phoenix's router if Application.compile_env(:storefront, :dev_routes)",
+        "text": "live_dashboard \"/dashboard\", metrics: StorefrontWeb.Telemetry"
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 107
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "unresolved:lib/storefront_web/router.ex:live_dashboard \"/dashboard\", metrics: StorefrontWeb.Telemetry",
+      "kind": "unresolved",
+      "label": "live_dashboard \"/dashboard\", metrics: StorefrontWeb.Telemetry"
+    }
+  ],
+  "metadata": {
+    "authority": "Phoenix router, evaluated statically by Projections",
+    "framework": "phoenix",
+    "limitations": [
+      "The routes the router module declares, read statically: routes another library's macros add (live_dashboard and the like), routes built from computed values (a for loop over a literal list is expanded), and a forwarded plug's own routes are listed as unresolved or as their forward, not expanded.",
+      "Conditions such as `if Application.compile_env(:app, :dev_routes)` are recorded as written, not evaluated: a route under one is listed with it. Routes in another macro's block are listed with that macro as their condition.",
+      "Helper names are recorded where an `as:` option gives them, prefixed by their scopes'; Phoenix's default helper names aren't derived.",
+      "Aliases are joined as the scopes write them; `alias` directives in the router module aren't expanded.",
+      "Routes are listed by path, not in the order Phoenix matches them."
+    ],
+    "routers": [
+      {
+        "module": "StorefrontWeb.Router",
+        "router": "lib/storefront_web/router.ex"
+      }
+    ],
+    "unresolved": 2
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

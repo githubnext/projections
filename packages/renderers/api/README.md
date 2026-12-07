@@ -99,7 +99,12 @@ is a glyph and a word.
 
 The Compatibility scenarios are real extractions of the projects in each
 extractor's `tests/fixtures/compatibility`, regenerated with
-`node scripts/fixtures.mjs <ecosystem>…` (see the script for requirements).
+`node scripts/fixtures.mjs <ecosystem>…` (see the script for requirements). The
+Phoenix scenario's `fixtures/phoenix-{before,after}.json` are `phoenix-routes`'s
+extractions of its own `tests/fixtures/storefront/{v1,v2}`; its tests check them
+and
+`PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`
+regenerates them.
 
 ## Accessibility
 

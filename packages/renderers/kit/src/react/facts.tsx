@@ -236,26 +236,28 @@ export function ValueList({
           )
         return (
           <li key={item.key} className="pk-value-item">
-            {id !== undefined && onSelect && selectable ? (
-              <button
-                type="button"
-                className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
-                data-entity-id={id}
-                aria-pressed={id === selectedId}
-                onClick={event => {
-                  event.stopPropagation()
-                  onSelect(id)
-                }}
-              >
-                {value}
-              </button>
-            ) : id !== undefined && onSelect ? (
-              // Not selectable here, still the item the host's filter and annotations find.
-              <span data-entity-id={id}>{value}</span>
-            ) : (
-              <span className="pk-value-text">{value}</span>
-            )}
-            {!inline && separated}
+            <span className="pk-value-body" data-select={id !== undefined && onSelect && selectable ? '' : undefined}>
+              {id !== undefined && onSelect && selectable ? (
+                <button
+                  type="button"
+                  className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
+                  data-entity-id={id}
+                  aria-pressed={id === selectedId}
+                  onClick={event => {
+                    event.stopPropagation()
+                    onSelect(id)
+                  }}
+                >
+                  {value}
+                </button>
+              ) : id !== undefined && onSelect ? (
+                // Not selectable here, still the item the host's filter and annotations find.
+                <span data-entity-id={id}>{value}</span>
+              ) : (
+                <span className="pk-value-text">{value}</span>
+              )}
+              {!inline && separated}
+            </span>
           </li>
         )
       })}

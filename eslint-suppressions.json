@@ -130,7 +130,7 @@
   },
   "packages/extractors/typescript-support/src/nestjs/application.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/nestjs/entities.ts": {

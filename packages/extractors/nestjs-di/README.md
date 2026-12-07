@@ -40,10 +40,13 @@ The extractor runs in the Node helper shipped with Projections
 project's own toolchain:
 
 1. The repository's own `typescript` reads the bootstrap file to find the root
-   module, and transpiles application sources as they load (CommonJS, with the
-   legacy decorators and decorator metadata Nest requires; tsconfig `paths` and
+   module, and transpiles application sources as they load, with the legacy
+   decorators and decorator metadata Nest requires; tsconfig `paths` and
    `baseUrl` aliases and `.js` specifiers resolve to sources, in the bootstrap
-   file's import of the root module too).
+   file's import of the root module too. Each source loads as Node runs it: as
+   CommonJS, or, in a package whose `package.json` sets `"type": "module"` (or
+   as an `.mts` file), as a native ES module that keeps `import.meta` and
+   top-level `await`, imported through `module.registerHooks`.
 2. The root module is loaded and composed with
    `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`.
    **Preview mode** scans every module and resolves every dependency, exactly as
@@ -86,11 +89,11 @@ modules and `framework` otherwise.
 - Node.js 20 or newer, the repository's own `typescript` (5.x or 6.x) and
   `@nestjs/core` 9.3 or newer (preview mode and the serialized graph), installed
   in the repository checkout. Projections bundles neither.
-- CommonJS output: an application that only runs as native ECMAScript modules (a
-  `package.json` with `"type": "module"`, or an `.mts` root module) is not
-  supported. Explore proposes an application whose package sets
-  `"type": "module"` with a `configuration` need naming the limitation, and when
-  ES-module-only code fails to load, extraction says so.
+- An application that runs as native ES modules needs Node.js 22.15 or newer,
+  whose `module.registerHooks` loads it; on an older Node.js, extraction says
+  so. Compiled one file at a time, as with `isolatedModules`, an ES module that
+  imports a type a decorated signature names must import it with `import type`;
+  the extraction error says so when one doesn't.
 
 ## Limitations
 

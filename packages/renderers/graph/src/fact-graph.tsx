@@ -63,12 +63,18 @@ export function FactGraph(
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)
-  // The icon a card's data names, else the one its kind has.
+  // The icon a card's data names, else, where its data names none (the field absent or empty), the one its kind has. A
+  // name the kit doesn't draw stays no icon, as the summary bar warns.
   const cardIcon = useMemo(() => {
     const named = facts.icon
+    const field = pointerField(icon)
     if (!kindIcon) return named
-    return named ? (entity: Entity) => named(entity) ?? kindIcon(entity) : kindIcon
-  }, [facts.icon, kindIcon])
+    if (!named || field === undefined) return kindIcon
+    return (entity: Entity) => {
+      const value = entity.data?.[field]
+      return value === undefined || value === null || value === '' ? kindIcon(entity) : named(entity)
+    }
+  }, [facts.icon, kindIcon, icon])
   // A synthetic card (a collapsed boundary's summary) carries the facts its presentation gives it in its `data`.
   return (
     <GraphCanvas

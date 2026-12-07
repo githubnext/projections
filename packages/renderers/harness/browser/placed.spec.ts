@@ -39,7 +39,7 @@ test('an entity keeps its placed corner however the containers around it scroll'
   }
   const before = await sample()
   await page.evaluate(() => {
-    document.getElementById('scroller')!.scrollTop = 1795
+    document.getElementById('scroller')?.scrollTo(0, 1795)
     window.scrollBy(0, 37)
   })
   const after = await sample()

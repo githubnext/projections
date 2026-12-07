@@ -9,6 +9,8 @@ use std::collections::HashMap;
 pub(super) struct Group {
     id: usize,
     branch: usize,
+    /// How many of its branches have been read.
+    visited: usize,
     incoming: HashMap<String, Value>,
     outgoing: Vec<HashMap<String, Value>>,
 }
@@ -38,7 +40,8 @@ impl Evaluator<'_, '_> {
         } else {
             conditions.branches(line).to_vec()
         };
-        let exhaustive: Vec<bool> = groups.iter().map(|group| conditions.exhaustive(group.id)).collect();
+        // A branch with no statements (an empty `#else`) leaves the variables as they were before the group.
+        let exhaustive: Vec<bool> = groups.iter().map(|group| conditions.exhaustive(group.id, group.visited)).collect();
         // Groups it is no longer in, innermost first.
         while let Some(group) = groups.last()
             && !branches.iter().any(|(id, _)| *id == group.id)
@@ -55,6 +58,7 @@ impl Evaluator<'_, '_> {
             match groups.iter_mut().find(|group| group.id == id) {
                 Some(group) if group.branch != branch => {
                     group.branch = branch;
+                    group.visited += 1;
                     let locals = std::mem::replace(self.locals(), group.incoming.clone());
                     group.outgoing.push(locals);
                 }
@@ -64,6 +68,7 @@ impl Evaluator<'_, '_> {
                     groups.push(Group {
                         id,
                         branch,
+                        visited: 1,
                         incoming,
                         outgoing: Vec::new(),
                     });

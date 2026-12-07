@@ -400,6 +400,14 @@ fn conditional_compilation_reads_the_branches_symbols_decide() {
         "var builder = DistributedApplication.CreateBuilder(args);\nvar server = builder.AddPostgres(\"pg\");\n#if A\nserver = builder.AddSqlServer(\"sql\");\nserver.AddDatabase(\"db\");\n#endif\n",
     );
     assert_eq!(edges(&assigned, "parent"), [pair("db [A]", "sql [A]")]);
+    // An `#else` with no statements keeps what the variable held before the group.
+    let mut empty = AppHost::default();
+    evaluate(
+        &mut empty,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nvar cache = builder.AddRedis(\"local\");\n#if A\ncache = builder.AddRedis(\"cloud\");\n#else\n// nothing\n#endif\nbuilder.AddProject<Projects.Api>(\"api\").WithReference(cache);\n",
+    );
+    assert_eq!(edges(&empty, "references"), [pair("api", "cloud [A]"), pair("api", "local")]);
     let parents = edges(&branches, "parent");
     assert_eq!(parents, [pair("db [!A]", "server [!A]"), pair("db [A]", "server [A]")]);
     assert_eq!(edges(&branches, "references"), [pair("api", "db [!A]"), pair("api", "db [A]")]);

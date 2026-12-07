@@ -30,9 +30,9 @@ pub(crate) struct Preprocessor {
     groups: Vec<Group>,
     /// How many groups it has read.
     count: usize,
-    /// The groups one of whose undecided branches is certain to be read: those with an `#else` (or a branch the
-    /// symbols select).
-    pub exhaustive: std::collections::BTreeSet<usize>,
+    /// The groups one of whose undecided branches is certain to be read (those with an `#else`, or a branch the
+    /// symbols select), with how many of their branches may be read.
+    pub exhaustive: std::collections::BTreeMap<usize, usize>,
 }
 
 impl Preprocessor {
@@ -41,7 +41,7 @@ impl Preprocessor {
             symbols: symbols.clone(),
             groups: Vec::new(),
             count: 0,
-            exhaustive: std::collections::BTreeSet::new(),
+            exhaustive: std::collections::BTreeMap::new(),
         }
     }
 
@@ -98,14 +98,23 @@ impl Preprocessor {
                     Condition::True
                 };
                 if let Some(group) = self.groups.last_mut() {
-                    if own == Condition::True {
-                        self.exhaustive.insert(group.id);
-                    }
                     group.branches.push(own);
                 }
             }
             "endif" => {
-                self.groups.pop();
+                if let Some(group) = self.groups.pop() {
+                    // The branches up to the first that is certain to be read, but those that never are.
+                    let mut feasible = 0;
+                    for own in &group.branches {
+                        if *own != Condition::False {
+                            feasible += 1;
+                        }
+                        if *own == Condition::True {
+                            self.exhaustive.insert(group.id, feasible);
+                            break;
+                        }
+                    }
+                }
             }
             "define" | "undef" if live => {
                 let Some(symbol) = rest.split_whitespace().next().map(str::to_owned) else {

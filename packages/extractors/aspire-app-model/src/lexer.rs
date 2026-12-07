@@ -59,7 +59,7 @@ pub(crate) struct Lexed {
 #[derive(Debug, Default)]
 pub(crate) struct Conditions {
     regions: Vec<(usize, Region)>,
-    exhaustive: std::collections::BTreeSet<usize>,
+    exhaustive: std::collections::BTreeMap<usize, usize>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -84,9 +84,10 @@ impl Conditions {
         self.region(line).map_or(&[], |region| region.branches.as_slice())
     }
 
-    /// Whether one of a group's undecided branches is certain to be read (it has an `#else`).
-    pub fn exhaustive(&self, group: usize) -> bool {
-        self.exhaustive.contains(&group)
+    /// Whether one of a group's undecided branches is certain to be read (it has an `#else`), and every one that may
+    /// be is among the `visited` many read.
+    pub fn exhaustive(&self, group: usize, visited: usize) -> bool {
+        self.exhaustive.get(&group).is_some_and(|feasible| *feasible <= visited)
     }
 }
 

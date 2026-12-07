@@ -77,6 +77,23 @@ const longRows: TableRow<Package>[] = [
     after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
     status: 'modified',
   },
+  // An identifier with no spaces, longer than its column, unchanged.
+  {
+    id: 'factory',
+    before: {
+      name: 'Factory',
+      version: '1.0.0',
+      files: 2,
+      summary: 'orderFulfillmentCoordinatorServiceRegistrationHandlerFactoryProviderConfiguration',
+    },
+    after: {
+      name: 'Factory',
+      version: '1.0.0',
+      files: 2,
+      summary: 'orderFulfillmentCoordinatorServiceRegistrationHandlerFactoryProviderConfiguration',
+    },
+    status: 'unchanged',
+  },
 ]
 
 const container = document.getElementById('root')

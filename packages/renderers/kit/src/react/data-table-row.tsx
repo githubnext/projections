@@ -8,7 +8,7 @@ import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
-import {codeCell} from './data-table-font.js'
+import {codeCell, wrapping} from './data-table-font.js'
 import {CellChange, CellReserve, ValuePill} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
@@ -84,15 +84,17 @@ export function Row<T>({
         const identifier = code ? identifierAttributes : {}
         const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
-        const toned = (version: T) => {
-          const content = read(version)
+        // Shown as plain text, a pill or a reserve, it wraps as a changed value does (`wrapping`); in the diff,
+        // `ValueChange` breaks it itself.
+        const toned = (version: T, wraps = false) => {
+          const content = wraps ? wrapping(column, read(version)) : read(version)
           const attributes = toneAttributes(tone?.(version))
           return attributes['data-projections-tone'] && shown(content) ? <span {...attributes}>{content}</span> : content
         }
         // A version as a pill in its side's hue, in its own font.
         const pill = (version: T, at: 'before' | 'after', room = false) => (
           <ValuePill at={at} code={codeCell(column, version)} room={room}>
-            {toned(version)}
+            {toned(version, true)}
           </ValuePill>
         )
         // Only a changed row's cells are changes: an unchanged one may still differ within a volatile value's tolerance.
@@ -114,7 +116,7 @@ export function Row<T>({
         } else {
           content = (
             <span className={join('pk-table-text', struck && 'pk-diff-text')} {...identifier}>
-              {toned(item)}
+              {toned(item, true)}
             </span>
           )
         }
@@ -127,7 +129,7 @@ export function Row<T>({
           content = (
             <CellReserve
               shown={content}
-              other={toned(other)}
+              other={toned(other, true)}
               otherCode={codeCell(column, other)}
               pills={differs ? [pill(item, side, true), pill(other, side === 'before' ? 'after' : 'before', true)] : undefined}
             />

@@ -85,26 +85,30 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
   }
 })
 
-test('a long changed value wraps within its column, in the diff and while it changes', async ({page: target}) => {
+test('a long value, changed or one identifier with no spaces, wraps within its column, in the diff and while it changes', async ({
+  page: target,
+}) => {
   await target.setContent(await tablePage())
   for (const mode of [
     {diff: true, progress: 1, emphasis: 1, long: true},
     {diff: false, progress: 0.25, emphasis: 0.5, long: true},
   ] satisfies TableMode[]) {
     await target.evaluate(shown => globalThis.showTable(shown), mode)
-    const cell = target.locator('[data-entity-id="linter"] > .pk-table-cell').nth(3)
-    await expect(cell).toBeVisible()
-    const measured = await cell.evaluate(element => {
-      const box = element.getBoundingClientRect()
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-      // The table's own limit (`--pk-table-fit-max`), in rem.
-      const fit = Number.parseFloat(getComputedStyle(element.closest('.pk-table') ?? element).getPropertyValue('--pk-table-fit-max'))
-      const parts = [...element.querySelectorAll('.pk-change-pill, .pk-table-reserve')].map(part => part.getBoundingClientRect())
-      return {width: box.width, limit: fit * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
-    })
-    // Its column grows to the table's limit, the cell's padding beside it, and no further: its values wrap inside it.
-    expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
-    expect(measured.outside, JSON.stringify(mode)).toBe(0)
+    for (const id of ['linter', 'factory']) {
+      const cell = target.locator(`[data-entity-id="${id}"] > .pk-table-cell`).nth(3)
+      await expect(cell).toBeVisible()
+      const measured = await cell.evaluate(element => {
+        const box = element.getBoundingClientRect()
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+        // The table's own limit (`--pk-table-fit-max`), in rem.
+        const fit = Number.parseFloat(getComputedStyle(element.closest('.pk-table') ?? element).getPropertyValue('--pk-table-fit-max'))
+        const parts = [...element.querySelectorAll('.pk-change-pill, .pk-table-reserve')].map(part => part.getBoundingClientRect())
+        return {width: box.width, limit: fit * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
+      })
+      // Its column grows to the table's limit, the cell's padding beside it, and no further: its values wrap inside it.
+      expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
+      expect(measured.outside, JSON.stringify(mode)).toBe(0)
+    }
   }
 })
 

@@ -72,7 +72,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 300000},
+        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 3600000},
         "maxOutputBytes": {
           "description": "The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728).",
           "type": "integer",

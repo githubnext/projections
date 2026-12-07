@@ -43,8 +43,9 @@ pub(super) fn through(
         return Ok(());
     };
     let source = model.name.to_lowercase();
-    let target_name = target.label.rsplit('.').next().unwrap_or_default().to_owned();
-    let (from, to) = if target.label == format!("{}.{source}", model.app) {
+    let target_name = target.label.rsplit('.').next().unwrap_or_default().to_lowercase();
+    // Django tells the two keys apart by model name alone: `sales.Product` to `inventory.Product` is from_ and to_ too.
+    let (from, to) = if target_name == source {
         (format!("from_{source}_id"), format!("to_{source}_id"))
     } else {
         (format!("{source}_id"), format!("{target_name}_id"))

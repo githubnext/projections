@@ -42,7 +42,8 @@ Keep in mind that it shows the schema the committed migrations build, not a live
 database, and not model changes that have no migration yet (Django's
 `makemigrations --check` finds those). When you want exactly what Django's model
 registry builds at runtime, or the project has no migrations, use
-[`django-schema`](django-schema.md) instead.
+[`django-schema`](django-schema.md) instead: explore offers it where a project
+has migrations only when you ask for it (`projections adopt django-schema`).
 
 ## What it reads
 

@@ -40,7 +40,7 @@ export function useScrollAnchor(
   // first row opens below the cover rather than under it; it still pans under it.
   const cover = useStageCover()
   const insetTop = useStageInsetTop()
-  // Not for an opening centred on a focus (`clearCover` false), which the placement already centres in the view.
+  // Not for an opening already clear of the cover (`clearCover` false), such as one centred on a focus.
   const clear = clearCover && cover?.length !== undefined && cover.length > 0 ? (insetTop ?? 0) : 0
   const current = useRef({scale, opening, start, onMove, clear})
   useLayoutEffect(() => {
@@ -54,7 +54,9 @@ export function useScrollAnchor(
       const width = element.scrollWidth - element.clientWidth,
         height = element.scrollHeight - element.clientHeight
       if (typeof latest.start === 'function') {
-        const {left, top} = latest.start({scale: latest.scale, width: element.clientWidth, height: element.clientHeight})
+        // What shows below the band the cover keeps clear is the view the opening is placed in.
+        const view = {scale: latest.scale, width: element.clientWidth, height: Math.max(0, element.clientHeight - latest.clear)}
+        const {left, top} = latest.start(view)
         element.scrollLeft = Math.max(0, Math.min(width, left))
         element.scrollTop = Math.max(0, Math.min(height, top - latest.clear))
       } else {

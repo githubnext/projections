@@ -244,7 +244,7 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
     )?;
     let mut normalized = json!({});
     if let Some(timeout) = execution.get("timeoutMs") {
-        let timeout = safe_positive_integer(timeout, 300_000.0, "execution.timeoutMs")?;
+        let timeout = safe_positive_integer(timeout, crate::runtime::MAX_TIMEOUT_MS as f64, "execution.timeoutMs")?;
         normalized["timeoutMs"] = json!(timeout as u64);
     }
     if let Some(environment) = execution.get("environment") {

@@ -94,7 +94,7 @@ impl Evaluator<'_, '_> {
                         None => data.insert("projectType".into(), json!(class)),
                     };
                 } else if let Some(path) = constant("projectPath", 1).or_else(|| constant("path", 1)) {
-                    data.insert("project".into(), json!(self.path(&path)));
+                    data.insert("project".into(), json!(self.app.project_file(&self.path(&path))));
                 }
             }
             (_, "AddContainer") => {

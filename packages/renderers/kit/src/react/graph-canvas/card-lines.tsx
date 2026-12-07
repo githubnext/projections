@@ -6,6 +6,7 @@ import {
   cardLabelLines,
   cardTextMetrics,
   cardTextWidth,
+  contextLength,
   cutText,
   detailText,
   entityKindLine,
@@ -49,6 +50,8 @@ export interface CardLinesLayout {
   kindLine: KindLineText
   kindShown: string
   note: string
+  /** How many characters `note` starts with that describe the view around the card (see `KindLineText.context`). */
+  noteContext: number
   /** Text cut short on the card, for its tooltip. */
   whole: string[]
 }
@@ -91,7 +94,13 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const kindWhole = kindShown === kindLine.text
   const noteRoom =
     Math.floor((kindRoom - kindLine.text.length * kindAdvance) / cardTextWidth('x', 'prose', textScale)) - noteSeparator.length
-  const note = !kindWhole ? '' : fullNote.length <= noteRoom ? fullNote : noteRoom >= minimumNote ? cutText(fullNote, noteRoom) : ''
+  // A note about the view around the card (`KindLineText.context`) moves nothing else: where the whole note doesn't
+  // fit, the rest (`Inferred`) is shown as it would be without it, and it is left out.
+  const context = contextLength(kindLine)
+  const rest = context ? fullNote.slice(context + noteSeparator.length) : fullNote
+  const fitted = (text: string) => (text.length <= noteRoom ? text : noteRoom >= minimumNote ? cutText(text, noteRoom) : '')
+  const note = !kindWhole ? '' : fullNote.length <= noteRoom ? fullNote : fitted(rest || fullNote)
+  const noteContext = note === fullNote ? context : rest ? 0 : note.length
   // Text longer than the card holds ends in an ellipsis, and the card's tooltip has it whole. A file has no kind line,
   // so its detail sits at the right of its path, which leaves it room.
   const besideLabel = fileNode && detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
@@ -103,7 +112,8 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
-    !card && !fileNode && note !== fullNote ? fullNote : undefined,
+    // The note about the view stays out of the tooltip; the rest, cut short, is in it whole.
+    !card && !fileNode && rest && note !== fullNote && note !== rest ? rest : undefined,
     ...(card ? [] : [...new Set(cutDetails)]),
     !card && shown.join('') !== entity.label ? entity.label : undefined,
   ].filter(Boolean) as string[]
@@ -125,16 +135,17 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     kindLine,
     kindShown,
     note,
+    noteContext,
     whole,
   }
 }
 
 export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
-  const {fileNode, textLeft, kindLeft, kindY, labelY, labelFont, shown, labels, kindLine, kindShown, note} = text
+  const {fileNode, textLeft, kindLeft, kindY, labelY, labelFont, shown, labels, kindLine, kindShown, note, noteContext} = text
   const relabeled = node.before && node.after && node.before.label !== node.after.label
   return (
     <>
-      {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} x={kindLeft} y={kindY} />}
+      {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} context={noteContext} x={kindLeft} y={kindY} />}
       <CardDetail node={node} text={text} />
       {relabeled ? (
         // The old name rises out as the new one rises in.

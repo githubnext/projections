@@ -11,6 +11,7 @@ import {
   classifyChange,
   comparisonModel,
   createGraphTransition,
+  extractionModel,
   drawnEdge,
   interpolateSpline,
   layoutGraph,
@@ -827,4 +828,41 @@ test('a route crosses the cards its course passes through, not those it leaves, 
   assert.deepEqual(kit.crossedCards(lineSpline({x: 0, y: 20}, {x: 0, y: 180}), cards, ['from', 'to']), ['middle'])
   // Along a card's face, inside the margin a route may touch, it crosses nothing.
   assert.deepEqual(kit.crossedCards(lineSpline({x: 151, y: 20}, {x: 151, y: 180}), cards, ['from', 'to']), [])
+})
+
+test('routes from different cards of one boundary run a track apart, beside a boundary laid out on its own', async () => {
+  // Senders in one package boundary, each speaking a channel in the layer below; a taller gateway package beside it,
+  // laid out on its own, puts a card level with the gap under the senders. That card ends no gap but those its routes
+  // pass: a sender whose route runs nowhere near it turns in the whole gap, a track from one whose route passes it.
+  const extraction = await fixture('boundary-transports')
+  const model = extractionModel(extraction)
+  const transition = await createGraphTransition(model, [], {
+    compound: ['module', 'package'],
+    widths: await cardWidths(model.entities),
+  })
+  const [layout] = transition.layouts
+  const from = new Map(extraction.relationships.map(relationship => [relationship.id, relationship.from]))
+  const holder = new Map(extraction.relationships.filter(row => row.kind === 'contains').map(row => [row.to, row.from]))
+  const routes = [...layout.routes]
+    .filter(([id]) => from.has(id) && holder.get(from.get(id)) === 'package:@acme/client')
+    .map(([key, points]) => ({key, points}))
+  // Each route's runs across the layers: straight stretches level along the way.
+  const runs = points =>
+    Array.from({length: Math.floor((points.length - 1) / 3)}, (_, index) => [points[index * 3], points[index * 3 + 3]])
+      .filter(([p, q]) => Math.abs(p.y - q.y) < 0.01 && Math.abs(p.x - q.x) > 2)
+      .map(([p, q]) => ({y: p.y, low: Math.min(p.x, q.x), high: Math.max(p.x, q.x)}))
+  const issues = []
+  for (const [at, a] of routes.entries()) {
+    for (const b of routes.slice(at + 1)) {
+      if (from.get(a.key) === from.get(b.key)) continue
+      // Runs closer than a track whose ends come within their turns of each other read as one line from either card.
+      for (const p of runs(a.points)) {
+        for (const q of runs(b.points)) {
+          const apart = Math.max(p.low, q.low) - Math.min(p.high, q.high)
+          if (Math.abs(p.y - q.y) < trackSpacing && apart < 2 * routeRadius) issues.push(`${a.key} and ${b.key}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(issues, [])
 })

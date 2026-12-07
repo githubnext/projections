@@ -14,7 +14,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 
 Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
 that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
-`execution.timeoutMs` (at most 300000) overrides it, and `projections doctor` and `projections explore` show the
+`execution.timeoutMs` (at most 3600000, an hour) overrides it, and `projections doctor` and `projections explore` show the
 timeout that applies.
 
 | Extractor | Schema | Default renderer | Needs `--trust` |
@@ -631,6 +631,7 @@ A definition to start from:
 |---|---|
 | `exclude` | Array of globs to skip, in addition to bin and obj directories. |
 | `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+| `includeTests` | Set true to read AppHosts in test projects too (a project that sets IsTestProject or references a test SDK or framework, or a tests directory); by default they are skipped. |
 
 A definition to start from:
 
@@ -1001,8 +1002,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python` | Python interpreter; default python3. |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
 | `settings` | Django settings module. |
 | `snapshot` | Pre-exported effective schema. |
 

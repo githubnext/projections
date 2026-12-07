@@ -153,3 +153,82 @@ fn a_path_dependency_wins_over_a_stale_lock_entry_of_its_name() {
     // Not kept as a locked package nothing declared reaches, either.
     assert_eq!(edge(&extraction, "project-root", "package:shared").unwrap()["data"], json!({}));
 }
+
+/// Extracts a project from `mix.exs` and `mix.lock` written in a scratch directory.
+fn scratch(manifest: &str, lockfile: &str) -> Value {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::write(root.join("mix.exs"), manifest).unwrap();
+    std::fs::write(root.join("mix.lock"), lockfile).unwrap();
+    let files = repository_files(root).unwrap();
+    let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
+    testing::extract(&testing::context(root, definition).with_files(files), collect).unwrap()
+}
+
+const BCRYPT_ONLY: &str = "defmodule App.MixProject do\n  def project do\n    [app: :app, deps: deps()]\n  end\n\n  defp deps do\n    [{:bcrypt_elixir, \"~> 3.0\"}]\n  end\nend\n";
+
+#[test]
+fn a_stale_lock_entry_is_no_dependency_of_the_project() {
+    // bcrypt_elixir stopped depending on comeonin; comeonin's lock entry stayed behind, and mix.exs never declared it.
+    let extraction = scratch(
+        BCRYPT_ONLY,
+        "%{\n  \"bcrypt_elixir\": {:hex, :bcrypt_elixir, \"3.3.0\", \"a\", [:mix], [], \"hexpm\", \"b\"},\n  \"comeonin\": {:hex, :comeonin, \"5.5.0\", \"c\", [:mix], [], \"hexpm\", \"d\"},\n}\n",
+    );
+    assert!(entity(&extraction, "package:comeonin").is_none());
+    assert!(edge(&extraction, "project-root", "package:comeonin").is_none());
+    assert_eq!(extraction["metadata"]["stale"], json!(["comeonin"]));
+    assert!(edge(&extraction, "project-root", "package:bcrypt_elixir").is_some());
+}
+
+#[test]
+fn with_a_git_dependency_unreached_lock_entries_are_unreferenced_not_direct() {
+    // A Git dependency's own dependencies aren't in mix.lock's entry for it, so a package nothing declared reaches
+    // may be one of them: it stays, unconnected.
+    let manifest = BCRYPT_ONLY.replace(
+        "[{:bcrypt_elixir, \"~> 3.0\"}]",
+        "[{:bcrypt_elixir, \"~> 3.0\"}, {:icons, github: \"acme/icons\"}]",
+    );
+    let extraction = scratch(
+        &manifest,
+        "%{\n  \"bcrypt_elixir\": {:hex, :bcrypt_elixir, \"3.3.0\", \"a\", [:mix], [], \"hexpm\", \"b\"},\n  \"comeonin\": {:hex, :comeonin, \"5.5.0\", \"c\", [:mix], [], \"hexpm\", \"d\"},\n  \"icons\": {:git, \"https://github.com/acme/icons.git\", \"0435d4ca\", []},\n}\n",
+    );
+    assert_eq!(entity(&extraction, "package:comeonin").unwrap()["data"]["unreferenced"], true);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["to"] != "package:comeonin"),
+        "nothing depends on an unreferenced package"
+    );
+    assert!(extraction["metadata"].get("stale").is_none());
+}
+
+#[test]
+fn without_every_declaration_read_unreached_lock_entries_are_kept_unreferenced() {
+    // shared, outside the project, isn't read: what it needs (jason) is reached from nothing, but may be installed.
+    let manifest = BCRYPT_ONLY.replace(
+        "[{:bcrypt_elixir, \"~> 3.0\"}]",
+        "[{:bcrypt_elixir, \"~> 3.0\"}, {:shared, path: \"../shared\"}]",
+    );
+    let lockfile = "%{\n  \"bcrypt_elixir\": {:hex, :bcrypt_elixir, \"3.3.0\", \"a\", [:mix], [], \"hexpm\", \"b\"},\n  \"jason\": {:hex, :jason, \"1.4.4\", \"c\", [:mix], [], \"hexpm\", \"d\"},\n}\n";
+    let extraction = scratch(&manifest, lockfile);
+    assert_eq!(entity(&extraction, "package:jason").unwrap()["data"]["unreferenced"], true);
+    assert!(edge(&extraction, "project-root", "package:jason").is_none());
+    assert!(extraction["metadata"].get("stale").is_none());
+    // A lockfile without its mix.exs declares nothing that was read: every package stays, none hangs from the root.
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("mix.lock"), lockfile).unwrap();
+    let files = repository_files(directory.path()).unwrap();
+    let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
+    let alone = testing::extract(&testing::context(directory.path(), definition).with_files(files), collect).unwrap();
+    assert_eq!(entity(&alone, "package:jason").unwrap()["data"]["unreferenced"], true);
+    assert_eq!(entity(&alone, "package:bcrypt_elixir").unwrap()["data"]["unreferenced"], true);
+    assert!(
+        alone["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["from"] != "project-root")
+    );
+}

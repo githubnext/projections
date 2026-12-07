@@ -72,7 +72,7 @@ fn naming_only_renderer_scenarios_skips_extracting() {
         sandbox: Default::default(),
         png: None,
         from: None,
-        timeout: std::time::Duration::from_secs(1),
+        timeout: Some(std::time::Duration::from_secs(1)),
         cancel: std::sync::Arc::default(),
         update: false,
         coverage: false,

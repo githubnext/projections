@@ -33,7 +33,7 @@ import {
 import {CliScreenshotSchema, CliViewSchema} from './cli-viewer.js'
 import {DefinitionSchema, Identifier, RendererReference} from './definition.js'
 import {ComparisonDocumentSchema, ExtractionDocumentSchema, RevisionSchema} from './documents.js'
-import {annotated, Closed, define, Dictionary} from './support.js'
+import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 import {VerificationSchema} from './verification.js'
 
 export * from './cli-common.js'
@@ -193,7 +193,7 @@ const ExtractorProperties = {
   detects: Type.Array(Type.String(), {description: 'The file patterns that mean it may apply.'}),
   timeoutMs: Type.Integer({
     minimum: 1,
-    maximum: 300000,
+    maximum: MaxTimeoutMs,
     description: 'How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`.',
   }),
 }

@@ -18,7 +18,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
 | `execution` | object |  |  |
-| `execution.timeoutMs` | integer |  | At least 1. At most 300000. |
+| `execution.timeoutMs` | integer |  | At least 1. At most 3600000. |
 | `execution.maxOutputBytes` | integer |  | The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728). At least 1. At most 134217728. |
 | `execution.maxEntities` | integer |  | The most entities the extraction may hold: 50,000 by default, at most 250,000. At least 1. At most 250000. |
 | `execution.environment` | array of string |  | Items are unique. |

@@ -120,12 +120,19 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
 A declaration's `data.attributes` are what its contract says beside its
 signature, each a `name` and a `value`, in order: an operation's `security`, the
 requirements it is under (its own, else the document's), its alternatives joined
-with `|`, each its schemes joined with `+` and `anonymous` for an empty one; the
-`x-` extensions `inputs.extensions` keeps, each its value as text (a string as
-itself unless it would read as JSON, `"true"`, which is quoted; anything else as
-JSON); then its types' `format` and `pattern`, marked `quiet` (named for where
-they are: a parameter by its location and name, `header X-Request-ID format`, a
-body member, `body.file format`, a media type when there are several,
+with `|`, each its schemes joined with `+` and `anonymous` for an empty one;
+each header its responses declare in place, named for the status code and header
+(`500 header X-Correlation-Id`), its value its type after `deprecated` and
+`required` when it is (`required string`), a header described by its `content`
+with its media type unless only JSON (`string (text/plain)`), one in another
+file by the name its last reference points at, sorted by name without case and
+leaving out `Content-Type` (a shared response lists its own,
+`header Retry-After`, so a header added to it shows once); the `x-` extensions
+`inputs.extensions` keeps, each its value as text (a string as itself unless it
+would read as JSON, `"true"`, which is quoted; anything else as JSON); then its
+types' `format` and `pattern`, marked `quiet` (named for where they are: a
+parameter by its location and name, `header X-Request-ID format`, a body member,
+`body.file format`, a media type when there are several,
 `body.text/plain pattern`, a composition member, `oneOf[1] pattern`, or
 `not pattern`), which the api renderer draws muted so a changed pattern doesn't
 outweigh its row.
@@ -147,10 +154,11 @@ limitations.
 
 Summaries, descriptions, examples and extensions (`x-*`) other than those
 `inputs.extensions` keeps aren't extracted, so editing documentation changes
-nothing. Neither are servers, callbacks, links, response headers and parameter
-serialization (`style`, `explode`). Declarations carry no `data.contract`, so
-the [`api-compatibility`](../../comparators/api-compatibility/README.md)
-comparator doesn't classify their changes.
+nothing. Neither are servers, callbacks, links and parameter serialization
+(`style`, `explode`), nor response headers' descriptions. Declarations carry no
+`data.contract`, so the
+[`api-compatibility`](../../comparators/api-compatibility/README.md) comparator
+doesn't classify their changes.
 
 ## Tests
 

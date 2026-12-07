@@ -57,7 +57,9 @@ dimensions. If that fit would shrink text below the 8 px opening floor
 (`openingFloorPx`), it opens at the floor instead, anchored to the top row
 (`contentStart`)—centered horizontally for top-to-bottom graphs, or at the
 drawing's top-left corner for left-to-right graphs (`'top-left'`) so the first
-layer is never past the left edge—and scrolls. When a focus request arrives
+layer is in view—and scrolls. The top row takes priority: when the first layer's
+top card and the drawing's left edge can't both fit, it opens on the top row,
+and the first layer can start past the left edge. When a focus request arrives
 (`RendererProps.focusRequest`, from the host's `InitPayload.focus` or its
 "changes only" filter), the canvas opens on that region (`focusArea`): fitted at
 up to 1× and never below the floor unless the request specifies `fit`, centered
@@ -67,7 +69,11 @@ scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
 path that pulls in a dependency, say). In diff mode, if the whole graph does not
 fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height.
+content-sized frame still matches the content's height. Where the changed region
+is larger than the view, it opens on the part that holds the most changed cards
+whole, then the most of the cards their changed relationships join, in the room
+the host's bands leave; its edges then move off cards they would cut, but never
+so far that a changed card it showed leaves the view.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once

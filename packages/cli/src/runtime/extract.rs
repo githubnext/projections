@@ -439,8 +439,9 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
     ))
 }
 
-/// The longest `execution.timeoutMs` a definition may set.
-pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
+/// The longest `execution.timeoutMs` a definition may set, and so the longest any extractor runs: an hour, since a
+/// toolchain's first run on a cold cache can take many minutes on a small machine.
+pub(crate) const MAX_TIMEOUT_MS: u64 = 3_600_000;
 
 /// How long a custom extractor may run when its definition doesn't say.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
@@ -554,6 +555,10 @@ mod tests {
         assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
         assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
         assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+        // A definition may give a cold toolchain longer than any default, up to an hour.
+        let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
+        assert_eq!(timeout_ms(&go), 3_600_000);
+        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 240_000);
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");

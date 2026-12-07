@@ -58,7 +58,11 @@ Build the bundle before the tests. The checks:
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
-  its own content (`overflow` hidden or clip with more content than fits).
+  its own content (`overflow` hidden or clip with more content than fits), no
+  box that truncates with an ellipsis draws its text before its start (an
+  inherited negative `text-indent`), and no item's text is drawn past its top or
+  bottom over another item (a row that keeps a fixed height while its text
+  wraps).
 - `affordances`: Host hover, selection and keyboard focus draw inside their
   unit; nested parts are tinted, not outlined; SVG elements never take an
   outline; focus always changes what is painted.
@@ -189,7 +193,10 @@ Build the bundle before the tests. The checks:
   its contents), or as an outline its contents sit under. Where a fill's curve
   meets the edge's, whichever is painted last dilutes the other's antialiased
   pixels, so an edge painted first is thinner around the curve than along its
-  sides. Checked in the primary view, in light and dark.
+  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
+  every row across it draws the edge where the others do, and no bordered box
+  inside a frame runs its border against the frame's. Checked in the primary
+  view, in light and dark.
 - `region-insets`: A change region (marked `data-change`, filled and edged all
   round, as the kit's `pk-region`) whose text runs to several lines keeps room
   from its edge: at least 2 px above and below its lines, and 4 px before them.

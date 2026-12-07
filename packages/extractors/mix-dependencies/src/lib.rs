@@ -2,6 +2,7 @@
 //! `mix.exs` declares (an umbrella's applications too), read from the
 //! revision's files with no Elixir, no Mix and no network.
 
+mod entities;
 mod graph;
 mod mix;
 mod term;

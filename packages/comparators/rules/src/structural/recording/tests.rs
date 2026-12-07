@@ -211,10 +211,7 @@ fn renamed_ends(relationships: &[(&str, &str)]) -> Value {
     entities.push(renamed(package("workspace:new"), "workspace:old"));
     extraction(
         entities,
-        relationships
-            .iter()
-            .map(|(from, to)| relationship(from, to, "depends"))
-            .collect(),
+        relationships.iter().map(|(from, to)| relationship(from, to, "depends")).collect(),
     )
 }
 

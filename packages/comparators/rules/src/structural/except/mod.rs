@@ -83,7 +83,10 @@ fn accept(
             indexes.len(),
             subject_of(keys)
         );
-        return indexes.iter().map(|&index| (index, Ok(State::Rejected(position, why.clone())))).collect();
+        return indexes
+            .iter()
+            .map(|&index| (index, Ok(State::Rejected(position, why.clone()))))
+            .collect();
     }
     indexes
         .iter()

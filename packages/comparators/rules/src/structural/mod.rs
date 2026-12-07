@@ -180,7 +180,13 @@ pub fn record(input: &[u8]) -> Vec<u8> {
         }
         let completeness = completeness(&request).map_err(|failure| (false, failure))?;
         let extractor = extractor(&request);
-        let recording = recording::record(text, &request["extraction"], completeness, extractor.as_ref(), request["add"] == true)?;
+        let recording = recording::record(
+            text,
+            &request["extraction"],
+            completeness,
+            extractor.as_ref(),
+            request["add"] == true,
+        )?;
         Ok(json!({"recording": recording.to_json()}))
     })())
 }

@@ -20,7 +20,11 @@ const VERSIONS: [&str; 3] = ["1", "2", "3"];
 
 fn current(index: usize) -> String {
     // One ID YAML must quote.
-    if index == N - 1 { format!("@scope/p{index}") } else { format!("p:{index}") }
+    if index == N - 1 {
+        format!("@scope/p{index}")
+    } else {
+        format!("p:{index}")
+    }
 }
 
 fn pooled(index: usize) -> String {
@@ -264,7 +268,9 @@ fn rules(case: &Case) -> String {
     text.push_str(&rule(
         "values",
         "values: {select: {kind: package}, field: data.capabilities, none-of: [fs, net]}",
-        keyed(case, &case.values, "entity", &|capability| ("value", CAPABILITIES[capability].to_owned())),
+        keyed(case, &case.values, "entity", &|capability| {
+            ("value", CAPABILITIES[capability].to_owned())
+        }),
     ));
     let must: Vec<String> = case
         .must
@@ -273,7 +279,11 @@ fn rules(case: &Case) -> String {
         .filter(|(_, listed)| **listed)
         .map(|(subject, _)| entry(case.flow, &[("entity", quoted(&pooled(subject)))]))
         .collect();
-    text.push_str(&rule("must", "must: {select: {kind: package}, expression: item.data.ok, message: \"'not ok'\"}", must));
+    text.push_str(&rule(
+        "must",
+        "must: {select: {kind: package}, expression: item.data.ok, message: \"'not ok'\"}",
+        must,
+    ));
     let same: Vec<String> = case
         .same_value
         .iter()
@@ -394,10 +404,7 @@ fn round_trip(case: &Case) -> Result<(), TestCaseError> {
         // Recording again, against the identity version now recorded, changes nothing.
         let again = recorded(&written, &extraction, add)?;
         prop_assert_eq!(&again.text, &written);
-        prop_assert_eq!(
-            (again.removed, again.moved, again.lowered, again.added),
-            (0, 0, 0, 0)
-        );
+        prop_assert_eq!((again.removed, again.moved, again.lowered, again.added), (0, 0, 0, 0));
         prop_assert_eq!(undecided(&again), undecided(&recording));
     }
     Ok(())

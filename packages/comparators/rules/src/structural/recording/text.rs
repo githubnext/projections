@@ -279,4 +279,3 @@ fn apply(lines: &[&str], mut edits: Vec<Edit>) -> String {
     }
     lines.join("\n")
 }
-

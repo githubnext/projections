@@ -253,10 +253,10 @@ A definition's `correspondence` declares that an item was renamed, and the
 runner records it as the item's `previousIds`. When a stale entry's IDs, renamed
 that way, name a violation no entry matches, and the renamed entry wouldn't
 cover the same violations as another entry the rule keeps, the rule's result
-lists the entry in `movedExceptions`, with its renames. The renaming revision still fails, since
-it changed what the entry names, but recording moves the entry to the new IDs
-and keeps its reason, so the diff reads as one debt renamed rather than one paid
-and one new.
+lists the entry in `movedExceptions`, with its renames. The renaming revision
+still fails, since it changed what the entry names, but recording moves the
+entry to the new IDs and keeps its reason, so the diff reads as one debt renamed
+rather than one paid and one new.
 
 ## Outcomes and enforcement
 
@@ -344,9 +344,9 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
   stale entries, moves renamed ones, lowers loose budgets and writes
   `recorded-with`. A moved budget is lowered to the violations it then covers.
   `--add` appends an exact entry, with an empty reason, for each violation no
-  entry matches, moved or not; it adds none for a rule with
-  `reach: transitive`, or for a violation an entry matches but doesn't accept,
-  which it lists for a person to decide.
+  entry matches, moved or not; it adds none for a rule with `reach: transitive`,
+  or for a violation an entry matches but doesn't accept, which it lists for a
+  person to decide.
 - `projections check` runs the rule tests ("Rule tests") and enforces the rules
   on the working tree ("Structural rules"), each a step that passes, warns or
   fails like the projection's enforcement.
@@ -419,5 +419,5 @@ sandbox, with its fuel and memory bounds, so evaluation needs no trust and gives
 the same verdict for the same inputs. Recording runs there too, through
 `projections_rules_record`: it rewrites the file from the module's own judgement
 of each exception, so enforcing what it writes against the same extraction finds
-no exception stale, loose or moved. Extractors never see rules or exceptions,
-so a rule cannot change the facts it judges.
+no exception stale, loose or moved. Extractors never see rules or exceptions, so
+a rule cannot change the facts it judges.

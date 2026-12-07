@@ -83,6 +83,8 @@
   vertical-align: baseline;
   /* Its text's own height and no more, inside the line's, so it never makes its line taller, even by a fraction of a pixel. */
   line-height: normal;
+  /* Its text is a block that clips: a hanging indent of the text around it (a wrapped signature's) would shift its first line out of its box. */
+  text-indent: 0;
 }
 .pk .pk-unbreakable-text {
   display: block;

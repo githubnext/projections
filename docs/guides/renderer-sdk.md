@@ -462,8 +462,8 @@ The shared vocabulary (`iconNames`) covers:
 Each icon is exposed as a theme token `icon-<name>` whose value is a
 percent-encoded SVG data URL (`url("data:image/svg+xml,…")`, up to
 `iconTokenLength` characters, validated with `isIconValue`). The defaults are
-Lucide glyphs; the subjects follow GitHub's Octicons' metaphors in Lucide's
-drawing, so a GitHub-styled host can send Octicons in their place.
+Lucide glyphs; the subjects follow the metaphors of GitHub's Octicons in
+Lucide's drawing, so a GitHub-styled host can send Octicons in their place.
 
 Change kinds, planned actions, and `breaking` (`badgeIconNames`) are rendered as
 badges—a solid disc with the glyph cut out—while every other icon is an outline

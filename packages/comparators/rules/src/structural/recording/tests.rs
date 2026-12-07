@@ -219,10 +219,10 @@ fn renamed_ends(relationships: &[(&str, &str)]) -> Value {
 fn recording_with_add_adds_a_new_violation_on_a_renamed_item_beside_the_moved_entry() {
     let recording = recorded(
         RENAMED_ENDS,
-        &renamed_ends(&[("workspace:new", "e"), ("workspace:new", "z"), ("z", "workspace:new")]),
+        &renamed_ends(&[("workspace:new", "e"), ("workspace:new", "z")]),
         true,
     );
-    assert_eq!((recording.removed, recording.moved, recording.added), (0, 1, 2));
+    assert_eq!((recording.removed, recording.moved, recording.added), (0, 1, 1));
     assert!(
         recording.text.ends_with(
             "      - from: workspace:new
@@ -231,11 +231,24 @@ fn recording_with_add_adds_a_new_violation_on_a_renamed_item_beside_the_moved_en
       - from: workspace:new
         to: z
         reason: ''
-      - from: z
-        to: workspace:new
-        reason: ''
 "
         ),
+        "{}",
+        recording.text
+    );
+}
+
+#[test]
+fn recording_with_add_adds_a_new_violation_whose_target_is_a_renamed_item() {
+    // The renamed ID as another violation's `to` doesn't make the moved entry cover it.
+    let recording = recorded(
+        RENAMED_ENDS,
+        &renamed_ends(&[("workspace:new", "e"), ("z", "workspace:new")]),
+        true,
+    );
+    assert_eq!((recording.moved, recording.added), (1, 1));
+    assert!(
+        recording.text.ends_with("      - from: z\n        to: workspace:new\n        reason: ''\n"),
         "{}",
         recording.text
     );

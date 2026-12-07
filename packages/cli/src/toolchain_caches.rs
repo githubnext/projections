@@ -396,6 +396,20 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    /// Trims as [`trim`] does, again while it finds the cache busy, for up to ten seconds. A child another test
+    /// thread forks holds a copy of every descriptor this process had open, and so its locks, until it execs: a lock
+    /// a test released can still be held for a moment.
+    fn settled(base: &Path, budget: u64) -> Trimmed {
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let trimmed = trim(&GO, base, budget, true).unwrap();
+            if !trimmed.busy || std::time::Instant::now() > deadline {
+                return trimmed;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// Writes `bytes` bytes to `name` in `cache`, last modified `age` seconds ago.
     fn entry(cache: &Path, name: &str, bytes: usize, age: u64) -> PathBuf {
         let file = cache.join(name);
@@ -432,8 +446,11 @@ mod tests {
             ])
         };
         let mut environment = granted();
-        let _lease = Lease::acquire(None, &mut environment);
+        let lease = Lease::acquire(None, &mut environment);
         assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
+        // Released before the next: a thread acquiring a lease while it holds one waits forever once another thread
+        // starts trimming, which waits for this one's to be released.
+        drop(lease);
         // A base that is a file can't hold the cache.
         let file = temporary.path().join("file");
         fs::write(&file, "").unwrap();
@@ -453,7 +470,7 @@ mod tests {
         // The cache's own files stay, however old.
         let readme = entry(&cache, "README", 50, 9000);
         // 1000 bytes of entries against a budget of 700: down to 525.
-        let trimmed = trim(&GO, base.path(), 700, true).unwrap();
+        let trimmed = settled(base.path(), 700);
         assert_eq!(
             (trimmed.before, trimmed.after, trimmed.removed, trimmed.busy),
             (1000, 300, 2, false)
@@ -461,7 +478,7 @@ mod tests {
         assert!(!oldest.exists() && !older.exists());
         assert!(newer.exists() && newest.exists() && readme.exists());
         // Within its budget, nothing goes.
-        let again = trim(&GO, base.path(), 700, true).unwrap();
+        let again = settled(base.path(), 700);
         assert_eq!((again.before, again.after, again.removed), (300, 300, 0));
     }
 
@@ -477,7 +494,7 @@ mod tests {
         assert!(trimmed.busy);
         assert!(file.exists());
         drop(other);
-        let trimmed = trim(&GO, base.path(), 10, true).unwrap();
+        let trimmed = settled(base.path(), 10);
         assert_eq!((trimmed.removed, trimmed.busy), (1, false));
     }
 
@@ -500,7 +517,12 @@ mod tests {
             assert!(file.exists());
             order.lock().unwrap().push("extracted");
             drop(running);
-            let trimmed = trimmer.join().unwrap();
+            // Trimmed only once the extraction is done; if a forked child still held its lock then, once it is
+            // released.
+            let mut trimmed = trimmer.join().unwrap();
+            if trimmed.busy {
+                trimmed = settled(base.path(), 10);
+            }
             assert_eq!(trimmed.removed, 1);
         });
         assert_eq!(*order.lock().unwrap(), ["extracted", "trimmed"]);

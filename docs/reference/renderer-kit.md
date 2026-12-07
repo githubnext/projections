@@ -3934,8 +3934,8 @@ type SurfaceKind = "band" | "card" | "chip" | "group" | "route" | "status" | "ta
 ```
 
 What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
-group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
-view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, a notice across a
+view, or a fold of unchanged items), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
 relationship's line and its arrowhead). The renderer checks read
 these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
 
@@ -4912,7 +4912,8 @@ A fold: "12 unchanged declarations", a button that opens the run in place; `open
 above the opened run, which folds it again. `as` sets its element (`div` by default, `tr` or `li` in tables and lists;
 a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
 closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
-filter of one find it.
+filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
+however it spans its list or grid.
 
 ### `GeneratedMark`
 

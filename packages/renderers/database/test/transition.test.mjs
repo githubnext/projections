@@ -255,9 +255,13 @@ test('the reverse comparison mirrors the motion', async () => {
     )
     for (const card of a.tables) {
       const other = b.tables.find(item => item.change.id === card.change.id)
-      for (const key of ['x', 'y', 'width', 'height']) {
+      for (const key of ['x', 'y', 'width']) {
         assert.ok(Math.abs(card.box[key] - other.box[key]) < 1e-6, `${card.change.id}.${key} at ${progress}`)
       }
+      // An added card is removed in the reverse, so its header's status reads Removed rather than Added: a wider word,
+      // which can wrap the header where Added doesn't. Its rows mirror, and so does its header unless its status differs.
+      assert.ok(Math.abs(card.box.height - card.header - (other.box.height - other.header)) < 1e-6, `${card.change.id} rows at ${progress}`)
+      if (card.change.status === 'modified' || card.change.status === 'unchanged') assert.equal(card.header, other.header)
       assert.ok(Math.abs(card.opacity - other.opacity) < 1e-6)
     }
   }

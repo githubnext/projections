@@ -112,13 +112,18 @@
  */
 /*
  * The subject's icon leads the title, muted, at the band's inset (cancelling the heading's negative margin), so it
- * lines up with the cells under it and the title follows it. The title centres it with its words, which are labels
- * (`pk-label`) centred on their capitals, so it is centred on the capitals, on whole pixels in the band.
+ * lines up with the cells under it, and the title follows it a space-1 away, about a third of its size (the label's
+ * own inset, the room for its hover tint, takes the heading's gap back). The title centres it on its words' capitals,
+ * which are labels (`pk-label`); set on the capitals alone, an icon beside a mixed-case word looks high, as its
+ * lowercase letters weigh lower, so it is lowered to midway between the capitals' middle and the lowercase letters'
+ * (a whole pixel at a title's size), on whole pixels in the band.
  */
 .pk .pk-group-icon {
+  position: relative;
+  top: round(calc((1cap - 1ex) / 4), 1px);
   display: flex;
   flex: none;
-  margin-inline-start: var(--projections-space-1);
+  margin-inline: var(--projections-space-1) calc(-1 * var(--projections-space-1));
   color: var(--muted);
 }
 .pk .pk-group-label {
@@ -254,11 +259,13 @@
   min-width: 0;
 }
 /*
- * A card's subject icon (`EntityCard` `icon`) leads its kind word at the word's size and in its muted color, a small gap
- * before the word: decorative, the word says what it is.
+ * A card's subject icon (`EntityCard` `icon`) leads its kind word at the word's size and in its muted color, a space-1
+ * gap before the word: decorative, the word says what it is. As a title's icon is (`pk-group-icon`), it is centred
+ * midway between the middle of the word's capitals and of its lowercase letters, on a whole pixel.
  */
 .pk .pk-entity-card-kind > .pk-kind-icon {
   margin-inline-end: var(--projections-space-1);
+  vertical-align: round(calc((1cap + 1ex) / 4 - round(nearest, 1em, 2px) / 2), 1px);
 }
 .pk .pk-entity-card-aside {
   flex: none;

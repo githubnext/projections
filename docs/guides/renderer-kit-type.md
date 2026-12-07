@@ -47,6 +47,12 @@ kind of thing something is: a subject icon from the SDK's vocabulary
   never in its place; a card without a `kind` draws no icon, and a card has at
   most one. The graph canvas does the same with its `icon` prop.
 
+The kit sets either icon a space-1 (about a third of the text's size) before its
+word, centred midway between the middle of the word's capitals and of its
+lowercase letters, on a whole pixel: centred on the capitals alone, an icon
+looks high beside a mixed-case word. A renderer drawing its own icon beside a
+title does the same.
+
 Rows, values, chips, table cells and statuses get no subject icons. Icons are
 hidden from assistive technology (the word says what they mean), and a renderer
 asks for a name, never a glyph: each is the host's `icon-<name>` theme token, so

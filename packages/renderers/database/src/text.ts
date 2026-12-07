@@ -45,7 +45,7 @@ export const defaultChrome: TextChrome = {
   edge: 1,
   headerPad: 12,
   headerGap: 12,
-  headerIcon: 22,
+  headerIcon: 18,
   statusIcon: 15.6,
   statusGap: 8,
   rowPadLeft: 8,

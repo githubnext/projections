@@ -6,8 +6,12 @@ import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {SvgIcon} from '../icons.js'
 
-/** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
-const capMiddle = 4.4
+/**
+ * How far above a 12px line's baseline an icon's middle sits: midway between the middle of its capitals (Projector
+ * Sans's are 0.729 em) and of its lowercase letters (0.534 em), as a title's icon is (`pk-group-icon`), since an icon
+ * set on the capitals alone looks high beside a mixed-case word.
+ */
+const capMiddle = 3.8
 
 /**
  * One icon, drawn in `currentColor` (the muted text color, `.node-icon`), its glyph's left edge at `x` and its middle on

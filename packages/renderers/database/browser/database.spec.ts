@@ -741,6 +741,8 @@ test("a wrapped header's subject icon sits on its first line: the name's, or the
         first: middle(element.querySelector('.pk-change-pill, .database-line')?.getBoundingClientRect()),
       }
     })
-    expect(Math.abs(icon - first)).toBeLessThanOrEqual(1)
+    // On that line: a pixel lower than its middle, as every title's icon sits midway between its capitals' and lowercase
+    // letters' middles, and within the engine's difference in a line's box (a further line is a whole line away).
+    expect(Math.abs(icon - first)).toBeLessThanOrEqual(2)
   }
 })

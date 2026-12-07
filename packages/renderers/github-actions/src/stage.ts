@@ -37,6 +37,26 @@ export function useCardSizes(container: RefObject<HTMLElement | null>, key: unkn
   return sizes
 }
 
+/**
+ * The stage's width, CSS px, its scroll bar included, so a scroll bar that comes and goes with what is drawn never
+ * changes the way it is drawn; 0 until measured, or while the stage isn't drawn (`key` is the stage's presence).
+ */
+export function useStageWidth(stage: RefObject<HTMLElement | null>, key: unknown): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = stage.current
+    if (!element) return undefined
+    const read = () => setWidth(element.offsetWidth)
+    read()
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [stage, key])
+  return width
+}
+
 const stagePadding = 16
 
 /** Space around the workflow, clear of what the host lays over the stage's top and bottom. */

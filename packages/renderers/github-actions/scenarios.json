@@ -14,14 +14,14 @@
     {
       "id": "pipeline",
       "title": "Sign a release before publishing it",
-      "description": "A release pipeline (plan, lint, a build matrix only a run knows, sharded tests, package, publish and a reusable docs workflow) gains a signing job between package and publish and a notify job after it; publish stops waiting on lint, and the tests run on two Node.js versions as well as four shards, less one excluded combination.",
+      "description": "A release pipeline (plan, lint, a build matrix only a run knows, sharded tests, package, publish and a reusable docs workflow), too long a chain for a desktop stage across, so it runs top to bottom, gains a signing job between package and publish and a notify job after it; publish stops waiting on lint, and the tests run on two Node.js versions as well as four shards, less one excluded combination.",
       "before": "../../extractors/github-actions-jobs/tests/fixtures/pipeline/before.expected.json",
       "after": "../../extractors/github-actions-jobs/tests/fixtures/pipeline/after.expected.json"
     },
     {
       "id": "delivery",
       "title": "Test on newer Node.js and deploy the worker on its own",
-      "description": "A short delivery workflow whose test job runs on two Node.js versions moves from 20 and 22 to 22 and 24, and gains a deploy job for the worker, stacked with the existing one in the last column. Compact enough to open whole in a short, wide stage, with nothing to scroll.",
+      "description": "A short delivery workflow whose test job runs on two Node.js versions moves from 20 and 22 to 22 and 24, and gains a deploy job for the worker, stacked with the existing one in the last column. Compact enough to open whole in a short, wide stage, with nothing to scroll; on a stage too narrow for its three columns at a readable size, it runs top to bottom.",
       "before": "../../extractors/github-actions-jobs/tests/fixtures/delivery/before.expected.json",
       "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/after.expected.json"
     },

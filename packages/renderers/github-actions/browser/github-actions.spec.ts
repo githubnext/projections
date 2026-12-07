@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs'
 import {expect, test, type Page} from '@playwright/test'
 import type {Extraction} from '@githubnext/projections-schemas'
-import {compare, openRenderer, type RendererHandle} from '@githubnext/projections-renderer-harness/playwright'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
+import {compare, harnessInspector, openRenderer, type RendererHandle} from '@githubnext/projections-renderer-harness/playwright'
 
 const isExtraction = (value: unknown): value is Extraction =>
   typeof value === 'object' && value !== null && 'entities' in value && 'relationships' in value
@@ -188,13 +189,17 @@ test('a view opens on the job the host asks it to focus', async ({page}) => {
   await page.setViewportSize({width: 420, height: 480})
   const extraction = fixture('pipeline/after')
   const plain = await openRenderer(page, {renderer: 'github-actions', extraction})
-  const last = await plain.frame.locator('.gha-node').evaluateAll(nodes =>
-    nodes
-      .map(node => ({
-        id: node.querySelector('[data-entity-id]')?.getAttribute('data-entity-id') ?? '',
-        left: node.getBoundingClientRect().left,
-      }))
-      .reduce((far, item) => (item.left > far.left ? item : far)),
+  // The card farthest along the way the workflow runs: right of the others, or below them.
+  const across = (await plain.frame.locator('.gha-scroll').getAttribute('data-orientation')) === 'horizontal'
+  const last = await plain.frame.locator('.gha-node').evaluateAll(
+    (nodes, horizontal) =>
+      nodes
+        .map(node => ({
+          id: node.querySelector('[data-entity-id]')?.getAttribute('data-entity-id') ?? '',
+          along: horizontal ? node.getBoundingClientRect().left : node.getBoundingClientRect().top,
+        }))
+        .reduce((far, item) => (item.along > far.along ? item : far)),
+    across,
   )
   const visible = async (renderer: RendererHandle) =>
     renderer.frame.locator('.gha-scroll').evaluate((scroller, id) => {
@@ -240,7 +245,7 @@ async function shaft(renderer: RendererHandle, id: string) {
   }
 }
 
-test('a trigger with one arrow sits in line with the job it starts, its arrow straight across', async ({page}) => {
+test('a trigger with one arrow sits in line with the job it starts, its arrow straight along the way it runs', async ({page}) => {
   // The matrix workflow with only its wide build job: the triggers card's single arrow reaches it.
   const extraction = structuredClone(fixture('matrix/after'))
   extraction.entities = extraction.entities.filter(item => item.id !== 'job:analyze')
@@ -250,8 +255,14 @@ test('a trigger with one arrow sits in line with the job it starts, its arrow st
   const renderer = await open(page, extraction, extraction, 'one')
   await layout(renderer)
   const {start, end} = await shaft(renderer, arrow.id)
-  expect(Math.abs(start.y - end.y), `${JSON.stringify({start, end})} runs straight across`).toBeLessThan(0.5)
-  expect(end.x, 'and to the right').toBeGreaterThan(start.x)
+  // Left to right on a desktop, and top to bottom where only that fits across (a phone).
+  if ((await renderer.frame.locator('.gha-scroll').getAttribute('data-orientation')) === 'horizontal') {
+    expect(Math.abs(start.y - end.y), `${JSON.stringify({start, end})} runs straight across`).toBeLessThan(0.5)
+    expect(end.x, 'and to the right').toBeGreaterThan(start.x)
+  } else {
+    expect(Math.abs(start.x - end.x), `${JSON.stringify({start, end})} runs straight down`).toBeLessThan(0.5)
+    expect(end.y, 'and down').toBeGreaterThan(start.y)
+  }
 })
 
 /** Each card's stage of the needs: its longest chain of relationships from the trigger. */
@@ -264,28 +275,78 @@ function depths(extraction: Extraction): Map<string, number> {
   return depth
 }
 
-test('jobs run left to right as github.com draws a run: a column per stage of their needs, every arrow pointing right', async ({page}) => {
-  for (const name of ['many/after', 'pipeline/after']) {
+test('jobs run a layer per stage of their needs, left to right where every column fits across, else top to bottom', async ({page}) => {
+  // The 22 jobs fit a desktop stage across left to right; the long pipeline only top to bottom.
+  for (const [name, way] of [
+    ['many/after', 'horizontal'],
+    ['pipeline/after', 'vertical'],
+  ] as const) {
     const extraction = fixture(name)
     const renderer = await open(page, extraction, extraction, 'one')
+    await expect(renderer.frame.locator('.gha-scroll'), name).toHaveAttribute('data-orientation', way)
     const {cards} = await layout(renderer)
+    const horizontal = way === 'horizontal'
     const depth = depths(extraction)
-    const lefts = new Map<number, number[]>()
-    for (const card of cards) lefts.set(depth.get(card.id) ?? -1, [...(lefts.get(depth.get(card.id) ?? -1) ?? []), card.left])
-    const stages = [...lefts.keys()].toSorted((a, b) => a - b)
+    const starts = new Map<number, number[]>()
+    for (const card of cards) {
+      const stage = depth.get(card.id) ?? -1
+      starts.set(stage, [...(starts.get(stage) ?? []), horizontal ? card.left : card.top])
+    }
+    const stages = [...starts.keys()].toSorted((a, b) => a - b)
     expect(stages, `${name}: every card has a stage`).not.toContain(-1)
     for (const [index, stage] of stages.entries()) {
-      const column = lefts.get(stage) ?? []
-      // A column's cards line up on its left, where their arrows arrive.
-      expect(Math.max(...column) - Math.min(...column), `${name}: stage ${stage} is one column`).toBeLessThan(1)
-      const next = lefts.get(stages[index + 1] ?? Number.NaN)
-      if (next) expect(next[0], `${name}: stage ${stage + 1} is right of stage ${stage}`).toBeGreaterThan(Math.max(...column))
+      const layer = starts.get(stage) ?? []
+      // A column's cards line up on its left, and a row's on its top, where their arrows arrive.
+      expect(Math.max(...layer) - Math.min(...layer), `${name}: stage ${stage} is one layer`).toBeLessThan(1)
+      const next = starts.get(stages[index + 1] ?? Number.NaN)
+      if (next) expect(next[0], `${name}: stage ${stage + 1} is after stage ${stage}`).toBeGreaterThan(Math.max(...layer))
     }
     for (const link of extraction.relationships) {
       const {start, end} = await shaft(renderer, link.id)
-      expect(end.x, `${name}: ${link.id} points right`).toBeGreaterThan(start.x)
+      if (horizontal) expect(end.x, `${name}: ${link.id} points right`).toBeGreaterThan(start.x)
+      else expect(end.y, `${name}: ${link.id} points down`).toBeGreaterThan(start.y)
     }
   }
+})
+
+test('a workflow turns top to bottom on a stage too narrow for its columns at a readable size, and back', async ({page}) => {
+  test.skip(test.info().project.name !== 'chromium-desktop', 'The stage is a fixed size; one engine measures it.')
+  const opened = await openStage(page, harnessInspector(), {scenario: 'github-actions/delivery', width: 1056, height: 520})
+  const scroller = opened.frame.locator('.gha-scroll')
+  const sideways = () => scroller.evaluate(element => element.scrollWidth - element.clientWidth)
+  await expect(scroller).toHaveAttribute('data-orientation', 'horizontal')
+  // As narrow as a gallery's stage at a 1440 px window: left to right would open at the floor, its trigger cut off.
+  await opened.setWidth(748)
+  await expect(scroller).toHaveAttribute('data-orientation', 'vertical')
+  expect(await sideways(), 'every card fits across').toBeLessThanOrEqual(1)
+  await opened.setWidth(1056)
+  await expect(scroller).toHaveAttribute('data-orientation', 'horizontal')
+  expect(await sideways(), 'every column fits across').toBeLessThanOrEqual(1)
+})
+
+test('both sides of a comparison run the same way, chosen by its diff', async ({page}) => {
+  test.skip(test.info().project.name !== 'chromium-desktop', 'The stage is a fixed size; one engine measures it.')
+  // Its Before and After cards are a little different in width either side of where 1056 px fits left to right.
+  const ways = []
+  for (const [comparisonMode, progress] of [
+    ['diff', 1],
+    ['animated', 0],
+    ['animated', 1],
+  ] as const) {
+    const opened = await openStage(page, harnessInspector(), {
+      scenario: 'github-actions/steps',
+      width: 1056,
+      height: 520,
+      comparisonMode,
+      progress,
+    })
+    const scroller = opened.frame.locator('.gha-scroll')
+    await expect(scroller).toHaveAttribute('data-orientation', /./u)
+    ways.push(await scroller.getAttribute('data-orientation'))
+    // The diff's cards it measured are gone before it paints.
+    await expect(opened.frame.locator('.gha-measure')).toHaveCount(0)
+  }
+  expect(new Set(ways).size, `the diff, Before and After run ${ways.join(', ')}`).toBe(1)
 })
 
 test('a 22-job workflow opens at a readable size, every column in view, and grows down rather than past the right edge', async ({page}) => {

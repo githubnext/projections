@@ -1,14 +1,13 @@
-// The order a comparison's layout keeps: each column's changed jobs first, at its top.
+// The order a comparison's layout keeps: each layer's changed jobs first, at the top of a column or the left of a row.
 import {isChanged, type GraphLayout, type Point} from '@githubnext/projections-renderer-kit'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Size} from './stage.js'
+import type {Orientation} from './direction.js'
+import {transposedSizes} from './straighten.js'
 
-/**
- * Hints that keep `layout`'s layers (columns, laid out left to right) and put each layer's changed cards above the
- * rest, each part in the order it had; or nothing when every layer already reads that way.
- */
-export function changesFirst(
+/** `changesFirst` for a layout laid out left to right: each column's changed cards at its top. */
+function changesFirstAcross(
   layout: Pick<GraphLayout, 'points'>,
   rows: readonly EntityChange<Entity>[],
   sizes: ReadonlyMap<string, Size>,
@@ -40,4 +39,23 @@ export function changesFirst(
     for (const [position, card] of ordered.entries()) hints.set(card.id, {x, y: position})
   }
   return moved ? {hints} : undefined
+}
+
+/**
+ * Hints that keep `layout`'s layers (columns of a layout of `orientation` `'horizontal'`, left to right, or rows of one
+ * of `'vertical'`, top to bottom) and put each layer's changed cards first (above the rest in a column, left of them in
+ * a row), each part in the order it had; or nothing when every layer already reads that way.
+ */
+export function changesFirst(
+  layout: Pick<GraphLayout, 'points'>,
+  rows: readonly EntityChange<Entity>[],
+  sizes: ReadonlyMap<string, Size>,
+  orientation: Orientation = 'horizontal',
+): {hints: Map<string, Point>} | undefined {
+  if (orientation === 'horizontal') return changesFirstAcross(layout, rows, sizes)
+  // Top to bottom is left to right with its axes swapped.
+  const flip = (point: Point): Point => ({x: point.y, y: point.x})
+  const points = new Map([...layout.points].map(([id, point]) => [id, flip(point)]))
+  const across = changesFirstAcross({points}, rows, transposedSizes(sizes))
+  return across && {hints: new Map([...across.hints].map(([id, hint]) => [id, flip(hint)]))}
 }

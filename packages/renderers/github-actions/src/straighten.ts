@@ -1,7 +1,8 @@
-// Arrows a card can run straight along: the layered layout balances whole columns, which can leave a card's only arrow
+// Arrows a card can run straight along: the layered layout balances whole layers, which can leave a card's only arrow
 // jogging for no reason.
 import {lineSpline, sampleSpline, type GraphLayout, type LayoutEdge, type Point} from '@githubnext/projections-renderer-kit'
 import type {Size} from './stage.js'
+import type {Orientation} from './direction.js'
 
 /** The least room kept between a card slid into line and its neighbours in the same column. */
 const slideClearance = 24
@@ -88,14 +89,27 @@ function clear(
   return !meets(card.line, card.edge, layout.routes, edges)
 }
 
-/**
- * The layout, laid out left to right, with each card that has a single arrow (the triggers card, or a job one other
- * job needs and nothing else) slid up or down into line with the card at that arrow's other end, so the arrow runs
- * straight across, wherever the card still clears its neighbours in its column and every other arrow, its new arrow
- * crosses no other card or arrow, and it stays inside the drawing. The layered layout places cards to balance whole
- * columns, which can leave such an arrow jogging for no reason. The layout is shared, so this returns a copy.
- */
-export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {
+const flip = (point: Point): Point => ({x: point.y, y: point.x})
+const transposedPoints = (points: ReadonlyMap<string, Point>) => new Map([...points].map(([id, point]) => [id, flip(point)]))
+const transposedRoutes = (routes: ReadonlyMap<string, Point[]>) => new Map([...routes].map(([id, route]) => [id, route.map(flip)]))
+
+/** Sizes with width and height swapped: a top-to-bottom layout's cards as a left-to-right one sees them. */
+export const transposedSizes = (sizes: ReadonlyMap<string, Size>) =>
+  new Map([...sizes].map(([id, size]) => [id, {width: size.height, height: size.width}]))
+
+/** A layout with its axes swapped (its points, routes and extent): a top-to-bottom layout as a left-to-right one. */
+export function transposed<T extends Pick<GraphLayout, 'points' | 'routes' | 'width' | 'height'>>(layout: T): T {
+  return {
+    ...layout,
+    points: transposedPoints(layout.points),
+    routes: transposedRoutes(layout.routes),
+    width: layout.height,
+    height: layout.width,
+  }
+}
+
+/** `straighten` for a layout laid out left to right: each lone arrow's card slid up or down its column. */
+function straightenAcross(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {
   const degree = new Map<string, number>()
   for (const edge of edges) for (const id of [edge.from, edge.to]) degree.set(id, (degree.get(id) ?? 0) + 1)
   const points = new Map(layout.points)
@@ -131,4 +145,24 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
     routes.set(edge.id, line)
   }
   return {...layout, points, routes}
+}
+
+/**
+ * The layout with each card that has a single arrow (the triggers card, or a job one other job needs and nothing else)
+ * slid across its layer into line with the card at that arrow's other end, so the arrow runs straight (up or down a
+ * column of a layout of `orientation` `'horizontal'`, left to right, or along a row of one of `'vertical'`), wherever
+ * the card still clears its neighbours in its layer and every other arrow, its new arrow crosses no other card or arrow,
+ * and it stays inside the drawing. The layered layout places cards to balance whole layers, which can leave such an
+ * arrow jogging for no reason. The layout is shared, so this returns a copy.
+ */
+export function straighten(
+  layout: GraphLayout,
+  edges: readonly LayoutEdge[],
+  sizes: ReadonlyMap<string, Size>,
+  orientation: Orientation = 'horizontal',
+): GraphLayout {
+  if (orientation === 'horizontal') return straightenAcross(layout, edges, sizes)
+  // Top to bottom is left to right with its axes swapped.
+  const across = straightenAcross(transposed(layout), edges, transposedSizes(sizes))
+  return {...layout, points: transposedPoints(across.points), routes: transposedRoutes(across.routes)}
 }

@@ -687,25 +687,31 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     );
 }
 
-/// A GitHub Actions workflow of a trigger and five jobs, each needing the one before, so they line up left to right;
-/// the last runs `steps` steps on a runner whose name, `runner` characters long, widens its card.
+/// A GitHub Actions workflow whose jobs all run on a runner whose name, `runner` characters long, widens their cards: a
+/// trigger that starts five checks and a build, which a package job needs, which a deploy job needs, running `steps`
+/// steps. Its three stages of needs line up left to right, which its renderer keeps: top to bottom, the six jobs the
+/// trigger starts would stand side by side in one row, about twice as wide.
 fn workflow(runner: usize, steps: u32) -> serde_json::Value {
+    let runs_on = format!("runner-{}", "x".repeat(runner - 7));
+    let job = |name: &str, run: u32| {
+        json!({"id": format!("job:{name}"), "kind": "job", "label": name,
+            "data": {"runsOn": [runs_on], "steps": {"actions": [], "run": run, "total": run}}})
+    };
+    let link = |kind: &str, from: &str, to: &str| json!({"id": format!("{from}->{to}"), "kind": kind, "from": from, "to": to});
     let mut entities = vec![json!({"id": "trigger:on", "kind": "trigger", "label": "push",
         "data": {"workflow": "Chain", "events": [{"event": "push", "filters": []}]}})];
     let mut relationships = vec![];
-    let mut previous = "trigger:on".to_owned();
     for index in 0..5 {
-        let id = format!("job:stage-{index}");
-        let (runs_on, run) = if index == 4 {
-            (format!("runner-{}", "x".repeat(runner - 7)), steps)
-        } else {
-            ("ubuntu-latest".to_owned(), 1)
-        };
-        entities.push(json!({"id": id, "kind": "job", "label": format!("stage-{index}"),
-            "data": {"runsOn": [runs_on], "steps": {"actions": [], "run": run, "total": run}}}));
-        let kind = if index == 0 { "triggers" } else { "precedes" };
-        relationships.push(json!({"id": format!("{previous}->{id}"), "kind": kind, "from": previous, "to": id}));
-        previous = id;
+        let name = format!("check-{index}");
+        entities.push(job(&name, 1));
+        relationships.push(link("triggers", "trigger:on", &format!("job:{name}")));
+    }
+    let mut previous = "trigger:on".to_owned();
+    for name in ["build", "package", "deploy"] {
+        entities.push(job(name, if name == "deploy" { steps } else { 1 }));
+        let kind = if name == "build" { "triggers" } else { "precedes" };
+        relationships.push(link(kind, &previous, &format!("job:{name}")));
+        previous = format!("job:{name}");
     }
     json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships})
 }
@@ -794,10 +800,10 @@ fn jobs_projection(repo: &Path) {
     .unwrap();
 }
 
-/// Without `--width`, a workflow a little wider than 1280 px at its renderer's smallest readable text, which opens on
-/// it there and cuts off its last job at the right (or, opening a diff on the change at its end, its trigger at the
-/// left), is drawn again wide enough for every card, in one revision, a diff and side by side; with `--width`, the image
-/// keeps it and says it cuts the content off.
+/// Without `--width`, a workflow a little wider than 1280 px at its renderer's smallest readable text whichever way it
+/// runs, which opens on it there and cuts off its last job at the right (or, opening a diff on the change at its end,
+/// its trigger at the left), is drawn again wide enough for every card, in one revision, a diff and side by side; with
+/// `--width`, the image keeps it and says it cuts the content off.
 #[test]
 fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
     let Some(browser) = prerequisites("snapshot of a wide workflow") else {
@@ -808,8 +814,8 @@ fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
     let output = tempfile::tempdir().unwrap();
     let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
     let (before, after) = (file("before.json"), file("after.json"));
-    fs::write(&before, serde_json::to_vec(&workflow(41, 1)).unwrap()).unwrap();
-    fs::write(&after, serde_json::to_vec(&workflow(41, 2)).unwrap()).unwrap();
+    fs::write(&before, serde_json::to_vec(&workflow(60, 1)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&workflow(60, 2)).unwrap()).unwrap();
     let draw = |args: &[&str]| {
         let png = file("drawn.png");
         let _ = fs::remove_file(&png);
@@ -829,9 +835,9 @@ fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
     ];
     let side_by_side = [&compare[..], &["--mode", "side-by-side"]].concat();
     for (args, count) in [
-        (&["show", "--from", &after, "-p", "jobs"][..], 6),
-        (&compare[..], 6),
-        (&side_by_side[..], 12),
+        (&["show", "--from", &after, "-p", "jobs"][..], 9),
+        (&compare[..], 9),
+        (&side_by_side[..], 18),
     ] {
         let (width, png, notes) = draw(args);
         assert!(width > 1280 && !notes.contains("warning:"), "{args:?}: {width} px: {notes}");
@@ -865,13 +871,13 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
         let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
         assert!(!notes.contains("warning:"), "{notes}");
         let png = fs::read(&png).unwrap();
-        every_card_whole(&png, 6, &format!("a runner {runner} characters long"));
+        every_card_whole(&png, 9, &format!("a runner {runner} characters long"));
         dimensions(&png).0
     };
-    assert_eq!(draw(33), 1280);
-    let widened = draw(39);
+    assert_eq!(draw(46), 1280);
+    let widened = draw(55);
     assert!(widened > 1280, "{widened} px");
-    assert_eq!(draw(39), widened);
+    assert_eq!(draw(55), widened);
 }
 
 /// The renderer's `fanout` scenario: triggers that start a dozen jobs, one of which collects three others' coverage in a

@@ -13,6 +13,7 @@ import {JobCard} from '../node_modules/.cache/test/job.js'
 import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
 import {changesFirst} from '../node_modules/.cache/test/order.js'
+import {direction} from '../node_modules/.cache/test/direction.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -426,6 +427,59 @@ test('the hints keep each layer on one centre line and the layers apart, whateve
   assert.ok(hints.get('b').y < hints.get('a').y, 'the changed job comes first, at the top')
   assert.equal(hints.get('c').x, hints.get('d').x)
   assert.ok(hints.get('c').x - hints.get('a').x > 100, 'the layers stay apart')
+})
+
+test('top to bottom, a card with one arrow slides along its row, and the hints keep each row on one centre line', () => {
+  const swap = point => ({x: point.y, y: point.x})
+  const {layout, sizes, edges} = jogging()
+  const down = {
+    ...layout,
+    points: new Map([...layout.points].map(([id, point]) => [id, swap(point)])),
+    routes: new Map([...layout.routes].map(([id, route]) => [id, route.map(swap)])),
+    width: layout.height,
+    height: layout.width,
+  }
+  const turned = new Map([...sizes].map(([id, size]) => [id, {width: size.height, height: size.width}]))
+  const out = straighten(down, edges, turned, 'vertical')
+  assert.deepEqual(out.points.get('trigger'), {x: 200, y: 40})
+  assert.deepEqual(
+    out.routes.get('t').map(point => point.x),
+    [200, 200, 200, 200],
+  )
+  // Two jobs of different heights in a row, and a row below: the changed one first, at the left.
+  const rows = ['a', 'b', 'c'].map(id => ({id, before: {id}, after: {id}, status: id === 'b' ? 'modified' : 'unchanged'}))
+  const points = new Map([
+    ['a', {x: 100, y: 140}],
+    ['b', {x: 300, y: 100}],
+    ['c', {x: 100, y: 300}],
+  ])
+  const heights = new Map([
+    ['a', {width: 80, height: 160}],
+    ['b', {width: 80, height: 80}],
+    ['c', {width: 80, height: 80}],
+  ])
+  const {hints} = changesFirst({points}, rows, heights, 'vertical')
+  assert.equal(hints.get('a').y, hints.get('b').y)
+  assert.ok(hints.get('b').x < hints.get('a').x, 'the changed job comes first, at the left')
+  assert.ok(hints.get('c').y - hints.get('a').y > 100, 'the rows stay apart')
+})
+
+test('a workflow runs left to right where that fits the stage across at a readable size, else the way that does', () => {
+  // The delivery workflow's widths: three columns left to right, or two jobs side by side top to bottom.
+  const delivery = {horizontal: 1300, vertical: 650}
+  const floor = 2 / 3
+  assert.equal(direction(delivery, 1440, 16, floor), 'horizontal', 'a desktop stage holds every column at the floor')
+  assert.equal(direction(delivery, 748, 16, floor), 'vertical', 'a narrower stage would open past its edge')
+  assert.equal(direction({horizontal: 1300, vertical: 1300}, 748, 16, floor), 'horizontal', 'neither fits: as wide either way')
+  // Neither fits a phone: the narrower way pans across the least.
+  assert.equal(direction(delivery, 390, 16, floor), 'vertical')
+  assert.equal(direction({horizontal: 700, vertical: 3000}, 390, 16, floor), 'horizontal')
+  // Text no smaller than the floor at any fit, and a stage not yet measured, keep left to right.
+  assert.equal(direction(delivery, 748, 16, 0), 'horizontal')
+  assert.equal(direction(delivery, 0, 16, floor), 'horizontal')
+  // At the floor, as the kit's zoom opens it (within its tolerance): 1300 units at 2/3 is 866.7 px, plus 32 of padding.
+  assert.equal(direction(delivery, 899, 16, floor), 'horizontal')
+  assert.equal(direction(delivery, 890, 16, floor), 'vertical')
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {

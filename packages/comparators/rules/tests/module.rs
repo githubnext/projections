@@ -31,7 +31,7 @@ fn build() -> PathBuf {
             "--target-dir",
         ])
         .arg(&target)
-        .args(["--", "-C", "link-arg=--max-memory=268435456"])
+        .args(["--", "-C", "link-arg=--max-memory=4294967296"])
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
         .env_remove("RUSTC_WRAPPER")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")

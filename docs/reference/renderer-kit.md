@@ -816,14 +816,6 @@ opens on empty canvas above it. Neither edge cuts a box the view reaches, as non
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
 the view's edge, on the host's column.
 
-### `contextLength`
-
-```ts
-contextLength(kind: KindLineText | undefined): number
-```
-
-How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`).
-
 ### `ContextPaths`
 
 ```ts
@@ -1054,7 +1046,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
-| `kind` | `"kind"?: undefined \| { "context"?: false \| true; "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |
 | `reserve` | `"reserve"?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `"status"?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1098,7 +1090,6 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
-| `context` | `"context"?: false \| true` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `"text": string` | The text, verbatim. |
 | `tone` | `"tone"?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2107,7 +2098,6 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 
 | Member | Signature | Description |
 |---|---|---|
-| `context` | `"context"?: false \| true` | The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't compare across views, and stays out of the card's tooltip. |
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
 | `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
@@ -2542,15 +2532,6 @@ class NoRouteError extends Error
 | `prepareStackTrace` | `static "prepareStackTrace"(err: Error, stackTraces: Array<CallSite>): any` |  |
 | `stack` | `"stack"?: string` |  |
 | `stackTraceLimit` | `static "stackTraceLimit": number` |  |
-
-### `noteParts`
-
-```ts
-noteParts(shown: string, context: number): Array<{ "context": false | true; "text": string }>
-```
-
-A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
-around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
 ### `numericValue`
 
@@ -3542,7 +3523,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `"floor"?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `"hold"?: { "key": unknown; "scale": number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
-| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
+| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start centres a focus in the view, so it isn't moved clear of a stage cover as a reading start is. |
 | `start` | `"start"?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `statusGlyphs`

@@ -234,51 +234,43 @@ function focusOpening({
   if (request) return {zoom: scale / fit, start: fits ? centred : contentStart(area.cards, content, drawn), centred: fits}
   // Diff mode's own focus: centred on its changes where they fit; else on the part of the view's size that holds the
   // most of them, the first such along the layers (the top of a graph laid out top to bottom).
-  // The window is the room the host's bands leave, so a change it holds isn't under one.
   const reading: ScrollStart = viewport => {
     const corner = busiestWindow(
-      area,
-      {width: viewport.width / viewport.scale, height: Math.max(0, viewport.height - bands.top - bands.bottom) / viewport.scale},
+      area.cards,
+      {width: viewport.width / viewport.scale, height: viewport.height / viewport.scale},
       orientation,
     )
     return {
       left: (corner.x - content.x) * viewport.scale + drawn.x,
-      top: (corner.y - content.y) * viewport.scale + drawn.top - bands.top,
+      top: (corner.y - content.y) * viewport.scale + drawn.top,
     }
   }
-  // Either start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
-  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
+  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn), centred: fits}
 }
 
 /** Room left between a view's edge and a card it no longer cuts, content units. */
 const edgeMargin = 8
 
 /**
- * The top left corner, content units, of a window of `size` that holds the most of the area's changed cards whole
- * (`area.changed`), then the most of its cards (`area.cards`, the cards at the ends of changed relationships too): each
- * card's corner (less a margin) is a candidate on each axis. A window of only unchanged cards at the ends of changed
- * relationships, their arrowheads at its edge, shows no change; one with a changed card in it does. Of equally full
- * ones, the first along the layers, then across them.
+ * The top left corner, content units, of a window of `size` that holds the most of `cards` whole: each card's corner
+ * (less a margin) is a candidate on each axis. Of equally full ones, the first along the layers, then across them.
  */
 function busiestWindow(
-  area: Pick<FocusArea, 'cards' | 'changed'>,
+  cards: readonly ContentBox[],
   size: {width: number; height: number},
   orientation: 'vertical' | 'horizontal',
 ): {x: number; y: number} {
-  const {cards, changed} = area
   const xs = [...new Set(cards.map(card => card.x - edgeMargin))],
     ys = [...new Set(cards.map(card => card.y - edgeMargin))]
-  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1}
+  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, count: -1}
   const earlier = (x: number, y: number) =>
     orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)
-  const held = (x: number, y: number) => (card: ContentBox) =>
-    card.x >= x && card.y >= y && card.x + card.width <= x + size.width && card.y + card.height <= y + size.height
   for (const x of xs) {
     for (const y of ys) {
-      const own = changed.filter(held(x, y)).length,
-        count = cards.filter(held(x, y)).length
-      const fuller = own > best.own || (own === best.own && (count > best.count || (count === best.count && earlier(x, y))))
-      if (fuller) best = {x, y, own, count}
+      const count = cards.filter(
+        card => card.x >= x && card.y >= y && card.x + card.width <= x + size.width && card.y + card.height <= y + size.height,
+      ).length
+      if (count > best.count || (count === best.count && earlier(x, y))) best = {x, y, count}
     }
   }
   return best
@@ -291,14 +283,7 @@ function busiestWindow(
  * then one at the edge reading starts from (the left or top). Where the area fits (`fits`) it stays wholly in view;
  * otherwise it moves at most a quarter of the view.
  */
-function uncutStart(
-  opening: ScrollStart,
-  area: FocusArea,
-  content: ContentBox,
-  fits: boolean,
-  padding: GraphPadding,
-  bands: {top: number; bottom: number} = {top: 0, bottom: 0},
-): ScrollStart {
+function uncutStart(opening: ScrollStart, area: FocusArea, content: ContentBox, fits: boolean, padding: GraphPadding): ScrollStart {
   return view => {
     const at = typeof opening === 'function' ? opening(view) : {left: 0, top: 0}
     const {scale} = view
@@ -339,15 +324,7 @@ function uncutStart(
           (cost, [start, end, weight]) => cost + (cut(start, end, value) ? 2 * weight : cut(start, end, value + width) ? weight : 0),
           0,
         )
-      // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
-      const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
-      const shows = (value: number, card: ContentBox) =>
-        card[axis.position] >= value + near - 0.5 && card[axis.position] + card[axis.size] <= value + width - far + 0.5
-      const held = area.changed.filter(
-        card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
-      )
-      const keeping = candidates.filter(value => held.every(card => shows(value, card)))
-      const best = (keeping.length ? keeping : [from]).reduce((chosen, value) => {
+      const best = candidates.reduce((chosen, value) => {
         const [a, b] = [cuts(value), cuts(chosen)]
         return a < b || (a === b && Math.abs(value - from) < Math.abs(chosen - from)) ? value : chosen
       })

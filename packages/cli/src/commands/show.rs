@@ -318,10 +318,13 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     let after = runner.saved_or_supplied(id, args.after_extraction.as_deref().context("Missing after extraction")?)?;
     // The comparator file: as given, else (with -p) the one the working tree's definition names.
     let comparator = match (&args.comparator, artifact::custom_comparator(&before["provenance"]["definition"])) {
-        (Some(path), _) => Some((artifact::read_artifact(path, 64 * 1024 * 1024)?, path.display().to_string())),
+        (Some(path), _) => Some((
+            artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES)?,
+            path.display().to_string(),
+        )),
         (None, Some(path)) if id.is_some() => {
             let file = runner.repository_root()?.join(crate::project::resolve(path)?);
-            Some((artifact::read_artifact(&file, 64 * 1024 * 1024)?, path.to_owned()))
+            Some((artifact::read_artifact(&file, artifact::MAX_DOCUMENT_BYTES)?, path.to_owned()))
         }
         (None, _) => None,
     };

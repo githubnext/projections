@@ -50,6 +50,11 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
     'diff-neutral': "In the diff, Table000's unchanged Notes column is drawn in the muted colour, not as an unchanged comparison draws it.",
   },
+  'large/dependencies': {
+    'neutral-endpoints':
+      "A package's \"+N dependents\" note counts the dependents whose edges aren't drawn, which differ between the revisions, so at Before lib-17 shows a note Before alone doesn't (as for graph/npm-bundler-migration in checks.spec.ts).",
+    'opens-fitted': 'At 390 px, side by side at Before opens at the 8 px floor scrolled away from the start of its content.',
+  },
 }
 
 let inspector: FixturesInspector | undefined

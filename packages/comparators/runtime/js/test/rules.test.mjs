@@ -54,6 +54,20 @@ test('runs a rules file in a worker, with the same comparison as in-thread', asy
   assert.deepEqual(comparison, await runRulesInThreadForTests(rules, input))
 })
 
+test('grows its bounds for an input larger than they allow, as the Rust runtime does', async () => {
+  const rules = await read('examples/comparators/moved-components/moved-components.comparator.yaml')
+  const input = {
+    protocolVersion: 0,
+    before: await json('examples/comparators/moved-components/fixtures/before.json'),
+    after: await json('examples/comparators/moved-components/fixtures/after.json'),
+    baseline: {protocolVersion: 0, changes: [], steps: []},
+    options: {},
+  }
+  // An input many times the input bound still compares, as with the default bounds.
+  const small = createRulesRuntime({maxInputBytes: 1024})
+  assert.deepEqual(await small.compare(rules, input), await createRulesRuntime().compare(rules, input))
+})
+
 test('returns lint warnings with a checked rules file', async () => {
   const runtime = createRulesRuntime()
   assert.deepEqual((await runtime.check(await read('examples/comparators/moved-components/moved-components.comparator.yaml'))).warnings, [])

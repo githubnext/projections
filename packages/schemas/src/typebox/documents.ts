@@ -118,7 +118,7 @@ export const ProvenanceSchema = Closed({
   }),
   definition: DefinitionSchema,
   definitionDigest: Type.String({
-    description: '`sha256:` digest of the canonical definition and its declared sources.',
+    description: "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
     pattern: '^sha256:[0-9a-f]{64}$',
   }),
   reproducibility: ReproducibilityLevel,

@@ -66,7 +66,7 @@
  * unlike `<wbr>` in Chromium, keeps to `white-space: nowrap` and isn't part of the text. A segment too long for any line
  * is set whole and cut with an ellipsis; its title has the whole text. Its text is a block that clips, in an inline flex
  * box: a box that clips its overflow takes its bottom edge as its baseline, which would lift it off the line, and a flex
- * box takes its item's text baseline instead; it adds nothing to its line's height. A strike or underline drawn through the text around it doesn't reach
+ * box takes its item's text baseline instead; it adds nothing to its line's height, and its own line height keeps it shown inside an identifier in a label, which lays out with none (`status.css`). A strike or underline drawn through the text around it doesn't reach
  * into it, so it draws the one the kit set there itself (`--pk-text-decoration`, which every decoration the kit draws
  * through text sets, as does any `del` or `s`).
  */

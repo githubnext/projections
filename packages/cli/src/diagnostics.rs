@@ -75,7 +75,8 @@ pub fn report(error: &anyhow::Error) -> Value {
             "hint": hint,
             "diagnostics": [],
         });
-        let stderr = failure.stderr();
+        // Its start and end: all of it is in the log it names.
+        let stderr = failure.stderr_shown(64 * 1024);
         if !stderr.is_empty() {
             report["stderr"] = json!(stderr);
         }

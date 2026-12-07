@@ -199,7 +199,8 @@ test('the centred-pixels probe sees inline images, skips invisible and laid-out 
  * its descenders, and a gutter sized in `ch` on a `pk-label` (border-box) leaves no room for its padding. A `pk-label`
  * pads its trimmed box back, so it may truncate; a trimmed box clipped only across keeps its descenders; a gutter that
  * holds its padding holds its digits. Only glyphs that show count: the characters an ellipsis hides, and text a nearer
- * scroll container scrolls out of view, don't.
+ * scroll container scrolls out of view, don't. A box with an ellipsis but no line height (an identifier's cut segment
+ * in a label) hides its text whole, which is said as such; one holding only smaller text, as tall as its lines, doesn't.
  */
 test('the clipping probe finds descenders a trimmed box cuts and digits past their gutter, and none where they fit', async ({
   page,
@@ -219,6 +220,8 @@ test('the clipping probe finds descenders a trimmed box cuts and digits past the
       <span class="pk-label gutter-narrow" style="${gutter};width:2ch">10</span>
       <span class="pk-label gutter-wide" style="${gutter};width:calc(2ch + 2 * var(--projections-space-2))">10</span>
       <span class="cut-hidden-caps" style="${trimmed};overflow:hidden;width:40px">EEEEEEEEEE gjpy</span>
+      <span class="pk-label">-- <span class="flat" style="display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:0;vertical-align:top">subscription</span></span>
+      <div class="small-text" style="display:flex;height:12px;font-size:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="font-size:8px;line-height:12px">small text, whole</span></div>
       <div class="outer-hidden" style="overflow:hidden;height:40px;font-size:16px">
         <div class="scrolled" style="overflow:auto;height:20px"><div style="height:32px"></div><div>gjpy below the scrollport</div></div>
       </div>`
@@ -228,5 +231,6 @@ test('the clipping probe finds descenders a trimmed box cuts and digits past the
   expect(found).toEqual([
     expect.stringMatching(/^span\.cut-hidden cuts [\d.]+px off the bottom of the glyphs of "jobs hidden by scope gjpy"/u),
     expect.stringMatching(/^span\.pk-label\.gutter-narrow's text "10" runs [\d.]+px past its right edge/u),
+    expect.stringMatching(/^span\.flat hides its text "subscription": it shows [\d.]+×0px for text \d+px tall/u),
   ])
 })

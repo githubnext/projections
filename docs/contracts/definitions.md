@@ -204,9 +204,10 @@ gets extracted or compared.
 
 The **definition digest** is `sha256:` computed over the RFC 8785 canonical JSON
 of the definition **without `presentation`**, followed by the path and content
-bytes of every file under the declared sources in sorted path order (Git blob
-contents for a commit, or working-tree bytes otherwise). Leaving `presentation`
-out of the digest means tweaking a viewer default never invalidates existing
-extractions—two extractions whose definitions differ only in `presentation`
-share the same digest and compare cleanly, with viewers picking up the
-presentation recorded on the after extraction.
+bytes of every file under the extractor's and comparator's declared sources (not
+the renderer's, which never changes what is extracted or compared) in sorted
+path order (Git blob contents for a commit, or working-tree bytes otherwise).
+Leaving `presentation` out of the digest means tweaking a viewer default never
+invalidates existing extractions—two extractions whose definitions differ only
+in `presentation` share the same digest and compare cleanly, with viewers
+picking up the presentation recorded on the after extraction.

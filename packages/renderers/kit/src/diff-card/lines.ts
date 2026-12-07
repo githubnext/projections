@@ -1,5 +1,4 @@
 import type {FieldLine} from '../diff/lines.js'
-import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 
@@ -71,8 +70,6 @@ export interface KindLine {
   /** The note, and the note as it follows the kind (` · note`), or empty. */
   note: string
   noteText: string
-  /** How many characters `note` starts with that describe the view around the card (see `contextLength`). */
-  context: number
   /** The detail as shown (`was → now` when it changed, or the one revision's that has it), and per revision. */
   detail: string | undefined
   details: (string | undefined)[]
@@ -82,38 +79,36 @@ export interface KindLine {
   indent: number
 }
 
-/**
- * Lays out a card's kind line: a note and an unchanged detail stay on the kind's last line when they fit there (see
- * `notePlacement`).
- */
+/** Lays out a card's kind line: a note and an unchanged detail stay on the kind's last line when they fit there. */
 export function writeKindLine(card: CardLines, kind: KindLine): void {
   const width = card.width - kind.indent - card.reserve
   const left = card.left + kind.indent
   const kindLines = wrapIn(card, kind.kind, Math.max(1, Math.floor(width / (kind.identifier ? card.mono : card.prose))))
   const last = kindLines.at(-1)!
-  const kindWidth = (text: string) => text.length * (kind.identifier ? card.mono : card.prose)
-  // The kind line's last line, `note` and a gap, then `extra` monospace characters at the right.
-  const fits = (note: string, extra: number) => kindWidth(last) + note.length * card.prose + (extra ? 8 + extra * card.mono : 0) <= width
   // A kind cut short is the more important label: its note goes on a line of its own.
-  const placed = notePlacement(kind, fits, wrapCut(kind.kind, kindLines))
+  const kindCut = wrapCut(kind.kind, kindLines)
+  const kindWidth = (text: string) => text.length * (kind.identifier ? card.mono : card.prose)
+  // The kind line's last line, its note and a gap, then `extra` monospace characters at the right.
+  const besideFits = (extra: number) => kindWidth(last) + kind.noteText.length * card.prose + (extra ? 8 + extra * card.mono : 0) <= width
+  const detailBeside = kind.detail !== undefined && besideFits(kind.detail.length)
+  const noteBeside = !kindCut && (detailBeside || besideFits(0))
   kindLines.forEach((part, index) => {
+    const final = index === kindLines.length - 1
+    const spans: DiffCardSpan[] = [{text: part}]
+    if (final && kind.noteText && noteBeside) spans.push({text: kind.noteText, tone: 'note'})
     card.lines.push({
       x: left,
       y: nextLine(card),
       className: 'node-kind',
       identifier: kind.identifier,
-      spans: [{text: part}, ...(index === kindLines.length - 1 ? placed.beside : [])],
+      spans,
       ...wrapKey('kind', kindLines.length),
     })
   })
-  // On a line of its own the note has no separator before it: the context takes the one after it, so what is left reads
-  // as the note without the context does.
-  const own = (text: string) => {
-    if (text) card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: noteSpans(text, kind.context)})
+  if (kind.noteText && !noteBeside) {
+    card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: [{text: kind.note, tone: 'note'}]})
   }
-  own(placed.before)
-  if (kind.detail !== undefined) writeDetail(card, kind, placed.detailBeside)
-  own(placed.after)
+  if (kind.detail !== undefined) writeDetail(card, kind, detailBeside)
 }
 
 /** Writes a kind line's detail: beside the kind's last line, or on lines of its own under what is written so far. */

@@ -231,10 +231,9 @@ own component library is outside it, and each violation names the skin as `from`
 and the forbidden workspace as `to`. It is the first rule we intend to enforce
 on Projections itself.
 
-Until enforcement ships, the existing boundary script holds the line. The layer
-table in `tools/scripts/check-boundaries/layers.mjs` gives each skin one
-first-party production dependency, `packages/host/primitives`, and
-`npm run check:boundaries` fails on any other. That script also checks imports
+Structural verification now enforces it on this repository, in
+`.github/projections/workspace-dependencies.rules.yaml`, whose layer table the
+boundary script now reads too. `npm run check:boundaries` still checks imports
 against declarations, which the rule above cannot see.
 
 That stopgap covers only this repository's workspaces. A repository that embeds

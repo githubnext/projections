@@ -33,6 +33,13 @@ const jobs = [
     enqueues: [],
   },
   {
+    // A name that starts with a status word, before a segment long enough to be set whole (`BreakableText`).
+    id: 'job:removed.administrator.notifications',
+    label: 'Removed AdministratorNotifications',
+    payload: {id: 'string'},
+    enqueues: [],
+  },
+  {
     id: 'job:send.admin.recipient.removed.emails',
     label: 'Send Admin Recipient Removed Emails',
     payload: {requestMetadata: 'object', notifyRecipients: 'boolean'},

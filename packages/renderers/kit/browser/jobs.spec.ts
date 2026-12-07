@@ -60,5 +60,26 @@ test("a status word in an item's name or a relationship's target is no status ma
   const marks = new Map((await target.evaluate(() => globalThis.jobMarks())).map(mark => [mark.id, mark.words]))
   expect(marks.get('job:send.recipient.removed.email') ?? []).toEqual([])
   expect(marks.get('enqueues:backport->job:send.recipient.removed.email') ?? []).toEqual([])
+  expect(marks.get('job:removed.administrator.notifications') ?? []).toEqual([])
   expect(marks.get('job:send.admin.recipient.removed.emails')).toEqual(['Removed'])
+})
+
+test('a status word set apart from the text around it is a status mark: after a line break, or in a badge', async ({page: target}) => {
+  await target.setContent(await jobPage())
+  await target.evaluate(() => globalThis.showJobs(720, false))
+  await target.locator('.pk').evaluate(root => {
+    const fixture = document.createElement('div')
+    fixture.innerHTML = `
+      <div data-entity-id="probe:break"><span>Name<br>Removed</span></div>
+      <div data-entity-id="probe:badge"><p>holds changes <span style="padding:0 4px;background:green;color:white">Modified</span></p></div>
+      <div data-entity-id="probe:block"><span>Name<span style="display:block">Added</span></span></div>
+      <div data-entity-id="probe:named"><p>Added fields</p><p>Removed</p></div>`
+    root.append(fixture)
+  })
+  const marks = new Map((await target.evaluate(() => globalThis.jobMarks())).map(mark => [mark.id, mark.words]))
+  expect(marks.get('probe:break')).toEqual(['Removed'])
+  expect(marks.get('probe:badge')).toEqual(['Modified'])
+  expect(marks.get('probe:block')).toEqual(['Added'])
+  // A paragraph whose text holds a status word isn't status; one that is only the word is.
+  expect(marks.get('probe:named')).toEqual(['Removed'])
 })

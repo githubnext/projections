@@ -94,3 +94,46 @@ test("a card's edge, the host's border width, is counted inside its size: its he
   assert.equal(thick.height, thin.height + 1)
   assert.equal(thick.width, thin.width + 2)
 })
+
+test('a cut word keeps whole characters: a symbol outside the BMP is never split in two', () => {
+  assert.deepEqual(wrapText('a😀😀', 24, mono), ['a…'])
+  const points = text => [...text].length * 8
+  const lines = wrapText('a😀😀😀_b', 32, points)
+  assert.deepEqual(lines, ['a😀😀…'])
+  for (const line of lines) assert.ok(line.isWellFormed(), line)
+})
+
+test('cutting a long word measures only the start it shows, not every shorter start of the rest', () => {
+  let measured = 0
+  const counting = text => {
+    measured += text.length
+    return mono(text)
+  }
+  const lines = wrapText(`${'x'.repeat(10_000)} tail`, 100, counting)
+  assert.deepEqual(lines, [`${'x'.repeat(11)}…`])
+  // The word and its parts once each, then a dozen short starts: not the ~50 million characters of every prefix.
+  assert.ok(measured < 50_000, `${measured} characters measured`)
+})
+
+test('a row of one word wider than its line is one line tall, and still draws that word cut, not whole', () => {
+  const word = 'supercalifragilisticexpialidocious'
+  const sizer = createTextSizer(
+    () => [{label: 'catalog'}],
+    id => (id === 'value' ? [{kind: 'value', text: word}] : [{kind: 'key', text: word}]),
+    estimateText,
+  )
+  const oneLine = 2 * textMetrics.rowPad + textMetrics.line
+  for (const [id, role] of [
+    ['value', 'value'],
+    ['key', 'key'],
+  ]) {
+    assert.equal(sizer.row(id, 160), oneLine, id)
+    // The view sees a one-line row and asks for its lines as fitting.
+    const lines = sizer.lines(role, word, 160, true)
+    assert.equal(lines.length, 1, id)
+    assert.ok(wrapCut(word, lines) && lines[0].endsWith('…'), `${id}: ${lines}`)
+    // A row wide enough still draws the word whole.
+    const wide = sizer.cardNeed('catalog', [id])
+    assert.deepEqual(sizer.lines(role, word, wide, true), [word], id)
+  }
+})

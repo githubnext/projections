@@ -133,11 +133,14 @@ export function wrapText(text: string, room: number, width: (text: string) => nu
     for (const part of parts) {
       if (width(part) > room) {
         if (line) lines.push(line)
-        // The longest start of the rest that fits with its ellipsis, a character at least.
-        const rest = text.slice(offset)
-        let end = rest.length
-        while (end > 1 && width(`${rest.slice(0, end)}…`) > room) end--
-        lines.push(`${rest.slice(0, end)}…`)
+        // The start of the rest that fits with its ellipsis, a character at least: grown a code point at a time, so a
+        // symbol outside the BMP stays whole and only the starts it could show are measured.
+        let cut = ''
+        for (const character of text.slice(offset)) {
+          if (cut && width(`${cut}${character}…`) > room) break
+          cut += character
+        }
+        lines.push(`${cut}…`)
         return lines
       }
       push(part)
@@ -185,8 +188,9 @@ export interface TextSizer {
   /** The header's status cell: room for the status words this card shows, none for a card the comparison doesn't change. */
   status: (card: string) => number
   /**
-   * The lines a card `width` wide draws `text` in: one when its header or row fits on one line, else as wrapped in
-   * its area (a header's name, a row's part, a value pill), exactly as the heights above count them.
+   * The lines a card `width` wide draws `text` in: the text whole when its header or row fits on one line and the text
+   * fits its area, else as wrapped (or cut) in its area (a header's name, a row's part, a value pill), exactly as the
+   * heights above count them.
    */
   lines: (role: TextRole, text: string, width: number, fits: boolean, area?: TextArea) => string[]
 }
@@ -308,7 +312,10 @@ export function createTextSizer(
         )
       }),
     status,
-    lines: (role, text, cardWidth, fits, area = role === 'name' ? 'header' : 'row') =>
-      fits ? [text] : wrapped(role, text, rooms(cardWidth)[area]),
+    lines: (role, text, cardWidth, fits, area = role === 'name' ? 'header' : 'row') => {
+      const room = rooms(cardWidth)[area]
+      // A row of one word wider than its line is one line tall too: that word is still drawn cut.
+      return fits && width(role, text) + slack <= room ? [text] : wrapped(role, text, room)
+    },
   }
 }

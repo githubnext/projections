@@ -944,3 +944,27 @@ fn a_pattern_export_reaches_a_directory_detection_skips_by_name() {
     assert_eq!(proposed.len(), 1);
     assert_eq!(proposed[0].proposal["needs"], json!([]), "{:?}", proposed[0].proposal);
 }
+
+#[test]
+fn only_files_skipped_for_their_directory_name_are_read_back_for_a_pattern() {
+    let root = tempfile::tempdir().unwrap();
+    let export = entries::Export {
+        subpath: "./*".to_owned(),
+        conditions: Vec::new(),
+        targets: vec!["p/src/*".to_owned()],
+    };
+    // `gen.ts` was left out for a `.gitattributes` mark, not a directory name, and a template's path has a placeholder.
+    let tracked: Vec<String> = [
+        "p/src/a.ts",
+        "p/src/gen.ts",
+        "p/src/fixtures/b.ts",
+        "p/src/fixtures/{{ name }}.ts",
+        "q/fixtures/c.ts",
+    ]
+    .map(String::from)
+    .to_vec();
+    assert_eq!(
+        super::exposed_by_patterns(root.path(), &[export], &tracked),
+        ["p/src/fixtures/b.ts"]
+    );
+}

@@ -115,7 +115,7 @@ fn packages(
             };
             // A pattern export names its directory itself, so the files under it are the package's even where detection
             // leaves a directory of that name out (`./lib/fixtures/*` to `src/lib/fixtures/*`).
-            let named = exposed_by_patterns(&exports, files, tracked);
+            let named = exposed_by_patterns(&project, &exports, tracked);
             let planned: Vec<String> = files.iter().chain(&named).cloned().collect();
             let planned_listed: BTreeSet<&str> = listed.iter().copied().chain(named.iter().map(String::as_str)).collect();
             let plan = plan(&project, &planned, &planned_listed, &package)?;
@@ -158,9 +158,10 @@ fn packages(
     (found, empty)
 }
 
-/// The tracked files (`tracked`) that a package's pattern exports name by their targets' fixed start, which detection's
-/// `files` left out: those under a directory explore skips by name (`fixtures`, `test`). Never installed packages.
-fn exposed_by_patterns(exports: &[entries::Export], files: &[String], tracked: &[String]) -> Vec<String> {
+/// The tracked files (`tracked`) that a package's pattern exports name by their targets' fixed start, which detection
+/// left out only for the name of a directory they are in (`fixtures`, `test`): never a file left out for another reason,
+/// a scaffolding template's or one `.gitattributes` marks, which isn't under such a directory, nor an installed package.
+fn exposed_by_patterns(project: &Path, exports: &[entries::Export], tracked: &[String]) -> Vec<String> {
     let starts: Vec<&str> = exports
         .iter()
         .filter(|export| export.wildcard())
@@ -168,13 +169,13 @@ fn exposed_by_patterns(exports: &[entries::Export], files: &[String], tracked: &
         .filter_map(|target| target.find('*').map(|star| &target[..star]))
         .filter(|start| !start.is_empty())
         .collect();
-    let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
-    tracked
+    let skipped: Vec<String> = tracked
         .iter()
-        .filter(|file| !known.contains(file.as_str()) && !file.contains("node_modules/"))
+        .filter(|file| super::ignored(file) && !file.contains("node_modules/"))
         .filter(|file| starts.iter().any(|start| file.starts_with(start)))
         .cloned()
-        .collect()
+        .collect();
+    super::templates::without(project, skipped)
 }
 
 /// The repository's packages that another of its packages depends on, in any kind of dependency: names a workspace

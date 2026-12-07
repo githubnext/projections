@@ -44,8 +44,11 @@ pub(super) fn ungenerated(project: &Path, tracked: &[String], directory: &str, m
             .iter()
             .filter(|specifier| specifier.starts_with("./") || specifier.starts_with("../"))
         {
-            // A bundler's query or fragment (Vite's `./embed.css?inline`, `./worker.ts?worker`) isn't part of the file.
-            let specifier = specifier.split(['?', '#']).next().unwrap_or(specifier);
+            // An import with a bundler's query (Vite's `./embed.css?inline`, `./shape.ts?raw`) is an asset the bundler
+            // turns into a value, typed by its declarations for the query, never a module the compiler follows.
+            if specifier.contains(['?', '#']) {
+                continue;
+            }
             let Some(path) = tsconfig::join(parent, specifier) else {
                 continue;
             };
@@ -217,10 +220,18 @@ const OUTPUT_DIRECTORIES: [&str; 3] = ["--out-dir", "--outdir", "--outDir"];
 /// unquoted, as `--flag value` or `--flag=value`.
 fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
     let (mut files, mut directories) = (Vec::new(), Vec::new());
+    // A `cd DIR` moves what follows, as with redirects.
+    let mut moved = String::new();
     let mut rest = command;
     while !rest.trim().is_empty() {
         let (token, after) = word(rest);
         rest = after.trim_start_matches([';', '&', '|', ')']);
+        if token == "cd" {
+            let (directory, after) = word(rest);
+            moved = join(&moved, &directory);
+            rest = after.trim_start_matches([';', '&', '|', ')']);
+            continue;
+        }
         let (flag, value) = match token.split_once('=') {
             Some((flag, value)) => (flag.to_owned(), Some(value.to_owned())),
             None => (token.clone(), None),
@@ -238,6 +249,7 @@ fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
             }
         };
         if !value.is_empty() {
+            let value = join(&moved, &value);
             if is_file { files.push(value) } else { directories.push(value) }
         }
     }
@@ -253,10 +265,15 @@ fn writes_only(command: &str, directory: &str, path: &str) -> bool {
         files.contains(&written) || written == path
     };
     let (named, into) = outputs(command);
+    // A directory it writes into holds the import when it holds any file the import may resolve to (the root holds all).
     redirects(command).iter().chain(&named).all(writes)
         && into.iter().all(|target| {
             let written = join(directory, target);
-            path.starts_with(&format!("{written}/"))
+            written.is_empty()
+                || files
+                    .iter()
+                    .chain(std::iter::once(&path.to_owned()))
+                    .any(|file| file.starts_with(&format!("{written}/")))
         })
 }
 
@@ -432,6 +449,18 @@ mod tests {
         ));
         assert!(writes_only("codegen --out-dir src/generated", x, "packages/x/src/generated/types"));
         assert!(!writes_only("codegen --outDir dist", x, "packages/x/src/generated/types"));
+        // A directory holding the import's `index.ts`, the root, and an output a `cd` moved.
+        assert!(writes_only(
+            "codegen --out-dir src/generated/types",
+            x,
+            "packages/x/src/generated/types"
+        ));
+        assert!(writes_only("codegen --out-dir .", "", "packages/x/src/generated/types"));
+        assert!(writes_only(
+            "cd packages/x && graphql-codegen --output generated/types.ts",
+            "",
+            "packages/x/generated/types"
+        ));
         // Excluding the package isn't naming it.
         assert!(names("turbo run codegen --filter=@acme/db", "@acme/db"));
         assert!(!names("turbo run codegen --filter='!@acme/db'", "@acme/db"));
@@ -467,11 +496,11 @@ mod tests {
             ungenerated(project.path(), &tracked, "x", &manifest, &["x/src/embed.ts".to_owned()]),
             None
         );
-        // A query on an import Git doesn't list still needs it.
-        let tracked: Vec<String> = ["x/src/embed.ts", "x/src/embed.css"].map(String::from).to_vec();
-        let need = ungenerated(project.path(), &tracked, "x", &manifest, &["x/src/embed.ts".to_owned()]).unwrap();
-        let message = need["message"].as_str().unwrap();
-        assert!(message.contains("imports x/src/shape.ts (from x/src/embed.ts)"), "{message}");
-        assert!(!message.contains("tailwind"), "{message}");
+        // Nor is it followed: the imports of a module imported as text aren't the API's.
+        std::fs::write(project.path().join("x/src/shape.ts"), "import { t } from \"./generated/types\";").unwrap();
+        assert_eq!(
+            ungenerated(project.path(), &tracked, "x", &manifest, &["x/src/embed.ts".to_owned()]),
+            None
+        );
     }
 }

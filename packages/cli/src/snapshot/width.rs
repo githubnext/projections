@@ -462,7 +462,7 @@ fn widen(
             Some(format!(
                 "The image cuts off part of {projection}, which may hide changed items: its content {} it is given; without \
                  --width the image fits it, and {NARROW}",
-                needs(whole, given)
+                needs(whole, given, "width")
             )),
         ));
     }
@@ -479,7 +479,7 @@ fn widen(
             Some(format!(
                 "The image cuts off part of {projection}, which may hide changed items: its content {} the image can give \
                  it; {NARROW}",
-                needs(whole, given)
+                needs(whole, given, "width")
             )),
         ));
     }
@@ -505,14 +505,14 @@ fn stepped(given: u32) -> u32 {
     (given + (given / 8).max(64)).min(WIDEST_PAGE)
 }
 
-/// What content cut off at `width` needs, by its measured width `whole`: about that, when it is more, or more than
-/// `width`, when measuring says no more (a renderer that lays its content out otherwise at another width), never a
-/// width as much as it is given.
-fn needs(whole: f64, width: u32) -> String {
-    if whole.round() > f64::from(width) {
-        format!("needs about {} px of width, more than the {width} px", whole.round())
+/// What content cut off at `given` px of `extent` (width or height) needs, by its measured `whole`: about that, when it
+/// is more, or more than `given`, when measuring says no more (a renderer that lays its content out otherwise at another
+/// size), never as much as it is given.
+pub(super) fn needs(whole: f64, given: u32, extent: &str) -> String {
+    if whole.round() > f64::from(given) {
+        format!("needs about {} px of {extent}, more than the {given} px", whole.round())
     } else {
-        format!("needs more than the {width} px of width")
+        format!("needs more than the {given} px of {extent}")
     }
 }
 
@@ -565,10 +565,10 @@ mod tests {
     /// it says only that it needs more, never "about 1353 px, more than the 1353 px".
     #[test]
     fn content_cut_off_needs_more_than_it_has() {
-        assert_eq!(needs(2087.4, 1280), "needs about 2087 px of width, more than the 1280 px");
+        assert_eq!(needs(2087.4, 1280, "width"), "needs about 2087 px of width, more than the 1280 px");
         // Widths measured as the image's own, as GitHub Actions and workspace dependency graphs were.
         for (whole, width) in [(1353.0, 1353), (1352.6, 1353), (1200.0, 1353), (1709.0, 1709), (2552.4, 2552)] {
-            assert_eq!(needs(whole, width), format!("needs more than the {width} px of width"));
+            assert_eq!(needs(whole, width, "width"), format!("needs more than the {width} px of width"));
         }
     }
 

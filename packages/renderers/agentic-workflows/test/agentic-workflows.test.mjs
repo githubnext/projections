@@ -297,6 +297,33 @@ test('every data change is visible: handler settings, custom steps and anything 
   )
 })
 
+test('a literal-block description keeps a break between the words at each line end', async () => {
+  // `description: |` keeps its line breaks in the extraction: "…follows the\nproject triage skills…".
+  const extraction = description => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      {
+        id: 'workflow:.github/workflows/triage.md',
+        kind: 'workflow',
+        label: 'triage',
+        data: {path: '.github/workflows/triage.md', description},
+      },
+    ],
+    relationships: [],
+  })
+  const old = extraction('Agentic issue triage. On newly opened issues it follows the\nproject triage skills\nand suggests labels.\n')
+  const now = extraction('Agentic issue triage.\n')
+  const comparison = await interpreted(old, now)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const markup = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(comparisonModel(old, now, comparison), init)))
+  assert.match(plain(markup), /follows the\nproject triage skills\nand suggests/u)
+  // A break opportunity's zero-width space beside a line break would make CSS remove the line break, running the words
+  // on either side together ("theproject").
+  assert.doesNotMatch(markup, /[\n\r]\s*<span class="pk-wbr">/u)
+})
+
 test('the Changes scope folds unchanged workflows', async () => {
   const workflow = (name, data) => ({
     id: `workflow:.github/workflows/${name}.md`,
@@ -380,4 +407,12 @@ test('scalar settings, import details and resolved warnings stay visible, and lo
   const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {scope, controls: {view: 'matrix'}})))
   assert.ok(plain(matrix).includes('1 unchanged workflow'), plain(matrix))
   assert.ok(!matrix.includes('workflow:.github/workflows/b.md'), matrix)
+  // The matrix row lists the warning the change resolved among what changed.
+  assert.ok(plain(matrix).includes('Warning: The lock is stale.'), plain(matrix))
+  // Its words break between them (`BreakableText`): the text of the mark, its break points left out.
+  const marks = [...matrix.matchAll(/<del class="pk-value-mark" data-change="removed"[^>]*>((?:(?!<\/del>).)*)<\/del>/gu)]
+  assert.ok(
+    marks.some(([, mark]) => plain(mark ?? '').includes('The lock is stale.')),
+    marks.map(([mark]) => mark).join('\n'),
+  )
 })

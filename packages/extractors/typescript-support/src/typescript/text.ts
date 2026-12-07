@@ -1,7 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
-import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
 import {canonicalTypeText, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import type {UntypedModule} from './untyped.js'
@@ -72,7 +72,10 @@ export function typeText(
       }
       return
     }
-    const item = whole(frames.at(-1))
+    // A type inferred from a value that writes no unresolved name may be an implicit `any` (an index the type lacks).
+    const innermost = frames.at(-1)
+    if (untyped && innermost && implicitInference(checker, innermost, untyped)) return
+    const item = whole(innermost)
     unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
   }
   const namedFiles = new Set<string>()
@@ -113,8 +116,9 @@ export function typeText(
    */
   const asWritten = (value: ts.Type, at: ts.Node | undefined, seen: Trail): string => {
     const rest = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
-    const [only] = rest ?? []
-    if (!rest || !only) return type(value, seen)
+    if (!rest) return type(value, seen)
+    const [only] = rest
+    if (!only) return 'never'
     return rest.length === 1 ? type(only, seen) : union(rest, new Set(seen).add(value))
   }
   /** A signature's text, its return type after `separator`: `: ` as a member writes it, ` => ` as a function type does. */

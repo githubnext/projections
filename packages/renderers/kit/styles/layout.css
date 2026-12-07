@@ -406,6 +406,18 @@
   text-align: start;
   cursor: pointer;
 }
+/*
+ * A relationship drawn on several lines (blocks in its label, such as a `Stack` of a name, a usage line and a status)
+ * is padded inside its tint, as a card is, rather than centred as one line: its label keeps its lines' own boxes.
+ */
+.pk .pk-relationship > button:has(> .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
+  padding: var(--projections-space-1) var(--projections-space-2);
+}
+.pk .pk-relationship > button > .pk-label:has(> :is(div, p, ul, ol, dl, .pk-stack)) {
+  min-height: 0;
+  padding-block: 0;
+  text-box: none;
+}
 .pk .pk-fields {
   display: grid;
   grid-template-columns: auto 1fr;

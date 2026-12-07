@@ -16,6 +16,8 @@ import {
   paneMarks,
   wordBreaks,
   kindLineCuts,
+  changedValues,
+  labelLines,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -40,6 +42,7 @@ import {
   ringFocusFailures,
   ringNeutral,
   coveredFrames,
+  flushText,
   claimedOverlays,
   settle,
   stageInsets,
@@ -79,6 +82,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   accents: () => nestedAccents(),
   dashes: () => unremovedDashes(),
   frames: () => [...coveredFrames(), ...claimedOverlays()],
+  insets: () => flushText(),
   labels: () => offCentreLabels(),
   pixels: () => offPixelChildren(),
   lines: () => hiddenLines(),
@@ -89,6 +93,8 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   paneMarks: () => paneMarks(),
   textBreaks: () => wordBreaks(),
   kindLines: () => kindLineCuts(),
+  changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
+  labelLines: () => labelLines(),
 }
 
 declare global {

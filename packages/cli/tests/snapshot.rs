@@ -1750,6 +1750,62 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
     assert!(snapshot::side(&side("commit", &base), true, DefinitionSource::Base).is_err());
 }
 
+/// Inspector assets that pass validation, for a browser that exits before it would load them.
+fn placeholder_assets() -> tempfile::TempDir {
+    let assets = tempfile::tempdir().unwrap();
+    fs::create_dir_all(assets.path().join("engine")).unwrap();
+    for name in [
+        "mount.js",
+        "mount.css",
+        "engine/worker-entry.js",
+        "engine/wasm-transport.js",
+        "engine/transport.js",
+    ] {
+        fs::write(assets.path().join(name), "export {};").unwrap();
+    }
+    fs::write(assets.path().join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    assets
+}
+
+/// With `--json`, an image that fails to draw leaves one JSON document on stdout, its `projections.error`, rather
+/// than the document and then the error.
+#[cfg(unix)]
+#[test]
+fn a_failed_image_leaves_one_json_document_on_stdout() {
+    use std::os::unix::fs::PermissionsExt;
+    let (repo, base, head) = repository();
+    let directory = tempfile::tempdir().unwrap();
+    let fake = directory.path().join("browser");
+    fs::write(&fake, "#!/bin/sh\necho 'the browser failed to start' >&2\nexit 1\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let assets = placeholder_assets();
+    let range = format!("{base}..{head}");
+    for command in [["compare", range.as_str(), "-p", "files"], ["show", head.as_str(), "-p", "files"]] {
+        let image = directory.path().join(format!("{}.png", command[0]));
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .arg("-C")
+            .arg(repo.path())
+            .args(command)
+            .args(["--json", "--browser-no-sandbox", "--png"])
+            .arg(&image)
+            .arg("--browser")
+            .arg(&fake)
+            .current_dir(repo.path())
+            .env("PROJECTIONS_INSPECTOR_ASSETS", assets.path())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{command:?}: {stderr}");
+        let documents = serde_json::Deserializer::from_slice(&output.stdout)
+            .into_iter::<serde_json::Value>()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let formats: Vec<_> = documents.iter().map(|document| document["format"].clone()).collect();
+        assert_eq!(formats, [json!("projections.error")], "{command:?}: {stderr}");
+        assert!(!image.exists());
+    }
+}
+
 /// `--browser-no-sandbox` and `PROJECTIONS_BROWSER_NO_SANDBOX=1` each start the browser with `--no-sandbox` and warn
 /// once; without either the browser keeps its sandbox, nothing warns and, as root, the failure says how to opt in.
 #[cfg(unix)]
@@ -1769,19 +1825,7 @@ fn the_browser_sandbox_is_off_only_when_asked() {
     )
     .unwrap();
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
-    // Inspector assets that pass validation; the browser exits before it would load them.
-    let assets = tempfile::tempdir().unwrap();
-    fs::create_dir_all(assets.path().join("engine")).unwrap();
-    for name in [
-        "mount.js",
-        "mount.css",
-        "engine/worker-entry.js",
-        "engine/wasm-transport.js",
-        "engine/transport.js",
-    ] {
-        fs::write(assets.path().join(name), "export {};").unwrap();
-    }
-    fs::write(assets.path().join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    let assets = placeholder_assets();
     let run = |flag: bool, variable: Option<&str>| {
         let _ = fs::remove_file(&switches);
         let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));

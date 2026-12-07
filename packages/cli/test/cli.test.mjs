@@ -174,6 +174,8 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'jpa-schema',
       'rails-schema',
       'rails-routes',
+      'ecto-schema',
+      'phoenix-routes',
       'openapi-spec',
       'renderer-scenarios',
       'scip-file-references',

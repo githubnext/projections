@@ -38,7 +38,9 @@ wants exactly what Django builds at runtime, or has no migrations.
   `app_label.ModelName`; default `auth.User`. `explore` sets it to the one the
   project's settings set.
 - `inputs.swappable`: the models other swappable settings name, as
-  `{"SETTING": "app_label.ModelName"}`.
+  `{"SETTING": "app_label.ModelName"}`, the settings of
+  [swapper](https://pypi.org/project/swapper/)'s swappable models
+  (`APP_MODEL_MODEL`) included.
 - `inputs.fields`: the Django field class each custom field class stands for, as
   `{"package.fields.MoneyField": "DecimalField"}`.
 - `inputs.backend`: the backend whose column types `databaseType` shows:
@@ -61,14 +63,31 @@ calls; anything else (an operator, a lambda, a comprehension, an f-string) is
 kept as its source text, never evaluated. A module Python couldn't tokenize (an
 unterminated string or bracket) fails with its file and line.
 
+Those four lists may also be built from the module's own lists, as Python builds
+them, without calling anything: a list or tuple the module assigns at its top
+level before the class (`operations = OPERATIONS`), a concatenation
+(`A + B + C`), a starred item (`*A`) and a list comprehension over literal items
+(`*[migrations.AddField(model_name=m, …) for m in MODELS if m != "site"]`),
+filtered by `==`, `!=`, `in` and `not in` comparisons with literals, which
+compare as Python's do (`True == 1`; integers exactly). A list built any other
+way (by a function's result, a comparison with a name, or from a module-level
+list a later statement may change, such as `OPS += …` or an assignment in an
+`if` block) can't be read statically, nor can one whose reading takes more than
+100,000 steps. That never fails the extraction: a migration whose `operations`
+can't be read applies none of them and is listed in `metadata.opaque` as
+`operations`, with why, and an item of `dependencies`, `replaces` or
+`run_before` that isn't a pair is passed over. Each is reported as a diagnostic.
+
 Migrations apply in their dependency order across apps: each after the
 migrations its `dependencies` name (`__first__` and `__latest__` included, and
-`swappable_dependency(settings.AUTH_USER_MODEL)` as the user model's app),
-before those its `run_before` names, otherwise by app label and name. A squashed
-migration (one with `replaces`) stands in for the migrations it replaces, as on
-a new database, and dependencies on those depend on it. A dependency on a
-migration an app read doesn't have is passed over with a diagnostic; one on an
-app outside those read is ignored. A cycle fails, naming its migrations.
+`swappable_dependency(settings.AUTH_USER_MODEL)` as the user model's app, and
+swapper's `swapper.dependency("app", "Model")` as its model's app, or the
+migration its `version` names), before those its `run_before` names, otherwise
+by app label and name. A squashed migration (one with `replaces`) stands in for
+the migrations it replaces, as on a new database, and dependencies on those
+depend on it. A dependency on a migration an app read doesn't have is passed
+over with a diagnostic; one on an app outside those read is ignored. A cycle
+fails, naming its migrations.
 
 Operations change the state as Django's `state_forwards` does:
 
@@ -91,11 +110,19 @@ Operations change the state as Django's `state_forwards` does:
 - `CreateExtension` and PostgreSQL's extension operations, listed in
   `metadata.extensions`.
 
-`RunSQL` and `RunPython`, operations Django doesn't define, custom field classes
-and relations to a swappable setting no input names are opaque: each is listed
-in `metadata.opaque` with its kind, file and line, and counted in
-`metadata.limitations`, never interpreted. An operation on a model no earlier
-migration creates is passed over with a diagnostic.
+A relation's model may be a swappable setting: `settings.AUTH_USER_MODEL` is
+`inputs.userModel`'s model, and another setting the model `inputs.swappable`
+names. swapper's `swapper.get_model_name("app", "Model")` is the model
+`inputs.swappable` names for its setting, `APP_MODEL_MODEL`, else swapper's
+default, `app.Model`; `swapper.swappable_setting("app", "Model")` in a model's
+options makes it swappable with that setting.
+
+`RunSQL` and `RunPython`, operations Django doesn't define, custom field
+classes, relations to a swappable setting no input names and operations lists
+that can't be read statically are opaque: each is listed in `metadata.opaque`
+with its kind, file and line, and counted in `metadata.limitations`, never
+interpreted. An operation on a model no earlier migration creates is passed over
+with a diagnostic.
 
 ## What the extraction contains
 
@@ -128,7 +155,7 @@ migration creates is passed over with a diagnostic.
   foreign keys (`foreign-key`, or `relation` with `db_constraint=False`),
   identified as `django-schema` identifies them. A key's data has its `target`
   table, `targetModel`, `references`, `databaseConstraint` and `onDelete`, the
-  ORM callable.
+  ORM callable, and `swappable`, the setting that names its model when one does.
 
 Values are data, never evaluated: literals are JSON, a name is
 `{"callable": "django.utils.timezone.now"}`, a setting `{"setting": "..."}`, a
@@ -164,4 +191,7 @@ The tests read `tests/fixtures/bookshop`, a synthetic project of three apps (one
 labelled by its `apps.py`, one with a squashed migration, a renamed model and
 field, a swappable user model, an automatic many-to-many table, a state-only
 table rename, opaque SQL, Python and a custom field class) and a test app left
-out, against `tests/fixtures/bookshop.expected.json`.
+out, against `tests/fixtures/bookshop.expected.json`. Others write small
+projects of their own: operations built from module-level lists, starred
+comprehensions and concatenations, a migration whose operations can't be read,
+and swapper's swappable models.

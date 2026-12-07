@@ -1,0 +1,25 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Account {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  plan      String    @default("trial")
+  seats     Int       @default(1)
+  createdAt DateTime  @default(now())
+  invoices  Invoice[]
+}
+
+model Invoice {
+  id        Int      @id @default(autoincrement())
+  accountId Int
+  currency  String   @default("usd")
+  dueDays   Int      @default(14)
+  account   Account  @relation(fields: [accountId], references: [id])
+}

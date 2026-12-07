@@ -85,13 +85,17 @@ function isIdentifier(name: string): boolean {
 }
 
 /**
- * An optional member's or parameter's union type without the `undefined` its optionality adds, or nothing when its
+ * An optional member's or parameter's union type without the `undefined` its optionality adds (none left for one
+ * declared `never`), or nothing when its
  * annotation writes no type, writes `undefined` itself, or depends on a type parameter, which could be `undefined`.
  */
 export function withoutOptionality(checker: ts.TypeChecker, value: ts.Type, at: ts.Node | undefined): ts.Type[] | undefined {
   const annotation = at && (ts.isPropertySignature(at) || ts.isPropertyDeclaration(at) || ts.isParameter(at)) ? at.type : undefined
-  if (!annotation || !value.isUnion() || value.aliasSymbol) return undefined
+  if (!annotation || value.aliasSymbol) return undefined
   const declared = checker.getTypeFromTypeNode(annotation)
+  // `never` with the `undefined` optionality adds is `undefined` alone: without it, nothing is left.
+  if (declared.flags & ts.TypeFlags.Never) return value.flags & ts.TypeFlags.Undefined ? [] : undefined
+  if (!value.isUnion()) return undefined
   // A union or intersection may hold either in any constituent (`T & U` is generic).
   const undefinedOrGeneric = (item: ts.Type): boolean =>
     Boolean(item.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Instantiable)) ||

@@ -4,7 +4,7 @@ import {describeChange} from '@githubnext/projections-renderer-kit'
 import {ChangeGlyph, ValueChange} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
-import type {ChangeLine} from './change-lines.js'
+import {rowShows, type ChangeLine} from './change-lines.js'
 import {typeChange} from './types.js'
 import type {DatabaseTransition} from './transition.js'
 
@@ -49,7 +49,7 @@ export function ChangeLines({
   wrap: Wrap
 }) {
   return lines.map((line, index) => {
-    const shown = line.after !== undefined && shows(line.after)
+    const shown = rowShows(line, shows)
     const fits = oneLine(slots[index] ?? 0)
     const value = (text: string | undefined) =>
       text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} />

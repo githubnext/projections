@@ -1,0 +1,87 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "storefront",
+      "kind": "module",
+      "label": "storefront"
+    },
+    {
+      "id": "checkout",
+      "kind": "module",
+      "label": "checkout"
+    },
+    {
+      "id": "catalog",
+      "kind": "module",
+      "label": "catalog"
+    },
+    {
+      "id": "ledger-client",
+      "kind": "module",
+      "label": "ledger-client"
+    },
+    {
+      "id": "http-kit",
+      "kind": "module",
+      "label": "http-kit"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "storefront->checkout",
+      "kind": "requires",
+      "from": "storefront",
+      "to": "checkout",
+      "data": {
+        "version": "1.8.0"
+      }
+    },
+    {
+      "id": "storefront->catalog",
+      "kind": "requires",
+      "from": "storefront",
+      "to": "catalog",
+      "data": {
+        "version": "3.2.1"
+      }
+    },
+    {
+      "id": "checkout->ledger-client",
+      "kind": "requires",
+      "from": "checkout",
+      "to": "ledger-client",
+      "data": {
+        "version": "2.4.0"
+      }
+    },
+    {
+      "id": "checkout->http-kit",
+      "kind": "requires",
+      "from": "checkout",
+      "to": "http-kit",
+      "data": {
+        "version": "0.9.4"
+      }
+    },
+    {
+      "id": "catalog->http-kit",
+      "kind": "requires",
+      "from": "catalog",
+      "to": "http-kit",
+      "data": {
+        "version": "0.9.4"
+      }
+    },
+    {
+      "id": "ledger-client->http-kit",
+      "kind": "requires",
+      "from": "ledger-client",
+      "to": "http-kit",
+      "data": {
+        "version": "0.9.4"
+      }
+    }
+  ]
+}

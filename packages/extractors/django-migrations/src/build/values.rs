@@ -38,6 +38,9 @@ pub fn value(expr: &Expr) -> Value {
             }
             Value::Object(called)
         }
+        Expr::List(items) | Expr::Tuple(items) if items.iter().any(|item| matches!(item, Expr::Starred(_))) => {
+            json!({"expression": render(expr)})
+        }
         Expr::List(items) | Expr::Tuple(items) | Expr::Set(items) => Value::Array(items.iter().map(value).collect()),
         Expr::Dict(pairs) if pairs.iter().all(|(key, _)| key.as_str().is_some()) => Value::Object(
             pairs
@@ -46,7 +49,9 @@ pub fn value(expr: &Expr) -> Value {
                 .collect(),
         ),
         Expr::Dict(pairs) => json!({"items": pairs.iter().map(|(k, v)| json!([value(k), value(v)])).collect::<Vec<_>>()}),
-        Expr::Attribute(..) | Expr::Opaque(_) => json!({"expression": render(expr)}),
+        Expr::Attribute(..) | Expr::Sum(..) | Expr::Starred(_) | Expr::Comprehension(_) | Expr::Opaque(_) => {
+            json!({"expression": render(expr)})
+        }
     }
 }
 

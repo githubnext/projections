@@ -7,7 +7,7 @@
 //! mode turns them into one JSON document; extractors choose the mode.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings};
+use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings, tool_failure};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -166,15 +166,12 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
         .collect();
     let mut environment = cx.environment(&granted);
     environment.extend(env);
-    let output = cx.run(helper, &argv, None, &environment).map_err(|error| {
-        let advice = toolchain_advice(&format!("{error:#}")).unwrap_or_else(|| {
-            format!(
-                "Extractor tool {} failed; install the selected ecosystem's required tool explicitly",
-                argv[0]
-            )
-        });
-        error.context(advice)
-    })?;
+    let output = cx
+        .run(helper, &argv, None, &environment)
+        .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
+            Some(advice) => error.context(advice),
+            None => tool_failure(&argv[0], error),
+        })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
 }
 
@@ -271,7 +268,7 @@ mod tests {
     };
 
     use super::*;
-    use projections_extractor_sdk::{Output, testing};
+    use projections_extractor_sdk::{Output, TooMuchOutput, testing};
     use serde_json::json;
     use std::fs;
     use std::path::PathBuf;
@@ -383,6 +380,10 @@ mod tests {
                     } else {
                         r#"{"packages":[]}"#.into()
                     };
+                    if stdout.len() > call.max_stdout {
+                        let (tool, limit, written) = (argv[0].clone(), call.max_stdout, Some(stdout.len()));
+                        return Err(TooMuchOutput { tool, limit, written }.into());
+                    }
                     Ok(Output {
                         stdout,
                         stderr: String::new(),
@@ -531,6 +532,18 @@ mod tests {
         go.failure = Some("go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)");
         let error = format!("{:#}", collect_with(&go, &["HOME"]).unwrap_err());
         assert!(error.starts_with("The module needs Go 1.27.4"), "{error}");
+    }
+
+    #[test]
+    fn a_helper_over_the_output_limit_says_so_and_how_to_raise_it() {
+        let (go, root) = (fake(Some("go1.27.1"), &[("GOMODCACHE", "/m"), ("GOCACHE", "/b")]), scratch());
+        let definition = json!({"id":"go","extractor":"go-example","inputs":{"goPath":FAKE_GO},
+            "execution":{"environment":["GOMODCACHE","GOCACHE"],"maxOutputBytes":10}});
+        let error = format!("{:#}", run_helper(&go.context(&root, definition), "packages", vec![]).unwrap_err());
+        // Over the definition's limit, not a missing tool: `{"packages":[]}` is 15 bytes.
+        assert!(error.contains("limit of 10 bytes") && !error.contains("install"), "{error}");
+        assert!(error.contains("set execution.maxOutputBytes to at least 15"), "{error}");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

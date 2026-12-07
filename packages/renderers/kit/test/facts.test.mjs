@@ -97,7 +97,7 @@ test('a fact that leaves is struck through and said', () => {
   const markup = html(createElement(Fact, {label: 'Container', change: 'removed', emphasis: 0.5}, 'node:22'))
   assert.match(
     markup,
-    /<div class="pk-fact" style="--emphasis:0.5"><dt class="pk-type-label"><del class="pk-value-mark" data-change="removed">/u,
+    /<div class="pk-fact" style="--emphasis:0.5"><dt class="pk-type-label"><del class="pk-value-mark" data-change="removed" data-projections-changed-value="">/u,
   )
   assert.match(markup, /<dd><del class="pk-value-mark" data-change="removed">node:22<\/del><\/dd>/u)
   assert.equal(plain(markup), 'Removed: Containernode:22')
@@ -120,7 +120,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
@@ -191,7 +191,10 @@ test('a selectable value is a part of its unit', () => {
 test('a value change as text has no pills', () => {
   const markup = html(createElement(ValueChange, {before: '8.x', after: '10.x', variant: 'text', code: true}))
   assert.match(html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text', className: 'x'})), /class="pk-value-change x"/u)
-  assert.match(markup, /^<span class="pk-value-change" data-variant="text"><del class="pk-value-mark" data-change="removed">/u)
+  assert.match(
+    markup,
+    /^<span class="pk-value-change" data-variant="text" data-projections-changed-value=""><del class="pk-value-mark" data-change="removed">/u,
+  )
   assert.doesNotMatch(markup, /pk-change-pill/u)
   assert.equal(plain(markup), 'was 8.x→, now 10.x')
 })
@@ -200,7 +203,7 @@ test('one value marks its own change, or is the value alone', () => {
   assert.equal(html(createElement(ValueMark, null, 'a')), 'a')
   assert.equal(
     html(createElement(ValueMark, {change: 'removed', sign: false, emphasis: 0.2}, 'a')),
-    '<del class="pk-value-mark" data-change="removed" style="--emphasis:0.2"><span class="sr-only">Removed: </span>a</del>',
+    '<del class="pk-value-mark" data-change="removed" style="--emphasis:0.2" data-projections-changed-value=""><span class="sr-only">Removed: </span>a</del>',
   )
 })
 
@@ -337,12 +340,13 @@ test("a fold of added or removed cards marks itself as its cards do: a region wh
 
 test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
-  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
-  assert.match(
-    markup,
-    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n<span class="pk-wbr"><\/span>/u,
-  )
+  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines, with no break
+  // opportunity after it: CSS would remove a collapsible line break beside its zero-width space.
+  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\nf/u)
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
+  // Nor after a short word's line break, or at the end of a run that ends in one.
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'follows the\nteam'})), /\n<span class="pk-wbr">/u)
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'the\n  ', next: 'team'})), /pk-wbr/u)
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
 })

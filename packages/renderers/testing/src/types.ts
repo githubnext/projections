@@ -176,6 +176,7 @@ export type ProbeCall =
   | 'accents'
   | 'dashes'
   | 'frames'
+  | 'insets'
   | 'labels'
   | 'pixels'
   | 'lines'
@@ -186,6 +187,8 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'changedValues'
+  | 'labelLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -433,6 +436,15 @@ export interface CoveredFrame {
   gap?: boolean
 }
 
+/** A change region whose text of several lines is drawn against its edge (probe call `insets`). */
+export interface FlushText {
+  /** The region, described. */
+  element: string
+  /** The side its text comes closest to, and how far from the edge's inside it is, in CSS px. */
+  side: 'top' | 'bottom' | 'left'
+  gap: number
+}
+
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */
 export interface HiddenLine {
   /** The lines' entities (or the lines), described. */
@@ -463,6 +475,17 @@ export interface WordBreak {
   text: string
 }
 
+/** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
+export interface LabelLine {
+  /** The entity (or element) holding the name, described. */
+  element: string
+  /** The name and the start of its value, as drawn. */
+  label: string
+  value: string
+  /** How far the middle of the value's first character is below the name's (negative: above), in CSS px. */
+  offset: number
+}
+
 /** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
 export interface KindLineCut {
   /** The entity holding the kind label, described. */
@@ -481,6 +504,8 @@ export interface OffCentreLabel {
   /** The room between its inner top edge and the capitals' top, and between the baseline and its inner bottom edge, in CSS px. */
   above: number
   below: number
+  /** Its text is in a box trimmed to its capitals and baseline (`text-box`, the kit's `pk-label`) already. */
+  trimmed?: boolean
 }
 
 /** A dashed stroke or border on something not marked removed (probe call `dashes`). */
@@ -611,6 +636,7 @@ export type CheckId =
   | 'nested-accents'
   | 'dashes-removed'
   | 'frame-edges'
+  | 'region-insets'
   | 'label-centring'
   | 'centred-pixels'
   | 'link-routes'
@@ -624,6 +650,8 @@ export type CheckId =
   | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
+  | 'changes-shown'
+  | 'label-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

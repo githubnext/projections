@@ -45,6 +45,8 @@ export interface DiffCardLine {
   identifier: boolean
   /** The line's text in runs, each in its own tone. */
   spans: DiffCardSpan[]
+  /** The items whose change the line shows, when they aren't its card (see `FieldLine.of`). */
+  of?: readonly string[]
   /**
    * Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see
    * the SDK's `wrapAttribute`).
@@ -76,7 +78,7 @@ export interface DiffCardInput {
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
-  /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. */
+  /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. */
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */
   status?: readonly StatusPart[] | undefined

@@ -62,13 +62,18 @@ are allowed to access the network. Without `--trust`, a toolchain extractor in a
 workspace runs without the steps it needs: the extraction is approximate and not
 cached, a limitation names the steps that didn't run, and if it fails, the error
 says they didn't run before the extractor's own words. `projections explore`
-marks such a proposal `requiresTrust`, naming the steps in `prepares`. On
-timeout or cancellation, the runner stops the entire process tree. Projections
-reads the environment file from the definition's revision. By default that is
-the commit being examined, just as CI uses each commit's own workflow. When
-`--definition-revision` is set, Projections reads it from that revision instead
-(for example `working-tree`, to try an uncommitted environment on past commits).
-The runner records the steps and keys that ran in
+marks such a proposal `requiresTrust`, naming the steps in `prepares`, and an
+untrusted sweep skips a projection that runs prepare steps, as it skips one
+whose extractor runs repository code: its row's `status` is `trust`, naming the
+steps in `prepares`. On timeout or cancellation, the runner stops the entire
+process tree. Projections reads the environment file from the definition's
+revision. By default that is the commit being examined, just as CI uses each
+commit's own workflow. When `--definition-revision` is set, Projections reads it
+from that revision instead (for example `working-tree`, to try an uncommitted
+environment on past commits). A proposal that isn't adopted yet, which `show`
+and `compare` use when no revision defines the projection, is the working
+tree's, so it runs the working tree's prepare steps, as an adopted definition
+not yet committed does. The runner records the steps and keys that ran in
 `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to

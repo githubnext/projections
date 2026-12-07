@@ -41,7 +41,7 @@ export function breaksWord(previous: string, current: string, next = '', beforeP
 }
 
 /** An element's visible text, in order: its text nodes, less a `<title>` or `<desc>` (a tooltip) and hidden text. */
-function textNodes(root: Element): Text[] {
+export function textNodes(root: Element): Text[] {
   const nodes: Text[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -103,17 +103,35 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
 
 /** HTML text whose lines break only between words: identifiers, and the items of the kit's `ValueList`. */
 const wrapped = `[${identifierAttribute}], .pk-value-item`
+const valueItem = '.pk-value-item'
+
+/**
+ * Whether an element is read as one value: a `ValueList` item not inside another, or an identifier holding no list
+ * items inside no other value read as one. An identifier holding items (a field's value marked as code around its
+ * list, whose items each start a line of their own when stacked) isn't, but what it holds is: its items one by one,
+ * and an identifier beside them.
+ */
+function readAlone(element: Element): boolean {
+  if (element.matches(valueItem)) return !element.parentElement?.closest(valueItem)
+  if (element.querySelector(valueItem)) return false
+  // Inside a value read as one (an item, or an identifier holding no items), it is read with it.
+  for (let around = element.parentElement?.closest(wrapped); around; around = around.parentElement?.closest(wrapped)) {
+    if (around.matches(valueItem) || !around.querySelector(valueItem)) return false
+  }
+  return true
+}
 
 /**
  * Identifiers in HTML (`data-projections-identifier`) and the kit's `ValueList` items, separator included (the
- * outermost of nested ones), that the browser wraps onto more lines, each line break between two characters found
- * from where the characters are drawn. A separator alone on its line is reported too (`loneSeparators`).
+ * outermost of nested ones, each item of a list on its own), that the browser wraps onto more lines, each line break
+ * between two characters found from where the characters are drawn. A separator alone on its line is reported too
+ * (`loneSeparators`).
  */
 function htmlBreaks(root: Element): WordBreak[] {
   const found: WordBreak[] = []
   const range = document.createRange()
   for (const element of root.querySelectorAll(wrapped)) {
-    if (element.closest('svg') || element.parentElement?.closest(wrapped) || !visible(element)) continue
+    if (element.closest('svg') || !readAlone(element) || !visible(element)) continue
     range.selectNodeContents(element)
     const tops = new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top)))
     if (tops.size < 2) continue

@@ -1,10 +1,12 @@
 //! The part of Python a migration module is written in, read without Python:
-//! imports, classes and the assignments in their bodies, whose values are
-//! literals, names, attribute paths and calls. Anything else (an operator, a
-//! lambda, a comprehension, an f-string) is kept as its source text, never
-//! evaluated.
+//! imports, top-level assignments, classes and the assignments in their
+//! bodies, whose values are literals, names, attribute paths and calls, and
+//! the forms a list of operations is built with (`a + b`, a starred item, a
+//! list comprehension). Anything else (another operator, a lambda, an
+//! f-string) is kept as its source text, never evaluated.
 
 mod atoms;
+mod comprehensions;
 mod imports;
 mod lex;
 mod parser;
@@ -36,8 +38,63 @@ pub enum Expr {
     Tuple(Vec<Expr>),
     Set(Vec<Expr>),
     Dict(Vec<(Expr, Expr)>),
+    /// `a + b + …`: its operands, and its source text.
+    Sum(Vec<Expr>, String),
+    /// `*items` in a list or tuple, which unpacks into it.
+    Starred(Box<Expr>),
+    /// `[element for name in iterable if condition …]`.
+    Comprehension(Box<Comprehension>),
     /// Anything else, as its source text.
     Opaque(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Comprehension {
+    pub element: Expr,
+    pub clauses: Vec<Clause>,
+    /// The source text.
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Clause {
+    /// `for target in iterable`.
+    For(Target, Expr),
+    If(Condition),
+}
+
+/// What a comprehension's `for` binds each item to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    /// `for name in …`: the item.
+    Name(String),
+    /// `for a, b in …` or `for (a,) in …`: the item's parts, one name each.
+    Unpack(Vec<String>),
+}
+
+impl Target {
+    pub fn names(&self) -> &[String] {
+        match self {
+            Target::Name(name) => std::slice::from_ref(name),
+            Target::Unpack(names) => names,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Condition {
+    /// `left == right`, `!=`, `in` or `not in`.
+    Compare(Expr, Comparison, Expr),
+    /// Any other condition, as its source text.
+    Opaque(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Comparison {
+    Equal,
+    NotEqual,
+    In,
+    NotIn,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,10 +138,12 @@ impl Expr {
         }
     }
 
-    /// The items of a list, tuple or set.
+    /// The items of a list, tuple or set; `None` for one a starred item unpacks into.
     pub fn items(&self) -> Option<&[Expr]> {
         match self {
-            Expr::List(items) | Expr::Tuple(items) | Expr::Set(items) => Some(items),
+            Expr::List(items) | Expr::Tuple(items) | Expr::Set(items) if !items.iter().any(|item| matches!(item, Expr::Starred(_))) => {
+                Some(items)
+            }
             _ => None,
         }
     }
@@ -94,11 +153,17 @@ impl Expr {
     }
 }
 
-/// A module: what its imports bind, and its classes' assignments.
+/// A module: what its imports bind, its top-level assignments and its classes' assignments.
 #[derive(Debug, Default)]
 pub struct Module {
     /// Each name an import binds, and the dotted path it binds it to.
     pub imports: BTreeMap<String, String>,
+    /// The module's own `name = value` statements at its top level, in
+    /// order, with their lines; those it couldn't read are left out.
+    pub assignments: Vec<(String, Expr, usize)>,
+    /// The names other statements may rebind or change (`OPS += …`,
+    /// `OPS.append(…)`, an assignment in an `if` block), with their lines.
+    pub changes: Vec<(String, usize)>,
     pub classes: Vec<Class>,
 }
 
@@ -121,6 +186,23 @@ impl Class {
 }
 
 impl Module {
+    /// The value the top-level assignment to `name` last gave it before `line`.
+    pub fn value(&self, name: &str, line: usize) -> Option<(&Expr, usize)> {
+        self.assignments
+            .iter()
+            .rev()
+            .find(|(key, _, at)| key == name && *at < line)
+            .map(|(_, value, at)| (value, *at))
+    }
+
+    /// The line of a statement that may change `name` after line `after` and before line `before`.
+    pub fn changed(&self, name: &str, after: usize, before: usize) -> Option<usize> {
+        self.changes
+            .iter()
+            .find(|(key, at)| key == name && *at > after && *at < before)
+            .map(|(_, at)| *at)
+    }
+
     /// The dotted path a name or attribute path refers to: its first name
     /// through the module's imports.
     pub fn dotted(&self, expr: &Expr) -> Option<String> {
@@ -133,9 +215,9 @@ impl Module {
 }
 
 /// Reads `source` (at `path`, in the package `package`, against which
-/// relative imports resolve): its imports and its top-level classes with the
-/// assignments in their bodies. Functions and other statements are passed
-/// over unread.
+/// relative imports resolve): its imports, its top-level assignments and its
+/// top-level classes with the assignments in their bodies. Functions and
+/// other statements are passed over unread.
 pub fn parse(source: &str, path: &str, package: &str) -> Result<Module> {
     let lines = tokenize(source, path)?;
     let mut module = Module::default();
@@ -157,10 +239,104 @@ pub fn parse(source: &str, path: &str, package: &str) -> Result<Module> {
                 }
                 module.classes.push(class(line, &lines[body_start..index], source, path)?);
             }
+            (Kind::Name, "def" | "async") | (Kind::Op, "@") => {}
+            // A block may rebind or change any name its statements do.
+            (Kind::Name, "if" | "elif" | "else" | "for" | "while" | "try" | "except" | "finally" | "with" | "match") => {
+                module.changes.extend(touched(line));
+                while index < lines.len() && lines[index].indent > 0 {
+                    module.changes.extend(touched(&lines[index]));
+                    index += 1;
+                }
+            }
+            // A module-level value a class may name; one that can't be read only changes what it names.
+            (Kind::Name, _) => match assignment(line, source, path) {
+                Ok(Some(assignment)) => module.assignments.push(assignment),
+                _ => module.changes.extend(touched(line)),
+            },
             _ => {}
         }
     }
     Ok(module)
+}
+
+/// The names a statement may rebind or change, with its line: those it
+/// assigns to (`a = b = …`, `a += …`, `a[0] = …`), deletes or loops over,
+/// and one whose method it calls (`a.append(…)`).
+fn touched(line: &Line) -> Vec<(String, usize)> {
+    let tokens = &line.tokens;
+    let at = tokens[0].line;
+    let names = |tokens: &[lex::Token]| -> Vec<(String, usize)> {
+        tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Name)
+            .map(|t| (t.text.clone(), at))
+            .collect()
+    };
+    match tokens[0].text.as_str() {
+        "del" => return names(&tokens[1..]),
+        "for" | "async" => {
+            let end = tokens
+                .iter()
+                .position(|t| t.kind == Kind::Name && t.text == "in")
+                .unwrap_or(tokens.len());
+            return names(&tokens[..end]);
+        }
+        _ => {}
+    }
+    // The targets before the last assignment at the statement's own depth.
+    let mut depth = 0usize;
+    let mut last = None;
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != Kind::Op {
+            continue;
+        }
+        match token.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "==" | "<=" | ">=" | "!=" => {}
+            text if depth == 0 && text.ends_with('=') => last = Some(index),
+            _ => {}
+        }
+    }
+    let mut touched = last.map_or_else(Vec::new, |last| names(&tokens[..last]));
+    if tokens[0].kind == Kind::Name && tokens.get(1).is_some_and(|t| t.kind == Kind::Op && t.text == ".") {
+        touched.push((tokens[0].text.clone(), at));
+    }
+    touched
+}
+
+/// A `name = value` statement's name, value and line; `None` for another statement.
+fn assignment(line: &Line, source: &str, path: &str) -> Result<Option<(String, Expr, usize)>> {
+    let tokens = &line.tokens;
+    let (Some(target), Some(equals)) = (tokens.first(), tokens.get(1)) else {
+        return Ok(None);
+    };
+    if target.kind != Kind::Name || equals.kind != Kind::Op || equals.text != "=" {
+        return Ok(None);
+    }
+    let mut parser = Parser {
+        tokens: &tokens[2..],
+        position: 0,
+        source,
+        path,
+    };
+    let value = parser.expression()?;
+    if parser.position < parser.tokens.len() {
+        // `a = b, c`: a tuple without brackets.
+        let mut items = vec![value];
+        while parser.peek_op(",") {
+            parser.position += 1;
+            if parser.peek().is_none() {
+                break;
+            }
+            items.push(parser.expression()?);
+        }
+        if parser.position < parser.tokens.len() {
+            bail!("{path}:{}: can't read the assignment to {}", target.line, target.text);
+        }
+        return Ok(Some((target.text.clone(), Expr::Tuple(items), target.line)));
+    }
+    Ok(Some((target.text.clone(), value, target.line)))
 }
 
 fn class(header: &Line, body: &[Line], source: &str, path: &str) -> Result<Class> {
@@ -170,37 +346,9 @@ fn class(header: &Line, body: &[Line], source: &str, path: &str) -> Result<Class
     // The class body's own statements, at its first line's indentation; a method's body is deeper.
     let indent = body.first().map_or(0, |line| line.indent);
     for line in body.iter().filter(|line| line.indent == indent) {
-        let tokens = &line.tokens;
-        let (Some(target), Some(equals)) = (tokens.first(), tokens.get(1)) else {
-            continue;
-        };
-        if target.kind != Kind::Name || equals.kind != Kind::Op || equals.text != "=" {
-            continue;
+        if let Some(assignment) = assignment(line, source, path)? {
+            assignments.push(assignment);
         }
-        let mut parser = Parser {
-            tokens: &tokens[2..],
-            position: 0,
-            source,
-            path,
-        };
-        let value = parser.expression()?;
-        if parser.position < parser.tokens.len() {
-            // `a = b, c`: a tuple without brackets.
-            let mut items = vec![value];
-            while parser.peek_op(",") {
-                parser.position += 1;
-                if parser.peek().is_none() {
-                    break;
-                }
-                items.push(parser.expression()?);
-            }
-            if parser.position < parser.tokens.len() {
-                bail!("{path}:{}: can't read the assignment to {}", target.line, target.text);
-            }
-            assignments.push((target.text.clone(), Expr::Tuple(items), target.line));
-            continue;
-        }
-        assignments.push((target.text.clone(), value, target.line));
     }
     Ok(Class {
         name,

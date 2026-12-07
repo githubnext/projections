@@ -14,7 +14,7 @@ import {
 } from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {columnChanges, keyChanges, referentialAction} from '../node_modules/.cache/test/change-lines.js'
+import {columnChanges, keyChanges, referentialAction, rowShows} from '../node_modules/.cache/test/change-lines.js'
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
@@ -73,12 +73,18 @@ test('each fact filters to the rows it names and carries its icon', async () => 
   )
 })
 
+test("only what the row draws is left to it: another field's value that reads the same is still shown", () => {
+  const shows = value => value === 'plan'
+  assert.equal(rowShows({key: 'label', word: 'Renamed', before: 'tier', after: 'plan'}, shows), true)
+  assert.equal(rowShows({key: 'field-default', word: 'Default changed', before: 'free', after: 'plan'}, shows), false)
+})
+
 test('column changes are stated only where the data supports them', async () => {
   assert.deepEqual(columnChanges(change(column({type: 'Int', nullable: true}), column({type: 'Int', nullable: false}))), [
-    {key: 'nullable', word: 'Made required'},
+    {key: 'nullable', word: 'Made required', before: 'Int?', after: 'Int'},
   ])
   assert.deepEqual(columnChanges(change(column({type: 'Int'}), column({type: 'Int', nullable: true}))), [
-    {key: 'nullable', word: 'Made optional'},
+    {key: 'nullable', word: 'Made optional', before: 'Int', after: 'Int?'},
   ])
   assert.deepEqual(columnChanges(change(column({type: 'Int'}, 'a'), column({type: 'BigInt'}, 'b'))), [
     {key: 'label', word: 'Renamed', before: 'a', after: 'b'},
@@ -92,12 +98,18 @@ test('column changes are stated only where the data supports them', async () => 
     [{key: 'type', word: 'Type changed', before: 'CharField', after: 'SlugField'}],
   )
   assert.deepEqual(columnChanges(change(column({type: 'Int', check: null}), column({type: 'Int', check: 'x > 0'}))), [
-    {key: 'fields', word: 'check changed'},
+    {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
+  // Values that read alike though they differ are told apart as JSON.
+  assert.deepEqual(columnChanges(change(column({type: 'String', default: null}), column({type: 'String', default: 'null'}))), [
+    {key: 'field-default', word: 'Default changed', before: 'null', after: '"null"'},
+  ])
 
   const cleanup = await modelOf('cleanup')
-  assert.deepEqual(columnChanges(row(cleanup, 'column:Customers.BillingEmail')), [{key: 'nullable', word: 'Made required'}])
+  assert.deepEqual(columnChanges(row(cleanup, 'column:Customers.BillingEmail')), [
+    {key: 'nullable', word: 'Made required', before: 'character varying(320)?', after: 'character varying(320)'},
+  ])
   assert.deepEqual(columnChanges(row(cleanup, 'column:Invoices.Number')), [
     {key: 'type', word: 'Type changed', before: 'character varying(64)', after: 'character varying(128)'},
   ])
@@ -160,7 +172,9 @@ test('the diff keeps removed things where they were and marks links by revision'
     [['table:Users', 'removed']],
   )
   const billing = cleanup.tables.flatMap(table => table.columns).find(item => item.change.id === 'column:Customers.BillingEmail')
-  assert.deepEqual(billing.lines, [{key: 'nullable', word: 'Made required'}])
+  assert.deepEqual(billing.lines, [
+    {key: 'nullable', word: 'Made required', before: 'character varying(320)?', after: 'character varying(320)'},
+  ])
 
   const prisma = createDatabaseDiff(await modelOf('prisma-shop'), {available: 1300}).frame
   const status = prisma.tables.find(table => table.change.id === 'enum:OrderStatus')

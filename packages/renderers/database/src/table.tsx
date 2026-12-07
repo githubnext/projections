@@ -1,6 +1,6 @@
 import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold, isMassFold} from '@githubnext/projections-renderer-kit'
 import {ChangeStatus, StatusNotice, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
@@ -89,6 +89,7 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
       className={`database-column database-row database-value${marked.className}`}
       style={{top, height, opacity, ...marked.style}}
       {...marked.attributes}
+      {...(diff && ['added', 'removed'].includes(classifyChange(column)) ? changedValue : {})}
     >
       <span className="database-key" />
       <span className="database-rowtext">

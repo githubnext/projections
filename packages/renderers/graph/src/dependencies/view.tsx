@@ -1,12 +1,21 @@
 import {useEffect, useMemo, useState} from 'react'
-import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
+import {
+  countText,
+  entityKindLine,
+  fieldLines,
+  statusGlyphs,
+  statusIcons,
+  stepEmphasis,
+  type StatusPart,
+} from '@githubnext/projections-renderer-kit'
 import {GraphCanvas, graphCanvasControls, useSummaryNouns, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
-import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
-import {shownVersionOf, versionStatus} from './versions.js'
+import {isCollapseCard, isRootEntity, isTransitiveSummary, summaryOwner} from './kinds.js'
+import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
 
@@ -155,7 +164,7 @@ export function DependencyGraph(props: RendererProps) {
         return diff ? bumpStatus(node) : versionStatus(node)
       }}
       holdsChanges={id => view.held.has(id)}
-      changedFields={rootChanges}
+      changedFields={packageFields}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}
@@ -163,6 +172,26 @@ export function DependencyGraph(props: RendererProps) {
       source={model}
     />
   )
+}
+
+/** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
+const shortCommit = (value: string) => (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value) ? value.slice(0, 12) : value)
+
+/**
+ * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated
+ * as Git abbreviates it), on its card, and what changed about a workspace member or project itself (`rootChanges`). A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
+ * it (a resolved URL, an integrity hash) would only repeat it.
+ */
+function packageFields(row: EntityChange<Entity>) {
+  // A workspace member or project says what changed about it itself (`rootChanges`).
+  const entity = row.after ?? row.before
+  if (entity && isRootEntity(entity)) return rootChanges(row)
+  if (shownVersionOf(row.before) !== shownVersionOf(row.after)) return undefined
+  return fieldLines(row, {exclude: ['version', declaredRangeKey]}).map(line => ({
+    ...line,
+    before: shortCommit(line.before),
+    after: shortCommit(line.after),
+  }))
 }
 
 function shows(view: DependencyView, id: string) {

@@ -51,15 +51,29 @@ pub(super) fn explain(unprepared: Option<&str>, error: anyhow::Error) -> anyhow:
 
 impl Runner {
     /// Whether this run reads past its environment's prepare steps: an untrusted toolchain extraction whose
-    /// definition's environment (`program`'s) declares steps it runs. Its result is never read from the cache, which
-    /// may hold one made with them, or before they were declared.
+    /// definition's environment (`program`'s) declares steps it runs. Its result is never read from
+    /// the cache, which may hold one made with them, or before they were declared.
     pub(super) fn skips_preparation(&self, program: &Revision, definition: &serde_json::Value, files_only: bool) -> anyhow::Result<bool> {
+        Ok(!self.skipped_steps(program, definition, files_only)?.is_empty())
+    }
+
+    /// The IDs of the prepare steps an untrusted run of `definition`, from `program`, would need and skips: none when
+    /// it is trusted, only reads files, or its environment declares none it runs.
+    pub(super) fn skipped_steps(
+        &self,
+        program: &Revision,
+        definition: &serde_json::Value,
+        files_only: bool,
+    ) -> anyhow::Result<Vec<String>> {
         if self.trust || files_only {
-            return Ok(false);
+            return Ok(Vec::new());
         }
-        Ok(self
-            .environment_of(program)?
-            .is_some_and(|environment| !crate::environment::selected(definition, &environment.prepare).is_empty()))
+        Ok(self.environment_of(program)?.map_or_else(Vec::new, |environment| {
+            crate::environment::selected(definition, &environment.prepare)
+                .iter()
+                .map(|step| step.id.clone())
+                .collect()
+        }))
     }
 }
 

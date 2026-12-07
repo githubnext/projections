@@ -22,6 +22,11 @@ export interface FieldLine {
    * rather than the two lists whole, where one changed item hides among the rest.
    */
   members?: ListMembers
+  /**
+   * The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see
+   * `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`).
+   */
+  of?: readonly string[]
 }
 
 /** The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order. */
@@ -67,6 +72,17 @@ export function listMembers(before: unknown, after: unknown): ListMembers | unde
   const lost = new Set(was.extra)
   if (now.extra.some(member => lost.has(member))) return undefined
   return now.extra.length || was.extra.length ? {added: now.extra, removed: was.extra} : undefined
+}
+
+/**
+ * A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
+ * (`false` and `"false"`, `1` and `"1"`), so the line still shows the change.
+ */
+export function formatChange(before: unknown, after: unknown): {before: string; after: string} {
+  const [was, now] = [formatValue(before), formatValue(after)]
+  if (was !== now) return {before: was, after: now}
+  const json = (value: unknown, written: string) => (value === undefined ? written : JSON.stringify(value))
+  return {before: json(before, was), after: json(after, now)}
 }
 
 /** An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`. */
@@ -119,7 +135,7 @@ export function fieldLines(
     }
     return leafChanges(of(before), of(after), '')
       .filter(change => !exclude.has(change.key.split(/[.[]/u)[0]!))
-      .map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
+      .map(change => ({key: change.key, ...formatChange(change.before, change.after)}))
   }
   // Only `data` fields unless `fields` names the entity's own: a `data.label` stays a field, never the entity's label.
   const compared = options.fields
@@ -129,6 +145,6 @@ export function fieldLines(
     .filter(change => !exclude.has(change.key))
     .map(change => {
       const members = listMembers(change.before, change.after)
-      return {key: change.key, before: formatValue(change.before), after: formatValue(change.after), ...(members ? {members} : {})}
+      return {key: change.key, ...formatChange(change.before, change.after), ...(members ? {members} : {})}
     })
 }

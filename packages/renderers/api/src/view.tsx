@@ -1,21 +1,22 @@
-import {useEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
+import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, listCap, statusParts} from '@githubnext/projections-renderer-kit'
+import {changeMark, foldList, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
   EmptyDomain,
   Fold,
+  Group,
   Identifier,
   Notice,
   Prose,
-  useFolds,
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
+import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -150,6 +151,42 @@ function Declaration({
 }
 
 /**
+ * The Changes scope's folds of a list drawn in sections (kit `useFolds`, run by run): each run of declarations it
+ * doesn't show folds within its section, never across two, and a fold opens by its first declaration's ID until the
+ * scope shows something else.
+ */
+function useSectionFolds(
+  items: readonly EntityChange<Entity>[],
+  sectionOf: (row: EntityChange<Entity>) => SectionId,
+  scope: Pick<ChangesScope, 'shown'> | undefined,
+): {entries: Folded<EntityChange<Entity>>[]; expand: (key: string) => void; collapse: (key: string) => void} {
+  const shownKey = scope ? [...scope.shown].toSorted().join('\n') : ''
+  const [expanded, setExpanded] = useState<{key: string; folds: ReadonlySet<string>}>({key: shownKey, folds: new Set()})
+  const folds = expanded.key === shownKey ? expanded.folds : new Set<string>()
+  const toggle = useCallback(
+    (fold: string, open: boolean) =>
+      setExpanded(previous => {
+        const next = new Set(previous.key === shownKey ? previous.folds : [])
+        if (open) next.add(fold)
+        else next.delete(fold)
+        return {key: shownKey, folds: next}
+      }),
+    [shownKey],
+  )
+  const expand = useCallback((fold: string) => toggle(fold, true), [toggle])
+  const collapse = useCallback((fold: string) => toggle(fold, false), [toggle])
+  const entries = sectionOrder.flatMap(id =>
+    foldList(
+      items.filter(row => sectionOf(row) === id),
+      row => row.id,
+      scope?.shown,
+      folds,
+    ),
+  )
+  return {entries, expand, collapse}
+}
+
+/**
  * Exported declarations, one row each. In `diff` mode every declaration of
  * both revisions is listed once, in ID order (past the limit, drawing its
  * changes first), with its signature diff and its change status; otherwise (an extraction, or a
@@ -176,11 +213,16 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const compatibility = useMemo(() => (init.mode === 'comparison' ? compatibilityOf(init.comparison.metadata) : undefined), [init])
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
+  // Each declaration's section (Routes, the other declarations, Security schemes), by its outermost container's kind.
+  const sections = useMemo(() => ({before: declarationSections(model.before), after: declarationSections(model.after)}), [model])
+  const sectionOf = useCallback((row: EntityChange<Entity>) => rowSection(row, sections, diff ? undefined : side), [sections, diff, side])
   const all = useMemo(() => {
-    // Every row stays in order: under the Changes scope, which folds what it doesn't show, and past the limit.
+    // Every row stays in order, section by section: under the Changes scope, which folds what it doesn't show, and past
+    // the limit.
     const ordered = diff ? breakingFirst(comparisonRows(model), compatibility) : revisionRows(model, side)
-    return breakingOnly ? ordered.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : ordered
-  }, [model, diff, side, compatibility, breakingOnly])
+    const listed = breakingOnly ? ordered.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : ordered
+    return sectionOrder.flatMap(id => listed.filter(row => sectionOf(row) === id))
+  }, [model, diff, side, compatibility, breakingOnly, sectionOf])
   // What the view presents (the Changes scope's, or every row) and, past the limit, what it draws of it: every change,
   // each with the declarations containing it, however many, then the rest up to the limit (kit `listCap`), so the
   // limit only ever leaves out declarations that didn't change.
@@ -196,7 +238,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   }, [scope, drawnIds])
   const rows = presented.filter(row => drawnIds.has(row.id))
   const scopeTotal = presented.length
-  const folded = useFolds(shownScope ? all : rows, row => row.id, shownScope)
+  const folded = useSectionFolds(shownScope ? all : rows, sectionOf, shownScope)
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
   const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
@@ -215,72 +257,102 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
   const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
   const compact = entries.filter(entry => entry.type === 'item').length > compactRows
-  return (
-    <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style}>
-      <div className="api-panel pk-frame" data-projections-content="">
-        {compatibility && <CompatibilityNotices compatibility={compatibility} />}
-        <Notice shown={drawn} total={total} noun={noun(all, total)} />
-        {/* Folded wholly (a pane whose declarations are all context elsewhere), a pane still lists its folds. */}
-        {!(shownScope ? all.length : rows.length) ? (
-          breakingOnly ? (
-            <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
-          ) : (
-            <EmptyDomain title="No declarations">
-              {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
-            </EmptyDomain>
-          )
-        ) : (
-          // Without a classification, a comparison's status is a column beside the signature, not a line under it.
-          <div
-            className="api-declarations"
-            {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
-            {...(compact ? {'data-density': 'compact'} : {})}
-          >
-            {entries.map(entry => {
-              if (entry.type === 'fold') {
-                return (
-                  <Fold
-                    key={`fold:${entry.key}`}
-                    count={entry.items.length}
-                    noun={noun(entry.items, entry.items.length)}
-                    open={entry.open}
-                    onToggle={() => (entry.open ? collapse : expand)(entry.key)}
-                  />
-                )
-              }
-              const row = entry.item
-              const common = {row, comparing, selected: selectedId === row.id, onSelect, compatibility, diff, names, compact}
-              if (diff) {
-                return (
-                  <Declaration
-                    key={row.id}
-                    {...common}
-                    entity={(row.after ?? row.before)!}
-                    previous={row.after && row.before}
-                    emphasis={emphasisOf(row)}
-                  >
-                    <div className="api-signature-line">
-                      <DiffSignature row={row} />
-                      <Attributes row={row} emphasized={emphasisOf(row) > 0} />
-                    </div>
-                    <DataChanges row={row} emphasis={emphasisOf(row)} />
-                  </Declaration>
-                )
-              }
-              // A held pane's emphasis is the host's highlighting of its own changes (`props.emphasis` knows the pane).
-              const emphasis = emphasisOf(row)
-              return (
-                <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis} side={side}>
-                  <div className="api-signature-line">
-                    <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
-                    <Attributes row={row} side={side} emphasized={emphasis > 0} />
-                  </div>
-                </Declaration>
-              )
-            })}
+  const sectionOfEntry = (entry: Folded<EntityChange<Entity>>): SectionId => {
+    const first = entry.type === 'item' ? entry.item : entry.items[0]
+    return first ? sectionOf(first) : 'declarations'
+  }
+  // The drawn entries, section by section, each section with what it lists: every row of it, folded or not.
+  const groups = sectionOrder.flatMap(id => {
+    const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
+    if (!inSection.length) return []
+    const listed = all.filter(row => sectionOf(row) === id)
+    // Its title says what the section holds in what is shown (a pane's revision, or both in the diff), whatever
+    // **Breaking only** leaves of it.
+    const entities = model.entities
+      .filter(row => (diff || row[side]) && sectionOf(row) === id)
+      .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
+    // As the summary bar counts them: the declarations of the revision shown (After in the diff).
+    const count = listed.filter(row => row[side]).length
+    // The definition's noun for what it lists, when it has one: the section's title already says the rest.
+    const named = noun(listed, count)
+    const meta = `${count.toLocaleString(props.locale)}${/^declarations?$/u.test(named) ? '' : ` ${named}`}`
+    return [{section: apiSection(id, entities), entries: inSection, meta}]
+  })
+  const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
+  const row = (entry: Folded<EntityChange<Entity>>) => {
+    if (entry.type === 'fold') {
+      return (
+        <Fold
+          key={`fold:${entry.key}`}
+          count={entry.items.length}
+          noun={noun(entry.items, entry.items.length)}
+          open={entry.open}
+          onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+        />
+      )
+    }
+    const item = entry.item
+    const common = {row: item, comparing, selected: selectedId === item.id, onSelect, compatibility, diff, names, compact}
+    if (diff) {
+      return (
+        <Declaration
+          key={item.id}
+          {...common}
+          entity={(item.after ?? item.before)!}
+          previous={item.after && item.before}
+          emphasis={emphasisOf(item)}
+        >
+          <div className="api-signature-line">
+            <DiffSignature row={item} />
+            <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
-        )}
-      </div>
+          <DataChanges row={item} emphasis={emphasisOf(item)} />
+        </Declaration>
+      )
+    }
+    // A held pane's emphasis is the host's highlighting of its own changes (`props.emphasis` knows the pane).
+    const emphasis = emphasisOf(item)
+    return (
+      <Declaration key={item.id} {...common} entity={item[side]!} emphasis={emphasis} side={side}>
+        <div className="api-signature-line">
+          <RevisionSignature row={item} side={side} emphasized={emphasis > 0} />
+          <Attributes row={item} side={side} emphasized={emphasis > 0} />
+        </div>
+      </Declaration>
+    )
+  }
+  return (
+    <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style} data-projections-content="">
+      {notices && (
+        <div className="api-panel pk-frame">
+          {compatibility && <CompatibilityNotices compatibility={compatibility} />}
+          <Notice shown={drawn} total={total} noun={noun(all, total)} />
+        </div>
+      )}
+      {/* Folded wholly (a pane whose declarations are all context elsewhere), a pane still lists its folds. */}
+      {!(shownScope ? all.length : rows.length) ? (
+        breakingOnly ? (
+          <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
+        ) : (
+          <EmptyDomain title="No declarations">
+            {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
+          </EmptyDomain>
+        )
+      ) : (
+        // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
+        // column beside the signature, not a line under it.
+        groups.map(({section, entries: sectionEntries, meta}) => (
+          <Group key={section.id} title={section.title} icon={section.icon} meta={meta} className="api-section">
+            <div
+              className="api-declarations"
+              {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
+              {...(compact ? {'data-density': 'compact'} : {})}
+            >
+              {sectionEntries.map(row)}
+            </div>
+          </Group>
+        ))
+      )}
     </div>
   )
 }

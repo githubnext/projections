@@ -426,6 +426,14 @@
 .pk .pk-group > .pk-table-frame::before {
   content: none;
 }
+/*
+ * The table sits under the group's paint, in the stacking context its frame makes (`isolation`): its rows reach the
+ * group's edge, and browsers paint an outline under a positioned box, so the heading would cover the ring of a group
+ * that presents an item (`Group` with `id`) where it runs along the group's sides.
+ */
+.pk .pk-group > .pk-table-frame {
+  z-index: -1;
+}
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-cell:first-child,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-status:last-child {

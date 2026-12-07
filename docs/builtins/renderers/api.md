@@ -50,12 +50,23 @@ Built-in extractors that use it by default:
 
 ## What it draws
 
-Each declaration gets one row, sorted by ID. The left side shows the
-declaration's label in bold, with its qualified name underneath when it's nested
-(for example `Response.headers`, built from its enclosing declarations—or its
-readable ID if two declarations would otherwise share a name). Its signature
-(`data.signature`) sits to the right, or stacks underneath in narrow frames;
-entities without a signature show their kind instead.
+Declarations are grouped into sections, each a titled panel whose header starts
+with a muted icon for what it holds: **Routes** (a globe) holds an HTTP API's
+operations and webhooks (`openapi-spec`), a Rails application's routes
+(`rails-routes`) or a Phoenix router's (`phoenix-routes`). The other
+declarations come next, with a code icon, titled **Components** when they are
+all an OpenAPI document's schemas, parameters and responses and **Declarations**
+otherwise. **Security schemes** (a key) come last. A nested declaration stays in
+its outermost container's section, so a schema's properties stay with the
+schema. The header also shows how many declarations the section has. A view with
+only one kind of declaration, such as a library's public API, has one section.
+
+Within a section, each declaration gets one row, sorted by ID. The left side
+shows the declaration's label in bold, with its qualified name underneath when
+it's nested (for example `Response.headers`, built from its enclosing
+declarations—or its readable ID if two declarations would otherwise share a
+name). Its signature (`data.signature`) sits to the right, or stacks underneath
+in narrow frames; entities without a signature show their kind instead.
 
 After the signature come the declaration's attributes (`data.attributes`), such
 as an HTTP operation's security or a vendor extension, each a muted name and its

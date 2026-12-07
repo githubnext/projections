@@ -17,6 +17,10 @@ pub(crate) struct Method<'a> {
     pub local: bool,
     /// The file declaring it.
     pub file: &'a str,
+    /// An expression-bodied property (`string Name => service.Entry.Name;`), read when its receiver's member is.
+    pub property: bool,
+    /// The element names of the tuple type it returns (`(string Name, bool SendsMail)`), which name what it returns.
+    pub tuple: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -28,6 +32,8 @@ pub(crate) enum Body<'a> {
 #[derive(Clone, Debug)]
 pub(crate) struct Parameter {
     pub name: String,
+    /// Its type as written (`MonolithService`, `IResourceBuilder<T>`); empty when it has none (a lambda's).
+    pub type_text: String,
     /// `this`: the receiver of an extension method.
     pub receiver: bool,
     pub default: Option<Expr>,
@@ -123,6 +129,49 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
         body,
         local: false,
         file: "",
+        property: false,
+        tuple: Vec::new(),
+    })
+}
+
+/// The expression-bodied property a statement declares (`internal string Name => service.Entry.Name`), if it
+/// declares one.
+pub(crate) fn property<'a>(tokens: &[Token]) -> Option<Method<'a>> {
+    let first = tokens.first()?;
+    if NOT_METHODS.iter().any(|word| first.keyword(word)) {
+        return None;
+    }
+    let arrow = find(tokens, "=>")?;
+    let name = tokens.get(arrow.checked_sub(1)?)?.ident()?;
+    let before = &tokens[..arrow - 1];
+    let last = before.last()?;
+    if !(last.kind == Kind::Ident || last.is(">") || last.is("]") || last.is("?") || last.is(")"))
+        || before.iter().any(|t| t.is("=") || t.is("=>"))
+    {
+        return None;
+    }
+    // A tuple type names its elements: `(string Name, bool SendsMail) Entry`.
+    let tuple = before
+        .iter()
+        .position(|t| t.is("("))
+        .and_then(|open| Some((open, closing(before, open)?)))
+        .map(|(open, close)| {
+            parameters(&before[open + 1..close])
+                .into_iter()
+                .filter_map(|element| element.last()?.ident().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(Method {
+        name: name.to_owned(),
+        generics: Vec::new(),
+        parameters: Vec::new(),
+        returns_void: false,
+        body: Body::Expression(expression(&tokens[arrow + 1..])),
+        local: false,
+        file: "",
+        property: true,
+        tuple,
     })
 }
 
@@ -207,8 +256,15 @@ fn parameter(tokens: &[Token]) -> Option<Parameter> {
         None => (tokens, None),
     };
     let name = declaration.last()?.ident()?.to_owned();
+    let modifiers = ["this", "ref", "in", "out", "params", "scoped", "readonly"];
+    let type_tokens: Vec<Token> = declaration[..declaration.len() - 1]
+        .iter()
+        .filter(|t| !modifiers.iter().any(|word| t.keyword(word)))
+        .cloned()
+        .collect();
     Some(Parameter {
         name,
+        type_text: super::expr::text(&type_tokens),
         receiver: declaration.first().is_some_and(|t| t.keyword("this")),
         default,
     })

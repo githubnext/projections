@@ -471,3 +471,62 @@ fn conditional_compilation_branches_are_each_their_own() {
     let edge = relationship(&head, "references", &id("api"), &id(sqlite)).unwrap()["id"].clone();
     assert_eq!(status(&comparison, "relationships", |item| item == &edge), "added");
 }
+
+/// `catalogs` is an AppHost before and after a refactor that moves its resources into helpers: an enum of services
+/// whose names an extension property's `switch` gives, added by a lambda `ToDictionary` runs for each member, a
+/// database named from an engine's catalog, and custom resources (`AddResource(new GroupResource(name))`). Every name
+/// is known statically, so the refactor draws no resource added or removed.
+#[test]
+fn names_from_catalogs_lambdas_and_custom_resources() {
+    let base = extract("catalogs/before");
+    let head = extract("catalogs/after");
+    let id = |name: &str| format!("AppHost:{name}");
+    let labels = |extraction: &Value| -> Vec<String> {
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] != "app-host")
+            .map(|e| e["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let expected = [
+        "api",
+        "identity",
+        "mail",
+        "postgres",
+        "postgres-password",
+        "postgres-vault",
+        "seeder",
+        "services",
+        "tools",
+        "web",
+    ];
+    assert_eq!(labels(&base), expected);
+    assert_eq!(labels(&head), expected);
+    assert_eq!(head["metadata"]["unresolved"], json!([]));
+    let group = entity(&head, &id("services"));
+    assert_eq!(group["data"]["method"], "AddResource");
+    assert_eq!(group["data"]["type"], "GroupResource");
+    assert!(entity(&head, &id("api"))["data"].get("conditional").is_none());
+    for service in ["api", "identity"] {
+        for (kind, to) in [
+            ("references", "postgres-vault"),
+            ("waits-for", "postgres-vault"),
+            ("references", "mail"),
+            ("parent", "services"),
+        ] {
+            assert!(relationship(&head, kind, &id(service), &id(to)).is_some(), "{service} {kind} {to}");
+        }
+    }
+    // The dictionary's entry for `Service.Api`, not every service.
+    assert!(relationship(&head, "references", &id("web"), &id("api")).is_some());
+    assert!(relationship(&head, "references", &id("web"), &id("identity")).is_none());
+    assert!(relationship(&head, "parent", &id("seeder"), &id("tools")).is_some());
+
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    for name in expected {
+        let status = status(&comparison, "entities", |item| item == &json!(id(name)));
+        assert!(status != "added" && status != "removed", "{name} {status}");
+    }
+}

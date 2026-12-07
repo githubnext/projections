@@ -150,6 +150,13 @@
       "after": "fixtures/openapi-swagger-after.json"
     },
     {
+      "id": "rails-routes",
+      "title": "Storefront routes (Rails)",
+      "description": "The rails-routes extraction of a small storefront's config/routes.rb: products gain an on-sale collection route and nested shallow reviews, orders gain a cancel member route, the legacy catalog redirect is removed, the webhook receiver also accepts PUT and the admin can delete products.",
+      "before": "fixtures/rails-routes-before.json",
+      "after": "fixtures/rails-routes-after.json"
+    },
+    {
       "id": "phoenix-storefront",
       "title": "Storefront routes (Phoenix)",
       "description": "The phoenix-routes extraction of a Phoenix storefront's router: the catalog moves from a controller to a LiveView in a new live session, the account live session gains a layout, admin routes also pipe through :require_customer, admin orders gain nested refunds and gift cards arrive behind a feature macro, the API's orders gain update, OPTIONS and HEAD routes, webhooks gain inventory and shipment routes, and the api and staff pipelines each gain a plug. A pipeline's plugs are recorded once, on it, so adding one modifies the pipeline, not its routes.",

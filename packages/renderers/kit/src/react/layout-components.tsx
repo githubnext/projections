@@ -90,7 +90,10 @@ export interface GroupProps {
    * By default the body is flush with the group's sides, as a table's rows are.
    */
   padded?: boolean
-  /** The body: a table, list or rows, which reach the group's sides under its header band; a card grid keeps its inset. */
+  /**
+   * The body: a table, list or rows, which reach the group's sides under its header band; a card grid, and cards or
+   * groups straight in it or stacked, keep its inset.
+   */
   children: ReactNode
 }
 
@@ -100,9 +103,11 @@ export interface GroupProps {
  * `actions` and, in a comparison, the item's `change` in words at its end; a group marked removed in the diff strikes
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
- * The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
- * `padded` insets it instead, by the header band's inset, for content that isn't a table. A group may hold groups (a
- * chart's components): each sits under the outer group's paint, so the outer group's ring stays whole over them.
+ * The body is flush with the group's sides, so a table's rows run edge to edge, under the group's paint so its ring
+ * stays whole over them; the group clips them to its corners. `padded` insets it instead, by the header band's inset,
+ * for content that isn't a table. Cards and groups in the body, straight in it or stacked (`Stack`), keep that inset
+ * from the group's edge, as a card grid does, so their edges and rings never lie against the group's: a group may hold
+ * groups (a chart's components, a service's methods) and cards without CSS of its own.
  */
 export function Group({
   title,

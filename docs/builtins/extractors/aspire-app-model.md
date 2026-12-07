@@ -141,6 +141,28 @@ made there. A variable assigned under a condition, a conditional expression
 (`a ? b : c`) or a helper that returns different resources on different paths
 may be any of them: a reference to it is a conditional relationship to each.
 
+Names can come from catalogs the AppHost's project declares, and calls from
+lambdas. An enum's members are known (`Service.Api`), and so is
+`Enum.GetValues<Service>()`. An extension property in an
+`extension(Service service)` block (`service.Name`) is read with its receiver
+bound, including a `switch` expression over the members and a tuple whose type
+names its elements
+(`(string Name, bool SendsMail) Entry => service switch { Service.Api => ("api", true), … }`).
+A `switch` on a known constant is the arm it matches; on anything else, each arm
+conditionally. A lambda LINQ's `Select`, `ToDictionary` or `ForEach` runs is
+read for each element, so
+`Enum.GetValues<Service>().ToDictionary(s => s, s => s switch { … })` adds each
+service, indexing the dictionary (`services[Service.Api]`) is that entry, and
+iterating it gives entries with their `Key` and `Value`. A constant index into a
+list (`queues[0]`) is that element, unless the list was filtered or reordered,
+when it may be any. An enum whose members have explicit values isn't enumerated,
+since `Enum.GetValues` orders them by value. Any other lambda argument (a
+callback such as `RunAsContainer(c => …)` or an event subscription) is read
+once, with its parameters unknown, and what it adds is conditional. A custom
+resource, `AddResource(new GroupResource("tools"))`, is named by its
+constructor's `name` argument (or its only constant string), with its type in
+`data.type`.
+
 Conditional compilation is read as the compiler would where the project decides
 it. `#if`, `#elif` and `#else` are evaluated against the symbols the AppHost's
 project defines: `<DefineConstants>` in its project file and the
@@ -164,8 +186,9 @@ Anything the source can't resolve without running it is listed in
 whose name is computed (`$"{prefix}-db"`), a call on the builder to a method
 that isn't an integration's `Add*` method or a helper the AppHost's project
 declares (one a package or another project declares), a reference to a resource
-such a helper returns, or a `WaitFor` on a value that isn't a resource the
-AppHost declares.
+such a helper returns, a `WaitFor` on a value that isn't a resource the AppHost
+declares, or an `Add*` call in an expression it doesn't read (a pattern match,
+an operator).
 
 ## Options
 

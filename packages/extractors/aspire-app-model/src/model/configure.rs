@@ -103,7 +103,7 @@ impl Evaluator<'_, '_> {
 
     pub(super) fn endpoint(&mut self, resource: &str, method: &str, args: &[Arg], values: &[Value]) {
         // `WithEndpoint("http", e => …)` changes an endpoint another call declared.
-        if args.iter().any(|arg| matches!(arg.value, Expr::Lambda)) {
+        if args.iter().any(|arg| matches!(arg.value, Expr::Lambda { .. })) {
             self.call_made(resource, method);
             return;
         }

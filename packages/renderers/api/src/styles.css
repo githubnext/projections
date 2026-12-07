@@ -1,31 +1,34 @@
 /*
- * Every visual value is a host theme token. The declarations are one raised panel on the stage, as a table is a card,
- * set in from the frame by the kit's stage padding on all four sides (`pk-stage`).
+ * Every visual value is a host theme token. The declarations are raised sections on the stage, one per kind of
+ * declaration (kit `Group`: Routes, the other declarations, Security schemes), each its subject's icon and title in a
+ * header band, then its rows; a panel of notices comes first when there are any. All are set in from the frame by the
+ * kit's stage padding on all four sides (`pk-stage`), a space-3 gap apart.
  */
 .api-view {
+  display: grid;
+  gap: var(--projections-space-3);
   min-width: 0;
   container-type: inline-size;
 }
 /*
- * The kit's frame (`pk-frame`): its notices and rows, which fill it to its edge, never thin its border round its
- * corners. The frame clips them to its curve.
+ * The notices' panel, the kit's frame (`pk-frame`): its notices, which fill it to its edge, never thin its border round
+ * its corners. The frame clips them to its curve.
  */
 .api-panel {
   min-width: 0;
   background: var(--raised);
   border: var(--projections-border-width) solid var(--divider);
 }
-.api-declaration:last-child {
+.api-panel > :last-child {
   border-bottom: 0;
 }
-/* A row in a corner of the panel follows its curve, so its ring does. */
-.api-panel > .api-declarations:first-child > .api-declaration:first-child {
-  border-start-start-radius: calc(var(--projections-radius) - var(--projections-border-width));
-  border-start-end-radius: calc(var(--projections-radius) - var(--projections-border-width));
-}
-.api-panel > .api-declarations:last-child > .api-declaration:last-child {
-  border-end-start-radius: calc(var(--projections-radius) - var(--projections-border-width));
-  border-end-end-radius: calc(var(--projections-radius) - var(--projections-border-width));
+/*
+ * Every row and fold keeps its bottom rule wherever it falls, so a declaration is drawn the same whatever is around it
+ * (a removed one after it in the diff, say): the last one's rule slips under the section's bottom edge, which the
+ * frame draws over it.
+ */
+.api-section > .api-declarations {
+  margin-bottom: calc(-1 * var(--projections-border-width));
 }
 /*
  * A declaration is a row: its name beside its signature, stacked when the frame is narrow, and in a comparison a
@@ -75,9 +78,6 @@
   padding-inline: var(--projections-space-4);
   border-top: 0;
   border-bottom: var(--projections-border-width) solid var(--border);
-}
-.api-declarations > .pk-fold:last-child > .pk-fold-button {
-  border-bottom: 0;
 }
 /* Hover, focus and selection: the SDK's ring, over the row's own edge, its separator included. */
 .api-declaration-name {
@@ -224,6 +224,23 @@ del.api-attribute-change .api-attribute-value,
 .api-signature {
   padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
   text-indent: calc(-1 * var(--projections-space-4));
+}
+/*
+ * A token too long to break (kit `BreakableText`'s `pk-unbreakable`, cut with an ellipsis) indents nothing of its own,
+ * so its text starts where its box does. One that starts a signature is on its first line, set back by the indent, so
+ * its room there is the signature's width and the indent: a token that fits that line is never cut. Anywhere else (a
+ * further line, a parameter's part) its most stays its container's width.
+ */
+.api-signature .pk-unbreakable {
+  text-indent: 0;
+}
+/* The signature's first token: its text's, or its first run's (a span, or a mark, ins or del when marked), never a parameter part's. */
+.api-signature > :is(.api-line-mark + *, :first-child).pk-breakable > .pk-unbreakable:first-child,
+.api-signature
+  > :is(.api-line-mark + *, :first-child):is(span, mark, ins, del):not(.api-line-mark, .api-part, .pk-breakable)
+  > .pk-breakable:first-child
+  > .pk-unbreakable:first-child {
+  max-width: calc(100% + var(--projections-space-4));
 }
 .api-part {
   display: inline-block;

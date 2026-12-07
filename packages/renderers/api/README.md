@@ -9,17 +9,31 @@ per declaration with its label beside its signature (stacked in narrow frames)
 and, in a comparison, a change footer across the row. It handles the `api`
 definition renderer name.
 
+Rows are grouped into sections (the kit's `Group`), each led by the subject it
+holds, by the kind of each declaration's outermost container (`contains`):
+**Routes** (`route`) for `openapi-spec`'s `operation` and `webhook` and
+`rails-routes`' `route`, `mount`, `scope` and `unresolved`, and
+`phoenix-routes`' `route`, `forward`, `pipeline`, `live_session` and
+`unresolved`; then every other declaration (`symbol`), titled **Components**
+when they are all OpenAPI `schema`, `property`, `value`, `parameter` and
+`response` entities and **Declarations** otherwise; then **Security schemes**
+(`credential`) for `security-scheme`. Each header counts its declarations in the
+revision shown (After in the diff), with the definition's noun for them when it
+has one. A section exists only when it has declarations. The Changes scope folds
+within a section, never across two, and the 500-row limit and the compact
+density apply to the whole list.
+
 ## Extraction shape
 
 `api/v0` entities, one per declaration. Declaration kinds (`function`, `class`,
 `interface`, `method`, …) carry a string `data.signature`; any other entity
-shows its kind instead. `contains` relationships qualify nested names
-(`Pet.id`); others are ignored. Rows are listed in ID order; at most 500 rows
-are shown, with a notice, but every change is always drawn, with the
-declarations containing it. A declaration's qualified name is shown under its
-label only when it differs from the label; in a list of more than 30 rows, rows
-are compact and a nested declaration is named by its qualified name alone, on
-one line.
+shows its kind instead. `contains` relationships qualify nested names (`Pet.id`)
+and keep them in their container's section; others are ignored. Rows are listed
+in ID order within their section; at most 500 rows are shown, with a notice, but
+every change is always drawn, with the declarations containing it. A
+declaration's qualified name is shown under its label only when it differs from
+the label; in a list of more than 30 rows, rows are compact and a nested
+declaration is named by its qualified name alone, on one line.
 
 `data.attributes`, a list of `{name, value, quiet?}`, follows the signature:
 each attribute a muted name and its value, a quiet one (such as a type's

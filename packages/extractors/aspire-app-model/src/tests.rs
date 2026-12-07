@@ -491,6 +491,165 @@ fn define_constants_are_read_from_unconditioned_property_groups() {
 }
 
 #[test]
+fn builder_calls_in_lambdas_are_read_or_reported() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var names = new[] { "orders", "billing" };
+        var queues = names.Select(name => builder.AddRabbitMQ(name)).ToList();
+        builder.AddProject<Projects.Shop_Api>("api")
+            .RunAsContainer(container => container.WithLifetime(ContainerLifetime.Persistent))
+            .WithReference(queues[0]);
+        builder.Eventing.Subscribe<BeforeStartEvent>((e, token) =>
+        {
+            builder.AddRedis("late-cache");
+            builder.AddContainer(e.Name, "busybox");
+            return Task.CompletedTask;
+        });
+        var mode = Environment.GetEnvironmentVariable("MODE");
+        var store = mode switch
+        {
+            "cloud" => builder.AddAzureStorage("cloud-store"),
+            _ => builder.AddContainer("disk-store", "busybox"),
+        };
+        var picked = Pick("cloud") switch { "cloud" => builder.AddRedis("picked"), _ => builder.AddRedis("not-picked") };
+        if (builder.AddRedis("tested") is var tested && tested is not null) { }
+        if (settings.AddResourceName == ".AddRedis(") { }
+        var keyed = names.ToDictionary(elementSelector: (string name) => builder.AddKafka(name + "-topic"), keySelector: name => name);
+        builder.AddProject<Projects.Shop_Api>("reader").WithReference(keyed["orders"]);
+        var guarded = mode switch
+        {
+            "a" when builder.AddRedis("guard") is not null => builder.AddRedis("guarded"),
+            "b" => builder.AddService<Projects.Shop_Api, Settings>("generic"),
+            _ => builder.AddRedis("fallback"),
+        };
+        var settled = "c" switch { "a" => builder.AddRedis("not-settled"), _ => builder.AddRedis("settled") };
+        builder.AddResource(new CustomResource(name: GetName(), connectionString: "Host=localhost"));
+
+        static string Pick(string name) => name;
+    "#);
+    // A lambda `Select` runs for each element is read for each, unconditionally; a callback, once and conditionally.
+    assert!(!app.resources["orders"].conditional);
+    assert!(!app.resources["billing"].conditional);
+    assert!(app.resources["late-cache"].conditional);
+    // A switch on what isn't known is each arm, conditionally; on a constant, the arm it matches.
+    assert!(app.resources["cloud-store"].conditional && app.resources["disk-store"].conditional);
+    assert!(!app.resources["picked"].conditional);
+    assert!(!app.resources.contains_key("not-picked"));
+    assert!(edges(&app, "references").contains(&pair("api", "orders")));
+    assert!(!edges(&app, "references").contains(&pair("api", "billing")));
+    // Named selectors are assigned by name; a discard arm on a known value is that arm only; a generic call's type
+    // arguments don't split an arm.
+    assert_eq!(
+        edges(&app, "references")
+            .iter()
+            .filter(|(from, _)| from == "reader")
+            .collect::<Vec<_>>(),
+        [&pair("reader", "orders-topic")]
+    );
+    assert!(!app.resources["settled"].conditional && !app.resources.contains_key("not-settled"));
+    assert!(
+        ["guarded", "generic", "fallback"]
+            .iter()
+            .all(|name| app.resources.contains_key(*name))
+    );
+    assert!(!app.resources.contains_key("Host=localhost"));
+    // Nothing is skipped silently: a name a lambda's parameter gives, and a call in an expression the reader doesn't
+    // follow, are unresolved.
+    let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddContainer: the resource's name `e.Name`")),
+        "{messages:?}"
+    );
+    let unread = |name: &str| format!("{name}: called in an expression that isn't read statically, so what it adds isn't drawn");
+    // The pattern match, and the guard; not a property or a string that looks like one.
+    assert_eq!(
+        messages.iter().filter(|message| **message == unread("AddRedis")).count(),
+        2,
+        "{messages:?}"
+    );
+    assert!(
+        !messages.iter().any(|message| message.starts_with("AddResourceName")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddResource: the resource's name")),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn catalogs_collections_and_captured_variables() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var names = new[] { "orders", "billing" };
+        var reversed = names.Reverse().Select(name => builder.AddRabbitMQ(name)).ToArray();
+        builder.AddProject<Projects.Shop_Api>("consumer").WithReference(reversed[0]);
+        var ordered = Enum.GetValues<Valued>().Select(v => builder.AddRedis("valued")).ToArray();
+        var services = Enum.GetValues<Service>().ToDictionary(s => s, s => builder.AddProject<Projects.Shop_Api>(s.Name));
+        var fronts = services.Select(entry => builder.AddNpmApp(entry.Key.Name + "-web", "../web").WithReference(entry.Value)).ToList();
+        var cache = builder.AddRedis("old");
+        new[] { "new" }.ToList().ForEach(name => { cache = builder.AddRedis(name); });
+        builder.AddProject<Projects.Shop_Api>("cached").WithReference(cache);
+        var picked = builder.AddRedis("tested-ternary") is not null ? 1 : 2;
+        var generic = names.ToDictionary(n => n, n => builder.AddService<Projects.Shop_Api, Settings>(n + "-svc"));
+        var Service = GetRuntimeServices();
+        builder.AddRedis(Service.Api.Name);
+
+        enum Service { Api, Worker }
+        enum Valued { Worker = 10, Api = 0 }
+        static class Catalog
+        {
+            extension(Service service)
+            {
+                internal System.String Name => service.Entry.Name;
+                private (Dictionary<string, bool> Flags, string Name) Entry => service switch
+                {
+                    Service.Api => (new(), "api"),
+                    _ => (new(), "worker"),
+                };
+            }
+        }
+    "#);
+    let references = edges(&app, "references");
+    // A reordered collection's positions aren't known: each element may be the first.
+    assert!(references.contains(&pair("consumer", "orders")) && references.contains(&pair("consumer", "billing")));
+    assert!(app.resources["orders"].kind == "broker");
+    // A dictionary's entries have its keys and values; a qualified return type and a generic tuple element are read.
+    for (front, service) in [("api-web", "api"), ("worker-web", "worker")] {
+        assert!(references.contains(&pair(front, service)), "{front} {references:?}");
+    }
+    // A lambda assigns a captured variable; a ternary's test and a generic call's arguments are read.
+    assert!(references.contains(&pair("cached", "new")) && !references.contains(&pair("cached", "old")));
+    assert!(app.resources.contains_key("orders-svc") && app.resources.contains_key("billing-svc"));
+    let messages: Vec<&str> = app.unresolved.iter().map(|item| item.message.as_str()).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("AddRedis: called in an expression")),
+        "{messages:?}"
+    );
+    // An enum with explicit values isn't enumerated (its lambda is read once, conditionally), and a variable hides an
+    // enum of its name.
+    assert!(app.resources["valued"].conditional);
+    assert!(
+        messages.iter().any(|message| message.contains("`Service.Api.Name`")),
+        "{messages:?}"
+    );
+    // What follows a block-bodied lambda in its statement is reported on the statement's line.
+    let mut lines = AppHost::default();
+    evaluate(
+        &mut lines,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\nbuilder.Configure(c =>\n{\n    c.Run();\n}, builder.AddRedis(\"x\") is null);\n",
+    );
+    assert_eq!(lines.unresolved.iter().map(|item| item.line).collect::<Vec<_>>(), [2, 2]);
+}
+
+#[test]
 fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
     let initialize = r#"
             public async Task InitializeAsync()

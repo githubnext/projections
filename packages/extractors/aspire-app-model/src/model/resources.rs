@@ -23,6 +23,8 @@ impl Evaluator<'_, '_> {
         };
         let name = match &values[at] {
             Value::Str(name) => name.clone(),
+            // `AddResource(new GroupResource("tools"))`: a custom resource, named by its constructor's `name`.
+            Value::Object(members) if let Some(name) = constructed_name(members) => name,
             _ => {
                 self.unresolved(
                     line,
@@ -45,6 +47,13 @@ impl Evaluator<'_, '_> {
             let kind = kinds::kind(method);
             let mut data = Map::new();
             data.insert("method".into(), json!(method));
+            if let crate::parse::Expr::New {
+                type_name: Some(type_name),
+                ..
+            } = &args[at].value
+            {
+                data.insert("type".into(), json!(type_name));
+            }
             self.describe(&mut data, kind, method, generics, args, values, at);
             self.app.resources.insert(
                 key.clone(),
@@ -164,4 +173,24 @@ impl Evaluator<'_, '_> {
             }
         }
     }
+}
+
+/// The name a custom resource's constructor is given: its `name` argument, else its only constant string.
+fn constructed_name(members: &[(Option<String>, Value)]) -> Option<String> {
+    // A `name` argument is the name only when it is a constant string; otherwise the name is unresolved.
+    if let Some((_, value)) = members
+        .iter()
+        .find(|(member, _)| matches!(member.as_deref(), Some("name" | "Name")))
+    {
+        return match value {
+            Value::Str(name) => Some(name.clone()),
+            _ => None,
+        };
+    }
+    let mut strings = members.iter().filter_map(|(_, value)| match value {
+        Value::Str(text) => Some(text.clone()),
+        _ => None,
+    });
+    let first = strings.next()?;
+    strings.next().is_none().then_some(first)
 }

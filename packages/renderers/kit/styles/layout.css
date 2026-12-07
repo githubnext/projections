@@ -87,6 +87,25 @@
 .pk .pk-group > .pk-group {
   z-index: -1;
 }
+/*
+ * What a group holds that has an edge of its own, cards and groups, straight in its body or stacked there (`Stack`),
+ * is set in from the group's edge by the band's inset, as a card grid is: flush, its edge would lie against the
+ * group's and read as one thick line, its corners would fill the group's at another radius, and its paint would cover
+ * the group's ring. Folds and tables between them still run edge to edge. Margins between cards or groups straight in
+ * it collapse to one inset.
+ */
+.pk .pk-group > :is(.pk-entity-card, .pk-group) {
+  margin: var(--projections-space-3);
+}
+.pk .pk-group > .pk-stack > :is(.pk-entity-card, .pk-group) {
+  margin-inline: var(--projections-space-3);
+}
+.pk .pk-group > .pk-stack > :is(.pk-entity-card, .pk-group):first-child {
+  margin-top: var(--projections-space-3);
+}
+.pk .pk-group > .pk-stack > :is(.pk-entity-card, .pk-group):last-child {
+  margin-bottom: var(--projections-space-3);
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }

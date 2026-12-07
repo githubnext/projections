@@ -178,9 +178,29 @@ fn helper_sources(
         .filter(|file| msbuild::project_directory(projects, file) == app.directory)
         .filter_map(|file| {
             let source = cx.read_source(file).ok()?;
-            (source.contains("IDistributedApplicationBuilder") || source.contains("IResourceBuilder")).then(|| (file.clone(), source))
+            // Or that declares an enum or extension members, which the catalogs its names come from are.
+            let read = ["IDistributedApplicationBuilder", "IResourceBuilder"]
+                .iter()
+                .any(|word| source.contains(word))
+                || declares(&source, "enum", |next| next.is_whitespace())
+                || declares(&source, "extension", |next| next == '(' || next == '<');
+            read.then(|| (file.clone(), source))
         })
         .collect()
+}
+
+/// Whether `source` has the keyword `word` as a word, followed (after any whitespace) by a character `next` accepts.
+fn declares(source: &str, word: &str, next: impl Fn(char) -> bool) -> bool {
+    source.match_indices(word).any(|(at, _)| {
+        let before = source[..at].chars().next_back();
+        let rest = &source[at + word.len()..];
+        let following = if word == "enum" {
+            rest.chars().next()
+        } else {
+            rest.trim_start().chars().next()
+        };
+        before.is_none_or(|before| !(before.is_alphanumeric() || before == '_')) && following.is_some_and(&next)
+    })
 }
 
 /// The project files of `files`: each directory's (`.csproj` files, by directory).

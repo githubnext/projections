@@ -225,7 +225,7 @@ test('stable-layout compares two diffs once each frame has the height its render
 test('stable-layout passes a diff that highlighting scrolls to its change, and fails one that status moves', async () => {
   // A tall diff whose change is far below the fold: with highlighting, its scroll container shows the change, so every
   // item's box is 3639 px higher, at the same place in what scrolls.
-  const check = async moved => {
+  const check = async (moved, anchored = false) => {
     const {driver, loads} = fakeDriver(['diff'])
     const measure = driver.measure
     driver.measure = async call => {
@@ -234,7 +234,7 @@ test('stable-layout passes a diff that highlighting scrolls to its change, and f
       return ['service', 'rpc'].map((id, index) => ({
         key: id,
         id,
-        box: [25, (on ? -3615.5 : 23.5) + index * 40 + (on && moved ? 4 : 0), 185.5, 15],
+        box: [25, (on && !anchored ? -3615.5 : 23.5) + index * 40 + (on && moved && !anchored ? 4 : 0), 185.5, 15],
         placed: [25, 23.5 + index * 40 + (on && moved ? 4 : 0)],
         opacity: 1,
         paint: 'plain',
@@ -250,7 +250,13 @@ test('stable-layout passes a diff that highlighting scrolls to its change, and f
   assert.equal(scrolled.status, 'pass', scrolled.details.join('\n'))
   const moved = await check(true)
   assert.equal(moved.status, 'fail')
-  assert.match(moved.details[0], /"service" is at \[25, 23.5, 185.5, 15\] without highlighting but \[25, -3611.5, 185.5, 15\] with it/u)
+  assert.match(
+    moved.details[0],
+    /"service" is at \[25, 23.5, 185.5, 15\] in what scrolls around it without highlighting but \[25, 27.5, 185.5, 15\] with it/u,
+  )
+  // A shift that a scroll hides (scroll anchoring keeps the moved item where it was in the viewport) still fails.
+  const anchored = await check(true, true)
+  assert.equal(anchored.status, 'fail')
 })
 
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {

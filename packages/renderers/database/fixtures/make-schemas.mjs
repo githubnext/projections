@@ -1,9 +1,10 @@
 // Regenerates the Prisma and Django database fixtures from the small projects beside this script:
-// `prisma-shop/{before,after}`, `prisma-licensing/{before,after}` and `prisma-partners/{before,after}` (Prisma
-// schemas, the second with tables that reference each other, the third retiring 14 tables at once), `django-library/{before,after}` (a Django
-// project) and `django-migrations/{before,after}` (a Django app's committed migrations) are each committed to a scratch Git
-// repository, and the prisma-schema, django-schema and django-migrations extractors read both revisions with the
-// Projections CLI into `<project>-{before,after}.json`.
+// `prisma-shop/{before,after}`, `prisma-licensing/{before,after}`, `prisma-partners/{before,after}` and
+// `prisma-defaults/{before,after}` (Prisma schemas, the second with tables that reference each other, the third
+// retiring 14 tables at once, the fourth changing only two columns' defaults), `django-library/{before,after}` (a
+// Django project) and `django-migrations/{before,after}` (a Django app's committed migrations) are each committed to a
+// scratch Git repository, and the prisma-schema, django-schema and django-migrations extractors read both revisions
+// with the Projections CLI into `<project>-{before,after}.json`.
 //
 //   node renderers/database/fixtures/make-schemas.mjs [--cli path/to/projections] [--python path/to/python] [--only <project>]
 //
@@ -31,6 +32,7 @@ const projects = [
   {name: 'prisma-shop', definition: {id: 'database', title: 'Database', extractor: 'prisma-schema', renderer: 'database'}, trust: false},
   {name: 'prisma-licensing', definition: {id: 'database', title: 'Database', extractor: 'prisma-schema', renderer: 'database'}, trust: false},
   {name: 'prisma-partners', definition: {id: 'database', title: 'Database', extractor: 'prisma-schema', renderer: 'database'}, trust: false},
+  {name: 'prisma-defaults', definition: {id: 'database', title: 'Database', extractor: 'prisma-schema', renderer: 'database'}, trust: false},
   {
     name: 'django-library',
     definition: {

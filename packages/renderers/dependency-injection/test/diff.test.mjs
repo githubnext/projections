@@ -207,7 +207,7 @@ test('diff mode marks every change in place and says it in words, leaving the su
   )
   assert.match(
     html,
-    /<tspan class="di-was" data-change-hue="removed">Scoped<\/tspan><tspan class="di-arrow"> → <\/tspan><tspan class="di-now" data-change-hue="added">Singleton<\/tspan>/u,
+    /<tspan class="di-was" data-change-hue="removed" data-projections-changed-value="[^"]*">Scoped<\/tspan><tspan class="di-arrow"> → <\/tspan><tspan class="di-now" data-change-hue="added" data-projections-changed-value="[^"]*">Singleton<\/tspan>/u,
   )
   assert.match(html, /<text[^>]*>Lifetime changed<\/text>/u)
   assert.match(

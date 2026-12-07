@@ -25,6 +25,22 @@ impl Runner {
         })
     }
 
+    /// The prepare steps `prepared` needs that this run skips, since they run repository code and it isn't trusted:
+    /// a sweep skips such a projection, as it does one whose extractor runs repository code, rather than extract every
+    /// revision without what they prepare.
+    pub fn skipped_preparation(&self, prepared: &Prepared) -> Result<Vec<String>> {
+        self.skipped_steps(&prepared.program, &prepared.definition, self.files_only(&prepared.definition))
+    }
+
+    /// Whether `definition`'s built-in extractor only reads the revision's files, served from Git objects, with no
+    /// container to run in: it needs nothing prepared.
+    fn files_only(&self, definition: &Value) -> bool {
+        self.isolation.is_none()
+            && definition["extractor"]
+                .as_str()
+                .is_some_and(|id| extractors::reads_files_only(id, &definition["inputs"]))
+    }
+
     /// A revision materialized once, to extract several projections from.
     pub fn captured(&self, reference: &str) -> Result<Captured> {
         Ok(Captured(self.capture(reference)?))
@@ -41,13 +57,14 @@ impl Runner {
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
+        // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
+        // and everything it builds on (an upstream extraction, CI's extraction it may reuse) come from there.
+        let working = self.proposal_program(program, definition)?;
+        let program = working.as_ref().unwrap_or(program);
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
-        let files_only = self.isolation.is_none()
-            && definition["extractor"]
-                .as_str()
-                .is_some_and(|id| extractors::reads_files_only(id, &definition["inputs"]));
+        let files_only = self.files_only(definition);
         // A toolchain's run on the working tree also depends on ignored files
         // (installed dependencies, generated code) its identity can't see.
         // An observed extraction is never reused silently.

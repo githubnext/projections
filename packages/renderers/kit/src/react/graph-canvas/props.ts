@@ -119,6 +119,13 @@ export interface GraphCanvasProps extends RendererProps {
    */
   changedFields?: ((row: EntityChange<Entity>) => readonly FieldLine[] | undefined) | undefined
   /**
+   * Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the
+   * card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default
+   * every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
+   * routes instead. `false` draws none, for a renderer that shows them another way.
+   */
+  changedRelationshipFields?: ((row: EntityChange<Relationship>) => readonly FieldLine[] | undefined) | false | undefined
+  /**
    * Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for
    * each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff,
    * badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or

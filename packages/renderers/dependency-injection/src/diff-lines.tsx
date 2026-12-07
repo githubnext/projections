@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react'
-import {identifier, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, changedValueOf, identifier, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {rightX, textX} from './card.js'
 import {pillGap, type DiDependencyPiece, type DiSpan, type DiTextLine} from './geometry.js'
 import type {DiDependencyChange} from './diff-model.js'
@@ -15,6 +15,27 @@ const lineClass: Record<DiTextLine['role'], string> = {
 }
 
 const toneClass = {was: 'di-was', arrow: 'di-arrow', now: 'di-now'} as const
+/** No parts named: a line shows the change of the card it is drawn on. */
+const noOwners: readonly string[] = []
+
+/**
+ * The parts of a card (see `DiUnit`) whose change each line of its text shows: the lifetime is its registration's (or,
+ * unregistered, its service's), the names their own parts', and the other facets any part's.
+ */
+export function partsShown(
+  unit: {registrationId?: string | undefined; serviceId?: string | undefined; implementationId?: string | undefined},
+  implementationId: string,
+): Record<DiTextLine['role'], string[]> {
+  const own = (...ids: (string | undefined)[]) => ids.filter((id): id is string => id !== undefined)
+  return {
+    lifetime: own(unit.registrationId ?? unit.serviceId),
+    contract: own(unit.serviceId),
+    self: own(unit.serviceId),
+    implementation: own(implementationId, unit.registrationId),
+    note: own(unit.registrationId),
+    facet: own(unit.registrationId, unit.serviceId, unit.implementationId),
+  }
+}
 /** The change hue of a tone's text (the kit's change variables): the old value removed, the new one added. */
 const toneHue = {was: 'removed', now: 'added'} as const
 
@@ -22,12 +43,24 @@ const toneHue = {was: 'removed', now: 'added'} as const
  * One line of a diff card's text, from the text column or ending at the card's right inset: code in the monospace
  * font, a changed value's old text struck through and its new text in the added hue.
  */
-export function DiLine({line, top, lifetime}: {line: DiTextLine; top: number; lifetime?: string | undefined}) {
+export function DiLine({
+  line,
+  top,
+  lifetime,
+  owners = noOwners,
+}: {
+  line: DiTextLine
+  top: number
+  lifetime?: string | undefined
+  /** The parts of the card (a registration, a contract, an implementation) whose change the line shows. */
+  owners?: readonly string[]
+}) {
   const allCode = line.spans.every(span => span.code)
+  const shows = owners.length ? changedValueOf(owners) : changedValue
   const span = (piece: DiSpan, index: number) => {
     const attributes = {
       ...(piece.tone ? {className: toneClass[piece.tone]} : {}),
-      ...(piece.tone && piece.tone !== 'arrow' ? {'data-change-hue': toneHue[piece.tone]} : {}),
+      ...(piece.tone && piece.tone !== 'arrow' ? {'data-change-hue': toneHue[piece.tone], ...shows} : {}),
       ...(piece.code && !allCode ? identifier : {}),
     }
     return Object.keys(attributes).length ? (
@@ -62,7 +95,10 @@ export function DependencyLine({
   y,
   emphasis,
   wrap,
+  owners = noOwners,
 }: {
+  /** The card's part whose links these are (its implementation). */
+  owners?: readonly string[]
   dependencies: readonly DiDependencyChange[]
   pieces: readonly DiDependencyPiece[]
   y: number
@@ -80,6 +116,7 @@ export function DependencyLine({
             key={key}
             className="di-dependency"
             data-change={dependency.change}
+            {...(owners.length ? changedValueOf(owners) : changedValue)}
             dx={index ? pillGap : 0}
             style={{'--emphasis': emphasis(dependency.id)} as CSSProperties}
           >

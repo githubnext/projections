@@ -85,8 +85,8 @@ one replaces any `RUSTFLAGS` or `RUSTDOCFLAGS` and `build.rustflags` or
   environment variables explicitly allowed by the definition, the starter
   definition grants `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
   `execution.environment` so rustup and Cargo can find toolchains and caches. It
-  defaults to five minutes, the longest `execution.timeoutMs` allows, for a cold
-  build; set `execution.timeoutMs` to stop sooner.
+  defaults to five minutes, for a cold build; set `execution.timeoutMs` (up to
+  3600000, an hour) to give a slower machine longer or to stop sooner.
 - **Pre-generated JSON.** If you set `rustdocJson`, the extractor reads that
   file from each revision instead—nothing executes and no trust is required.
 
@@ -219,8 +219,8 @@ The summary bar then groups counts by severity, breaking changes first
 (`2 breaking changes · 5 additive changes`), with each count acting as a filter.
 The diff puts breaking changes at the top with their reasons, and you can hide
 everything else with the **Breaking only** control (`breakingOnly` in
-`presentation.rendererOptions`). CI workflows can also fail a pull request based
-on `metadata.compatibility.counts.breaking`. See
+`presentation.rendererOptions`). The counts are also in
+`metadata.compatibility.counts` for tools that report on them. See
 [API compatibility](../../models/api-compatibility.md#rust-the-cargo-semver-reference)
 for the complete rule list.
 

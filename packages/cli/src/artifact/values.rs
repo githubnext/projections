@@ -263,13 +263,14 @@ pub(super) fn reproducibility<'a>(value: &'a Value, label: &str) -> Result<&'a s
     Ok(value)
 }
 
+/// A whole number from 1 to `maximum`; the error names the setting and the value it has.
 pub(super) fn safe_positive_integer(value: &Value, maximum: f64, label: &str) -> Result<f64> {
     let number = value
         .as_f64()
-        .with_context(|| format!("{label} must be a positive safe integer <= {maximum}"))?;
+        .with_context(|| format!("{label} must be a positive safe integer <= {maximum}, not {value}"))?;
     ensure!(
         number >= 1.0 && number <= maximum && number.fract() == 0.0,
-        "{label} must be a positive safe integer <= {maximum}"
+        "{label} must be a positive safe integer <= {maximum}, not {value}"
     );
     Ok(number)
 }

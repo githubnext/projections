@@ -297,14 +297,15 @@ still avoid printing secrets since stdout becomes extraction data and raw stderr
 is shown in local errors and the Inspector. Django `inputs.env` is rejected in
 favor of the per-invocation environment plus allowlist.
 
-Extractors have a size limit and a timeout (up to 300 seconds). Stdout, the
-extraction, may be 64 MiB and hold 50,000 entities unless the definition raises
-`execution.maxOutputBytes` (up to 128 MiB) or `execution.maxEntities` (up to
-250,000); see [extraction size](#extraction-size). Stderr has no limit. A custom
-extractor gets 30 seconds by default. Each built-in extractor declares its own
-default in the extractor catalog: 30 seconds for one that reads files, and three
-to five minutes for one that runs a toolchain (a compiler, a build, a package
-manager or a cloud CLI), enough for a first run on a cold cache;
+Extractors have a size limit and a timeout (up to an hour, `execution.timeoutMs`
+3600000). Stdout, the extraction, may be 64 MiB and hold 50,000 entities unless
+the definition raises `execution.maxOutputBytes` (up to 128 MiB) or
+`execution.maxEntities` (up to 250,000); see
+[extraction size](#extraction-size). Stderr has no limit. A custom extractor
+gets 30 seconds by default. Each built-in extractor declares its own default in
+the extractor catalog: 30 seconds for one that reads files, and three to five
+minutes for one that runs a toolchain (a compiler, a build, a package manager or
+a cloud CLI), enough for a first run on a cold cache;
 [the extractor reference](../reference/extractors.md) lists each.
 `projections doctor` and `projections explore` show the timeout that applies,
 and a definition's `execution.timeoutMs` always takes precedence. Because the

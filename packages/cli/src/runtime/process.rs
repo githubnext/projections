@@ -116,7 +116,11 @@ impl Runner {
         bounds: &Bounds<'_>,
     ) -> Result<(Vec<u8>, Vec<u8>)> {
         self.check_cancelled()?;
-        ensure!((1..=300_000).contains(&timeout_ms), "Timeout must be 1-300000 ms");
+        ensure!(
+            (1..=super::MAX_TIMEOUT_MS).contains(&timeout_ms),
+            "Timeout must be 1-{} ms",
+            super::MAX_TIMEOUT_MS
+        );
         ensure!(
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Invalid executable argv"

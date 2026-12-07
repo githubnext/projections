@@ -166,7 +166,7 @@ The summary bar groups counts by severity with breaking changes first
 those changes. Breaking changes appear at the top of the diff with their
 reasons, and the **Breaking only** toggle (`breakingOnly` in
 `presentation.rendererOptions`) hides the rest. The counts are also in
-`metadata.compatibility.counts.breaking` for tools that report on them. See
+`metadata.compatibility.counts` for tools that report on them. See
 [API compatibility](../../models/api-compatibility.md#go-apidiffs-rules) for the
 full rule list.
 

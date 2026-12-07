@@ -220,7 +220,7 @@ The summary bar then groups counts by severity, breaking changes first
 The diff puts breaking changes at the top with their reasons, and you can hide
 everything else with the **Breaking only** control (`breakingOnly` in
 `presentation.rendererOptions`). The counts are also in
-`metadata.compatibility.counts.breaking` for tools that report on them. See
+`metadata.compatibility.counts` for tools that report on them. See
 [API compatibility](../../models/api-compatibility.md#rust-the-cargo-semver-reference)
 for the complete rule list.
 

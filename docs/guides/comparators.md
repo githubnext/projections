@@ -122,7 +122,9 @@ Because those classifications live in the comparison itself, automation can read
 them too: the counts are stored in `metadata.compatibility.counts`, for example
 to call out breaking changes in a pull request comment. They inform review
 rather than gate it: a breaking change is sometimes the right change, and a
-failing build would leave no way to say so.
+failing build would leave no way to say so. What a build should hold to is a
+rule about one extraction, such as "the UI never depends on the database", which
+[structural verification](structural-verification.md) enforces.
 
 See [the API compatibility design](../models/api-compatibility.md) for which
 rules each ecosystem implements and what gets flagged as unknown.

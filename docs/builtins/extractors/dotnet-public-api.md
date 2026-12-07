@@ -159,8 +159,8 @@ count acting as a filter and a tooltip noting the rule set
 (`ApiCompat (default mode), reproduced`). Breaking changes also appear at the
 top of the diff with their explanations, and the **Breaking only** toggle
 (`breakingOnly` in `presentation.rendererOptions`) hides everything else. The
-counts are also in `metadata.compatibility.counts.breaking` for tools that
-report on them. See
+counts are also in `metadata.compatibility.counts` for tools that report on
+them. See
 [API compatibility](../../models/api-compatibility.md#net-apicompats-default-mode-reproduced)
 for the complete rule list.
 

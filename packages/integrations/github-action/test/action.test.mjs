@@ -287,7 +287,8 @@ test('the summary lists each extraction, escapes repository text and fits the li
   )
   // A repository that defines no projections is pointed at explore and init.
   const none = summaryMarkdown({...manifest, projections: []}, new Map())
-  assert.match(none, /for pull request #7\): no projections defined\./u)
+  assert.match(none, /of pull request #7\): no projections defined\./u)
+  assert.doesNotMatch(none, /projections compare --ci/u)
   assert.match(none, /with \x60projections explore\x60, or make one with \x60projections init <id>\x60\./u)
 })
 

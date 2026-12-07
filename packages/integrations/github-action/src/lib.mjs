@@ -257,8 +257,12 @@ export function summaryMarkdown(manifest, documents, options = {}) {
       : `To compare it with its parent, run ${code(`projections compare --ci ${revision}^..${revision}`)} in a clone.`
   const tail = [
     ...(snapshots ? snapshotSection(snapshots.index, snapshots) : []),
-    '',
-    `${compare} It reuses this run's extractions and says if CI hasn't projected the other commit yet. To explore one projection, open its document (${code('projections/<id>.json')} in this run's ${code(artifactName)} artifact) with **Projections: Open Artifact…** in VS Code.`,
+    ...(manifest.projections.length
+      ? [
+          '',
+          `${compare} It reuses this run's extractions and says if CI hasn't projected the other commit yet. To explore one projection, open its document (${code('projections/<id>.json')} in this run's ${code(artifactName)} artifact) with **Projections: Open Artifact…** in VS Code.`,
+        ]
+      : []),
     '',
     `<sub>Workflow run ${manifest.run.id}${manifest.trust ? ' · extractors that run repository code were trusted' : ''}.</sub>`,
   ]

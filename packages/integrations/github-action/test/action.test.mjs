@@ -42,6 +42,11 @@ const cliVersion = existsSync(cli)
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
 const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/artifact/v0.json'), 'utf8'))
 const validateManifest = new Ajv2020({strict: true, strictTuples: false}).compile(schema)
+const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
+  JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
+)
+// Verification documents the rules evaluator made (packages/comparators/rules/tests/verifications.rs).
+const madeVerifications = JSON.parse(readFileSync(path.join(root, 'packages/schemas/fixtures/verifications.json'), 'utf8')).cases
 const repeatedSha = character => character.repeat(40)
 
 test('release assets follow GitHub CLI precompiled extension names; tags come from input or the action ref', () => {
@@ -1115,22 +1120,37 @@ test('the projection step writes each verification beside its extraction, annota
     message: '`a` uses `b`: `ui` never reaches `db` (no-db).',
     evidence: {entities: ['a', 'b'], relationships: []},
   }
-  const result = (rule, enforcement, extra = {}) => ({
-    rule,
-    level: 'required',
-    outcome: enforcement === 'pass' ? 'pass' : 'violation',
-    enforcement,
-    violations: enforcement === 'pass' ? [] : [violation],
-    staleExceptions: [],
-    looseExceptions: [],
-    ...extra,
-  })
+  const result = (rule, enforcement, extra = {}) => {
+    const violations = extra.violations ?? (enforcement === 'pass' ? [] : [violation])
+    return {
+      rule,
+      description: `The ${rule} rule.`,
+      body: 'never',
+      level: 'required',
+      outcome: violations.length ? 'violation' : 'pass',
+      coverage: 'complete',
+      selected: 2,
+      violations,
+      enforcement,
+      excepted: 0,
+      unexcepted: violations.length,
+      staleExceptions: [],
+      looseExceptions: [],
+      movedExceptions: [],
+      pointer: '/rules/0',
+      takesExceptions: true,
+      ...extra,
+    }
+  }
   const verification = {
     format: 'projections.verification',
     version: 0,
     projection: 'services',
+    revision: null,
+    extraction: {digest: null, inputs: {}, canonicalInputs: true, completenessDeclared: false},
     rules: {path: '.github/projections/services.rules.yaml', digest: 'sha256:x'},
     exceptions: {current: true, recordedWith: null, extractor: null},
+    selectors: {},
     enforcement: 'fail',
     results: [
       result('no-db', 'fail'),
@@ -1138,6 +1158,7 @@ test('the projection step writes each verification beside its extraction, annota
       result('tidy', 'fail', {violations: [], staleExceptions: ['/rules/2/exceptions/0']}),
     ],
   }
+  assert.equal(validateVerification(verification), true, JSON.stringify(validateVerification.errors))
   const extraction = {format: 'projections.extraction'}
   const batch = {
     format: 'projections.batch',
@@ -1172,12 +1193,64 @@ test('the projection step writes each verification beside its extraction, annota
   const annotations = verificationAnnotations(manifest, verifications)
   assert.deepEqual(annotations, [
     '::error file=.github/projections/services.rules.yaml,title=Rule no-db (services)::`a` uses `b`: `ui` never reaches `db` (no-db).',
-    '::error file=.github/projections/services.rules.yaml,title=Rule tidy (services)::The exception at /rules/2/exceptions/0 matches no violation: remove it (projections enforce --record).',
+    '::error file=.github/projections/services.rules.yaml,title=Rule tidy (services)::The exception at /rules/2/exceptions/0 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
     '::error title=Structural rules of flags::flags.rules.yaml is invalid',
   ])
   const summary = summaryMarkdown(manifest, new Map(), {verifications})
   assert.match(summary, /#### Structural rules/u)
   assert.match(summary, /❌ \x60services\x60: fail, 3 rules/u)
-  assert.match(summary, /Stale exception \x60\/rules\/2\/exceptions\/0\x60: remove it/u)
+  assert.match(summary, /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u)
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
+})
+
+test("the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made", async () => {
+  const action = await import('../src/verification.mjs')
+  const shared = await import('@githubnext/projections-schemas')
+  const code = text => `\`${text}\``
+  const results = Object.values(madeVerifications).flatMap(document => document.results)
+  assert.ok(results.some(result => result.movedExceptions.length) && results.some(result => result.looseExceptions.length))
+  for (const result of results) {
+    assert.deepEqual(action.exceptionFindings(result), shared.exceptionFindings(result), result.rule)
+    for (const finding of shared.exceptionFindings(result)) {
+      assert.equal(action.exceptionAdvice(finding), shared.exceptionAdvice(finding))
+      assert.equal(action.exceptionAdvice(finding, code), shared.exceptionAdvice(finding, code))
+    }
+    assert.deepEqual(action.unexceptedViolations(result), shared.unexceptedViolations(result))
+    for (const violation of result.violations) {
+      assert.equal(action.rejectionAdvice(violation, code, String), shared.rejectionAdvice(violation, code, String))
+    }
+  }
+})
+
+test('annotations and the summary say to record a moved exception, not remove it, and why an exception rejected a violation', async () => {
+  const {verificationAnnotations} = await import('../src/verification.mjs')
+  const verification = madeVerifications.exceptions
+  const batch = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: [{id: 'services', status: 'extracted', extraction: {format: 'projections.extraction'}, verification}],
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const {manifest} = splitBatch(batch, options)
+  const verifications = new Map([['services', verification]])
+  const annotations = verificationAnnotations(manifest, verifications)
+  const rule = id => annotations.filter(line => line.includes(`title=Rule ${id} (services)`)).map(line => line.split('::').at(-1))
+  assert.deepEqual(rule('ui-never-uses-db'), [
+    "\x60ui-dashboard\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db).",
+    "\x60ui-reports\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db). The entry at /rules/0/exceptions/1 matches but doesn't accept it: a relationship of the violation is outside the entry's \x60via\x60.",
+    "\x60ui-settings\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db).",
+    'The exception at /rules/0/exceptions/2 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
+    'The exception at /rules/0/exceptions/3 names items the extraction declares renamed (ui-old → ui-dashboard); projections enforce --record moves it, keeping its reason.',
+  ])
+  assert.match(rule('no-network')[0], /The entry at \/rules\/1\/exceptions\/0 matches but doesn't accept it: 2 violations on \x60api\x60, more than the budget of 1\.$/u)
+  assert.deepEqual(rule('few-dependencies'), [
+    'The budget at /rules/2/exceptions/0 is above the violations it covers: lower it (projections enforce --record).',
+  ])
+  const summary = summaryMarkdown(manifest, new Map(), {verifications})
+  assert.match(summary, /The exception at \x60\/rules\/0\/exceptions\/3\x60 names items the extraction declares renamed \(\x60ui-old\x60 → \x60ui-dashboard\x60\); \x60projections enforce --record\x60 moves it/u)
+  assert.doesNotMatch(summary, /exceptions\/3\x60 matches no violation/u)
+  assert.match(summary, /The entry at \x60\/rules\/0\/exceptions\/1\x60 matches but doesn't accept it/u)
 })

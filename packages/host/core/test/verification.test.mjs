@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import Ajv2020 from 'ajv/dist/2020.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
@@ -12,7 +14,7 @@ import {
   verificationView,
   violationsFilter,
 } from '../dist/index.js'
-import {RawDetails, SummaryBar, VerificationPanel} from '../dist/ui/index.js'
+import {RawDetails, SummaryBar, VerificationPanel, ViolationList} from '../dist/ui/index.js'
 
 const entity = id => ({id, kind: 'package', label: id})
 const relationship = (id, from, to) => ({id, kind: 'depends-on', from, to})
@@ -78,6 +80,13 @@ const verification = {
   ],
 }
 
+const schemas = new URL('../../../schemas/', import.meta.url)
+const validate = new Ajv2020({strict: true, strictTuples: false}).compile(
+  JSON.parse(readFileSync(new URL('schemas/verification/v0.json', schemas), 'utf8')),
+)
+// Verification documents the rules evaluator made (packages/comparators/rules/tests/verifications.rs).
+const made = JSON.parse(readFileSync(new URL('fixtures/verifications.json', schemas), 'utf8')).cases
+
 function probe(options = {}) {
   let controller
   function Probe() {
@@ -87,6 +96,10 @@ function probe(options = {}) {
   renderToStaticMarkup(createElement(Probe))
   return controller
 }
+
+test('the hand-written verification documents here are valid ones', () => {
+  assert.equal(validate(verification), true, JSON.stringify(validate.errors))
+})
 
 test('a verification reads as violations by item, across several items, and rules not judged', () => {
   const view = verificationView(verification)
@@ -190,9 +203,10 @@ test('stale and loose exceptions, and exceptions recorded for another extractor,
     looseExceptions: ['/rules/0/exceptions/2'],
   })
   const failing = verificationView({...verification, enforcement: 'fail', results: [stale]})
+  assert.equal(validate(failing.document), true, JSON.stringify(validate.errors))
   assert.deepEqual(failing.exceptionProblems, [
     {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/0', problem: 'stale'},
-    {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/1', problem: 'stale', renames: {cache: 'store'}},
+    {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/1', problem: 'moved', renames: {cache: 'store'}},
     {rule: 'cache-is-labelled', exception: '/rules/0/exceptions/2', problem: 'loose'},
   ])
   assert.equal(verificationStatus(failing), '3 exceptions to update')
@@ -203,7 +217,8 @@ test('stale and loose exceptions, and exceptions recorded for another extractor,
   const panel = renderToStaticMarkup(createElement(VerificationPanel, {verification: failing}))
   assert.match(panel, /Structural rules: Fails/u)
   assert.match(panel, /data-exception="stale".*matches no violation/u)
-  assert.match(panel, /declares renamed \(<code[^>]*>cache<\/code> → <code[^>]*>store<\/code>\)/u)
+  assert.match(panel, /data-exception="moved".*Moved.*declares renamed \(<code[^>]*>cache<\/code> → <code[^>]*>store<\/code>\)/u)
+  assert.doesNotMatch(panel, /data-exception="moved"[^]*?remove it[^]*?data-exception="loose"/u)
   assert.match(panel, /data-exception="loose".*is above the violations it covers/u)
 
   const message = 'The exceptions were recorded against graph 1, and this extraction was made by graph 2.'
@@ -213,6 +228,7 @@ test('stale and loose exceptions, and exceptions recorded for another extractor,
     exceptions: {current: false, recordedWith: null, extractor: null, message},
     results: [verification.results[2]],
   })
+  assert.equal(validate(outdated.document), true, JSON.stringify(validate.errors))
   assert.equal(verificationStatus(outdated), 'Exceptions need re-recording')
   assert.equal(verificationSentence(outdated), '1 excepted, exceptions need re-recording.')
   assert.match(renderToStaticMarkup(createElement(VerificationPanel, {verification: outdated})), /data-exceptions-outdated="">.*graph 1/u)
@@ -228,4 +244,29 @@ test('the violations toggle stays, pressed, while its filter is on and no item b
   assert.deepEqual(controller.violatingRows, [])
   const bar = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
   assert.match(bar, /class="[^"]*ph-violations-toggle[^"]*" aria-pressed="true"/u)
+})
+
+test('a verification the rules evaluator made reads with its moved exception and why each match was rejected', () => {
+  const view = verificationView(made.exceptions)
+  assert.deepEqual(
+    view.exceptionProblems.map(({rule, exception, problem}) => [rule, exception, problem]),
+    [
+      ['ui-never-uses-db', '/rules/0/exceptions/2', 'stale'],
+      ['ui-never-uses-db', '/rules/0/exceptions/3', 'moved'],
+      ['few-dependencies', '/rules/2/exceptions/0', 'loose'],
+    ],
+  )
+  const rejected = [...view.byItem.values()].flat().filter(violation => violation.rejected)
+  assert.deepEqual(new Set(rejected.map(violation => violation.rejected)), new Set([
+    "The entry at `/rules/0/exceptions/1` matches but doesn't accept it: a relationship of the violation is outside the entry's `via`.",
+    "The entry at `/rules/1/exceptions/0` matches but doesn't accept it: 2 violations on `api`, more than the budget of 1.",
+  ]))
+  const panel = renderToStaticMarkup(createElement(VerificationPanel, {verification: view}))
+  assert.match(panel, /data-exception="moved".*<code[^>]*>ui-old<\/code> → <code[^>]*>ui-dashboard<\/code>.*keeping its reason/u)
+  const list = renderToStaticMarkup(createElement(ViolationList, {violations: view.byItem.get('entity\u0000api'), label: 'api'}))
+  assert.match(list, /matches but doesn&#x27;t accept it: 2 violations on <code[^>]*>api<\/code>, more than the budget of 1\./u)
+  // Exceptions judged against another identity version find none to update, and say why.
+  const outdated = verificationView(made['outdated-exceptions'])
+  assert.deepEqual(outdated.exceptionProblems, [])
+  assert.match(outdated.exceptionsOutdated, /recorded against `workspace-dependencies` identity version 1/u)
 })

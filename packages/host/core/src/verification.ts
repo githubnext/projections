@@ -141,6 +141,7 @@ export const enforcementWords: Record<VerificationResult['enforcement'], string>
 export const markdownCode = (text: string) => `\`${text}\``
 
 function ruleViolation(result: VerificationResult, violation: VerificationViolation): RuleViolation {
+  const rejected = rejectionAdvice(violation, markdownCode)
   return {
     rule: result.rule,
     description: result.description,
@@ -149,7 +150,7 @@ function ruleViolation(result: VerificationResult, violation: VerificationViolat
     message: violation.message,
     excepted: violation.exception !== undefined,
     ...(violation.reason ? {reason: violation.reason} : {}),
-    ...(violation.rejectedBy ? {rejected: rejectionAdvice(violation, markdownCode)} : {}),
+    ...(rejected ? {rejected} : {}),
     evidence: {entities: violation.evidence.entities, relationships: violation.evidence.relationships},
   }
 }

@@ -50,8 +50,10 @@ project:
   executable specified in `dotnet`. A build that runs the application (an
   OpenAPI document generated at build time with
   `Microsoft.Extensions.ApiDescription.Server`) also needs the runtime of the
-  project's target framework, which a later SDK doesn't include;
-  `projections doctor` and `projections explore` report it when it's missing.
+  project's target framework, which a later SDK doesn't include, and so does a
+  build of a project that references one (an Aspire AppHost that references its
+  web project builds it); `projections doctor` and `projections explore` report
+  it when it's missing.
 - **The application's host**, discovered the same way `dotnet ef` finds it: a
   `CreateWebHostBuilder` or `CreateHostBuilder` method on the entry point type,
   or the entry point itself for minimal hosting

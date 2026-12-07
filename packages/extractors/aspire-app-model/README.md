@@ -34,7 +34,14 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
 1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`
    directives are skipped. A string keeps its value when it is constant:
-   regular, verbatim, raw, or interpolated without holes.
+   regular, verbatim, raw, or interpolated without holes. `lexer/directives.rs`
+   evaluates `#if`, `#elif` and `#else` against the symbols the AppHost's
+   project defines (`<DefineConstants>` in its project file and the
+   `Directory.Build.props` and `.targets` imported around it, read by
+   `msbuild.rs`) and the file's `#define` and `#undef`, with three values: a
+   branch that is false is skipped unread, one that is true is read, and one a
+   symbol nothing defines (a template's `UsePostgreSQL`) decides is read with
+   its condition, which each line keeps.
 2. **`parse`** groups tokens into statements and blocks (a block keeps its head:
    `if (…)`, a method's signature, `class C`), recognizes method declarations
    (block- and expression-bodied, extension or not), and reads expressions as
@@ -65,17 +72,23 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    position of its declaration's parameter), a member nothing set (a computed
    property, such as one listing them all) any of them when each is named, and a
    `foreach` over one binds its variable to each element. A resource added more
-   than once (in both branches of an `if`) is one entity. Statements under `if`,
-   `else`, `switch` or a loop mark what they add as conditional, and so does
-   what follows a `return` under a condition in a helper. A value a condition
-   chooses (a variable assigned in a branch, `a ? b : c`, a helper's different
-   returns) is every alternative, and a reference to it is a conditional
-   relationship to each. A `Main` method runs as the entry point, and so does
-   any other method that calls `DistributedApplication.CreateBuilder` and that
-   nothing in the file calls (a test fixture's instance method); other methods
-   run only when called. A project named by its directory
-   (`AddProject("api", "../Api")`) is the one project file there, as its
-   `Projects.*` type would name it.
+   than once (in both branches of an `if`) is one entity, unless conditional
+   compilation branches the symbols don't decide add it: what a statement or
+   call on a line of such a branch adds or relates is conditional, a resource
+   has its condition (`data.condition`), and a resource is keyed by its name and
+   condition, so the same name in two branches is two entities, each labelled
+   `name [condition]` (`graph.rs`). Each branch of such a group starts from the
+   variables as they were before it, and after the group a variable is what any
+   branch (or, without an `#else`, none) left it. Statements under `if`, `else`,
+   `switch` or a loop mark what they add as conditional, and so does what
+   follows a `return` under a condition in a helper. A value a condition chooses
+   (a variable assigned in a branch, `a ? b : c`, a helper's different returns)
+   is every alternative, and a reference to it is a conditional relationship to
+   each. A `Main` method runs as the entry point, and so does any other method
+   that calls `DistributedApplication.CreateBuilder` and that nothing in the
+   file calls (a test fixture's instance method); other methods run only when
+   called. A project named by its directory (`AddProject("api", "../Api")`) is
+   the one project file there, as its `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`
@@ -122,4 +135,7 @@ adds every resource through extension-block helpers in other files of its
 project (generic, record-returning and looping ones), and
 `tests/fixtures/layered` is a layered solution's AppHost that names every
 resource with a referenced Shared project's `const` and `static readonly`
-fields.
+fields. `tests/fixtures/templated` is a template's AppHost before and after a
+change that adds a SQLite branch to its database choice: each branch's resources
+are their own, and the symbols its `Directory.Build.props` defines decide their
+branches.

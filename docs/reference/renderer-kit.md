@@ -4979,8 +4979,10 @@ Fields(__0: { children: ReactNode; valueFont?: TextFont }): Element
 ```
 
 Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
-default, code values, since a raw value is what a person would search for. For human labels ("Runs on"), use `Facts`
-and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on one `Field`.
+default, code values, since a raw value is what a person would search for. The names take a column at most half the
+list's width, so a long one (`client_secret_expires_at`) wraps between its words beside its value. For human labels
+("Runs on"), use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on
+one `Field`.
 
 ### `Fold`
 

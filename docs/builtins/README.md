@@ -42,6 +42,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`openrewrite-data-tables`](extractors/openrewrite-data-tables.md) | External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. | `graph/v0` | [`architecture`](renderers/graph.md) |
 | [`efcore-schema`](extractors/efcore-schema.md) | Effective EF Core model. | `database/v0` | [`database`](renderers/database.md) |
+| [`django-migrations`](extractors/django-migrations.md) | The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. | `database/v0` | [`database`](renderers/database.md) |
 | [`django-schema`](extractors/django-schema.md) | Initialized Django application model registry. | `database/v0` | [`database`](renderers/database.md) |
 | [`code-statistics`](extractors/code-statistics.md) | Counted files, code, comment and blank lines by language, split into test and other files. | `metrics/v0` | [`code-statistics`](renderers/code-statistics.md) |
 | [`prisma-schema`](extractors/prisma-schema.md) | Prisma data model: tables, columns, keys, indexes, relations and enums. | `database/v0` | [`database`](renderers/database.md) |

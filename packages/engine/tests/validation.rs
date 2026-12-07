@@ -444,14 +444,14 @@ fn sized(length: usize, data: bool) -> Value {
 }
 
 #[test]
-fn extractions_are_bounded_at_8_mib_before_and_after_normalization() {
+fn extractions_are_bounded_at_128_mib_before_and_after_normalization() {
     accepts(&sized(MAX_EXTRACTION_BYTES, true));
     let message = rejects(&sized(MAX_EXTRACTION_BYTES + 1, true), "extraction-size-limit", "/x");
-    assert_eq!(message, "Extraction exceeds 8 MiB");
+    assert_eq!(message, "Extraction exceeds 128 MiB");
     // Defaulting `data` adds `,"data":{}`, 10 bytes.
     accepts(&sized(MAX_EXTRACTION_BYTES - 10, false));
     let message = rejects(&sized(MAX_EXTRACTION_BYTES - 9, false), "extraction-size-limit", "/x");
-    assert_eq!(message, "Normalized extraction exceeds 8 MiB");
+    assert_eq!(message, "Normalized extraction exceeds 128 MiB");
 }
 
 #[test]
@@ -469,7 +469,7 @@ fn collections_are_bounded_at_their_item_limits() {
     let mut edges = edges;
     edges.push(edge("extra", "n", "n"));
     let message = rejects(&graph(json!([node("n")]), json!(edges)), "entity-limit", "/x/relationships");
-    assert_eq!(message, "Collection exceeds 50000 items");
+    assert_eq!(message, "Collection has 500001 items, more than the 500000 allowed");
 }
 
 #[test]

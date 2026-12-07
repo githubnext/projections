@@ -52,7 +52,9 @@ manager's own resolution rules, matching what `npm ci`,
 `bun install --frozen-lockfile` would install.
 
 Each workspace package becomes a `package` entity, and each installed
-third-party package becomes an `external-package` with its `version`. Declared
+third-party package becomes an `external-package` with its `version`. Both
+record the package's `name`, which an ID may encode (a second installed version
+is `package:<name>@<line>`), so selecting by name covers every version. Declared
 dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
 `optionalDependencies`) become typed edges recording both the declared range and
 the resolved version. Because entity IDs exclude versions, an upgrade appears as

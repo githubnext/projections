@@ -101,19 +101,21 @@ export const checkTitles: Record<CheckId, string> = {
   'unchecked-surfaces': 'Edges, bands and labels drawn by checked primitives',
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
+  'code-font': 'Code in monospace, words in sans',
 }
 
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
 export const checkDescriptions: Record<CheckId, string> = {
   'neutral-endpoints':
-    "In animated mode, at progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Skipped without animated mode: a held pane marks its side's changes (pane-marks). Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
+    "In animated mode, at progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Skipped without animated mode: a held pane marks its side's changes (pane-marks). Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order. " +
+    "Text marked as describing the view around an item (`data-projections-context`, the SDK's `contextAttribute`), such as a count of what else the view shows, isn't compared.",
   'step-holds': 'Around every hold the renderer reports, and while progress stays at it, nothing moves, fades or repaints.',
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',
   'diff-changes':
     'In diff mode every changed entity is drawn, by its own element or by a card that presents it in data-entity-aliases, and drawn differently from how an unchanged comparison of its revision draws it.',
   'diff-neutral':
-    'In diff mode, entities no change touches, including those that varied only within tolerance, are painted exactly as in an unchanged comparison of the after revision.',
+    "In diff mode, entities no change touches, including those that varied only within tolerance, are painted exactly as in an unchanged comparison of the after revision. Text marked as describing the view around an item (`data-projections-context`) isn't compared.",
   'diff-clipping':
     "In diff mode, at full and phone width, no element cuts off its own content (overflow hidden or clip with more content than fits), no ancestor's overflow cuts part of a glyph (a box trimmed to its capitals and baseline that hides its overflow cuts its descenders), and no line of text runs past the side of the box holding it (a line number wider than its gutter).",
   affordances:
@@ -142,7 +144,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'stage-insets':
     "The cards, panels and tables a renderer stands on its stage sit evenly in the frame: the space between their union and the frame's top, left and right, and the end of the content (where a host that sizes the frame to the content ends it), is the same, within 1 px, at full and phone width, except that where the host overlays the frame's top (stage-inset-top) the top is the larger of that and the other sides' inset. Pad the content root by the stage padding on all four sides (the kit's ContentView or class pk-stage: the host's stage-inset, else 12 px) and give the outer cards no margins. Skipped for a renderer that centres a fitted drawing (a zoomable canvas, data-zoom, or a kit renderer that fills its frame) and for one that stands no cards on its stage.",
   'opens-fitted':
-    `A renderer whose canvas zooms (a scroll container marked data-zoom) opens fitted in a frame of fixed size, as a tab or pane shows it: at full and phone width, in the diff and a progress mode when it declares them and for one revision, every entity it draws lies inside the visible canvas at zoom 1, so nothing needs scrolling to be seen. When fitting would draw its smallest text below ${openingFloorPx}px, it opens at that floor instead: zoomed until the smallest text is ${openingFloorPx}px, never further, with the start of its content (the top row's leftmost entity) in view and no entity cut off at the visible canvas's left or top edge. ` +
+    `A renderer whose canvas zooms (a scroll container marked data-zoom) opens fitted in a frame of fixed size, as a tab or pane shows it: at full and phone width, in the diff and a progress mode when it declares them and for one revision, every entity it draws lies inside the visible canvas at zoom 1, so nothing needs scrolling to be seen. When fitting would draw its smallest text below ${openingFloorPx}px, it opens at that floor instead: zoomed until the smallest text is ${openingFloorPx}px, never further, with the start of its content (the top row's leftmost entity) in view, ` +
+    `or, where that row lies beyond the view's width (a layout left to right), the drawing's left side and the top of what the view reaches across, and no entity cut off at the visible canvas's left or top edge. ` +
     `A diff may open on its changes (marked data-change) instead: one at least in view, zoomed past the floor only when every change is wholly in view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped.`,
   relationships:
     'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
@@ -161,13 +164,14 @@ export const checkDescriptions: Record<CheckId, string> = {
   'nested-accents':
     "Change and accent colors never nest: an element that contains changed elements stays neutral, and only the innermost changed elements are drawn in a change color (added, removed, modified, moved) or the accent. No element whose background (its color or a gradient's), border or box shadow, its own or its ::before's or ::after's (an SVG shape's fill or outline), is one of those hues contains, or has drawn over it inside its box, another element painted in one, including text and lines. Checked in the diff and after the animation's steps, with the host's highlighting on.",
   'frame-edges':
-    "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge.",
+    "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge." +
+    "Its sides hold too: in a rounded frame its rows draw (a data table's, each row its stretch of the edge), a row across the frame that draws no edge where at least two others do breaks the edge off beside it, and a bordered box inside a frame whose border runs against the frame's on the same side reads with it as one thick line: set it in from the edge.",
   'label-centring':
     "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size); text in SVG is not checked. Checked at full width in the light theme.",
   'centred-pixels':
     "A painted box centred in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centres on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centred in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
   'text-breaks':
-    "A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details. Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers as the browser wraps them (the kit's `BreakableText`). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
+    "A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details. Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers and the kit's `ValueList` items, separators included, as the browser wraps them (the kit's `BreakableText`; a separator alone on a line breaks before it). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
   'kind-lines':
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
   'link-routes':
@@ -184,10 +188,23 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
+  'code-font':
+    'Advice: monospace for code, the UI font for words. Reported for text in the UI font that holds code, a token that is ' +
+    'a path (`/api/embeds/{embed}`, `./src`, `src/app/main.ts`, `a/b/c`, `@scope/name`), a handler or package reference ' +
+    '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
+    '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
+    '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
+    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
+    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
+    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
+    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
+    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
+    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
+    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

@@ -30,14 +30,15 @@ Built-in extractors that use it by default:
 
 <!-- generated: extractors -->
 
-| Built-in extractor                                | Its default `renderer` |
-| ------------------------------------------------- | ---------------------- |
-| [`efcore-schema`](../extractors/efcore-schema.md) | `database`             |
-| [`django-schema`](../extractors/django-schema.md) | `database`             |
-| [`prisma-schema`](../extractors/prisma-schema.md) | `database`             |
-| [`jpa-schema`](../extractors/jpa-schema.md)       | `database`             |
-| [`rails-schema`](../extractors/rails-schema.md)   | `database`             |
-| [`ecto-schema`](../extractors/ecto-schema.md)     | `database`             |
+| Built-in extractor                                        | Its default `renderer` |
+| --------------------------------------------------------- | ---------------------- |
+| [`efcore-schema`](../extractors/efcore-schema.md)         | `database`             |
+| [`django-migrations`](../extractors/django-migrations.md) | `database`             |
+| [`django-schema`](../extractors/django-schema.md)         | `database`             |
+| [`prisma-schema`](../extractors/prisma-schema.md)         | `database`             |
+| [`jpa-schema`](../extractors/jpa-schema.md)               | `database`             |
+| [`rails-schema`](../extractors/rails-schema.md)           | `database`             |
+| [`ecto-schema`](../extractors/ecto-schema.md)             | `database`             |
 
 <!-- end generated: extractors -->
 

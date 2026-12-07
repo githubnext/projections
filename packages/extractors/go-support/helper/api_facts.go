@@ -103,7 +103,7 @@ func typeParamFacts(list *types.TypeParamList, qualify types.Qualifier) []any {
 	params := make([]any, list.Len())
 	for i := range params {
 		param := list.At(i)
-		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{types.TypeString(param.Constraint(), qualify)}}
+		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{typeText(param.Constraint(), qualify)}}
 	}
 	return params
 }

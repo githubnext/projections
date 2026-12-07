@@ -192,6 +192,102 @@ fn native_rust_public_api_expands_glob_re_exports_of_workspace_crates() {
     assert!(extraction["metadata"].get("limitations").is_none());
 }
 
+/// rust-public-api on a facade whose `serve` module's items move into a sibling
+/// workspace crate, from private modules there, that it re-exports by name:
+/// they're documented at the facade's paths as before, so the move compares as
+/// one `reexportedFrom` change per moved item, and a later signature change in
+/// the sibling shows in the facade's API. Requires a nightly toolchain
+/// (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`).
+#[test]
+fn native_rust_public_api_expands_named_re_exports_of_workspace_crates() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_RUST"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    let fixture = fixtures("rust-public-api").join("named-reexport");
+    let d = definition(
+        "rust-public-api",
+        json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "package": "facade"}),
+        json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
+    );
+    let extract = || engine("normalize", json!({"extraction": collect(root, &d, true).unwrap()})).unwrap();
+    copy(&fixture.join("before"), root, &["target", "Cargo.lock"]);
+    let before = extract();
+    fs::remove_dir_all(root).unwrap();
+    copy(&fixture.join("after"), root, &["target", "Cargo.lock"]);
+    let after = extract();
+    let ids = |extraction: &serde_json::Value| -> Vec<String> {
+        items(extraction, "entities")
+            .iter()
+            .map(|entity| entity["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(ids(&before), ids(&after));
+    let entity = |extraction: &serde_json::Value, id: &str| {
+        items(extraction, "entities")
+            .iter()
+            .find(|entity| entity["id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    let limiter = entity(&after, "rust:facade::serve::Limiter");
+    assert_eq!(limiter["kind"], "struct");
+    // Its public path in the sibling, not the private module that defines it.
+    assert_eq!(
+        limiter["data"]["attributes"],
+        json!([{"name": "reexportedFrom", "value": "facade_serve::Limiter"}])
+    );
+    assert_eq!(limiter["evidence"][0]["source"], "serve/src/limit.rs");
+    assert!(after.get("metadata").and_then(|metadata| metadata.get("limitations")).is_none());
+
+    let comparison = projections_cli::artifact::default_comparison(&before, &after, &json!({})).unwrap();
+    let mut changed: Vec<(String, String)> = comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|change| change["collection"] == "entities")
+        .map(|change| {
+            let id = change["after"].get(0).unwrap_or(&change["before"][0]);
+            (change["status"].as_str().unwrap().to_owned(), id.as_str().unwrap().to_owned())
+        })
+        .collect();
+    changed.sort();
+    assert_eq!(
+        changed,
+        [
+            ("modified".to_owned(), "rust:facade::serve::Limiter".to_owned()),
+            ("modified".to_owned(), "rust:facade::serve::Listener".to_owned()),
+            ("modified".to_owned(), "rust:facade::serve::serve".to_owned()),
+        ]
+    );
+    for (_, id) in &changed {
+        let (mut was, now) = (entity(&before, id), entity(&after, id));
+        was["data"]["attributes"] = now["data"]["attributes"].clone();
+        assert_eq!(was["data"], now["data"], "{id} changed more than `reexportedFrom`");
+    }
+
+    // And api-compatibility finds nothing but that attribute changed.
+    let verdicts = verdicts(&api_compatibility(&before, &after), &before, &after);
+    assert_eq!(verdicts.len(), 3);
+    for (label, level, rules) in verdicts {
+        assert_eq!((level.as_str(), rules), ("compatible", vec!["attributes".to_owned()]), "{label}");
+    }
+
+    // A signature change inside the sibling is a change to the facade's API.
+    let limit = root.join("serve/src/limit.rs");
+    let source = fs::read_to_string(&limit).unwrap();
+    let source = source
+        .replace("open: usize", "open: usize, burst: usize")
+        .replace("open < self.max", "open + burst < self.max");
+    fs::write(&limit, source).unwrap();
+    let changed = extract();
+    assert_eq!(
+        entity(&changed, "rust:facade::serve::Limiter::check")["data"]["signature"],
+        "pub fn check(&self, open: usize, burst: usize) -> bool"
+    );
+}
+
 /// rust-public-api on a workspace member through its own manifest: Cargo runs
 /// rustdoc in the workspace root, so evidence names files from there, not from
 /// the member's directory twice. Requires a nightly toolchain

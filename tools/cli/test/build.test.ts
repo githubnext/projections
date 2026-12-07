@@ -54,8 +54,15 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'build', 'notices', 'comparators', 'docs', 'clippy'],
+    ['tsdoc', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test("the structural rules gate enforces the repository's own rules with the built CLI, except for documentation alone", () => {
+  const units = [unit('app')]
+  assert.deepEqual(plan('structural-rules', {root: '.', units, affected: affected([], [], ['docs'])}), {skip: 'documentation alone'})
+  const planned = plan('structural-rules', {root: '/nonexistent', units})
+  assert.deepEqual(planned, {skip: 'needs the built CLI: npm run build'})
 })
 
 test("the format gate runs CI's format check, whatever changed and however scoped", () => {

@@ -15,9 +15,14 @@ export function changeSet({changes, complete}: InspectorWorkspaceChanges) {
   // it can't be compared with one taken after they changed, so it isn't presented again.
   const digest = (id: string, definition: string | undefined) =>
     definition === workingTree && (changed(`renderer:${id}`) || changed(`comparator:${id}`))
-  const stale = (id: string, ref: string, definition: string | undefined) =>
-    code(id) || digest(id, definition) || (ref === workingTree && changed('working-tree'))
-  return {changes, complete, changed, changedPart, code, stale}
+  // The projection's rules (`rules:<id>`) judge the extractions that applied the working tree's definition, which read
+  // them beside it: their verification is stale.
+  const rules = (id: string, definition: string | undefined) => definition === workingTree && changed(`rules:${id}`)
+  // What makes an extraction stale enough to extract again: its code, its rules, or the working tree it examined.
+  const extractAgain = (id: string, ref: string, definition: string | undefined) =>
+    code(id) || rules(id, definition) || (ref === workingTree && changed('working-tree'))
+  const stale = (id: string, ref: string, definition: string | undefined) => extractAgain(id, ref, definition) || digest(id, definition)
+  return {changes, complete, changed, changedPart, code, rules, extractAgain, stale}
 }
 export type ChangeSet = ReturnType<typeof changeSet>
 

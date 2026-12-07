@@ -63,7 +63,7 @@ impl ExtractionCache {
     /// The document saved under `key`, if any, marked as recently used.
     pub fn get(&self, key: &str) -> Option<Value> {
         let path = self.path(key);
-        let bytes = crate::runtime::read_regular(&path, 32 * 1024 * 1024).ok()?;
+        let bytes = crate::runtime::read_regular(&path, crate::artifact::MAX_ARTIFACT_BYTES).ok()?;
         let document = serde_json::from_slice(&bytes).ok();
         if document.is_none() {
             let _ = fs::remove_file(&path);

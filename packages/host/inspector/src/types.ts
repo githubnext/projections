@@ -5,6 +5,7 @@ import type {
   Extraction,
   ExtractionDocument,
   PresentationSettings,
+  Verification,
 } from '@githubnext/projections-schemas'
 import type {RendererManifest} from '@githubnext/projections-host'
 
@@ -122,6 +123,11 @@ export interface InspectorRunRequest {
   definitionRevision?: string
   /** Comparison only: apply the base or head revision's definition to both revisions. */
   definition?: 'base' | 'head'
+  /**
+   * Extraction only: the projection whose structural rules judge the extraction (default `projectionId`), when another
+   * projection's extractor makes it for this one.
+   */
+  rulesProjectionId?: string
 }
 /** What the extractor printed while extracting the revision `ref`, for the raw output panel. */
 export interface InspectorRunOutput {
@@ -140,8 +146,12 @@ export interface InspectorJob {
   diagnostics: Diagnostic[]
   extraction?: ExtractionDocument
   comparison?: ComparisonDocument
-  /** How the compared revisions define the projection differently (comparison jobs). */
+  /** How the compared revisions define the projection differently (comparison jobs), or that its files changed while read. */
   notices?: string[]
+  /** What enforcing the projection's structural rules found in the extraction (extraction jobs with a rules file). */
+  verification?: Verification
+  /** Why the projection's structural rules couldn't be enforced on the extraction (an invalid rules file, say). */
+  verificationDiagnostics?: Diagnostic[]
 }
 /** The comparator a projection definition declares, as the local runner supplies it. */
 export type InspectorComparator = {kind: 'default'} | {kind: 'rules'; bytes: Uint8Array; digest: string}

@@ -10,8 +10,8 @@ import {validateComparisonDocument, validateExtractionDocument, type SchemaValid
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
-/** The largest raw artifact `loadArtifact` accepts, in UTF-8 bytes: 32 MiB, as `limits.artifactBytes`. */
-export const maxArtifactBytes = 32 * 1024 * 1024
+/** The largest raw artifact `loadArtifact` accepts, in UTF-8 bytes: 320 MiB, as `limits.artifactBytes`. */
+export const maxArtifactBytes = 320 * 1024 * 1024
 
 /**
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an

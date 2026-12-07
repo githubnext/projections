@@ -1,12 +1,14 @@
 // The data table page's script (data-table.spec.ts bundles it): a `DataTable` in a `Group` on the `ContentView` stage, as
 // the kit's guide composes them, comparing packages: its first column and versions in the code font, with a renamed row,
-// a changed value, an added and an unchanged row, in the mode asked for.
+// a changed value, an added and an unchanged row, in the mode asked for. Under the Changes scope (`folded`) the
+// unchanged rows fold, and a second group stacks folds of unchanged cards around a card grid.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
-import {ContentView, Group} from '../src/react/layout-components.js'
+import {Fold} from '../src/react/fold.js'
+import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
 import '../react.css'
 
@@ -20,6 +22,8 @@ export interface TableMode {
   diff: boolean
   progress: number
   emphasis: number
+  /** Under the Changes scope: the unchanged rows fold, and a group of cards follows, between folds. */
+  folded?: boolean
 }
 
 declare global {
@@ -57,11 +61,49 @@ const rows: TableRow<Package>[] = [
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showTable = ({diff, progress, emphasis}) => {
+// A run of two unchanged rows, which the Changes scope folds.
+const foldedRows: TableRow<Package>[] = [
+  ...rows,
+  {
+    id: 'emoji',
+    before: {name: 'Emoji', version: '1.0.0', files: 2},
+    after: {name: 'Emoji', version: '1.0.0', files: 2},
+    status: 'unchanged',
+  },
+]
+const shown = new Set(['engine', 'export', 'events'])
+const scope = {changes: shown, context: new Set<string>(), shown}
+// A group of cards between folds of unchanged ones, the folds across the group and the cards set in from its edge.
+const models = (emphasis: number) =>
+  h(Group, {
+    key: 'models',
+    title: 'Models',
+    children: h(Stack, {
+      children: [
+        h(Fold, {key: 'before', count: 11, noun: 'models', onToggle: () => undefined}),
+        h(CardGrid, {
+          key: 'cards',
+          label: 'Models',
+          children: h(EntityCard, {
+            id: 'user',
+            label: 'User',
+            kind: 'Model',
+            selected: false,
+            onSelect: () => undefined,
+            change: {status: 'added' as const},
+            emphasis,
+            mark: {status: 'added' as const},
+          }),
+        }),
+        h(Fold, {key: 'after', count: 4, noun: 'models', onToggle: () => undefined}),
+      ],
+    }),
+  })
+globalThis.showTable = ({diff, progress, emphasis, folded = false}) => {
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns,
-    rows,
+    rows: folded ? foldedRows : rows,
     comparing: true,
     diff,
     progress,
@@ -69,15 +111,17 @@ globalThis.showTable = ({diff, progress, emphasis}) => {
     frozen: true,
     selectedId: null,
     onSelect: () => undefined,
+    ...(folded ? {scope} : {}),
   })
   flushSync(() => {
     root.render(
       h(
         'div',
-        {className: 'pk'},
+        {className: 'pk', ...(folded ? {'data-mode': 'comparison', 'data-scope': 'changes'} : {})},
         h(ContentView, {
           children: [
             h(Group, {key: 'group', title: 'Packages', children: table}),
+            ...(folded ? [models(emphasis)] : []),
             // Tags beside it, in words and as code.
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),
           ],

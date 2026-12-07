@@ -14,7 +14,9 @@
 //! `{"error": "message"}`. The interpreter also exports
 //! `projections_rules_inspect`, which checks a rules file, and
 //! `projections_rules_cover`, which compares with rule coverage
-//! ([`ComparatorModule::compare_with_coverage`]).
+//! ([`ComparatorModule::compare_with_coverage`]), and the structural rules
+//! entry points `projections_rules_enforce` and `projections_rules_test`
+//! ([`ComparatorModule::structural`]).
 //!
 //! Every run uses a fresh instance in a fresh store with no host functions, a
 //! fuel (instruction) budget and a memory cap, so execution is deterministic and
@@ -55,6 +57,13 @@ pub const DEFAULT_MAX_MEMORY_BYTES: usize = 256 * 1024 * 1024;
 pub const DEFAULT_MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
 /// Default output size cap: 32 MiB.
 pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
+/// The largest input [`Limits::for_input`] admits: two extractions at the
+/// Engine's 128 MiB ceiling and 64 MiB more, as the default comparator reads.
+pub const MAX_INPUT_BYTES: usize = 320 * 1024 * 1024;
+/// The most linear memory [`Limits::for_input`] grants: a 32-bit module's 4 GiB.
+pub const MAX_MEMORY_BYTES: usize = 4 * 1024 * 1024 * 1024;
+/// The largest output [`Limits::for_input`] admits.
+pub const MAX_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 /// Maximum elements per table. Tables are host-allocated, so they are bounded too.
 pub const MAX_TABLE_ELEMENTS: usize = 1_000_000;
 const MAX_TABLES: usize = 16;
@@ -99,6 +108,10 @@ impl Default for Limits {
 pub const RULES_INSPECT_EXPORT: &str = "projections_rules_inspect";
 /// The rules comparator module's export that compares with rule coverage.
 pub const RULES_COVER_EXPORT: &str = "projections_rules_cover";
+/// The rules interpreter's export that enforces structural rules against one extraction.
+pub const RULES_ENFORCE_EXPORT: &str = "projections_rules_enforce";
+/// The rules interpreter's export that runs structural rules' tests.
+pub const RULES_TEST_EXPORT: &str = "projections_rules_test";
 
 /// Fuel for a rules comparison. The rules interpreter spends most of its
 /// time allocating, which the interpreter runs slowly; a limit-sized
@@ -114,6 +127,24 @@ impl Limits {
         Self {
             fuel: DEFAULT_RULES_FUEL,
             ..Self::default()
+        }
+    }
+
+    /// These limits for an input of `bytes`: unchanged when it fits them;
+    /// otherwise, up to [`MAX_INPUT_BYTES`], fuel and output grow in proportion
+    /// to how many times over the input limit it is, and memory to twelve times
+    /// the input, so a large extraction's comparison runs, with memory capped at
+    /// [`MAX_MEMORY_BYTES`] and output at [`MAX_OUTPUT_BYTES`].
+    pub fn for_input(self, bytes: usize) -> Self {
+        if bytes <= self.max_input_bytes || self.max_input_bytes == 0 {
+            return self;
+        }
+        let scale = bytes.div_ceil(self.max_input_bytes);
+        Self {
+            fuel: self.fuel.saturating_mul(scale as u64),
+            max_memory_bytes: self.max_memory_bytes.max(bytes.saturating_mul(12)).min(MAX_MEMORY_BYTES),
+            max_input_bytes: MAX_INPUT_BYTES,
+            max_output_bytes: self.max_output_bytes.saturating_mul(scale).min(MAX_OUTPUT_BYTES),
         }
     }
 }

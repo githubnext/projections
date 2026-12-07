@@ -234,6 +234,17 @@ export const gates: Gate[] = [
         : {commands: [npm('run', '--silent', 'check:comparators')]},
   },
   {
+    name: 'structural-rules',
+    description:
+      "The repository's own structural rules (.github/projections/*.rules.yaml) enforced on the working tree with the built CLI (projections enforce)",
+    after: ['build'],
+    plan: context => {
+      if (context.affected?.kinds.every(kind => kind === 'docs')) return {skip: 'documentation alone'}
+      if (!existsSync(join(context.root, cliBinary))) return {skip: 'needs the built CLI: npm run build'}
+      return {commands: [{argv: [cliBinary, 'enforce', '--trust']}]}
+    },
+  },
+  {
     name: 'typecheck',
     fast: true,
     description: 'Unfiltered TypeScript in every workspace (npm run typecheck); with --fast, only the changed workspaces',

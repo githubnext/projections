@@ -60,6 +60,15 @@
         "definition": {
           "$ref": "https://schemas.projections.githubnext.com/definition/v0.json",
           "description": "Its definition, for `error` once it resolved."
+        },
+        "verification": {
+          "$ref": "https://schemas.projections.githubnext.com/verification/v0.json",
+          "description": "What enforcing the projection's structural rules found in its extraction (`show --all`), when it has a rules file."
+        },
+        "verificationDiagnostics": {
+          "description": "Why the projection's rules couldn't be enforced: an invalid rules file, say.",
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/diagnostic"}
         }
       }
     }

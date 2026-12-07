@@ -26,6 +26,13 @@
       "after": "fixtures/django-library-after.json"
     },
     {
+      "id": "django-migrations",
+      "title": "Django migrations: ratings and ingredients",
+      "description": "A Django recipes app read by django-migrations from its committed migrations, without Python: Ingredient and Rating tables arrive, with the many-to-many table Django creates for recipe ingredients and a check on rating stars; recipe titles widen to 200 characters, published dates become required, and recipes gain a chef/published index.",
+      "before": "fixtures/django-migrations-before.json",
+      "after": "fixtures/django-migrations-after.json"
+    },
+    {
       "id": "ecto-storefront",
       "title": "Ecto: order statuses and customer segments",
       "description": "A Phoenix storefront's Ecto schemas and migrations read by ecto-schema: orders gain an Ecto.Enum status with a partial index, a currency field stored in currency_code, an inline embedded Adjustment schema and a conditional gift card code, and total_cents gains a default; customers lose phone and gain a many-to-many to the new segments table; an analytics event schema arrives in its own prefix. Line items keep a composite key and a foreign key to products' sku.",

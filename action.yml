@@ -103,6 +103,13 @@ inputs:
   fail-on-error:
     description: Fail the job when any projection fails. By default failures are reported per projection and the job succeeds.
     default: 'false'
+  enforce:
+    description: >-
+      Fail the job when a projection's structural rules fail (.github/projections/<id>.rules.yaml: a required rule with
+      an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each
+      verification is in the artifact beside its extraction, and its violations are annotations either way. 'false'
+      reports them without failing.
+    default: 'true'
   token:
     description: Token for downloading and verifying the CLI release and for the comment
     default: ${{ github.token }}
@@ -119,6 +126,9 @@ outputs:
   failed:
     description: Number of projections that failed
     value: ${{ steps.collect.outputs.failed }}
+  verification-failed:
+    description: Number of projections whose structural rules failed
+    value: ${{ steps.collect.outputs.verification-failed }}
   artifact-id:
     description: ID of the uploaded Actions artifact
     value: ${{ steps.upload.outputs.artifact-id }}
@@ -252,4 +262,11 @@ runs:
         FAILED: ${{ steps.collect.outputs.failed }}
       run: |
         echo "::error::$FAILED projection(s) failed; see the annotations above"
+        exit 1
+    - if: inputs.enforce == 'true' && steps.collect.outputs.verification-failed != '0' && steps.collect.outputs.verification-failed != ''
+      shell: bash
+      env:
+        FAILED: ${{ steps.collect.outputs.verification-failed }}
+      run: |
+        echo "::error::Structural verification failed for $FAILED projection(s); see the annotations above and projections enforce"
         exit 1

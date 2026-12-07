@@ -103,8 +103,10 @@ for domain vocabularies:
 
 The Engine strictly rejects invalid Unicode, duplicate JSON object keys,
 nonfinite numbers, and integers outside the JavaScript safe-integer range,
-without normalizing Unicode text. Extractions are bounded to 10,000 entities,
-50,000 relationships, 50 JSON nesting levels, and 8 MiB. Unsupported versions
+without normalizing Unicode text. Extractions are bounded to 250,000 entities,
+500,000 relationships, 50 JSON nesting levels, and 128 MiB; the runner holds
+each to its definition's limits, 50,000 entities and 64 MiB by default (see
+[extraction size](../runner/execution.md#extraction-size)). Unsupported versions
 and unknown fields are rejected outright rather than silently dropped—any custom
 extension belongs in explicit `data` or `metadata` objects.
 
@@ -171,15 +173,30 @@ both sides), `present` (present on both sides), or `unknown` when either side
 is. `inferred` is true when either side's presence was inferred. Comparisons
 stay item-level: a subject that's added still shows every item as added.
 
+Consumers read the pair's presence rather than counting those items. Hosts'
+summary bars, the text view's summary and PNG snapshots lead with "Added in this
+change" or "Removed in this change" and count the items of the side that has the
+subject, without `+N` or `−N` changes (see
+[the summary bar](../guides/host-ui.md#the-summary-bar)). The CI job summary and
+pull request comment say "added in this pull request" or "removed in this pull
+request" with that side's size (see [CI](../setup/ci.md#reviewing-the-results)).
+`projections explore --sweep` marks such a change, and one where the subject is
+absent on both sides, with the cell's `presence`, and doesn't judge it (see
+[`explore`](../runner/commands.md)). `projections check` says that the
+projection describes nothing when its subject is absent at the checked revision.
+Each reads the reported `presence` and falls back to the inference only for an
+extraction that omits it.
+
 Built-in extractors write `presence` on every extraction, both values, so their
 digests changed once when they started. A built-in that describes the whole
 repository (`code-statistics`, `repository-map`, `terraform-modules`,
 `renderer-scenarios`) or a command's output (`command-output`) is always
 `present`. One that discovers its files when its inputs don't name them
-(`prisma-schema`, `rails-routes`, `rails-schema`, `nuget-dependencies`,
-`xcode-modules`, `tetragon-policies`, `github-agentic-workflows`) is `absent`
-when it discovers none, and names the globs it looked for in `missingInputs`. In
-`extraction/v1`, `presence` will be required, and the inference will go away.
+(`prisma-schema`, `jpa-schema`, `rails-routes`, `rails-schema`,
+`django-migrations`, `nuget-dependencies`, `xcode-modules`, `tetragon-policies`,
+`github-agentic-workflows`, `aspire-app-model`) is `absent` when it discovers
+none, and names the globs it looked for in `missingInputs`. In `extraction/v1`,
+`presence` will be required, and the inference will go away.
 
 ## Volatile data
 

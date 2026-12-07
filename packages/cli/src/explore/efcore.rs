@@ -5,6 +5,11 @@
 
 use std::path::Path;
 
+mod connection;
+
+use connection::Code;
+pub(super) use connection::{Connection, Read, SecretsId, Source};
+
 const EXTRACTOR: &str = "efcore-schema";
 
 /// The files of `matched` that declare a context class when `extractor` is
@@ -46,17 +51,19 @@ pub(super) fn context_names(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The contexts the design-time factories in C# `text` create: for each class that implements
-/// `IDesignTimeDbContextFactory<T>` and isn't abstract, the name of `T` without its namespace. `dotnet ef` creates a
+/// A class implementing `IDesignTimeDbContextFactory<T>`, capturing the name of `T` without its namespace.
+static FACTORY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"\bclass\s+\w+\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:[^{;]*?\bIDesignTimeDbContextFactory\s*<\s*(?:global::)?(?:\w+\.)*(\w+)\s*>",
+    )
+    .expect("valid pattern")
+});
+
+/// The design-time factories in C# `text`: for each class that implements `IDesignTimeDbContextFactory<T>` and isn't
+/// abstract, the name of `T` without its namespace, and what its class needs to create it. `dotnet ef` creates a
 /// context through one before anything else, so the project holding it extracts without the application's startup. A
 /// field or parameter of the interface's type isn't one.
-pub(super) fn factory_contexts(text: &str) -> Vec<String> {
-    static FACTORY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(
-            r"\bclass\s+\w+\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:[^{;]*?\bIDesignTimeDbContextFactory\s*<\s*(?:global::)?(?:\w+\.)*(\w+)\s*>",
-        )
-        .expect("valid pattern")
-    });
+pub(super) fn factories(text: &str) -> Vec<(String, Connection)> {
     if !text.contains("IDesignTimeDbContextFactory") {
         return Vec::new();
     }
@@ -69,12 +76,33 @@ pub(super) fn factory_contexts(text: &str) -> Vec<String> {
             let modifiers = source[..start].rfind(['\n', ';', '{', '}']).map_or(0, |end| end + 1);
             !source[modifiers..start].split_whitespace().any(|word| word == "abstract")
         })
-        .map(|captures| captures[1].to_owned())
+        .map(|captures| {
+            let declaration = captures.get(0).expect("the whole match");
+            let class = declaration.start()..body_end(&source, declaration.end());
+            let file = Code { text, source: &source };
+            (captures[1].to_owned(), connection::connection(file.slice(class), file))
+        })
         .collect()
 }
 
+/// The index just past the class body that opens at the first `{` from `from` in `source`, where comments and
+/// literals are blanked; the end of `source` when it doesn't close.
+fn body_end(source: &str, from: usize) -> usize {
+    let mut depth = 0usize;
+    for (index, character) in source[from..].char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' if depth == 1 => return from + index + 1,
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    source.len()
+}
+
 /// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
-/// so only declarations are left to match.
+/// so only declarations are left to match. Each blanked character becomes as many spaces as its bytes, and lines are
+/// kept, so an index into it is the same index into `text`.
 fn code(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let at = |index: usize| chars.get(index).copied();
@@ -106,7 +134,14 @@ fn code(text: &str) -> String {
         };
         match skipped {
             Some(end) => {
-                code.push(' ');
+                // Blanked byte for byte, keeping its lines, so positions in it are positions in `text`.
+                for &blanked in &chars[index..end.min(chars.len())] {
+                    if blanked == '\n' {
+                        code.push('\n');
+                    } else {
+                        code.extend(std::iter::repeat_n(' ', blanked.len_utf8()));
+                    }
+                }
                 index = end;
             }
             None => {
@@ -150,7 +185,7 @@ fn string(chars: &[char], start: usize, verbatim: bool) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{context_names, contexts, declaration, declares_context, factory_contexts};
+    use super::{context_names, contexts, declaration, declares_context, factories};
     use std::fs;
 
     #[test]
@@ -224,5 +259,10 @@ mod tests {
             factory_contexts("internal sealed class F : Base,\n    IDesignTimeDbContextFactory<global::A.ShopDb> {}"),
             ["ShopDb"]
         );
+    }
+
+    /// The contexts the design-time factories in C# `text` create.
+    fn factory_contexts(text: &str) -> Vec<String> {
+        factories(text).into_iter().map(|(name, _)| name).collect()
     }
 }

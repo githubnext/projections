@@ -5,7 +5,10 @@ use std::fmt::Write as _;
 use serde_json::{Value, json};
 
 use super::super::{Answer, Failure, OnDrop, Outcome, POLL, get, plural, post, text};
-use crate::{service::Service, sweep::signal};
+use crate::{
+    service::Service,
+    sweep::{self, signal},
+};
 
 /// A swept change in words: `#12 Add posts`, else its short commit and title.
 fn change_label(change: &Value) -> String {
@@ -88,14 +91,26 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
             ""
         }
     );
+    let bots = changes.iter().filter(|change| change["bot"] == true).count();
+    if let Some(note) = crate::sweep::bots::note(bots, total) {
+        let _ = writeln!(out, "{note}.");
+    }
     let mut projections = Vec::new();
-    let ranked = signal::ranked(rows.iter().copied(), &cells);
+    let ranked = signal::ranked(
+        rows.iter().copied(),
+        &cells,
+        sweep["window"].as_u64().and_then(|window| usize::try_from(window).ok()),
+    );
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
             let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
             let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
-            projections.push(json!({"projection": id, "status": row["status"], "error": row["error"]}));
+            let mut projection = json!({"projection": id, "status": row["status"], "error": row["error"]});
+            if let Some(signal) = signal::of_row(row, None) {
+                projection["signal"] = json!(signal.name());
+            }
+            projections.push(projection);
             continue;
         };
         let (line, projection) = summarize_projection(id, tally, &changes, &cells);
@@ -118,7 +133,7 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         .collect();
     Outcome::new(
         out,
-        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "projections": projections, "busiest": busiest}),
+        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "busiest": busiest}),
     )
 }
 
@@ -127,7 +142,11 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
 fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cells: &[&Value]) -> (String, Value) {
     let total = changes.len();
     let mine: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-    let mut changed: Vec<&&Value> = mine.iter().copied().filter(|cell| cell["status"] == "changed").collect();
+    let mut changed: Vec<&&Value> = mine
+        .iter()
+        .copied()
+        .filter(|cell| cell["status"] == "changed" && !sweep::presence::outside(cell))
+        .collect();
     let failed: Vec<&&Value> = mine.iter().copied().filter(|cell| cell["status"] == "failed").collect();
     let mut sizes: Vec<u64> = changed.iter().filter_map(|cell| cell["changes"].as_u64()).collect();
     sizes.sort_unstable();
@@ -168,15 +187,46 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
             .collect();
         let _ = write!(line, "; most on {}", most.join(", "));
     }
+    if let Some(presence) = presence_text(changes, &mine) {
+        let _ = write!(line, "; what it describes was {presence}");
+    }
     if let Some(note) = signal::note(tally) {
         let _ = write!(line, "; {note}");
     }
     let mut projection = json!({"projection": id, "status": "ready", "changed": changed.len(), "of": total,
         "failed": failed.len(), "median": median, "top": top, "signal": tally.signal.name()});
+    sweep::presence::annotate(&mut projection, tally);
     if let Some(stderr) = failed.first().map(|cell| &cell["stderr"]).filter(|stderr| stderr.is_string()) {
         projection["firstFailure"] = json!({"error": failed[0]["error"], "stderr": stderr});
     }
     (line, projection)
+}
+
+/// The changes that added or removed what a projection describes, by label, and how many lacked it on both sides:
+/// `added on #12, absent on 9`. None when every change had it on both sides.
+fn presence_text(changes: &[&Value], mine: &[&&Value]) -> Option<String> {
+    let on = |presence: &str| -> Vec<String> {
+        changes
+            .iter()
+            .filter(|change| {
+                mine.iter()
+                    .any(|cell| cell["after"] == change["after"] && cell["presence"] == presence)
+            })
+            .map(|change| change_label(change))
+            .collect()
+    };
+    let mut parts: Vec<String> = ["added", "removed"]
+        .into_iter()
+        .filter_map(|presence| {
+            let labels = on(presence);
+            (!labels.is_empty()).then(|| format!("{presence} on {}", labels.join(", ")))
+        })
+        .collect();
+    let absent = on("absent").len();
+    if absent > 0 {
+        parts.push(format!("absent on {absent}"));
+    }
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
 
 /// A swept change's label by its after revision, else its short commit.
@@ -195,7 +245,7 @@ fn busiest<'a>(changes: &[&'a Value], cells: &[&Value]) -> Vec<(usize, &'a Value
         .map(|change| {
             let count = cells
                 .iter()
-                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed")
+                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed" && !sweep::presence::outside(cell))
                 .count();
             (count, *change)
         })

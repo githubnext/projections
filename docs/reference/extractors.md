@@ -12,6 +12,11 @@ it was removed) isn't an error: the extractor describes that revision without it
 [Output](../runner/commands.md#output)). One that exists but can't be parsed still fails, and so does
 `projections check`.
 
+Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
+that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
+`execution.timeoutMs` (at most 300000) overrides it, and `projections doctor` and `projections explore` show the
+timeout that applies.
+
 | Extractor | Schema | Default renderer | Needs `--trust` |
 |---|---|---|---|
 | [`workspace-dependencies`](#workspace-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
@@ -31,6 +36,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -40,9 +46,11 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
 | [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`django-migrations`](#django-migrations) | `database/v0` | `database` | No (`none`) |
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
+| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -57,6 +65,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -69,6 +78,12 @@ A definition to start from:
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }
@@ -81,6 +96,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `file-packing`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -106,6 +122,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -117,9 +134,6 @@ A definition to start from:
 
 ```json
 {
-  "execution": {
-    "timeoutMs": 120000
-  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",
@@ -134,6 +148,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -144,6 +159,8 @@ A definition to start from:
 | `noDefaultFeatures` | Disable default features. |
 | `package` | Package to document in a workspace. |
 | `rustdocJson` | Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc. |
+| `rustdocflags` | rustdoc flags, such as a --cfg. |
+| `rustflags` | rustc flags for every crate built, such as a --cfg. |
 | `toolchain` | rustup toolchain with rustdoc JSON, such as a pinned nightly. |
 
 A definition to start from:
@@ -175,6 +192,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
 
 | Input | Meaning |
 |---|---|
@@ -196,8 +214,7 @@ A definition to start from:
       "GOPATH",
       "GOCACHE",
       "GOMODCACHE"
-    ],
-    "timeoutMs": 120000
+    ]
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
@@ -213,6 +230,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -240,6 +258,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -261,6 +280,11 @@ A definition to start from:
   },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Cargo dependencies"
 }
@@ -273,6 +297,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -287,6 +312,13 @@ A definition to start from:
 {
   "extractor": "swift-package-dependencies",
   "id": "swift-package-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Swift package dependencies"
 }
@@ -299,6 +331,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -312,6 +345,14 @@ A definition to start from:
 {
   "extractor": "xcode-modules",
   "id": "xcode-modules",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Xcode modules"
 }
@@ -324,6 +365,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -345,6 +387,11 @@ A definition to start from:
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }
@@ -357,6 +404,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -370,6 +418,12 @@ A definition to start from:
 {
   "extractor": "python-dependencies",
   "id": "python-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Python dependencies"
 }
@@ -382,6 +436,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -393,6 +448,16 @@ A definition to start from:
 {
   "extractor": "bundler-dependencies",
   "id": "bundler-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "tag",
+      "ref",
+      "ruby",
+      "bundler"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Bundler dependencies"
 }
@@ -405,6 +470,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -416,6 +482,14 @@ A definition to start from:
 {
   "extractor": "go-dependencies",
   "id": "go-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "replace",
+      "go",
+      "toolchain"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Go dependencies"
 }
@@ -428,6 +502,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -439,6 +514,12 @@ A definition to start from:
 {
   "extractor": "mix-dependencies",
   "id": "mix-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Mix dependencies"
 }
@@ -451,6 +532,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -481,6 +563,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -505,6 +588,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -534,6 +618,31 @@ A definition to start from:
 }
 ```
 
+## `aspire-app-model`
+
+**Aspire app model.** The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. See [its page](../builtins/extractors/aspire-app-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip, in addition to bin and obj directories. |
+| `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "aspire-app-model",
+  "id": "aspire-app-model",
+  "renderer": "architecture",
+  "title": "Aspire app model"
+}
+```
+
 ## `github-actions-jobs`
 
 **GitHub Actions jobs.** Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. See [its page](../builtins/extractors/github-actions-jobs.md).
@@ -541,6 +650,7 @@ A definition to start from:
 - Schema: `dag/v0`
 - Default renderer: `github-actions`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -555,6 +665,15 @@ A definition to start from:
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
   },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "container",
+      "image",
+      "action"
+    ]
+  },
   "renderer": "github-actions",
   "title": "GitHub Actions jobs"
 }
@@ -567,6 +686,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `agentic-workflows`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -593,6 +713,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `runtime-policy`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -631,6 +752,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -669,6 +791,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -709,6 +832,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -736,6 +860,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -773,6 +898,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `architecture`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -800,6 +926,7 @@ A definition to start from:
 - Schema: `database/v0`
 - Default renderer: `database`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
 |---|---|
@@ -834,6 +961,35 @@ A definition to start from:
 }
 ```
 
+## `django-migrations`
+
+**Django migrations.** The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. See [its page](../builtins/extractors/django-migrations.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `apps` | Globs of the app directories to read (the directories holding migrations/); default every app. |
+| `backend` | The database backend whose column types are shown: postgresql (default), mysql or sqlite. |
+| `exclude` | Globs of app directories to leave out; default test, fixture, example and vendored directories. |
+| `fields` | Custom field classes' Django field classes, as {"package.fields.MoneyField": "DecimalField"}. |
+| `swappable` | Other swappable settings' models, as {"SETTING": "app_label.ModelName"}. |
+| `userModel` | The model settings.AUTH_USER_MODEL names, as app_label.ModelName; default auth.User. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "django-migrations",
+  "id": "django-migrations",
+  "renderer": "database",
+  "title": "Django migrations"
+}
+```
+
 ## `django-schema`
 
 **Django schema.** Initialized Django application model registry. See [its page](../builtins/extractors/django-schema.md).
@@ -841,11 +997,14 @@ A definition to start from:
 - Schema: `database/v0`
 - Default renderer: `database`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python` | Python interpreter; default python3. |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
 | `settings` | Django settings module. |
 | `snapshot` | Pre-exported effective schema. |
 
@@ -870,6 +1029,7 @@ A definition to start from:
 - Schema: `metrics/v0`
 - Default renderer: `code-statistics`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -897,6 +1057,7 @@ A definition to start from:
 - Schema: `database/v0`
 - Default renderer: `database`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -915,6 +1076,33 @@ A definition to start from:
 }
 ```
 
+## `jpa-schema`
+
+**JPA schema.** JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. See [its page](../builtins/extractors/jpa-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Globs of sources to leave out. |
+| `naming` | Physical names: jpa (default) keeps JPA's names; spring-boot converts them to snake_case as Spring Boot does. |
+| `snapshot` | Pre-exported effective schema. |
+| `sources` | Java or Kotlin files, folders or globs to scan; otherwise every .java and .kt file outside test sources. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "jpa-schema",
+  "id": "jpa-schema",
+  "renderer": "database",
+  "title": "JPA schema"
+}
+```
+
 ## `rails-schema`
 
 **Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
@@ -922,6 +1110,7 @@ A definition to start from:
 - Schema: `database/v0`
 - Default renderer: `database`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -948,6 +1137,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -967,15 +1157,17 @@ A definition to start from:
 
 ## `openapi-spec`
 
-**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+**OpenAPI.** The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
 | `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+| `extensions` | Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none. |
 
 A definition to start from:
 
@@ -998,6 +1190,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `gallery`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|
@@ -1022,6 +1215,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `graph`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
@@ -1055,6 +1249,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `text-diff`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|

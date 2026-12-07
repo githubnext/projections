@@ -17,6 +17,11 @@ const margin = 24
 export interface FocusArea {
   box: ContentBox
   cards: ContentBox[]
+  /**
+   * The changed cards among `cards`: the changes themselves, not the unchanged cards at the ends of changed
+   * relationships. An opening that can't hold every card in the area holds as many of these as it can first.
+   */
+  changed: ContentBox[]
   drawn: ContentBox[]
 }
 
@@ -43,6 +48,8 @@ export function focusArea(
   const nodes = new Map(frames.flatMap(frame => frame.nodes.filter(node => !node.group).map(node => [node.id, node] as const)))
   const edges = frames.flatMap(frame => frame.edges.filter(edge => !edge.containment))
   const wanted = new Set<string>()
+  // The changed cards themselves, as opposed to the cards at the ends of changed relationships.
+  const own = new Set<string>()
   if (request?.id !== undefined) {
     wanted.add(request.id)
     for (const edge of edges) {
@@ -50,7 +57,10 @@ export function focusArea(
     }
   } else {
     const changed = new Set(model.entities.filter(focusesOn).map(row => row.id))
-    for (const id of changed) wanted.add(id)
+    for (const id of changed) {
+      wanted.add(id)
+      own.add(id)
+    }
     if (shown) {
       for (const edge of edges) {
         if (changed.has(edge.fromId) && shown.has(edge.toId)) wanted.add(edge.toId)
@@ -70,15 +80,22 @@ export function focusArea(
     width: node.width,
     height: node.height,
   })
-  const cards = [...wanted].flatMap(id => {
-    const node = nodes.get(id)
-    return node ? [boxOf(node)] : []
-  })
+  const boxesOf = (ids: Iterable<string>) =>
+    [...ids].flatMap(id => {
+      const node = nodes.get(id)
+      return node ? [boxOf(node)] : []
+    })
+  const cards = boxesOf(wanted)
   if (!cards.length) return undefined
   const xs = [...cards.flatMap(card => [card.x, card.x + card.width]), ...routes.flatMap(edge => edge.points.map(point => point.x))]
   const ys = [...cards.flatMap(card => [card.y, card.y + card.height]), ...routes.flatMap(edge => edge.points.map(point => point.y))]
   const left = Math.min(...xs) - margin,
     top = Math.min(...ys) - margin
   const drawn = [...nodes.values()].map(boxOf)
-  return {box: {x: left, y: top, width: Math.max(...xs) + margin - left, height: Math.max(...ys) + margin - top}, cards, drawn}
+  return {
+    box: {x: left, y: top, width: Math.max(...xs) + margin - left, height: Math.max(...ys) + margin - top},
+    cards,
+    changed: boxesOf(own),
+    drawn,
+  }
 }

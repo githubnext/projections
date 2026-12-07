@@ -17,22 +17,47 @@ renderer's
   `projects` array), with `dotnet` (default `dotnet`) and the repository's NuGet
   configuration. Each restore writes only its own project's assets, outside the
   checkout; the environment and packages folder follow the
-  [.NET support](../dotnet-support/README.md) rules. A project is skipped when
-  it needs a .NET workload the installation lacks (MAUI, Android or iOS,
-  reported as `NETSDK1147` or `NETSDK1139`) or restores from a package feed that
-  can't be reached or refuses access (`NU1301` or `NU1801`, or a 401, 403 or 407
-  response), such as a sample's private feed. The extraction's limitations name
-  it and the error, without any credentials in the feed's URL; the extraction
-  fails only when every project is skipped.
+  [.NET support](../dotnet-support/README.md) rules. A Windows-only project (a
+  `-windows` target framework, `UseWPF` or `UseWindowsForms`) that the SDK
+  refuses off Windows (`NETSDK1100`) is restored again with
+  `-p:EnableWindowsTargeting=true`, so its packages are read on Linux and macOS
+  too. Only that project gets the property, since it makes a restore download
+  the Windows targeting packs, which an offline cache or private feed may lack.
+  A project is skipped when it needs a .NET workload the installation lacks
+  (MAUI, Android or iOS, reported as `NETSDK1147` or `NETSDK1139`), restores
+  from a package feed that can't be reached or refuses access (`NU1301` or
+  `NU1801`, or a 401, 403 or 407 response), such as a sample's private feed, or
+  is Windows-only and fails even with `EnableWindowsTargeting` (it overrides the
+  property, or its feeds lack the targeting packs). Any other project whose
+  restore fails, writes no assets or logs an error is skipped too, such as one
+  that restores only with properties its build passes (`NU1015` for a version
+  from `$(RELEASE_VERSION)`, or no assets when it imports the SDK only if
+  `$(SDKToUse)` is set). The extraction's limitations name it and its first
+  error, without any credentials in a feed's URL; the extraction fails only when
+  every project is skipped. `explore` adds a configuration need naming the
+  projects whose package version is an unset environment-variable-style property
+  or whose every SDK import is conditional on properties nothing in the
+  repository sets.
 
-Consumes NuGet assets schema versions 3 and 4. Project entities use
-`project.restore.projectName`; names must be unique across supplied assets. Each
-target framework / runtime identifier has its own resolved package and
-project-reference entities, identified by project, target and lowercase package
-ID (NuGet IDs are case-insensitive). The resolved version is package data, not
-part of the ID, so a version bump is one modified package. Edges preserve target
-membership, direct package dependencies and transitive dependencies using the
-resolved versions in `targets`, not version-range guesses. Restore paths, cache
+Consumes NuGet assets schema versions 3 and 4. Project entities are identified
+by the project file's path, relative to the project examined: the restored
+project, or for imported assets the longest end of `project.restore.projectPath`
+(from any machine, either separator) that is a file of the revision, else (or
+when several assets files record it) the assets file's path. Their label is
+`project.restore.projectName`; projects that share it (case-insensitively), such
+as the same `AssemblyName` or file name in different directories, add the fewest
+trailing directories of their paths that tell them apart (`Core (src/Core)`,
+`Core (test/Core)`), or their whole path, and `data` holds the `name` and
+`path`. Each target framework / runtime identifier has its own resolved package
+and project-reference entities, identified by project path, target and lowercase
+package ID (NuGet IDs are case-insensitive). A project-reference links to the
+project file its `msbuildProject` (else `path`) names, relative to the
+referencing project, else to the only project with its name. The resolved
+version is package data, not part of the ID, so a version bump is one modified
+package. Edges preserve target membership, direct package dependencies, direct
+project references (the project-type entries of each framework's
+`projectFileDependencyGroups`) and transitive dependencies using the resolved
+versions in `targets`, not version-range guesses. Restore paths, cache
 directories and absolute project paths are excluded. Imported assets must come
 from a successful, up-to-date restore.
 

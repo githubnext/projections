@@ -1,10 +1,11 @@
 import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
 import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
-import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Segment, type Side, type Token} from './signature.js'
+import {Marked, Plain, Segments} from './runs.js'
+import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Side} from './signature.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
@@ -27,36 +28,6 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
   )
 }
 
-/** A revision's runs, marking the ones the other revision lacks. */
-function Marked({tokens}: {tokens: Token[]}) {
-  return keyed(tokens, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
-    token.changed ? (
-      <mark key={key}>
-        <BreakableText text={token.text} />
-      </mark>
-    ) : (
-      <span key={key}>
-        <BreakableText text={token.text} />
-      </span>
-    ),
-  )
-}
-
-const segmentElement = (segment: Segment, index: number) =>
-  segment.kind === 'removed' ? (
-    <del key={index} data-change-hue="removed">
-      <BreakableText text={segment.text} />
-    </del>
-  ) : segment.kind === 'added' ? (
-    <ins key={index} data-change-hue="added">
-      <BreakableText text={segment.text} />
-    </ins>
-  ) : (
-    <span key={index}>
-      <BreakableText text={segment.text} />
-    </span>
-  )
-
 /**
  * A declaration's signature in the diff: a whole added or removed line, the
  * unchanged line, or the changed line: inline with its removed and added
@@ -70,9 +41,27 @@ export function DiffSignature({row}: {row: EntityChange<Entity>}) {
     () => (before !== undefined && after !== undefined && before !== after ? signatureSegments(before, after) : undefined),
     [before, after],
   )
-  if (after === undefined) return <Line tone="removed">{before}</Line>
-  if (before === undefined) return <Line tone="added">{after}</Line>
-  if (!segments) return <Line>{after}</Line>
+  if (after === undefined) {
+    return (
+      <Line tone="removed">
+        <Plain text={before ?? ''} />
+      </Line>
+    )
+  }
+  if (before === undefined) {
+    return (
+      <Line tone="added">
+        <Plain text={after} />
+      </Line>
+    )
+  }
+  if (!segments) {
+    return (
+      <Line>
+        <Plain text={after} />
+      </Line>
+    )
+  }
   return (
     <div className="api-signature-change">
       <p className="sr-only">
@@ -80,11 +69,17 @@ export function DiffSignature({row}: {row: EntityChange<Entity>}) {
       </p>
       <div aria-hidden="true">
         {signatureLayout(segments) === 'inline' ? (
-          <Line>{segments.map(segmentElement)}</Line>
+          <Line>
+            <Segments segments={segments} />
+          </Line>
         ) : (
           <>
-            <Line tone="removed">{before}</Line>
-            <Line tone="added">{after}</Line>
+            <Line tone="removed">
+              <Plain text={before} />
+            </Line>
+            <Line tone="added">
+              <Plain text={after} />
+            </Line>
           </>
         )}
       </div>
@@ -109,10 +104,16 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
     return signatureLayout(segments) === 'inline' ? signatureTokens(segments, side) : undefined
   }, [emphasized, own, otherSignature, side])
   const change = classifyChange(row)
-  if (!emphasized || otherSignature === own || change === 'unchanged') return <Line>{own}</Line>
+  if (!emphasized || otherSignature === own || change === 'unchanged') {
+    return (
+      <Line>
+        <Plain text={own} />
+      </Line>
+    )
+  }
   return (
     <Line tone={change} signed={false}>
-      {tokens ? <Marked tokens={tokens} /> : own}
+      {tokens ? <Marked tokens={tokens} /> : <Plain text={own} />}
     </Line>
   )
 }
@@ -135,7 +136,7 @@ function valueText(value: unknown): string | undefined {
  * One field's old value struck through, an arrow, then its new value, as the kit's `ValueChange variant="text"` draws
  * them. They are marked as parts of the row's change (`data-change-hue`), like the signature's runs. The kit marks its
  * values as changed items (`data-change`), and the kit's nesting rule would then draw the row as one holding changes, with
- * its Modified status muted.
+ * a neutral edge and band.
  */
 function FieldChange({before, after, code}: {before: string | undefined; after: string | undefined; code: boolean}) {
   const label = code ? identifier : {}

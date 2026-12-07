@@ -13,6 +13,7 @@ downgraded for each framework, and what pulls them in.
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.csproj`, `**/*.fsproj`, `**/*.vbproj`
 
 <!-- end generated: facts -->
@@ -41,6 +42,22 @@ for each project (assets format versions 3 and 4), from one of two sources:
   defaulting to `dotnet` on `PATH`) and your repository's NuGet feeds and
   configuration. Each restore targets a single project and writes to an isolated
   folder rather than `obj/`, leaving your working tree's build output untouched.
+  Windows-only projects (a `-windows` target framework, `UseWPF` or
+  `UseWindowsForms`), which the .NET SDK refuses to restore off Windows, are
+  restored again with `EnableWindowsTargeting` set, so their packages are read
+  on Linux and macOS too; other projects are restored without it, so they never
+  need the Windows targeting packs. A project that can't be restored on its own
+  where the extraction runs—one needing a .NET workload that isn't installed, a
+  Windows-only project that fails even with `EnableWindowsTargeting`, one whose
+  package feed is unreachable or refuses access, or one that restores only with
+  properties your build script passes (a package version from
+  `$(RELEASE_VERSION)`, say)—is skipped, and the extraction's limitations name
+  it and its first error. The extraction fails only when no project could be
+  restored. Because a skipped project's packages are left out of that revision,
+  a project that restores in one revision and not the other shows its packages
+  as added or removed; the limitation says why. `projections explore` names the
+  projects it can tell need such a property, one that nothing in the repository
+  sets, in the proposal's needs.
 - **Imported from the revision**: reads the paths listed in `assetsPaths`
   without requiring `--trust`. Only tracked files in each revision are
   read—never Git-ignored files. Since `obj/` is usually ignored, this mode is
@@ -50,15 +67,22 @@ for each project (assets format versions 3 and 4), from one of two sources:
 
 Assets files that contain restore errors are rejected.
 
-Each project becomes a `project` entity named by its restore project name, and
-each target framework (including its runtime identifier, if present) becomes a
+Each project becomes a `project` entity identified by its project file's path
+and labelled with its restore project name. Projects that share a name (the same
+`AssemblyName` or file name in different directories) are each labelled with the
+name and the fewest trailing directories that tell them apart, such as
+`Core (src/Core)` and `Core (test/Core)`. An imported assets file belongs to the
+project file its recorded `projectPath` ends with, wherever it was restored.
+Each target framework (including its runtime identifier, if present) becomes a
 `target-framework`. Each resolved package becomes a `package` entity with its
 `version`, and each project reference becomes a `project-reference`. A
-framework's direct references become `direct-dependency` relationships, and
-package-to-package edges become `depends-on` relationships—all reflecting
-resolved versions rather than declared version ranges. Entity IDs combine the
-project, framework, and lower-cased package name without the version, so an
-upgrade appears as one modified package.
+framework's direct references, packages and projects alike, become
+`direct-dependency` relationships, and package-to-package edges become
+`depends-on` relationships—all reflecting resolved versions rather than declared
+version ranges. A project reference is linked to the project at the path it
+names. Entity IDs combine the project's path, framework, and lower-cased package
+name without the version, so an upgrade appears as one modified package, and
+moving a project file shows its packages as removed and added.
 
 ## Options
 
@@ -108,6 +132,11 @@ each package.
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }
@@ -125,7 +154,6 @@ each package.
 - Imported assets that are stale, incomplete from a failed restore, or missing
   in a revision produce an inaccurate or failed graph, since they are not
   cross-checked against project files.
-- Project names must be unique across all assets files read together.
 - Because it inspects the resolved graph rather than the NuGet feed, it does not
   report vulnerabilities, deprecations, licenses, or package contents.
 

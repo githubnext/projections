@@ -33,6 +33,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("metadataPath").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("metadataPath").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "cargoPath",
+        "cargo",
+        "install Rust with rustup (https://rustup.rs)",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, definition) = (cx.root(), cx.definition());
     cargo(root, definition, cx)
@@ -109,7 +122,7 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
             ids.insert((*package_id).to_owned(), id.clone()).is_none(),
             "Duplicate Cargo package ID"
         );
-        nodes.push(json!({"id":id,"kind":"package","label":name,"data":{"version":version,"source":source},"confidence":"authoritative"}));
+        nodes.push(json!({"id":id,"kind":"package","label":name,"data":{"name":name,"version":version,"source":source},"confidence":"authoritative"}));
     }
     object(&model["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
     let mut edges = vec![];

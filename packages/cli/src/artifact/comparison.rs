@@ -4,6 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
+use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
 
@@ -14,7 +15,7 @@ fn default_module() -> Result<&'static projections_comparator_runtime::Comparato
     MODULE
         .get_or_init(|| {
             let bytes = crate::assets::default_comparator_module().ok_or_else(|| {
-                "The default comparator module is not embedded in this build; build packages/comparators/default (npm run build) first"
+                "The default comparator module is not embedded in this build; build it first with npm run tools -- build packages/engine/js"
                     .to_owned()
             })?;
             projections_comparator_runtime::ComparatorModule::load(bytes)
@@ -41,13 +42,13 @@ pub fn custom_comparator(definition: &Value) -> Option<&str> {
 }
 
 /// The rules comparator module embedded in this executable, compiled once.
-fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
+pub fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorModule> {
     use projections_comparator_runtime::ComparatorModule;
     static INTERPRETER: std::sync::OnceLock<std::result::Result<ComparatorModule, String>> = std::sync::OnceLock::new();
     INTERPRETER
         .get_or_init(|| {
             let bytes = crate::assets::rules_comparator_module().ok_or_else(|| {
-                "The rules comparator module is not embedded in this build; build packages/comparators/rules (npm run build) first"
+                "The rules comparator module is not embedded in this build; build it first with npm run tools -- build packages/comparators/runtime/js"
                     .to_owned()
             })?;
             ComparatorModule::load(bytes).map_err(|error| format!("The embedded rules comparator module is invalid: {error}"))
@@ -87,7 +88,7 @@ pub fn default_comparison(before: &Value, after: &Value, options: &Value) -> Res
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {}, "options": options});
     let comparison = default_module()?
-        .compare(&input, &Limits::default())
+        .compare_scaled(&input, &Limits::default())
         .map_err(|error| anyhow::anyhow!("Default comparator failed ({}): {error}", error.code()))?;
     projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -122,7 +123,7 @@ fn run_comparator_file(path: &str, file: &str, rules: &[u8], before: &Value, aft
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {"protocolVersion": 0, "changes": [], "steps": []}, "options": options});
     let comparison = loaded
-        .compare(&input, &Limits::rules())
+        .compare_scaled(&input, &Limits::rules())
         .map_err(|error| anyhow::anyhow!("Comparator {file} failed ({}): {error}", error.code()))?;
     let comparison = projections_engine::validate_comparison(before, after, &comparison).map_err(|failure| {
         anyhow::anyhow!(
@@ -187,7 +188,7 @@ pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
         Ok(Pairing::Definition(differing)) => {
             return differ(format!("the projection definition itself differs ({})", differing.join(", ")));
         }
-        Ok(Pairing::Components) => return differ("the definition's declared component sources differ".into()),
+        Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
     }
     if before["extraction"]["schema"] != after["extraction"]["schema"] {
         return Some("Compared extractions must share one domain schema".into());
@@ -285,164 +286,32 @@ fn json_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// At most this many missing inputs are named in a notice.
-const MAX_NAMED_INPUTS: usize = 5;
-
-/// The declared inputs an extraction document records as missing at its revision.
-pub fn missing_inputs(document: &Value) -> Vec<String> {
-    document["extraction"]["missingInputs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
-}
-
-/// How notices name an extraction's revision: `the working tree`, or the
-/// commit's first eight hex digits as code.
-pub fn revision_name(document: &Value) -> String {
-    let revision = &document["provenance"]["revision"];
-    if revision["kind"] == "working-tree" {
-        return "the working tree".into();
-    }
-    let commit = revision["commit"].as_str().unwrap_or_default();
-    crate::runtime::code(&commit[..commit.len().min(8)])
-}
-
-/// Whether what an extraction document describes (a workflow, a manifest, a
-/// schema file) is absent at its revision, as the engine reads it
-/// ([`projections_engine::presence`]): a reported `presence` wins, and only an
-/// extraction that omits it is inferred absent, when it names missing inputs
-/// and has no items. `packages/schemas/fixtures/missing-input-notices.json`
-/// holds these notices to the Inspector's.
-pub fn subject_absent(document: &Value) -> bool {
-    projections_engine::presence::read_side(&document["extraction"], "/extraction")
-        .is_ok_and(|side| side.presence == projections_engine::SidePresence::Absent)
-}
-
-/// How notices name the inputs they list, with the words that agree with them.
-struct Named {
-    text: String,
-    /// `doesn't` or `don't`.
-    verb: &'static str,
-    /// `its` or `their`.
-    pronoun: &'static str,
-    /// `is` or `are`.
-    be: &'static str,
-    /// `it` or `they`, and `it` or `them`.
-    subject: &'static str,
-    object: &'static str,
-    /// `exists` or `exist`.
-    exists: &'static str,
-}
-
-/// `paths` as code spans in a sentence: `` `a` ``, `` `a` and `b` ``, `` `a`, `b` and `c` ``,
-/// and how many more past [`MAX_NAMED_INPUTS`]; with the words agreeing.
-fn named_inputs(paths: &[String]) -> Named {
-    let mut named: Vec<String> = paths.iter().take(MAX_NAMED_INPUTS).map(|path| crate::runtime::code(path)).collect();
-    if paths.len() > MAX_NAMED_INPUTS {
-        named.push(format!("{} more", paths.len() - MAX_NAMED_INPUTS));
-    }
-    let text = match named.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-        None => String::new(),
-    };
-    if paths.len() == 1 {
-        Named {
-            text,
-            verb: "doesn't",
-            pronoun: "its",
-            be: "is",
-            subject: "it",
-            object: "it",
-            exists: "exists",
-        }
-    } else {
-        Named {
-            text,
-            verb: "don't",
-            pronoun: "their",
-            be: "are",
-            subject: "they",
-            object: "them",
-            exists: "exist",
-        }
-    }
-}
-
-/// Notices for the declared inputs either side of a comparison lacks: missing
-/// before, their contents show as added; missing after, as removed. When what
-/// the projection describes is absent on one side only ([`projections_engine::presence_change`]), the change
-/// adds or removes it, and the notice says so.
-pub fn missing_input_notices(before: &Value, after: &Value) -> Vec<String> {
-    let (missing_before, missing_after) = (missing_inputs(before), missing_inputs(after));
-    let both: Vec<String> = missing_before.iter().filter(|path| missing_after.contains(path)).cloned().collect();
-    let only = |paths: &[String]| -> Vec<String> { paths.iter().filter(|path| !both.contains(path)).cloned().collect() };
+/// The summary line of a comparison that adds or removes what its projection
+/// describes, in the words hosts lead their summary bar with: `Added in this
+/// change: 7 items.` (the side that has it, counted once rather than as that
+/// many added changes), `Removed in this change: 7 items.`, or `Not in either
+/// revision.`. None while it is present on both sides or a side's presence is
+/// unknown ([`projections_engine::presence_change`]: reported presence, or the
+/// legacy inference for an extraction that omits it).
+pub fn presence_summary(document: &Value) -> Option<String> {
+    use projections_engine::Transition;
+    let (before, after) = (&document["before"], &document["after"]);
     let change = projections_engine::presence_change(&before["extraction"], &after["extraction"])
-        .ok()
-        .map(|pair| pair.change);
-    let (added, removed) = (
-        change == Some(projections_engine::Transition::Added),
-        change == Some(projections_engine::Transition::Removed),
-    );
-    let (from, to) = (revision_name(before), revision_name(after));
-    let mut notices = vec![];
-    for (paths, side, shown) in [(only(&missing_before), before, "added"), (only(&missing_after), after, "removed")] {
-        if paths.is_empty() {
-            continue;
-        }
-        let Named {
-            text,
-            verb,
-            pronoun,
-            be,
-            subject,
-            object,
-            exists,
-        } = named_inputs(&paths);
-        notices.push(match shown {
-            "added" if added => {
-                format!("{text} {be} new at {to}: {subject} {verb} exist at {from}, so everything in {object} shows as added.")
-            }
-            "removed" if removed => {
-                format!("{text} {be} removed at {to}: {subject} {exists} at {from}, so everything in {object} shows as removed.")
-            }
-            _ => format!(
-                "{text} {verb} exist at {}, so {pronoun} contents show as {shown}.",
-                revision_name(side)
-            ),
-        });
+        .ok()?
+        .change;
+    let size = |side: &Value| {
+        let items = ["entities", "relationships"]
+            .iter()
+            .map(|collection| side["extraction"][collection].as_array().map_or(0, Vec::len))
+            .sum::<usize>();
+        format!("{items} item{}", if items == 1 { "" } else { "s" })
+    };
+    match change {
+        Transition::Added => Some(format!("Added in this change: {}.", size(after))),
+        Transition::Removed => Some(format!("Removed in this change: {}.", size(before))),
+        Transition::Absent => Some("Not in either revision.".to_owned()),
+        Transition::Present | Transition::Unknown => None,
     }
-    if !both.is_empty() {
-        let Named { text, verb, .. } = named_inputs(&both);
-        notices.push(format!(
-            "{text} {verb} exist at {from} or {to}, so there is nothing of {} to compare.",
-            if both.len() == 1 { "it" } else { "them" }
-        ));
-    }
-    notices
-}
-
-/// The notice for an extraction whose revision lacks declared inputs: when
-/// what it describes is absent ([`subject_absent`]), that the projection has nothing
-/// to show there.
-pub fn missing_input_notice(document: &Value) -> Option<String> {
-    let missing = missing_inputs(document);
-    if missing.is_empty() {
-        return None;
-    }
-    let Named { text, verb, pronoun, .. } = named_inputs(&missing);
-    let revision = revision_name(document);
-    Some(if subject_absent(document) {
-        format!(
-            "Projection {} has nothing to show at {revision}: {text} {verb} exist there.",
-            crate::runtime::code(document["projection"]["id"].as_str().unwrap_or_default())
-        )
-    } else {
-        format!("{text} {verb} exist at {revision}, so {pronoun} contents aren't shown.")
-    })
 }
 
 /// At most this many notices accompany a comparison.

@@ -54,6 +54,18 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["kind", "number", "base", "head", "revision"],
+          "properties": {
+            "kind": {"type": "string", "const": "pull-request"},
+            "number": {"$ref": "#/$defs/id"},
+            "base": {"$ref": "#/$defs/commit"},
+            "head": {"$ref": "#/$defs/commit"},
+            "revision": {"$ref": "#/$defs/commit"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["kind", "ref", "revision"],
           "properties": {
             "kind": {"type": "string", "const": "push"},
@@ -80,7 +92,36 @@
               "status": {"enum": ["changed", "unchanged", "extracted", "head-only", "base-only"]},
               "path": {"$ref": "#/$defs/path"},
               "sha256": {"$ref": "#/$defs/sha256"},
-              "notices": {"$ref": "#/$defs/notices"}
+              "notices": {"$ref": "#/$defs/notices"},
+              "verification": {
+                "description": "When the projection has structural rules: its verification document (`projections.verification`), what enforcing them found in this extraction, and its enforcement; or why they couldn't be enforced.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["path", "sha256", "enforcement"],
+                    "properties": {
+                      "path": {"$ref": "#/$defs/path"},
+                      "sha256": {"$ref": "#/$defs/sha256"},
+                      "enforcement": {"enum": ["pass", "warn", "fail"]}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["enforcement", "diagnostics"],
+                    "properties": {
+                      "enforcement": {"type": "string", "const": "fail"},
+                      "diagnostics": {
+                        "type": "array",
+                        "items": {"$ref": "#/$defs/diagnostic"},
+                        "minItems": 1,
+                        "maxItems": 20
+                      }
+                    }
+                  }
+                ]
+              }
             }
           },
           {

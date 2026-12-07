@@ -1,0 +1,222 @@
+//! An AppHost's app model at two revisions, and its comparison.
+//!
+//! `shop/before` and `shop/after` are a synthetic shop's AppHost before and
+//! after a change that adds ordering: an API and a worker with their own
+//! database, a RabbitMQ broker added and referenced through helper extension
+//! methods, a migrations container the catalog waits to complete, and an
+//! Azure Container Apps environment added only when publishing. Their
+//! extractions are goldens (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and
+//! the graph renderer's Aspire scenario.
+
+use projections_extractor_aspire_app_model::collect;
+use projections_extractor_sdk::testing::{self, Process, golden};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+fn listed(root: &Path, directory: &Path, files: &mut Vec<String>) {
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            listed(root, &path, files);
+        } else {
+            files.push(path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+fn try_extract(revision: &str, inputs: Value) -> anyhow::Result<Value> {
+    let root = fixtures().join(revision);
+    let mut files = vec![];
+    listed(&root, &root, &mut files);
+    files.sort();
+    let definition = json!({"id":"app-model","extractor":"aspire-app-model","inputs":inputs});
+    let extraction = testing::extract(&Process::new(&root).context(&root, definition).with_files(files), collect)?;
+    projections_engine::normalize(&extraction, "").unwrap();
+    Ok(extraction)
+}
+
+fn extract(revision: &str) -> Value {
+    try_extract(revision, json!({})).unwrap()
+}
+
+fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == id)
+        .unwrap_or_else(|| panic!("no entity {id}"))
+}
+
+fn relationship<'a>(extraction: &'a Value, kind: &str, from: &str, to: &str) -> Option<&'a Value> {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
+}
+
+fn status(comparison: &Value, collection: &str, matches: impl Fn(&Value) -> bool) -> String {
+    comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| {
+            c["collection"] == collection
+                && c["after"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .chain(c["before"].as_array().unwrap())
+                    .any(&matches)
+        })
+        .map_or_else(|| "unchanged".to_owned(), |c| c["status"].as_str().unwrap().to_owned())
+}
+
+const APP: &str = "src/Shop.AppHost";
+
+fn id(name: &str) -> String {
+    format!("{APP}:{name}")
+}
+
+#[test]
+fn an_app_host_is_its_resources_references_and_waits() {
+    let base = extract("shop/before");
+    let head = extract("shop/after");
+    golden(&fixtures().join("shop/before.expected.json"), &base);
+    golden(&fixtures().join("shop/after.expected.json"), &head);
+    // The graph renderer's Aspire scenario is this extraction pair.
+    let scenario = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renderers/graph/fixtures");
+    golden(&scenario.join("aspire-before.json"), &base);
+    golden(&scenario.join("aspire-after.json"), &head);
+
+    assert_eq!(head["presence"], "present");
+    assert_eq!(head["metadata"]["appHosts"], 1);
+    assert_eq!(head["metadata"]["unresolved"], json!([]));
+    // The AppHost is its project, a boundary around every resource; the web application's builder isn't one.
+    let host = entity(&head, &format!("app-host:{APP}"));
+    assert_eq!(host["kind"], "app-host");
+    assert_eq!(host["label"], "Shop.AppHost");
+    assert_eq!(host["data"]["project"], "src/Shop.AppHost/Shop.AppHost.csproj");
+    let resources: Vec<&str> = head["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "app-host")
+        .map(|e| e["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(resources.len(), 13, "{resources:?}");
+    for resource in &resources {
+        assert!(
+            relationship(&head, "contains", &format!("app-host:{APP}"), &id(resource)).is_some(),
+            "{resource}"
+        );
+    }
+
+    for (name, kind) in [
+        ("postgres-password", "parameter"),
+        ("postgres", "database-server"),
+        ("catalogdb", "database"),
+        ("cache", "cache"),
+        ("messaging", "broker"),
+        ("catalog-migrations", "container"),
+        ("catalog-api", "project"),
+        ("ordering-worker", "project"),
+        ("storefront", "executable"),
+        ("aca", "environment"),
+    ] {
+        assert_eq!(entity(&head, &id(name))["kind"], kind, "{name}");
+    }
+    let catalog = entity(&head, &id("catalog-api"));
+    assert_eq!(catalog["data"]["project"], "src/Shop.Catalog.Api/Shop.Catalog.Api.csproj");
+    assert_eq!(catalog["data"]["replicas"], 2);
+    assert_eq!(catalog["evidence"][0]["source"], "src/Shop.AppHost/AppHost.cs");
+    assert_eq!(catalog["evidence"][0]["location"]["line"], 20);
+    assert_eq!(
+        entity(&head, &id("catalog-migrations"))["data"]["image"],
+        "shop/catalog-migrations:1.4"
+    );
+    let storefront = &entity(&head, &id("storefront"))["data"];
+    assert_eq!(storefront["external"], true);
+    assert_eq!(storefront["endpoints"], json!({"http": {"scheme": "http"}}));
+    assert_eq!(storefront["arguments"], json!(["../Shop.Storefront"]));
+    assert_eq!(entity(&head, &id("postgres-password"))["data"]["secret"], true);
+    assert_eq!(entity(&head, &id("aca"))["data"]["conditional"], true);
+    assert_eq!(
+        entity(&head, &id("postgres"))["data"]["calls"],
+        json!(["WithDataVolume", "WithLifetime"])
+    );
+
+    // Relationships: references, waits and parents, including those helper extension methods make.
+    assert!(relationship(&head, "parent", &id("orderingdb"), &id("postgres")).is_some());
+    for (from, to) in [
+        ("ordering-api", "orderingdb"),
+        ("ordering-api", "messaging"),
+        ("ordering-worker", "messaging"),
+    ] {
+        assert!(
+            relationship(&head, "references", &id(from), &id(to)).is_some(),
+            "{from} references {to}"
+        );
+        assert!(
+            relationship(&head, "waits-for", &id(from), &id(to)).is_some(),
+            "{from} waits for {to}"
+        );
+    }
+    let password = relationship(&head, "references", &id("postgres"), &id("postgres-password")).unwrap();
+    assert_eq!(password["data"]["via"], json!(["AddPostgres(password)"]));
+    let migrations = relationship(&head, "waits-for", &id("catalog-api"), &id("catalog-migrations")).unwrap();
+    assert_eq!(migrations["data"]["via"], json!(["WaitForCompletion"]));
+
+    // The comparison: ordering arrives, the catalog waits for its migrations, the basket for the cache.
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    let entity_status = |name: &str| status(&comparison, "entities", |item| item == &json!(id(name)));
+    for name in [
+        "ordering-api",
+        "ordering-worker",
+        "orderingdb",
+        "messaging",
+        "catalog-migrations",
+        "aca",
+    ] {
+        assert_eq!(entity_status(name), "added", "{name}");
+    }
+    for name in ["catalog-api", "postgres", "cache"] {
+        assert_eq!(entity_status(name), "modified", "{name}");
+    }
+    assert_eq!(entity_status("basket-api"), "unchanged");
+    let edge = |kind: &str, from: &str, to: &str| {
+        let id = relationship(&head, kind, &id(from), &id(to))
+            .or_else(|| relationship(&base, kind, &id(from), &id(to)))
+            .unwrap()["id"]
+            .clone();
+        status(&comparison, "relationships", |item| item == &id)
+    };
+    assert_eq!(edge("waits-for", "basket-api", "cache"), "added");
+    assert_eq!(edge("waits-for", "catalog-api", "catalog-migrations"), "added");
+    assert_eq!(edge("waits-for", "catalog-api", "catalogdb"), "removed");
+    assert_eq!(edge("references", "storefront", "ordering-api"), "added");
+}
+
+#[test]
+fn a_file_based_app_host_and_its_project_directives() {
+    let extraction = extract("file-based");
+    let host = entity(&extraction, "app-host:apphost");
+    assert_eq!(host["label"], "apphost");
+    assert!(host["data"].get("project").is_none());
+    assert_eq!(entity(&extraction, "apphost:api")["data"]["project"], "api/Api.csproj");
+    assert!(relationship(&extraction, "references", "apphost:api", "apphost:cache").is_some());
+}
+
+#[test]
+fn a_revision_without_an_app_host_is_absent() {
+    let extraction = try_extract("shop/after", json!({"include": ["src/Shop.Catalog.Api/**"]})).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["entities"], json!([]));
+    let excluded = try_extract("shop/after", json!({"exclude": ["src/Shop.AppHost/**"]})).unwrap();
+    assert_eq!(excluded["presence"], "absent");
+}

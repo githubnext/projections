@@ -1,5 +1,8 @@
 // The commands through incur, in-process, against the fixture repository: output envelopes, schemas and exit codes.
 import assert from 'node:assert/strict'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import type {docsRead, docsSearch} from '../src/commands/docs.ts'
@@ -31,11 +34,24 @@ async function run(argv: string[]): Promise<{output: string; exit: number}> {
   return {output, exit}
 }
 
+/** Runs `work` with standard output reporting a terminal, as incur reads it to choose output for people. */
+async function asTerminal<T>(work: () => Promise<T>): Promise<T> {
+  const own = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+  Object.defineProperty(process.stdout, 'isTTY', {value: true, configurable: true})
+  try {
+    return await work()
+  } finally {
+    if (own) Object.defineProperty(process.stdout, 'isTTY', own)
+    else Reflect.deleteProperty(process.stdout, 'isTTY')
+  }
+}
+
 // What a command prints with --json: its report, or the envelope of the error that stopped it.
 type Report<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>
 interface Failure {
   code: string
   message: string
+  hint?: string
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- Callers name the command's report type, as `JSON.parse(output) as T` would.
@@ -96,6 +112,28 @@ test('usage errors exit 2 with a hint', async () => {
   const unknownGate = await runJson<Failure>(['check', '--only', 'nope', '--json'])
   assert.equal(unknownGate.exit, exitCodes.usage)
   assert.match(unknownGate.json.message, /Unknown gate nope/u)
+})
+
+test('install --project stops at a renderer still on the former SDK name, before packing or changing anything', async () => {
+  // Not a dry run: the usage error comes before any part installs.
+  const renderer = mkdtempSync(join(tmpdir(), 'renderer-'))
+  const manifest = `${JSON.stringify({name: 'renderer', dependencies: {'@githubnext/projections': 'file:../gone.tgz'}}, null, 2)}\n`
+  writeFileSync(join(renderer, 'package.json'), manifest)
+  try {
+    const {json, exit} = await runJson<Failure>(['install', '--only', 'npm', '--project', renderer, '--json'])
+    assert.equal(exit, exitCodes.usage)
+    assert.match(json.message, /depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u)
+    // The one-line fix and the import rewrite reach the person, in JSON and in text.
+    assert.match(json.hint ?? '', /npm pkg delete "?dependencies\.@githubnext\/projections"? --prefix /u)
+    assert.match(json.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\//u)
+    // incur writes for people only to a terminal: without one (CI), it writes TOON.
+    const text = await asTerminal(() => run(['install', '--only', 'npm', '--project', renderer]))
+    assert.equal(text.exit, exitCodes.usage)
+    assert.match(text.output, /^Hint: Remove the former dependency with npm pkg delete .*--prefix /mu)
+    assert.equal(readFileSync(join(renderer, 'package.json'), 'utf8'), manifest)
+  } finally {
+    rmSync(renderer, {recursive: true, force: true})
+  }
 })
 
 test('check: a failing gate reports {file, line, message} and next, and exits 1', async () => {

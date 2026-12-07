@@ -21,8 +21,9 @@ pub use options::{Options, OrderBy};
 
 /// The comparator identifier recorded in comparison documents.
 pub const ID: &str = "default";
-/// Upper bound for one module call's UTF-8 JSON input.
-pub const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
+/// Upper bound for one module call's UTF-8 JSON input: two extractions at the
+/// Engine's ceiling and room to spare, as the Engine bounds a saved artifact.
+pub const MAX_INPUT_BYTES: usize = projections_engine::MAX_JSON_BYTES;
 
 /// The comparison of two extractions under `options`, before the Engine
 /// checks it.

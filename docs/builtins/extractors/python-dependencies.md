@@ -12,6 +12,7 @@ downgraded—and what pulls them in.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `pyproject.toml`, `uv.lock`, `poetry.lock`,
   `pdm.lock`, `requirements*.txt`, `requirements/*.txt`, `**/pyproject.toml`,
   `**/uv.lock`, `**/poetry.lock`, `**/pdm.lock`
@@ -92,6 +93,12 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 {
   "extractor": "python-dependencies",
   "id": "python-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Python dependencies"
 }

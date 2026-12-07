@@ -201,7 +201,7 @@ test('markup: identifiers are marked, effects are words, and status footers are 
   assert.doesNotMatch(diff, /[▲⇱⚠]/u, 'status is words, not glyphs')
   assert.match(
     diff,
-    /class="pk-chip pk-part rp-chip" data-change="removed" data-chip-change="removed"[^>]*><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span><span class="sr-only">Removed: <\/span>/u,
+    /class="pk-chip pk-part rp-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed"[^>]*><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span><span class="sr-only">Removed: <\/span>/u,
   )
 
   const quiet = renderToStaticMarkup(
@@ -254,6 +254,28 @@ test('deployment facts: agent, kernels and workloads with the policies covering 
   assert.deepEqual(warnings(tcp.entity), ['Unavailable on `general`: `tcp_connect` is not a kernel symbol there.'])
 })
 
+test('a CRD violation sets the value it found, and the pattern or values it allows, as code', () => {
+  const policy = {
+    id: 'policy:p',
+    kind: 'policy',
+    label: 'p',
+    data: {
+      invalid: [
+        'spec.options[0].name: "Policy_Mode" doesn\'t match ^[a-z][a-z-]*$',
+        'spec.kprobes[0].action: "Explode" is not one of Post, Sigkill',
+        'spec.kprobes: has 2 items; at most 1',
+        'spec.options[1].name: "" doesn\'t match ^[a-z][a-z-]*$',
+      ],
+    },
+  }
+  assert.deepEqual(warnings(policy), [
+    "The repository's CRD rejects this policy: `spec.options[0].name` `Policy_Mode` doesn't match `^[a-z][a-z-]*$`",
+    "The repository's CRD rejects this policy: `spec.kprobes[0].action` `Explode` is not one of `Post`, `Sigkill`",
+    "The repository's CRD rejects this policy: `spec.kprobes` has 2 items; at most 1",
+    'The repository\'s CRD rejects this policy: `spec.options[1].name` `""` doesn\'t match `^[a-z][a-z-]*$`',
+  ])
+})
+
 test('an empty revision says so', () => {
   const empty = {protocolVersion: 0, schema: 'architecture/v0', entities: [], relationships: []}
   const markup = renderToStaticMarkup(
@@ -288,7 +310,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each panel is labelled by its heading and holds one table.
   const panels = [
     ...markup.matchAll(
-      /<section class="pk-group rp-panel" aria-labelledby="([^"]+)"><header class="pk-group-header"><h2 class="pk-group-title pk-type-heading" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
+      /<section class="pk-group rp-panel" aria-labelledby="([^"]+)" data-projections-surface="group"><header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
     ),
   ]
   assert.equal(panels.length, 6)

@@ -7,10 +7,11 @@ import {Button} from './components/button.js'
 import {cn} from './lib/utils.js'
 import type {DetailCardProps} from './detail-card/props.js'
 import {ChangesSection, ConnectionsSection, EvidenceSection, section} from './detail-card/sections.js'
+import {RuleViolations} from './verification.js'
 
 /**
  * The detail card for the selection, anchored to the selected item over the stage (`useDetailCard`): what changed,
- * field by field, with the comparator's classification; where in the code, as links (`evidenceLink`) or open
+ * field by field, with the comparator's classification; the structural rules it breaks; where in the code, as links (`evidenceLink`) or open
  * requests (`onOpen`); and the item's connections, each selecting its item. Nothing moves when it opens. Escape, "Close
  * details" or a press outside close it; a new selection opens it again. Renders nothing while closed.
  */
@@ -61,6 +62,7 @@ export function DetailCard({
         </Button>
       </header>
       {(comparing || details.fields.length > 0) && <ChangesSection projection={p} row={row} details={details} id={id} marks={marks} />}
+      <RuleViolations projection={p} row={row} className={section} />
       {details.evidence.length > 0 && (
         <EvidenceSection
           details={details}

@@ -1,11 +1,13 @@
 // One ELK run over a laid-out graph's input, with its options, card ports and hinted places.
-import type {ElkNode, LayoutOptions} from 'elkjs/lib/elk-api.js'
+import type {ElkExtendedEdge, ElkNode, LayoutOptions} from 'elkjs/lib/elk-api.js'
 import {createLayoutEngine} from '#layout-engine'
 import type {Point} from '../edge-arrows.js'
 import {cardWidth, cardHeight} from './model.js'
 import type {Alignment} from './alignment.js'
 import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
+import {loopRooms} from './self-loops.js'
+import type {WrapCells} from './wraps.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
 
@@ -25,12 +27,14 @@ export type ElkRun = (
   ports: boolean,
   alignment?: Alignment | 'NONE',
   ordering?: boolean,
+  wraps?: ReadonlyMap<string, WrapCells>,
 ) => Promise<ElkNode>
 
 /** ELK runs over `input` with layers `gap` apart. */
 export function elkRun(input: ElkInput, gap: number): ElkRun {
-  const {nodes, direction, layering, groups, member, laid, elkId, byElk, elkEdges, stages} = input
-  return async (order, ports, alignment = 'BALANCED', ordering = false) => {
+  const {nodes, direction, layering, groups, member, laid, elkId, byElk, stages} = input
+  const loopRoom = loopRooms(input)
+  return async (order, ports, alignment = 'BALANCED', ordering = false, wraps = new Map()) => {
     const settings = {
       ...elkOptions(direction, order.size > 0 && !groups.size, gap, alignment),
       // By depth, each card's layer is its longest chain from a source; a hinted layout keeps its reference's layers.
@@ -61,14 +65,17 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             },
           ]
         }
+        // A card with self-loops is laid out broader on the side they arc on, by the room they take (see `loopRooms`), its
+        // ports and hinted place where the card itself is; `layOut` gives the room back.
+        const room = loopRoom.get(node.id) ?? 0
         const width = node.width ?? cardWidth,
           height = node.height ?? cardHeight(node.kind)
         return [
           node.id,
           {
             id,
-            width,
-            height,
+            width: width + (direction === 'DOWN' ? room : 0),
+            height: height + (direction === 'DOWN' ? 0 : room),
             ...cardPorts(direction, ports, id, width, height),
             // Interactive layering reads where a card is, by its corner, in either direction.
             ...(order.has(node.id) && !groups.size ? {x: order.get(node.id)!.x - width / 2, y: order.get(node.id)!.y - height / 2} : {}),
@@ -98,7 +105,7 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
     for (const node of laid) (elkNodes.get(member.get(node.id) ?? '') ?? root).children!.push(elkNodes.get(node.id)!)
     for (const index of stages.keys()) root.children!.push({id: `j${index}`, width: 1, height: 1})
     const card = (id: string) => elkNodes.has(byElk.get(id) ?? '') && !groups.has(byElk.get(id)!)
-    root.edges = elkEdges.map(edge => ({
+    root.edges = placingEdges(input, wraps).map(edge => ({
       ...edge,
       sources: edge.sources.map(id => (ports && card(id) ? `${id}o` : id)),
       targets: edge.targets.map(id => (ports && card(id) ? `${id}i` : id)),
@@ -124,4 +131,44 @@ function cardPorts(direction: 'DOWN' | 'RIGHT', ports: boolean, id: string, widt
               ],
       }
     : {}
+}
+
+/**
+ * The edges ELK places a graph by when it has wrapped layers (see `wrapLayers`): each wrapped card's column held
+ * together by an edge from it to the card under it in the next row, which ELK lines up as it does a card and the card
+ * it leads to, and each relationship into a wrapped card entering its column's top card instead, and each out of one
+ * leaving its column's bottom card, so no relationship runs through the rows and spreads them apart. The kit routes
+ * the relationships themselves between the cells, so these only place the cards.
+ */
+function placingEdges(input: ElkInput, wraps: ReadonlyMap<string, WrapCells>): ElkExtendedEdge[] {
+  if (!wraps.size) return input.elkEdges
+  const top = new Map<string, string>(),
+    bottom = new Map<string, string>()
+  const columns: ElkExtendedEdge[] = []
+  for (const {cells} of wraps.values()) {
+    const byColumn = new Map<number, {id: string; row: number}[]>()
+    for (const [id, cell] of cells) {
+      const elk = input.elkId.get(id)
+      if (elk === undefined) continue
+      byColumn.set(cell.column, [...(byColumn.get(cell.column) ?? []), {id: elk, row: cell.row}])
+    }
+    for (const column of byColumn.values()) {
+      column.sort((a, b) => a.row - b.row)
+      const [first, last] = [column[0], column.at(-1)]
+      for (const [index, {id}] of column.entries()) {
+        if (first) top.set(id, first.id)
+        if (last) bottom.set(id, last.id)
+        const above = column[index - 1]
+        if (above) columns.push({id: `w${columns.length}`, sources: [above.id], targets: [id]})
+      }
+    }
+  }
+  return [
+    ...input.elkEdges.map(edge => ({
+      ...edge,
+      sources: edge.sources.map(id => bottom.get(id) ?? id),
+      targets: edge.targets.map(id => top.get(id) ?? id),
+    })),
+    ...columns,
+  ]
 }

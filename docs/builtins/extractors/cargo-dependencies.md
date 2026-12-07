@@ -13,6 +13,7 @@ what pulls each one into the build.
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `Cargo.toml`, `**/Cargo.toml`
 
 <!-- end generated: facts -->
@@ -44,11 +45,11 @@ rustup and its caches, so the definition `projections adopt` writes grants
 `execution.environment`; keep them in a definition you write yourself. Cargo
 uses a toolchain rustup already has (one your `rust-toolchain.toml` pins, too)
 and never installs one mid-extraction, so `projections doctor` names one that is
-missing. Bump `execution.timeoutMs` (30 seconds by default) if resolution takes
-longer:
+missing. Bump `execution.timeoutMs` (three minutes by default) if resolution
+takes longer:
 
 ```json
-"execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 120000}
+"execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 300000}
 ```
 
 If you set `metadataPath`, the extractor reads that repository-relative JSON
@@ -57,13 +58,13 @@ and `--trust` is not required, though the file must exist and stay up to date in
 every revision you compare. Metadata generated with `--no-deps` is rejected
 because it lacks the resolved graph.
 
-Each resolved crate becomes a `package` entity with its `version`, its `source`
-(a registry, a Git repository, or `local`), and a `workspaceMember` flag. Each
-dependency becomes a `depends-on` relationship carrying the name it is imported
-under (including aliases when renamed), its kinds (`normal`, `dev`, `build`),
-and any target conditions. Entity IDs combine the crate's name and source
-without its version, so upgrading a crate shows up as a single modified package
-rather than a removal and an addition.
+Each resolved crate becomes a `package` entity with its `name`, its `version`,
+its `source` (a registry, a Git repository, or `local`), and a `workspaceMember`
+flag. Each dependency becomes a `depends-on` relationship carrying the name it
+is imported under (including aliases when renamed), its kinds (`normal`, `dev`,
+`build`), and any target conditions. Entity IDs combine the crate's name and
+source without its version, so upgrading a crate shows up as a single modified
+package rather than a removal and an addition.
 
 ## Options
 
@@ -114,6 +115,11 @@ each crate.
   },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Cargo dependencies"
 }

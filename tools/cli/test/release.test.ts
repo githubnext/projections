@@ -6,6 +6,8 @@ import test from 'node:test'
 import {table, tagVersion} from '../src/lib/release.ts'
 import {setReleaseVersion} from '../src/lib/release-bump.ts'
 import {versionProblems} from '../src/lib/release-check.ts'
+import {versionReport} from '../src/commands/version.ts'
+import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -155,6 +157,28 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'package-lock.json: package-lock.json records @x/sdk (packages/js/sdk) at another version or with other workspace dependencies: run npm install --package-lock-only',
       'package-lock.json: package-lock.json records @x/tools (tools/cli) at another version or with other workspace dependencies: run npm install --package-lock-only',
     ])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('the release bump fails when its notes would be too long for a GitHub release', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    mkdirSync(join(root, 'changelog.d'))
+    writeFileSync(
+      join(root, 'changelog.d/2.md'),
+      `---\nsection: fixes\n---\n\n- **Fix** (#2). ${'x'.repeat(releaseBodyLimit - distAllowance)}\n`,
+    )
+    const report = versionReport(root, {set: '0.2.0'})
+    assert.equal(report.status, 'fail')
+    assert.equal(report.problems.length, 1)
+    assert.equal(report.problems[0]?.file, 'CHANGELOG.md')
+    assert.match(report.problems[0].message, /GitHub release body would pass the 125,000 characters GitHub allows/u)
+    assert.match(report.next[0] ?? '', /npm run tools -- changelog 0\.2\.0/u)
+    // The bump itself went ahead: the notes are shortened in CHANGELOG.md.
+    assert.match(read(root, 'CHANGELOG.md'), /^## v0\.2\.0$/mu)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

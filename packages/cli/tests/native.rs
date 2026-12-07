@@ -284,7 +284,7 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
             .compare("service", &before, &after)
             .unwrap_err()
             .to_string()
-            .contains("BOTH")
+            .contains("both selected revisions")
     );
     assert!(!marker.exists());
     assert_eq!(
@@ -494,7 +494,16 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     assert!(message.contains("--definition-revision working-tree"), "{message}");
     assert!(!message.contains("--definition head"), "{message}");
     let range = format!("{a}..{b}");
-    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    // By default, compare falls back to the working tree's definition, as bookmarks do, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let note = "Neither revision defines projection late, so both were extracted with the working tree's definition.";
+    assert_eq!(stdout.matches(note).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--json"]);
+    assert!(ok, "{stderr}");
+    assert_eq!(first_document(&stdout)["notices"][0], note, "{stdout}");
+    // Naming a side insists on it.
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--definition", "base"]);
     assert!(
         !ok && stderr.contains("not defined at the base or the head revision")
             && stderr.contains("--definition-revision working-tree")
@@ -507,6 +516,60 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
         &["compare", &range, "-p", "late", "--definition-revision", "working-tree", "--json"],
     );
     assert!(ok, "{stderr}");
+
+    // show falls back the same way, for the one revision it extracts, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let shown = format!("{a} doesn't define projection late, so it was extracted with the working tree's definition.");
+    assert_eq!(stdout.matches(&shown).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["show", &a, "-p", "late", "--json"]);
+    assert!(ok && stderr.contains(&shown), "{stderr}");
+    assert_eq!(first_document(&stdout)["provenance"]["revision"]["commit"], json!(a), "{stdout}");
+
+    // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic.
+    let clones = tempfile::tempdir().unwrap();
+    git(
+        clones.path(),
+        &["clone", "--quiet", "--bare", &repo.display().to_string(), "bare.git"],
+    );
+    let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["compare", &range, "-p", "late"]);
+    assert!(
+        !ok && stderr.contains("not defined at the base or the head revision") && !stderr.contains("Bare repository"),
+        "{stderr}"
+    );
+    let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["show", &a, "-p", "late"]);
+    assert!(!ok && !stderr.contains("working tree's definition"), "{stderr}");
+
+    // Once a compared revision defines it, that definition applies, as in CI: no fallback.
+    let c = commit(repo);
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &format!("{b}..{c}"), "-p", "late"]);
+    assert!(
+        !ok && stderr.contains("not defined at the base revision") && stderr.contains("--definition head"),
+        "{stderr}"
+    );
+}
+
+/// Definitions a revision has but that can't be read aren't taken for none, so
+/// compare reports them rather than falling back to the working tree's.
+#[test]
+#[cfg(unix)]
+fn compare_does_not_take_unreadable_definitions_for_absent_ones() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    std::os::unix::fs::symlink("elsewhere", repo.join(".projections")).unwrap();
+    let a = commit(repo);
+    fs::write(repo.join("more.txt"), "second").unwrap();
+    let b = commit(repo);
+    fs::remove_file(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::write(
+        repo.join(".projections/late.json"),
+        serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &format!("{a}..{b}"), "-p", "late"]);
+    assert!(!ok && stderr.contains("Definition path must be a regular directory"), "{stderr}");
 }
 
 #[test]
@@ -823,8 +886,17 @@ fn v2_show_compare_definition_source_and_comparators() {
         &["compare", &range, "-p", "svc", "--definition", "head", "--json", "--trust"],
     );
     assert!(ok, "{stderr}");
+    // Without --trust, each says how many revisions it would have run the extractor on.
     let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "svc"]);
-    assert!(!ok && stderr.contains("--trust"), "{stderr}");
+    assert!(
+        !ok && stderr.contains("--trust is required to run this projection's extractor on both selected revisions"),
+        "{stderr}"
+    );
+    let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc"]);
+    assert!(
+        !ok && stderr.contains("--trust is required to run this projection's extractor on the selected revision"),
+        "{stderr}"
+    );
 
     let (ok, text, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust"]);
     assert!(ok, "{stderr}");
@@ -941,6 +1013,41 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok && text.contains("Added entity Second [two]"), "{stderr}");
+    // Each side is named by its file and the commit it was extracted from, not as the working tree.
+    let sides = format!(
+        "a.json (extracted from commit {}), after is b.json (extracted from commit {})",
+        &a[..12],
+        &b[..12]
+    );
+    assert!(
+        text.contains(&format!(
+            "Comparing a.json (extracted from commit {}) with b.json (extracted from commit {}).",
+            &a[..12],
+            &b[..12]
+        )),
+        "{text}"
+    );
+    assert!(!text.contains("working tree"), "{text}");
+    let (ok, json, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            "a.json",
+            "--after-extraction",
+            "b.json",
+            "--comparator",
+            "tools/order.comparator.yaml",
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    let compared: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        compared["notices"][0],
+        json!(format!("Compared saved extractions: before is {sides}."))
+    );
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust", "--output", "b-own.json"]);
     assert!(ok, "{stderr}");
     let (ok, _, stderr) = run(
@@ -956,7 +1063,10 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(!ok && stderr.contains("declared component sources differ"), "{stderr}");
+    assert!(
+        !ok && stderr.contains("declared sources of the definition's extractor or comparator differ"),
+        "{stderr}"
+    );
 
     // A comparator's diagnostics name the file loaded, not the definition's.
     fs::write(
@@ -1010,6 +1120,62 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok && text.contains("Edited by hand"), "{text}{stderr}");
+    // Extractor output records no commit of its own: named by its file alone.
+    assert!(
+        text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
+        "{text}"
+    );
+
+    // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
+    // the working tree was on, in the text and the JSON notice.
+    let saved = tempfile::tempdir().unwrap();
+    let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
+    let head = commit(repo);
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["show", "-p", "svc", "--trust", "--output", clean.to_str().unwrap()],
+    );
+    assert!(ok, "{stderr}");
+    fs::write(repo.join("uncommitted.txt"), "a change\n").unwrap();
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["show", "-p", "svc", "--trust", "--output", dirty.to_str().unwrap()],
+    );
+    assert!(ok, "{stderr}");
+    let (clean, dirty) = (clean.to_str().unwrap(), dirty.to_str().unwrap());
+    let sides = format!(
+        "{clean} (extracted from the working tree at {}) with {dirty} (extracted from uncommitted changes on {})",
+        &head[..12],
+        &head[..12]
+    );
+    let compare = |json: bool| {
+        let mut args = vec![
+            "compare",
+            "--before-extraction",
+            clean,
+            "--after-extraction",
+            dirty,
+            "--comparator",
+            "tools/order.comparator.yaml",
+        ];
+        if json {
+            args.push("--json");
+        }
+        run(repo, path.path(), &args)
+    };
+    let (ok, text, stderr) = compare(false);
+    assert!(ok && text.contains(&format!("Comparing {sides}.")), "{text}{stderr}");
+    let (ok, json, stderr) = compare(true);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
+        json!(format!(
+            "Compared saved extractions: before is {}.",
+            sides.replacen(" with ", ", after is ", 1)
+        ))
+    );
 }
 
 fn renderer(repo: &Path, html: &str) {
@@ -1175,7 +1341,8 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     let a = commit(repo);
     let presentation = json!({"highlighting":"on","changesOnly":true,"mode":"side-by-side",
         "durationMs":4000,"rendererOptions":{"showFiles":false,"depth":2},
-        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}}});
+        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}},
+        "versionAttributes":["version","resolved"]});
     write(Some(presentation.clone()));
     fs::write(repo.join("second.txt"), "second").unwrap();
     let b = commit(repo);
@@ -1213,6 +1380,10 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
         json!({"kinds":{"secret":{"noun":{"singular":"secret"}}}}),
         json!({"kinds":{"secret":{"tone":"danger"}}}),
         json!({"speed":2}),
+        json!({"versionAttributes":[]}),
+        json!({"versionAttributes":"version"}),
+        json!({"versionAttributes":["version","version"]}),
+        json!({"versionAttributes":[""]}),
     ] {
         write(Some(invalid.clone()));
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
@@ -1225,6 +1396,69 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     write(Some(json!({"mode":"diff"})));
     let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
     assert!(ok && !stdout.contains("\"error\""), "mode diff was rejected: {stdout}{stderr}");
+}
+
+#[test]
+fn renderer_sources_stay_out_of_the_definition_digest() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join("viewer/src")).unwrap();
+    let definition = json!({"id":"files","extractor":"repository-map",
+        "renderer":{"bundle":"viewer/dist","sources":["viewer/src"]}});
+    fs::write(repo.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 1").unwrap();
+    let a = commit(repo);
+    // Only the renderer changes: what draws the extractions, not what produces them.
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 2").unwrap();
+    let b = commit(repo);
+
+    let show = |revision: &str| {
+        let (ok, stdout, stderr) = run(repo, path.path(), &["show", revision, "-p", "files", "--json"]);
+        assert!(ok, "{stderr}");
+        serde_json::from_str::<Value>(&stdout).unwrap()
+    };
+    let (before, after) = (show(&a), show(&b));
+    assert_eq!(before["provenance"]["definitionDigest"], after["provenance"]["definitionDigest"]);
+    // Each revision's definition, with its own renderer sources, explains its own extraction.
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", &format!("{a}..{b}"), "-p", "files", "--definition", "head", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!stderr.contains("changes the component code"), "{stderr}");
+    assert!(!stdout.contains("changes the component code"), "{stdout}");
+
+    // Editing the renderer between two extractions of the working tree, as
+    // while a comparison runs, leaves them comparable.
+    let saved = tempfile::tempdir().unwrap();
+    let save = |name: &str| {
+        let file = saved.path().join(name);
+        let (ok, _, stderr) = run(
+            repo,
+            path.path(),
+            &["show", "-p", "files", "--json", "--output", file.to_str().unwrap()],
+        );
+        assert!(ok, "{stderr}");
+        file
+    };
+    let first = save("first.json");
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 3").unwrap();
+    let second = save("second.json");
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            first.to_str().unwrap(),
+            "--after-extraction",
+            second.to_str().unwrap(),
+        ],
+    );
+    assert!(ok, "{stderr}");
 }
 
 #[test]

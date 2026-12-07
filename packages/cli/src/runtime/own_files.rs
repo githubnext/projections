@@ -30,7 +30,7 @@ impl Runner {
         {
             return Ok(None);
         }
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
@@ -39,6 +39,7 @@ impl Runner {
         let digest = self.definition_digest(&definition, &working)?;
         *self.current.lock().expect("revision lock") = working.repository.clone();
         let repository = self.repository_root()?;
+        let own_working = super::listing::on_disk(&repository, &working);
         let mut placement = Placement {
             mode: "in-place",
             root: Some(repository.clone()),
@@ -55,7 +56,9 @@ impl Runner {
             check: None,
             prepared: Vec::new(),
             build_outputs: Vec::new(),
+            files: Some(super::listing::files_list(&own_working)?),
             install_failed: false,
+            unprepared: None,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

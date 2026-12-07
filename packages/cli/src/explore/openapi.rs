@@ -1,8 +1,12 @@
 //! `openapi-spec` proposals need API documents: its detection patterns match
 //! every JSON and YAML file, so a candidate keeps the files named for one
 //! (`openapi.yaml`, `swagger.json`) and those whose top level declares
-//! `openapi: 3.x` or `swagger: "2.0"`, one candidate per document.
+//! `openapi: 3.x` or `swagger: "2.0"`, one candidate per API: documents that
+//! describe the same API (a Swagger 2.0 document and the OpenAPI 3 conversion
+//! generated from it) propose the source, naming the others.
 
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 
@@ -31,17 +35,125 @@ const HINTS: [&str; 8] = [
     "'#/definitions/",
 ];
 
+/// The documents of the same API as each proposed one, by the proposed one's file.
+pub(super) type SameApi = BTreeMap<String, Vec<String>>;
+
 /// The files of `matched` that are OpenAPI 3.x or Swagger 2.0 documents when
-/// `extractor` is `openapi-spec`, else `matched` unchanged.
-pub(super) fn documents<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
+/// `extractor` is `openapi-spec`, one per API, else `matched` unchanged; and,
+/// for each document kept, the others that describe the same API (see `api`).
+pub(super) fn documents<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> (Vec<(&'a str, &'a String)>, SameApi) {
     if extractor != EXTRACTOR {
-        return matched;
+        return (matched, SameApi::new());
     }
     let project = crate::project::directory(root);
-    matched
+    let mut kept = Vec::new();
+    let mut apis: BTreeMap<Api, Vec<(Preference, usize)>> = BTreeMap::new();
+    for (pattern, file) in matched {
+        let text = read(&project.join(file));
+        if !named(file) && !text.as_deref().is_some_and(|text| declares(file, text)) {
+            continue;
+        }
+        if let Some((api, preference)) = text.as_deref().and_then(|text| api(file, text)) {
+            apis.entry(api).or_default().push((preference, kept.len()));
+        }
+        kept.push((pattern, file));
+    }
+    // Of each API's documents, the preferred one is proposed and names the others.
+    let mut left_out = vec![false; kept.len()];
+    let mut same = SameApi::new();
+    for mut documents in apis.into_values().filter(|documents| documents.len() > 1) {
+        documents.sort();
+        let (_, first) = documents[0];
+        let others = documents[1..].iter().map(|(_, index)| {
+            left_out[*index] = true;
+            kept[*index].1.clone()
+        });
+        same.insert(kept[first].1.clone(), others.collect());
+    }
+    let kept = kept
         .into_iter()
-        .filter(|(_, file)| named(file) || read(&project.join(file)).is_some_and(|text| declares(file, &text)))
-        .collect()
+        .zip(left_out)
+        .filter_map(|(item, out)| (!out).then_some(item))
+        .collect();
+    (kept, same)
+}
+
+/// Notes on each proposed document the others of the same API, which it stands for (`basis.sameApi`).
+pub(super) fn note_same_api(candidates: &mut [Value], same: &SameApi) {
+    for candidate in candidates {
+        let others = candidate["basis"]["file"].as_str().and_then(|file| same.get(file));
+        if let Some(others) = others {
+            candidate["basis"]["sameApi"] = json!(others);
+        }
+    }
+}
+
+/// A candidate's note naming the documents of the same API it stands for, when there are any.
+pub(super) fn same_api_note(candidate: &Value) -> Option<String> {
+    let same = candidate["basis"]["sameApi"].as_array()?;
+    let files: Vec<String> = same.iter().filter_map(Value::as_str).map(|file| format!("`{file}`")).collect();
+    Some(format!("the same API as {}, not proposed", files.join(", ")))
+}
+
+/// What makes two documents the same API: its title and every operation's method
+/// and path, with the base path its servers (or Swagger's `basePath`) put before it.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Api {
+    title: String,
+    paths: Vec<String>,
+}
+
+/// Which of an API's documents to propose, least first: a Swagger 2.0 document
+/// before OpenAPI 3 (conversions go from 2.0 to 3), one outside generated or
+/// build output before one in it, then the shorter path, then by name.
+type Preference = (bool, bool, usize, String);
+
+/// A document's API and how preferred it is, when it parses and declares paths.
+fn api(file: &str, text: &str) -> Option<(Api, Preference)> {
+    let lower = file.to_ascii_lowercase();
+    let root = if lower.ends_with(".json") {
+        // Not the Engine's reader, which refuses integers past JavaScript's safe range, as `int64` bounds are.
+        serde_json::from_str(projections_extractor_sdk::without_bom(text)).ok()?
+    } else {
+        projections_extractor_sdk::parse_yaml(text, file).ok()?
+    };
+    let swagger = root.get("swagger").is_some();
+    let base = if swagger {
+        root.get("basePath").and_then(Value::as_str).unwrap_or_default().to_owned()
+    } else {
+        let url = root.pointer("/servers/0/url").and_then(Value::as_str).unwrap_or_default();
+        // A server's path: after the scheme and host, or the URL itself when relative.
+        match url.split_once("://") {
+            Some((_, rest)) => rest.find('/').map_or("", |slash| &rest[slash..]).to_owned(),
+            None => url.to_owned(),
+        }
+    };
+    let mut paths = operations(base.trim_end_matches('/'), root.get("paths")?.as_object()?)?;
+    if paths.is_empty() {
+        return None;
+    }
+    paths.sort();
+    let title = root.pointer("/info/title").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let generated = lower
+        .split('/')
+        .any(|segment| matches!(segment, "generated" | "gen" | "dist" | "build" | "out" | "target"));
+    Some((Api { title, paths }, (!swagger, generated, file.len(), file.to_owned())))
+}
+
+/// HTTP methods a path item may declare an operation under.
+const METHODS: [&str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+
+/// Every operation a document's paths declare, as its method and its path under `base` (`GET /v1/items`), so documents
+/// with the same paths but other operations on them aren't the same API. None when a path item is a `$ref`, which this
+/// doesn't follow: such a document is proposed on its own rather than taken for another.
+fn operations(base: &str, paths: &serde_json::Map<String, Value>) -> Option<Vec<String>> {
+    let mut operations = Vec::new();
+    for (path, item) in paths.iter().filter(|(path, _)| !path.starts_with("x-")) {
+        let item = item.as_object().filter(|item| !item.contains_key("$ref"))?;
+        let methods = METHODS.iter().filter(|method| item.contains_key(**method));
+        operations.extend(methods.map(|method| format!("{} {base}{path}", method.to_ascii_uppercase())));
+    }
+    Some(operations)
 }
 
 /// Whether the file is named for a document: `openapi.yaml`, `swagger.json`.
@@ -164,7 +276,7 @@ fn hinted(bytes: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{declares, documents};
+    use super::{declares, documents, note_same_api};
     use std::fs;
 
     #[test]
@@ -230,10 +342,77 @@ mod tests {
         .map(str::to_owned);
         let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*", file)).collect();
         let kept: Vec<&str> = documents("openapi-spec", root.path(), matched.clone())
+            .0
             .into_iter()
             .map(|(_, file)| file.as_str())
             .collect();
         assert_eq!(kept, ["openapi.yaml", "specs/billing.json", "specs/legacy.yml", "swagger.json"]);
-        assert_eq!(documents("code-statistics", root.path(), matched.clone()), matched);
+        assert_eq!(documents("code-statistics", root.path(), matched.clone()).0, matched);
+    }
+
+    #[test]
+    fn documents_of_the_same_api_propose_one_naming_the_others() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |file: &str, text: &str| {
+            let path = root.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        // A Swagger 2.0 source and the OpenAPI 3 document generated from it: one title, the same paths under one base.
+        write(
+            "api/swagger.yaml",
+            "swagger: \"2.0\"\ninfo:\n  title: Photos\nbasePath: /v1\npaths:\n  /photos: {get: {}, post: {}}\n  /photos/{id}: {get: {}}\n",
+        );
+        write(
+            "api/generated/openapi.json",
+            r#"{"openapi": "3.0.1", "info": {"title": "Photos"}, "servers": [{"url": "https://photos.example.com/v1/"}], "paths": {"/photos/{id}": {"get": {}}, "/photos": {"post": {}, "get": {}}}, "components": {"schemas": {"Id": {"type": "integer", "maximum": 9223372036854775807}}}}"#,
+        );
+        // Another API, one with the same title but other paths, one with the same paths but other operations on them, and
+        // one whose path items it doesn't follow, stay apart.
+        write(
+            "admin/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Admin\npaths:\n  /users: {get: {}}\n",
+        );
+        write(
+            "v2/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v2\npaths:\n  /photos: {get: {}}\n",
+        );
+        write(
+            "write/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v1\npaths:\n  /photos: {put: {}, delete: {}}\n  /photos/{id}: {delete: {}}\n",
+        );
+        write(
+            "shared/openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Photos\nservers:\n  - url: /v1\npaths:\n  /photos: {$ref: 'paths.yaml#/photos'}\n  /photos/{id}: {get: {}}\n",
+        );
+        let files = [
+            "admin/openapi.yaml",
+            "api/generated/openapi.json",
+            "api/swagger.yaml",
+            "shared/openapi.yaml",
+            "v2/openapi.yaml",
+            "write/openapi.yaml",
+        ]
+        .map(str::to_owned);
+        let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*", file)).collect();
+        let (kept, same) = documents("openapi-spec", root.path(), matched);
+        let kept: Vec<&str> = kept.into_iter().map(|(_, file)| file.as_str()).collect();
+        assert_eq!(
+            kept,
+            [
+                "admin/openapi.yaml",
+                "api/swagger.yaml",
+                "shared/openapi.yaml",
+                "v2/openapi.yaml",
+                "write/openapi.yaml"
+            ]
+        );
+        let mut candidates = vec![
+            serde_json::json!({"basis": {"file": "api/swagger.yaml"}}),
+            serde_json::json!({"basis": {"file": "v2/openapi.yaml"}}),
+        ];
+        note_same_api(&mut candidates, &same);
+        assert_eq!(candidates[0]["basis"]["sameApi"], serde_json::json!(["api/generated/openapi.json"]));
+        assert!(candidates[1]["basis"].get("sameApi").is_none());
     }
 }

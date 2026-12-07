@@ -189,7 +189,10 @@ Build the bundle before the tests. The checks:
   its contents), or as an outline its contents sit under. Where a fill's curve
   meets the edge's, whichever is painted last dilutes the other's antialiased
   pixels, so an edge painted first is thinner around the curve than along its
-  sides. Checked in the primary view, in light and dark.
+  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
+  every row across it draws the edge where the others do, and no bordered box
+  inside a frame runs its border against the frame's. Checked in the primary
+  view, in light and dark.
 - `label-centring`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font
@@ -207,7 +210,8 @@ Build the bundle before the tests. The checks:
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
 - `text-breaks`: A line breaks only between words: after a space or one of
-  `, . _ / - :`, or before a capital that starts a word inside a camelCase name
+  `, . _ / - :`, before a `(`, `[` or `<` that opens an argument list, index or
+  generic, or before a capital that starts a word inside a camelCase name
   (`order|Service`). A word longer than its line is cut with an ellipsis
   instead. Read on each pair of lines of a value an SVG drawing wraps itself
   (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
@@ -218,8 +222,9 @@ Build the bundle before the tests. The checks:
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
 - `link-routes`: Every link a renderer routes between cards (marked
-  `data-projections-route`) goes around the cards in its way. When none can, the
-  renderer draws the route that overlaps them least, marks it
+  `data-projections-route`, as the kit's graph canvas marks every relationship
+  it draws) goes around the cards in its way. When none can, the renderer draws
+  the route that overlaps them least, marks it
   `data-projections-route="crossing"` with the cards it crosses in
   `data-projections-route-crosses`, and this check reports it. Checked in the
   diff and at the end of the animation; skipped for a renderer that routes no
@@ -232,15 +237,28 @@ Build the bundle before the tests. The checks:
 - `repeated-headers`: Table cells shouldn't repeat their headings. Fails when a
   table has column headings and a heading cell on each row, and more than half
   of its cells contain both their row and column heading.
-- `status-bands`: A card's change status belongs in a footer band. Fails when
-  status text centred at the bottom of a card appears as loose text, with no
-  painted surface or rule spanning the card's inner sides and bottom. The kit's
-  `EntityCard` draws this band when given `change`.
+- `status-bands`: A card's change status belongs in one of the kit's status
+  primitives, which mark what they draw (`data-projections-surface`): a footer
+  band (`EntityCard` with `change`, `ChangeFooter`, a graph card's band, a
+  `Group` header), a row's status cell (`ChangeStatus`, `ChangeGlyph`) or a
+  chip's status tab. Fails for status words (`pk-status-text`, or
+  `pk-svg-status` in SVG) anywhere in a unit that none of them holds.
+- `unchecked-surfaces`: Edges, bands and labels are drawn with the kit's marked
+  primitives, so the checks that read those markers see them. Fails for an SVG
+  line or open path with a visible stroke at least 24 px long outside a marked
+  route or card, text on a surface at most 48 px tall across its unit's top or
+  bottom outside a marked primitive, and text on any other such surface (a chip
+  or pill) outside a marked primitive and outside `pk-label`. A renderer
+  declares reviewed exceptions in one place, the kit's
+  `MountOptions.uncheckedSurfaces`: CSS selectors, each with the reason. Without
+  the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
+  the renderer's root. What they match passes and is listed with its reason.
+  Checked at full width in the diff (or the extraction).
 
 ### Craft notes
 
-Two checks (`adviceChecks`) advise rather than fail. Their findings have status
-`advice`: craft notes to review before showing a renderer to anyone.
+Three checks (`adviceChecks`) advise rather than fail. Their findings have
+status `advice`: craft notes to review before showing a renderer to anyone.
 `projections check` reports them as warnings, and the workbench shows them
 separately from failures. They follow the visual craft rules in the authoring
 guide, though a renderer may have good reason to break them.
@@ -252,6 +270,32 @@ guide, though a renderer may have good reason to break them.
   decorative color (a hue other than a change or category color, such as the
   accent) to code or bold, or uses all three. Muted text counts as plain, and
   change marks and status words are excluded.
+- `code-font`: Monospace for code, the UI font for words. A run (text laid out
+  in one element in one font) is reported when it is in the UI font and holds a
+  token that is code:
+  - a path: `/api/embeds/{embed}`, `./src`, `.github`, `src/app/main.ts`,
+    `a/b/c`, `@scope/name`;
+  - a handler or package reference: `EmbedController@getPayload`,
+    `actions/checkout@v5`;
+  - a flag: `--force`;
+  - an identifier: `snake_case`, `SCREAMING_CASE`, a dotted name starting with a
+    lowercase word (`user.currentLicenseId`), a call (`getPayload()`),
+    `Foo::bar`, `App\Http\Kernel` or `Order#total`;
+  - an expression: `throttle:60,1,embeds`, `node:22`, `env=production`;
+  - a version: `1.2.3`, `^18.2.0`, `v4`.
+
+  Words joined by one slash (`and/or`), hyphenated words (`fail-fast`),
+  camelCase, acronyms and names such as `Node.js` are not code. A run in the
+  monospace font is reported when it reads as prose: a sentence of four or more
+  plain words (letters only, capitalized at most at the start, and no brackets
+  or `=`) with a word such as `the`, `of` or `for` among them, starting with a
+  capital or ending in a full stop, or six or more plain words. So a type
+  (`timestamp with time zone`), a command (`bundle exec rails server`) or an
+  expression (`name in (api, web)`) is not prose. A document's own text, quoted
+  as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
+  is left out. Set code in monospace (`Code`, `Identifier`,
+  `Text variant="code"`, or a component's `font="code"`), and labels, prose,
+  counts and descriptions in the UI font.
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light
@@ -276,7 +320,9 @@ that doesn't apply (no steps, a single extraction) is skipped with a reason.
 ## Rings in pixels
 
 `ringGeometry(frame, id, {focused?})` reads a unit's ring geometry (an HTML
-unit's border box and radii, or an SVG unit's marked edge), and
+unit's border box and radii, or an SVG unit's marked edge: of several marked
+shapes, the one with the largest painted box, stroke included, so a straight
+line outranks its arrowhead), and
 `ringPixelReport(page, frame, geometry, {ring, clear, offset})` compares a
 picture of the item with the ring shown and hidden (for example with the SDK's
 `style[data-projections-rings]` disabled) along lines across every side and
@@ -382,7 +428,10 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
 - `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
   results. The frames a check run loads share their graph layouts through the
   check probe, so each picture is laid out once and the frames are the same as
-  when each lays out its own; `shareLayouts: false` lays out in every frame.
+  when each lays out its own; `shareLayouts: false` lays out in every frame. The
+  checks also share presentations: a presentation (the same documents, loaded
+  the same way) that checks only read is loaded and sampled once, and loaded
+  again only when a check seeks, selects, hovers or clicks in it.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.

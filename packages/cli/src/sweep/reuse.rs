@@ -4,6 +4,7 @@
 use super::{
     Cell, Change,
     results::{Results, Reuse, Why},
+    sample::Sampling,
 };
 use crate::runtime::Prepared;
 
@@ -13,6 +14,9 @@ pub struct Swept {
     pub digests: Vec<(String, String)>,
     /// What each ready projection reused, when there were results to reuse.
     pub reuse: Vec<Reuse>,
+    /// What the sweep says once about the revisions it extracted: which couldn't install their own Node packages,
+    /// and why.
+    pub notes: Vec<String>,
 }
 
 /// Which cells a sweep still needs: per prepared projection, whether each change needs sweeping (its cell wasn't
@@ -22,29 +26,40 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    /// The plan for sweeping `changes` with `prepared`, reporting each cell `results` still holds instead, change by
-    /// change; and what each projection reused.
+    /// The plan for sweeping `changes` with `prepared`, each projection only the changes `sampling` samples for it,
+    /// reporting each cell `results` still holds instead, change by change; and what each projection reused.
     pub(super) fn new(
         prepared: &[(String, Prepared)],
         changes: &[Change],
         results: Option<&Results>,
+        sampling: Option<&Sampling>,
         on_cell: &(dyn Fn(Cell) + Sync),
     ) -> (Self, Vec<Reuse>) {
-        let kept =
-            |id: &str, definition: &Prepared, change: &Change| results.filter(|_| pure(definition))?.cell(id, &definition.digest, change);
+        let sampled = |id: &str, change: &Change| sampling.is_none_or(|sampling| sampling.includes(id, &change.after));
+        let kept = |id: &str, definition: &Prepared, change: &Change| {
+            results
+                .filter(|_| pure(definition) && sampled(id, change))?
+                .cell(id, &digest(definition), change)
+        };
         for change in changes {
             for (id, definition) in prepared {
                 if let Some(cell) = kept(id, definition, change) {
                     on_cell(Cell {
                         value: cell.clone(),
                         comparison: None,
+                        reused: true,
                     });
                 }
             }
         }
         let needed: Vec<Vec<bool>> = prepared
             .iter()
-            .map(|(id, definition)| changes.iter().map(|change| kept(id, definition, change).is_none()).collect())
+            .map(|(id, definition)| {
+                changes
+                    .iter()
+                    .map(|change| sampled(id, change) && kept(id, definition, change).is_none())
+                    .collect()
+            })
             .collect();
         let reuse = results.map_or_else(Vec::new, |results| {
             prepared
@@ -53,12 +68,16 @@ impl Plan {
                 .map(|((id, definition), mine)| Reuse {
                     projection: id.clone(),
                     why: if pure(definition) {
-                        results.why(id, &definition.digest)
+                        results.why(id, &digest(definition))
                     } else {
                         Why::Environment
                     },
-                    reused: mine.iter().filter(|needed| !**needed).count(),
-                    changes: changes.len(),
+                    reused: changes
+                        .iter()
+                        .zip(mine)
+                        .filter(|(change, needed)| sampled(id, change) && !**needed)
+                        .count(),
+                    changes: sampling.map_or(changes.len(), |sampling| sampling.sampled(id, changes)),
                 })
                 .collect()
         });
@@ -95,4 +114,21 @@ impl Plan {
 /// a pure projection's results are kept and reused, as the persistent extraction cache keys only them by files alone.
 pub(super) fn pure(definition: &Prepared) -> bool {
     crate::runtime::determinism(&definition.definition) == projections_extractor_sdk::Determinism::Pure
+}
+
+/// What a pure projection's kept results are kept by: its definition's digest, which leaves `presentation` out, and the
+/// version attributes there that decide which of its cells are `versionOnly` ([`super::versions`]).
+pub(super) fn digest(definition: &Prepared) -> String {
+    keyed(&definition.digest, &definition.definition)
+}
+
+/// A definition's `digest` keyed by its version attributes, written as a JSON array so that no list of names reads
+/// as another (`["version,resolved"]` is not `["version", "resolved"]`).
+pub(super) fn keyed(digest: &str, definition: &serde_json::Value) -> String {
+    let attributes = super::versions::attributes(definition);
+    if attributes.is_empty() {
+        digest.to_owned()
+    } else {
+        format!("{digest} versionAttributes:{}", serde_json::Value::from(attributes))
+    }
 }

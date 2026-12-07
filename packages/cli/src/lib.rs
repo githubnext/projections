@@ -23,6 +23,7 @@ pub mod generation_store;
 pub mod headless;
 pub mod help_text;
 pub mod history;
+pub mod html_export;
 pub mod json_text;
 pub mod mcp;
 pub mod node;
@@ -30,6 +31,7 @@ pub mod onboard;
 pub mod project;
 pub mod pull_request;
 pub mod python;
+pub mod record;
 pub mod reference;
 pub mod render;
 pub mod renderer_builds;
@@ -45,9 +47,19 @@ pub(crate) mod supervision;
 pub mod sweep;
 #[cfg(test)]
 mod test_support;
+pub mod toolchain_caches;
 pub mod tools;
+pub mod verification;
+pub mod version;
 pub mod view;
 pub mod workspace;
+
+/// The version this executable reports: the release when built from its commit, else `<next>-dev.<commit>` (see
+/// [`version`]).
+pub const VERSION: &str = env!("PROJECTIONS_VERSION");
+
+/// The release a development build leads to, as this build computed it (with any `PROJECTIONS_NEXT_VERSION`).
+pub const NEXT_RELEASE: &str = env!("PROJECTIONS_NEXT_RELEASE");
 pub mod workspaces;
 
 use anyhow::{Result, bail};
@@ -60,11 +72,11 @@ pub fn engine(operation: &str, fields: Value) -> Result<Value> {
         .clone();
     request.insert("version".into(), json!(projections_engine::ABI_VERSION));
     request.insert("operation".into(), json!(operation));
-    let response = projections_engine::handle(&serde_json::to_vec(&request)?);
+    let mut response = projections_engine::handle(&serde_json::to_vec(&request)?);
     if response["ok"] != true {
         bail!("Engine rejected input: {}", response["diagnostics"]);
     }
-    Ok(response["result"].clone())
+    Ok(response["result"].take())
 }
 
 /// Writes `bytes` to a new file, never replacing one; a failed write leaves no file.

@@ -1,0 +1,139 @@
+name: Schemas on GitHub Pages
+# Publishes the JSON Schemas to https://schemas.projections.githubnext.com/ from GitHub Pages
+# (docs/maintainers/schema-publishing.md, docs/contracts.md#versioning-and-publishing). Each run rebuilds the whole site
+# from the schemas committed at every release tag (packages/schemas/scripts/site.mjs): immutable snapshots at
+# <name>/v<major>/<release>.json, and each <name>/v<major>.json from the newest stable release that has it. Since every
+# file comes from a tag, published snapshots can't drift; the build also fails if one would differ from the live site.
+# The first deployment has no live site to compare with, so it must say so: run it with bootstrap.
+#
+# A dist post-announce job (post-announce-jobs in dist-workspace.toml): the release dispatches this workflow on the
+# default branch, because the github-pages environment only deploys from there. Run it by hand the same way:
+#   gh workflow run schemas-pages.yml --ref main
+#   gh workflow run schemas-pages.yml --ref main -f bootstrap=true    (the first deployment only)
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: The first deployment, with no live site to compare with
+        type: boolean
+        default: false
+permissions: {}
+# One run builds and deploys at a time, so an older site is never deployed over a newer one. A newer run replaces a
+# waiting one, which loses nothing: each builds from every release. The release's call, which only dispatches, has its
+# own group.
+concurrency:
+  group: ${{ inputs.plan != '' && 'schemas-pages-dispatch' || 'schemas-pages' }}
+  cancel-in-progress: false
+env:
+  # Package sources (see CONTRIBUTING.md). The committed .npmrc covers the workspaces; this also covers
+  # installs elsewhere, such as test scratch directories and --prefix installs.
+  npm_config_registry: https://packagefeedproxy.microsoft.io/npm/
+  # Vulnerabilities are gated by dependency review and Dependabot (SECURITY.md), not npm's audit endpoint.
+  npm_config_audit: 'false'
+jobs:
+  # Called by the release: start this workflow on the default branch. Workflow runs that GITHUB_TOKEN starts by
+  # workflow_dispatch are allowed, unlike its other events.
+  dispatch:
+    if: inputs.plan != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - shell: bash
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run schemas-pages.yml --repo "$REPOSITORY" --ref "${BRANCH:-main}"
+          echo "::notice title=Schemas site started::Schemas on GitHub Pages is rebuilding the site in its own run."
+  build:
+    if: inputs.plan == ''
+    runs-on: ubuntu-24.04
+    # Up to 13 minutes of it waits out a cached index.json.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # The latest deployment of the site, and the run attempt that made it, which index.json is compared with.
+      actions: read
+      deployments: read
+    # The deploy job checks it deploys this attempt's site.
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      # Every tag, for each release's schemas.
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # Only published releases: a release's tag is pushed before the release is proved and approved, and may never be.
+      # The live site's index.json must come from the run attempt of the latest successful deployment: the newest
+      # deployment with a success status, whose log links its job.
+      - name: Build the site from every published release
+        shell: bash
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/releases.txt"
+          deployments=$(gh api --paginate "repos/$REPOSITORY/deployments?environment=github-pages&per_page=100" --jq '.[].id')
+          deployed=
+          for id in $deployments; do
+            job=$(gh api "repos/$REPOSITORY/deployments/$id/statuses?per_page=100" \
+              --jq '[.[] | select(.state == "success")][0].log_url // ""' | sed -nE 's|.*/actions/runs/[0-9]+/job/([0-9]+).*|\1|p')
+            if [ -n "$job" ]; then
+              deployed=$(gh api "repos/$REPOSITORY/actions/jobs/$job" --jq '"\(.run_id)-\(.run_attempt)"')
+              break
+            fi
+          done
+          live=(--live)
+          if [ "$BOOTSTRAP" = true ]; then live+=(--bootstrap); fi
+          if [ -n "$deployed" ]; then live+=(--deployed-run "$deployed"); fi
+          npm ci --ignore-scripts --no-audit --no-fund --workspace @githubnext/projections-schemas --include-workspace-root
+          npm run build --workspace @githubnext/projections-schemas
+          node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.txt" \
+            --run "$RUN-$ATTEMPT" "${live[@]}"
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ${{ runner.temp }}/site
+          # For .nojekyll.
+          include-hidden-files: true
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      # index.json names the run attempt that built it, and the next build looks for the deploying job's attempt. Re-running
+      # only this job would deploy an earlier attempt's site under a later attempt, which no build could then match.
+      - name: Check this attempt built the site
+        shell: bash
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+          BUILT: ${{ needs.build.outputs.attempt }}
+        run: |
+          if [ "$BUILT" != "$ATTEMPT" ]; then
+            echo "::error title=Re-run every job::Attempt $BUILT built this site, not attempt $ATTEMPT. Re-run all jobs, not only the failed ones."
+            exit 1
+          fi
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

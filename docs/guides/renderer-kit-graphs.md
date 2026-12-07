@@ -18,10 +18,11 @@ For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
 versions, and values wrap with `wrapText` and the card expands to hold them.
 Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name, never inside a word. Only
-a word longer than a whole line is cut with an ellipsis, and the card's tooltip
-has it whole. If a value exceeds six lines, the card notes that the full value
-is in the detail panel.
+a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
+opens an argument list, index or generic, never inside a word. Only a word
+longer than a whole line is cut with an ellipsis, and the card's tooltip has it
+whole. If a value exceeds six lines, the card notes that the full value is in
+the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -66,7 +67,11 @@ scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
 path that pulls in a dependency, say). In diff mode, if the whole graph does not
 fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height.
+content-sized frame still matches the content's height. Where the changed region
+is larger than the view, it opens on the part that holds the most changed cards
+whole, then the most of the cards their changed relationships join, in the room
+the host's bands leave; its edges then move off cards they would cut, but never
+so far that a changed card it showed leaves the view.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
@@ -112,6 +117,24 @@ way github.com draws a workflow run's jobs by `needs`. Cards with no
 relationships go in the first layer, and `junctions` is ignored, since each
 junction would take a layer of its own.
 
+**Cycles.** ELK lays out a graph with no cycle: before it runs, `breakCycles`
+takes out each relationship that returns to a card still on its path in a
+depth-first search from the sources, and every relationship from a card to
+itself. A step of a transition takes out the relationships its union laid out
+against the layers, so each step breaks its cycles the same way. Once the rest
+is placed and routed, `routeCycles` draws them round it. A **back edge** leaves
+its source's exit face as that card's other relationships of its bundle do, runs
+through the gap after the source's layer to a lane beside every card the layers
+between hold, back along it, and through the gap after its target's layer into
+the target's exit face, near its corner toward the lane, with its arrowhead
+pointing against the layers. Back edges from one card drawn alike share their
+run and part at their lanes; one spanning fewer layers takes the inner lane. A
+**self-loop** is a small arc on its card's far side across the layers (the
+right, top to bottom; the bottom, left to right), leaving and re-entering that
+face with its arrowhead pointing back in. Off the top-to-bottom column grid,
+whose route channels hold it, ELK lays a looped card out with room beside it for
+its loop.
+
 **Mass changes.** In a comparison, a dozen or more sibling cards
 (`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card
 (`foldMassChanges`): cards of one kind with the same status in the same
@@ -136,6 +159,18 @@ status and kind from its `change` row, and a card a fold takes keeps its place,
 hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
 `presents` for a fold the host can find its items on.
 
+A renderer that lays out its own model, as the database renderer does, folds the
+same way with `useMassFolds(props)`: it returns the props to draw (`model` and
+`schedule` folded, emphasis, selection and focus request moved onto the cards,
+and `onSelect` of a fold's card or link opening it) and, for each card (an
+entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
+card in its status's style with its `label`, `data-fold`,
+`data-projections-action` and `data-entity-aliases`, and draw a fold's links
+without a `data-entity-id`, since they stand for no item of the host's. Pass
+`{byNeighbours: false}` as its third argument when the top-level items share one
+namespace, as a schema's tables do, so they fold by status and kind alone rather
+than only when they share their neighbours.
+
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,
@@ -153,6 +188,29 @@ block's tray and cards. Within a frame, each block in `blocks` is as visible as
 its most visible card. Each step of a transition keeps the union's blocks
 (`GraphLayoutOptions.blocks`) so the same cards stay together through the
 animation.
+
+**Wrapped layers.** In a top-to-bottom graph without boundaries, a layer of more
+than six columns (`wrapAcross`) wraps into rows instead of one long row: as few
+rows as hold six columns each, about as full (22 cards in rows of 6, 6, 6 and
+4), in the layer's order, every row starting at the block's first column on the
+column grid. A card counts its columns as the grid does, and a sibling block
+counts the columns it spans. Six matches `blockMinimum`, where a row of alike
+cards already wraps, and keeps a row of the kit's widest cards about 1,600 units
+wide. It is a count rather than a width, so a card keeps its cell when the other
+revision's cards are a different width. Each row is a layer of its own, a layer
+gap apart. ELK places the block with each column held together and the layer's
+relationships entering its columns' top cards and leaving their bottom ones, so
+nothing runs through the rows while the cards are placed; the kit's router then
+routes every relationship to its own card. Relationships into the layer come in
+from above, down the channels between the columns and the rows' gaps, and those
+out of it leave from below the same way, around every card. `GraphLayout.wraps`
+gives each wrapped card's cell (its row and column). Each step of a transition
+keeps the union's cells (`GraphLayoutOptions.wraps`) and moves its block back
+onto the union's columns, so a card keeps its cell from Before to After and
+never moves sideways. Left-to-right graphs, graphs with boundaries and graphs of
+more than 300 relationships keep each layer in one row: rows of a left-to-right
+graph sit too close for a route between them, and the largest graphs would pay
+many times their layout cost for the routes between rows.
 
 For flat graphs with relationships and 300 or fewer nodes, ELK first orders
 cards to minimize crossings and then places them with one centered port per face
@@ -227,9 +285,9 @@ footer lines center on the same axis: `SvgFooterRow` renders change details
 extra centered lines when needed so text never crowds the card edges while
 keeping each row's vertical position stable. The HTML footer in `EntityCard`
 uses the same band—same rule, tint, centered layout, and ellipsis truncation.
-Its space is reserved, and it fades with `emphasis`. Don't place status text at
-the bottom of a card yourself; the `status-bands` check fails on loose status
-text there.
+Its space is reserved, and it fades with `emphasis`. Don't place status text in
+a card yourself; the `status-bands` check fails on status text outside the kit's
+bands and status cells, which mark what they draw (`data-projections-surface`).
 
 **Card change marks (`CardChangeMarks`).** `CardChangeMarks` draws the standard
 visual treatment for a changed SVG card: a soft change-colored fill, a strong
@@ -237,10 +295,12 @@ border, and a ruled status band across the bottom with centered status text.
 Custom SVG renderers—such as the dependency injection renderer—reuse it to match
 graph cards directly, passing `fill: false` when child parts tint their own
 slices. Cards that display internal changes (old/new values or changed fields)
-and cards marked `pk-holds-changes` stay visually neutral—no fill, neutral
-border and band, muted status—so change colors never nest. Boundaries containing
-changed cards or links stay neutral in the same way
-(`boundariesHoldingChanges`).
+and cards marked `pk-holds-changes` (`GraphCanvas`'s `holdsChanges`, for a card
+presenting changed items folded into it) stay visually neutral—no fill, neutral
+border and band—so change colors never nest. Their status words keep their
+change's hue: they say what happened to the card, beside what changed in it
+rather than around it. Boundaries containing changed cards or links stay neutral
+in the same way (`boundariesHoldingChanges`).
 
 **Edge routing.** Across every graph view (graph, DAG, architecture,
 infrastructure, dependencies) as well as dependency injection arrows and
@@ -289,14 +349,16 @@ card order and alignment. Transitions reuse the union's gap across every step
 
 Converging routes are prevented from crossing: one turns earlier or later in its
 band, shifts to a later gap, or routes around via a card corridor or ELK's
-course. Corridors are re-solved after sibling moves, crossing trunks swap runs,
-and ports swap only as a last resort; routes leaving the same card never cross
-either (`routesCross` and `routeCrossings` treat routes sharing a start or end
-point as touching only there). A card with one incoming route that cannot arrive
-straight takes it at the center. `GraphLayout.ports` stores each edge's ports
-and, for a single S, its band and track (`RoutePorts`), while `tidyRoute` strips
-floating-point slivers. Diff mode renders its union layout with the same routing
-pipeline.
+course. Corridor routes leaving one port the same way jog as one trunk, as
+direct routes do, so routes drawn differently out of the same card keep tracks
+of their own. Corridors are re-solved after sibling moves, crossing trunks swap
+runs, and ports swap only as a last resort; routes leaving the same card never
+cross either (`routesCross` and `routeCrossings` treat routes sharing a start or
+end point as touching only there). A card with one incoming route that cannot
+arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
+ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
+strips floating-point slivers. Diff mode renders its union layout with the same
+routing pipeline.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

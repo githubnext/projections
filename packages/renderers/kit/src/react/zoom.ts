@@ -40,7 +40,7 @@ export function useScrollAnchor(
   // first row opens below the cover rather than under it; it still pans under it.
   const cover = useStageCover()
   const insetTop = useStageInsetTop()
-  // Not for an opening centred on a focus (`clearCover` false), which the placement already centres in the view.
+  // Not for an opening already clear of the cover (`clearCover` false), such as one centred on a focus.
   const clear = clearCover && cover?.length !== undefined && cover.length > 0 ? (insetTop ?? 0) : 0
   const current = useRef({scale, opening, start, onMove, clear})
   useLayoutEffect(() => {
@@ -131,9 +131,10 @@ export function useOpeningFloor(rootRef: RefObject<Element | null>, key: unknown
     const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.parentElement
-      if (!text || !node.textContent?.trim() || !drawnText(text)) continue
+      if (!text || !node.textContent?.trim()) continue
       const size = Number.parseFloat(getComputedStyle(text).fontSize)
-      if (size > 0) smallest = Math.min(smallest, size)
+      // Whether it is drawn takes layout to answer: asked only of text that would be the smallest so far.
+      if (size > 0 && size < smallest && drawnText(text)) smallest = size
     }
     // To a millionth, so measuring the same text again doesn't render again.
     setScale(Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * 1e6) / 1e6 : 0)

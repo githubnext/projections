@@ -163,6 +163,15 @@ color-coded comparison deltas (`12 workspaces +1 −1`). Clicking a total or a
 delta (`+1` for added items) toggles `summaryFilter` to focus on those items
 (clicking again clears it).
 
+When a comparison adds or removes what the projection describes, such as a pull
+request that adds a workflow, the bar says so once, in the added or removed
+color, before the figures (`[data-summary-presence]`): "Added in this change · 7
+jobs" rather than "7 jobs +7". The figures then count the side that has it,
+without changes. A subject absent on both sides, or in a single extraction,
+leads with "Not in either revision" or "Not in this revision". The lead names no
+file, so the viewer shows it too, and it always stays in the bar rather than the
+"…" popover. PNG snapshots draw the same bar.
+
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures
 (`39,882 lines of code`). Each renders its theme icon (`iconMaskStyle`, putting
@@ -331,6 +340,11 @@ props:
 
 - `annotations?: readonly TargetAnnotation[]` and
   `onAnnotationActivate?: (activation: AnnotationActivation) => void`.
+- `verification?: Verification`, a `projections.verification` document: the view
+  marks the items that break a structural rule, the summary bar counts the
+  violations as a filter toggle and opens the whole verification
+  (`VerificationPanel`, with the exceptions to update), and the detail card and
+  `RawDetails` list the rules the selected item breaks (`RuleViolations`).
 - `onSelectionChange?: (id: string | null, selection: ProjectionSelection | null) => void`
   fires on every selection change, including property paths.
 - `renderDetails?: (selection, projection) => ReactNode` appends custom content

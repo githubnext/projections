@@ -2,7 +2,6 @@
 //! stopping it with every process it started.
 
 use std::{
-    io::Read,
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
@@ -18,9 +17,10 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{
-    LaunchOptions, STDERR_TAIL_BYTES, Sandbox, Transport,
+    LaunchOptions, Sandbox, Transport,
     connection::{Commands, Dispatch, EventHook, Writer},
     gate,
+    output::Output,
     switches::arguments,
     websocket::{connect_socket, read_socket},
 };
@@ -83,7 +83,7 @@ pub struct Browser {
     messages: mpsc::Receiver<Result<Value, String>>,
     next_id: Arc<AtomicU64>,
     hook: Arc<Mutex<Option<EventHook>>>,
-    stderr: Arc<Mutex<Vec<u8>>>,
+    stderr: Output,
     cancel: Arc<AtomicBool>,
     pub(super) launched: Launched,
     stopped: bool,
@@ -153,22 +153,7 @@ impl Browser {
             let _ = child.wait();
             return Err(error);
         }
-        let stderr = Arc::new(Mutex::new(Vec::new()));
-        if let Some(mut pipe) = child.stderr.take() {
-            let tail = stderr.clone();
-            thread::spawn(move || {
-                let mut buffer = [0; 4096];
-                while let Ok(count) = pipe.read(&mut buffer) {
-                    if count == 0 {
-                        break;
-                    }
-                    let mut tail = tail.lock().unwrap_or_else(|error| error.into_inner());
-                    tail.extend_from_slice(&buffer[..count]);
-                    let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
-                    tail.drain(..excess);
-                }
-            });
-        }
+        let stderr = Output::read(child.stderr.take());
         let (sender, messages) = mpsc::channel();
         let browser = Browser {
             child,
@@ -216,7 +201,19 @@ impl Browser {
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
-            if matches!(self.child.try_wait(), Ok(Some(_))) {
+            let timed_out = Instant::now() >= deadline;
+            if self.cancel.load(Ordering::SeqCst) {
+                return Err(error);
+            }
+            // The connection closes as the browser exits, a moment before its exit status can be read.
+            if let Some(status) = self.exit_status(Duration::from_secs(1)) {
+                self.stderr.drain();
+                bail!(
+                    "The browser exited ({status}) before it answered on its DevTools connection{}",
+                    self.diagnostics()
+                );
+            }
+            if !timed_out {
                 return Err(error);
             }
             return Err(error.context(format!(
@@ -227,21 +224,23 @@ impl Browser {
         Ok(())
     }
 
+    /// The browser's exit status, once it exits within `wait`.
+    fn exit_status(&mut self, wait: Duration) -> Option<std::process::ExitStatus> {
+        let until = Instant::now() + wait;
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => return Some(status),
+                Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(20)),
+                _ => return None,
+            }
+        }
+    }
+
     /// Whether the browser, its connection having failed, was ended by a signal
     /// (on macOS, an abort while registering with the window server) rather
     /// than exiting, being cancelled or still running.
     fn aborted(&mut self) -> bool {
-        if self.cancel.load(Ordering::SeqCst) {
-            return false;
-        }
-        let deadline = Instant::now() + Duration::from_secs(1);
-        loop {
-            match self.child.try_wait() {
-                Ok(Some(status)) => return signalled(status),
-                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
-                _ => return false,
-            }
-        }
+        !self.cancel.load(Ordering::SeqCst) && self.exit_status(Duration::from_secs(1)).is_some_and(signalled)
     }
 
     /// The `ws://` endpoint the browser writes to `DevToolsActivePort`.
@@ -283,13 +282,11 @@ impl Browser {
 
     /// The tail of the browser's standard error, for failure messages.
     fn diagnostics(&self) -> String {
-        let tail = self.stderr.lock().unwrap_or_else(|error| error.into_inner());
-        let text = String::from_utf8_lossy(&tail);
-        let text = text.trim();
+        let text = self.stderr.text();
         if text.is_empty() {
             String::new()
         } else {
-            format!(". Browser output:\n{text}{}", super::root_hint(self.launched.sandbox, text))
+            format!(". Browser output:\n{text}{}", super::root_hint(self.launched.sandbox, &text))
         }
     }
 

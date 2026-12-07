@@ -70,3 +70,32 @@ async fn working_tree_changes_name_the_projection_parts_that_changed() {
         404
     );
 }
+
+/// Long-polls `/api/changes` after `since` until a generation reports `kind`; returns that generation.
+async fn reported(fixture: &Fixture, since: u64, kind: &str) -> u64 {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut since = since;
+    loop {
+        assert!(std::time::Instant::now() < deadline, "{kind} was not reported");
+        let changed = fixture
+            .request("GET", &format!("/api/changes?since={since}"), fixture.auth(), b"")
+            .await
+            .json();
+        since = changed["generation"].as_u64().unwrap();
+        if changed["changes"].as_array().unwrap().iter().any(|reported| reported == kind) {
+            return since;
+        }
+    }
+}
+
+#[tokio::test]
+async fn editing_a_projections_rules_is_a_rules_change() {
+    let fixture = Fixture::new(false, false, false).await;
+    let rules = fixture.root.join("repo/.projections/example.rules.yaml");
+    let start = fixture.get("/api/changes?since=0").await.json()["generation"].as_u64().unwrap();
+    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n").unwrap();
+    let since = reported(&fixture, start, "rules:example").await;
+    // Editing it in place, which leaves its directory as it was, is one too.
+    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n# edited\n").unwrap();
+    reported(&fixture, since, "rules:example").await;
+}

@@ -37,15 +37,24 @@ const PREPARE_VARIABLES: [&str; 16] = [
     "SSL_CERT_FILE",
 ];
 
-/// Where a directory's prepare runs are recorded: `prepare.json` and `logs/`.
+/// Where a directory's prepare runs are recorded: `prepare.json` and, unless
+/// they are kept elsewhere, `logs/`.
 #[derive(Clone, Debug)]
 pub struct Records {
     pub directory: PathBuf,
+    logs: PathBuf,
 }
 
 impl Records {
     pub fn new(directory: PathBuf) -> Self {
-        Self { directory }
+        let logs = directory.join("logs");
+        Self { directory, logs }
+    }
+
+    /// Records in `directory` whose logs are kept in `logs`: a fresh copy's
+    /// records are temporary, but the logs its failures name must outlive it.
+    pub fn with_logs(directory: PathBuf, logs: PathBuf) -> Self {
+        Self { directory, logs }
     }
 
     fn file(&self) -> PathBuf {
@@ -64,16 +73,35 @@ impl Records {
     fn record(&self, id: &str, record: Value) -> Result<()> {
         let mut records = self.load();
         records["steps"][id] = record;
+        self.save(&records)
+    }
+
+    /// Marks the recorded runs of `later` steps as due again after `earlier`, which is about to run and may undo what
+    /// they did: until each runs again, it isn't current, even when this preparation stops before reaching it.
+    fn due_after(&self, later: &[&str], earlier: &str) -> Result<()> {
+        let mut records = self.load();
+        let mut marked = false;
+        for id in later {
+            let record = &mut records["steps"][*id];
+            if record.is_object() && record["after"].is_null() {
+                record["after"] = json!(earlier);
+                marked = true;
+            }
+        }
+        if marked { self.save(&records) } else { Ok(()) }
+    }
+
+    fn save(&self, records: &Value) -> Result<()> {
         crate::cache::private_directory(&self.directory)?;
         let staged = self.directory.join(".prepare.json.staging");
-        fs::write(&staged, crate::json_text::pretty(&records)?)?;
+        fs::write(&staged, crate::json_text::pretty(records)?)?;
         fs::rename(&staged, self.file())?;
         Ok(())
     }
 
     /// The log a step's latest run wrote.
     pub fn log(&self, id: &str) -> PathBuf {
-        self.directory.join("logs").join(format!("{id}.log"))
+        self.logs.join(format!("{id}.log"))
     }
 }
 
@@ -139,11 +167,19 @@ pub fn checkout_keys(runner: &Runner, root: &Path, environment: &Environment) ->
     keys(environment, &files, &|matched| blobs(runner, root, matched))
 }
 
+/// Whether a step's `last` recorded run is current for its `key`: it succeeded with that key, and no earlier step has
+/// run since, which may have undone it ([`Records::due_after`]).
+pub fn current(last: &Value, key: &str) -> bool {
+    last["status"] == "succeeded" && last["key"] == key && last["after"].is_null()
+}
+
 /// Each step's state, given its current key hashes: `current` (its last run
-/// succeeded with the same key), `stale` (it ran with another key), `failed`
-/// or `never`, with its key and last run.
+/// succeeded with the same key), `stale` (it ran with another key, or an
+/// earlier step ran since or is due, which `after` names: what that step writes
+/// may undo what this one did), `failed` or `never`, with its key and last run.
 pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, records: &Records) -> Result<Vec<Value>> {
     let recorded = records.load();
+    let mut due: Option<&str> = None;
     Ok(environment
         .prepare
         .iter()
@@ -154,15 +190,25 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
                 "never"
             } else if last["status"] != "succeeded" {
                 "failed"
-            } else if last["key"] == key.as_str() {
+            } else if current(last, key) {
                 "current"
             } else {
                 "stale"
             };
             let mut value = json!({"id": step.id, "run": step.run, "directory": step.directory,
                 "key": key, "state": state});
+            if last["key"] == key.as_str() && last["after"].is_string() {
+                value["after"] = last["after"].clone();
+            }
+            if let (Some(earlier), "current") = (due, state) {
+                value["state"] = json!("stale");
+                value["after"] = json!(earlier);
+            }
             if !last.is_null() {
                 value["last"] = last.clone();
+            }
+            if state != "current" {
+                due = due.or(Some(step.id.as_str()));
             }
             value
         })
@@ -170,8 +216,10 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
 }
 
 /// Runs the environment's prepare steps in the checkout at `root`, each only
-/// when its key changed since its last successful run there (or with
-/// `options.force`), recording each run in `records`. `progress` receives
+/// when its key changed since its last successful run there, an earlier step
+/// ran (what it wrote may undo what this one did, as a fresh install undoes a
+/// later step's additions), or with `options.force`, recording each run in
+/// `records`. `progress` receives
 /// `{"step", "event": "start"|"skip"|"succeeded"|"failed", ...}`. Returns each
 /// step's outcome: `{"id", "key", "status": "current"|"succeeded", "durationMs"?, "log"?}`.
 /// A failed step stops the rest and fails, naming the step and its log.
@@ -197,6 +245,7 @@ pub fn prepare(
     }
     let recorded = records.load();
     let mut outcomes = Vec::new();
+    let mut ran: Option<&str> = None;
     for step in &environment.prepare {
         if !options.steps.is_empty() && !options.steps.contains(&step.id) {
             continue;
@@ -204,11 +253,24 @@ pub fn prepare(
         runner.check_cancelled()?;
         let key = &keys[&step.id];
         let last = &recorded["steps"][&step.id];
-        if !options.force && last["status"] == "succeeded" && last["key"] == key.as_str() {
+        if !options.force && ran.is_none() && current(last, key) {
             progress(json!({"step": step.id, "event": "skip", "reason": "its key files are unchanged"}));
             outcomes.push(json!({"id": step.id, "key": key, "status": "current"}));
             continue;
         }
+        // Due only because an earlier step ran, now or in a preparation that stopped before this step: the start says so.
+        let after = (last["status"] == "succeeded" && last["key"] == key.as_str())
+            .then(|| ran.or(last["after"].as_str()))
+            .flatten();
+        ran = ran.or(Some(step.id.as_str()));
+        let later: Vec<&str> = environment
+            .prepare
+            .iter()
+            .skip_while(|other| other.id != step.id)
+            .skip(1)
+            .map(|other| other.id.as_str())
+            .collect();
+        records.due_after(&later, &step.id)?;
         let cwd = root.join(&step.directory);
         ensure!(
             cwd.is_dir(),
@@ -222,7 +284,11 @@ pub fn prepare(
         let log = records.log(&step.id);
         crate::cache::private_directory(&records.directory)?;
         crate::cache::private_directory(log.parent().context("log directory")?)?;
-        progress(json!({"step": step.id, "event": "start", "run": step.run, "log": log}));
+        let mut start = json!({"step": step.id, "event": "start", "run": step.run, "log": log});
+        if let Some(earlier) = after {
+            start["after"] = json!(earlier);
+        }
+        progress(start);
         let started = Instant::now();
         let at = crate::runtime::utc_now();
         let outcome = runner.run_logged(&step.run, &cwd, &variables, Duration::from_millis(step.timeout_ms), &log, LOG_LIMIT);
@@ -239,31 +305,99 @@ pub fn prepare(
         }
         records.record(&step.id, record)?;
         if let Some(failure) = failure {
-            progress(json!({"step": step.id, "event": "failed", "error": failure, "log": log}));
             #[expect(
                 clippy::disallowed_methods,
-                reason = "the log's tail only adds to a failure already reported; an unreadable log adds nothing"
+                reason = "the log only adds to a failure already reported; an unreadable log adds nothing"
             )]
-            let tail = fs::read(&log)
-                .map(|bytes| {
-                    let text = String::from_utf8_lossy(&bytes).into_owned();
-                    let lines: Vec<&str> = text.lines().collect();
-                    lines[lines.len().saturating_sub(20)..].join("\n")
-                })
+            let mut said = fs::read(&log)
+                .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
                 .unwrap_or_default();
-            bail!(
-                "Prepare step {} ({}) failed: {failure}. Its log is {}{}",
-                step.id,
-                step.run.join(" "),
-                log.display(),
-                if tail.is_empty() { String::new() } else { format!(":\n{tail}") }
-            );
+            if said.trim().is_empty() {
+                // It never started (its program isn't on PATH, say), so it wrote nothing: the log says why instead.
+                said = format!("{failure}\n");
+                let _ = fs::write(&log, &said);
+            }
+            let failure = StepFailure {
+                id: step.id.clone(),
+                run: step.run.join(" "),
+                failure,
+                said: error_first(&said),
+                log: log.clone(),
+            };
+            progress(json!({"step": step.id, "event": "failed", "error": failure.failure, "said": failure.said, "log": log}));
+            return Err(failure.into());
         }
         progress(json!({"step": step.id, "event": "succeeded", "durationMs": duration}));
         outcomes.push(json!({"id": step.id, "key": key, "status": "succeeded",
             "durationMs": duration, "log": log}));
     }
     Ok(outcomes)
+}
+
+/// A prepare step that failed: which, how, what it said first about why, and its log.
+#[derive(Debug)]
+pub struct StepFailure {
+    pub id: String,
+    /// Its command, as one line.
+    pub run: String,
+    /// How it failed: `exited with exit status: 1`, a timeout, or why it couldn't start.
+    pub failure: String,
+    /// Its output's first error line and the lines after it ([`error_first`]).
+    pub said: Vec<String>,
+    pub log: PathBuf,
+}
+
+impl std::fmt::Display for StepFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "Prepare step {} ({}) failed: {}. Its log is {}",
+            self.id,
+            self.run,
+            self.failure,
+            self.log.display()
+        )?;
+        if !self.said.is_empty() {
+            write!(formatter, ":\n{}", self.said.join("\n"))?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for StepFailure {}
+
+/// Lines of a failed step's output shown after its first error line, at most.
+const CONTEXT_LINES: usize = 3;
+
+/// What a failed step said about why, error first: its first error line (`npm error …`, Yarn's
+/// `➤ YN0028: …`, `error …`, pnpm's `ERR_PNPM_…`, `fatal: …`) and the lines after it, skipping blank ones and npm's
+/// empty `npm error` lines; or, when no line reads as an error, its last lines. Installs print progress first and the
+/// cause later, then advice and a pointer to another log, so the first error is the one to show.
+pub fn error_first(output: &str) -> Vec<String> {
+    static ERROR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)^(?:npm (?:error|err!)\s|error\b|err_pnpm_|fatal:|uncaught\b)|^➤ YN0*[1-9][0-9]*:|\berror(?:\s+[A-Z]+[0-9]+)?\s?:",
+        )
+        .expect("a valid pattern")
+    });
+    static NOISE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        // npm's bare `npm error` lines, its error code (the message follows) and its pointer to its own debug log.
+        regex::Regex::new(r"^npm (?:error|ERR!)(?:$|\s+code\s+\S+$|\s+A complete log of this run can be found in)")
+            .expect("a valid pattern")
+    });
+    let mut lines: Vec<&str> = output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !NOISE.is_match(line))
+        .collect();
+    lines.dedup();
+    match lines.iter().position(|line| ERROR.is_match(line)) {
+        Some(at) => lines[at..].iter().take(CONTEXT_LINES + 1).map(|line| (*line).to_owned()).collect(),
+        None => lines[lines.len().saturating_sub(CONTEXT_LINES + 1)..]
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect(),
+    }
 }
 
 /// Preparing runs repository code, which needs explicit trust.

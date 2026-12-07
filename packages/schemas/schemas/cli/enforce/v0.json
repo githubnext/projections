@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/enforce/v0.json",
+  "title": "CLI enforce",
+  "description": "Structural verification of one revision: each selected projection's verification document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "enforcement", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.enforce"},
+    "version": {"type": "number", "const": 0},
+    "enforcement": {
+      "description": "`fail` when any projection's is, `warn` when any warns, else `pass`.",
+      "enum": ["pass", "warn", "fail"]
+    },
+    "projections": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {"$ref": "https://schemas.projections.githubnext.com/verification/v0.json"},
+          {
+            "description": "A projection whose rules couldn't be enforced: its extraction failed, or its rules file is invalid.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "rules", "enforcement", "error"],
+            "properties": {
+              "projection": {
+                "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"
+              },
+              "rules": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path"],
+                "properties": {"path": {"type": "string"}}
+              },
+              "enforcement": {"type": "string", "const": "fail"},
+              "error": {
+                "$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/diagnostic"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

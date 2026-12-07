@@ -30,12 +30,14 @@ Built-in extractors that use it by default:
 
 <!-- generated: extractors -->
 
-| Built-in extractor                                | Its default `renderer` |
-| ------------------------------------------------- | ---------------------- |
-| [`efcore-schema`](../extractors/efcore-schema.md) | `database`             |
-| [`django-schema`](../extractors/django-schema.md) | `database`             |
-| [`prisma-schema`](../extractors/prisma-schema.md) | `database`             |
-| [`rails-schema`](../extractors/rails-schema.md)   | `database`             |
+| Built-in extractor                                        | Its default `renderer` |
+| --------------------------------------------------------- | ---------------------- |
+| [`efcore-schema`](../extractors/efcore-schema.md)         | `database`             |
+| [`django-migrations`](../extractors/django-migrations.md) | `database`             |
+| [`django-schema`](../extractors/django-schema.md)         | `database`             |
+| [`prisma-schema`](../extractors/prisma-schema.md)         | `database`             |
+| [`jpa-schema`](../extractors/jpa-schema.md)               | `database`             |
+| [`rails-schema`](../extractors/rails-schema.md)           | `database`             |
 
 <!-- end generated: extractors -->
 
@@ -93,13 +95,19 @@ Animated, and Swipe. Use `presentation.mode` to open in a different mode.
   links, and tags fade out as the layout closes the gap; added ones fade in as
   room opens. Cards keep their columns and order so new tables don't shuffle
   existing ones, and a column's name and type swap halfway through its step.
-- **Diff** renders both revisions in a single static diagram. Added cards and
-  rows are green, removed ones are red with struck-through names (and dashed
-  borders and links), and modified cards have an amber border. Each modified
-  column or key spells out what changed directly underneath: **Type changed**
-  (old type struck through beneath the new one), **Made required** or **Made
-  optional**, **Renamed** (old name struck through), **Columns changed**, or
-  other changed fields.
+- **Diff** renders both revisions in a single static diagram. Change colours
+  never nest: only the innermost changed elements are coloured. Added rows, keys
+  and enum values are green, removed ones red with struck-through names,
+  modified ones amber unless they hold a coloured value change (which marks the
+  change instead, leaving the row neutral), and links take their change's colour
+  (removed ones dashed). A table card holds its rows, so a card that holds
+  changes, an added or removed table included, stays neutral: no fill and a
+  neutral border (dashed when the table is removed). Its status badge
+  (`+ Added`, `~ Modified`) keeps its change's colour. Each modified column or
+  key spells out what changed directly underneath: **Type changed** (old type
+  struck through beneath the new one), **Made required** or **Made optional**,
+  **Renamed** (old name struck through), **Columns changed**, or other changed
+  fields.
 
 Status never relies on color alone. Every card header reserves space for its
 status word (`+ Added`, `− Removed`, `~ Modified`, `→ Renamed`), and every row
@@ -160,8 +168,10 @@ it into view.
 ## Related
 
 - Default extractors: [`efcore-schema`](../extractors/efcore-schema.md),
-  [`django-schema`](../extractors/django-schema.md), and
-  [`prisma-schema`](../extractors/prisma-schema.md).
+  [`django-schema`](../extractors/django-schema.md),
+  [`prisma-schema`](../extractors/prisma-schema.md),
+  [`jpa-schema`](../extractors/jpa-schema.md), and
+  [`rails-schema`](../extractors/rails-schema.md).
 - The [`database/v0` schema](../../reference/schemas/database.md).
 - [`graph`](graph.md) — for relationships beyond foreign keys.
 - [The default comparator](../comparators/default.md) — determines the step

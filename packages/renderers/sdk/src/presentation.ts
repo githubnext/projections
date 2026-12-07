@@ -33,8 +33,9 @@ export const identifier = {[identifierAttribute]: ''} as const
  * Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
  * order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
  * check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
- * `, . _ / - :` or before a capital inside a camelCase name (the kit's `textBreaks` and `wrapText`), or in an ellipsis
- * where the text is cut. HTML text needs no mark: the check finds its line breaks.
+ * `, . _ / - :`, before a capital inside a camelCase name or before a bracket opening arguments, an index or a
+ * generic (the kit's `textBreaks` and `wrapText`), or in an ellipsis where the text is cut. HTML text needs no mark:
+ * the check finds its line breaks.
  */
 export const wrapAttribute = 'data-projections-wrap'
 /** Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`. */
@@ -49,6 +50,13 @@ export const wrapped = (key: string) => ({[wrapAttribute]: key}) as const
 export const kindAttribute = 'data-projections-kind'
 /** Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`). */
 export const kindNoteAttribute = 'data-projections-kind-note'
+/**
+ * Marks text that describes the view around an item rather than the item: a count of what else the view shows or
+ * leaves out (`+3 dependents`), which differs between views of one revision as what they show differs. It is not the
+ * item's change, so the renderer checks that compare an item's text across views (neutral endpoints, unchanged items
+ * neutral in the diff) leave it out.
+ */
+export const contextAttribute = 'data-projections-context'
 
 /**
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked

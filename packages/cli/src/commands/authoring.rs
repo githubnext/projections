@@ -186,6 +186,13 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     };
     let id = args.id.clone();
     let args_comparator = args.comparator.is_some();
+    let checkout = scaffold::source_checkout();
+    // A custom renderer whose SDK no release has would fail npm install: say so before writing anything.
+    if args.renderer.as_deref() == Some("custom")
+        && let Some(message) = scaffold::unreleased_sdk(crate::VERSION, checkout.as_deref(), scaffold::packages_directory_set())
+    {
+        bail!(message);
+    }
     let report = scaffold::init(scaffold::Options {
         root: root.clone(),
         id: args.id,
@@ -200,7 +207,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }),
         comparator: args_comparator,
         definition_directory: crate::project::path(&args.definition_directory),
-        checkout: scaffold::source_checkout(),
+        checkout,
         skills: crate::skill::install::Options {
             skip: args.no_skill,
             directory: args.skills_dir,
@@ -266,34 +273,8 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         for (purpose, command) in steps {
             text.push_str(&format!("  {purpose}:\n    {command}\n"));
         }
-        match &report.renderer_package {
-            _ if report.renderer.is_none() => (),
-            scaffold::PackageSource::Release => text.push_str(&format!(
-                "\nThe renderer installs @githubnext/projections-sdk from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
-                scaffold::release_tarball(env!("CARGO_PKG_VERSION"))
-            )),
-            scaffold::PackageSource::Directory => (),
-            scaffold::PackageSource::Checkout { tarball, specifier } => {
-                let checkout = tarball
-                    .ancestors()
-                    .nth(3)
-                    .map_or_else(String::new, |path| path.display().to_string());
-                text.push_str(&format!(
-                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from the tarball packed there ({specifier}), not from npm.\n"
-                ));
-                if !tarball.is_file() {
-                    text.push_str(&format!(
-                        "It isn't packed yet: run npm run tools -- install --only npm in {checkout} first.\n"
-                    ));
-                }
-                let package = report
-                    .renderer
-                    .as_ref()
-                    .map_or_else(String::new, |package| root.join(package).display().to_string());
-                text.push_str(&format!(
-                    "To update it after a git pull there: npm run tools -- install --only npm --project {package}\n"
-                ));
-            }
+        if let Some(package) = &report.renderer {
+            text.push_str(&report.renderer_package.note(&root.join(package).display().to_string()));
         }
     }
     // Adding parts to an existing projection asks for those parts, not the projection.
@@ -436,11 +417,15 @@ pub fn extractor(command: Extractor) -> Result<()> {
 pub fn validate(args: Validate) -> Result<()> {
     let (bytes, file) = if args.file.as_os_str() == "-" {
         let mut bytes = Vec::new();
-        io::stdin().take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-        ensure!(bytes.len() <= 32 * 1024 * 1024, "Standard input exceeds 32 MiB");
+        let maximum = artifact::MAX_DOCUMENT_BYTES;
+        io::stdin().take(maximum as u64 + 1).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() <= maximum, "Standard input exceeds {} MiB", maximum / (1024 * 1024));
         (bytes, None)
     } else {
-        (artifact::read_artifact(&args.file, 32 * 1024 * 1024)?, Some(args.file.clone()))
+        (
+            artifact::read_artifact(&args.file, artifact::MAX_DOCUMENT_BYTES)?,
+            Some(args.file.clone()),
+        )
     };
     let value = artifact::parse(std::str::from_utf8(&bytes).context("The document must be UTF-8")?)?;
     let mut result = match value["format"].as_str() {
@@ -452,7 +437,7 @@ pub fn validate(args: Validate) -> Result<()> {
             let rules = args
                 .comparator
                 .as_ref()
-                .map(|path| artifact::read_artifact(path, 64 * 1024 * 1024))
+                .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
             artifact::validate_comparison_with(&value, rules.as_deref())?;
             json!({"valid": true, "format": "projections.comparison"})

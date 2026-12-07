@@ -2,6 +2,7 @@
 // and `kindLines`).
 import type {KindLineCut, WordBreak} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
+import {loneSeparators} from './separators.js'
 
 // The SDK's `identifierAttribute`, `wrapAttribute`, `kindAttribute` and `kindNoteAttribute`, spelled out: the probe
 // imports nothing from the SDK.
@@ -16,15 +17,20 @@ const upper = /\p{Lu}/u
 const lowerOrDigit = /[\p{Ll}\p{N}]/u
 const lowerLetter = /\p{Ll}/u
 const space = /\s/u
+const opening = /[([<]/u
+const closing = /[)\]]/u
 
 /**
  * Whether a line break between `previous` and `current` (`next` after it) falls inside a word: between two letters or
  * digits, except before a capital that starts a word inside a camelCase name (`order|Service`, `HTTP|Server`, not
- * `I|Clock`); before
- * a separator rather than after it (`Foo|.Bar`); or between two separators (`:|:`). A break after a space or one of
- * `, . _ / - :`, before or after other punctuation, or after an ellipsis is fine.
+ * `I|Clock`); before a separator rather than after it (`Foo|.Bar`); between two separators (`:|:`); or inside a bracket,
+ * right after an opening `(`, `[` or `<` or right before a closing `)` or `]` (`categorize(|transactions)`). A break
+ * after a space or one of `, . _ / - :`, before a bracket that opens an argument list, index or generic
+ * (`categorize|(transactions)`), before or after other punctuation, or after an ellipsis is fine.
  */
 export function breaksWord(previous: string, current: string, next = '', beforePrevious = ''): boolean {
+  if (opening.test(previous) && !space.test(current)) return true
+  if (closing.test(current) && !space.test(previous)) return true
   if (separator.test(previous) && separator.test(current)) return true
   if (!word.test(previous)) return false
   if (separator.test(current)) return true
@@ -95,15 +101,19 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
   return box.width || box.height ? box : undefined
 }
 
+/** HTML text whose lines break only between words: identifiers, and the items of the kit's `ValueList`. */
+const wrapped = `[${identifierAttribute}], .pk-value-item`
+
 /**
- * Identifiers in HTML (`data-projections-identifier`, the outermost of nested ones) that the browser wraps onto more
- * lines, each line break between two characters found from where the characters are drawn.
+ * Identifiers in HTML (`data-projections-identifier`) and the kit's `ValueList` items, separator included (the
+ * outermost of nested ones), that the browser wraps onto more lines, each line break between two characters found
+ * from where the characters are drawn. A separator alone on its line is reported too (`loneSeparators`).
  */
 function htmlBreaks(root: Element): WordBreak[] {
   const found: WordBreak[] = []
   const range = document.createRange()
-  for (const element of root.querySelectorAll(`[${identifierAttribute}]`)) {
-    if (element.closest('svg') || element.parentElement?.closest(`[${identifierAttribute}]`) || !visible(element)) continue
+  for (const element of root.querySelectorAll(wrapped)) {
+    if (element.closest('svg') || element.parentElement?.closest(wrapped) || !visible(element)) continue
     range.selectNodeContents(element)
     const tops = new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top)))
     if (tops.size < 2) continue
@@ -135,10 +145,10 @@ function htmlBreaks(root: Element): WordBreak[] {
 
 /**
  * Line breaks inside a word: in an SVG value a renderer wraps itself (marked `data-projections-wrap`), and in HTML
- * text marked as an identifier, as the browser wraps it. At most 20.
+ * text marked as an identifier or a kit `ValueList` item, as the browser wraps it. At most 20.
  */
 export function wordBreaks(root: Element = document.body): WordBreak[] {
-  return [...svgBreaks(root), ...htmlBreaks(root)].slice(0, 20)
+  return [...svgBreaks(root), ...htmlBreaks(root), ...loneSeparators(root, textNodes)].slice(0, 20)
 }
 
 /**

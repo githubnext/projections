@@ -25,6 +25,9 @@ pub(super) struct ContainerRun<'a> {
     /// The Node extractor module's directory, mounted read-only at
     /// [`crate::node::CONTAINER_DIRECTORY`] and preloaded into a bare `node`.
     pub(super) node: Option<&'a Path>,
+    /// What the extractor may write: stdout to the definition's limit, and
+    /// stderr to its log.
+    pub(super) bounds: super::process::Bounds<'a>,
 }
 
 impl Runner {
@@ -69,12 +72,15 @@ impl Runner {
         if request["generations"]["file"].is_string() {
             request["generations"]["file"] = json!("/generations.jsonl");
         }
+        if request["repository"]["files"]["file"].is_string() {
+            request["repository"]["files"]["file"] = json!("/files.json");
+        }
         // The working checkout is not mounted into the container.
         request["repository"]
             .as_object_mut()
             .expect("request repository")
             .remove("checkout");
-        self.run_argv(
+        self.run_bounded(
             &[
                 engine.into(),
                 "start".into(),
@@ -86,6 +92,7 @@ impl Runner {
             Some(&serde_json::to_string(&request)?),
             run.timeout,
             host_environment,
+            &run.bounds,
         )
     }
 }
@@ -161,6 +168,11 @@ fn create_argv(
             "--mount".into(),
             format!("type=bind,src={snapshot},dst=/generations.jsonl,readonly"),
         ]);
+    }
+    // The revision's own files, listed before anything ran, read-only at a fixed path.
+    if let Some(files) = request["repository"]["files"]["file"].as_str() {
+        ensure!(!files.contains(','), "The revision's file list path must not contain a comma");
+        create.extend(["--mount".into(), format!("type=bind,src={files},dst=/files.json,readonly")]);
     }
     // The definition's revision supplies the extractor program when it
     // differs from the examined revision.

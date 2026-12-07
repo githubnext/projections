@@ -17,7 +17,7 @@ use crate::environment::{Environment, Step};
 
 /// JavaScript lockfiles, in the order one is chosen when a directory holds
 /// several. npm reads `npm-shrinkwrap.json` in preference to `package-lock.json`.
-const LOCKFILES: [&str; 6] = [
+pub(crate) const LOCKFILES: [&str; 6] = [
     "bun.lock",
     "bun.lockb",
     "pnpm-lock.yaml",
@@ -57,6 +57,8 @@ pub(super) struct Install {
     pub(super) environment: Environment,
     /// Each step's lockfile, in step order.
     lockfiles: Vec<String>,
+    /// The `packageManager` each step's `package.json` declares (`yarn@4.5.0`), in step order.
+    declared: Vec<Option<String>>,
     pub(super) differing: Vec<String>,
 }
 
@@ -71,12 +73,39 @@ impl Install {
             .collect::<Vec<_>>()
             .join("; ")
     }
+
+    /// The first package manager a step runs that isn't on `path` (the search path installs run with): what is
+    /// missing and how to get it, said the same way wherever it is missing.
+    /// Only a step that will run needs its package manager: the first due one (whose last run in `records` isn't
+    /// current for its key in `keys`) and every step after it, which runs after it.
+    pub(super) fn unavailable(
+        &self,
+        path: Option<&std::ffi::OsStr>,
+        keys: &std::collections::BTreeMap<String, String>,
+        records: &crate::environment::Records,
+    ) -> Option<String> {
+        let recorded = records.load();
+        let due = |step: &Step| !crate::environment::current(&recorded["steps"][&step.id], &keys[&step.id]);
+        self.environment
+            .prepare
+            .iter()
+            .zip(&self.declared)
+            .skip_while(|(step, _)| !due(step))
+            .find(|(step, _)| path.is_none_or(|path| super::which_in(&step.run[0], path).is_none()))
+            .map(|(step, declared)| {
+                let program = Path::new(&step.run[0])
+                    .file_stem()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(&step.run[0]);
+                super::install_report::unavailable(program, declared.as_deref())
+            })
+    }
 }
 
 /// Whether `definition`'s extractor reads the project's installed Node
 /// packages: a built-in that uses the project's TypeScript, or a custom
 /// command that Node or Bun runs.
-pub(super) fn reads_node_packages(definition: &Value) -> bool {
+pub(crate) fn reads_node_packages(definition: &Value) -> bool {
     match &definition["extractor"] {
         Value::String(id) => crate::extractors::reads_node_packages(id),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
@@ -90,7 +119,7 @@ pub(super) fn reads_node_packages(definition: &Value) -> bool {
 
 /// The command that installs `lockfile`'s packages with scripts disabled.
 /// Yarn 2 and later (a `.yarnrc.yml` beside the lockfile) take other flags.
-fn command(lockfile: &str, berry: bool) -> Vec<String> {
+pub(super) fn command(lockfile: &str, berry: bool) -> Vec<String> {
     let name = lockfile.rsplit('/').next().unwrap_or(lockfile);
     let argv: &[&str] = match name {
         "bun.lock" | "bun.lockb" => &["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
@@ -222,6 +251,14 @@ fn program(argv: &mut [String]) {
 }
 
 impl Runner {
+    /// Records that `failure`'s commit couldn't install its own Node packages, for the command to say once.
+    pub(super) fn install_failed(&self, failure: super::InstallFailure) {
+        self.install_failures
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .push(failure);
+    }
+
     /// The install an extraction of `examined` with `definition` needs before
     /// it can read the project's Node packages, given the lockfiles that
     /// differ from the working tree's: none unless its extractor reads them
@@ -236,6 +273,10 @@ impl Runner {
             return None;
         }
         let mut taken = BTreeSet::new();
+        let declared = lockfiles
+            .iter()
+            .map(|lockfile| self.declared_manager(examined, lockfile.rsplit_once('/').map_or("", |(parent, _)| parent)))
+            .collect();
         let prepare = lockfiles
             .iter()
             .map(|lockfile| {
@@ -263,8 +304,21 @@ impl Runner {
                 devcontainer: None,
             },
             lockfiles,
+            declared,
             differing: changed,
         })
+    }
+
+    /// The `packageManager` the `package.json` in `directory` declares (`yarn@4.5.0`), if any.
+    fn declared_manager(&self, examined: &Revision, directory: &str) -> Option<String> {
+        let manifest = joined(directory, "package.json");
+        examined
+            .entries
+            .contains_key(&manifest)
+            .then(|| self.read_file(examined, &manifest, 16 * 1024 * 1024).ok())
+            .flatten()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .and_then(|manifest| manifest["packageManager"].as_str().map(str::to_owned))
     }
 
     /// Whether the `yarn.lock` in `directory` is Yarn 2 or later's: by the
@@ -274,15 +328,11 @@ impl Runner {
         if let Ok(bytes) = self.read_file(examined, lockfile, 256 * 1024 * 1024) {
             return String::from_utf8_lossy(&bytes).lines().any(|line| line.starts_with("__metadata:"));
         }
-        let manifest = joined(directory, "package.json");
-        let declared = examined
-            .entries
-            .contains_key(&manifest)
-            .then(|| self.read_file(examined, &manifest, 16 * 1024 * 1024).ok())
-            .flatten()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .and_then(|manifest| manifest["packageManager"].as_str().map(str::to_owned));
-        match declared.as_deref().and_then(|value| value.strip_prefix("yarn@")) {
+        match self
+            .declared_manager(examined, directory)
+            .as_deref()
+            .and_then(|value| value.strip_prefix("yarn@"))
+        {
             Some(version) => !version.starts_with("1."),
             None => examined.entries.contains_key(&joined(directory, ".yarnrc.yml")),
         }
@@ -379,6 +429,46 @@ mod tests {
         let found = install(&files, definition, &["apps/web[1]/package-lock.json"]).unwrap();
         let listed = ["apps/web[1]/package-lock.json".to_owned(), "apps/web1/package-lock.json".to_owned()];
         assert_eq!(found.environment.prepare[0].matches(&listed).unwrap(), [&listed[0]]);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn every_step_from_the_first_due_one_needs_its_package_manager() {
+        let step = |id: &str, program: &str| crate::environment::Step {
+            id: id.to_owned(),
+            run: vec![program.to_owned(), "install".to_owned()],
+            key: vec![format!("{id}/lockfile")],
+            directory: id.to_owned(),
+            environment: Vec::new(),
+            timeout_ms: TIMEOUT_MS,
+        };
+        let install = Install {
+            environment: Environment {
+                path: ".github/projections/environment.json".to_owned(),
+                prepare: vec![step("npm", "npm"), step("yarn", "yarn")],
+                toolchain: Vec::new(),
+                strategy: None,
+                devcontainer: None,
+            },
+            lockfiles: vec!["npm/package-lock.json".to_owned(), "yarn/yarn.lock".to_owned()],
+            declared: vec![None, None],
+            differing: Vec::new(),
+        };
+        let keys = std::collections::BTreeMap::from([("npm".to_owned(), "new".to_owned()), ("yarn".to_owned(), "same".to_owned())]);
+        let state = tempfile::tempdir().unwrap();
+        std::fs::write(
+            state.path().join("prepare.json"),
+            json!({"steps": {"npm": {"status": "succeeded", "key": "old"}, "yarn": {"status": "succeeded", "key": "same"}}}).to_string(),
+        )
+        .unwrap();
+        let records = crate::environment::Records::new(state.path().to_path_buf());
+        let bin = tempfile::tempdir().unwrap();
+        std::fs::write(bin.path().join("npm"), "").unwrap();
+        // `yarn` is current, but runs after `npm`, which is due: it needs yarn, which isn't there.
+        let missing = install.unavailable(Some(bin.path().as_os_str()), &keys, &records).unwrap();
+        assert!(missing.contains("yarn"), "{missing}");
+        std::fs::write(bin.path().join("yarn"), "").unwrap();
+        assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &keys, &records), None);
     }
 
     #[test]

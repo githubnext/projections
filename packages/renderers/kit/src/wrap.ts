@@ -124,24 +124,34 @@ const separators = /[_./\-,:\s]/u
 const lowerOrDigit = /[\p{Ll}\p{N}]/u
 const lowerLetter = /\p{Ll}/u
 const upper = /\p{Lu}/u
+/** A bracket opening an argument list, index or generic, and what it opens after: a name or a closing bracket. */
+const opening = /[([<]/u
+const opened = /[\p{L}\p{N}$)\]>]/u
+const closing = /[)\]]/u
+const whitespace = /\s/u
 
 /**
  * Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
- * `, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
- * camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
- * The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+ * `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+ * a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
+ * `IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
+ * (`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
+ * bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
  */
 export function textBreaks(text: string): number[] {
   const breaks: number[] = []
   for (let index = 1; index < text.length; index++) {
     const previous = text.charAt(index - 1),
       current = text.charAt(index)
-    const afterSeparator = separators.test(previous) && !separators.test(current)
+    // After a separator, but not one right before a closing bracket (`f(a_)` stays whole); after a space or line break,
+    // which ends a line anyway, a closing bracket may still start the next.
+    const afterSeparator = separators.test(previous) && !separators.test(current) && !(closing.test(current) && !whitespace.test(previous))
+    const opens = opening.test(current) && opened.test(previous)
     // A capital after a lowercase letter or digit, or the last capital of an acronym of two or more before a word
     // (`HTTP|Server`, but `IClock` whole).
     const acronym = upper.test(previous) && upper.test(text.charAt(index - 2)) && lowerLetter.test(text.charAt(index + 1))
     const camel = upper.test(current) && (lowerOrDigit.test(previous) || acronym)
-    if (afterSeparator || camel) breaks.push(index)
+    if (afterSeparator || camel || opens) breaks.push(index)
   }
   return breaks
 }

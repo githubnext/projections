@@ -16,6 +16,8 @@ fn change(after: &str, number: Option<u64>) -> sweep::Change {
         number,
         kind: "merge",
         date: String::new(),
+        author: None,
+        bot: false,
     }
 }
 
@@ -53,6 +55,31 @@ fn adopting_previews_writes_and_never_replaces() {
     assert!(format!("{again:#}").contains("already exists"), "{again:#}");
     let unknown = adopt(root.path(), &candidates, &["nope".to_owned()], &[], None, true).unwrap_err();
     assert!(format!("{unknown:#}").contains("it proposes files"), "{unknown:#}");
+}
+
+#[test]
+fn a_candidate_that_can_t_extract_as_proposed_isn_t_adopted() {
+    let root = tempfile::tempdir().unwrap();
+    let mut blocked = candidate("django-schema", "django-schema");
+    blocked["needs"] = json!([
+        {"kind": "install", "message": "install Python 3"},
+        {"kind": "configuration", "blocking": true, "message": "no manage.py names a settings module: set inputs.settings"},
+    ]);
+    let error = adopt(root.path(), &[blocked.clone()], &["django-schema".to_owned()], &[], None, true).unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.starts_with(
+            "django-schema isn't adopted: as explore proposes it, it can't extract, because no manage.py names a settings module"
+        ),
+        "{error}"
+    );
+    assert!(
+        error.ends_with("or write .github/projections/django-schema.json yourself"),
+        "{error}"
+    );
+    // A need that doesn't block, such as an install, adopts it.
+    blocked["needs"] = json!([{"kind": "install", "message": "install Python 3"}]);
+    adopt(root.path(), &[blocked], &["django-schema".to_owned()], &[], None, true).unwrap();
 }
 
 #[test]
@@ -102,6 +129,21 @@ fn highlights_are_the_most_changed() {
     assert_eq!(
         found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
         ["d", "e", "f"]
+    );
+}
+
+#[test]
+fn a_change_that_added_or_removed_the_subject_is_highlighted_last() {
+    let changes = vec![change("a", None), change("b", None), change("c", None)];
+    let cells = vec![
+        json!({"projection": "p", "before": "a0", "after": "a", "status": "changed", "changes": 40, "presence": "added"}),
+        json!({"projection": "p", "before": "b0", "after": "b", "status": "changed", "changes": 2}),
+        json!({"projection": "p", "before": "c0", "after": "c", "status": "changed", "changes": 3}),
+    ];
+    let found = highlights("p", &changes, &cells, 3).found;
+    assert_eq!(
+        found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
+        ["c", "b", "a"]
     );
 }
 
@@ -196,4 +238,38 @@ fn skipped_changes_read_as_the_command_reports_them() {
     assert_eq!(skipped_text(&result), expected);
     assert!(expected.contains("skipped #4 for p: it changed 201 items"), "{expected}");
     assert_eq!(skipped_text(&json!({})), "");
+}
+
+#[test]
+fn an_ignored_bookmarks_file_is_unignored_relative_to_the_gitignore_that_ignores_it() {
+    use super::bookmarks::ignored_by;
+    let root = ignored_by(".gitignore:1:.*\t.projections-bookmarks.json", ".projections-bookmarks.json").unwrap();
+    assert!(
+        root.starts_with(".gitignore:1 (`.*`) ignores .projections-bookmarks.json"),
+        "{root}"
+    );
+    assert!(
+        root.ends_with("Add `!.projections-bookmarks.json` to .gitignore, or commit it with `git add -f .projections-bookmarks.json`"),
+        "{root}"
+    );
+    // A nested project's `.gitignore` takes a pattern relative to its directory; `git add -f` the repository's path.
+    let path = "packages/app/.projections-bookmarks.json";
+    let nested = ignored_by(&format!("packages/app/.gitignore:2:.*\t{path}"), path).unwrap();
+    assert!(
+        nested.ends_with(&format!(
+            "Add `!.projections-bookmarks.json` to packages/app/.gitignore, or commit it with `git add -f {path}`"
+        )),
+        "{nested}"
+    );
+    // The repository's exclude file is relative to its root.
+    let excluded = ignored_by(&format!(".git/info/exclude:1:.*\t{path}"), path).unwrap();
+    assert!(excluded.contains(&format!("Add `!{path}` to .git/info/exclude")), "{excluded}");
+    // A `!` pattern is the one that unignores it.
+    assert_eq!(
+        ignored_by(
+            ".gitignore:3:!.projections-bookmarks.json\t.projections-bookmarks.json",
+            ".projections-bookmarks.json"
+        ),
+        None
+    );
 }

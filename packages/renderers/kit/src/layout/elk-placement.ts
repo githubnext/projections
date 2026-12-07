@@ -6,12 +6,15 @@ import {identifyAlignment, type Alignment, type LayeredEdge, type LayeredNode} f
 import {alignedEdgeLimit, median} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {ElkRun} from './elk-run.js'
+import {wrapLayers, type WrapCells} from './wraps.js'
 
 /** What a layout's ELK placement run was given (see `layOut`), so a wider gap places the cards the same way. */
 export interface Plan {
   order: ReadonlyMap<string, Point>
   /** `NONE`: ELK's narrowest of the four. */
   alignment: Alignment | 'NONE'
+  /** The layers `order` wraps into rows (see `wrapLayers`), or a reference layout's, by wrap ID. */
+  wraps: ReadonlyMap<string, WrapCells>
 }
 
 export interface Placement {
@@ -29,9 +32,17 @@ export function placeCards(
   run: ElkRun,
   options: GraphLayoutOptions,
   laidHints: ReadonlyMap<string, Point>,
+  gap: number,
   given?: Plan,
 ): Promise<Placement> {
-  const {direction, across, byElk, elkEdges} = input
+  const {direction, across, byElk, elkEdges, elkId} = input
+  // A reference layout's wraps, among the cards (and blocks) laid out here.
+  const kept = new Map(
+    [...(options.wraps ?? [])].flatMap(([id, wrap]) => {
+      const cells = new Map([...wrap.cells].filter(([card]) => elkId.has(card)))
+      return cells.size ? [[id, {cells, start: wrap.start}] as const] : []
+    }),
+  )
   /**
    * The layers and order of an ELK result, and where its long relationships cross the layers between their ends, for
    * `identifyAlignment`. Junctions are nodes too.
@@ -76,16 +87,22 @@ export function placeCards(
    * (`identifyAlignment`). A transition's steps take their union's order and alignment: one run each.
    */
   const aligned = async (reference: ReadonlyMap<string, Point> | undefined): Promise<Placement> => {
-    if (!elkEdges.length || elkEdges.length > alignedEdgeLimit || options.alignment === 'BALANCED') {
-      const plan = {order: reference ?? new Map<string, Point>(), alignment: 'BALANCED' as const}
-      return {result: await run(plan.order, false), plan, alignment: 'BALANCED'}
+    // A step whose relationships all run back in its union's order (see `breakCycles`) has none for ELK to align, but
+    // takes its union's alignment like any other step.
+    const alignmentGiven = options.alignment !== undefined
+    if ((!elkEdges.length && !alignmentGiven) || elkEdges.length > alignedEdgeLimit || options.alignment === 'BALANCED') {
+      const plan = {order: reference ?? new Map<string, Point>(), alignment: 'BALANCED' as const, wraps: kept}
+      return {result: await run(plan.order, false, 'BALANCED', false, kept), plan, alignment: 'BALANCED'}
     }
-    const order = reference ?? centres(await run(new Map(), false, 'BALANCED', true))
-    return place({order, alignment: options.alignment ?? 'NONE'})
+    if (reference) return place({order: reference, alignment: options.alignment ?? 'NONE', wraps: kept})
+    // The ordering run's wide layers wrap into rows (see `wrapLayers`), which the placement keeps.
+    const ordering = await run(new Map(), false, 'BALANCED', true)
+    const wrapped = wrapLayers(input, ordering, gap, options.columnPitch)
+    return place({order: wrapped?.order ?? centres(ordering), alignment: options.alignment ?? 'NONE', wraps: wrapped?.wraps ?? kept})
   }
   /** One placement run with a plan's order and alignment, and the alignment it used. */
   async function place(plan: Plan): Promise<Placement> {
-    const result = await run(plan.order, plan.alignment !== 'BALANCED', plan.alignment)
+    const result = await run(plan.order, plan.alignment !== 'BALANCED', plan.alignment, false, plan.wraps)
     if (plan.alignment !== 'NONE') return {result, plan, alignment: plan.alignment}
     const {nodes: layered, edges: lines} = layering(result)
     const found = centres(result)
@@ -114,5 +131,9 @@ export function placeCards(
 }
 
 async function balanced(run: ElkRun, laidHints: ReadonlyMap<string, Point>): Promise<Placement> {
-  return {result: await run(laidHints, false), plan: {order: laidHints, alignment: 'BALANCED' as const}, alignment: 'BALANCED' as const}
+  return {
+    result: await run(laidHints, false),
+    plan: {order: laidHints, alignment: 'BALANCED' as const, wraps: new Map()},
+    alignment: 'BALANCED' as const,
+  }
 }

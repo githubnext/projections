@@ -39,22 +39,43 @@ execFileSync(cli, ['init', 'service-map', '--language', 'node', '--renderer', 'c
 export const renderer = join(repository, '.github/projections/service-map/renderer')
 // With the versions this workspace's lockfile installed rather than whatever the registry newly lists for the
 // scaffold's ranges (a release its mirror hasn't caught up with fails the install: `ETARGET No matching version`).
-const scaffold = JSON.parse(readFileSync(join(renderer, 'package.json'), 'utf8')) as Partial<
-  Record<'dependencies' | 'devDependencies', Record<string, string>>
->
+// JSON read as plain records, checked where it matters.
+const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+const scaffold = readJson(join(renderer, 'package.json'))
 for (const field of ['dependencies', 'devDependencies'] as const) {
-  const ranges = scaffold[field] ?? {}
+  const ranges = scaffold[field]
+  if (typeof ranges !== 'object' || ranges === null) continue
   for (const [name, range] of Object.entries(ranges)) {
     const installed = join(workspace, 'node_modules', name, 'package.json')
-    if (!/^[\^~]?\d/u.test(range) || !existsSync(installed)) continue
-    const {version} = JSON.parse(readFileSync(installed, 'utf8')) as {version: string}
+    if (typeof range !== 'string' || !/^[\^~]?\d/u.test(range) || !existsSync(installed)) continue
+    const version = String(readJson(installed).version)
     if (version.split('.')[0] !== range.replace(/^[\^~]/u, '').split('.')[0]) {
       throw new Error(`The scaffold asks for ${name}@${range}, but this workspace installs ${version}`)
     }
-    ranges[name] = version
+    Reflect.set(ranges, name, version)
   }
 }
 writeFileSync(join(renderer, 'package.json'), `${JSON.stringify(scaffold, null, 2)}\n`)
+// One more scenario, for these specs only: a `data.label` changes under a title that stays, and a title changes over a
+// `data.label` that stays.
+const scenarios = readJson(join(renderer, 'scenarios.json'))
+if (!Array.isArray(scenarios.scenarios)) throw new TypeError('The scaffold has no scenarios')
+const labelled = (save: string, store: string, saveData: string, storeData: string) => ({
+  protocolVersion: 0,
+  schema: 'graph/v0',
+  entities: [
+    {id: 'action:save', kind: 'action', label: save, data: {label: saveData}},
+    {id: 'action:store', kind: 'action', label: store, data: {label: storeData}},
+  ],
+  relationships: [{id: 'calls:save->store', kind: 'calls', from: 'action:save', to: 'action:store'}],
+})
+scenarios.scenarios.push({
+  id: 'labels',
+  title: 'A data field named label',
+  before: labelled('Save', 'Store', 'Save file', 'Keep'),
+  after: labelled('Save', 'Persist', 'Save as', 'Keep'),
+})
+writeFileSync(join(renderer, 'scenarios.json'), `${JSON.stringify(scenarios, null, 2)}\n`)
 npm(['install', '--no-audit', '--no-fund'], renderer, registry)
 npm(['run', 'build'], renderer)
 

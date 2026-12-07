@@ -123,12 +123,17 @@ Point your renderer's `package.json` at the resulting tarball using a relative
 path—for example,
 `"@githubnext/projections-sdk": "file:../../../../vendor/packs/githubnext-projections-sdk-0.1.0.tgz"`.
 You can also scaffold new renderers with `PROJECTIONS_RENDERER_PACKAGES` set to
-`vendor/packs` so `init` wires up that dependency automatically. Whenever you
-bump the submodule to a new release, rebuild and repack the tarball. Stick to
-the packed tarball rather than `npm link` or a `file:` link straight to the
-`package` directory, because direct links resolve React and other peer
-dependencies from the submodule's `node_modules` and leave your renderer with
-two copies of React.
+`vendor/packs` so `init` wires up that dependency automatically. When the
+directory is outside the repository, `init` copies the tarball into the
+renderer's own `vendor/` folder and references that copy instead, so the
+renderer installs from any clone, including in CI; commit it. A `file:` path
+that is absolute or leads out of the repository installs only on the machine
+that wrote it, and `projections doctor` and `projections check` warn about it.
+Whenever you bump the submodule to a new release, rebuild and repack the
+tarball. Stick to the packed tarball rather than `npm link` or a `file:` link
+straight to the `package` directory, because direct links resolve React and
+other peer dependencies from the submodule's `node_modules` and leave your
+renderer with two copies of React.
 
 ### With or without React
 
@@ -240,7 +245,11 @@ what broke and where), or skipped:
 - **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
   be emphasized. Every entity should look the same as it would in an unchanged
   comparison of that revision. A renderer without animated mode skips it: its
-  panes are static comparisons.
+  panes are static comparisons. Text that describes the view around an item
+  rather than the item, such as a count of what else the view shows, differs
+  between views of one revision: mark it `data-projections-context` (the SDK's
+  `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
+  note) and the checks that compare an item across views leave it out.
 - **Each pane marks its own side's changes** — In side by side (and swipe),
   Before marks only its removals and changes and After only its additions and
   changes, and a changed card's border, band and tint share its change's hue, as
@@ -290,12 +299,15 @@ what broke and where), or skipped:
   even.
 - **Lines break between words** — A line of text breaks only after a space or
   one of `, . _ / - :`, or before a capital that starts a word inside a
-  camelCase name (`order|Service`), never inside a word; a word longer than its
-  line is cut with an ellipsis, and the tooltip or details have it whole. SVG
-  text you wrap yourself: lay it out with the kit's `wrapText` and mark each
-  line of one value with the same `wrapped(key)` (`data-projections-wrap`), as
-  the kit's cards do. HTML identifiers: put them in the kit's `Identifier` or
-  `BreakableText`, which adds a break opportunity where a line may break.
+  camelCase name (`order|Service`) or a bracket that opens an argument list,
+  index or generic (`categorize|(transactions)`), never inside a word or
+  bracket; a word longer than its line is cut with an ellipsis, and the tooltip
+  or details have it whole. SVG text you wrap yourself: lay it out with the
+  kit's `wrapText` and mark each line of one value with the same `wrapped(key)`
+  (`data-projections-wrap`), as the kit's cards do. HTML identifiers: put them
+  in the kit's `Identifier` or `BreakableText`, which adds a break opportunity
+  where a line may break. The kit's `ValueList` items are checked too, their
+  separators with them: a comma alone on a line breaks before it.
 - **Kind labels cut at their end, after their note** — A card's kind label
   (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
   the note gives way first, and a kind still too long is cut at its end, never
@@ -326,6 +338,16 @@ what broke and where), or skipped:
   `:where(:root:not([data-selectable='false']))`, spread the kit's
   `useSelectControl` attributes onto each selection control, and mark other
   controls like toggles with `data-projections-action` so the check skips them.
+- **Edges, bands and labels drawn by checked primitives** — The checks find
+  routes, cards, status bands, chips and labels by the markers the kit's
+  primitives carry (`data-projections-surface`, `data-projections-route`,
+  `pk-label`), so a renderer built on them is checked without doing anything. A
+  stroked line, a band of text across a card or text on a chip that a renderer
+  draws outside them fails. Draw them with the kit, or spread its `routeMark`
+  (with `crossedCards`) onto links you route yourself. Where a renderer has
+  reviewed reason to draw its own, declare it once in `mountRenderer`'s
+  `uncheckedSurfaces`, a CSS selector mapped to the reason, and the check lists
+  it as exempt.
 
 These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for

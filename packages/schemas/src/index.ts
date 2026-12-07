@@ -323,7 +323,8 @@ export interface ExtractionDocument extends Omit<Static<typeof ExtractionDocumen
 /** What a pull request's or a push's CI run extracted or compared. */
 export type ArtifactSubject = Static<typeof ArtifactSubjectSchema>
 /**
- * One projection in a CI artifact manifest: a `changed` or `unchanged` comparison, an `extracted` push extraction or
+ * One projection in a CI artifact manifest: a `changed` or `unchanged` comparison, an `extracted` extraction of the
+ * projected commit (a push's, or a pull request's merge commit without `compare`) or
  * a `head-only` or `base-only` extraction, at `path` with the SHA-256 of its file's bytes; or an `error`, with no
  * document and up to 20 diagnostics.
  */
@@ -388,7 +389,7 @@ export interface PairingSide {
  * Whether two extractions can be compared (`ProjectionEngine.pair`): `same` when they come from one projection, one
  * definition and one version of its component code; otherwise why not: different projections, recorded definitions
  * that differ in the `differing` top-level fields (`presentation`, viewers' initial settings, never counts), or equal
- * definitions whose digests differ because the bytes of their declared component sources do.
+ * definitions whose digests differ because the bytes of their extractor's or comparator's declared sources do.
  */
 export type DefinitionPairing =
   | {pairing: 'same'}
@@ -568,6 +569,7 @@ export type {
   CheckStep,
   CliAdopt,
   CliBatch,
+  CliCachePrune,
   CliCheck,
   CliDiagnostic,
   CliDoctor,
@@ -594,3 +596,6 @@ export type {
   SweepProjection,
   Workspace,
 } from './typebox/cli.js'
+
+/** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
+export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'

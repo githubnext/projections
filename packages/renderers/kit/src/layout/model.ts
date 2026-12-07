@@ -3,6 +3,7 @@ import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
 import type {Alignment} from './alignment.js'
 import type {LayoutBlock} from './blocks.js'
+import type {LayoutWrap} from './wraps.js'
 
 /** Code-unit order, the same order the Engine uses for IDs. */
 export function compareIds(left: string, right: string): number {
@@ -42,6 +43,18 @@ export interface GraphLayout {
    * into the block's in face, one from its out face to each target, shared by every card in it.
    */
   blocks: Map<string, LayoutBlock>
+  /**
+   * Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a
+   * block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come
+   * in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`).
+   */
+  wraps: Map<string, LayoutWrap>
+  /**
+   * The space from one column line to the next on the grid a top-to-bottom layout (or a left-to-right one whose cards
+   * share one height) snaps its cards to, or undefined for a layout that keeps ELK's placement (see
+   * `GraphLayoutOptions.columnPitch`).
+   */
+  columnPitch?: number
   /** Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). */
   junctions: Point[]
   /** Edges routed through a junction. */
@@ -114,6 +127,18 @@ export interface GraphLayoutOptions {
    * keep their union's blocks.
    */
   blocks?: ReadonlyMap<string, readonly string[]>
+  /**
+   * The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom
+   * layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with
+   * `hints`, which keep their rows), so a transition's steps keep their union's.
+   */
+  wraps?: ReadonlyMap<string, LayoutWrap>
+  /**
+   * The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and
+   * count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are
+   * narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places.
+   */
+  columnPitch?: number
   /**
    * Where cards were in a reference layout. ELK then keeps that order within
    * each layer (semi-interactive crossing minimization) and still minimizes

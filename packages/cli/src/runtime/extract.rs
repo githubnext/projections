@@ -14,7 +14,7 @@ impl Runner {
     pub fn prepare(&self, id: &str, program_reference: &str) -> Result<Prepared> {
         let program = self.capture(program_reference)?;
         let definition = self.definition(&program, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::Each)?;
         let digest = self.definition_digest(&definition, &program)?;
         let rules = self.comparator_bytes(&definition, &program)?;
         Ok(Prepared {
@@ -40,7 +40,7 @@ impl Runner {
     /// programs come from the definition's revision while
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
-        self.require_trust(definition)?;
+        self.require_trust(definition, super::TrustRequired::One)?;
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
@@ -54,7 +54,9 @@ impl Runner {
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
-        let key = (self.cache.is_some() && !observed && !built && (files_only || examined.is_commit()))
+        // Nor is a run that skips its prepare steps, for want of --trust.
+        let skips = self.skips_preparation(program, files_only)?;
+        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
@@ -85,7 +87,9 @@ impl Runner {
         // Upstream extractions run (or come from the cache) before this extractor is placed.
         let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
-        placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
+        placement.build_outputs = self
+            .build_outputs(examined, definition, &mut placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         let argv = self.extractor_argv(definition, program, &placement)?;
         let store = self.generation_store(definition);
         // The snapshot file lives until the extractor has finished.
@@ -100,7 +104,9 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self.run_request(definition, &argv, request, &placement)?;
+        let extraction = self
+            .run_request(definition, &argv, request, &placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -114,8 +120,7 @@ impl Runner {
         if let Some(store) = &store {
             document = record_generations(store, &placement, document)?;
         }
-        if placement.fidelity != "stale"
-            && !placement.install_failed
+        if placement.cacheable()
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.
@@ -200,9 +205,7 @@ impl Runner {
         if let Some(scope) = effective_scope(definition) {
             repository["scope"] = json!(scope);
         }
-        if !placement.build_outputs.is_empty() {
-            repository["buildOutputs"] = placement.build_outputs.iter().map(|file| file["path"].clone()).collect();
-        }
+        placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
             "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}})
@@ -249,6 +252,14 @@ impl Runner {
             .then(|| self.node_module())
             .flatten();
         let timeout = timeout_ms(definition);
+        // Stdout is the extraction, bounded by the definition; stderr is never a
+        // failure, its end kept and the rest written to this run's log.
+        let log = super::limits::extraction_log(self, definition);
+        let bounds = super::process::Bounds {
+            stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
+            drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
+            log: log.as_deref(),
+        };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
                 engine,
@@ -264,8 +275,10 @@ impl Runner {
                     selected: &names,
                     python: python.as_deref(),
                     node: node.as_deref(),
+                    bounds,
                 },
             )
+            .map_err(|error| super::limits::output_advice(definition, error))
             .map_err(|error| self.timeout_advice(definition, error))?
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
@@ -283,17 +296,31 @@ impl Runner {
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
-            self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
-                .map_err(|error| self.timeout_advice(definition, error))
-                .map_err(|error| start_advice(definition, error))
-                .map_err(|error| super::temporary::disk_advice(error, &parent))?
+            // Toolchains build into Projections' own caches, never the user's.
+            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
+            self.run_bounded(
+                argv,
+                &directory,
+                Some(&serde_json::to_string(&request)?),
+                timeout,
+                &environment,
+                &bounds,
+            )
+            .map_err(|error| super::limits::output_advice(definition, error))
+            .map_err(|error| self.timeout_advice(definition, error))
+            .map_err(|error| start_advice(definition, error))
+            .map_err(|error| super::temporary::disk_advice(error, &parent))?
         };
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
             &output.stderr,
         );
-        engine("decode", json!({"json":output.stdout}))
+        let bytes = output.stdout.len() as u64;
+        let extraction = super::limits::decode(definition, output.stdout)?;
+        let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
+        super::sizes::record(self, definition, bytes, entities);
+        Ok(extraction)
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's
@@ -313,11 +340,13 @@ impl Runner {
     /// extractor writes to stdout), as the working tree's definition of `id`
     /// would make it, without running the extractor.
     pub fn supplied(&self, id: &str, path: &Path) -> Result<Value> {
-        // The extractor protocol's stdout limit.
-        let bytes = artifact::read_artifact(path, 8 * 1024 * 1024)?;
+        // The most any extractor may write to stdout.
+        let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
+        let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
         let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_documents(id, vec![(extraction, path.to_path_buf())])?.remove(0)
+        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)
     }
 
     /// The extraction document for a file to compare or show: a saved
@@ -332,7 +361,7 @@ impl Runner {
         let Err(error) = saved else {
             return saved;
         };
-        let bytes = artifact::read_artifact(path, 64 * 1024 * 1024)?;
+        let bytes = artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES)?;
         let value = artifact::parse(std::str::from_utf8(&bytes).with_context(|| format!("{} is not UTF-8", path.display()))?)?;
         let edited = value["format"] == "projections.extraction" && format!("{error:#}").contains("Extraction digest mismatch");
         if !edited {
@@ -351,12 +380,23 @@ impl Runner {
     /// file it came from, made with the working tree's definition of `id`
     /// (captured once). Each fails on its own.
     pub fn supplied_documents(&self, id: &str, extractions: Vec<(Value, PathBuf)>) -> Result<Vec<Result<Value>>> {
+        self.supplied_within(
+            id,
+            extractions.into_iter().map(|(extraction, path)| (extraction, path, None)).collect(),
+        )
+    }
+
+    /// [`Runner::supplied_documents`], each extraction held to the definition's
+    /// limits as an extractor's output is: its entities, and the bytes it was
+    /// written in, when it came as extractor output.
+    fn supplied_within(&self, id: &str, extractions: Vec<(Value, PathBuf, Option<u64>)>) -> Result<Vec<Result<Value>>> {
         let working = self.capture("working-tree")?;
         let definition = self.definition(&working, id)?;
         let digest = self.definition_digest(&definition, &working)?;
         Ok(extractions
             .into_iter()
-            .map(|(extraction, path)| {
+            .map(|(extraction, path, written)| {
+                super::limits::supplied(&definition, &extraction, written)?;
                 self.extraction_document(&working, &working, &definition, digest.clone(), extraction, Origin::Supplied(&path))
             })
             .collect())
@@ -402,17 +442,27 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
 /// The longest `execution.timeoutMs` a definition may set.
 pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
 
-/// How long an extractor may run when neither its definition nor its built-in
-/// extractor says otherwise.
+/// How long a custom extractor may run when its definition doesn't say.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 
 /// How long a definition's extractor may run: its `execution.timeoutMs`, else
-/// its built-in extractor's own default, else [`DEFAULT_TIMEOUT_MS`].
-fn timeout_ms(definition: &Value) -> u64 {
+/// its built-in extractor's own default (see the extractor catalog), else
+/// [`DEFAULT_TIMEOUT_MS`].
+pub fn timeout_ms(definition: &Value) -> u64 {
     definition["execution"]["timeoutMs"]
         .as_u64()
         .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
         .unwrap_or(DEFAULT_TIMEOUT_MS)
+}
+
+/// A timeout in words: `30 s`, `3 min`, `2 min 30 s`.
+pub fn timeout_text(milliseconds: u64) -> String {
+    let seconds = milliseconds.div_ceil(1000);
+    match (seconds / 60, seconds % 60) {
+        (0, seconds) => format!("{seconds} s"),
+        (minutes, 0) => format!("{minutes} min"),
+        (minutes, seconds) => format!("{minutes} min {seconds} s"),
+    }
 }
 
 /// The determinism class that applies to a definition: a custom extractor's
@@ -499,7 +549,13 @@ mod tests {
         let mut shorter = spring.clone();
         shorter["execution"] = json!({"timeoutMs": 45_000});
         assert_eq!(timeout_ms(&shorter), 45_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 30_000);
+        // Each built-in declares its own: a toolchain gets minutes, an extractor that reads files keeps 30 s.
+        assert_eq!(timeout_ms(&json!({"id":"api","extractor":"dotnet-public-api"})), 300_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
+        assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
         assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+        assert_eq!(timeout_text(30_000), "30 s");
+        assert_eq!(timeout_text(180_000), "3 min");
+        assert_eq!(timeout_text(150_000), "2 min 30 s");
     }
 }

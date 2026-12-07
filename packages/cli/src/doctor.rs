@@ -9,42 +9,21 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 pub(crate) mod dotnet;
+mod lookup;
+mod needs;
 mod paths;
+pub(crate) mod programs;
 pub(crate) mod toolchains;
+
+use lookup::find_program;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
 }
 
-/// `program` resolved like a shell would, without running it: a path in the
-/// checkout, or the first match on `PATH`.
-fn find_program(root: &Path, program: &str) -> Option<PathBuf> {
-    if program.contains('/') || program.contains('\\') {
-        let path = root.join(program);
-        return path.is_file().then_some(path);
-    }
-    let path = std::env::var_os("PATH")?;
-    let extensions: Vec<String> = if cfg!(windows) {
-        std::env::var("PATHEXT")
-            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
-            .split(';')
-            .map(str::to_owned)
-            .chain([String::new()])
-            .collect()
-    } else {
-        vec![String::new()]
-    };
-    std::env::split_paths(&path).find_map(|directory| {
-        extensions.iter().find_map(|extension| {
-            let candidate = directory.join(format!("{program}{extension}"));
-            candidate.is_file().then_some(candidate)
-        })
-    })
-}
-
 /// The checks for one definition, whose paths are relative to its project in
 /// the checkout at `root`.
-fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
+fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value], sizes: &Value) -> Value {
     let id = definition["id"].as_str().unwrap_or_default();
     let project = crate::project::directory(root);
     let mut items = Vec::new();
@@ -54,6 +33,10 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     } else if let Some(command) = extractor["command"].as_array() {
         items.push(command_extractor(&project, command));
     }
+    items.push(timeout(definition));
+    if let Some(near) = crate::runtime::sizes::near(definition, sizes) {
+        items.push(item("warn", "Extraction size", near));
+    }
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     items.extend(toolchains::environment(definition, variable));
     items.extend(toolchains::rustup_toolchain(
@@ -62,6 +45,11 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
         toolchains::granted(definition, variable),
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(
+        programs::missing(&project, definition, variable)
+            .into_iter()
+            .map(|message| item("fail", "Extractor tools", message)),
+    );
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {
@@ -77,8 +65,17 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
             item("fail", "Comparator", format!("{rules} doesn't exist"))
         });
     }
+    items.extend(needs::items(definition, candidates, &items));
     let ok = items.iter().all(|item| item["status"] != "fail");
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
+}
+
+/// How long the extractor may run, and where that comes from.
+fn timeout(definition: &Value) -> Value {
+    let text = crate::runtime::timeout_text(crate::runtime::timeout_ms(definition));
+    let set = definition["execution"]["timeoutMs"].is_u64();
+    let source = ["by default; execution.timeoutMs changes it", "as execution.timeoutMs sets"][usize::from(set)];
+    item("pass", "Timeout", format!("The extractor may run {text}, {source}"))
 }
 
 /// Whether the built-in extractor exists, and whether it needs trust.
@@ -192,12 +189,13 @@ fn custom_renderer(root: &Path, definition: &Value, bundle: &str) -> Value {
     }
 }
 
-/// Why the custom renderer's package needs updating, when the
-/// `@githubnext/projections-sdk` it uses isn't this CLI's version.
+/// Why the custom renderer's package needs updating: its
+/// `@githubnext/projections-sdk` is a `file:` path only this machine has, or
+/// isn't this CLI's version.
 fn renderer_package(root: &Path, definition: &Value) -> Option<String> {
     let package = dev_server::package(root, definition)?;
     let shown = package.strip_prefix(root).unwrap_or(&package).display().to_string();
-    scaffold::version_mismatch(&package, &shown)
+    scaffold::renderer_package_problems(&package, root, &shown)
 }
 
 /// The doctor report, as a `projections.doctor` document.
@@ -225,10 +223,14 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
+    if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
+        items.push(item("warn", "Bookmarks", ignored));
+    }
     let (status, message) = crate::skill::health::status(&root);
     items.push(item(status, "Agent skill", message));
     let environment = runner.environment_report();
     let mut toolchains = false;
+    let mut valid = Vec::new();
     let mut projections = Vec::new();
     match runner.discover_all("working-tree") {
         Err(error) => items.push(item("fail", "Definitions", format!("{error:#}"))),
@@ -246,16 +248,30 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                 ));
             }
             let catalog = extractors::catalog();
+            // What explore says each adopted proposal still needs; doctor says it too.
+            let candidates = match crate::explore::candidates(runner, &root) {
+                Ok(candidates) => candidates,
+                Err(error) => {
+                    items.push(item(
+                        "warn",
+                        "Definitions",
+                        format!("What explore proposes is unknown, so what each definition still needs isn't checked: {error:#}"),
+                    ));
+                    Vec::new()
+                }
+            };
             toolchains = definitions.iter().any(|definition| {
                 definition["extractor"]
                     .as_str()
                     .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
+            valid.clone_from(&definitions);
+            let sizes = crate::runtime::sizes::read(runner);
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog));
+                projections.push(projection(&root, definition, &catalog, &candidates, &sizes));
             }
         }
     }
@@ -263,6 +279,9 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Err(error) => items.push(item("fail", "Environment", format!("{error:#}"))),
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
+    items.extend(needs::node_installs(&root, &valid, environment.as_ref().ok()));
+    items.extend(needs::renderer_sdk(&valid));
+    items.extend(crate::toolchain_caches::doctor_items(runner.cache_base(), toolchains));
     items.push(match browser::find(None) {
         Ok(path) => match browser::sandbox_caveat(browser::Sandbox::from_environment()) {
             Some(caveat) => item("warn", "Browser", format!("{} {caveat}", path.display())),
@@ -301,11 +320,20 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
             let log = step["last"]["log"].as_str().unwrap_or_default();
             items.push(match step["state"].as_str() {
                 Some("current") => item("pass", &title, "prepared in the working tree; its key files are unchanged since"),
-                Some("stale") => item(
-                    "warn",
-                    &title,
-                    "its key files changed since it last ran in the working tree; run projections prepare --trust",
-                ),
+                Some("stale") => match step["after"].as_str() {
+                    Some(earlier) => item(
+                        "warn",
+                        &title,
+                        format!(
+                            "{earlier}, before it, is due, and what that writes may undo what this step did, so it runs again after it; run projections prepare --trust"
+                        ),
+                    ),
+                    None => item(
+                        "warn",
+                        &title,
+                        "its key files changed since it last ran in the working tree; run projections prepare --trust",
+                    ),
+                },
                 Some("failed") => item(
                     "warn",
                     &title,
@@ -369,11 +397,7 @@ pub fn text(report: &Value) -> String {
             line(&mut text, "  ", item);
         }
     }
-    text.push_str(if report["ok"] == true {
-        "Nothing is missing.\n"
-    } else {
-        "Something this checkout needs is missing; each fail says what to do.\n"
-    });
+    text.push_str(&needs::summary(report));
     text
 }
 

@@ -23,7 +23,7 @@ impl Runner {
             "A parity check compares a commit with CI's artifact; name a commit, not the working tree"
         );
         let definition = self.definition(&revision, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
         let Some(ci) = self.artifacts.find(self, commit, id, &digest)? else {
@@ -212,7 +212,7 @@ impl Runner {
         let Some(scope) = effective_scope(&definition) else {
             return Ok(None);
         };
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, materialized; the definition's program from the working tree.
@@ -228,6 +228,8 @@ impl Runner {
             .as_array()
             .cloned()
             .unwrap_or_default();
+        // The copy's own files, listed before the build outputs join them.
+        let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
         let placement = Placement {
             mode: "materialized",
@@ -243,7 +245,9 @@ impl Runner {
             check: None,
             prepared: Vec::new(),
             build_outputs,
+            files,
             install_failed: false,
+            unprepared: None,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

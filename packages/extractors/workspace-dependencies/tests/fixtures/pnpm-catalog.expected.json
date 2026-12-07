@@ -3,6 +3,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "catalog-demo",
         "path": ".",
         "workspaceMember": true
       },
@@ -12,13 +13,14 @@
           "source": "package.json"
         }
       ],
-      "id": "workspace:catalog-demo",
+      "id": "workspace-root",
       "kind": "package",
       "label": "catalog-demo"
     },
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@demo/app",
         "path": "packages/app",
         "version": "1.0.0",
         "workspaceMember": true
@@ -29,13 +31,14 @@
           "source": "packages/app/package.json"
         }
       ],
-      "id": "workspace:@demo/app",
+      "id": "workspace:./packages/app",
       "kind": "package",
       "label": "@demo/app"
     },
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@demo/lib",
         "path": "packages/lib",
         "version": "1.0.0",
         "workspaceMember": true
@@ -46,13 +49,14 @@
           "source": "packages/lib/package.json"
         }
       ],
-      "id": "workspace:@demo/lib",
+      "id": "workspace:./packages/lib",
       "kind": "package",
       "label": "@demo/lib"
     },
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "7.0.0"
       },
       "evidence": [
@@ -68,6 +72,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "6.0.0"
       },
       "evidence": [
@@ -83,6 +88,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-odd",
         "version": "3.0.1"
       },
       "evidence": [
@@ -118,11 +124,11 @@
           "source": "packages/app/package.json"
         }
       ],
-      "from": "workspace:@demo/app",
-      "id": "dependency:[\"@demo/app\",\"dependencies\",\"@demo/lib\"]",
+      "from": "workspace:./packages/app",
+      "id": "dependency:[\"./packages/app\",\"dependencies\",\"@demo/lib\"]",
       "kind": "dependencies",
       "label": "workspace:*",
-      "to": "workspace:@demo/lib"
+      "to": "workspace:./packages/lib"
     },
     {
       "confidence": "authoritative",
@@ -137,8 +143,8 @@
           "source": "packages/app/package.json"
         }
       ],
-      "from": "workspace:@demo/app",
-      "id": "dependency:[\"@demo/app\",\"dependencies\",\"is-number\"]",
+      "from": "workspace:./packages/app",
+      "id": "dependency:[\"./packages/app\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "catalog:",
       "to": "package:is-number"
@@ -156,8 +162,8 @@
           "source": "packages/app/package.json"
         }
       ],
-      "from": "workspace:@demo/app",
-      "id": "dependency:[\"@demo/app\",\"dependencies\",\"is-odd\"]",
+      "from": "workspace:./packages/app",
+      "id": "dependency:[\"./packages/app\",\"dependencies\",\"is-odd\"]",
       "kind": "dependencies",
       "label": "catalog:legacy",
       "to": "package:is-odd"
@@ -175,8 +181,8 @@
           "source": "packages/lib/package.json"
         }
       ],
-      "from": "workspace:@demo/lib",
-      "id": "dependency:[\"@demo/lib\",\"dependencies\",\"is-number\"]",
+      "from": "workspace:./packages/lib",
+      "id": "dependency:[\"./packages/lib\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "catalog:default",
       "to": "package:is-number"

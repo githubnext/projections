@@ -80,9 +80,11 @@ example with tests.
     when no anchor checked exists and `present` otherwise.
     `subject_matches_any(globs, files)` checks alternative discovery globs
     (`**/*.csproj`, `**/*.fsproj`), anchoring those that match, or every one
-    when none does. Built-ins check their subject with these, keep
-    `input_exists` for auxiliary inputs, and write `presence` themselves on
-    paths that check no anchor;
+    when none does. `subject_found(anchor, exists)` records an anchor the
+    extractor checked with matching rules of its own (Node's subpath patterns,
+    say). Built-ins check their subject with these, keep `input_exists` for
+    auxiliary inputs, and write `presence` themselves on paths that check no
+    anchor;
   - `scope()`: the scope the runner enforces, if any;
   - `checkout()`: where the project's installed packages are for this run
     (absent under container isolation and for Git objects);
@@ -127,11 +129,17 @@ in the `projections catalog`; other extractors don't need them.
 The runner reads the working tree, and a commit that is the clean `HEAD`, in
 place: `root()` is then the user's checkout, which also holds ignored files
 (`node_modules`, build output, editor files). Read the revision through the
-context: `files()` lists what Git lists (tracked files and untracked ones it
-doesn't ignore), and `read_source` refuses anything else, naming the path, so an
-extraction depends only on the revision. Don't walk `root()` yourself, and don't
-write there: put build output in a `Scratch::temporary` directory, which a
-stopped extraction can't leave in the user's checkout.
+context: `files()` lists the revision's own files, what Git lists for it
+(tracked files and untracked ones it doesn't ignore), and `read_source` refuses
+anything else in a checkout, naming the path, so an extraction depends only on
+the revision. The runner lists those files before any prepare step runs
+(`repository.files`), so `files()` is the same in place, in a workspace and in a
+temporary copy; installed dependencies and generated files are never among them,
+though they stay on disk for tools to read by path. Generated files that are
+input reach the listing only as declared build outputs
+(`repository.buildOutputs`). Don't walk `root()` yourself, and don't write
+there: put build output in a `Scratch::temporary` directory, which a stopped
+extraction can't leave in the user's checkout.
 
 An extractor that only reads files this way can declare `access: Access::Files`.
 The runner then reads commits straight from Git's object store with nothing on

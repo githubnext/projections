@@ -11,6 +11,7 @@ added, removed, upgraded or downgraded, and what pulls them in.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `mix.lock`, `**/mix.lock`
 
 <!-- end generated: facts -->
@@ -74,6 +75,12 @@ toggle **All packages** to expand them.
 {
   "extractor": "mix-dependencies",
   "id": "mix-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Mix dependencies"
 }

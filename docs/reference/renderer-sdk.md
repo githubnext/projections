@@ -533,6 +533,17 @@ type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; sc
 
 The parts of an extraction `isContainment` reads.
 
+### `contextAttribute`
+
+```ts
+contextAttribute: "data-projections-context"
+```
+
+Marks text that describes the view around an item rather than the item: a count of what else the view shows or
+leaves out (`+3 dependents`), which differs between views of one revision as what they show differs. It is not the
+item's change, so the renderer checks that compare an item's text across views (neutral endpoints, unchanged items
+neutral in the diff) leave it out.
+
 ### `createFrame`
 
 ```ts
@@ -926,6 +937,16 @@ Visibility of an item at `local`, its progress through its own comparison
 step's motion (`stepProgress`, which waits out the step's reading lead): a
 removal fades out in the first phase and an addition fades in in the last
 (`stepPhases`).
+
+### `presenceLabel`
+
+```ts
+presenceLabel(presence: Pick<SubjectPresence, "before" | "change"> | undefined): string | undefined
+```
+
+A host's short words for where a view's subject is, naming no file, for a label or the lead of its summary bar:
+`Added in this change`, `Removed in this change`, `Not in either revision` (absent on both sides of a comparison) or
+`Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
 
 ### `Presentation`
 
@@ -1779,8 +1800,9 @@ wrapAttribute: "data-projections-wrap"
 Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
 order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
 check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
-`, . _ / - :` or before a capital inside a camelCase name (the kit's `textBreaks` and `wrapText`), or in an ellipsis
-where the text is cut. HTML text needs no mark: the check finds its line breaks.
+`, . _ / - :`, before a capital inside a camelCase name or before a bracket opening arguments, an index or a
+generic (the kit's `textBreaks` and `wrapText`), or in an ellipsis where the text is cut. HTML text needs no mark:
+the check finds its line breaks.
 
 ### `wrapped`
 
@@ -3246,6 +3268,20 @@ rendererEntrySource(path: string, options: Omit<RendererBuildOptions, "entry" | 
 The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
+
+### `rendererOwnConfigPlugin`
+
+```ts
+rendererOwnConfigPlugin(): Plugin<any>
+```
+
+Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
+draws, and Vite looks for a PostCSS configuration from its root up to the file system's: without this it would load
+the repository's (Tailwind's, say), whose plugins the renderer doesn't install, and fail. PostCSS is configured from
+the renderer's root alone (its own configuration, else none), and `.env` files are read from there, unless the
+renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
+the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
+the build sets its target and transforms with esbuild.
 
 ### `rendererStyleLintPlugin`
 

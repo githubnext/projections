@@ -15,6 +15,7 @@ and which keys or relationships move.
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.cs`
 
 <!-- end generated: facts -->
@@ -45,6 +46,19 @@ the same order `dotnet ef` does:
 2. A context registered in the application's host (for instance with
    `AddDbContext`), built without starting the host.
 3. A `DbContext` type with a public parameterless constructor.
+
+`projections explore` sets `project` to a project holding a design-time factory
+for the context when there is one. When several projects do (one migrations
+project per database provider, say), it proposes the one whose factory needs no
+database server (SQLite), then one that reads no connection string, since
+extraction never provides one, then one that reads a connection string, then one
+that calls `ServerVersion.AutoDetect`, which connects to a live MySQL server.
+When the factory it proposes reads a connection string, the proposal says which
+one and how to set it from where the factory reads it: the environment variable
+to grant in `execution.environment`, or the user secrets id and key to set (and
+`HOME` to grant). Extraction passes a factory no arguments, so for one that
+reads its connection string only from them, the proposal suggests a factory that
+uses SQLite instead.
 
 Use `context` to disambiguate when a step finds more than one context. You can
 also point `factoryType` and `factoryMethod` at your own static factory that

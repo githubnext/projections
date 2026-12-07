@@ -51,7 +51,13 @@ fn top_level(text: &str) -> String {
                 }
             }
             '{' => depth += 1,
-            '}' => depth = depth.saturating_sub(1),
+            '}' => {
+                depth = depth.saturating_sub(1);
+                // What follows a block at the top level starts a statement of its own, as a new line would.
+                if depth == 0 {
+                    outside.push('\n');
+                }
+            }
             _ if depth == 0 => outside.push(character),
             _ => {}
         }
@@ -106,6 +112,8 @@ mod tests {
         assert!(exports(
             "declare const site: 'https://example.com';\nexport interface Node {}\ndeclare module 'kit' {}\n"
         ));
+        // An export after a block on the same line is at the top level.
+        assert!(exports("declare module 'kit' { interface Extra {} } export interface Public {}\n"));
         assert!(!exports(
             "/* export { kit } */\n// export const kit = 1;\ndeclare module 'kit' {\n  export const kit: `${string}}`;\n}\n"
         ));

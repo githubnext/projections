@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
 import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
@@ -112,18 +113,20 @@ async function loadTracked(context: ExtractorContext, files: SourceFiles): Promi
 function programSources(files: SourceFiles, programs: Project['programs']): Project['sources'] {
   const sources: Project['sources'] = []
   const seen = new Set<string>()
-  for (const program of programs) {
-    for (const source of program.getSourceFiles()) {
-      if (
-        seen.has(source.fileName) ||
-        !files.within(source.fileName) ||
-        native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
-      ) {
-        continue
-      }
-      seen.add(source.fileName)
-      if (sourceExtension.test(source.fileName)) sources.push({source, checker: program.getTypeChecker()})
-    }
+  // A file is read with the program it is a root of, such as an entry point's own, whose options are its package's;
+  // any other with the first program that reaches it (a bundle another package's entry point imports, say).
+  const reached = (program: ts.Program) => program.getSourceFiles().map(source => ({source, program}))
+  const roots = programs.flatMap(program =>
+    program
+      .getRootFileNames()
+      .flatMap(name => program.getSourceFile(name) ?? [])
+      .map(source => ({source, program})),
+  )
+  for (const {source, program} of [...roots, ...programs.flatMap(reached)]) {
+    const outside = !files.within(source.fileName) || native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
+    if (seen.has(source.fileName) || outside) continue
+    seen.add(source.fileName)
+    if (sourceExtension.test(source.fileName)) sources.push({source, checker: program.getTypeChecker()})
   }
   if (!sources.length) {
     throw new Error('No TypeScript/JavaScript sources found; provide tracked source files and `inputs.tsconfig` or `inputs.entrypoints`')

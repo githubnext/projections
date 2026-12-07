@@ -1375,11 +1375,12 @@ test("a declaration bundle its tsconfig doesn't include is read apart from the s
     'packages/kit/src/types/ambient.d.ts': ambient,
     'packages/kit/src/exports/public.d.ts': "import '../types/ambient.js';\nexport interface Config { name: string }",
     'packages/kit/src/exports/internal/types.d.ts': 'export type Internal = number;',
-    'packages/kit/types/index.d.ts': `declare module 'kit' {\n  export interface Config { name: string }\n}\n${ambient}`,
+    'packages/kit/types/index.d.ts': `declare module 'kit' {\n  export interface Config { name: string; label: string | null }\n}\n${ambient}`,
     'packages/adapter/package.json': JSON.stringify({name: 'adapter', types: './index.d.ts'}),
+    // Its own entry point included, and without `strict`: kit's bundle, which it imports, is still read with kit's options.
     'packages/adapter/tsconfig.json': JSON.stringify({
-      compilerOptions: {...options, paths: {kit: ['../kit/types/index']}},
-      include: ['index.js'],
+      compilerOptions: {...options, strict: false, paths: {kit: ['../kit/types/index']}},
+      include: ['index.js', 'index.d.ts'],
     }),
     'packages/adapter/index.js': 'export default () => ({name: "adapter"});',
     'packages/adapter/index.d.ts': "import type {Config} from 'kit';\nexport default function adapter(): Config;",
@@ -1397,6 +1398,19 @@ test("a declaration bundle its tsconfig doesn't include is read apart from the s
       entrypoints: [kit, {'.': 'packages/adapter/index.d.ts'}],
     }),
     ['Config', 'Internal', 'default'],
+  )
+  const grouped = await collectTypeScript(
+    await fixture(t, files, 'typescript-public-api', {
+      tsconfigs: ['packages/adapter/tsconfig.json', 'packages/kit/tsconfig.json'],
+      entrypoints: [{'.': 'packages/adapter/index.d.ts'}, kit],
+    }),
+  )
+  assert.equal(
+    stringData(
+      grouped.entities.find(node => node.label === 'label'),
+      'signature',
+    ),
+    'label: null | string',
   )
 })
 test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {

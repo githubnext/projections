@@ -418,9 +418,14 @@
   padding-block: 0;
   text-box: none;
 }
+/*
+ * Fields (`Fields`): names in a column of their own, at most half the list's width, so a name as long as an API's key
+ * (`client_secret_expires_at`) wraps between its words (`Identifier`) instead of pushing its value past the card's edge;
+ * the values take the rest and wrap within it.
+ */
 .pk .pk-fields {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 0 var(--projections-space-2);
   margin: var(--projections-space-1) 0 0;
   padding: 0 var(--projections-space-3);

@@ -1,0 +1,61 @@
+import {expect, test} from '@playwright/test'
+import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
+import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
+
+/**
+ * Entity cards listing their raw data as `Fields`, as the starter renderer draws them: a data key as long as an API's
+ * (`client_secret_expires_at`) wraps between its words beside its value, and nothing in the card is clipped, at full
+ * and phone width, unchanged or in the diff.
+ */
+const kit = fileURLToPath(new URL('../', import.meta.url))
+
+let page: Promise<string> | undefined
+/** The field keys page: the kit's styles and the default light theme's tokens, and `field-keys-page.ts` bundled. */
+function fieldKeysPage() {
+  page ??= (async () => {
+    const built = await build({
+      root: kit,
+      configFile: false,
+      logLevel: 'warn',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        write: false,
+        minify: true,
+        cssCodeSplit: false,
+        lib: {entry: 'browser/field-keys-page.ts', formats: ['iife'], name: 'fieldKeysPage', fileName: () => 'field-keys.js'},
+      },
+    })
+    const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
+    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+    const css = chunks
+      .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
+      .join('\n')
+    const variables = Object.entries(defaultThemeTokens('light'))
+      .map(([name, value]) => `--projections-${name}: ${value};`)
+      .join('\n')
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>:root{${variables}} ${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+  })()
+  return page
+}
+
+for (const diff of [false, true]) {
+  test(`a long data key wraps and nothing in a card is clipped, at every width (${diff ? 'diff' : 'unchanged'})`, async ({
+    page: target,
+  }) => {
+    await target.setContent(await fieldKeysPage())
+    const failures: string[] = []
+    // Every grid of one to four columns, so cards come at every width from a phone's to a wide column's: a card about
+    // 250px wide, with a key of 24 characters, was the one that clipped.
+    for (let width = 280; width <= 1000; width += 8) {
+      await target.evaluate(([marked, size]) => globalThis.showFieldKeys(marked, size), [diff, width] as const)
+      const found = [
+        ...(await target.evaluate(() => globalThis.fieldKeysClipping())),
+        ...(await target.evaluate(() => globalThis.fieldKeysBreaks())).map(item => `breaks inside a word at ${item.text}`),
+        ...(await target.evaluate(() => globalThis.fieldKeysCut())),
+      ]
+      failures.push(...found.map(failure => `${width}px: ${failure}`))
+    }
+    expect(failures).toEqual([])
+  })
+}

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {implicitAny, unresolvedType} from './implicit.js'
+import {implicitAny, implicitDeclaration, unresolvedType} from './implicit.js'
 import type {UntypedModule} from './untyped.js'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
@@ -103,4 +103,16 @@ export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: U
 export function declarationName(node: ts.Node): string {
   const name = ts.forEachChild(node, child => ('name' in node && node.name === child ? child : undefined))
   return name ? name.getText(node.getSourceFile()) : ts.SyntaxKind[node.kind]
+}
+
+/**
+ * Whether the type of a declaration that writes no unresolved name is an implicit `any`: one inferred from a value
+ * (`implicitDeclaration`), never one it annotates, whose error type then comes from elsewhere.
+ */
+export function implicitInference(checker: ts.TypeChecker, frame: ts.Node, untyped: UntypedModule): boolean {
+  if (ts.isTypeNode(frame) || ts.isTypeAliasDeclaration(frame) || ts.isInterfaceDeclaration(frame) || ts.isTypeElement(frame)) return false
+  const annotated =
+    (ts.isFunctionLike(frame) || ts.isVariableDeclaration(frame) || ts.isPropertyDeclaration(frame) || ts.isParameter(frame)) &&
+    frame.type !== undefined
+  return !annotated && implicitDeclaration(checker, frame, untyped)
 }

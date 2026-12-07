@@ -60,8 +60,10 @@ the file and line that write it, since TypeScript reports no error for one in a
 declaration file it skips under `skipLibCheck`. A type is unresolved when the
 checker can't resolve its name or module; without `noImplicitAny`, a name
 imported from a module that resolves to JavaScript without declarations is
-`any`, as TypeScript types it. Other errors don't reach the API's types; they
-are printed as a warning and listed in `metadata.limitations`. When
+`any`, as TypeScript types it, and so is an inferred type that indexes a type
+with no index signature for the key, which TypeScript reports only under
+`noImplicitAny` (TS7053). Other errors don't reach the API's types; they are
+printed as a warning and listed in `metadata.limitations`. When
 `inputs.tsconfig` is omitted, each entry point is checked under the nearest
 `tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
 default options if there is none. A tsconfig inside a package selects only that

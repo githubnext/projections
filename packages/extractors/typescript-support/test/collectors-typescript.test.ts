@@ -632,6 +632,25 @@ test('a bundle of ambient module declarations, as dts-buddy writes, gives each s
   await assert.rejects(
     labels({...files, 'types/index.d.ts': bundle({bundle: ['export const main: number;']})}),
     /\x60types\/index\.d\.ts\x60 declares \x60bundle\x60, but not \x60bundle\/compiler\x60, the module its subpath \x60\.\/compiler\x60 stands for/u,
+  ) // Read with the package's tsconfig, which leaves the bundle out but includes the ambient declarations it is built
+  // from, the bundle stands for them: they would declare its modules twice (TS6200).
+  const tsconfig = JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, include: ['src']})
+  assert.deepEqual(
+    await labels(
+      {
+        ...files,
+        'tsconfig.json': tsconfig,
+        'src/ambient.d.ts':
+          "declare module 'bundle' {\n  export interface Component { destroy(): void }\n  export const mount: unknown;\n}",
+        'src/globals.d.ts': 'declare const VERSION: string;',
+        'src/internal.d.ts': 'export type Internal = number;',
+      },
+      {
+        tsconfig: 'tsconfig.json',
+        entrypoints: {'.': 'types/index.d.ts', './compiler': 'types/index.d.ts', './internal': 'src/internal.d.ts'},
+      },
+    ),
+    [...expected, './internal Internal: type Internal = number'].toSorted(),
   )
 })
 test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved', async t => {
@@ -707,6 +726,33 @@ test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`
     collect({...files, 'tsconfig.json': JSON.stringify({compilerOptions: {...options, noImplicitAny: true}, include: ['src']})}),
     /TS7016/u,
   )
+})
+test('without `noImplicitAny`, indexing a type that has no index signature is `any`', async t => {
+  const options = {strict: false, noImplicitAny: false, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
+  const source = [
+    'export class Context<T = unknown[]> {',
+    '  constructor(protected readonly args: T) {}',
+    '  getArg(index: number) { return this.args[index]; }',
+    '}',
+  ].join('\n')
+  const collect = async (compilerOptions: Json): Promise<Extraction> =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': source, 'tsconfig.json': JSON.stringify({compilerOptions, include: ['index.ts']})},
+        'typescript-public-api',
+      ),
+    )
+  const state = await collect(options)
+  assert.match(
+    stringData(
+      state.entities.find(node => node.label === 'getArg'),
+      'signature',
+    ),
+    /getArg"?\(index: number\): any$/u,
+  )
+  // With it, the compiler reports the index (TS7053).
+  await assert.rejects(collect({...options, noImplicitAny: true}), /TS7053/u)
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
   const context = await fixture(
@@ -1113,6 +1159,33 @@ test('a monorepo: workspace symlinks are followed and only the selected packages
   const both = structuredClone(context)
   both.input.projection.definition.inputs = {entrypoints: {'.': 'examples/one/index.ts', './two': 'examples/two/index.ts'}}
   await assert.rejects(collectTypeScript(both), /Duplicate package name \x60example\x60/u)
+})
+test('grouped packages are each checked under their own tsconfig, even one whose `include` leaves out the entry point', async t => {
+  const compilerOptions = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler', noEmit: true}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true, workspaces: ['packages/*']}),
+      'packages/plain/package.json': JSON.stringify({name: '@acme/plain', types: './index.d.ts'}),
+      'packages/plain/tsconfig.json': JSON.stringify({compilerOptions, include: ['**/*.js']}),
+      'packages/plain/index.d.ts': 'export declare const plain: number;',
+      // Declarations the compiler skips only under this package's own `skipLibCheck`.
+      'packages/lenient/package.json': JSON.stringify({name: '@acme/lenient', types: './index.d.ts'}),
+      'packages/lenient/tsconfig.json': JSON.stringify({compilerOptions: {...compilerOptions, skipLibCheck: true}, include: ['index.js']}),
+      'packages/lenient/index.d.ts': [
+        'export declare function run(): number;',
+        'interface Merged { value: string }',
+        'interface Merged { value: number }',
+      ].join('\n'),
+    },
+    'typescript-public-api',
+    {
+      entrypoints: [{'.': 'packages/plain/index.d.ts'}, {'.': 'packages/lenient/index.d.ts'}],
+      tsconfigs: ['packages/plain/tsconfig.json', 'packages/lenient/tsconfig.json'],
+    },
+  )
+  const state = await collectTypeScript(context)
+  assert.ok(['plain', 'run'].every(label => state.entities.some(node => node.label === label)))
 })
 test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {
   const compilerOptions = {

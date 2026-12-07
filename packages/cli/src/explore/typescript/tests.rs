@@ -918,3 +918,34 @@ fn a_sample_named_after_a_package_never_stands_for_it() {
         "{message}"
     );
 }
+
+#[test]
+fn a_subpath_its_declaration_bundle_declares_no_module_for_is_left_out() {
+    // A bundle of ambient module declarations, as dts-buddy writes, that every subpath's types name.
+    let (root, files) = repository(&[
+        (
+            "kit/package.json",
+            r#"{"name": "kit", "exports": {
+                ".": {"types": "./types/index.d.ts", "import": "./src/index.js"},
+                "./node": {"types": "./types/index.d.ts", "import": "./src/node.js"},
+                "./internal": {"types": "./types/index.d.ts", "import": "./src/internal.js"},
+                "./internal/types": {"types": "./src/internal/types.d.ts"}}}"#,
+        ),
+        ("kit/tsconfig.json", r#"{"include": ["src"]}"#),
+        (
+            "kit/types/index.d.ts",
+            "declare module 'kit' {\n  export const kit: number;\n}\n\ndeclare module 'kit/node' {\n  export const node: number;\n}\n",
+        ),
+        ("kit/src/index.js", "export const kit = 1;"),
+        ("kit/src/node.js", "export const node = 1;"),
+        ("kit/src/internal.js", "export const internal = 1;"),
+        ("kit/src/internal/types.d.ts", "export type Internal = number;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["needs"], json!([]), "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".": "kit/types/index.d.ts", "./node": "kit/types/index.d.ts", "./internal/types": "kit/src/internal/types.d.ts"})
+    );
+}

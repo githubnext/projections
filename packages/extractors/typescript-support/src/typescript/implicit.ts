@@ -61,9 +61,26 @@ function untypedName(checker: ts.TypeChecker, name: ts.Node, untyped: UntypedMod
   return declaration.initializer !== undefined && untypedValue(checker, declaration.initializer, untyped, seen)
 }
 
-/** Whether a value's type comes from an untyped module: a name from one, a member of it, or what calling it gives. */
+/**
+ * Whether an element access is an implicit `any` because what it indexes has no index signature for its key
+ * (`this.args[index]` of an unconstrained `T`), which `noImplicitAny` reports (TS7053). The checker gives it its error
+ * type, but when what it indexes and the key both resolve, nothing else can have failed.
+ */
+function implicitIndex(checker: ts.TypeChecker, expression: ts.ElementAccessExpression): boolean {
+  return (
+    unresolvedType(checker.getTypeAtLocation(expression)) &&
+    !unresolvedType(checker.getTypeAtLocation(expression.expression)) &&
+    !unresolvedType(checker.getTypeAtLocation(expression.argumentExpression))
+  )
+}
+
+/**
+ * Whether a value's type is an implicit `any`: a name from an untyped module, a member of it, what calling it gives,
+ * or an element access the type it indexes has no index signature for.
+ */
 function untypedValue(checker: ts.TypeChecker, expression: ts.Expression, untyped: UntypedModule, seen: Set<ts.Node>): boolean {
   if (ts.isIdentifier(expression)) return untypedName(checker, expression, untyped, seen)
+  if (ts.isElementAccessExpression(expression) && implicitIndex(checker, expression)) return true
   if (
     ts.isParenthesizedExpression(expression) ||
     ts.isAsExpression(expression) ||

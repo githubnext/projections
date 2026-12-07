@@ -37,6 +37,10 @@ function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): st
 /** Whether a source declares globals other files use without importing it: a declaration file, or `declare global`. */
 const ambient = (file: string, text: string | undefined): boolean => /\.d\.[cm]?ts$/u.test(file) || /\bdeclare\s+global\b/u.test(text ?? '')
 
+/** The modules a source declares ambiently: `declare module "pkg/sub" { … }`, as a bundle of declarations does. */
+const declaredModules = (text: string | undefined): string[] =>
+  [...(text ?? '').matchAll(/^\s*declare\s+module\s+['"]([^'"]+)['"]/gmu)].flatMap(match => (match[1] ? [match[1]] : []))
+
 /**
  * A composite project's options without `composite`: nothing is emitted, so it need not list every file its roots
  * reach (TS6307). What `composite` implies stays: declarations, which options such as `declarationMap` require, and
@@ -65,21 +69,44 @@ const defaults = (): ts.CompilerOptions => ({
  * whose dependencies may not be installed, are neither parsed nor checked. Its
  * ambient declarations (a `deno.d.ts`) stay, since what they declare is used
  * without an import. With `owners`, an entry point belongs to its own tsconfig
- * only, and one without (or outside what its tsconfig includes) gets the default
- * options; without, an entry point no configuration covers takes the first one's.
+ * only, and one without (or outside what its tsconfig includes, unless `adopt`)
+ * gets the default options; without, an entry point no configuration covers
+ * takes the first one's. With `adopt`, a selected tsconfig checks the entry
+ * points it owns even where its `include` leaves them out, as a package's
+ * tsconfig may leave out its hand-written declarations.
  */
-function scopeToEntries(result: Configuration[], entries: string[], texts: Map<string, string>, owners?: Map<string, string>): void {
+function scopeToEntries(
+  result: Configuration[],
+  entries: string[],
+  texts: Map<string, string>,
+  owners?: Map<string, string>,
+  adopt = false,
+): void {
   const covered = new Set<string>()
   for (const configuration of result) {
     const files = new Set(configuration.roots.map(file => path.resolve(file)))
-    const own = entries.filter(file => files.has(file) && (!owners || owners.get(file) === configuration.origin))
+    const owned = (file: string): boolean => owners?.get(file) === configuration.origin
+    const own = entries.filter(file => (adopt && owners?.has(file) ? owned(file) : files.has(file) && (!owners || owned(file))))
     configuration.roots = own.length ? [...own, ...[...files].filter(file => !own.includes(file) && ambient(file, texts.get(file)))] : []
     for (const file of own) covered.add(file)
   }
   const uncovered = entries.filter(file => !covered.has(file))
-  if (!uncovered.length) return
-  if (owners || !result[0]) result.push({origin: '', roots: uncovered, options: defaults(), references: []})
-  else result[0].roots.push(...uncovered)
+  const [first] = result
+  if (uncovered.length && (!first || (owners && !adopt))) {
+    result.push({origin: '', roots: uncovered, options: defaults(), references: []})
+  } else if (first) {
+    first.roots.push(...uncovered)
+  }
+  // A bundle of declarations (dts-buddy's) is built from the ambient declarations that declare its modules, which
+  // would declare them twice (TS6200): they are left out of a program it is an entry point of.
+  const entrySet = new Set(entries)
+  for (const configuration of result) {
+    const bundled = new Set(configuration.roots.filter(file => entrySet.has(file)).flatMap(file => declaredModules(texts.get(file))))
+    if (!bundled.size) continue
+    configuration.roots = configuration.roots.filter(
+      file => entrySet.has(file) || !declaredModules(texts.get(file)).some(name => bundled.has(name)),
+    )
+  }
 }
 
 /**
@@ -94,6 +121,7 @@ function configurations(
   entryFiles: string[],
   diagnostics: ts.Diagnostic[],
   owners?: Map<string, string>,
+  adopt = false,
 ) {
   const {root, texts, aliases, within} = files
   const result: Configuration[] = []
@@ -127,6 +155,7 @@ function configurations(
       entryFiles.map(file => path.resolve(root, file)),
       texts,
       owners,
+      adopt,
     )
   }
   if (!configs.length) {
@@ -155,6 +184,7 @@ export async function buildPrograms(
   configs: string[],
   entryFiles: string[],
   owners?: Map<string, string>,
+  adopt = false,
 ): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]}> {
   // Loaded texts never change, so each configuration parses (and binds) a file once
   // across resolution passes, as the language service's document registry does.
@@ -166,7 +196,7 @@ export async function buildPrograms(
   for (let iteration = 0; iteration < 64; iteration++) {
     files.clearRequests()
     diagnostics = []
-    programs = configurations(files, hosts, configs, entryFiles, diagnostics, owners)
+    programs = configurations(files, hosts, configs, entryFiles, diagnostics, owners, adopt)
       .filter(configuration => configuration.roots.length)
       .map(configuration => {
         const key = JSON.stringify(configuration.options)

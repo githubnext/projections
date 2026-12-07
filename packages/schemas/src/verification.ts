@@ -5,16 +5,13 @@ import type {VerificationResult, VerificationViolation} from './typebox/verifica
 
 /**
  * An exception that keeps its rule from passing though nothing violates it: `stale` (it matches no violation),
- * `moved` (stale, but it names items the extraction declares renamed, and recording moves it with its reason) or
- * `loose` (its budget is above the violations it covers).
+ * `moved` (stale, but it names items the extraction declares renamed, and recording moves it with its reason, each
+ * renamed ID to its current one in `renames`) or `loose` (its budget is above the violations it covers). `exception`
+ * is its JSON pointer in the rules file.
  */
-export interface ExceptionFinding {
-  /** The exception's JSON pointer in the rules file. */
-  exception: string
-  problem: 'stale' | 'moved' | 'loose'
-  /** For a moved exception, each renamed ID to its current one. */
-  renames?: Record<string, string>
-}
+export type ExceptionFinding =
+  | {exception: string; problem: 'stale' | 'loose'}
+  | {exception: string; problem: 'moved'; renames: Record<string, string>}
 
 /** Formats an ID, pointer or command for the surface: as code in Markdown, as it is in plain text. */
 export type Code = (text: string) => string
@@ -37,7 +34,7 @@ export function exceptionFindings(
 /** What to do about an exception finding, as a sentence. */
 export function exceptionAdvice(finding: ExceptionFinding, code: Code = plain): string {
   if (finding.problem === 'moved') {
-    const renames = Object.entries(finding.renames ?? {})
+    const renames = Object.entries(finding.renames)
       .map(([from, to]) => `${code(from)} → ${code(to)}`)
       .join(', ')
     return `The exception at ${code(finding.exception)} names items the extraction declares renamed (${renames}); ${code(record)} moves it, keeping its reason.`

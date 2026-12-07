@@ -44,9 +44,7 @@ export interface UnjudgedRule {
  * it: `stale` (it matches no violation), `moved` (it names items the extraction declares renamed, and
  * `projections enforce --record` moves it) or `loose` (its budget is above the violations it covers).
  */
-export interface ExceptionProblem extends ExceptionFinding {
-  rule: string
-}
+export type ExceptionProblem = ExceptionFinding & {rule: string}
 
 /** A verification document, read for the host's surfaces. */
 export interface VerificationView {

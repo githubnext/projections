@@ -48,11 +48,12 @@ const record = 'projections enforce --record'
 
 /** A rule's stale, moved and loose exceptions: `{exception, problem, renames?}`, in the order the result lists them. */
 export function exceptionFindings(result) {
-  const stale = result.staleExceptions.map(exception => {
-    const renames = result.movedExceptions.find(moved => moved.exception === exception)?.renames
+  // Unlike the shared reading, this one tolerates a document whose lists are missing: it reads artifacts other CLIs made.
+  const stale = (result.staleExceptions ?? []).map(exception => {
+    const renames = (result.movedExceptions ?? []).find(moved => moved.exception === exception)?.renames
     return renames ? {exception, problem: 'moved', renames} : {exception, problem: 'stale'}
   })
-  const loose = result.looseExceptions.map(exception => ({exception, problem: 'loose'}))
+  const loose = (result.looseExceptions ?? []).map(exception => ({exception, problem: 'loose'}))
   return [...stale, ...loose]
 }
 
@@ -72,7 +73,7 @@ export function exceptionAdvice(finding, code = plain) {
 
 /** A rule's violations no exception accepts. */
 export function unexceptedViolations(result) {
-  return result.violations.filter(violation => violation.exception === undefined)
+  return (result.violations ?? []).filter(violation => violation.exception === undefined)
 }
 
 /** Why the exception that matched a violation didn't accept it, as a sentence; none when no exception matched it. */

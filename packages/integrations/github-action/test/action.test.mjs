@@ -1212,6 +1212,8 @@ test('the Action reads a verification as @githubnext/projections-schemas does, o
   const code = text => `\`${text}\``
   const results = Object.values(madeVerifications).flatMap(document => document.results)
   assert.ok(results.some(result => result.movedExceptions.length) && results.some(result => result.looseExceptions.length))
+  // Unlike the shared reading, the Action's tolerates a result whose lists are missing.
+  assert.deepEqual([action.exceptionFindings({}), action.unexceptedViolations({})], [[], []])
   for (const result of results) {
     assert.deepEqual(action.exceptionFindings(result), shared.exceptionFindings(result), result.rule)
     for (const finding of shared.exceptionFindings(result)) {

@@ -4,7 +4,7 @@
 use super::Mapper;
 use super::options::Options;
 use crate::resource::{self, Resource};
-use crate::scope::{Level, join_name, join_path};
+use crate::scope::{Constraint, Level, join_name, join_path};
 use anyhow::Result;
 use projections_extractor_ruby_support::{Call, Expr, Stmt};
 use std::rc::Rc;
@@ -156,6 +156,25 @@ impl Mapper<'_> {
         frame.path = join_path(&frame.path, &path);
         if level == Level::Nested {
             frame.as_ = Some(join_name(frame.as_.as_deref(), resource.member_name()));
+            // `Resources#nested_options`: a regular expression the resource's parameter must match constrains the
+            // parent's parameter in its nested routes too (`:post_id` for `:id`).
+            let param = frame
+                .constraints
+                .iter()
+                .rev()
+                .find(|constraint| constraint.key.as_deref() == Some(resource.param.as_str()))
+                .filter(|constraint| constraint.regexp)
+                .cloned();
+            if let Some(constraint) = param {
+                let nested = resource.nested_param();
+                let value = constraint.text.split_once(": ").map_or("", |(_, value)| value);
+                frame.constraints.push(Constraint {
+                    text: format!("{nested}: {value}"),
+                    key: Some(nested),
+                    regexp: true,
+                    own: constraint.own,
+                });
+            }
         }
         self.within(frame, body)
     }

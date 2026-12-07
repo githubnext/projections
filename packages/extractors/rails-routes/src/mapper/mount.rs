@@ -2,8 +2,9 @@
 
 use super::Mapper;
 use super::Route;
+use super::applied::applied;
 use super::matching::word_path;
-use super::options::{Options, entries};
+use super::options::{Options, constraints};
 use crate::scope::normalize_path;
 use anyhow::Result;
 use projections_extractor_ruby_support::{Call, Expr, Kind};
@@ -61,12 +62,8 @@ impl Mapper<'_> {
         if let Some(name) = &name {
             self.names.insert(name.clone());
         }
-        let mut constraints = frame.constraints.clone();
-        let mut own_constraints = frame.own.clone();
-        if let Some(value) = options.get("constraints") {
-            constraints.extend(entries(value));
-            own_constraints.extend(entries(value));
-        }
+        let declared = options.get("constraints").map(constraints).unwrap_or_default();
+        let applied = applied(&frame, &declared, &path);
         self.routes.push(Route {
             verbs: vec!["ANY".into()],
             pattern: path.clone(),
@@ -75,14 +72,14 @@ impl Mapper<'_> {
             action: None,
             endpoint: Some(app.text.clone()),
             name,
-            constraints,
-            own_constraints,
+            constraints: applied.constraints,
+            listed_constraints: applied.listed,
             defaults: frame.defaults.clone(),
             conditions: frame.conditions.clone(),
             mount: true,
             source: self.source.clone(),
             line: expr.line,
-            scope: frame.scope.clone(),
+            scope: applied.scope,
         });
         Ok(())
     }

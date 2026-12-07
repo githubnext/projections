@@ -206,7 +206,9 @@ Build the bundle before the tests. The checks:
   below; text in SVG, and a box stretched by its row past its own line (a line
   number beside a wrapped line), aren't labels. The kit's `pk-label` passes it.
   A box with text in several sizes is centred on its main text, its largest
-  capitals. Checked at full width in the diff (or the extraction).
+  capitals; text in a `pk-label` smaller than the label's own font (a muted
+  lead-in, an identifier) is measured by the capitals the label centres, its
+  own. Checked at full width in the diff (or the extraction).
 - `centred-pixels`: A painted box centred in a bar, chip or button (an icon, a
   pill, a mark) sits at equal, whole-pixel gaps either side; a half pixel either
   side, or one more on one side, is drawn unevenly once snapped. Room is whole
@@ -226,6 +228,10 @@ Build the bundle before the tests. The checks:
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
+- `label-lines`: A name in a description list (a `dt`, as the kit's `Field` and
+  `Fact` draw theirs) drawn beside its value is on the value's first line, so a
+  value that wraps never reads as the row above's. Checked where `text-breaks`
+  is.
 - `link-routes`: Every link a renderer routes between cards (marked
   `data-projections-route`, as the kit's graph canvas marks every relationship
   it draws) goes around the cards in its way. When none can, the renderer draws

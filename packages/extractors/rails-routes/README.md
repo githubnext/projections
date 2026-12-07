@@ -89,17 +89,30 @@ guessed:
   `web/`), so IDs order routes by path; its label is `GET /photos/:id`. Data:
   `signature`, `verbs` (`ANY` for `via: :all`), `path`, `pattern` (as
   `bin/rails routes` prints it, with `(.:format)`), `controller`, `action`,
-  `endpoint`, `name`, `constraints` (its own and its resource's), `defaults`,
-  `conditions` and `scope` (its constraining scope's ID, or `null`).
+  `endpoint`, `name`, `constraints`, `defaults`, `conditions` and `scope`.
+  `constraints` holds the constraints Rails applies to it, as
+  `ActionDispatch::Routing::Mapper::Mapping` splits them: first the requirement
+  of each of its segments (`id: /\d+/` for `:id`), in path order, wherever it's
+  declared, then the request constraints it or its resource declares (a request
+  attribute such as `subdomain`, `host` or `format`, or a constraint object). A
+  key for a segment the route doesn't have is dropped, as Rails drops it. A
+  nested resource's routes take a regular expression its parent's parameter must
+  match for their parent segment (`post_id: /\d+/` for
+  `resources :posts, constraints: { id: /\d+/ }`). `scope` is the ID of the
+  innermost scope that gives it request constraints, or `null`.
 - `mount`: identified by application and path (`mount:/sidekiq`); its label is
   the path. Data as a route's, with the application in `endpoint`.
 - `scope`: a `scope`, `namespace`, `controller` or `constraints` block that
   gives the routes inside it constraints, identified by application and path
   (`scope:/admin`; `scope:/admin #2` for the second declared at that path); its
   label is the path. Data: `signature` (`constraints subdomain: "admin"`),
-  `path`, `constraints` (those it adds) and `scope` (the constrained scope it is
-  in, or `null`). They're recorded here rather than on each route, so changing
-  one modifies the scope alone, not the routes or scopes inside it.
+  `path`, `constraints` (those it adds, as written) and `scope` (the constrained
+  scope it is in, or `null`). Its request constraints are recorded here rather
+  than on each route, so changing one modifies the scope alone, not the routes
+  or scopes inside it. A requirement it gives a segment is also listed on each
+  route with that segment, so changing it modifies the scope and those routes,
+  and moving an identical requirement between the block and a route or resource
+  modifies neither route.
 - `unresolved`: identified by application, file and first line of source. Data:
   `signature` (the reason), `text`, `reason`, `conditions`.
 

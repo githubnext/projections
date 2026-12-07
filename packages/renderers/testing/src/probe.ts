@@ -17,6 +17,7 @@ import {
   wordBreaks,
   kindLineCuts,
   changedValues,
+  labelLines,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -91,6 +92,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   textBreaks: () => wordBreaks(),
   kindLines: () => kindLineCuts(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
+  labelLines: () => labelLines(),
 }
 
 declare global {

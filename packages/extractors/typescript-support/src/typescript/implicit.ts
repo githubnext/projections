@@ -2,10 +2,9 @@
 // is an implicit `any`, as TypeScript types it without `noImplicitAny`.
 import ts from 'typescript'
 import type {UntypedModule} from './untyped.js'
+import {implicitIndex, unresolvedType} from './errors.js'
 
-/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
-export const unresolvedType = (value: ts.Type): boolean =>
-  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+export {unresolvedType}
 
 /** The module specifier an alias imports from: `import`, `import x = require()`, or a JavaScript `require()`. */
 function importedFrom(declaration: ts.Node): ts.StringLiteralLike | undefined {
@@ -61,9 +60,13 @@ function untypedName(checker: ts.TypeChecker, name: ts.Node, untyped: UntypedMod
   return declaration.initializer !== undefined && untypedValue(checker, declaration.initializer, untyped, seen)
 }
 
-/** Whether a value's type comes from an untyped module: a name from one, a member of it, or what calling it gives. */
+/**
+ * Whether a value's type is an implicit `any`: a name from an untyped module, a member of it, what calling it gives,
+ * or an element access the type it indexes has no index signature for.
+ */
 function untypedValue(checker: ts.TypeChecker, expression: ts.Expression, untyped: UntypedModule, seen: Set<ts.Node>): boolean {
   if (ts.isIdentifier(expression)) return untypedName(checker, expression, untyped, seen)
+  if (ts.isElementAccessExpression(expression) && implicitIndex(checker, expression)) return true
   if (
     ts.isParenthesizedExpression(expression) ||
     ts.isAsExpression(expression) ||

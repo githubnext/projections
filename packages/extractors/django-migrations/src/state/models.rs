@@ -2,6 +2,7 @@
 
 use super::{Item, Model, Op, Origin, State, calls, field_of, reference, text, together};
 use crate::python::Expr;
+use crate::swappable::swappable_setting;
 
 impl State {
     pub(super) fn create_model(&mut self, op: Op) {
@@ -31,7 +32,7 @@ impl State {
             tablespace: text(option("db_tablespace")),
             managed: option("managed").and_then(Expr::as_bool).unwrap_or(true),
             proxy: option("proxy").and_then(Expr::as_bool).unwrap_or(false),
-            swappable: text(option("swappable")),
+            swappable: option("swappable").and_then(|value| text(Some(value)).or_else(|| swappable_setting(value))),
             order_with_respect_to: text(option("order_with_respect_to")),
             unique_together: together(option("unique_together"))
                 .into_iter()

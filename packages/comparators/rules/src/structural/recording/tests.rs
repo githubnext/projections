@@ -192,6 +192,9 @@ fn recording_refuses_a_partially_covered_or_erring_evaluation() {
     assert!(record(RULES, &erring, Completeness::default(), None, false).is_err());
 }
 
+// The renamed-item, flow-entry, cycle-members and same-identity-version tests below are #619's
+// (packages/cli/src/record/tests.rs), adapted from hand-written verification JSON to extractions the evaluator judges.
+
 /// One `never` rule whose only entry the extraction declares renamed, `workspace:old` to `workspace:new`.
 const RENAMED_ENDS: &str = "format: projections.rules
 version: 0
@@ -217,11 +220,7 @@ fn renamed_ends(relationships: &[(&str, &str)]) -> Value {
 
 #[test]
 fn recording_with_add_adds_a_new_violation_on_a_renamed_item_beside_the_moved_entry() {
-    let recording = recorded(
-        RENAMED_ENDS,
-        &renamed_ends(&[("workspace:new", "e"), ("workspace:new", "z")]),
-        true,
-    );
+    let recording = recorded(RENAMED_ENDS, &renamed_ends(&[("workspace:new", "e"), ("workspace:new", "z")]), true);
     assert_eq!((recording.removed, recording.moved, recording.added), (0, 1, 1));
     assert!(
         recording.text.ends_with(
@@ -241,14 +240,12 @@ fn recording_with_add_adds_a_new_violation_on_a_renamed_item_beside_the_moved_en
 #[test]
 fn recording_with_add_adds_a_new_violation_whose_target_is_a_renamed_item() {
     // The renamed ID as another violation's `to` doesn't make the moved entry cover it.
-    let recording = recorded(
-        RENAMED_ENDS,
-        &renamed_ends(&[("workspace:new", "e"), ("z", "workspace:new")]),
-        true,
-    );
+    let recording = recorded(RENAMED_ENDS, &renamed_ends(&[("workspace:new", "e"), ("z", "workspace:new")]), true);
     assert_eq!((recording.moved, recording.added), (1, 1));
     assert!(
-        recording.text.ends_with("      - from: z\n        to: workspace:new\n        reason: ''\n"),
+        recording
+            .text
+            .ends_with("      - from: z\n        to: workspace:new\n        reason: ''\n"),
         "{}",
         recording.text
     );

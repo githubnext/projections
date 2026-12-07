@@ -8,7 +8,7 @@ mod expr;
 mod method;
 
 use crate::lexer::Token;
-pub(crate) use brackets::{closing, find, split};
+pub(crate) use brackets::{closing, find, parameters, split};
 pub(crate) use expr::{Arg, Expr, expression};
 pub(crate) use method::{Body, Method, Parameter, extension_receiver, method, primary_constructor};
 
@@ -98,14 +98,15 @@ fn expression_brace(head: &[Token]) -> bool {
         return true;
     }
     let mut depth = 0usize;
-    for token in head {
+    for (index, token) in head.iter().enumerate() {
         if token.is("(") || token.is("[") {
             depth += 1;
         } else if token.is(")") || token.is("]") {
             depth = depth.saturating_sub(1);
         } else if depth == 0 && token.keyword("where") {
-            // A generic declaration's constraints (`where T : IProjectMetadata, new()`) end its head.
-            return false;
+            // A generic declaration's constraints (`where T : IProjectMetadata, new()`): its body is a block, unless
+            // it is an expression body (`=> new Services { … }`).
+            return head[index..].iter().any(|t| t.is("=>"));
         } else if depth == 0
             && (["=", "=>", "??=", "+=", "-=", "??"].iter().any(|op| token.is(op))
                 || token.keyword("new")

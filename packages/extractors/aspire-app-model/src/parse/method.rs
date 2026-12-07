@@ -1,7 +1,7 @@
 //! Method declarations: the helpers an AppHost calls, and its `Main`.
 
 use super::Expr;
-use super::{Item, closing, expression, find, split};
+use super::{Item, closing, expression, find, parameters, split};
 use crate::lexer::{Kind, Token};
 
 /// A method declaration: its name, parameters and body (a block's items, or an expression body).
@@ -104,7 +104,7 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
     let parameters = if close == open + 1 {
         Vec::new()
     } else {
-        split(&head[open + 1..close], ",").into_iter().filter_map(parameter).collect()
+        parameters(&head[open + 1..close]).into_iter().filter_map(parameter).collect()
     };
     let returns_void = before.iter().any(|t| t.keyword("void")) || before.last().is_some_and(|t| t.keyword("Task"));
     let rest = &head[close + 1..];
@@ -193,7 +193,7 @@ pub(crate) fn primary_constructor(head: &[Token]) -> Option<(String, Vec<String>
         return None;
     }
     let close = closing(head, index)?;
-    let parameters = split(&head[index + 1..close], ",")
+    let parameters = parameters(&head[index + 1..close])
         .into_iter()
         .filter_map(parameter)
         .map(|parameter| parameter.name)

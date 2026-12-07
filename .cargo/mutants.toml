@@ -47,6 +47,9 @@ exclude_re = [
   # pairs the file's own identity passes made, whose items are two-sided while
   # the baseline had those IDs as one-sided additions and removals.
   '^packages/comparators/rules/src/steps\.rs:\d+:\d+: replace && with \|\| in rebase$',
+  # Compiled only without the `editing` feature, which this configuration turns
+  # on, so no test here runs it; the editing build's `placeholder` is tested.
+  "^packages/comparators/rules/src/rules/reader\\.rs:136:9: replace Reader<'_>::placeholder -> Option<Expression> with Some\\(Default::default\\(\\)\\)$",
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',

@@ -8,7 +8,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use projections_rules_yaml::{Document, Position, Style};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What recording changed, for the command's report.
@@ -226,16 +226,20 @@ pub fn record(text: &str, verification: &Value, extractor: Option<(&str, &str)>,
             if let Some(renames) = moved.get(pointer) {
                 {
                     recorded.moved += 1;
+                    let keys = moved_keys(document.value.pointer(pointer).context("moved entry")?, renames);
                     for path in document.positions.keys() {
                         let Some(key) = path.strip_prefix(&format!("{pointer}/")) else {
                             continue;
                         };
-                        if !(["from", "to", "entity"].contains(&key) || key.starts_with("members/")) {
-                            continue;
-                        }
-                        let current = document.value.pointer(path).and_then(Value::as_str).unwrap_or_default();
-                        if let Some(renamed) = renames.get(current) {
-                            writer.replace(path, renamed)?;
+                        let wanted = match key.strip_prefix("members/") {
+                            Some(index) => index.parse::<usize>().ok().and_then(|index| keys.get("members")?.get(index)),
+                            None if ["from", "to", "entity"].contains(&key) => keys.get(key),
+                            None => None,
+                        };
+                        if let Some(wanted) = wanted
+                            && document.value.pointer(path) != Some(wanted)
+                        {
+                            writer.replace(path, wanted)?;
                         }
                     }
                 }
@@ -290,6 +294,13 @@ pub fn record(text: &str, verification: &Value, extractor: Option<(&str, &str)>,
             }
         }
         if add && result["takesExceptions"] == true {
+            let moved: Vec<(Map<String, Value>, bool)> = moved
+                .iter()
+                .filter_map(|(pointer, renames)| {
+                    let entry = document.value.pointer(pointer)?;
+                    Some((moved_keys(entry, renames), entry.get("max").is_some()))
+                })
+                .collect();
             let fresh: Vec<&&Value> = unmatched
                 .iter()
                 .filter(|violation| violation.get("rejectedBy").is_none() && !moved_covers(&moved, violation))
@@ -327,22 +338,42 @@ pub fn record(text: &str, verification: &Value, extractor: Option<(&str, &str)>,
     Ok(recorded)
 }
 
-/// Whether a moved entry will cover this violation once moved.
-fn moved_covers(moved: &BTreeMap<&str, &serde_json::Map<String, Value>>, violation: &Value) -> bool {
-    moved.values().any(|renames| {
-        ["from", "to", "entity"].iter().any(|key| {
-            violation[*key]
-                .as_str()
-                .is_some_and(|id| renames.values().any(|renamed| renamed == id))
-        })
+/// The keys an entry names its violations by.
+const KEYS: [&str; 6] = ["from", "to", "entity", "field", "value", "members"];
+
+/// A moved entry's keys once moved: each renamed ID replaced, and `members` sorted again, as the evaluator reads them.
+fn moved_keys(entry: &Value, renames: &Map<String, Value>) -> Map<String, Value> {
+    let rename = |id: &Value| id.as_str().and_then(|id| renames.get(id)).unwrap_or(id).clone();
+    let mut keys = Map::new();
+    for key in KEYS {
+        let Some(value) = entry.get(key) else { continue };
+        let value = match (key, value) {
+            ("from" | "to" | "entity", _) => rename(value),
+            ("members", Value::Array(members)) => {
+                let mut members: Vec<Value> = members.iter().map(rename).collect();
+                members.sort_by(|a, b| projections_engine::utf16_cmp(a.as_str().unwrap_or_default(), b.as_str().unwrap_or_default()));
+                Value::Array(members)
+            }
+            _ => value.clone(),
+        };
+        keys.insert(key.to_owned(), value);
+    }
+    keys
+}
+
+/// Whether a moved entry, `(keys, has a budget)`, will match this violation once moved: on every key the entry
+/// names, and for an exact entry, on every key the violation has.
+fn moved_covers(moved: &[(Map<String, Value>, bool)], violation: &Value) -> bool {
+    moved.iter().any(|(keys, budget)| {
+        keys.iter().all(|(key, value)| violation.get(key) == Some(value))
+            && (*budget || KEYS.iter().all(|key| violation.get(*key).is_none() || keys.contains_key(*key)))
     })
 }
 
 /// The YAML lines of an exact entry for a violation, with an empty reason.
 fn entry(violation: &Value, indent: usize) -> Vec<String> {
-    let keys = ["from", "to", "entity", "field", "value", "members"];
     let mut lines = Vec::new();
-    for key in keys {
+    for key in KEYS {
         let Some(value) = violation.get(key) else { continue };
         let marker = if lines.is_empty() { "- " } else { "  " };
         lines.push(format!("{}{marker}{key}: {}", " ".repeat(indent), scalar(value)));

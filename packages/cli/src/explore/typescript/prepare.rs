@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::environment::Step;
 
 mod select;
-mod shell;
+pub(in crate::explore) mod shell;
 
 use select::selected;
 use shell::commands;

@@ -130,6 +130,12 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
+    requested(runner, root, &[])
+}
+
+/// [`candidates`], with those explore offers only when asked for when `ids` names them: `django-schema`, which runs
+/// the project, where `django-migrations` reads its migrations.
+pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
     let every = files(runner, root)?;
     let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
@@ -234,7 +240,16 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(&mut definition, id, root, &files),
+            django::prepare(
+                &mut definition,
+                id,
+                root,
+                &django::Listing {
+                    files: &files,
+                    subjects: &subjects,
+                    every: &every,
+                },
+            ),
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
@@ -265,9 +280,20 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    django::named(
+        &mut specific,
+        ids,
+        root,
+        &django::Listing {
+            files: &files,
+            subjects: &subjects,
+            every: &every,
+        },
+    );
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
     needs::prepare_trust(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
@@ -401,6 +427,7 @@ pub fn text(candidates: &[Value]) -> String {
                 match need["kind"].as_str() {
                     Some("install") => "an install",
                     Some("build") => "a build",
+                    Some("environment") => "an environment",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

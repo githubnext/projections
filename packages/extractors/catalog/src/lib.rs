@@ -300,6 +300,13 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path) && projections_extractor_jpa_schema::declares_entity(path, source)
 }
 
+/// The labels of the Django apps with migrations among `files` (sorted), outside test, fixture, example and vendored
+/// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
+/// settings.
+pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    projections_extractor_django_migrations::app_labels(files, read)
+}
+
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
 pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)

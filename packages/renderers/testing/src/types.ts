@@ -408,6 +408,12 @@ export interface CoveredFrame {
   fill?: string
   /** The rule drawing in the kit frame's `::after`: its selector and what it sets there. */
   rule?: string
+  /**
+   * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
+   * box's (without `gap`).
+   */
+  side?: 'left' | 'right'
+  gap?: boolean
 }
 
 /** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */

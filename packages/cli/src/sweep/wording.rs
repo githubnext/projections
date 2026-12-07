@@ -51,7 +51,14 @@ pub fn note(tally: &Tally) -> Option<String> {
             "what it describes isn't on both sides of most of these changes ({}), so it isn't judged: --last N sweeps more",
             tally.presence_text().unwrap_or_default()
         )),
-        Signal::Steady | Signal::Unknown => None,
+        Signal::Unknown => Some(format!(
+            "swept on only {} {}{}, too few to judge (it takes {}): --last N sweeps more",
+            tally.swept(),
+            if tally.swept() == 1 { "change" } else { "changes" },
+            touched_text(tally),
+            super::signal::JUDGED_FROM
+        )),
+        Signal::Steady => None,
     }
 }
 

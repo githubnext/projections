@@ -895,10 +895,64 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
   const corner = contentStart(columns, bounds, 16, 12, 'top-left')
   assert.deepEqual(corner({scale: 0.5, width: 400, height: 300}), {left: 16, top: (20 - 12) * 0.5 + 16})
   assert.deepEqual(corner({scale: 0}), {left: 0, top: 0})
-  // A view too narrow to reach the top row opens on the first column's top instead of empty canvas above it.
-  assert.deepEqual(corner({scale: 2 / 3, width: 180, height: 120}), {left: 16, top: (260 - 12) * (2 / 3) + 16})
+  // A view too narrow to reach the top row keeps it in view: from the drawing's top, where the first column's top box
+  // is still whole in view below it, so the first column is in view too, never only empty canvas.
+  assert.deepEqual(corner({scale: 2 / 3, width: 180, height: 240}), {left: 16, top: (20 - 12) * (2 / 3) + 16})
+  // Where it isn't (a first column far down a drawing taller than the view, as a phone shows jobs fanning out of their
+  // trigger), on the top row from its leftmost box, as 'left' opens: the start of the content, never the first column's
+  // top with the top row above the view.
+  const view = {scale: 2 / 3, width: 180, height: 120}
+  assert.deepEqual(corner(view), contentStart(columns, bounds, 16)(view))
+  assert.equal(corner(view).top, (20 - 12) * (2 / 3) + 16)
+  // The height is what shows below a host's cover (see useStageZoom): under an 80 px cover, the 240 px view that held
+  // the first column's top card from the drawing's top holds 160 px, which doesn't, so it opens on the top row.
+  assert.deepEqual(
+    corner({scale: 2 / 3, width: 180, height: 160}),
+    contentStart(columns, bounds, 16)({scale: 2 / 3, width: 180, height: 160}),
+  )
   // Flush with a host's stage inset, the first column opens that inset from the view's left edge.
   assert.equal(contentStart(columns, bounds, {x: 8, y: 16}, 12, 'top-left', 8)({scale: 0.5, width: 300}).left, 0)
+})
+
+test('a view opens on what it focuses where that fits, else on the window that holds the most of it', async () => {
+  const {busiestWindow, focusStart} = await import('../dist/index.js')
+  const bounds = {x: 0, y: 0, width: 1000, height: 1200}
+  // A trigger at the left, half way down, and the two jobs it starts at the top of a column to its right.
+  const changes = [
+    {x: 0, y: 560, width: 200, height: 80},
+    {x: 600, y: 20, width: 300, height: 100},
+    {x: 600, y: 140, width: 300, height: 100},
+  ]
+  assert.deepEqual(busiestWindow({cards: changes}, {width: 400, height: 300}, 'horizontal'), {x: 592, y: 12})
+  // Across a desktop's view they all fit: the opening is contentStart's.
+  const start = focusStart({cards: changes}, bounds, 16, 12, 'top-left', 'horizontal')
+  assert.deepEqual(start({scale: 1, width: 1000, height: 700}), {left: 16, top: 20 - 12 + 16})
+  // A phone's view holds the two jobs, never the trigger with them: it opens on the jobs.
+  assert.deepEqual(start({scale: 1, width: 400, height: 300}), {left: 592 + 16, top: 12 + 16})
+  assert.deepEqual(start({scale: 0}), {left: 0, top: 0})
+  // Cards wider than the window are never whole in it: it opens where the most of them start, on the jobs, from their
+  // own corner, as the window has no room for a margin beside them.
+  assert.deepEqual(busiestWindow({cards: changes}, {width: 180, height: 400}, 'horizontal'), {x: 600, y: 12})
+})
+
+test("a phone's view of a diff too large for it opens on a changed card before more unchanged ones", async () => {
+  const {busiestWindow, focusStart} = await import('../dist/index.js')
+  const bounds = {x: 0, y: 0, width: 1000, height: 1200}
+  // Two unchanged jobs at the ends of changed needs at the top left, and a changed job far down a column to the right.
+  const ends = [
+    {x: 0, y: 20, width: 200, height: 80},
+    {x: 0, y: 120, width: 200, height: 80},
+  ]
+  const job = {x: 600, y: 900, width: 300, height: 100}
+  const focus = {cards: [...ends, job], changed: [job]}
+  // Without changed cards, the window holding the two ends is the fullest.
+  assert.deepEqual(busiestWindow({cards: focus.cards}, {width: 400, height: 300}, 'horizontal'), {x: -8, y: 12})
+  // With them, the one holding the change is, though it holds fewer cards.
+  assert.deepEqual(busiestWindow(focus, {width: 400, height: 300}, 'horizontal'), {x: 592, y: 892})
+  const start = focusStart(focus, bounds, 16, 12, 'top-left', 'horizontal')
+  assert.deepEqual(start({scale: 1, width: 400, height: 300}), {left: 592 + 16, top: 892 + 16})
+  // Across a desktop's view they all fit: the opening is contentStart's on them all.
+  assert.deepEqual(start({scale: 1, width: 1000, height: 1100}), {left: 16, top: 20 - 12 + 16})
 })
 
 test("content flush with a host's stage inset fits apart across and down, opens on its column and is capped as the host asks", async () => {

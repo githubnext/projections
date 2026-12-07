@@ -2,7 +2,7 @@
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
-import {contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
+import {busiestWindow, contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
 import {useCoveredPadding, useScrolledPadding} from '../covered-padding.js'
@@ -252,39 +252,6 @@ function focusOpening({
 
 /** Room left between a view's edge and a card it no longer cuts, content units. */
 const edgeMargin = 8
-
-/**
- * The top left corner, content units, of a window of `size` that holds the most of the area's changed cards whole
- * (`area.changed`), then the most of its cards (`area.cards`, the cards at the ends of changed relationships too): each
- * card's corner (less a margin, as much of it as the window has room for beside the card) is a candidate on each axis.
- * A window of only unchanged cards at the ends of changed relationships, their arrowheads at its edge, shows no change;
- * one with a changed card in it does. Of equally full ones, the first along the layers, then across them.
- */
-export function busiestWindow(
-  area: Pick<FocusArea, 'cards' | 'changed'>,
-  size: {width: number; height: number},
-  orientation: 'vertical' | 'horizontal',
-): {x: number; y: number} {
-  const {cards, changed} = area
-  // A card about as wide as the window still fits it whole from its own corner.
-  const corner = (start: number, extent: number, room: number) => start - Math.min(edgeMargin, Math.max(0, room - extent))
-  const xs = [...new Set(cards.map(card => corner(card.x, card.width, size.width)))],
-    ys = [...new Set(cards.map(card => corner(card.y, card.height, size.height)))]
-  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1}
-  const earlier = (x: number, y: number) =>
-    orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)
-  const held = (x: number, y: number) => (card: ContentBox) =>
-    card.x >= x && card.y >= y && card.x + card.width <= x + size.width && card.y + card.height <= y + size.height
-  for (const x of xs) {
-    for (const y of ys) {
-      const own = changed.filter(held(x, y)).length,
-        count = cards.filter(held(x, y)).length
-      const fuller = own > best.own || (own === best.own && (count > best.count || (count === best.count && earlier(x, y))))
-      if (fuller) best = {x, y, own, count}
-    }
-  }
-  return best
-}
 
 /**
  * A start moved from `opening` so that no card in `area.drawn` straddles an edge of the view, where it can: on each axis,

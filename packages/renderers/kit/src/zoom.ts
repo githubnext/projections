@@ -44,8 +44,8 @@ export function clampZoom(value: number, fit: number): number {
 export type ScrollStart = {x: number; y: number} | ((view: {scale: number; width: number; height: number}) => {left: number; top: number})
 
 export {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
-export {contentStart} from './content-start.js'
-export type {ContentBox} from './content-start.js'
+export {busiestWindow, contentStart, focusStart} from './content-start.js'
+export type {ContentBox, FocusCards} from './content-start.js'
 
 /** Rounding slack in a measured text size, CSS px: the opening check's tolerance. */
 const floorTolerancePx = 0.05

@@ -386,10 +386,12 @@ export type RendererMessage =
    */
   | ({type: 'summary'} & RendererSummary)
   /**
-   * What the renderer draws in the Changes scope beyond the host's (`FilterPayload.scope`): the unchanged items it
-   * adds as `context` to place the changes, such as a changed package's dependents or the container of a changed
-   * item, at most `rendererLimits.filterIds`. Hosts don't count them as hidden; replaces any earlier one, and an empty
-   * list says the renderer draws nothing beyond the host's scope. Optional: kit renderers that add context send it.
+   * What the renderer draws in the Changes scope beyond the comparison's own (its changes and their context, before
+   * any report): the unchanged items it adds as `context` to place the changes, such as a changed package's dependents
+   * or the container of a changed item, at most `rendererLimits.filterIds`. Hosts don't count them as hidden, and add
+   * them to the `filter`'s `scope`; a renderer keeps reporting an ID the host echoes there, never measuring against
+   * that scope. Replaces any earlier one; an empty list says the renderer draws nothing beyond the comparison's scope.
+   * Optional: kit renderers send it.
    */
   | {type: 'scope'; context: string[]}
   /**

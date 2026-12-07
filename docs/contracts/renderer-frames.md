@@ -96,10 +96,12 @@ handshake by sending `ready`.
   `{type: "fact", id, icon?, count, noun {singular, plural}, tone?: "added" | "removed" | "modified" | "neutral", ids?, added?, removed?, modified?, description?}`.
   Sending no items hands wording back to the host.
 - `scope` lists, in `context`, the unchanged items a renderer draws in the
-  Changes scope beyond the host's `filter` `scope` to place its changes (a
-  changed package's dependents, the item a changed part belongs to), at most
-  `rendererLimits.filterIds`. Hosts don't count them among what the Changes
-  scope hides. Each report replaces the last, and an empty list says the
+  Changes scope beyond the comparison's own (its changes and their context) to
+  place its changes (a changed package's dependents, the item a changed part
+  belongs to), at most `rendererLimits.filterIds`. Hosts don't count them among
+  what the Changes scope hides, and add them to the `filter`'s `scope`, so a
+  renderer measures against the comparison's scope and keeps reporting an ID the
+  host echoes back. Each report replaces the last, and an empty list says the
   renderer adds nothing. Kit renderers with a `subset` scope send it. A renderer
   that doesn't honor the Changes scope hides nothing, so it has no effect there.
 - `height` reports the content height in `px`.

@@ -1,0 +1,1105 @@
+{
+  "cases": {
+    "exceptions": {
+      "enforcement": "fail",
+      "exceptions": {
+        "current": true,
+        "extractor": null,
+        "recordedWith": null
+      },
+      "extraction": {
+        "canonicalInputs": true,
+        "completenessDeclared": false,
+        "digest": null,
+        "inputs": {}
+      },
+      "format": "projections.verification",
+      "projection": "services",
+      "results": [
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The UI reaches the database only through the API.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [
+            {
+              "exception": "/rules/0/exceptions/3",
+              "renames": {
+                "ui-old": "ui-dashboard"
+              }
+            }
+          ],
+          "outcome": "violation",
+          "pointer": "/rules/0",
+          "rule": "ui-never-uses-db",
+          "selected": 4,
+          "staleExceptions": [
+            "/rules/0/exceptions/2",
+            "/rules/0/exceptions/3"
+          ],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "ui-admin",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-admin->db"
+                ]
+              },
+              "exception": "/rules/0/exceptions/0",
+              "from": "ui-admin",
+              "message": "`ui-admin` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "reason": "The admin console reads the database until it moves to the API.",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-dashboard",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-dashboard->db"
+                ]
+              },
+              "from": "ui-dashboard",
+              "message": "`ui-dashboard` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-reports",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-reports->db"
+                ]
+              },
+              "from": "ui-reports",
+              "message": "`ui-reports` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "rejectedBy": {
+                "exception": "/rules/0/exceptions/1",
+                "why": "a relationship of the violation is outside the entry's `via`"
+              },
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-settings",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-settings->db"
+                ]
+              },
+              "from": "ui-settings",
+              "message": "`ui-settings` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "values",
+          "coverage": "complete",
+          "description": "Packages make no network calls.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/1",
+          "rule": "no-network",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `fs` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "fs"
+            },
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "net"
+            },
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "value": "net"
+            }
+          ]
+        },
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The API depends on little.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "advisory",
+          "looseExceptions": [
+            "/rules/2/exceptions/0"
+          ],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/2",
+          "rule": "few-dependencies",
+          "selected": 1,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 0,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "api",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:api->db"
+                ]
+              },
+              "exception": "/rules/2/exceptions/0",
+              "from": "api",
+              "message": "`api` depends `db`: the rule's `from` never reaches anything (few-dependencies).",
+              "reason": "The API needs the database and nothing else.",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "must",
+          "coverage": "complete",
+          "description": "Every package has an owner.",
+          "enforcement": "warn",
+          "excepted": 0,
+          "level": "advisory",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/3",
+          "rule": "owned",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "message": "no owner"
+            }
+          ]
+        },
+        {
+          "body": "no-cycles",
+          "coverage": "complete",
+          "description": "No dependency cycles.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/4",
+          "rule": "acyclic",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "db",
+                  "worker"
+                ],
+                "relationships": [
+                  "depends:db->worker",
+                  "depends:worker->db"
+                ]
+              },
+              "members": [
+                "db",
+                "worker"
+              ],
+              "message": "`db` and `worker` form a cycle (acyclic)."
+            }
+          ]
+        }
+      ],
+      "revision": null,
+      "rules": {
+        "digest": "sha256:b98a0acbaf6d0eef4ab5a612c2e0b8b2e93b92e530f6fd2d9f47854609f7e2c1",
+        "path": ".github/projections/services.rules.yaml"
+      },
+      "selectors": {},
+      "version": 0
+    },
+    "inconclusive": {
+      "enforcement": "fail",
+      "exceptions": {
+        "current": true,
+        "extractor": null,
+        "recordedWith": null
+      },
+      "extraction": {
+        "canonicalInputs": true,
+        "completenessDeclared": true,
+        "digest": null,
+        "inputs": {}
+      },
+      "format": "projections.verification",
+      "projection": "services",
+      "results": [
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The UI reaches the database only through the API.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [
+            {
+              "exception": "/rules/0/exceptions/3",
+              "renames": {
+                "ui-old": "ui-dashboard"
+              }
+            }
+          ],
+          "outcome": "violation",
+          "pointer": "/rules/0",
+          "rule": "ui-never-uses-db",
+          "selected": 4,
+          "staleExceptions": [
+            "/rules/0/exceptions/2",
+            "/rules/0/exceptions/3"
+          ],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "ui-admin",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-admin->db"
+                ]
+              },
+              "exception": "/rules/0/exceptions/0",
+              "from": "ui-admin",
+              "message": "`ui-admin` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "reason": "The admin console reads the database until it moves to the API.",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-dashboard",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-dashboard->db"
+                ]
+              },
+              "from": "ui-dashboard",
+              "message": "`ui-dashboard` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-reports",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-reports->db"
+                ]
+              },
+              "from": "ui-reports",
+              "message": "`ui-reports` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "rejectedBy": {
+                "exception": "/rules/0/exceptions/1",
+                "why": "a relationship of the violation is outside the entry's `via`"
+              },
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-settings",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-settings->db"
+                ]
+              },
+              "from": "ui-settings",
+              "message": "`ui-settings` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "values",
+          "coverage": "complete",
+          "description": "Packages make no network calls.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/1",
+          "rule": "no-network",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `fs` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "fs"
+            },
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "net"
+            },
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "value": "net"
+            }
+          ]
+        },
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The API depends on little.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "advisory",
+          "looseExceptions": [
+            "/rules/2/exceptions/0"
+          ],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/2",
+          "rule": "few-dependencies",
+          "selected": 1,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 0,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "api",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:api->db"
+                ]
+              },
+              "exception": "/rules/2/exceptions/0",
+              "from": "api",
+              "message": "`api` depends `db`: the rule's `from` never reaches anything (few-dependencies).",
+              "reason": "The API needs the database and nothing else.",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "must",
+          "coverage": "partial",
+          "description": "Every package has an owner.",
+          "enforcement": "warn",
+          "excepted": 0,
+          "inconclusive": 1,
+          "level": "advisory",
+          "looseExceptions": [],
+          "missing": [
+            "`data.owner` of entity kind `package` is partial"
+          ],
+          "movedExceptions": [],
+          "outcome": "inconclusive",
+          "pointer": "/rules/3",
+          "rule": "owned",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 0,
+          "violations": []
+        },
+        {
+          "body": "no-cycles",
+          "coverage": "complete",
+          "description": "No dependency cycles.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/4",
+          "rule": "acyclic",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "db",
+                  "worker"
+                ],
+                "relationships": [
+                  "depends:db->worker",
+                  "depends:worker->db"
+                ]
+              },
+              "members": [
+                "db",
+                "worker"
+              ],
+              "message": "`db` and `worker` form a cycle (acyclic)."
+            }
+          ]
+        }
+      ],
+      "revision": null,
+      "rules": {
+        "digest": "sha256:b98a0acbaf6d0eef4ab5a612c2e0b8b2e93b92e530f6fd2d9f47854609f7e2c1",
+        "path": ".github/projections/services.rules.yaml"
+      },
+      "selectors": {},
+      "version": 0
+    },
+    "outdated-exceptions": {
+      "enforcement": "fail",
+      "exceptions": {
+        "current": false,
+        "extractor": {
+          "extractor": "workspace-dependencies",
+          "version": "2"
+        },
+        "message": "The exceptions were recorded against `workspace-dependencies` identity version 1, and this extraction was made by `workspace-dependencies` identity version 2, whose IDs may name items differently. Observed violations are enforced, but no exception is found stale or loose; re-record them with `projections enforce --record`.",
+        "recordedWith": {
+          "extractor": "workspace-dependencies",
+          "version": "1"
+        }
+      },
+      "extraction": {
+        "canonicalInputs": true,
+        "completenessDeclared": false,
+        "digest": null,
+        "inputs": {}
+      },
+      "format": "projections.verification",
+      "projection": "services",
+      "results": [
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The UI reaches the database only through the API.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/0",
+          "rule": "ui-never-uses-db",
+          "selected": 4,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "ui-admin",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-admin->db"
+                ]
+              },
+              "exception": "/rules/0/exceptions/0",
+              "from": "ui-admin",
+              "message": "`ui-admin` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "reason": "The admin console reads the database until it moves to the API.",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-dashboard",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-dashboard->db"
+                ]
+              },
+              "from": "ui-dashboard",
+              "message": "`ui-dashboard` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-reports",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-reports->db"
+                ]
+              },
+              "from": "ui-reports",
+              "message": "`ui-reports` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "rejectedBy": {
+                "exception": "/rules/0/exceptions/1",
+                "why": "a relationship of the violation is outside the entry's `via`"
+              },
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-settings",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-settings->db"
+                ]
+              },
+              "from": "ui-settings",
+              "message": "`ui-settings` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "values",
+          "coverage": "complete",
+          "description": "Packages make no network calls.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/1",
+          "rule": "no-network",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `fs` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "fs"
+            },
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "net"
+            },
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "value": "net"
+            }
+          ]
+        },
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The API depends on little.",
+          "enforcement": "pass",
+          "excepted": 1,
+          "level": "advisory",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/2",
+          "rule": "few-dependencies",
+          "selected": 1,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 0,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "api",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:api->db"
+                ]
+              },
+              "exception": "/rules/2/exceptions/0",
+              "from": "api",
+              "message": "`api` depends `db`: the rule's `from` never reaches anything (few-dependencies).",
+              "reason": "The API needs the database and nothing else.",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "must",
+          "coverage": "complete",
+          "description": "Every package has an owner.",
+          "enforcement": "warn",
+          "excepted": 0,
+          "level": "advisory",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/3",
+          "rule": "owned",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "message": "no owner"
+            }
+          ]
+        },
+        {
+          "body": "no-cycles",
+          "coverage": "complete",
+          "description": "No dependency cycles.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/4",
+          "rule": "acyclic",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "db",
+                  "worker"
+                ],
+                "relationships": [
+                  "depends:db->worker",
+                  "depends:worker->db"
+                ]
+              },
+              "members": [
+                "db",
+                "worker"
+              ],
+              "message": "`db` and `worker` form a cycle (acyclic)."
+            }
+          ]
+        }
+      ],
+      "revision": null,
+      "rules": {
+        "digest": "sha256:026ca6bfb606dea2e5db7fea46fa5e0a5362fe192444bc6ca21c7a04d7af56de",
+        "path": ".github/projections/services.rules.yaml"
+      },
+      "selectors": {},
+      "version": 0
+    },
+    "supplied-extraction": {
+      "enforcement": "fail",
+      "exceptions": {
+        "current": true,
+        "extractor": null,
+        "recordedWith": null
+      },
+      "extraction": {
+        "canonicalInputs": false,
+        "completenessDeclared": false,
+        "digest": null,
+        "inputs": {}
+      },
+      "format": "projections.verification",
+      "projection": "services",
+      "results": [
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The UI reaches the database only through the API.",
+          "enforcement": "fail",
+          "excepted": 1,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/0",
+          "rule": "ui-never-uses-db",
+          "selected": 4,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "ui-admin",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-admin->db"
+                ]
+              },
+              "exception": "/rules/0/exceptions/0",
+              "from": "ui-admin",
+              "message": "`ui-admin` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "reason": "The admin console reads the database until it moves to the API.",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-dashboard",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-dashboard->db"
+                ]
+              },
+              "from": "ui-dashboard",
+              "message": "`ui-dashboard` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-reports",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-reports->db"
+                ]
+              },
+              "from": "ui-reports",
+              "message": "`ui-reports` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "rejectedBy": {
+                "exception": "/rules/0/exceptions/1",
+                "why": "a relationship of the violation is outside the entry's `via`"
+              },
+              "to": "db"
+            },
+            {
+              "evidence": {
+                "entities": [
+                  "ui-settings",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:ui-settings->db"
+                ]
+              },
+              "from": "ui-settings",
+              "message": "`ui-settings` depends `db`: the rule's `from` never reaches the rule's `to` (ui-never-uses-db).",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "values",
+          "coverage": "complete",
+          "description": "Packages make no network calls.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/1",
+          "rule": "no-network",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 3,
+          "violations": [
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `fs` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "fs"
+            },
+            {
+              "entity": "api",
+              "evidence": {
+                "entities": [
+                  "api"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`api` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "rejectedBy": {
+                "exception": "/rules/1/exceptions/0",
+                "why": "2 violations on `api`, more than the budget of 1"
+              },
+              "value": "net"
+            },
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "field": "data.capabilities",
+              "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
+              "value": "net"
+            }
+          ]
+        },
+        {
+          "body": "never",
+          "coverage": "complete",
+          "description": "The API depends on little.",
+          "enforcement": "pass",
+          "excepted": 1,
+          "level": "advisory",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/2",
+          "rule": "few-dependencies",
+          "selected": 1,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 0,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "api",
+                  "db"
+                ],
+                "relationships": [
+                  "depends:api->db"
+                ]
+              },
+              "exception": "/rules/2/exceptions/0",
+              "from": "api",
+              "message": "`api` depends `db`: the rule's `from` never reaches anything (few-dependencies).",
+              "reason": "The API needs the database and nothing else.",
+              "to": "db"
+            }
+          ]
+        },
+        {
+          "body": "must",
+          "coverage": "complete",
+          "description": "Every package has an owner.",
+          "enforcement": "warn",
+          "excepted": 0,
+          "level": "advisory",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/3",
+          "rule": "owned",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "entity": "ui-settings",
+              "evidence": {
+                "entities": [
+                  "ui-settings"
+                ],
+                "relationships": []
+              },
+              "message": "no owner"
+            }
+          ]
+        },
+        {
+          "body": "no-cycles",
+          "coverage": "complete",
+          "description": "No dependency cycles.",
+          "enforcement": "fail",
+          "excepted": 0,
+          "level": "required",
+          "looseExceptions": [],
+          "movedExceptions": [],
+          "outcome": "violation",
+          "pointer": "/rules/4",
+          "rule": "acyclic",
+          "selected": 7,
+          "staleExceptions": [],
+          "takesExceptions": true,
+          "unexcepted": 1,
+          "violations": [
+            {
+              "evidence": {
+                "entities": [
+                  "db",
+                  "worker"
+                ],
+                "relationships": [
+                  "depends:db->worker",
+                  "depends:worker->db"
+                ]
+              },
+              "members": [
+                "db",
+                "worker"
+              ],
+              "message": "`db` and `worker` form a cycle (acyclic)."
+            }
+          ]
+        }
+      ],
+      "revision": null,
+      "rules": {
+        "digest": "sha256:b98a0acbaf6d0eef4ab5a612c2e0b8b2e93b92e530f6fd2d9f47854609f7e2c1",
+        "path": ".github/projections/services.rules.yaml"
+      },
+      "selectors": {},
+      "version": 0
+    }
+  },
+  "description": "Verification documents the rules evaluator made (packages/comparators/rules/tests/verifications.rs), keyed by case."
+}

@@ -185,6 +185,24 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'verification-fixtures',
+    description: 'packages/schemas/fixtures/verifications.json: verification documents the rules evaluator made, for their readers\' tests',
+    outputs: ['packages/schemas/fixtures/verifications.json'],
+    inputs: ['packages/comparators/rules/src/**', 'packages/comparators/rules/tests/verifications.rs'],
+    generate: [
+      {
+        argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications'],
+        env: {UPDATE_VERIFICATIONS: '1'},
+      },
+    ],
+    check: {
+      mode: 'script',
+      commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications']}],
+    },
+    needs: ['rust'],
+    fix: true,
+  },
+  {
     name: 'ci-schemas',
     description: "The JSON Schemas of CI's rules file and of the CI planner's table of cases, from their TypeBox sources",
     outputs: ['.github/ci-rules.schema.json', 'tools/cli/test/ci-plan.cases.schema.json'],

@@ -1,7 +1,7 @@
 // A projection's structural verification as the host presents it: the violations of the extraction shown, as markers
 // on the items their evidence names, as the rules each item breaks, and as what belongs to no one item. Pure: the
 // controller derives it from the verification document an embedder passes (`ProjectionOptions.verification`).
-import type {Verification, VerificationResult, VerificationViolation} from '@githubnext/projections-schemas'
+import {exceptionFindings, rejectionAdvice, type ExceptionFinding, type Verification, type VerificationResult, type VerificationViolation} from '@githubnext/projections-schemas'
 import type {Row, ViewSubject} from './model.js'
 import type {SummaryFilter} from './summary.js'
 import {rowTargets, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
@@ -17,7 +17,7 @@ export interface RuleViolation {
   /** An exception accepts it: it is drawn muted, with the exception's `reason`. */
   excepted: boolean
   reason?: string
-  /** Why the exception that matched it didn't accept it. */
+  /** Which exception matched it without accepting it, and why, as a Markdown sentence. */
   rejected?: string
   evidence: {entities: readonly string[]; relationships: readonly string[]}
 }
@@ -34,16 +34,11 @@ export interface UnjudgedRule {
 
 /**
  * An exception the rules file records that no longer fits the extraction, which fails the rule though nothing violates
- * it: `stale` (it matches no violation, or names items the extraction declares `renamed`) or `loose` (its budget is
- * above the violations it covers).
+ * it: `stale` (it matches no violation), `moved` (it names items the extraction declares renamed, and
+ * `projections enforce --record` moves it) or `loose` (its budget is above the violations it covers).
  */
-export interface ExceptionProblem {
+export interface ExceptionProblem extends ExceptionFinding {
   rule: string
-  /** The exception's JSON pointer in the rules file. */
-  exception: string
-  problem: 'stale' | 'loose'
-  /** The renames that moved a stale exception's items, old ID to new. */
-  renames?: Readonly<Record<string, string>>
 }
 
 /** A verification document, read for the host's surfaces. */
@@ -142,6 +137,9 @@ export const enforcementWords: Record<VerificationResult['enforcement'], string>
   pass: 'Passes',
 }
 
+/** An ID, pointer or command as Markdown code. */
+export const markdownCode = (text: string) => `\`${text}\``
+
 function ruleViolation(result: VerificationResult, violation: VerificationViolation): RuleViolation {
   return {
     rule: result.rule,
@@ -151,7 +149,7 @@ function ruleViolation(result: VerificationResult, violation: VerificationViolat
     message: violation.message,
     excepted: violation.exception !== undefined,
     ...(violation.reason ? {reason: violation.reason} : {}),
-    ...(violation.rejectedBy ? {rejected: violation.rejectedBy.why} : {}),
+    ...(violation.rejectedBy ? {rejected: rejectionAdvice(violation, markdownCode)} : {}),
     evidence: {entities: violation.evidence.entities, relationships: violation.evidence.relationships},
   }
 }
@@ -166,14 +164,9 @@ function wholeDocument(result: VerificationResult, violation: VerificationViolat
   return !violation.evidence.entities.length && !violation.evidence.relationships.length
 }
 
-/** A rule's stale and loose exceptions. */
+/** A rule's stale, moved and loose exceptions. */
 function ruleExceptionProblems(result: VerificationResult): ExceptionProblem[] {
-  const stale = result.staleExceptions.map((exception): ExceptionProblem => {
-    const renames = result.movedExceptions.find(moved => moved.exception === exception)?.renames
-    return {rule: result.rule, exception, problem: 'stale', ...(renames ? {renames} : {})}
-  })
-  const loose = result.looseExceptions.map((exception): ExceptionProblem => ({rule: result.rule, exception, problem: 'loose'}))
-  return [...stale, ...loose]
+  return exceptionFindings(result).map(finding => ({rule: result.rule, ...finding}))
 }
 
 const unexceptedFirst = (a: RuleViolation, b: RuleViolation) => Number(a.excepted) - Number(b.excepted)

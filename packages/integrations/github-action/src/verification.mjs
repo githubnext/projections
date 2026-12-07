@@ -1,6 +1,7 @@
 // Structural verification in the projection step: each projection's verification document (what enforcing its
 // rules found in the extraction) goes into the artifact beside the extraction, its violations become annotations,
-// and the summary and comment list unexcepted violations first, then stale and loose exceptions, then excepted ones.
+// and the summary and comment list unexcepted violations first (with why an exception that matched one didn't accept
+// it), then stale, moved and loose exceptions (with what to do), then excepted ones.
 import {createHash} from 'node:crypto'
 
 const maxDocumentBytes = 32 * 1024 * 1024
@@ -38,11 +39,57 @@ export function verificationEntry(id, item) {
   return {}
 }
 
-const unexcepted = result => (result.violations ?? []).filter(violation => !violation.exception)
+// Reading a verification document: `exceptionFindings`, `exceptionAdvice`, `unexceptedViolations` and
+// `rejectionAdvice` are `@githubnext/projections-schemas`' (src/verification.ts). These scripts have no dependencies,
+// so they keep this copy, which the tests hold to that one on documents the rules evaluator made.
+
+const plain = text => text
+const record = 'projections enforce --record'
+
+/** A rule's stale, moved and loose exceptions: `{exception, problem, renames?}`, in the order the result lists them. */
+export function exceptionFindings(result) {
+  const stale = result.staleExceptions.map(exception => {
+    const renames = result.movedExceptions.find(moved => moved.exception === exception)?.renames
+    return renames ? {exception, problem: 'moved', renames} : {exception, problem: 'stale'}
+  })
+  const loose = result.looseExceptions.map(exception => ({exception, problem: 'loose'}))
+  return [...stale, ...loose]
+}
+
+/** What to do about an exception finding, as a sentence; `code` formats IDs, pointers and commands. */
+export function exceptionAdvice(finding, code = plain) {
+  switch (finding.problem) {
+    case 'moved': {
+      const renames = Object.entries(finding.renames ?? {})
+        .map(([from, to]) => `${code(from)} → ${code(to)}`)
+        .join(', ')
+      return `The exception at ${code(finding.exception)} names items the extraction declares renamed (${renames}); ${code(record)} moves it, keeping its reason.`
+    }
+    case 'stale':
+      return `The exception at ${code(finding.exception)} matches no violation: the debt it recorded is gone, so remove it (${code(record)}).`
+    case 'loose':
+      return `The budget at ${code(finding.exception)} is above the violations it covers: lower it (${code(record)}).`
+  }
+}
+
+/** A rule's violations no exception accepts. */
+export function unexceptedViolations(result) {
+  return result.violations.filter(violation => violation.exception === undefined)
+}
+
+/** Why the exception that matched a violation didn't accept it, as a sentence; none when no exception matched it. */
+export function rejectionAdvice(violation, code = plain, text = plain) {
+  const rejected = violation.rejectedBy
+  return rejected && `The entry at ${code(rejected.exception)} matches but doesn't accept it: ${text(rejected.why)}.`
+}
+
+/** A violation's message, and why the exception that matched it didn't accept it. */
+const described = (violation, code = plain, text = plain) =>
+  [text(violation.message), rejectionAdvice(violation, code, text)].filter(Boolean).join(' ')
 
 /**
  * GitHub workflow commands for a manifest's verifications: an error for each unexcepted violation of a failing
- * rule, stale or loose exception and rules file that couldn't be enforced, a warning for each warning.
+ * rule, stale, moved or loose exception and rules file that couldn't be enforced, a warning for each warning.
  */
 export function verificationAnnotations(manifest, verifications) {
   const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
@@ -64,14 +111,9 @@ export function verificationAnnotations(manifest, verifications) {
       const level = result.enforcement === 'fail' ? 'error' : 'warning'
       const title = property(`Rule ${result.rule} (${projection.id})`)
       const messages = [
-        ...unexcepted(result).map(violation => violation.message),
+        ...unexceptedViolations(result).map(violation => described(violation)),
         ...(result.error ? [result.error] : []),
-        ...result.staleExceptions.map(
-          pointer => `The exception at ${pointer} matches no violation: remove it (projections enforce --record).`,
-        ),
-        ...result.looseExceptions.map(
-          pointer => `The budget at ${pointer} is above the violations it covers: lower it (projections enforce --record).`,
-        ),
+        ...exceptionFindings(result).map(finding => exceptionAdvice(finding)),
         ...(result.outcome === 'inconclusive' ? [`Inconclusive: ${(result.missing ?? []).join('; ')}`] : []),
       ]
       for (const message of messages.slice(0, 20)) lines.push(`::${level} file=${file},title=${title}::${escape(message)}`)
@@ -110,11 +152,11 @@ export function verificationMarkdown(manifest, verifications, {text, code}) {
     if (document.exceptions?.message) lines.push(`  - ${text(document.exceptions.message)}`)
     for (const result of failing) {
       lines.push(`  - ${mark[result.enforcement]} ${code(result.rule)} (${result.level}): ${result.outcome}`)
-      for (const violation of unexcepted(result).slice(0, 10)) lines.push(`    - ${text(violation.message)}`)
-      if (unexcepted(result).length > 10) lines.push(`    - … and ${unexcepted(result).length - 10} more`)
+      const unexcepted = unexceptedViolations(result)
+      for (const violation of unexcepted.slice(0, 10)) lines.push(`    - ${described(violation, code, text)}`)
+      if (unexcepted.length > 10) lines.push(`    - … and ${unexcepted.length - 10} more`)
       if (result.error) lines.push(`    - ${text(result.error)}`)
-      for (const pointer of result.staleExceptions) lines.push(`    - Stale exception ${code(pointer)}: remove it`)
-      for (const pointer of result.looseExceptions) lines.push(`    - Loose budget ${code(pointer)}: lower it`)
+      for (const finding of exceptionFindings(result)) lines.push(`    - ${exceptionAdvice(finding, code)}`)
     }
     const excepted = results.flatMap(result => (result.violations ?? []).filter(violation => violation.exception))
     if (excepted.length) {

@@ -1,4 +1,5 @@
 import {useId} from 'react'
+import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ProjectionController} from '../projection.js'
@@ -6,6 +7,7 @@ import type {Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
 import {
   enforcementWords,
+  markdownCode,
   verificationPasses,
   verificationSentence,
   verificationStatus,
@@ -45,7 +47,11 @@ export function ViolationList({violations, label}: {violations: readonly RuleVio
             <Prose>{violation.message}</Prose>
           </span>
           {violation.excepted && violation.reason && <span className="pj:break-words">Reason: {violation.reason}</span>}
-          {violation.rejected && <span className="pj:break-words">Its exception doesn&apos;t apply: {violation.rejected}</span>}
+          {violation.rejected && (
+            <span className="pj:break-words">
+              <Prose>{violation.rejected}</Prose>
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -86,19 +92,16 @@ function UnjudgedItem({rule}: {rule: UnjudgedRule}) {
   )
 }
 
+const problemWords: Record<ExceptionProblem['problem'], string> = {stale: 'Stale', moved: 'Moved', loose: 'Loose'}
+
 /** What to do about an exception that no longer fits the extraction, in words. */
 function ExceptionItem({problem}: {problem: ExceptionProblem}) {
-  const renames = Object.entries(problem.renames ?? {})
-  const what = renames.length
-    ? `The exception at \`${problem.exception}\` names items the extraction declares renamed (${renames.map(([from, to]) => `\`${from}\` → \`${to}\``).join(', ')}): \`projections enforce --record\` moves it, keeping its reason.`
-    : problem.problem === 'stale'
-      ? `The exception at \`${problem.exception}\` matches no violation: the debt it recorded is gone, so remove it (\`projections enforce --record\`).`
-      : `The budget at \`${problem.exception}\` is above the violations it covers: lower it (\`projections enforce --record\`).`
+  const what = exceptionAdvice(problem, markdownCode)
   return (
     <li className="pj:flex pj:min-w-0 pj:flex-col pj:gap-0.5" data-rule={problem.rule} data-exception={problem.problem}>
       <span className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1.5">
         <code className="pj:break-all pj:font-mono pj:font-medium">{problem.rule}</code>
-        <span className="pj:text-[11px] pj:text-muted-foreground">{problem.problem === 'stale' ? 'Stale' : 'Loose'}</span>
+        <span className="pj:text-[11px] pj:text-muted-foreground">{problemWords[problem.problem]}</span>
       </span>
       <span className="pj:break-words">
         <Prose>{what}</Prose>

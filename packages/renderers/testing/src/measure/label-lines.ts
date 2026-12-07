@@ -1,11 +1,18 @@
 // Labels out of line with their value's first line (probe call `labelLines`).
 import type {LabelLine} from '../types.js'
-import {describe, visible} from './paint.js'
+import {describe, effectiveOpacity, visible} from './paint.js'
 import {textNodes} from './text-breaks.js'
+
+/** An element's text that shows: neither visually hidden nor hidden by its visibility or opacity (a chip's reserve). */
+const shownNodes = (element: Element) =>
+  textNodes(element).filter(node => {
+    const parent = node.parentElement
+    return parent !== null && getComputedStyle(parent).visibility === 'visible' && effectiveOpacity(parent) > 0.01
+  })
 
 /** The box of the first character an element draws, or undefined when it draws none. */
 function firstGlyph(element: Element, range: Range): DOMRect | undefined {
-  for (const node of textNodes(element)) {
+  for (const node of shownNodes(element)) {
     for (let offset = node.data.search(/\S/u); offset >= 0 && offset < node.data.length; offset++) {
       if (/\s/u.test(node.data.charAt(offset))) continue
       range.setStart(node, offset)
@@ -19,7 +26,7 @@ function firstGlyph(element: Element, range: Range): DOMRect | undefined {
 
 /** The text an element shows, as one line, at most 40 characters. */
 const shown = (element: Element) =>
-  textNodes(element)
+  shownNodes(element)
     .map(node => node.data)
     .join('')
     .replaceAll(/\s+/gu, ' ')

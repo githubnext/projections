@@ -106,13 +106,19 @@ const wrapped = `[${identifierAttribute}], .pk-value-item`
 const valueItem = '.pk-value-item'
 
 /**
- * Whether an element is read as one value: a `ValueList` item not inside another, or an identifier inside no other
- * such value and holding no list items, which are read one by one (a field's value marked as code around its list,
- * whose items each start a line of their own when stacked).
+ * Whether an element is read as one value: a `ValueList` item not inside another, or an identifier holding no list
+ * items inside no other value read as one. An identifier holding items (a field's value marked as code around its
+ * list, whose items each start a line of their own when stacked) isn't, but what it holds is: its items one by one,
+ * and an identifier beside them.
  */
 function readAlone(element: Element): boolean {
   if (element.matches(valueItem)) return !element.parentElement?.closest(valueItem)
-  return !element.parentElement?.closest(wrapped) && !element.querySelector(valueItem)
+  if (element.querySelector(valueItem)) return false
+  // Inside a value read as one (an item, or an identifier holding no items), it is read with it.
+  for (let around = element.parentElement?.closest(wrapped); around; around = around.parentElement?.closest(wrapped)) {
+    if (around.matches(valueItem) || !around.querySelector(valueItem)) return false
+  }
+  return true
 }
 
 /**

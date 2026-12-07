@@ -105,7 +105,10 @@
 }
 
 /* A selectable value: a part of the unit around it (`pk-part`), plain text that underlines on hover. */
+/* An inline flex box, as its item is, so its baseline is its first line's, not the last of a value that wraps. */
 .pk .pk-value-select {
+  display: inline-flex;
+  max-width: 100%;
   appearance: none;
   margin: 0;
   padding: 0;
@@ -115,6 +118,9 @@
   font: inherit;
   text-align: inherit;
   cursor: pointer;
+}
+.pk .pk-value-select > * {
+  min-width: 0;
 }
 .pk .pk-value-select.pk-part.selected {
   background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));

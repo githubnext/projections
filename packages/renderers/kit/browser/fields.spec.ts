@@ -50,6 +50,34 @@ for (const width of [260, 390]) {
   }
 }
 
+test("a field's list of selectable items starts on its name's line", async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  await target.evaluate(() => globalThis.showFields(260, 'inline', true))
+  await expect(target.locator('.pk-value-select').first()).toBeVisible()
+  await target.evaluate(() => document.fonts.ready)
+  expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
+})
+
+test('the label-lines probe reads only the text that shows', async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  // A value led by hidden text set apart from it (as a chip reserves room for a status it may show).
+  await target.locator('body').evaluate(body => {
+    body.innerHTML = `<dl style="display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 8px; width: 300px">
+      <dt>status</dt><dd style="position: relative; margin: 0"><span style="position: absolute; top: -30px; visibility: hidden">Removed</span>value</dd>
+    </dl>`
+  })
+  expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
+})
+
+test('the text-breaks probe reads an identifier beside a list in a code value', async ({page: target}) => {
+  await target.setContent(await fieldPage())
+  // A code value holding a name that breaks inside a word, then a list.
+  await target.locator('body').evaluate(body => {
+    body.innerHTML = `<span data-projections-identifier="" style="font-family: monospace"><span data-projections-identifier="" style="display: inline-block; width: 8ch; overflow-wrap: anywhere">OrderFulfillmentService</span> <ul class="pk-value-list"><li class="pk-value-item">a</li></ul></span>`
+  })
+  expect((await target.evaluate(() => globalThis.textBreaks())).length).toBeGreaterThan(0)
+})
+
 test('the label-lines probe finds a name lined up with a later line of its value', async ({page: target}) => {
   await target.setContent(await fieldPage())
   await target.evaluate(() => globalThis.showFields(260, 'inline'))

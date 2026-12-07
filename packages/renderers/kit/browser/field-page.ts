@@ -1,5 +1,5 @@
 // The field page's script (fields.spec.ts bundles it): a narrow card whose `Fields` hold code `ValueList`s, inline or
-// stacked, with items longer than a line and a changed item, as a renderer of a domain's events draws its fields and
+// stacked, with items longer than a line and a changed item, selectable or not, as a renderer of a domain's events draws its fields and
 // handlers. The renderer checks' text measures run on it.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
@@ -12,7 +12,7 @@ import {ValueList} from '../src/react/facts.js'
 import '../react.css'
 
 declare global {
-  var showFields: (width: number, layout: 'inline' | 'stack') => void
+  var showFields: (width: number, layout: 'inline' | 'stack', selectable?: boolean) => void
   var textBreaks: () => ReturnType<typeof wordBreaks>
   var nameLines: () => ReturnType<typeof labelLines>
 }
@@ -27,7 +27,7 @@ const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
 
-globalThis.showFields = (width, layout) => {
+globalThis.showFields = (width, layout, selectable = false) => {
   const rows = Object.entries(fields).map(([name, items]) =>
     h(Field, {
       key: name,
@@ -37,7 +37,13 @@ globalThis.showFields = (width, layout) => {
         layout,
         font: 'code',
         // The second item added, so its separator follows its value rather than its text.
-        items: items.map((item, index) => ({key: item, label: item, ...(index === 1 ? {change: 'added' as const} : {})})),
+        items: items.map((item, index) => ({
+          key: item,
+          label: item,
+          ...(index === 1 ? {change: 'added' as const} : {}),
+          ...(selectable ? {entityId: `${name}:${item}`} : {}),
+        })),
+        ...(selectable ? {onSelect: () => undefined} : {}),
       }),
     }),
   )

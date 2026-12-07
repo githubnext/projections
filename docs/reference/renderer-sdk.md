@@ -1483,7 +1483,7 @@ the middle of the motion is exactly one half. Ease it for motion.
 ### `subjectPresence`
 
 ```ts
-subjectPresence(__0: { after: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">>; before?: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">> | undefined }): SubjectPresence
+subjectPresence({ before, after }: { after: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">>; before?: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">> | undefined }): SubjectPresence
 ```
 
 Where what a projection describes exists in one extraction (`after` alone) or across a comparison's two, read by the

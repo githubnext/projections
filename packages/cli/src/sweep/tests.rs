@@ -1419,7 +1419,7 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
 
 #[test]
 fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
-    use super::sample::{Footprint, footprint};
+    use super::footprint::{Footprint, footprint};
     let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
     let builtin = |extractor: &str, inputs: serde_json::Value| definition(json!(extractor), inputs);
     // Which of `files` a change to each alone touches.
@@ -1527,7 +1527,7 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
         "packages/a/package.json",
         "packages/a/src/index.ts",
         "packages/b/src/index.ts",
-        "docs/guide.md",
+        "website/guide.md",
     ];
     assert_eq!(
         touching(&builtin("workspace-dependencies", json!({})), &typescript),

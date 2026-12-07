@@ -189,7 +189,8 @@ export const SweepProjectionSchema = define(
       touching: Type.Optional(
         annotated(Count, {
           description:
-            "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+            "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. " +
+            'It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.',
         }),
       ),
       sampled: Type.Optional(

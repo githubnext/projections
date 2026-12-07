@@ -38,14 +38,8 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let metadata = named(inputs, &["metadataPath"]);
-    if !metadata.is_empty() {
-        return metadata;
-    }
-    under(
-        &parent(inputs["manifestPath"].as_str().unwrap_or("Cargo.toml")),
-        &["**/Cargo.toml", "Cargo.lock"],
-    )
+    let manifest = parent(inputs["manifestPath"].as_str().unwrap_or("Cargo.toml"));
+    named_or(inputs, &["metadataPath"], under(&manifest, &["**/Cargo.toml", "Cargo.lock"]))
 }
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.

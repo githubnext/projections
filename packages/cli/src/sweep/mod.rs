@@ -26,6 +26,7 @@ use std::{
 };
 
 pub mod bots;
+pub mod footprint;
 mod lines;
 mod log;
 pub mod presence;
@@ -350,7 +351,7 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    if let Some(note) = beyond_hints_note(&beyond, changes) {
+    if let Some(note) = wording::beyond_hints(&beyond, changes) {
         text.push_str(&format!("    {note}\n"));
     }
     if let Some(cell) = mine.iter().find(|cell| cell["status"] == "failed") {
@@ -358,29 +359,6 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
             text.push_str(&format!("      {line}\n"));
         }
     }
-}
-
-/// What the changes a projection sampled outside its relevance hints (`beyond`, its `outsideHints` cells) say, when one
-/// changed it: its hints miss files it reads.
-fn beyond_hints_note(beyond: &[&Value], changes: &[Change]) -> Option<String> {
-    let changed: Vec<String> = changes
-        .iter()
-        .filter(|change| {
-            beyond
-                .iter()
-                .any(|cell| cell["after"] == change.after.as_str() && cell["status"] == "changed")
-        })
-        .map(Change::label)
-        .collect();
-    if changed.is_empty() {
-        return None;
-    }
-    let swept = beyond.iter().filter(|cell| cell["status"] != "failed").count();
-    Some(format!(
-        "changed on {} of the {swept} changes sampled outside its relevance hints ({}): they miss files it reads, so it changes more often than this says. Add them to its definition's `relevance`",
-        changed.len(),
-        changed.join(", ")
-    ))
 }
 
 #[cfg(test)]

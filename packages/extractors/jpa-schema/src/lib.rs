@@ -63,12 +63,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let sources = named(inputs, &["sources"]);
-    if sources.is_empty() {
-        under(".", &["**/*.java", "**/*.kt"])
-    } else {
-        sources
-    }
+    named_or(inputs, &["sources"], under(".", &["**/*.java", "**/*.kt"]))
 }
 
 const LIMITATIONS: [&str; 7] = [

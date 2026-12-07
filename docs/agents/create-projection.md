@@ -642,6 +642,15 @@ missing path in `missingInputs` when the subject doesn't exist.
   stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
   (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
+- When it may read anywhere but what changes it usually lives in a few places,
+  name those in the definition's `relevance`: globs relative to the project,
+  such as `["db/schema.rb", "app/models/**"]`. They are hints, not a scope:
+  they never limit what it reads, and nothing fails when they're wrong. A sweep
+  samples the changes that touch them, plus one in ten that don't; if one of
+  those changes the projection (`changedOutsideHints`), widen the hints.
+  Without `relevance`, a built-in extractor uses its default for its inputs
+  (`projections extractor view <id>` lists it) and a custom one is swept on
+  every change.
 
 To debug it directly, pipe a request in:
 `echo '{"protocolVersion":0,"projection":{"id":"x","definition":{}},"repository":{"root":"."},"capabilities":{"trusted":true,"network":false}}' | node --require "$(projections __node-require)" .github/projections/<id>/extract.mjs`
@@ -1167,7 +1176,8 @@ Comparator files must end in `.comparator.yaml`.
 `sources` list the files whose content belongs to each part, so a comparison
 can tell you when a revision changed it. Optional: `execution` (`timeoutMs`,
 `environment` allowlist, `determinism`, `scope`), `inputs`, `correspondence`
-(renames), `presentation` (initial viewer settings). `environment.json` in the
+(renames), `relevance` (globs a sweep samples changes by), `presentation`
+(initial viewer settings). `environment.json` in the
 definition directory is the environment file, never a definition.
 
 ### When something fails

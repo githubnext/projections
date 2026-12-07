@@ -44,12 +44,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let schemas = named(inputs, &["schema", "schemas", "snapshot"]);
-    if schemas.is_empty() {
-        under(".", &["**/*.prisma"])
-    } else {
-        schemas
-    }
+    named_or(inputs, &["schema", "schemas", "snapshot"], under(".", &["**/*.prisma"]))
 }
 
 const LIMITATIONS: [&str; 5] = [

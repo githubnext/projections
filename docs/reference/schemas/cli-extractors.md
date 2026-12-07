@@ -32,6 +32,7 @@ No other properties are allowed.
 | `inputs` | map of string | Yes | Its inputs, each with what it means. |
 | `template` | [Projection definition](definition.md) | Yes | The definition `projections init --extractor` writes. |
 | `detects` | array of string | Yes | The file patterns that mean it may apply. |
+| `relevance` | array of string | Yes | Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may. |
 | `timeoutMs` | integer | Yes | How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`. At least 1. At most 3600000. |
 
 No other properties are allowed.

@@ -38,12 +38,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let workflow = named(inputs, &["workflowPath"]);
-    if workflow.is_empty() {
-        under(".", &[".github/workflows/**"])
-    } else {
-        workflow
-    }
+    named_or(inputs, &["workflowPath"], under(".", &[".github/workflows/**"]))
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

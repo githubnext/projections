@@ -1,6 +1,7 @@
 //! What a sweep's signals mean, in words: a projection's note under its row ([`note`]), and the closing advice
 //! ([`advice`]).
 
+use super::Change;
 use super::signal::{Signal, Tally, of_row};
 use serde_json::Value;
 
@@ -164,4 +165,27 @@ fn names_where<'a>(ranked: &[(&'a Value, Option<Tally>)], wanted: impl Fn(&Tally
         .filter(|(_, tally)| tally.as_ref().is_some_and(&wanted))
         .filter_map(|(row, _)| row["projection"].as_str())
         .collect()
+}
+
+/// What the changes a projection sampled outside its relevance hints (`beyond`, its `outsideHints` cells) say, when one
+/// changed it: its hints miss files it reads.
+pub fn beyond_hints(beyond: &[&Value], changes: &[Change]) -> Option<String> {
+    let changed: Vec<String> = changes
+        .iter()
+        .filter(|change| {
+            beyond
+                .iter()
+                .any(|cell| cell["after"] == change.after.as_str() && cell["status"] == "changed")
+        })
+        .map(Change::label)
+        .collect();
+    if changed.is_empty() {
+        return None;
+    }
+    let swept = beyond.iter().filter(|cell| cell["status"] != "failed").count();
+    Some(format!(
+        "changed on {} of the {swept} changes sampled outside its relevance hints ({}): they miss files it reads, so it changes more often than this says. Add them to its definition's `relevance`",
+        changed.len(),
+        changed.join(", ")
+    ))
 }

@@ -42,6 +42,12 @@ pub fn named(inputs: &Value, names: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The paths `inputs` names under `names` ([`named`]), else `otherwise` when it names none.
+pub fn named_or(inputs: &Value, names: &[&str], otherwise: Vec<String>) -> Vec<String> {
+    let paths = named(inputs, names);
+    if paths.is_empty() { otherwise } else { paths }
+}
+
 /// The directory holding `path`, relative to the project: `.` for a file at its root.
 pub fn parent(path: &str) -> String {
     match normalize(path).rsplit_once('/') {
@@ -86,6 +92,8 @@ mod tests {
             named(&inputs, &["schema", "schemas", "other", "missing"]),
             ["db/schema.rb", "a.prisma", "b"]
         );
+        assert_eq!(named_or(&inputs, &["schema"], Vec::new()), ["db/schema.rb"]);
+        assert_eq!(named_or(&inputs, &["missing"], under(".", &["x"])), ["x"]);
         assert_eq!(parent("db/schema.rb"), "db");
         assert_eq!(parent("Gemfile.lock"), ".");
     }

@@ -312,6 +312,47 @@ pub fn relationship(kind: &str, from: &str, to: &str) -> Value
 pub fn relative_path(relative: &str) -> Result<PathBuf>
 ```
 
+### `relevance::named`
+
+```rust
+pub fn named(inputs: &Value, names: &[&str]) -> Vec<String>
+```
+
+The paths `inputs` names under `names`, in order, each a string or an array of strings.
+
+### `relevance::named_or`
+
+```rust
+pub fn named_or(inputs: &Value, names: &[&str], otherwise: Vec<String>) -> Vec<String>
+```
+
+The paths `inputs` names under `names` (`named`), else `otherwise` when it names none.
+
+### `relevance::parent`
+
+```rust
+pub fn parent(path: &str) -> String
+```
+
+The directory holding `path`, relative to the project: `.` for a file at its root.
+
+### `relevance::under`
+
+```rust
+pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>
+```
+
+`patterns` within `directory`, a path relative to the project: the patterns themselves for the project (`.` or
+empty).
+
+### `relevance::under_input`
+
+```rust
+pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>
+```
+
+`patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it.
+
 ### `repository_files`
 
 ```rust
@@ -467,6 +508,29 @@ pub fn without_bom(text: &str) -> &str
 parser ignore and some editors write. `read_json` and
 `crate::Context::read_json` drop it already; use this for JSON (a lockfile,
 a package manifest) read another way.
+
+## Other items
+
+### `relevance`
+
+```rust
+pub mod relevance
+```
+
+Relevance hints: globs, relative to the definition's project, naming the files whose changes may change what an
+extractor shows (`*` within a path segment, `**` across them; a pattern naming a directory holds everything in it).
+They are soft. They never limit what an extractor reads, and an extraction never fails because they are wrong:
+`projections explore --sweep` samples the changes that touch them, and a few that don't, so a hint that misses
+files the extractor reads shows. Each built-in declares its own default from its inputs, beside its descriptor, and a
+definition's `relevance` replaces it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `named` | `pub fn named(inputs: &Value, names: &[&str]) -> Vec<String>` | The paths `inputs` names under `names`, in order, each a string or an array of strings. |
+| `named_or` | `pub fn named_or(inputs: &Value, names: &[&str], otherwise: Vec<String>) -> Vec<String>` | The paths `inputs` names under `names` (`named`), else `otherwise` when it names none. |
+| `parent` | `pub fn parent(path: &str) -> String` | The directory holding `path`, relative to the project: `.` for a file at its root. |
+| `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project: the patterns themselves for the project (`.` or empty). |
+| `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
 
 ## Types
 

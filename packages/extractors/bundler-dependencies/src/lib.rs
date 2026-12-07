@@ -41,12 +41,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let lockfile = named(inputs, &["lockfile"]);
-    if lockfile.is_empty() {
-        under(".", &["Gemfile.lock", "gems.locked"])
-    } else {
-        lockfile
-    }
+    named_or(inputs, &["lockfile"], under(".", &["Gemfile.lock", "gems.locked"]))
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

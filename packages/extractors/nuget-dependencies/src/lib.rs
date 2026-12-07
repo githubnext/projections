@@ -84,14 +84,7 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let mut hints = named(inputs, &["assetsPaths"]);
-    if !hints.is_empty() {
-        return hints;
-    }
-    hints = named(inputs, &["projects"]);
-    if hints.is_empty() {
-        hints = under(".", &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"]);
-    }
+    let mut hints = named_or(inputs, &["projects"], under(".", &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"]));
     hints.extend(under(
         ".",
         &[
@@ -104,7 +97,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
             "global.json",
         ],
     ));
-    hints
+    named_or(inputs, &["assetsPaths"], hints)
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

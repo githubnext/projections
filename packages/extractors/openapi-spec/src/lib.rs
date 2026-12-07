@@ -71,12 +71,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let document = named(inputs, &["document"]);
-    if document.is_empty() {
-        under(".", descriptor().detects)
-    } else {
-        document
-    }
+    named_or(inputs, &["document"], under(".", descriptor().detects))
 }
 
 const LIMITATIONS: [&str; 4] = [

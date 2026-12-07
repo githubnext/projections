@@ -622,7 +622,14 @@ fn static_readonly_string_fields_name_resources() {
             public static readonly string Computed = Environment.GetEnvironmentVariable("NAME");
             public readonly string Instance = "instance";
             public static string Mutable = "mutable";
+            [Obsolete("Use Cache")] public static readonly string Legacy = "legacy", Old = Legacy + "-old";
+            public static readonly string Unused, Store = "store";
+            // C# initializes these in order: `Early` reads `Late` while it is still null.
+            public static readonly string Early = Late + "-early";
+            public static readonly string Late = "late";
+            public static readonly string Itself = Names.Itself + "-again";
         }
+        public static class Attributed { [Obsolete] public const string Api = "api"; }
         public static class Services { public const string Orders = "orders"; }
     "#;
     let mut app = AppHost {
@@ -641,14 +648,21 @@ fn static_readonly_string_fields_name_resources() {
         builder.AddContainer(Names.Computed, "image");
         builder.AddContainer(Names.Instance, "image");
         builder.AddContainer(Names.Mutable, "image");
+        builder.AddContainer(Names.Old, "image");
+        builder.AddContainer(Names.Store, "image");
+        builder.AddContainer(Attributed.Api, "image");
+        builder.AddContainer(Names.Late, "image");
+        builder.AddContainer(Names.Early, "image");
+        builder.AddContainer(Names.Itself, "image");
         "#,
     );
     let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
-    assert_eq!(names, ["orders", "shop-bus", "shop-cache"]);
-    // Computed at run time, an instance field, a field that isn't readonly: none is a constant name.
+    assert_eq!(names, ["api", "late", "legacy-old", "orders", "shop-bus", "shop-cache", "store"]);
+    // Computed at run time, an instance field, a field that isn't readonly, one that reads a field C# hasn't
+    // initialized yet (or itself): none is a constant name.
     let unresolved: Vec<&str> = app.unresolved.iter().map(|u| u.message.as_str()).collect();
-    assert_eq!(unresolved.len(), 3, "{unresolved:?}");
-    for name in ["Names.Computed", "Names.Instance", "Names.Mutable"] {
+    assert_eq!(unresolved.len(), 5, "{unresolved:?}");
+    for name in ["Names.Computed", "Names.Instance", "Names.Mutable", "Names.Early", "Names.Itself"] {
         assert!(unresolved.iter().any(|message| message.contains(name)), "{unresolved:?}");
     }
 }

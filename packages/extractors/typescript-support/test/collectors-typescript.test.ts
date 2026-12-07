@@ -139,6 +139,39 @@ test('unrelated code that changes the order the checker meets types in does not 
   assert.deepEqual(data(right), data(left))
   assert.equal((await compareExtractions(left, right)).changed, false)
 })
+test("a printed object type's properties are sorted, but its overloads and signatures keep their order", async t => {
+  const literal = (members: string[]) => `
+    type Shape<T> = T extends string ? { ${members.join('; ')} } : never;
+    export declare function shape<T>(): Shape<T>;`
+  const members = [
+    'z: 1',
+    'a: 2',
+    'm(x: string): 1',
+    'm(x: number): 2',
+    '(x: string): 1',
+    '(x: number): 2',
+    'new (x: string): 3',
+    'new (x: number): 4',
+  ]
+  const swap = (values: string[], first: number, second: number) =>
+    values.map((value, index) => (index === first ? values[second] : index === second ? values[first] : value))
+  const extract = async (variant: string[]) =>
+    stringData(
+      (await collectTypeScript(await fixture(t, {'index.ts': literal(variant)}, 'typescript-public-api'))).entities.find(
+        node => node.label === 'shape',
+      ),
+      'signature',
+    )
+  const original = await extract(members)
+  assert.equal(
+    original,
+    'shape<T>(): T extends string ? { (x: string): 1; (x: number): 2; new (x: string): 3; new (x: number): 4; a: 2; m(x: string): 1; m(x: number): 2; z: 1; } : never',
+  )
+  assert.equal(await extract(swap(members, 0, 1)), original, 'properties reordered')
+  assert.notEqual(await extract(swap(members, 2, 3)), original, 'method overloads swapped')
+  assert.notEqual(await extract(swap(members, 4, 5)), original, 'call signatures swapped')
+  assert.notEqual(await extract(swap(members, 6, 7)), original, 'construct signatures swapped')
+})
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
   const after = await fixture(t, {'index.ts': api.replace('count: number', 'count: number | null')}, 'typescript-public-api')

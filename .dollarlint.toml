@@ -230,6 +230,11 @@ reason = "template placeholder, replaced when the template is instantiated"
 file = ".github/release-build-setup.yml"
 schema = "https://www.schemastore.org/github-workflow.json#/definitions/normalJob/properties/steps"
 
+# cargo-mutants configurations besides .cargo/mutants.toml, which SchemaStore's catalog matches.
+[[schemas.associations]]
+file = ".cargo/mutants-*.toml"
+schema = "https://www.schemastore.org/cargo-mutants-config.json"
+
 # The repository's own tooling and test data, against their internal schemas (packages/schemas/src/repository).
 
 [[schemas.associations]]
@@ -251,6 +256,10 @@ schema = "./packages/schemas/internal/clippy.json"
 [[schemas.associations]]
 file = "packages/engine/verified/verus.toml"
 schema = "./packages/schemas/internal/verus.json"
+
+[[schemas.associations]]
+file = ".cargo/coverage.json"
+schema = "./packages/schemas/internal/coverage-gates.json"
 
 [[schemas.associations]]
 file = "notices/notices.json"

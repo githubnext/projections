@@ -5,6 +5,8 @@ use super::directives::{Condition, Symbols};
 
 /// One `#if … #endif`: whether what encloses it is read at all, and its branches so far, each with its own condition.
 struct Group {
+    /// Unique within the file.
+    id: usize,
     enclosing: bool,
     branches: Vec<Condition>,
 }
@@ -26,6 +28,11 @@ impl Group {
 pub(crate) struct Preprocessor {
     symbols: Symbols,
     groups: Vec<Group>,
+    /// How many groups it has read.
+    count: usize,
+    /// The groups one of whose undecided branches is certain to be read: those with an `#else` (or a branch the
+    /// symbols select).
+    pub exhaustive: std::collections::BTreeSet<usize>,
 }
 
 impl Preprocessor {
@@ -33,6 +40,8 @@ impl Preprocessor {
         Self {
             symbols: symbols.clone(),
             groups: Vec::new(),
+            count: 0,
+            exhaustive: std::collections::BTreeSet::new(),
         }
     }
 
@@ -57,6 +66,16 @@ impl Preprocessor {
         clauses
     }
 
+    /// The undecided branches enclosing the lines after the last directive, outermost first: each group's ID and the
+    /// branch's index in it.
+    pub fn branches(&self) -> Vec<(usize, usize)> {
+        self.groups
+            .iter()
+            .filter(|group| matches!(group.current(), Condition::Depends(_)))
+            .map(|group| (group.id, group.branches.len() - 1))
+            .collect()
+    }
+
     /// Reads a directive line (`#if X`); other directives (`#region`, `#pragma`, `#:project`) change nothing.
     pub fn directive(&mut self, line: &str) {
         let line = line.trim_start().trim_start_matches('#').trim_start();
@@ -64,10 +83,14 @@ impl Preprocessor {
         let (word, rest) = line.split_at(word_end);
         let live = self.live();
         match word {
-            "if" => self.groups.push(Group {
-                enclosing: live,
-                branches: vec![self.symbols.evaluate(rest)],
-            }),
+            "if" => {
+                self.count += 1;
+                self.groups.push(Group {
+                    id: self.count,
+                    enclosing: live,
+                    branches: vec![self.symbols.evaluate(rest)],
+                });
+            }
             "elif" | "else" => {
                 let own = if word == "elif" {
                     self.symbols.evaluate(rest)
@@ -75,6 +98,9 @@ impl Preprocessor {
                     Condition::True
                 };
                 if let Some(group) = self.groups.last_mut() {
+                    if own == Condition::True {
+                        self.exhaustive.insert(group.id);
+                    }
                     group.branches.push(own);
                 }
             }
@@ -85,7 +111,11 @@ impl Preprocessor {
                 let Some(symbol) = rest.split_whitespace().next().map(str::to_owned) else {
                     return;
                 };
-                if word == "define" {
+                if !self.branches().is_empty() {
+                    // Set in a branch that may not be read: either.
+                    self.symbols.defined.remove(&symbol);
+                    self.symbols.undefined.remove(&symbol);
+                } else if word == "define" {
                     self.symbols.undefined.remove(&symbol);
                     self.symbols.defined.insert(symbol);
                 } else {

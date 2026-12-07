@@ -3,11 +3,18 @@
 use super::{CONDITIONS, Evaluator, Value, merge};
 use crate::lexer::Token;
 use crate::parse::{self, Item};
+use std::collections::HashMap;
 
 impl Evaluator<'_, '_> {
     /// Reads statements in order; a `return` ends them with its value.
     pub(super) fn items(&mut self, items: &[Item]) -> Option<Value> {
+        let mut groups: Vec<super::branches::Group> = Vec::new();
         for item in items {
+            let first = match item {
+                Item::Statement(tokens) => tokens.first(),
+                Item::Block { head, .. } => head.first(),
+            };
+            self.branch(&mut groups, first.map_or(0, |token| token.line));
             match item {
                 Item::Statement(tokens) => {
                     if parse::method(tokens, None).is_some() {
@@ -30,6 +37,7 @@ impl Evaluator<'_, '_> {
                 }
             }
         }
+        self.branch(&mut groups, usize::MAX);
         None
     }
 
@@ -218,7 +226,7 @@ impl Evaluator<'_, '_> {
     }
 
     /// The variables of the helper being followed, else of the AppHost's file.
-    fn locals(&mut self) -> &mut std::collections::HashMap<String, Value> {
+    pub(super) fn locals(&mut self) -> &mut HashMap<String, Value> {
         match self.frames.last_mut() {
             Some(frame) => &mut frame.locals,
             None => &mut self.globals,

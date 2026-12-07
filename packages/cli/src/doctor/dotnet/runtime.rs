@@ -2,12 +2,11 @@
 //! OpenAPI document): an SDK of a later .NET builds it, but doesn't include that runtime, so the build fails with "You
 //! must install or update .NET to run this application".
 
+use super::msbuild::Msbuild;
 use super::{BUILTINS, Version, built, executable, host_list};
-use regex::Regex;
 use serde_json::Value;
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::path::Path;
 
 /// The package whose build step runs the application it builds, on its target framework's runtime, to write its
 /// OpenAPI document, unless `OpenApiGenerateDocuments` is false.
@@ -34,20 +33,30 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     let base = project.canonicalize().ok()?;
     let mut installed: Option<Option<Vec<(String, String)>>> = None;
     built(id, inputs)?.into_iter().find_map(|file| {
-        let start = project.join(&file);
-        // The project built, then each project it references, nearest first: its build builds them too.
-        let mut queue = VecDeque::from([(start.clone(), None::<String>)]);
-        let mut seen = vec![start.canonicalize().ok()?];
-        while let Some((path, via)) = queue.pop_front() {
+        let start = project.join(&file).canonicalize().ok()?;
+        // The project built, then each project it references, nearest first: its build builds them too, for the target
+        // frameworks of the referencing project's build they are nearest to.
+        let mut queue = VecDeque::from([(start.clone(), None::<String>, None::<Vec<(u64, u64)>>)]);
+        let mut seen = vec![start];
+        while let Some((path, via, referencing)) = queue.pop_front() {
             let Some(msbuild) = Msbuild::read(root, &path) else { continue };
+            let frameworks = msbuild.target_frameworks();
+            let built: Vec<(String, u64, u64)> = match &referencing {
+                // `inputs.framework` builds only that one of the built project's several.
+                None => frameworks
+                    .into_iter()
+                    .filter(|(written, ..)| inputs["framework"].as_str().is_none_or(|selected| selected.eq_ignore_ascii_case(written)))
+                    .collect(),
+                Some(versions) => nearest(frameworks, versions),
+            };
+            let versions: Vec<(u64, u64)> = built.iter().map(|(_, major, minor)| (*major, *minor)).collect();
             let directory = path.parent()?.to_owned();
             for reference in msbuild.project_references() {
-                let referenced = directory.join(&reference);
-                let Ok(canonical) = referenced.canonicalize() else { continue };
+                let Ok(canonical) = directory.join(&reference).canonicalize() else { continue };
                 if canonical.starts_with(&checkout) && !seen.contains(&canonical) && seen.len() < MAX_PROJECTS {
                     let shown = canonical.strip_prefix(&base).unwrap_or(&canonical).to_string_lossy().replace('\\', "/");
-                    seen.push(canonical);
-                    queue.push_back((referenced, Some(shown)));
+                    seen.push(canonical.clone());
+                    queue.push_back((canonical, Some(shown), Some(versions.clone())));
                 }
             }
             let off = msbuild.assignments("OpenApiGenerateDocuments").iter().any(|value| value.eq_ignore_ascii_case("false"));
@@ -55,9 +64,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
                 continue;
             }
             let installed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref()?;
-            // `inputs.framework` builds only that one of the built project's several.
-            let selected = via.is_none().then(|| inputs["framework"].as_str()).flatten();
-            if let Some(missing) = missing(&msbuild, installed, selected) {
+            if let Some(missing) = missing(&msbuild, installed, built) {
                 let subject = match &via {
                     None => format!("{file} targets {}", missing.written),
                     Some(referenced) => format!(
@@ -83,6 +90,25 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     })
 }
 
+/// The target frameworks of a referenced project that a build for each of the referencing project's `versions` builds:
+/// the latest not later than it, as a project reference picks the nearest compatible framework. All of them when the
+/// referencing project's aren't known, or none is compatible.
+fn nearest(frameworks: Vec<(String, u64, u64)>, versions: &[(u64, u64)]) -> Vec<(String, u64, u64)> {
+    let mut built: Vec<(String, u64, u64)> = Vec::new();
+    for version in versions {
+        let found = frameworks
+            .iter()
+            .filter(|(_, major, minor)| (*major, *minor) <= *version)
+            .max_by_key(|(_, major, minor)| (*major, *minor));
+        if let Some(found) = found
+            && !built.contains(found)
+        {
+            built.push(found.clone());
+        }
+    }
+    if built.is_empty() { frameworks } else { built }
+}
+
 /// A shared framework a project's target framework runs on that isn't installed.
 struct Missing {
     /// The target framework, as written (`net10.0`).
@@ -94,9 +120,9 @@ struct Missing {
     has: String,
 }
 
-/// The first shared framework one of the project's target frameworks (only `selected`, when set) runs on that isn't
-/// among `installed`, as `dotnet --list-runtimes` lists them.
-fn missing(msbuild: &Msbuild, installed: &[(String, String)], selected: Option<&str>) -> Option<Missing> {
+/// The first shared framework one of the `built` target frameworks of the project runs on that isn't among
+/// `installed`, as `dotnet --list-runtimes` lists them.
+fn missing(msbuild: &Msbuild, installed: &[(String, String)], built: Vec<(String, u64, u64)>) -> Option<Missing> {
     let mut frameworks = vec!["Microsoft.NETCore.App"];
     if msbuild.web() {
         frameworks.push("Microsoft.AspNetCore.App");
@@ -105,194 +131,31 @@ fn missing(msbuild: &Msbuild, installed: &[(String, String)], selected: Option<&
         .assignments("RollForward")
         .iter()
         .any(|policy| policy.eq_ignore_ascii_case("Major") || policy.eq_ignore_ascii_case("LatestMajor"));
-    msbuild
-        .target_frameworks()
-        .into_iter()
-        .filter(|(written, ..)| selected.is_none_or(|selected| selected.eq_ignore_ascii_case(written)))
-        .find_map(|(written, major, minor)| {
-            let accepts = |version: &Version| (version.major == major && version.minor >= minor) || (major_roll && version.major > major);
-            let framework = *frameworks.iter().find(|framework| {
-                !installed
-                    .iter()
-                    .any(|(name, version)| name == *framework && Version::parse(version).is_some_and(|version| accepts(&version)))
-            })?;
-            let has: Vec<&str> = installed
+    built.into_iter().find_map(|(written, major, minor)| {
+        let accepts = |version: &Version| (version.major == major && version.minor >= minor) || (major_roll && version.major > major);
+        let framework = *frameworks.iter().find(|framework| {
+            !installed
                 .iter()
-                .filter(|(name, _)| name == framework)
-                .map(|(_, version)| version.as_str())
-                .collect();
-            let has = if has.is_empty() {
-                format!("no {framework} runtime")
-            } else {
-                format!("only {framework} {}", has.join(", "))
-            };
-            Some(Missing {
-                written,
-                framework,
-                major,
-                minor,
-                has,
-            })
-        })
-}
-
-static ELEMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<([A-Za-z_][\w.-]*)((?:\s[^<>]*?)?)/?>").expect("valid pattern"));
-static ATTRIBUTE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')"#).expect("valid pattern"));
-static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?(?:-->|$)").expect("valid pattern"));
-
-/// A project file with the `Directory.Build.props` and `Directory.Build.targets` MSBuild imports into it, in import
-/// order, without their comments: the nearest of each at or above it in the checkout, and the next one above that
-/// when the nearer one imports it.
-struct Msbuild {
-    texts: Vec<String>,
-}
-
-impl Msbuild {
-    fn read(root: &Path, project: &Path) -> Option<Self> {
-        let text = std::fs::read_to_string(project).ok()?;
-        let root = root.canonicalize().ok()?;
-        let mut texts = imported(&root, project.parent()?, "Directory.Build.props");
-        texts.push(text);
-        texts.extend(imported(&root, project.parent()?, "Directory.Build.targets"));
-        Some(Self {
-            texts: texts.iter().map(|text| COMMENT.replace_all(text, "").into_owned()).collect(),
-        })
-    }
-
-    /// Each value property `name` is assigned, in import order: the last applies unless a condition skips it.
-    fn assignments(&self, name: &str) -> Vec<String> {
-        let pattern = Regex::new(&format!(
-            r"(?i)<{}(?:\s[^<>]*)?>([^<]*)</{}\s*>",
-            regex::escape(name),
-            regex::escape(name)
-        ))
-        .expect("valid pattern");
-        self.texts
+                .any(|(name, version)| name == *framework && Version::parse(version).is_some_and(|version| accepts(&version)))
+        })?;
+        let has: Vec<&str> = installed
             .iter()
-            .flat_map(|text| {
-                pattern
-                    .captures_iter(text)
-                    .map(|found| found[1].trim().to_owned())
-                    .collect::<Vec<_>>()
-            })
-            .collect()
-    }
-
-    /// The .NET (Core) target frameworks the last assignment names, with their major and minor version (`net10.0` is
-    /// 10.0); none when it names another property.
-    fn target_frameworks(&self) -> Vec<(String, u64, u64)> {
-        let written = self
-            .assignments("TargetFramework")
-            .pop()
-            .or_else(|| self.assignments("TargetFrameworks").pop())
-            .filter(|value| !value.contains("$("));
-        written
-            .iter()
-            .flat_map(|value| value.split(';'))
-            .filter_map(|framework| {
-                let framework = framework.trim();
-                let version = framework
-                    .strip_prefix("netcoreapp")
-                    .or_else(|| framework.strip_prefix("net"))?
-                    .split('-')
-                    .next()?;
-                let (major, minor) = version.split_once('.')?;
-                Some((framework.to_owned(), major.parse().ok()?, minor.parse().ok()?))
-            })
-            .collect()
-    }
-
-    /// The attributes of each element named one of `names` (ignoring case), each name lowercased.
-    fn elements(&self, names: &[&str]) -> Vec<Vec<(String, String)>> {
-        self.texts
-            .iter()
-            .flat_map(|text| {
-                ELEMENT
-                    .captures_iter(text)
-                    .map(|found| (found[1].to_owned(), found[2].to_owned()))
-                    .collect::<Vec<_>>()
-            })
-            .filter(|(name, _)| names.iter().any(|wanted| wanted.eq_ignore_ascii_case(name)))
-            .map(|(_, attributes)| {
-                ATTRIBUTE
-                    .captures_iter(&attributes)
-                    .map(|found| {
-                        let value = found.get(2).or_else(|| found.get(3)).map_or("", |value| value.as_str());
-                        (found[1].to_ascii_lowercase(), value.to_owned())
-                    })
-                    .collect()
-            })
-            .collect()
-    }
-
-    /// The `Include` of each `ProjectReference`, relative to the project file's directory, with `/` separators.
-    fn project_references(&self) -> Vec<String> {
-        self.elements(&["ProjectReference"])
-            .into_iter()
-            .flat_map(|attributes| {
-                attributes
-                    .into_iter()
-                    .filter(|(name, value)| name == "include" && !value.contains("$("))
-                    .flat_map(|(_, value)| value.split(';').map(|item| item.trim().replace('\\', "/")).collect::<Vec<_>>())
-            })
-            .filter(|reference| !reference.is_empty())
-            .collect()
-    }
-
-    /// Whether a `PackageReference` (or a central `GlobalPackageReference`) includes `package`.
-    fn references(&self, package: &str) -> bool {
-        self.elements(&["PackageReference", "GlobalPackageReference"])
-            .iter()
-            .any(|attributes| {
-                attributes
-                    .iter()
-                    .any(|(name, value)| name == "include" && value.split(';').any(|item| item.trim().eq_ignore_ascii_case(package)))
-            })
-    }
-
-    /// Whether it builds an ASP.NET Core application, which also runs on the ASP.NET Core shared framework: the web SDK,
-    /// or a framework reference to it.
-    fn web(&self) -> bool {
-        let sdk = self.elements(&["Project", "Sdk", "Import"]).iter().any(|attributes| {
-            attributes.iter().any(|(name, value)| {
-                (name == "sdk" || name == "name") && value.split(';').any(|sdk| sdk.trim().starts_with("Microsoft.NET.Sdk.Web"))
-            })
-        });
-        sdk || self.elements(&["FrameworkReference"]).iter().any(|attributes| {
-            attributes
-                .iter()
-                .any(|(name, value)| name == "include" && value.eq_ignore_ascii_case("Microsoft.AspNetCore.App"))
-        })
-    }
-}
-
-/// The `name` files MSBuild imports for a project in `directory`, outermost first: the nearest at or above it within
-/// `root`, and each further one above that the one below it imports.
-fn imported(root: &Path, directory: &Path, name: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut from: Option<PathBuf> = Some(directory.to_owned());
-    while let Some(start) = from.take() {
-        let Some(file) = start
-            .ancestors()
-            .take_while(|directory| directory.canonicalize().is_ok_and(|directory| directory.starts_with(root)))
-            .map(|directory| directory.join(name))
-            .find(|file| file.is_file())
-        else {
-            break;
+            .filter(|(name, _)| name == framework)
+            .map(|(_, version)| version.as_str())
+            .collect();
+        let has = if has.is_empty() {
+            format!("no {framework} runtime")
+        } else {
+            format!("only {framework} {}", has.join(", "))
         };
-        let Ok(text) = std::fs::read_to_string(&file) else { break };
-        // `<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />`
-        let continues = ELEMENT
-            .captures_iter(&COMMENT.replace_all(&text, ""))
-            .any(|found| found[1].eq_ignore_ascii_case("Import") && found[2].contains(name));
-        found.push(text);
-        if continues {
-            from = file.parent().and_then(Path::parent).map(Path::to_owned);
-        }
-    }
-    found.reverse();
-    found
+        Some(Missing {
+            written,
+            framework,
+            major,
+            minor,
+            has,
+        })
+    })
 }
 
 /// The shared frameworks `dotnet --list-runtimes` reports, as (name, version), or `None` when it can't tell.
@@ -411,6 +274,40 @@ mod tests {
         );
         assert!(missing.contains("install the .NET 10.0 runtime or SDK"), "{missing}");
         assert_eq!(apphost(&both), None);
+        // The referenced project reads the Directory.Build.props above it, not the referencing project's.
+        std::fs::write(
+            checkout.join("src/AppHost/Directory.Build.props"),
+            "<Project><PropertyGroup><OpenApiGenerateDocuments>false</OpenApiGenerateDocuments></PropertyGroup></Project>",
+        )
+        .unwrap();
+        assert!(apphost(&later).is_some());
+        std::fs::remove_file(checkout.join("src/AppHost/Directory.Build.props")).unwrap();
+        // A reference builds only the referenced framework nearest to the referencing project's.
+        std::fs::write(checkout.join("Directory.Build.props"), "<Project />").unwrap();
+        std::fs::write(
+            checkout.join("src/Web/Web.csproj"),
+            format!("<Project Sdk=\"Microsoft.NET.Sdk.Web\"><PropertyGroup><TargetFrameworks>net8.0;net11.0</TargetFrameworks></PropertyGroup><ItemGroup>{openapi}</ItemGroup></Project>"),
+        )
+        .unwrap();
+        std::fs::write(
+            checkout.join("src/AppHost/AppHost.csproj"),
+            "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../Web/Web.csproj\" /></ItemGroup></Project>",
+        )
+        .unwrap();
+        assert_eq!(apphost(&later), None);
+        // A reference a condition applies to may not be built.
+        std::fs::write(
+            checkout.join("src/AppHost/AppHost.csproj"),
+            "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><ItemGroup Condition=\"'$(Legacy)' == 'true'\"><ProjectReference Include=\"../Web/Web.csproj\" /></ItemGroup><ItemGroup><ProjectReference Include=\"../Web/Web.csproj\" Condition=\"false\" /></ItemGroup></Project>",
+        )
+        .unwrap();
+        assert_eq!(apphost(&later), None);
+        std::fs::write(
+            checkout.join("Directory.Build.props"),
+            "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>",
+        )
+        .unwrap();
+        web(openapi);
         // A restore runs nothing, and an installed 10.0 runtime is enough.
         assert_eq!(need("nuget-dependencies", &later), None);
         assert_eq!(need("dotnet-di", &both), None);

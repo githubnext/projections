@@ -377,6 +377,24 @@ fn conditional_compilation_reads_the_branches_symbols_decide() {
     for resource in app.resources.values() {
         assert_eq!(resource.conditional, resource.condition.is_some(), "{}", resource.name);
     }
+    // A symbol a branch that may not be read defines or undefines is unknown after it.
+    let mut set = AppHost::default();
+    evaluate(
+        &mut set,
+        "AppHost.cs",
+        "#if DEBUG\n#define USE_REDIS\n#else\n#undef USE_REDIS\n#endif\nvar builder = DistributedApplication.CreateBuilder(args);\n#if USE_REDIS\nbuilder.AddRedis(\"cache\");\n#endif\n",
+    );
+    assert_eq!(set.resources["cache [USE_REDIS]"].condition.as_deref(), Some("USE_REDIS"));
+    // Each branch starts from the variables before the group: one doesn't see another's.
+    let mut branches = AppHost::default();
+    evaluate(
+        &mut branches,
+        "AppHost.cs",
+        "var builder = DistributedApplication.CreateBuilder(args);\n#if A\nvar server = builder.AddPostgres(\"server\");\nvar db = server.AddDatabase(\"db\");\n#else\nvar server = builder.AddSqlServer(\"server\");\nvar db = server.AddDatabase(\"db\");\n#endif\nbuilder.AddProject<Projects.Api>(\"api\").WithReference(db);\n",
+    );
+    let parents = edges(&branches, "parent");
+    assert_eq!(parents, [pair("db [!A]", "server [!A]"), pair("db [A]", "server [A]")]);
+    assert_eq!(edges(&branches, "references"), [pair("api", "db [!A]"), pair("api", "db [A]")]);
     // Nothing reads the branches the symbols rule out, nor every branch of an undecided group.
     let mut every = AppHost::default();
     evaluate(
@@ -399,7 +417,9 @@ fn define_constants_are_read_from_unconditioned_property_groups() {
       <PropertyGroup Condition="'$(Configuration)' == 'Release'"><DefineConstants>Release</DefineConstants></PropertyGroup>
       <!-- <PropertyGroup><DefineConstants>Commented</DefineConstants></PropertyGroup> -->
     </Project>"#;
-    let project = "<Project><PropertyGroup><DefineConstants>$(DefineConstants),Third</DefineConstants></PropertyGroup></Project>";
+    let project = "<Project><PropertyGroup><DefineConstants>$(DefineConstants),Third</DefineConstants></PropertyGroup>\
+        <Choose><When Condition=\"'$(X)' == 'y'\"><PropertyGroup><DefineConstants>$(DefineConstants);Chosen</DefineConstants></PropertyGroup></When></Choose>\
+        <Target Name=\"T\"><PropertyGroup><DefineConstants>$(DefineConstants);Targeted</DefineConstants></PropertyGroup></Target></Project>";
     assert_eq!(
         msbuild::defined_symbols([
             "<Project><PropertyGroup><DefineConstants>Gone</DefineConstants></PropertyGroup></Project>",

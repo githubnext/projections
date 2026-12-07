@@ -171,12 +171,12 @@ pub(crate) fn imported(files: &[String], directory: &str, name: &str, read: impl
 }
 
 /// The conditional compilation symbols MSBuild files define, in import order: each `<DefineConstants>` that no
-/// condition (its own or its property group's) applies to, adding to the earlier ones when it names
-/// `$(DefineConstants)` and replacing them otherwise.
+/// condition (its own, its property group's or a `<Choose>`'s) applies to, outside a target, adding to the earlier
+/// ones when it names `$(DefineConstants)` and replacing them otherwise.
 pub(crate) fn defined_symbols<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let mut symbols: Vec<String> = Vec::new();
     for text in texts {
-        let text = without_comments(text);
+        let text = without_elements(&without_elements(&without_comments(text), "Choose"), "Target");
         for group in text.split("<PropertyGroup").skip(1) {
             let Some(open_end) = group.find('>') else { continue };
             if group[..open_end].contains("Condition") {
@@ -201,4 +201,46 @@ pub(crate) fn defined_symbols<'a>(texts: impl IntoIterator<Item = &'a str>) -> V
         }
     }
     symbols
+}
+
+/// An MSBuild file's text without its `name` elements (`<Choose>…</Choose>`), nested ones included.
+fn without_elements(text: &str, name: &str) -> String {
+    let (open, close) = (format!("<{name}"), format!("</{name}"));
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(&open) {
+        let after = &rest[start + open.len()..];
+        if !after.starts_with(|character: char| character.is_whitespace() || character == '>') {
+            kept.push_str(&rest[..start + open.len()]);
+            rest = after;
+            continue;
+        }
+        kept.push_str(&rest[..start]);
+        // The matching close, past any nested element of the same name.
+        let mut depth = 1usize;
+        let mut at = start + open.len();
+        loop {
+            let next_open = rest[at..].find(&open).map(|found| at + found);
+            let Some(next_close) = rest[at..].find(&close).map(|found| at + found) else {
+                at = rest.len();
+                break;
+            };
+            match next_open {
+                Some(next_open) if next_open < next_close => {
+                    depth += 1;
+                    at = next_open + open.len();
+                }
+                _ => {
+                    depth -= 1;
+                    at = rest[next_close..].find('>').map_or(rest.len(), |end| next_close + end + 1);
+                    if depth == 0 {
+                        break;
+                    }
+                }
+            }
+        }
+        rest = &rest[at..];
+    }
+    kept.push_str(rest);
+    kept
 }

@@ -55,15 +55,38 @@ pub(crate) struct Lexed {
 }
 
 /// The conditions of the branches enclosing each line that the known symbols don't decide, from the line of each
-/// directive that changes them.
+/// directive that changes them, and those branches.
 #[derive(Debug, Default)]
-pub(crate) struct Conditions(Vec<(usize, Vec<String>)>);
+pub(crate) struct Conditions {
+    regions: Vec<(usize, Region)>,
+    exhaustive: std::collections::BTreeSet<usize>,
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Region {
+    clauses: Vec<String>,
+    branches: Vec<(usize, usize)>,
+}
 
 impl Conditions {
+    fn region(&self, line: usize) -> Option<&Region> {
+        let after = self.regions.partition_point(|(from, _)| *from <= line);
+        after.checked_sub(1).map(|at| &self.regions[at].1)
+    }
+
     /// The conditions `line` is read under, outermost first; none when it is unconditional.
     pub fn at(&self, line: usize) -> &[String] {
-        let after = self.0.partition_point(|(from, _)| *from <= line);
-        after.checked_sub(1).map_or(&[], |at| self.0[at].1.as_slice())
+        self.region(line).map_or(&[], |region| region.clauses.as_slice())
+    }
+
+    /// The undecided branches enclosing `line`, outermost first: each `#if` group's ID and the branch's index in it.
+    pub fn branches(&self, line: usize) -> &[(usize, usize)] {
+        self.region(line).map_or(&[], |region| region.branches.as_slice())
+    }
+
+    /// Whether one of a group's undecided branches is certain to be read (it has an `#else`).
+    pub fn exhaustive(&self, group: usize) -> bool {
+        self.exhaustive.contains(&group)
     }
 }
 
@@ -99,9 +122,12 @@ pub(crate) fn lex_with(source: &str, symbols: &Symbols) -> Lexed {
             let directive: String = chars[index..end].iter().collect();
             preprocessor.directive(&directive);
             index = end;
-            let clauses = preprocessor.clauses();
-            if conditions.last().is_none_or(|(_, last): &(usize, Vec<String>)| *last != clauses) {
-                conditions.push((line, clauses));
+            let region = Region {
+                clauses: preprocessor.clauses(),
+                branches: preprocessor.branches(),
+            };
+            if conditions.last().is_none_or(|(_, last): &(usize, Region)| *last != region) {
+                conditions.push((line, region));
             }
             // A branch that isn't read: its lines up to the next directive are skipped unread, as the compiler does.
             while !preprocessor.live() && index < chars.len() {
@@ -142,6 +168,9 @@ pub(crate) fn lex_with(source: &str, symbols: &Symbols) -> Lexed {
     }
     Lexed {
         tokens,
-        conditions: Conditions(conditions),
+        conditions: Conditions {
+            regions: conditions,
+            exhaustive: preprocessor.exhaustive,
+        },
     }
 }

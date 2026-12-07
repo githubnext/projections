@@ -77,16 +77,18 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    call on a line of such a branch adds or relates is conditional, a resource
    has its condition (`data.condition`), and a resource is keyed by its name and
    condition, so the same name in two branches is two entities, each labelled
-   `name [condition]` (`graph.rs`). Statements under `if`, `else`, `switch` or a
-   loop mark what they add as conditional, and so does what follows a `return`
-   under a condition in a helper. A value a condition chooses (a variable
-   assigned in a branch, `a ? b : c`, a helper's different returns) is every
-   alternative, and a reference to it is a conditional relationship to each. A
-   `Main` method runs as the entry point, and so does any other method that
-   calls `DistributedApplication.CreateBuilder` and that nothing in the file
-   calls (a test fixture's instance method); other methods run only when called.
-   A project named by its directory (`AddProject("api", "../Api")`) is the one
-   project file there, as its `Projects.*` type would name it.
+   `name [condition]` (`graph.rs`). Each branch of such a group starts from the
+   variables as they were before it, and after the group a variable is what any
+   branch (or, without an `#else`, none) left it. Statements under `if`, `else`,
+   `switch` or a loop mark what they add as conditional, and so does what
+   follows a `return` under a condition in a helper. A value a condition chooses
+   (a variable assigned in a branch, `a ? b : c`, a helper's different returns)
+   is every alternative, and a reference to it is a conditional relationship to
+   each. A `Main` method runs as the entry point, and so does any other method
+   that calls `DistributedApplication.CreateBuilder` and that nothing in the
+   file calls (a test fixture's instance method); other methods run only when
+   called. A project named by its directory (`AddProject("api", "../Api")`) is
+   the one project file there, as its `Projects.*` type would name it.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`

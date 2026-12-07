@@ -6,6 +6,7 @@
 //! Whatever needs the program to run (a name computed at run time, a
 //! resource a helper in a package returns) is recorded as unresolved.
 
+mod branches;
 mod configure;
 mod eval;
 mod objects;

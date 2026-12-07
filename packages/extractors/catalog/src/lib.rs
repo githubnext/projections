@@ -37,12 +37,14 @@ pub struct Extractor {
     pub timeout_ms: u64,
     pub descriptor: fn() -> Descriptor,
     pub requires_trust: fn(&Value) -> bool,
+    /// Its default relevance hints, given its inputs.
+    pub relevance: fn(&Value) -> Vec<String>,
     pub collect: Collect,
 }
 
 /// Declares the registry once: each extractor crate supplies its `ID`,
-/// `descriptor`, `requires_trust` and `collect`, and the registry its default
-/// timeout.
+/// `descriptor`, `requires_trust`, `relevance` and `collect`, and the registry
+/// its default timeout.
 macro_rules! registry {
     ($($module:ident => $timeout:expr),+ $(,)?) => {
         /// Every built-in extractor, in published order.
@@ -51,6 +53,7 @@ macro_rules! registry {
             timeout_ms: $timeout,
             descriptor: $module::descriptor,
             requires_trust: $module::requires_trust,
+            relevance: $module::relevance,
             collect: $module::collect,
         }),+];
 
@@ -152,12 +155,13 @@ pub fn catalog() -> Value {
         .map(|extractor| {
             let descriptor = (extractor.descriptor)();
             let template = template(&descriptor);
+            let relevance = hints(extractor, &template["inputs"]);
             json!({
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
                 "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
                 "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
-                "timeoutMs":extractor.timeout_ms
+                "relevance":relevance,"timeoutMs":extractor.timeout_ms
             })
         })
         .collect();
@@ -168,6 +172,25 @@ pub fn default_definitions() -> Vec<Value> {
     ["workspace-dependencies"]
         .iter()
         .map(|id| template(&(find(id).unwrap().descriptor)()))
+        .collect()
+}
+
+/// The default relevance hints of the built-in extractor a definition names, for its inputs: globs, relative to its
+/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
+/// any file may change. Soft: they never limit what an extractor reads.
+pub fn relevance(definition: &Value) -> Vec<String> {
+    definition["extractor"]
+        .as_str()
+        .and_then(find)
+        .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
+}
+
+/// `extractor`'s relevance hints for `inputs`, each once, in order.
+fn hints(extractor: &Extractor, inputs: &Value) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    (extractor.relevance)(inputs)
+        .into_iter()
+        .filter(|hint| seen.insert(hint.clone()))
         .collect()
 }
 

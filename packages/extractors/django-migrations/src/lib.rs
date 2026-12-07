@@ -58,6 +58,18 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let apps = named(inputs, &["apps"]);
+    if apps.is_empty() {
+        return under(".", &["**/migrations/*.py"]);
+    }
+    apps.iter().flat_map(|app| under(app, &["migrations"])).collect()
+}
+
 /// App directories `inputs.exclude` leaves out when it isn't set.
 pub const DEFAULT_EXCLUDE: [&str; 8] = [
     "**/test/**",

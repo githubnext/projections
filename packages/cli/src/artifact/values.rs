@@ -73,6 +73,7 @@ pub fn error_pointer(error: &anyhow::Error) -> Option<String> {
         "inputs",
         "correspondence",
         "execution",
+        "relevance",
         "presentation",
     ];
     (known.contains(&top) && first.chars().all(|character| character.is_ascii_alphanumeric() || character == '.'))

@@ -8,13 +8,15 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 /// The part of a definition that decides what is extracted and compared: all of it
-/// but `presentation`, the viewers' initial settings. The definition digest covers
-/// exactly this (with the declared sources' bytes), so a presentation-only edit
-/// never makes extractions incomparable.
+/// but `presentation`, the viewers' initial settings, and `relevance`, the files a
+/// sweep samples changes by. The definition digest covers exactly this (with the
+/// declared sources' bytes), so an edit to either never makes extractions
+/// incomparable.
 pub fn extraction_definition(definition: &Value) -> Value {
     let mut extraction = definition.clone();
     if let Some(object) = extraction.as_object_mut() {
         object.remove("presentation");
+        object.remove("relevance");
     }
     extraction
 }
@@ -28,9 +30,9 @@ pub enum Pairing {
     /// Different projections.
     Projection,
     /// The recorded definitions differ in these top-level fields, `presentation`
-    /// aside (whatever their digests say).
+    /// and `relevance` aside (whatever their digests say).
     Definition(Vec<String>),
-    /// The recorded definitions agree, `presentation` aside, but their digests
+    /// The recorded definitions agree, `presentation` and `relevance` aside, but their digests
     /// differ: the bytes of their extractor's or comparator's declared sources do.
     Components,
 }

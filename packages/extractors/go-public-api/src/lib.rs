@@ -42,6 +42,14 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    under_input(inputs, "module", &["**/*.go", "go.mod"])
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     // A prebuilt helper runs instead of `go run` of the shipped one.

@@ -58,6 +58,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let sources = named(inputs, &["sources"]);
+    if sources.is_empty() {
+        under(".", &["**/*.java", "**/*.kt"])
+    } else {
+        sources
+    }
+}
+
 const LIMITATIONS: [&str; 7] = [
     "Read statically from the annotations in the scanned sources, not from a running persistence unit or a live database: orm.xml and other XML mappings, programmatic configuration and schema migrations are not read.",
     "Physical names follow JPA's defaults or Spring Boot's snake_case naming (inputs.naming); a custom PhysicalNamingStrategy or ImplicitNamingStrategy is not applied.",

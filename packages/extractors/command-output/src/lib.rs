@@ -29,6 +29,11 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// The files whose changes may change what it shows: any, since its commands may read anything.
+pub fn relevance(_inputs: &Value) -> Vec<String> {
+    Vec::new()
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: each
 /// command's own.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {

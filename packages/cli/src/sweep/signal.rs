@@ -85,6 +85,11 @@ pub struct Tally {
     pub signal: Signal,
     /// How often changes touch it, when it sampled its changes from those that do.
     pub touch: Option<Touch>,
+    /// Changes it was swept on though they touched none of its relevance hints (`outsideHints` cells), not failed:
+    /// they check the hints, so none of them is judged.
+    pub beyond_hints: usize,
+    /// Of those, the ones it changed on: its hints miss files it reads.
+    pub changed_beyond_hints: usize,
 }
 
 impl Tally {
@@ -127,11 +132,21 @@ impl Tally {
 /// The tally of `projection`'s cells, given how often changes touch it (`touch`) when it sampled them from those that
 /// do: it changes on about (touching / window) × (changed / judged) of the window's changes, its changes weighted as
 /// [`Tally::weighted_changed`] says, and it is judged on that. With no change touching it, it is `quiet`; having swept
-/// every change that touches it, it is judged however few.
+/// every change that touches it, it is judged however few. Cells of changes outside its relevance hints
+/// (`outsideHints`) are counted apart ([`Tally::beyond_hints`]) and judge nothing.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, touch: Option<Touch>) -> Tally {
     let (mut changed, mut bots, mut versions, mut judged, mut bots_judged, mut failed) = (0, 0, 0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
+    let (mut beyond_hints, mut changed_beyond_hints) = (0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
+        // A change outside its relevance hints only checks them: its rate is judged on the changes that touch them.
+        if cell["outsideHints"] == true {
+            if cell["status"] != "failed" {
+                beyond_hints += 1;
+                changed_beyond_hints += usize::from(cell["status"] == "changed");
+            }
+            continue;
+        }
         let bot = cell["bot"] == true;
         match (cell["status"].as_str(), cell["presence"].as_str()) {
             (Some("failed"), _) => failed += 1,
@@ -167,6 +182,8 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
         absent,
         signal: Signal::Unknown,
         touch,
+        beyond_hints,
+        changed_beyond_hints,
     };
     let (weighted, of) = (tally.weighted_changed(), tally.weighted_judged());
     // Without sampling, every change of the window touches it.

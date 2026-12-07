@@ -19,6 +19,7 @@
     "inputs",
     "template",
     "detects",
+    "relevance",
     "timeoutMs"
   ],
   "properties": {
@@ -46,6 +47,11 @@
     },
     "detects": {
       "description": "The file patterns that mean it may apply.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "relevance": {
+      "description": "Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may.",
       "type": "array",
       "items": {"type": "string"}
     },

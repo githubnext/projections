@@ -40,6 +40,16 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("manifest").and_then(Value::as_str) == Some("dump-package")
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let mut hints = under_input(inputs, "root", &["Package.swift", "Package.resolved"]);
+    hints.extend(named(inputs, &["manifestJsonPath"]));
+    hints
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if !requires_trust(inputs) {

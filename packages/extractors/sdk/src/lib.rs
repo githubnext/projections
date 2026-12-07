@@ -8,6 +8,7 @@ mod entry;
 mod generation;
 mod paths;
 mod process;
+pub mod relevance;
 mod source;
 #[cfg(feature = "testing")]
 pub mod testing;

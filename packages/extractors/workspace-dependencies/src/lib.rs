@@ -39,6 +39,28 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    under_input(
+        inputs,
+        "root",
+        &[
+            "**/package.json",
+            "package-lock.json",
+            "npm-shrinkwrap.json",
+            "pnpm-lock.yaml",
+            "pnpm-workspace.yaml",
+            "yarn.lock",
+            ".yarnrc.yml",
+            "bun.lock",
+            "bun.lockb",
+        ],
+    )
+}
+
 /// External packages, relationships and unresolved dependencies, as the graph
 /// is assembled.
 #[derive(Default)]

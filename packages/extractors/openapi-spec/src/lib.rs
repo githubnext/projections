@@ -66,6 +66,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let document = named(inputs, &["document"]);
+    if document.is_empty() {
+        under(".", descriptor().detects)
+    } else {
+        document
+    }
+}
+
 const LIMITATIONS: [&str; 4] = [
     "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
     "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",

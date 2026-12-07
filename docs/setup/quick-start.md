@@ -84,13 +84,23 @@ changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
-Each projection is tried only on changes that touch the files it reads: a
-projection of one workflow, one lockfile or one OpenAPI document sweeps the
-changes to it, one that declares `execution.scope` the changes to the paths it
-names, and any other projection every change. The sweep says how many changes it
-sampled of those touching each one (`sampled 5 of 49 touching`), and judges it
-by both: a projection that changes whenever its rarely touched files do is still
-rare. A projection that no change touched is quiet, and isn't extracted at all.
+Each projection is tried only on changes that touch the files it reads: one that
+declares `execution.scope` the changes to the paths it names, and any other the
+changes to its relevance hints, the files its definition's `relevance` names.
+Explore fills them in for each candidate from its built-in extractor's defaults:
+a projection of one workflow sweeps the changes to that workflow, and a Rails
+application's schema the changes to its schema and configuration, not to the
+rest of the application. A projection without hints, such as one of a custom
+extractor that may read any file, sweeps every change. The sweep says how many
+changes it sampled of those touching each one (`sampled 5 of 49 touching`), and
+judges it by both: a projection that changes whenever its rarely touched files
+do is still rare. A projection that no change touched is quiet.
+
+Relevance hints are only hints: they never limit what an extractor reads. So a
+projection sampled by them is also tried on a few changes that touch none of
+them, one for every ten it samples (`1 outside its relevance hints`), which
+don't count toward its signal. If one of those changes it, the sweep says so:
+its hints miss files it reads, so add them to its definition's `relevance`.
 
 Each projection gets one of these signals, listed best first:
 

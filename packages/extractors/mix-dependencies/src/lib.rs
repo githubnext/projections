@@ -38,6 +38,14 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    under_input(inputs, "root", &["**/mix.exs", "mix.lock"])
+}
+
 /// A Mix project: the root, or an umbrella application.
 pub(crate) struct Project {
     pub id: String,

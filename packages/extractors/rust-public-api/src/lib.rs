@@ -64,6 +64,21 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("rustdocJson").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let rustdoc = named(inputs, &["rustdocJson"]);
+    if !rustdoc.is_empty() {
+        return rustdoc;
+    }
+    under(
+        &parent(inputs["manifestPath"].as_str().unwrap_or("Cargo.toml")),
+        &["**/*.rs", "**/Cargo.toml"],
+    )
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("rustdocJson").is_some() {

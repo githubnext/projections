@@ -47,6 +47,23 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let mut hints = named(inputs, &["paths"]);
+    if hints.is_empty() {
+        hints = under(".", &["**/lib/**/*.ex"]);
+    }
+    match &inputs["migrations"] {
+        Value::Bool(false) => {}
+        Value::Null => hints.extend(under(".", &["**/priv/*/migrations/**"])),
+        _ => hints.extend(named(inputs, &["migrations"])),
+    }
+    hints
+}
+
 const LIMITATIONS: [&str; 6] = [
     "The data model the schema modules declare, not a live database: columns come from fields, belongs_to, embeds and timestamps, so nullability, database defaults and columns no schema declares aren't known.",
     "Column types are Ecto types as written (:string, {:array, :string}, Ecto.Enum), not the database's types.",

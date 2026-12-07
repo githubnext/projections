@@ -59,6 +59,22 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("whatIfJsonPath").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let mut hints: Vec<String> = named(inputs, &["whatIfJsonPath", "templateJsonPath", "templateFile", "parameters"])
+        .into_iter()
+        .filter(|path| !path.contains('='))
+        .collect();
+    if inputs.get("whatIfJsonPath").is_none() {
+        let directory = inputs["templateFile"].as_str().map_or_else(|| ".".to_owned(), parent);
+        hints.extend(under(&directory, &["**/*.bicep", "**/*.bicepparam"]));
+    }
+    hints
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("whatIfJsonPath").is_some() {

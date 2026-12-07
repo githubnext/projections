@@ -131,6 +131,19 @@
         }
       }
     },
+    "relevance": {
+      "description": "Globs, relative to the definition's project, naming the files whose changes may change what it shows, such as `[\"db/schema.rb\", \"config/routes.rb\"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. `execution.scope`, when set, is what the extractor reads, so a sweep samples by it instead. Omitted, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. Extractions, comparisons and their definition digest ignore it.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^(?:\\.\\./)*(?!/)(?!.*\\\\)(?!.*//)(?!.*/$)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$"
+      },
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true
+    },
     "presentation": {"$ref": "#/$defs/presentation"}
   },
   "$defs": {

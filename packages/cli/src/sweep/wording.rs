@@ -25,6 +25,15 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.judged,
             touched_text(tally)
         )),
+        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) && tally.beyond_hints > 0 => Some(format!(
+            "none of these {} changes touched its relevance hints{}: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
+            tally.touch.map_or(0, |touch| touch.window),
+            if tally.changed_beyond_hints == 0 {
+                format!(", and it didn't change on the {} sampled outside them", tally.beyond_hints)
+            } else {
+                String::new()
+            }
+        )),
         Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) => Some(format!(
             "none of these {} changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
             tally.touch.map_or(0, |touch| touch.window)

@@ -89,6 +89,24 @@ Execution settings control caching and what files an extractor depends on:
   Omitted, every step runs. See
   [which projections run them](../runner/environments.md#which-projections-run-prepare-steps).
 
+`relevance` optionally lists globs, relative to the project, naming the files
+whose changes may change what the projection shows, such as
+`["db/schema.rb", "config/routes.rb"]` (`*` within a path segment, `**` across
+them; a directory holds everything in it; leading `../` segments reach beyond a
+nested project). Unlike `execution.scope`, they're hints rather than a boundary:
+they never limit what the extractor reads, an extraction never fails because
+they're wrong, and CI never skips extracting because of them.
+`projections explore --sweep` samples each projection's changes from those that
+touch them, plus one in ten (at least one) from those that don't; when one of
+those changes the projection, the sweep says its hints miss files it reads. A
+projection with `execution.scope` is sampled by its scope instead. Without
+`relevance`, a built-in extractor's default for its inputs applies
+(`projections extractor view <id>` lists it), and `projections explore` writes
+that default into each definition it proposes, so you can tune it; a custom
+extractor without it is swept on every change. Like `presentation`, it never
+changes an extraction or a comparison, and it's left out of the definition
+digest.
+
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,
 [schema](../../packages/schemas/schemas/environment/v0.json)), which specifies
@@ -214,11 +232,12 @@ definition in each saved extraction's provenance, though it never changes what
 gets extracted or compared.
 
 The **definition digest** is `sha256:` computed over the RFC 8785 canonical JSON
-of the definition **without `presentation`**, followed by the path and content
-bytes of every file under the extractor's and comparator's declared sources (not
-the renderer's, which never changes what is extracted or compared) in sorted
-path order (Git blob contents for a commit, or working-tree bytes otherwise).
-Leaving `presentation` out of the digest means tweaking a viewer default never
-invalidates existing extractions—two extractions whose definitions differ only
-in `presentation` share the same digest and compare cleanly, with viewers
-picking up the presentation recorded on the after extraction.
+of the definition **without `presentation` or `relevance`**, followed by the
+path and content bytes of every file under the extractor's and comparator's
+declared sources (not the renderer's, which never changes what is extracted or
+compared) in sorted path order (Git blob contents for a commit, or working-tree
+bytes otherwise). Leaving `presentation` out of the digest means tweaking a
+viewer default never invalidates existing extractions—two extractions whose
+definitions differ only in `presentation` share the same digest and compare
+cleanly, with viewers picking up the presentation recorded on the after
+extraction. Tuning `relevance` leaves extractions comparable the same way.

@@ -47,6 +47,38 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let routes = named(inputs, &["routes"]);
+    let mut hints = if routes.is_empty() {
+        under(
+            ".",
+            &[
+                "**/config/routes.rb",
+                "**/config/routes/**",
+                "**/config/application.rb",
+                "**/config/initializers/inflections.rb",
+            ],
+        )
+    } else {
+        // Each routes file, the files it draws from `config/routes/`, and its application's configuration.
+        routes
+            .iter()
+            .flat_map(|path| {
+                let config = parent(path);
+                let mut hints = vec![path.clone()];
+                hints.extend(under(&config, &["routes/**", "application.rb", "initializers/inflections.rb"]));
+                hints
+            })
+            .collect()
+    };
+    hints.extend(named(inputs, &["inflections"]));
+    hints
+}
+
 const LIMITATIONS: [&str; 5] = [
     "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
     "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",

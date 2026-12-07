@@ -49,6 +49,16 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("index").is_none_or(Value::is_null)
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    // A committed index, else the directory its indexer runs in (the whole project by default).
+    let index = named(inputs, &["index"]);
+    if index.is_empty() { named(inputs, &["root"]) } else { index }
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if !requires_trust(inputs) {

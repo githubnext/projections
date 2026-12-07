@@ -37,6 +37,21 @@ pub fn requires_trust(inputs: &Value) -> bool {
     projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let snapshot = named(inputs, &["snapshot"]);
+    if !snapshot.is_empty() {
+        return snapshot;
+    }
+    let directory = inputs["project"].as_str().map_or_else(|| ".".to_owned(), parent);
+    let mut hints = under(&directory, &["**/*.cs", "**/*.csproj"]);
+    hints.extend(under(".", &["**/Directory.Build.props", "**/Directory.Packages.props"]));
+    hints
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_dotnet_support::collect(cx, &CONTRACT)
 }

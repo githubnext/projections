@@ -24,8 +24,9 @@ use std::{
 
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed` (of them, `bots` a bot made),
-/// only moved versions on (`versionOnly`) and `failed` on, and its `presence` counts; and, for a candidate whose extractor's
-/// candidates were capped, how many of the window's changes `touched` its project.
+/// only moved versions on (`versionOnly`) and `failed` on, and its `presence` counts; for one sampled by its relevance
+/// hints, how many of the changes it sampled outside them it changed on (`changedOutsideHints`); and, for a candidate
+/// whose extractor's candidates were capped, how many of the window's changes `touched` its project.
 pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
     if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
@@ -40,6 +41,9 @@ pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, us
         row["bots"] = json!(tally.bots);
         row["versionOnly"] = json!(tally.versions);
         row["failed"] = json!(tally.failed);
+        if row.get("outsideHints").is_some() {
+            row["changedOutsideHints"] = json!(tally.changed_beyond_hints);
+        }
         super::presence::annotate(&mut row, &tally);
     }
     row
@@ -107,7 +111,7 @@ impl Lines {
     pub fn row(&self, row: &Value) {
         if row["status"] != "ready" {
             self.finished(&signalled(row, None, &self.touched));
-        } else if row["sampled"] == 0 {
+        } else if row["sampled"] == 0 && row["outsideHints"].as_u64().unwrap_or(0) == 0 {
             let id = row["projection"].as_str().unwrap_or_default();
             let tally = signal::tally(id, std::iter::empty(), signal::touch(row, self.window));
             self.finished(&signalled(row, Some(tally), &self.touched));
@@ -126,7 +130,10 @@ impl Lines {
         let Some(row) = rows.iter().find(|row| row["projection"] == id) else {
             return;
         };
-        let sampled = row["sampled"].as_u64().map_or(self.changes, |sampled| sampled as usize);
+        // Its changes outside its relevance hints too.
+        let sampled = row["sampled"].as_u64().map_or(self.changes, |sampled| {
+            sampled as usize + row["outsideHints"].as_u64().unwrap_or(0) as usize
+        });
         let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
         if mine.len() < sampled || mine.iter().any(|cell| cell["skipped"] == true) {
             return;

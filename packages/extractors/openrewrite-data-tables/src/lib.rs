@@ -53,6 +53,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let tables = named(inputs, &["tables"]);
+    if tables.is_empty() {
+        under(".", descriptor().detects)
+    } else {
+        tables
+    }
+}
+
 fn table_file(path: &str) -> bool {
     path.ends_with(".csv")
 }

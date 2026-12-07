@@ -39,6 +39,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let schemas = named(inputs, &["schema", "schemas", "snapshot"]);
+    if schemas.is_empty() {
+        under(".", &["**/*.prisma"])
+    } else {
+        schemas
+    }
+}
+
 const LIMITATIONS: [&str; 5] = [
     "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
     "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",

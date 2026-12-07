@@ -56,6 +56,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("planJsonPath").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let plan = named(inputs, &["planJsonPath", "planPath"]);
+    if plan.is_empty() {
+        under_input(inputs, "directory", &["**/*.tf", "**/*.tfvars", ".terraform.lock.hcl"])
+    } else {
+        plan
+    }
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     // A pre-exported plan is read without Terraform; a saved plan or a directory runs it.

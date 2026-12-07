@@ -189,13 +189,25 @@ export const SweepProjectionSchema = define(
       touching: Type.Optional(
         annotated(Count, {
           description:
-            "The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+            "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
         }),
       ),
       sampled: Type.Optional(
         annotated(Count, {
           description:
-            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it.',
+            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none when no change touched it.',
+        }),
+      ),
+      outsideHints: Type.Optional(
+        annotated(Count, {
+          description:
+            "For a projection sampled by its relevance hints: the changes it also sampled from those touching none of them, one for every ten it samples from those `touching` it (at least one), spread across them. They check the hints rather than judge it: each one's cell is marked `outsideHints`, and none counts toward `changed` or its signal.",
+        }),
+      ),
+      changedOutsideHints: Type.Optional(
+        annotated(Count, {
+          description:
+            "For a projection sampled by its relevance hints, of the changes it sampled outside them (`outsideHints`), those it changed on: more than 0 means its hints miss files it reads, so it changes more often than its signal says. Widen its definition's `relevance`.",
         }),
       ),
     },
@@ -227,6 +239,12 @@ export const SweepCellSchema = define(
         }),
       ),
       bot: Type.Optional(Type.Literal(true, {description: 'A bot made the change, so it counts a quarter as much when ranking.'})),
+      outsideHints: Type.Optional(
+        Type.Literal(true, {
+          description:
+            "The change touched none of the projection's relevance hints: sampled to check them, it isn't judged, and if it changed the projection its hints miss files it reads (the projection's `changedOutsideHints`).",
+        }),
+      ),
       presence: Type.Optional(
         Type.Enum(['added', 'removed', 'absent'], {
           description:

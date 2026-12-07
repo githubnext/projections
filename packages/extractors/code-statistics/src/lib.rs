@@ -74,6 +74,15 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    // Every file counts, unless it names those it counts.
+    named(inputs, &["include"])
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let mut extraction = statistics(cx, cx.files()?, cx.definition())?;
     // The repository is what it describes, so it is always present.

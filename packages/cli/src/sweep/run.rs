@@ -28,16 +28,26 @@ use std::{
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?, prepares?}`, `prepares` naming the prepare
 /// steps an untrusted sweep skipped it for;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
-/// error?, reason?, stderr?, skipped?, versionOnly?, bot?}`, `presence` saying whether the change added or removed what
+/// error?, reason?, stderr?, skipped?, versionOnly?, bot?, outsideHints?}`, `presence` saying whether the change added or removed what
 /// the projection describes, or it is absent on both sides ([`super::presence::of`]), `stderr` being the end of a failed
 /// extractor's stderr, `reason` why it failed, chosen from all of it, `versionOnly` marking a change that only moved
-/// versions ([`super::versions`]) and `bot` one a bot made ([`super::bots`]). A cell
+/// versions ([`super::versions`]), `bot` one a bot made ([`super::bots`]) and `outsideHints` one its projection sampled
+/// though it touched none of its relevance hints ([`super::sample::Sampling::mark`]). A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
 /// that need them. With `stop_on_timeouts`, a projection that timed out on
 /// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
 /// `failed` and `skipped`) and its row reported again once the sweep ends:
 /// `{projection, status: "timedOut", timeouts, skipped, error}`.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
+    let sampling = request.sampling;
+    // Each cell says whether its change touched none of its projection's relevance hints, a kept one as this sweep sampled it.
+    let marked = |mut cell: Cell| {
+        if let Some(sampling) = sampling {
+            cell.value = sampling.mark(cell.value);
+        }
+        on_cell(cell);
+    };
+    let on_cell: &(dyn Fn(Cell) + Sync) = &marked;
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
     let digests = prepared

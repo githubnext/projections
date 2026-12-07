@@ -126,6 +126,24 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let snapshot = named(inputs, &["snapshot"]);
+    if !snapshot.is_empty() {
+        return snapshot;
+    }
+    let mut hints = under_input(
+        inputs,
+        "project",
+        &["**/src/main/**", "**/pom.xml", "**/build.gradle", "**/build.gradle.kts"],
+    );
+    hints.extend(under(".", &["settings.gradle", "settings.gradle.kts"]));
+    hints
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("snapshot").is_some() {

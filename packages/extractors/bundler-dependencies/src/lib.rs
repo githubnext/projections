@@ -36,6 +36,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let lockfile = named(inputs, &["lockfile"]);
+    if lockfile.is_empty() {
+        under(".", &["Gemfile.lock", "gems.locked"])
+    } else {
+        lockfile
+    }
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let definition = cx.definition();
     let path = match definition["inputs"].get("lockfile") {

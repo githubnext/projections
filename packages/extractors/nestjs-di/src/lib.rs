@@ -33,6 +33,31 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let snapshot = named(inputs, &["snapshot"]);
+    if !snapshot.is_empty() {
+        return snapshot;
+    }
+    // The application's directory: its tsconfig's, else the one holding its bootstrap file's `src`.
+    let directory = match (inputs["tsconfig"].as_str(), inputs["entry"].as_str()) {
+        (Some(tsconfig), _) => parent(tsconfig),
+        (None, Some(entry)) => {
+            let directory = parent(entry);
+            if directory == "src" {
+                ".".to_owned()
+            } else {
+                directory.strip_suffix("/src").map_or(directory.clone(), str::to_owned)
+            }
+        }
+        (None, None) => ".".to_owned(),
+    };
+    under(&directory, &["**/*.ts", "**/package.json", "**/tsconfig*.json"])
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("snapshot").is_some() {

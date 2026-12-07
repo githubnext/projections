@@ -409,6 +409,20 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 "\nDefinition:\n{}\n",
                 serde_json::to_string_pretty(&descriptor["template"])?
             ));
+            let hints: Vec<&str> = descriptor["relevance"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            text.push_str(&if hints.is_empty() {
+                "\nRelevance: any file may change it, so a sweep samples every change unless the definition's \"relevance\" names the files that do.\n".to_owned()
+            } else {
+                format!(
+                    "\nRelevance (the files whose changes likely change it, which a sweep samples by: hints, not limits on what it reads; a definition's \"relevance\" replaces them):\n  {}\n",
+                    hints.join("\n  ")
+                )
+            });
             io::stdout().lock().write_all(text.as_bytes())?;
             Ok(())
         }

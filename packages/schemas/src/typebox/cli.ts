@@ -191,6 +191,10 @@ const ExtractorProperties = {
   inputs: Dictionary(Type.String(), {description: 'Its inputs, each with what it means.'}),
   template: annotated(DefinitionSchema, {description: 'The definition `projections init --extractor` writes.'}),
   detects: Type.Array(Type.String(), {description: 'The file patterns that mean it may apply.'}),
+  relevance: Type.Array(Type.String(), {
+    description:
+      "Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may.",
+  }),
   timeoutMs: Type.Integer({
     minimum: 1,
     maximum: MaxTimeoutMs,

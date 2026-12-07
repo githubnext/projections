@@ -31,6 +31,30 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    const SOURCES: &[&str] = &[
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mts",
+        "**/*.cts",
+        "**/package.json",
+        "**/tsconfig*.json",
+    ];
+    let configurations = named(inputs, &["tsconfig", "tsconfigs"]);
+    if configurations.is_empty() {
+        return under(".", SOURCES);
+    }
+    // Each configuration's directory: its project's sources, packages and configuration.
+    configurations
+        .iter()
+        .flat_map(|tsconfig| under(&parent(tsconfig), SOURCES))
+        .collect()
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     vec![projections_extractor_sdk::Program::fixed(

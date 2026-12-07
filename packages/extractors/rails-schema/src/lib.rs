@@ -58,6 +58,45 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let snapshot = named(inputs, &["snapshot"]);
+    if !snapshot.is_empty() {
+        return snapshot;
+    }
+    let schemas = named(inputs, &["schema", "schemas"]);
+    let mut hints = if schemas.is_empty() {
+        under(
+            ".",
+            &[
+                "**/db/*schema.rb",
+                "**/db/*structure.sql",
+                "**/config/application.rb",
+                "**/config/initializers/inflections.rb",
+            ],
+        )
+    } else {
+        // Each schema file, and its application's configuration beside `db/`.
+        schemas
+            .iter()
+            .flat_map(|path| {
+                let application = parent(&parent(path));
+                let mut hints = vec![path.clone()];
+                hints.extend(under(
+                    &application,
+                    &["config/application.rb", "config/initializers/inflections.rb"],
+                ));
+                hints
+            })
+            .collect()
+    };
+    hints.extend(named(inputs, &["inflections"]));
+    hints
+}
+
 const LIMITATIONS: [&str; 5] = [
     "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
     "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",

@@ -56,6 +56,21 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let include = named(inputs, &["include"]);
+    if !include.is_empty() {
+        return include;
+    }
+    under(
+        ".",
+        &["**/*AppHost*/**", "**/AppHost.cs", "**/apphost.cs", "**/Program.cs", "**/*.csproj"],
+    )
+}
+
 /// Whether C# source declares an AppHost: it calls `DistributedApplication.CreateBuilder`.
 pub fn declares_app_host(source: &str) -> bool {
     model::declares_app_host(source)

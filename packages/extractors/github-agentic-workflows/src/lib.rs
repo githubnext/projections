@@ -60,6 +60,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let paths = named(inputs, &["paths"]);
+    if paths.is_empty() {
+        under(".", &[".github/workflows/**/*.md"])
+    } else {
+        paths
+    }
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let mut extraction = extract(cx)?;
     extraction["vocabularies"] = json!([VOCABULARY]);

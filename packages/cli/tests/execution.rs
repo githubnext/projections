@@ -588,6 +588,77 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
 }
 
 #[test]
+fn a_run_that_failed_still_publishes_its_extraction() {
+    let (repository, first, _, published) = published();
+    let bin = tempfile::tempdir().unwrap();
+    // The run failed (a structural rule, say) after the Action uploaded its artifact.
+    let mut failed = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    failed["status"] = json!("completed");
+    failed["conclusion"] = json!("failure");
+    let gh = fake_gh(
+        bin.path(),
+        &[
+            (
+                &format!("*\"actions/runs?head_sha={first}\"*"),
+                &format!("printf '%s' '{{\"workflow_runs\":[{failed}]}}'"),
+            ),
+            ("*\"contents/.github/workflows/ci.yml\"*", USES_ACTION),
+            (
+                "*\"actions/runs/4242/artifacts\"*",
+                r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+            ),
+            (
+                "\"run download 4242\"*",
+                &format!("shift 8; cp -R '{}/.' \"$1\"", published.path().display()),
+            ),
+            ("*", r#"printf '%s' '{"workflow_runs":[]}'"#),
+        ],
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let runner = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true);
+    let reused = runner.show("probe", &first, None).unwrap();
+    assert!(!repository.probe_ran());
+    let execution = &reused["provenance"]["execution"];
+    assert_eq!(execution["source"], "ci");
+    assert_eq!(execution["official"], true);
+    assert_eq!(execution["ci"]["run"], 4242);
+}
+
+#[test]
+fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
+    let (repository, head) = with_build_outputs();
+    git(repository.path(), &["remote", "add", "origin", "https://github.com/acme/demo.git"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let bin = tempfile::tempdir().unwrap();
+    // A `paths` filter skipped the commit: GitHub lists no run for it.
+    let gh = fake_gh(bin.path(), &[("*", r#"printf '%s' '{"workflow_runs":[]}'"#)]);
+    let cache = tempfile::tempdir().unwrap();
+    let runner = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true);
+    let error = runner.show("outputs", &head, None).unwrap_err();
+    assert_eq!(projections_cli::runtime::diagnostic_code(&error), "BUILD_OUTPUTS_UNAVAILABLE");
+    let message = format!("{error:#}");
+    assert!(
+        message.starts_with(&format!(
+            "CI hasn't projected `outputs` at `{}`: no run of the Projections workflow ran for it (its triggers, such as a `paths` filter, may have skipped it)",
+            projections_cli::runtime::short(&head)
+        )),
+        "{message}"
+    );
+    assert!(message.contains("Build outputs unavailable at"), "{message}");
+    assert!(!message.contains("--ci"), "{message}");
+    // Without an artifact source, reusing CI's extraction is still suggested.
+    let message = format!("{:#}", repository.runner().show("outputs", &head, None).unwrap_err());
+    assert!(message.contains("reuse its CI extraction (--ci)"), "{message}");
+}
+
+#[test]
 fn ci_artifacts_join_a_pull_requests_merge_commit_and_say_what_ci_has_not_projected() {
     let repository = Repository::new("");
     let root = repository.path();

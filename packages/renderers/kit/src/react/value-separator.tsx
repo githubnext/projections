@@ -11,7 +11,8 @@ export function drawsSeparator(layout: 'inline' | 'stack', separator: 'comma' | 
  * What follows an inline `ValueList` item but the last: a comma, a middle dot or nothing (`separator`), drawn in the
  * item, after its value, and kept on the value's last line (`pk-value-item`'s `white-space`), so it never sits alone on
  * a line. It is punctuation between items, not part of the item it follows, which may be last in another revision, so
- * it is marked as context (`contextAttribute`) and checks that compare an item across revisions leave it out.
+ * it is marked as context (`contextAttribute`) and checks that compare an item across revisions leave it out. It is
+ * list punctuation, drawn in the prose font even after a code item (facts.css).
  */
 export function ValueSeparator({
   layout,

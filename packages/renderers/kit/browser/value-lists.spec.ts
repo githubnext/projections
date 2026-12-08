@@ -8,7 +8,7 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
  * separator straight after its value's last character, whether the item is plain text, a selectable button or a
  * changed value in one: measured by the text-breaks check's own probe, which reports a separator set apart from its
  * value as well as one alone on a line. In a fact's narrow value column, a word and its separator just wider than the
- * column keep the separator inside it (the clipping check's probe).
+ * column keep the separator inside it (the clipping check's probe). The separator is list punctuation, in the UI font.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -130,5 +130,33 @@ test("a list in a fact's narrow value column keeps each separator inside its edg
     }, width)
     expect(await probe(target, 'clipping'), `${width}px`).toEqual([])
     expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
+  }
+})
+
+test("a list's separator is prose punctuation, in the UI font at the size of the prose around it, beside code items", async ({
+  page: target,
+}) => {
+  await target.setContent(await valueListPage())
+  for (const facts of [false, true]) {
+    await target.evaluate(shown => globalThis.showValueLists(1, false, shown), facts)
+    await target.evaluate(() => document.fonts.ready)
+    const fonts = await target.locator('.pk-value-separator').evaluateAll(marks =>
+      marks.map(mark => {
+        // The prose around the list: the list's own box, or, where the list is a code value (a fact's), the box
+        // around that value.
+        const list = mark.closest('.pk-value-list')
+        const prose = list?.closest('[data-projections-identifier]')?.parentElement ?? list
+        const [own, around] = [getComputedStyle(mark), getComputedStyle(prose ?? mark)]
+        const item = mark.closest('[data-projections-identifier]')
+        return {
+          family: own.fontFamily === around.fontFamily,
+          size: own.fontSize === around.fontSize,
+          // The item it follows is code, in the monospace font.
+          code: item !== null && getComputedStyle(item).fontFamily !== own.fontFamily,
+        }
+      }),
+    )
+    expect(fonts.length, `facts ${facts}`).toBeGreaterThan(10)
+    for (const font of fonts) expect(font, `facts ${facts}`).toEqual({family: true, size: true, code: true})
   }
 })

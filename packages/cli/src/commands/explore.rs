@@ -373,6 +373,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
     }
     let swept = swept?;
+    // A reader that went away stopped the sweep too: it records nothing for `adopt`.
+    lines.written()?;
     if let Err(error) = sweep::record(&runner, &range) {
         eprintln!("projections: warning: {error:#}");
     }

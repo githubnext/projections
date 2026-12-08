@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
+pub use super::ranges::Ranges;
+
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
 pub(super) fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
     let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);
@@ -51,7 +53,7 @@ impl Range {
         }
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         json!({"last": self.last, "since": self.since.as_ref().map(|window| &window.given),
             "start": self.since.as_ref().map(|window| window.start), "head": self.head, "commits": self.commits,
             "samples": self.samples, "project": self.project})
@@ -138,59 +140,6 @@ impl Range {
             ""
         };
         Ok((format!("{range}{moved}"), false, window))
-    }
-}
-
-/// The ranges of the sweeps that concluded, newest first, each holding only the projections no newer one sampled: so
-/// each projection is in the range it was last swept across. A range that sampled no projection in particular (a
-/// `serve` sweep's, or one an older version recorded) covers every projection, and so replaces every older one.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Ranges(pub Vec<Range>);
-
-impl Range {
-    /// Whether this range sampled `id`: it did when it sampled no projection in particular.
-    fn covers(&self, id: &str) -> bool {
-        self.samples.is_empty() || self.samples.contains_key(id)
-    }
-}
-
-impl Ranges {
-    /// These ranges with `newer`, a sweep that just concluded, first: each older one gives up the projections `newer`
-    /// sampled, and is dropped once it has none left.
-    pub fn with(self, newer: Range) -> Self {
-        let replaces_all = newer.samples.is_empty();
-        let older: Vec<Range> = self
-            .0
-            .into_iter()
-            .filter(|_| !replaces_all)
-            .filter_map(|mut older| {
-                let covers_all = older.samples.is_empty();
-                older.samples.retain(|id, _| !newer.samples.contains_key(id));
-                (covers_all || !older.samples.is_empty()).then_some(older)
-            })
-            .collect();
-        Self(std::iter::once(newer).chain(older).collect())
-    }
-
-    /// The range `adopt` looks for bookmarks of `ids` in: the newest that sampled every one of them, else the newest
-    /// that sampled any, whose window the rest are sampled from too. None when no concluded sweep sampled any of them.
-    pub fn applying(&self, ids: &[String]) -> Option<&Range> {
-        self.0
-            .iter()
-            .find(|range| ids.iter().all(|id| range.covers(id)))
-            .or_else(|| self.0.iter().find(|range| ids.iter().any(|id| range.covers(id))))
-    }
-
-    fn json(&self) -> Value {
-        json!({"sweeps": self.0.iter().map(Range::json).collect::<Vec<_>>()})
-    }
-
-    /// The ranges recorded in `value`: a list, or the single range an older version recorded.
-    pub(super) fn from_json(value: &Value) -> Self {
-        match value["sweeps"].as_array() {
-            Some(sweeps) => Self(sweeps.iter().filter_map(Range::from_json).collect()),
-            None => Self(Range::from_json(value).into_iter().collect()),
-        }
     }
 }
 
@@ -296,7 +245,7 @@ pub fn adopt_changes(
     let resolve = |given: &str| Window::resolve(runner, root, given).ok().map(|window| window.start);
     let ranges = recorded(runner);
     let recorded = ranges
-        .applying(ids)
+        .applying(crate::project::prefix(), ids)
         .filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
     let (last, window, swept) = match &recorded {
         Some(range) => {

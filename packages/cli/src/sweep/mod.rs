@@ -31,6 +31,7 @@ mod lines;
 mod log;
 pub mod presence;
 mod range;
+mod ranges;
 mod reason;
 pub mod results;
 mod reuse;

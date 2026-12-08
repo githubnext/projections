@@ -36,6 +36,8 @@ tester.run('constants/no-bare-numbers', constantsPlugin.rules['no-bare-numbers']
     {code: 'const sizes = {3: 12}', errors: [bare('3'), bare('12')]},
     // A fractional index isn't an index.
     {code: 'const value = row[1.5]', errors: [bare('1.5')]},
+    // A negative index isn't an element index.
+    {code: 'const value = items[-8]', errors: [bare('-8')]},
     // A file merely mentioning constants isn't a constants file.
     {code: 'const size = 3', filename: 'src/constants-table.ts', errors: [bare('3')]},
   ],
@@ -46,4 +48,24 @@ test('a constants file is recognised by its path inside the checkout', () => {
   assert.equal(isConstantsFile(`${checkout}/src/view.ts`, checkout), false)
   assert.equal(isConstantsFile(`${checkout}/src/constants.ts`, checkout), true)
   assert.equal(isConstantsFile(`${checkout}/src/constants/table.ts`, checkout), true)
+})
+
+// With type information, only an object with a numeric length (array, tuple, string) takes an index.
+const typed = new RuleTester({
+  languageOptions: {
+    parser: tseslint.parser,
+    parserOptions: {projectService: {allowDefaultProject: ['*.ts']}, tsconfigRootDir: import.meta.dirname},
+  },
+})
+typed.run('constants/no-bare-numbers with types', constantsPlugin.rules['no-bare-numbers'], {
+  valid: [
+    {code: 'declare const items: string[]; export const third = items[3]', filename: 'indexes.ts'},
+    {code: 'declare const pair: [number, number, number?, number?]; export const last = pair[3]', filename: 'indexes.ts'},
+    {code: "export const letter = 'abcdef'[4]", filename: 'indexes.ts'},
+    {code: 'declare const bytes: Uint8Array | undefined; export const byte = bytes?.[5]', filename: 'indexes.ts'},
+  ],
+  invalid: [
+    {code: 'declare const timeouts: Record<number, number>; export const t = timeouts[500]', filename: 'indexes.ts', errors: [bare('500')]},
+    {code: 'declare const statuses: {404: string}; export const s = statuses[404]', filename: 'indexes.ts', errors: [bare('404')]},
+  ],
 })

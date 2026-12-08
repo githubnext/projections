@@ -21,9 +21,7 @@ import {
 import {nameOf, placeLabels} from './labels.js'
 import {useLabelSize, useStageSize} from './stage.js'
 import {Tooltip} from './tooltip.js'
-
-/** Most circles drawn; the smallest beyond it are left out with a notice. */
-const circleLimit = 6000
+import {circleLimit} from './constants.js'
 
 export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   const {model, schedule, progress, selectedId, onSelect, locale, diff, controls, colorMode} = props

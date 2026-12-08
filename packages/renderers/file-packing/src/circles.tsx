@@ -3,6 +3,7 @@ import {classifyChange, statusParts, otherToken} from '@githubnext/projections-r
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {flagLimit, ringClearance} from './constants.js'
 
 /** A change's status as one centred line (`+ Added`), for a circle's reserved status band. */
 function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y: number}) {
@@ -54,12 +55,6 @@ export interface DrawnFlag {
   label: string
   paint: string
 }
-
-/** Most flags drawn on one circle; its accessible name lists them all. */
-const flagLimit = 4
-
-/** Room a dot keeps from its circle's edge, clear of the change ring drawn just inside it. */
-const ringClearance = 1.5
 
 /**
  * Where a circle's flag dots go: a centred row near the bottom, inside the change ring, as many as fit (the

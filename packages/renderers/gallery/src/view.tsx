@@ -21,6 +21,8 @@ import {
 import {documentOrder, scenarioOf, subjectWords, type Scenario} from './model.js'
 import {eagerScenarios, NestedStage} from './stage.js'
 import type {accepts} from './accepts.js'
+import {contentScenarios, contentSets, descriptionLimit} from './constants.js'
+export {contentScenarios, contentSets} from './constants.js'
 
 type Row = EntityChange<Entity>
 type Props = RendererProps<typeof accepts>
@@ -78,10 +80,6 @@ function runs(rows: Row[], title: string | undefined) {
   }
   return result
 }
-
-/** In a content-sized frame, how many scenario sets are drawn, and how many scenarios of each. */
-export const contentSets = 2
-export const contentScenarios = 12
 
 /**
  * The scenarios a content-sized frame (an image, the renderer checks) of a large gallery draws: those of its first
@@ -214,9 +212,6 @@ export function GalleryView(props: Props) {
     </ContentView>
   )
 }
-
-/** Most characters of a changed description the diff shows on each side; its title has both whole. */
-const descriptionLimit = 120
 
 /**
  * What the scenario is: its description, then its renderer, subject and comparator. In the diff, a description that

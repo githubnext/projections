@@ -1,8 +1,6 @@
 // Arranging sibling circles around their centre, stably and without overlap.
 import {packSiblings} from 'd3-hierarchy'
-
-/** Siblings past this many pack with d3's front-chain packing instead of relaxation, which is quadratic. */
-const relaxLimit = 160
+import {relaxLimit} from '../constants.js'
 
 /** A 32-bit FNV-1a hash, for a stable bearing per key. */
 function bearing(key: string): number {

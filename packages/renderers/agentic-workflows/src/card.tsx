@@ -5,6 +5,7 @@ import {dataOf} from './sections.js'
 import {asText, facts, lockText, messagesOf} from './facts.js'
 import type {Direction, Entry, Section, Side, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
+import {inlineChange} from './constants.js'
 
 /** Sections every card shows, even empty: what a reviewer always asks of an agent. */
 const always = new Set(['triggers', 'network', 'outputs'])
@@ -36,9 +37,6 @@ function Directions({directions, strength}: {directions: readonly Direction[]; s
 }
 
 /** An entry's text as one run, so its words and code spans wrap together. */
-/** The longest old and new text, together, that reads as one old → new line; longer ones read as two lines. */
-const inlineChange = 48
-
 const Words = ({children}: {children: string}) => (
   <span className="aw-words">
     <Prose>{children}</Prose>

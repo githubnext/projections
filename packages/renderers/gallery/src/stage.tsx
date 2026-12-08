@@ -5,15 +5,8 @@ import {usePaintGate} from '@githubnext/projections-renderer-kit/react'
 import {embedRenderer, type EmbeddedRenderer} from '@githubnext/projections-renderer-sdk/client'
 import type {RendererCapabilities, RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
 import {nestedPresentation, restingProgress, scenarioOf, type Scenario} from './model.js'
-
-/**
- * A gallery with at most this many scenarios runs every one's renderer, as does one in a content-sized frame; a larger
- * one in a frame that scrolls runs only those near the view.
- */
-export const eagerScenarios = 12
-
-/** How many nested renderers load at once; the rest wait their turn. */
-export const concurrentLoads = 4
+import {concurrentLoads, paintTimeoutMs, playMs} from './constants.js'
+export {eagerScenarios, concurrentLoads, paintTimeoutMs, playMs} from './constants.js'
 
 /** A queue of load slots: `acquire` resolves with a function that frees the slot, which may be called more than once. */
 export function loadQueue(limit: number) {
@@ -39,12 +32,6 @@ export function loadQueue(limit: number) {
   }
 }
 const loads = loadQueue(concurrentLoads)
-
-/** How long a nested renderer has, once ready, to draw its scenario before its card fails, in milliseconds. */
-export const paintTimeoutMs = 10_000
-
-/** How long hovering an animated comparison plays it from before to after, in milliseconds. */
-export const playMs = 2400
 
 /** Where a stage is: waiting to scroll near, loading its renderer, drawn, or why it can't be. */
 type StageState = ({status: 'idle' | 'loading' | 'ready'} | {status: 'failed'; message: string}) & {

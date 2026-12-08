@@ -1,5 +1,4 @@
-/** The longest count a donut's hole shows whole (`999,999`); a longer one shows compact (`1.2M`) at every size. */
-const longest = 7
+import {longest} from './constants.js'
 
 /**
  * The total in a donut's hole, in HTML over the drawing rather than SVG text in it, so it keeps the type scale's sizes

@@ -4,12 +4,7 @@ import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
 import {ring, sliceSemantics, type RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
-
-/**
- * The narrowest slice the rings draw, in view-box units along a ring's inner edge: wide enough that a one-line
- * language's color shows inside its change's edge. Diff mode draws still rings, so no slice jumps to it mid-motion.
- */
-const sliver = 6
+import {sliver} from './constants.js'
 
 const percent = (amount: number, sum: number) => (sum > 0 ? Math.round((amount / sum) * 100) : 0)
 

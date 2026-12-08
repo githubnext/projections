@@ -1,6 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {isChanged, statusParts} from '@githubnext/projections-renderer-kit'
 import type {Circle} from './transition.js'
+import {shortestFolderName} from './constants.js'
 
 /** Truncates text to `room` characters with an ellipsis, or nothing when fewer than three fit. */
 export function fitText(text: string, room: number): string | undefined {
@@ -49,9 +50,6 @@ function nameText(circle: Circle, name: string, entity: Entity, charWidth: numbe
   if (r >= 20) return fitText(entity.kind === 'directory' ? `${name}/` : name, Math.floor((chord(r, font * 0.6) - 6) / charWidth))
   return undefined
 }
-
-/** Fewest characters an abbreviated folder name keeps, ellipsis included; its tooltip has the whole path. */
-const shortestFolderName = 4
 
 /**
  * A folder's name as it may be drawn along its outline (a 110° arc): whole when it fits, else abbreviated, never

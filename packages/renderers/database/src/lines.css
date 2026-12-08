@@ -1,0 +1,12 @@
+/* Text drawn in the lines the layout counted (measure.tsx `Breakable`, text.ts): each line whole. */
+.database-line {
+  white-space: nowrap;
+}
+/*
+ * A line after the first starts a line of its own: a forced break, as generated content, so copying still gives the
+ * text whole. The layout's lines, not the browser's, decide the breaks, so a row is as tall as the lines it draws.
+ */
+.database-line + .database-line::before {
+  content: '\A';
+  white-space: pre;
+}

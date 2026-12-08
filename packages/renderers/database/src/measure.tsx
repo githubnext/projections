@@ -4,16 +4,16 @@ import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
 import {defaultChrome, wrapCut, type MeasureText, type TextChrome, type TextRole} from './text.js'
 
 /**
- * Text drawn in the lines the layout counted (see text.ts): each line whole,
- * the only break opportunities between them, so the browser's lines are the
- * layout's and the text reads (and copies) as one string. Lines cut short
- * (`wrapCut`) give the whole `text` as their tooltip.
+ * Text drawn in exactly the lines the layout counted (see text.ts): each line whole, and each after the first starting
+ * a line of its own (styles.css `.database-line`), so the browser's lines are the layout's and the text reads (and
+ * copies) as one string. Breaking only where the browser had to would join two lines the layout split (it measures each
+ * piece with `slack`), under a row counted a line taller. Lines cut short (`wrapCut`) give the whole `text` as their
+ * tooltip.
  */
 export function Breakable({lines, text}: {lines: readonly string[]; text: string}): ReactNode {
   const title = wrapCut(text, lines) ? text : undefined
-  return keyed(lines, line => line).map(([key, line], index) => (
+  return keyed(lines, line => line).map(([key, line]) => (
     <span key={key} className="database-line" title={title}>
-      {index > 0 && <wbr />}
       {line}
     </span>
   ))

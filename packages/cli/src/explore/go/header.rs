@@ -24,18 +24,45 @@ impl<'a> Tokens<'a> {
         }
     }
 
-    /// The characters of an interpreted string literal, after its opening quote, up to its closing one, with its
-    /// escapes read as the characters they stand for where import paths could hold them.
+    /// The characters of an interpreted string literal, after its opening quote, up to its closing one, each escape
+    /// decoded ([`Self::escape`]).
     fn interpreted(&mut self) -> String {
         let mut value = String::new();
         while let Some(character) = self.rest.next() {
             match character {
                 '"' | '\n' => break,
-                '\\' => value.extend(self.rest.next()),
+                '\\' => value.extend(self.escape()),
                 _ => value.push(character),
             }
         }
         value
+    }
+
+    /// The character the escape after a backslash stands for, as Go decodes it: a one-character escape (`\n`, `\"`),
+    /// three octal digits, `\x` and two hexadecimal digits, `\u` and four, or `\U` and eight. `None` for an invalid
+    /// one, whose characters are dropped.
+    fn escape(&mut self) -> Option<char> {
+        let digits = |tokens: &mut Self, count: usize, radix: u32, first: Option<char>| {
+            let text: String = first
+                .into_iter()
+                .chain((0..count - usize::from(first.is_some())).filter_map(|_| tokens.rest.next()))
+                .collect();
+            u32::from_str_radix(&text, radix).ok().and_then(char::from_u32)
+        };
+        match self.rest.next()? {
+            'a' => Some('\u{7}'),
+            'b' => Some('\u{8}'),
+            'f' => Some('\u{c}'),
+            'n' => Some('\n'),
+            'r' => Some('\r'),
+            't' => Some('\t'),
+            'v' => Some('\u{b}'),
+            'x' => digits(self, 2, 16, None),
+            'u' => digits(self, 4, 16, None),
+            'U' => digits(self, 8, 16, None),
+            octal @ '0'..='7' => digits(self, 3, 8, Some(octal)),
+            other => Some(other),
+        }
     }
 }
 
@@ -142,6 +169,9 @@ mod tests {
         assert_eq!(imports(text), ["a", "b/c", "e/f", "g"]);
         let clause = "package\nmain\n\nimport \"h\"\n";
         assert_eq!(imports(clause), ["h"]);
+        // Escapes decode as Go decodes them.
+        let escaped = "package main\nimport (\"example.com\\u002fapp\\x2fapi\"; \"a\\057b\"; \"q\\\"\\\\\")\n";
+        assert_eq!(imports(escaped), ["example.com/app/api", "a/b", "q\"\\"]);
         assert!(imports("import \"no/package/clause\"\n").is_empty());
     }
 }

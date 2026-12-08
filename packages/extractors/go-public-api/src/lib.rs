@@ -64,6 +64,7 @@ fn package_sources(inputs: &Value) -> Vec<String> {
         return every();
     };
     let mut hints: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for pattern in patterns.iter().filter_map(Value::as_str) {
         let Some(local) = pattern.strip_prefix("./").or_else(|| (pattern == ".").then_some("")) else {
             return every();
@@ -78,7 +79,7 @@ fn package_sources(inputs: &Value) -> Vec<String> {
         } else {
             format!("{}/{glob}", literal(directory))
         };
-        if !hints.contains(&hint) {
+        if seen.insert(hint.clone()) {
             hints.push(hint);
         }
     }

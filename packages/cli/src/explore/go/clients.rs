@@ -52,7 +52,8 @@ type Rule = fn(&Package, &Context) -> bool;
 const RULES: &[Rule] = &[named_as_client, documented_as_client, imported_by_another_module];
 
 /// The client packages of the module in `module` whose `packages` these are: the directories, within the module, of
-/// the importable packages any of [`RULES`] says are its client API, in order.
+/// the importable packages any of [`RULES`] says are its client API, sorted, so a proposal's `patterns` read the same
+/// however the files were listed.
 pub(super) fn clients(packages: &Packages, module: &str, context: &Context) -> Vec<String> {
     packages
         .importable_packages()
@@ -87,7 +88,7 @@ fn named_as_client(package: &Package, _: &Context) -> bool {
 fn documented_as_client(package: &Package, _: &Context) -> bool {
     package.docs.iter().any(|doc| {
         doc.split(|character: char| !character.is_alphanumeric())
-            .any(|word| CLIENT_WORDS.contains(&word.to_ascii_lowercase().as_str()))
+            .any(|word| CLIENT_WORDS.iter().any(|client| word.eq_ignore_ascii_case(client)))
     })
 }
 

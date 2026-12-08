@@ -1,7 +1,8 @@
+import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {RuleTester} from 'eslint'
 import tseslint from 'typescript-eslint'
-import {constantsPlugin} from './constants-rule.mjs'
+import {constantsPlugin, isConstantsFile} from './constants-rule.mjs'
 
 RuleTester.describe = (_name, run) => run()
 RuleTester.it = (name, run) => test(name, run)
@@ -17,6 +18,8 @@ tester.run('constants/no-bare-numbers', constantsPlugin.rules['no-bare-numbers']
     'const [first, second] = [pair[0], pair[3]]',
     // Numbers in types.
     'type Version = {version: 1 | 4}; type Third = Tuple[3]; type Negative = -5',
+    // Numeric keys of a type's members are names.
+    'type Responses = {200: string; 404?: string}; interface Handlers {500(): void}',
     // Anything in a constants file, by name or under a constants/ directory.
     {code: '/** The gap between rows, in pixels. */ export const rowGap = 12', filename: 'src/constants.ts'},
     {code: 'export const limits = {rows: 500}', filename: 'packages/kit/src/constants/table.ts'},
@@ -29,9 +32,18 @@ tester.run('constants/no-bare-numbers', constantsPlugin.rules['no-bare-numbers']
     {code: 'const offset = -8', errors: [bare('-8')]},
     {code: 'const opacity = 0.5', errors: [bare('0.5')]},
     {code: 'const big = 10n', errors: [bare('10n')]},
+    // A numeric key of an object value is a value's key, and its value is still a number.
+    {code: 'const sizes = {3: 12}', errors: [bare('3'), bare('12')]},
     // A fractional index isn't an index.
     {code: 'const value = row[1.5]', errors: [bare('1.5')]},
     // A file merely mentioning constants isn't a constants file.
     {code: 'const size = 3', filename: 'src/constants-table.ts', errors: [bare('3')]},
   ],
+})
+
+test('a constants file is recognised by its path inside the checkout', () => {
+  const checkout = '/tmp/constants/projections'
+  assert.equal(isConstantsFile(`${checkout}/src/view.ts`, checkout), false)
+  assert.equal(isConstantsFile(`${checkout}/src/constants.ts`, checkout), true)
+  assert.equal(isConstantsFile(`${checkout}/src/constants/table.ts`, checkout), true)
 })

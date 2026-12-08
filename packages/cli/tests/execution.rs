@@ -1841,9 +1841,12 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     commit(root);
     tracked_written_ago(30);
     current();
-    // Moves that write no file leave them current: a new branch where HEAD is, and soft resets.
+    // Moves that write no file leave them current: a new branch where HEAD is, and soft resets, even when a
+    // file the build left at the root (which changes the root directory's time) was just created.
+    fs::write(root.join("build.log"), "log").unwrap();
     git(root, &["checkout", "--quiet", "-b", "feature"]);
     current();
+    fs::remove_file(root.join("build.log")).unwrap();
     git(root, &["reset", "--quiet", "--soft", "HEAD~1"]);
     current();
     git(root, &["reset", "--quiet", "--soft", "HEAD@{1}"]);
@@ -1856,10 +1859,12 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     // Produced again, they're the checkout's own.
     fs::write(&report, "rebuilt").unwrap();
     current();
-    // Checking out a commit without a file its successor added only removes that file.
+    // Checking out a commit without a file its successor added only removes that file, though the module's own
+    // ignored build output keeps its directory.
     git(root, &["checkout", "--quiet", "-b", "addition"]);
-    fs::create_dir_all(root.join("probe")).unwrap();
+    fs::create_dir_all(root.join("probe/ignored")).unwrap();
     fs::write(root.join("probe/Probe.java"), "class Probe {}").unwrap();
+    fs::write(root.join("probe/ignored/report.txt"), "module output").unwrap();
     commit(root);
     tracked_written_ago(30);
     written_ago(&report, 20);

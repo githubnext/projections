@@ -8,12 +8,11 @@ import {
   stepEmphasis,
   type StatusPart,
 } from '@githubnext/projections-renderer-kit'
-import {GraphCanvas, graphCanvasControls, useSummaryNouns, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {GraphCanvas, graphCanvasControls, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
-import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
@@ -58,12 +57,7 @@ export const packageLabelLines = 3
 export function DependencyGraph(props: RendererProps) {
   const {declareControls, model, schedule, progress, highlighting, onSelect} = props
   useEffect(() => declareControls(dependencyControls), [declareControls])
-  // The summary bar counts every item, so its words come from the whole model, not the Changes scope's part of it.
   const whole = props.scope?.all ?? model
-  useSummaryNouns(
-    props.declareNouns,
-    useMemo(() => dependencyNouns(whole), [whole]),
-  )
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
@@ -176,7 +170,11 @@ export function DependencyGraph(props: RendererProps) {
 }
 
 /** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
-const shortCommit = (value: string) => (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value) ? value.slice(0, 12) : value)
+/** A full Git commit as Git abbreviates it; any other value, or none, as it is. */
+function shortCommit(value: string | undefined): string | undefined {
+  if (value === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value)) return value
+  return value.slice(0, 12)
+}
 
 /**
  * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated

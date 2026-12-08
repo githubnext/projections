@@ -1,0 +1,14 @@
+name: Publish
+on:
+  push:
+    tags: ['v*']
+    paths: ['crates/**', 'Cargo.toml']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo publish --locked

@@ -34,6 +34,14 @@
       "after": "fixtures/module-pins-after.json"
     },
     {
+      "id": "field-presence",
+      "title": "Fields gained, lost and changed",
+      "description": "One link gains an aliases list and its relationship an optional flag, another loses its deprecated flag, and a third changes its transport: a gained field shows only its new value, a lost one only its old value struck, and only the changed one reads old → new.",
+      "renderer": "graph",
+      "before": "fixtures/field-presence-before.json",
+      "after": "fixtures/field-presence-after.json"
+    },
+    {
       "id": "cycles",
       "title": "Cycles and self-loops",
       "description": "Sessions and auth call each other and the scheduler calls itself in both revisions; the store starts notifying the gateway, closing a cycle through every layer, and replicating to itself.",

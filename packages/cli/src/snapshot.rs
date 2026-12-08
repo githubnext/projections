@@ -35,6 +35,7 @@ use crate::service::InspectorOptions;
 mod height;
 mod hugging;
 mod page;
+mod readiness;
 mod recording;
 mod settings;
 mod subjects;
@@ -332,6 +333,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         grow: request.grow,
         fit_width: request.fit_width,
         focusable: hugging::unfocused(&request.focus),
+        snapshot: true,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -369,6 +371,9 @@ struct Capture {
     fit_width: bool,
     /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
     focusable: bool,
+    /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
+    /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
+    snapshot: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -383,20 +388,27 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot state: `ready`, `failed` (with its message) or empty, which it also is while the page can't say
-/// yet (see `page::probe`).
-fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(String, String)> {
+/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport it was ready at), `failed` (with its
+/// message) or empty (with what it waits for, when it says), which it also is while the page can't say yet (see `page::probe`).
+fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
     let text = page::probe(
         browser,
         session,
-        "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
+        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting}) => \
+         JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', \
+         projectionsSnapshotWaiting ?? '']))(document.documentElement.dataset)",
         deadline,
     )?;
-    let value: Value = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(json!(["", ""]));
-    Ok((
-        value[0].as_str().unwrap_or_default().to_owned(),
-        value[1].as_str().unwrap_or_default().to_owned(),
-    ))
+    let value: Value = text
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(json!(["", "", "", ""]));
+    let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
+    Ok(readiness::Mark {
+        state: field(0),
+        error: field(1),
+        viewport: field(2),
+        waiting: field(3),
+    })
 }
 
 /// Takes a browser from `browsers` and opens a page set up for capture: its size, density, theme and the served host.
@@ -517,39 +529,48 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
     Ok(result["result"]["value"].as_str().unwrap_or_default().to_owned())
 }
 
-/// Waits until the page reports it painted, failing when it reports a
-/// failure or the deadline passes.
+/// Waits until the page reports it painted at the viewport `options` sets (the capture readiness rule,
+/// `readiness::readiness`), failing when it reports a failure or the deadline passes, which saves nothing.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
+    let mut last = readiness::Mark::default();
     loop {
-        let now = Instant::now();
         ensure!(
-            now < deadline,
-            "The renderer did not finish painting within {} s (--timeout)",
-            options.timeout.as_secs()
+            Instant::now() < deadline,
+            "{}",
+            readiness::unready(&last, options.width, options.height, options.timeout)
         );
-        match page_state(browser, session, deadline)? {
-            (state, _) if state == "ready" => break,
-            (state, message) if state == "failed" => bail!(
-                "{}",
-                if message.is_empty() {
-                    "The snapshot page failed".to_owned()
-                } else {
-                    message
-                }
-            ),
-            _ => pause(&options.cancel, Duration::from_millis(100))?,
+        last = match page_state(browser, session, deadline) {
+            Ok(mark) => mark,
+            // Out of time while reading the page: why it wasn't ready says more than the browser's timeout.
+            Err(_) if Instant::now() >= deadline => {
+                bail!("{}", readiness::unready(&last, options.width, options.height, options.timeout))
+            }
+            Err(error) => return Err(error),
+        };
+        match readiness::readiness(&last, options.width, options.height) {
+            readiness::Readiness::Ready => return Ok(()),
+            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
         }
     }
-    Ok(())
 }
 
+/// How long `wait_ready` waits between readings of the page's marker.
+const READING_INTERVAL: Duration = Duration::from_millis(100);
+
+/// How many captures `stable_capture` takes at most, since the page was last ready, to find two consecutive ones alike.
+const STABLE_ATTEMPTS: usize = 10;
+
 /// Same input, same image: waits for fonts and two frames, then takes
-/// captures until two consecutive ones match. Returns the PNG and whether
-/// they matched.
+/// captures until two consecutive ones match, each taken while the page is still ready (`readiness`): a snapshot page
+/// that stops being ready (a renderer asked for a new height, or its frame resized) is waited for again, and its
+/// captures from before don't count. Returns the PNG and whether they matched.
 fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<(Vec<u8>, bool)> {
     let cancel = &options.cancel;
     let mut previous: Option<Vec<u8>> = None;
-    for _ in 0..10 {
+    let mut attempts = 0;
+    while attempts < STABLE_ATTEMPTS {
+        attempts += 1;
         browser.call(
             "Runtime.evaluate",
             json!({
@@ -560,14 +581,21 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             Some(session),
             deadline,
         )?;
-        let (state, message) = page_state(browser, session, deadline)?;
-        if state == "failed" {
-            bail!("{message}");
-        }
         let parameters = hugging::capture_parameters(browser, session, options, deadline)?;
         let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
         ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
+        match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
+            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Waiting if options.snapshot => {
+                // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.
+                wait_ready(browser, session, options, deadline)?;
+                previous = None;
+                attempts = 0;
+                continue;
+            }
+            _ => {}
+        }
         if previous.as_ref() == Some(&png) {
             return Ok((png, true));
         }

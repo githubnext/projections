@@ -18,8 +18,8 @@
       "required": ["kind", "message"],
       "properties": {
         "kind": {
-          "description": "What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).",
-          "enum": ["configuration", "install", "build", "environment"]
+          "description": "What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file), `network` (network access while it extracts, without which it fails).",
+          "enum": ["configuration", "install", "build", "environment", "network"]
         },
         "message": {"type": "string"},
         "blocking": {

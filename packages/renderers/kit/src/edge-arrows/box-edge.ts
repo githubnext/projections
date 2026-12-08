@@ -5,7 +5,7 @@ import {cardBorderOutset} from '../border.js'
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import {sBend} from '../routes/s-bend.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
-import {contains, outward} from './boxes.js'
+import {anyInside, contains, outward} from './boxes.js'
 import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {flowingRoute} from './flowing.js'
 import {routeAroundCards} from './grid.js'
@@ -182,27 +182,29 @@ export function routeBoxEdge(
   const right = Math.max(start.x, control1.x, control2.x, end.x) + 1
   const top = Math.min(start.y, control1.y, control2.y, end.y) - 1
   const bottom = Math.max(start.y, control1.y, control2.y, end.y) + 1
-  const intersects = obstacles.some(box => {
-    if (s) return sampleSpline(s, 4).some(point => contains(box, point, 1))
-    if (box.x > right || box.x + box.width < left || box.y > bottom || box.y + box.height < top) return false
-    for (let step = 0, count = Math.max(1, Math.ceil(length / 4)); step <= count; step++) {
-      const t = step / count,
-        rest = 1 - t
-      if (
-        contains(
-          box,
-          {
-            x: rest ** 3 * start.x + 3 * rest ** 2 * t * control1.x + 3 * rest * t ** 2 * control2.x + t ** 3 * end.x,
-            y: rest ** 3 * start.y + 3 * rest ** 2 * t * control1.y + 3 * rest * t ** 2 * control2.y + t ** 3 * end.y,
-          },
-          1,
-        )
-      ) {
-        return true
-      }
-    }
-    return false
-  })
+  // The S is sampled once and checked against every card (`anyInside`).
+  const intersects = s
+    ? anyInside(sampleSpline(s, 4), obstacles, 1)
+    : obstacles.some(box => {
+        if (box.x > right || box.x + box.width < left || box.y > bottom || box.y + box.height < top) return false
+        for (let step = 0, count = Math.max(1, Math.ceil(length / 4)); step <= count; step++) {
+          const t = step / count,
+            rest = 1 - t
+          if (
+            contains(
+              box,
+              {
+                x: rest ** 3 * start.x + 3 * rest ** 2 * t * control1.x + 3 * rest * t ** 2 * control2.x + t ** 3 * end.x,
+                y: rest ** 3 * start.y + 3 * rest ** 2 * t * control1.y + 3 * rest * t ** 2 * control2.y + t ** 3 * end.y,
+              },
+              1,
+            )
+          ) {
+            return true
+          }
+        }
+        return false
+      })
   if (!intersects && style === 'curved') return direct
   // Down past a card in the way: drafted like a graph route around cards, through the corridor between columns.
   if (s && style === 'curved') {

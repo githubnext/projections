@@ -5,6 +5,7 @@ import {cardIconRoom} from '../card-icons.js'
 import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
 import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
+import {fieldValueLength} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 import type {FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
@@ -59,7 +60,7 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
         field.key.length * (field.prose || field.summary ? prose : mono),
         field.members
           ? (2 + Math.max(0, ...[...field.members.added, ...field.members.removed].map(member => member.length))) * mono
-          : (field.before.length + field.after.length + 3) * mono,
+          : fieldValueLength(field) * mono,
       ]),
   )
   return (

@@ -74,6 +74,7 @@ export type {
   RendererPace,
   FilterPayload,
   AnchorRect,
+  FrameSize,
   ScrollPosition,
   RendererMessage,
   RendererDocument,

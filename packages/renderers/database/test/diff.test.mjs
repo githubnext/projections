@@ -101,6 +101,13 @@ test('column changes are stated only where the data supports them', async () => 
     {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
+  // A field only one version has is added or removed, with its one value: never a change from or to `null`.
+  assert.deepEqual(columnChanges(change(column({type: 'Int'}), column({type: 'Int', default: 0}))), [
+    {key: 'field-default', word: 'Default added', after: '0'},
+  ])
+  assert.deepEqual(columnChanges(change(column({type: 'Int', check: 'x > 0'}), column({type: 'Int'}))), [
+    {key: 'field-check', word: 'Check removed', before: 'x > 0'},
+  ])
   // Values that read alike though they differ are told apart as JSON.
   assert.deepEqual(columnChanges(change(column({type: 'String', default: null}), column({type: 'String', default: 'null'}))), [
     {key: 'field-default', word: 'Default changed', before: 'null', after: '"null"'},
@@ -495,16 +502,17 @@ function largeSchema(count) {
   return {protocolVersion: 0, schema: 'database/v0', entities, relationships}
 }
 
-test('a large schema stacked at phone width opens on its first table, not on the gutter its links run in', () => {
-  // 157 tables at a 390 px phone's width: the links' lanes make a gutter wider than the view, left of every table.
+test('a large schema at phone width wraps its ranks rather than stacking beside a gutter of lanes, and opens on its first table', () => {
+  // 157 tables at a 390 px phone's width: stacked, the links' lanes would make a gutter wider than the view, left of
+  // every table, and wider than the tables themselves.
   const available = 366
   const {frame} = createDatabaseDiff(extractionModel(largeSchema(157)), {available})
-  assert.equal(frame.mode, 'stack')
+  assert.equal(frame.mode, 'columns')
   const boxes = frame.tables.map(table => table.box)
+  assert.ok(new Set(boxes.map(box => box.x)).size > 1, 'the ranks are columns side by side')
   const first = boxes.reduce((best, box) => (box.y < best.y || (box.y === best.y && box.x < best.x) ? box : best))
-  // Opened at the text floor, the schema is drawn larger than it fits: at its top left, no table is in view.
+  // Opened at the text floor, the schema is drawn larger than it fits: the view starts on its first table, whole.
   const view = {scale: 0.75, width: available, height: 676}
-  assert.ok(first.x * view.scale > view.width, `the gutter is ${first.x} wide`)
   const start = tablesStart(null, boxes, {x: 0, y: 0, width: frame.width, height: frame.height})(view)
   assert.ok(first.x * view.scale >= start.left, 'the first table starts in view')
   assert.ok((first.x + first.width) * view.scale <= start.left + view.width, 'the first table is whole in view')

@@ -38,8 +38,9 @@ handshake by sending `ready`.
   (`{status, reviewable, content, identity, variation}`; a malformed one refuses
   the `init`). It also includes `projection {id, title, renderer}`,
   `theme {colorMode, tokens}`, `reducedMotion`, `locale`, and optional `pane`
-  (`before` or `after`), `sizing` (`content` or `fill`), `selectable` and
-  `generation`, a number the host gives each `init` it sends.
+  (`before` or `after`), `sizing` (`content` or `fill`), `selectable`,
+  `generation`, a number the host gives each `init` it sends, and `paintSize`
+  (`true` when the host reads the size each paint was made at; see `rendered`).
 - `progress` drives animated playback with `progress` (0–1), `highlighting`
   (0–1), and `direction` (±1).
 - `select` sets the active selection to `id` or `null`, with an optional `path`
@@ -79,7 +80,18 @@ handshake by sending `ready`.
   of the document it painted, and the host drops an acknowledgement of an
   earlier one. The SDK's client adds it: `rendered(progress, init)` echoes the
   generation of the `init` payload it painted (the SDK's React hooks pass it),
-  or without one the latest it received.
+  or without one the latest it received. When the host's `init` sets
+  `paintSize`, `rendered` also carries `size {width, height}`: the frame's size
+  in CSS px (the renderer document's viewport) when it was painted. A host that
+  captures the frame (`--png`) waits for a paint at the size the frame has now,
+  since a frame the host resized shows the old drawing until its renderer paints
+  again. The SDK's client adds it: it reports the size from before a resize
+  until the frame has painted since, and once it has, acknowledges the last
+  paint again, unless the renderer says it holds its acknowledgement
+  (`acknowledgeResizes`, a function the kit gives while it lays out again) or
+  never wants it (`false`). An acknowledgement made before the resize is painted
+  is still sent again once it is. Hosts that don't set `paintSize` get no
+  `size`, which they would refuse.
 - `select` reports a selection change (`id` or `null`, plus optional `path` for
   renderers declaring `properties`).
 - `annotation` * fires when someone activates an item's annotation marker (`id`)

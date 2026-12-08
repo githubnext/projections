@@ -88,8 +88,6 @@ export function createRowFilter(): Selector<
   RowFilter
 > {
   return selector(({memo}) => {
-    // A comparison without changes has nothing to scope to: it shows every item (and the view says there are none).
-    const unchangedOf = memo((rows: readonly Row[]) => !rows.some(isScopeChange))
     // What the scope lays out: in Changes, the changes and their context, whatever the summary filter and find.
     const scopedOf = memo((rows: readonly Row[], subject: ViewSubject, scope: ViewScope, variedOnly: boolean, regeneratedOnly: boolean) => {
       const kept = rows.filter(row => inScope(row, scope, variedOnly, regeneratedOnly))
@@ -133,9 +131,10 @@ export function createRowFilter(): Selector<
       },
     )
     // What the Changes scope leaves out, whatever the scope shown now: the scope switch and the view say so. What the
-    // renderer draws besides, to place the changes (its `scope` report), isn't left out.
-    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, unchanged: boolean, drawn: readonly string[] | undefined) => {
-      if (subject.mode !== 'comparison' || unchanged) return []
+    // renderer draws besides, to place the changes (its `scope` report), isn't left out. A comparison without changes
+    // leaves out every item, so its scope switch still offers All, and Changes again after it.
+    const hiddenRowsOf = memo((rows: readonly Row[], subject: ViewSubject, drawn: readonly string[] | undefined) => {
+      if (subject.mode !== 'comparison') return []
       const {shown} = changeContext(rows, subject)
       const context = new Set(drawn)
       return rows.filter(row => !shown.has(row.id) && !context.has(row.id))
@@ -158,15 +157,16 @@ export function createRowFilter(): Selector<
     return (rows, subject, state, summary, changesScope, drawnContext) => {
       const {variedOnly, regeneratedOnly, summaryFilter, search} = state
       const query = search.trim().toLocaleLowerCase()
-      const unchanged = unchangedOf(rows)
-      const scope = state.scope === 'changes' && unchanged ? 'all' : state.scope
+      // A comparison without changes stays in the Changes scope, which shows nothing: the view says so and offers All, and
+      // a kit renderer draws its no-change state (`showsNoChanges`) rather than every item as if they were context.
+      const scope = state.scope
       const drawn = changesScope !== false ? drawnContext : undefined
       const scopedRows = scopedOf(rows, subject, scope, variedOnly, regeneratedOnly)
       const kept = keptOf(summaryFilter, query)
       const visibleRows = visibleOf(listedOf(rows, scopedRows, scope, drawn), kept)
       const filter = filterOf(query, search, scope, summaryFilter, rows, kept, visibleRows, scopedRows)
       // A renderer that ignores the Changes scope shows everything, so nothing is said to be hidden.
-      const hidden = hiddenOf(changesScope !== false ? hiddenRowsOf(rows, subject, unchanged, drawn) : none, summary)
+      const hidden = hiddenOf(changesScope !== false ? hiddenRowsOf(rows, subject, drawn) : none, summary)
       return resultOf(visibleRows, filter, countsOf(rows, summary, hidden), hidden)
     }
   })

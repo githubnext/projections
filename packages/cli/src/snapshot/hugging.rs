@@ -184,11 +184,10 @@ fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: boo
 const OPENINGS: usize = 3;
 
 /// Opens the page (`options.url`) and, once it has painted, gives a hugging card the height its content asks for
-/// (`fit`), opening it afresh at that height whenever it grows, so its renderers draw there before the page is ready
-/// again. Grown after they painted, a page can be captured while a renderer still lays its grown frame out, showing the
-/// drawing it had at the height the page opened at above a blank stage; and a renderer keeps the view it opened on as
-/// its frame resizes. The last opening doesn't grow, so the page is always captured at a height it opened at, and says
-/// when that cuts the content off.
+/// (`fit`), opening it afresh at that height whenever it grows, as a renderer keeps the view it opened on as its frame
+/// resizes. Each opening is ready only once its renderers have painted at the size the page has (`wait_ready`, the
+/// capture readiness rule), however long a renderer takes to lay its grown frame out. The last opening doesn't grow,
+/// so the page is always captured at a height it opened at, and says when that cuts the content off.
 pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
     for opening in 1..=OPENINGS {
         navigate(browser, session, &options.url, deadline)?;

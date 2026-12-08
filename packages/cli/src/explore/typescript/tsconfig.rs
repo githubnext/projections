@@ -75,7 +75,7 @@ pub(crate) fn jsonc(text: &str) -> Option<Value> {
 }
 
 /// `relative` joined to `directory`, `.` and `..` resolved; `None` when it leaves the project.
-pub(super) fn join(directory: &str, relative: &str) -> Option<String> {
+pub(in crate::explore) fn join(directory: &str, relative: &str) -> Option<String> {
     if relative.starts_with('/') {
         return None;
     }

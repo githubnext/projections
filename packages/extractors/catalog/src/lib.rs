@@ -6,6 +6,14 @@ use serde_json::{Value, json};
 
 pub use projections_extractor_sdk::{Program, Trust};
 
+/// Each built-in extractor's candidacy rules, by extractor: what it accepts and how it selects its inputs, for callers
+/// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
+/// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
+pub mod candidacy {
+    /// How `typescript-public-api` reads a package's public API from `package.json`.
+    pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
+}
+
 type Collect = fn(&Context) -> Result<Value>;
 
 /// Each built-in extractor's identity version, where it is not `1`: what an

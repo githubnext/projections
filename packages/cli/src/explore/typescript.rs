@@ -14,6 +14,7 @@ use std::path::Path;
 use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
+mod builds;
 mod bundle;
 mod choice;
 mod entries;
@@ -23,15 +24,20 @@ mod imports;
 mod install;
 mod plan;
 pub(super) mod prepare;
+mod reader;
+mod runtime;
 
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
-mod versions;
 
+pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
+pub(super) use imports::Reader;
 use imports::{placeholder_module, unbuilt, workspace_packages};
 pub(super) use install::{install_command, installed};
 use plan::{Package, Program, plan, timeout};
+use projections_extractor_catalog::candidacy::typescript_public_api::types_versions::{TypesVersions, Version};
+pub(super) use runtime::Mode;
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -124,7 +130,7 @@ fn packages(
                 manifest: &value,
                 exports: &exports,
                 skipped,
-                tables: versions::Tables::of(text.as_bytes()),
+                types_versions: TypesVersions::of(text.as_bytes()),
                 version: version(&project, directory),
             };
             // A pattern export names its directory itself, so the files under it are the package's even where detection
@@ -139,7 +145,7 @@ fn packages(
                 )
             };
             let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
-                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported)
+                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported, Reader::Compiler)
             };
             let program = Program {
                 listed: &tracked_listed,
@@ -252,7 +258,7 @@ fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
 }
 
 /// The version of the TypeScript compiler API the extractor would load for `directory`, else the oldest it supports.
-fn version(project: &Path, directory: &str) -> [u32; 3] {
+fn version(project: &Path, directory: &str) -> Version {
     let installed = |name: &str| {
         let manifest = package(project, directory, name)?;
         let mut parts = manifest["version"].as_str()?.split(['.', '-']).map(|part| part.parse::<u32>().ok());

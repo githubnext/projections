@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {paintState} from '../dist/index.js'
+import {paintedAtFrameSize, paintState} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -45,4 +45,18 @@ test('a ProjectionView reports the renderer status and painting to its embedder'
   const options = viewOptions({subject: undefined, projection: undefined, onRendererStatusChange, onPainted}, 'light', {})
   assert.equal(options.onRendererStatusChange, onRendererStatusChange)
   assert.equal(options.onPainted, onPainted)
+})
+
+test("a pane is painted at its frame's size only when the renderer's last paint was made at it, within a pixel", () => {
+  const frameSize = {width: 1280, height: 4000}
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 4000}, frameSize}), true)
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1279.5, height: 3999}, frameSize}), true)
+  // Painted before the page grew its frame: the frame still shows the drawing at the old height.
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 200}, frameSize}), false)
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1000, height: 4000}, frameSize}), false)
+  // Resized away and back since: the frame may still show what the renderer drew in between.
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 4000}, frameSize, resizedSincePaint: true}), false)
+  // A renderer that reports no size, or a frame not laid out yet, can't say otherwise.
+  assert.equal(paintedAtFrameSize({frameSize}), true)
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 200}}), true)
 })

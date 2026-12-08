@@ -310,7 +310,10 @@ const summary = await store.generate('/data/summary', summaryBasis, () => model.
 
 The Rust extractor SDK ships the matching helpers (`Basis`, `basis_digest`,
 `Context::generations`) so the engine, CLI, and SDK share one tested
-implementation. (Today's built-in Rust extractors don't generate values.)
+implementation. (Today's built-in Rust extractors don't generate values.) The
+[Go extractor SDK](../../packages/extractors/sdk-go/README.md) has them too
+(`NewBasis`, `BasisDigest`, `LoadGenerations` and `Generate`), with the same
+digests.
 
 ### What belongs in a basis
 

@@ -1,5 +1,5 @@
 //! What a checkout still needs besides tools on `PATH`: what `projections explore` says each adopted proposal needs
-//! (to install, build or configure), and the package manager a commit's own Node install would run.
+//! (to install, build or configure, or the network it downloads from), and the package manager a commit's own Node install would run.
 
 use super::item;
 use serde_json::Value;
@@ -14,7 +14,11 @@ const RENDERER_SDK: &str = "Renderer SDK";
 /// The title of a configuration a definition still needs.
 const NEEDS_CONFIGURATION: &str = "Needs configuration";
 
-/// The items for what `definition` still needs ([`needs`]): an install, build or environment fails, configuration warns. A need
+/// The title of the network access a definition's extraction needs.
+const NEEDS_NETWORK: &str = "Needs the network";
+
+/// The items for what `definition` still needs ([`needs`]): an install, build or environment fails, configuration and
+/// the network warn. A need
 /// one of `found` (the definition's other items) already says is left out.
 pub(super) fn items(definition: &Value, candidates: &[Value], found: &[Value]) -> Vec<Value> {
     let mut items = Vec::new();
@@ -28,6 +32,8 @@ pub(super) fn items(definition: &Value, candidates: &[Value], found: &[Value]) -
             Some("install") => ("fail", "Needs an install"),
             Some("build") => ("fail", "Needs a build"),
             Some("environment") => ("fail", "Needs an environment"),
+            // Nothing to install or set: it says why extracting offline fails.
+            Some("network") => ("warn", NEEDS_NETWORK),
             _ => ("warn", NEEDS_CONFIGURATION),
         };
         items.push(item(status, title, message));

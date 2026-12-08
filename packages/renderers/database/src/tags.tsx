@@ -8,6 +8,7 @@ import {
   describeChange,
   easeWithin,
   fieldLines,
+  fieldLineWords,
   isChanged,
   isMassFold,
 } from '@githubnext/projections-renderer-kit'
@@ -59,7 +60,7 @@ function TagChange({change}: {change: EntityChange<Entity> | undefined}) {
 /** What changed in a modified tag, in words, for its accessible name: `, version 1.6 to 1.7`. */
 function changedWords(change: EntityChange<Entity>): string {
   const lines = isChanged(change) ? fieldLines(change) : []
-  return lines.map(line => `, ${line.key} ${line.before} to ${line.after}`).join('')
+  return lines.map(line => `, ${fieldLineWords(line)}`).join('')
 }
 
 /** Every tag of either revision, in the order a single revision lists them, with every name it has. */

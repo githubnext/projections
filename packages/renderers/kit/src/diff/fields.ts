@@ -14,6 +14,22 @@ export interface FieldChange {
   before: unknown
   /** The field's value in After; `undefined` when that version lacks the `data` field. */
   after: unknown
+  /** Whether the field was added, removed or its value modified (see `fieldStatus`). */
+  status: FieldStatus
+}
+
+/** How one field changed between two revisions (see `fieldStatus`). */
+export type FieldStatus = 'added' | 'removed' | 'modified'
+
+/**
+ * The field presence rule: a field only one revision has is an addition (only After has it) or a removal (only Before
+ * has it), never a value changed from or to `null`; a field both have whose value differs is `modified`. Absent is
+ * `undefined`. An extracted `null` is a value like any other, so `null` to `3` is a modification.
+ */
+export function fieldStatus(before: unknown, after: unknown): FieldStatus {
+  if (before === undefined) return 'added'
+  if (after === undefined) return 'removed'
+  return 'modified'
 }
 
 /** Structural equality of extracted JSON values; object key order never matters. */
@@ -51,7 +67,9 @@ export function fieldChanges(
   if (!options.data) {
     for (const key of entityFields) {
       if (options.fields && !options.fields.includes(key)) continue
-      if (!sameValue(before[key], after[key])) changes.push({key, source: 'entity', before: before[key], after: after[key]})
+      if (!sameValue(before[key], after[key])) {
+        changes.push({key, source: 'entity', before: before[key], after: after[key], status: fieldStatus(before[key], after[key])})
+      }
     }
   }
   const keys =
@@ -62,7 +80,7 @@ export function fieldChanges(
   for (const key of keys) {
     const a = before.data?.[key],
       b = after.data?.[key]
-    if (!sameValue(a, b)) changes.push({key, source: 'data', before: a, after: b})
+    if (!sameValue(a, b)) changes.push({key, source: 'data', before: a, after: b, status: fieldStatus(a, b)})
   }
   return changes
 }

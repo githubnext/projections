@@ -1223,29 +1223,55 @@ fn a_back_edge_below_its_cards_is_not_content_cut_off() {
     }
 }
 
-/// A no-change comparison of a graph taller than the tallest snapshot, drawn by the built-in graph renderer stalled for
-/// a few seconds whenever its frame grows, as a renderer on a busy machine lays a grown frame out late. The page grows
-/// to the height the renderer asks for after it painted; captured then, the image showed the drawing it had at the
-/// height the page opened at, above a stage left blank. Opened again at its new height, the drawing fills the card.
-#[test]
-fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
-    let Some(browser) = prerequisites("snapshot of a slowly redrawn graph") else {
-        return;
-    };
+/// A script that stalls a renderer's frame for a few seconds whenever it grows by more than 200 px, as a renderer on a
+/// busy machine lays a grown frame out late: nothing in the frame runs, paints or acknowledges a paint meanwhile.
+const SLOW_REDRAW: &str = "(() => { let last = innerHeight; addEventListener('resize', () => { \
+     if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
+     last = innerHeight }) })();";
+
+/// A script that delivers a renderer's frame its resizes late, three seconds after its frame first grows by more than 200 px,
+/// as a busy machine does a sandboxed frame's rendering: until then, its `resize` listeners and resize observers hear
+/// nothing and the frame shows only what it drew at its old size, above a blank stage, while the page around it stays
+/// responsive. Unlike `SLOW_REDRAW`, nothing is blocked. The page lays a reopened card's frame out short for a moment
+/// before it grows it again, so the renderer has drawn at the short height when its frame grows.
+const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = false; \
+     const root = document.documentElement; \
+     const defer = run => { const now = performance.now(); \
+       if (!late && innerHeight > seen + 200) { \
+         late = true; until = now + 3000; root.style.clipPath = 'inset(0 0 ' + (innerHeight - seen) + 'px 0)'; \
+         setTimeout(() => { root.style.clipPath = '' }, 3000) } \
+       const deliver = () => { seen = innerHeight; run() }; \
+       if (until > now) setTimeout(deliver, until - now); else deliver() }; \
+     const wrapped = new WeakMap(); \
+     const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window); \
+     window.addEventListener = (type, listener, options) => { \
+       if (type !== 'resize' || typeof listener !== 'function') return add(type, listener, options); \
+       const deferred = event => defer(() => listener.call(window, event)); wrapped.set(listener, deferred); add(type, deferred, options) }; \
+     window.removeEventListener = (type, listener, options) => remove(type, wrapped.get(listener) ?? listener, options); \
+     const Observer = window.ResizeObserver; \
+     window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";
+
+/// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
+/// built-in graph renderer with `scripts` run before it: the image's width, height and pixels, and what the CLI noted.
+fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
+    let browser = prerequisites("snapshot of a slowly redrawn graph").expect("checked by the caller");
     let (repo, _, _) = repository();
     let path = repo.path();
-    let stall = "<script>(() => { let last = innerHeight; addEventListener('resize', () => { \
-                 if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
-                 last = innerHeight }) })()</script>";
+    let injected = scripts
+        .iter()
+        .map(|script| format!("<script>{script}</script>"))
+        .collect::<String>();
     let html = fs::read_to_string(assets().join("renderers/graph/index.html")).unwrap();
     let bundle = path.join(".projections/chain/ui");
     fs::create_dir_all(&bundle).unwrap();
-    fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{stall}"), 1)).unwrap();
+    fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{injected}"), 1)).unwrap();
     fs::copy(assets().join("renderers/graph/renderer.json"), bundle.join("renderer.json")).unwrap();
     fs::write(
         path.join(".projections/chain.json"),
+        // The chain compared with itself: All, since the Changes scope of a comparison without changes draws no chain.
         serde_json::to_vec(&json!({"id": "chain", "renderer": {"bundle": ".projections/chain/ui"},
-            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]},
+            "presentation": {"changesOnly": false}}))
         .unwrap(),
     )
     .unwrap();
@@ -1285,19 +1311,58 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
         ],
     );
     succeeded(&drawn);
-    let notes = String::from_utf8_lossy(&drawn.stderr);
+    let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
+    // Keeps the image for a person to look at, as a pull request showing the fix does.
+    if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
+        fs::copy(&png, kept).unwrap();
+    }
     let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
-    assert_eq!(height, 4096, "{notes}");
-    // The graph's canvas, its background showing in every row from the card's top to its foot: the legend and the
-    // summary bar below it take a few dozen pixels.
+    (width, height, channels, data, notes)
+}
+
+/// How far down the image the graph's canvas reaches: the last row showing its background, the colour near the
+/// card's top left. The legend and the summary bar below it take a few dozen pixels.
+fn canvas_reach(width: u32, height: u32, channels: usize, data: &[u8]) -> u32 {
     let pixel = |x: u32, y: u32| {
         let index = (y * width + x) as usize * channels;
         &data[index..index + 3]
     };
     let canvas = pixel(40, 10);
-    let reach = (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap();
+    (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap()
+}
+
+/// A no-change comparison of a graph taller than the tallest snapshot, drawn by the built-in graph renderer stalled for
+/// a few seconds whenever its frame grows, as a renderer on a busy machine lays a grown frame out late. The page grows
+/// to the height the renderer asks for after it painted; captured then, the image showed the drawing it had at the
+/// height the page opened at, above a stage left blank. Opened again at its new height, the drawing fills the card.
+#[test]
+fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW]);
+    assert_eq!(height, 4096, "{notes}");
+    let reach = canvas_reach(width, height, channels, &data);
+    assert!(
+        reach > height - 80,
+        "the drawing ends {reach} px down a {width}x{height} image: {notes}"
+    );
+}
+
+/// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a
+/// paint at the frame's first height, and the page grows the frame only then, which the renderer lays out and draws
+/// again seconds later. However often the page is opened again, each opening's renderer painted at the old height
+/// first: the capture waits for a paint at the frame's new size (the capture readiness rule), not a quiet moment after
+/// the page grew it.
+#[test]
+fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE]);
+    let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,
         "the drawing ends {reach} px down a {width}x{height} image: {notes}"

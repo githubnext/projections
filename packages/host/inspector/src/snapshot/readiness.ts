@@ -1,5 +1,5 @@
 import type {ExtractionDocument} from '@githubnext/projections-schemas'
-import {paintState, type PaneKey, type useProjection} from '@githubnext/projections-host'
+import {paintedAtFrameSize, paintState, type PaneKey, type useProjection} from '@githubnext/projections-host'
 import type {SnapshotSettings} from './settings.js'
 
 type Projection = ReturnType<typeof useProjection>
@@ -69,5 +69,21 @@ export function snapshotReadiness(state: SnapshotState): {failure: string} | 'wa
   if (comparing && !projection.availableModes.includes(projection.mode)) return 'waiting'
   // Every shown pane has painted what it was asked, for the document it has now (`paintState`). Animated waits for the
   // exact progress requested, not the controller's, which a step can snap to its end.
-  return paintState({...projection, progress: state.settings.progress ?? 1}) === 'painted' ? 'painted' : 'waiting'
+  if (paintState({...projection, progress: state.settings.progress ?? 1}) !== 'painted') return 'waiting'
+  // At the size its frame has now: a frame the page grew after its renderer painted shows the old drawing until the
+  // renderer paints again, which on a busy machine can take seconds (`paintedAtFrameSize`).
+  return panes.every(paintedAtFrameSize) ? 'painted' : 'waiting'
+}
+
+/**
+ * Why a snapshot whose panes have painted what was asked still waits, when it is for a pane painted at a size its frame
+ * no longer has (`paintedAtFrameSize`): the size it was painted at and the frame's, which a capture that runs out of
+ * time names.
+ */
+export function sizeWaiting(panes: readonly Pane[]): string | undefined {
+  const pane = panes.find(shown => !paintedAtFrameSize(shown))
+  if (!pane?.renderedSize || !pane.frameSize) return undefined
+  const size = ({width, height}: {width: number; height: number}) => `${Math.round(width)}x${Math.round(height)}`
+  const frame = pane.resizedSincePaint ? 'the frame has been resized since, to' : 'the frame is'
+  return `its renderer last painted its frame at ${size(pane.renderedSize)} px, and ${frame} ${size(pane.frameSize)} px`
 }

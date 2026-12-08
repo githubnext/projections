@@ -1,11 +1,13 @@
-// The package map: every npm workspace (the root package.json's `workspaces`) and every Cargo crate (Cargo.toml's
-// `members`), described by its README and linked to the workspaces and crates it depends on.
+// The package map: every npm workspace (the root package.json's `workspaces`), every Cargo crate (Cargo.toml's
+// `members`) and every Go module outside them (a go.mod under packages/), described by its README and linked to the
+// workspaces and crates it depends on.
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {goModulePath, goModules} from './go-modules.ts'
 import {describe, type Description} from './markdown.ts'
 import {expandMember, readJson, readText} from './repo.ts'
 
-export type Kind = 'npm' | 'crate'
+export type Kind = 'npm' | 'crate' | 'go'
 
 export interface Unit {
   /** Directory relative to the workspace root (POSIX). */
@@ -13,7 +15,7 @@ export interface Unit {
   kinds: Kind[]
   /** The README's path, when there is one. */
   readme: string | undefined
-  /** The npm package name and/or the crate name. */
+  /** The npm package name, the crate name and/or the Go module path. */
   names: string[]
   description: string | undefined
   /** Where the description came from; `first-paragraph` is a fallback the README check rejects. */
@@ -120,6 +122,12 @@ export function loadUnits(root: string): Unit[] {
   for (const [path, dependencies] of crateDependencies) {
     const entry = units.get(path)!
     for (const dependency of dependencies) if (units.has(dependency) && dependency !== path) entry.dependsOn.push(dependency)
+  }
+  for (const path of goModules(root, [...units.keys()])) {
+    const entry = unit(path)
+    entry.kinds.push('go')
+    const name = goModulePath(readText(root, `${path}/go.mod`) ?? '')
+    if (name) entry.names.push(name)
   }
   for (const entry of units.values()) entry.dependsOn = [...new Set(entry.dependsOn)].toSorted()
   return [...units.values()].toSorted((a, b) => a.path.localeCompare(b.path))

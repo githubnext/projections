@@ -33,11 +33,12 @@ export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
   const declared = [text(before.data?.type), text(after.data?.type)] as const
   if (from !== to) lines.push({key: 'type', word: 'Type changed', before: from, after: to})
   else if (declared[0] !== declared[1]) {
+    // A declared type only one version has is shown alone, never as a change from or to `null` (`fieldStatus`).
     lines.push({
       key: 'type',
       word: 'Type changed',
-      before: declared[0] ?? formatValue(undefined),
-      after: declared[1] ?? formatValue(undefined),
+      ...(declared[0] === undefined ? {} : {before: declared[0]}),
+      ...(declared[1] === undefined ? {} : {after: declared[1]}),
     })
   }
   const was = before.data?.nullable === true,

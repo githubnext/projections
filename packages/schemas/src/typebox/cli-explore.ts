@@ -12,9 +12,9 @@ export const CandidateNeedSchema = define(
   'cli/explore',
   'need',
   Closed({
-    kind: Type.Enum(['configuration', 'install', 'build', 'environment'], {
+    kind: Type.Enum(['configuration', 'install', 'build', 'environment', 'network'], {
       description:
-        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).',
+        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file), `network` (network access while it extracts, without which it fails).',
     }),
     message: Type.String(),
     blocking: Type.Optional(

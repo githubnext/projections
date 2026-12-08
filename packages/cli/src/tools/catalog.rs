@@ -77,7 +77,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "explore",
             title: "Explore projections",
-            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, an install such as the repository's own TypeScript, or a build of a package it imports). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
+            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, an install such as the repository's own TypeScript, a build of a package it imports, or the network it downloads from as it extracts). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
             input_schema: object(json!({}), &[]),
             read_only: true,
             destructive: false,

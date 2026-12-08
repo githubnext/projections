@@ -683,6 +683,12 @@ test('at a canvas width, every mode and toolbar control works', async ({page}) =
   }
   await expect(view).toHaveAttribute('data-renderer-status', 'ready')
 
+  // The commit shares HEAD's tree, so the Changes scope says there are no changes and draws nothing to zoom; All draws
+  // the graph.
+  const noChanges = page.locator('.ph-no-changes')
+  await expect(noChanges).toBeVisible()
+  await noChanges.getByRole('button', {name: 'Show all', exact: true}).click()
+
   // Zoom in and out step the renderer's zoom, and Fit to view returns it to the fitted scale (zoom 1). Each step waits
   // for the renderer to apply the last, so two steps in and one out leave it unambiguously above the fit.
   await expect.poll(() => zoom(page)).not.toBeNull()

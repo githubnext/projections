@@ -230,3 +230,21 @@ fn a_workflow_fanning_out_to_a_dozen_jobs_drops_two() {
     let needs: Vec<_> = edges(&after, "precedes").into_iter().map(|(from, _)| from).collect();
     assert_eq!(needs.len(), 3, "{needs:?}");
 }
+
+/// A publish workflow that stops starting on a tag push and starts on a published release instead: the renderer's
+/// `publish` scenario, where an event leaves with its filters and another arrives with its own.
+#[test]
+fn a_publish_workflow_trades_its_tag_push_for_a_release() {
+    let before = case("publish", "before");
+    let after = case("publish", "after");
+    let events = |extraction: &Value| entity(extraction, "trigger:on")["data"]["events"].clone();
+    assert_eq!(
+        events(&before)[0],
+        json!({"event": "push", "filters": [{"key": "paths", "values": ["crates/**", "Cargo.toml"]}, {"key": "tags", "values": ["v*"]}]})
+    );
+    assert_eq!(
+        events(&after)[0],
+        json!({"event": "release", "filters": [{"key": "types", "values": ["published"]}]})
+    );
+    assert_eq!(entity(&after, "job:publish"), entity(&before, "job:publish"));
+}

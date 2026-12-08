@@ -1035,6 +1035,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     let repo = repository(None);
     let root = repo.path();
     fs::write(root.join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(root.join("m.go"), "package m\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
@@ -1079,6 +1080,7 @@ fn explore_proposes_go_public_api_for_a_module_below_the_root() {
     let root = repo.path();
     fs::create_dir_all(root.join("samples/golang-api")).unwrap();
     fs::write(root.join("samples/golang-api/go.mod"), "module example.com/api\n\ngo 1.24\n").unwrap();
+    fs::write(root.join("samples/golang-api/api.go"), "package api\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let go = |root: &Path| -> Vec<Value> {
@@ -1110,6 +1112,7 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     for (path, text) in [
         ("go.mod", "module example.com/server\n\ngo 1.24\n"),
         ("main.go", "package main\n\nfunc main() {}\n"),
+        ("version/version.go", "package version\n"),
         ("sdk/go.mod", "module example.com/server/sdk\n\ngo 1.24\n"),
         ("sdk/sdk.go", "package sdk\n"),
         ("tools/go.mod", "module example.com/server/tools\n\ngo 1.24\n"),
@@ -1299,6 +1302,7 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     for (path, text) in [
         ("go.mod", "module example.com/cli\n\ngo 1.24\n"),
         ("main.go", "package main\n\nfunc main() {}\n"),
+        ("client/client.go", "package client\n"),
         ("script/mock/go.mod", "module example.com/cli/script/mock\n\ngo 1.24\n"),
         ("tools/lint/go.mod", "module example.com/cli/tools/lint\n\ngo 1.24\n"),
     ] {

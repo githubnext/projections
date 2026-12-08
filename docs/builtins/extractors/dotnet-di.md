@@ -54,6 +54,11 @@ project:
   build of a project that references one (an Aspire AppHost that references its
   web project builds it); `projections doctor` and `projections explore` report
   it when it's missing.
+- **Client-side libraries**, when the project references
+  `Microsoft.Web.LibraryManager.Build`: the build restores its `libman.json`
+  with LibMan, which downloads from a CDN (`cdnjs`, `unpkg` or `jsdelivr`)
+  whatever its cache lacks. Offline, that build fails, so `projections explore`
+  lists the proposal with a `network` need.
 - **The application's host**, discovered the same way `dotnet ef` finds it: a
   `CreateWebHostBuilder` or `CreateHostBuilder` method on the entry point type,
   or the entry point itself for minimal hosting

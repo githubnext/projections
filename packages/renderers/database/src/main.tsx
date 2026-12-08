@@ -15,6 +15,8 @@ mountRenderer(DatabaseRenderer, {
   // points at); a shown table's other columns fold into one row.
   scope: {layout: 'subset', parts: 'fold', context: databaseContext},
   accepts,
+  // What a schema projection describes: "No schema changes" in the Changes scope of a comparison without any.
+  subjectNoun: 'schema',
   capabilities: {changeHighlighting: 'supported', comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   // The schema's own words, cards first; the relationships that only attach columns, keys and enums to a table, or a
   // key to the table it references, are structure. Foreign keys are `foreign-key` or `relation` relationships.

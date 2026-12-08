@@ -32,6 +32,13 @@ export interface SummaryFactContext {
  */
 export type SummaryFacts = (context: SummaryFactContext) => readonly SummaryFactItem[]
 
+/**
+ * A renderer's words for the host's summary bar computed from the document (`MountOptions.nounsOf`), as `SummaryFacts`
+ * are: from the whole model and the control values, whatever the Changes scope shows and whether the renderer's own
+ * picture is drawn (the Changes scope of a comparison without changes draws `NoChanges` instead).
+ */
+export type SummaryNounsOf = (context: SummaryFactContext) => SummaryNouns
+
 /** A summary message's JSON budget: the protocol's message limit, less room for its envelope. */
 const summaryBudget = rendererLimits.messageBytes - 512
 

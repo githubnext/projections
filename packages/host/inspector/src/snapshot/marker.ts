@@ -5,16 +5,32 @@ export const quiet = 250
 
 /**
  * Sets the marker `projections snapshot` waits for, with the failure's message, or the playback turn (see
- * `SnapshotSettings.turnFrameMs`) when it was asked for.
+ * `SnapshotSettings.turnFrameMs`) when it was asked for. Ready, it names the page's `viewport` (`WIDTHxHEIGHT`, CSS px)
+ * its frames were painted for, so a capture that resized the page waits for the marker of its new size rather than
+ * taking the one from before.
  */
-export function markSnapshot(state: 'ready' | 'failed' | undefined, message?: string, turn?: readonly PlaybackFrame[]): void {
+export function markSnapshot(
+  state: 'ready' | 'failed' | undefined,
+  message?: string,
+  turn?: readonly PlaybackFrame[],
+  viewport?: string,
+): void {
   const data = document.documentElement.dataset
+  if (state === 'ready' && viewport) data.projectionsSnapshotViewport = viewport
+  else delete data.projectionsSnapshotViewport
   if (turn) data.projectionsSnapshotTurn = JSON.stringify(turn)
   else delete data.projectionsSnapshotTurn
   if (state) data.projectionsSnapshot = state
   else delete data.projectionsSnapshot
   if (message) data.projectionsSnapshotError = message
   else delete data.projectionsSnapshotError
+}
+
+/** Says what a snapshot that isn't ready yet waits for (see `sizeWaiting`), or nothing. */
+export function markWaiting(reason: string | undefined): void {
+  const data = document.documentElement.dataset
+  if (reason) data.projectionsSnapshotWaiting = reason
+  else delete data.projectionsSnapshotWaiting
 }
 
 export const frames = (count: number) =>

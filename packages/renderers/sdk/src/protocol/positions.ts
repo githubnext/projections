@@ -1,5 +1,5 @@
 // Where things are in a renderer's document, as both directions' messages carry them: anchors and scroll positions.
-import type {AnchorRect, ScrollPosition} from './messages.js'
+import type {AnchorRect, FrameSize, ScrollPosition} from './messages.js'
 import {coordinate, keys, record} from './validation.js'
 
 const scrollKeyPattern = /^[\w.:>\- ]{1,256}$/u
@@ -9,6 +9,13 @@ export function anchorRect(value: unknown): AnchorRect | undefined {
   const {x, y, width, height} = value
   if (!coordinate(x) || !coordinate(y) || !coordinate(width) || !coordinate(height) || width < 0 || height < 0) return undefined
   return {x, y, width, height}
+}
+
+export function frameSize(value: unknown): FrameSize | undefined {
+  if (!record(value) || !keys(value, ['width', 'height'])) return undefined
+  const {width, height} = value
+  if (!coordinate(width) || !coordinate(height) || width < 0 || height < 0) return undefined
+  return {width, height}
 }
 
 export function scrollPosition(message: Record<string, unknown>, envelope: readonly string[]): ScrollPosition | undefined {

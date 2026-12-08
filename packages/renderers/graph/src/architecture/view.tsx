@@ -1,6 +1,6 @@
 import {useMemo, useState} from 'react'
 import {boundaryNouns, countText, entityKindLine, type SummaryNouns} from '@githubnext/projections-renderer-kit'
-import {useSummaryNouns, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import type {GraphAnchor, RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
@@ -12,7 +12,7 @@ import {replacement} from './replacement.js'
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
  * are modules, packages and AppHosts that are only boundaries round them (see `boundaryNouns`).
  */
-const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
+export const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
   contains: false,
   ...boundaryNouns(model, architectureBoundaryKinds),
 })
@@ -75,10 +75,6 @@ const componentsControls = defineControls([
  */
 export function ArchitectureRenderer(props: RendererProps) {
   const {model, selectedId, onSelect, locale} = props
-  useSummaryNouns(
-    props.declareNouns,
-    useMemo(() => architectureNouns(model), [model]),
-  )
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   // The card activated last, which the next view keeps in place (see `GraphAnchor`).
   const [anchor, setAnchor] = useState<GraphAnchor>()

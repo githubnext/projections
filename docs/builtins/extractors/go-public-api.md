@@ -43,6 +43,11 @@ root such as `samples/golang-api` in a repository without a root `go.mod`;
 `patterns` are then relative to that directory. `module` must stay inside the
 repository. `projections explore` proposes the root module when there is a root
 `go.mod`, and otherwise one projection per module it finds, with `module` set.
+It proposes only a module with a package other modules can import: one that
+isn't `main` and has no `internal` element in its import path, the module's own
+path included. A module of only commands and internal packages, as an
+application's often is, would always show an empty API. Like the Go tool,
+`explore` skips `testdata/`, `vendor/` and directories starting with `_` or `.`.
 
 A root module that is a server or a CLI often keeps the API people import in a
 nested module, such as `api/` or `sdk/`. So beside the root module, `explore`

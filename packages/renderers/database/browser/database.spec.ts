@@ -744,3 +744,20 @@ test("a wrapped header's subject icon sits on its first line: the name's, or the
     expect(Math.abs(icon - first)).toBeLessThanOrEqual(1)
   }
 })
+
+test('an unchanged comparison says No schema changes in the Changes scope, and All draws the schema', async ({page}) => {
+  // The host keeps the Changes scope for a comparison without changes and sends it empty.
+  const renderer = await openRenderer(page, {
+    renderer: 'database',
+    before: after,
+    after,
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: true, ids: null, scope: []},
+  })
+  const state = renderer.frame.locator('[data-no-changes]')
+  await expect(state).toHaveText(/No schema changes/u)
+  await expect(renderer.frame.locator('.database-table')).toHaveCount(0)
+  await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
+  await expect(state).toHaveCount(0)
+  await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
+})

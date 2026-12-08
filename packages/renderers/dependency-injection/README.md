@@ -72,7 +72,16 @@ root), and scrolls; the host draws the kit's `zoomControls` (Zoom out stops at
 the fit, Fit to view returns to it, Zoom in enlarges it), and Ctrl/⌘-wheel or
 pinch zooms too. Arrows never outlive or precede their cards. Change emphasis
 uses the host's `highlighting` only, so both endpoints are neutral. Identity
-comes only from the comparison. At most 400 cards are drawn.
+comes only from the comparison.
+
+At most `diUnitLimit` (400) cards are drawn, of both revisions together, and
+only those are laid out, routed and measured (`diCap`, before the layout): every
+changed card first (its parts changed, it gained or lost a dependency, or it is
+an end of a dependency that changed, such as one that became optional), then the
+cards a change links to, then the most connected of the rest, by ID. So the
+limit leaves out only unchanged cards unless the changes alone are more, and a
+container of thousands of registrations costs what 400 cards cost. A notice says
+how many of how many are drawn.
 
 ## Diff mode
 
@@ -130,10 +139,12 @@ npm test -w @githubnext/projections-renderer-dependency-injection
 npm run test:browser -w @githubnext/projections-renderer-harness -- dependency-injection/
 ```
 
-`test/fixtures/` holds synthetic before/after pairs of plain protocol-v0
-extractions (`orders`, `scoring`) and real `nestjs-di` and `spring-di` output
-for their sample applications (`nestjs-orders`, `spring-orders`; see
-`test/fixtures.mjs`). The model all of them follow is
+`test/large.mjs` generates a NestJS-shaped container pair of about 4,500
+entities and 200 changes (`largePair`), which `test/large.test.mjs` checks the
+cap against. `test/fixtures/` holds synthetic before/after pairs of plain
+protocol-v0 extractions (`orders`, `scoring`) and real `nestjs-di` and
+`spring-di` output for their sample applications (`nestjs-orders`,
+`spring-orders`; see `test/fixtures.mjs`). The model all of them follow is
 [one model for dependency injection](../../../docs/models/dependency-injection-model.md),
 and `test/invariants.mjs` exports frame checks (`checkTransitionFrame`,
 `measureRenderedFrame`, `checkRenderedFrame`) shared with browser scrubbing

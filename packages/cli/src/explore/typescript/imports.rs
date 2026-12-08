@@ -1,5 +1,6 @@
-//! What a `typescript-public-api` proposal's packages import, and whether it is there to read: the repository's own
-//! packages whose types aren't committed, so every revision needs them built, and entry points that export nothing.
+//! What a TypeScript proposal's packages import, and whether it is there to read: the repository's own packages whose
+//! entry points aren't committed, so every revision needs them built ([`needed`], the build need rule that
+//! `typescript-public-api` and `nestjs-di` proposals share), and entry points that export nothing.
 
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -8,6 +9,8 @@ use std::path::Path;
 use std::rc::Rc;
 
 use super::entries::{self, Export};
+pub(in crate::explore) use super::reader::Reader;
+use super::runtime::{Runtime, native_toolchain};
 use super::tsconfig;
 
 /// A package of the repository: its directory, its public subpaths (patterns too), whether its manifest has an
@@ -17,13 +20,17 @@ pub(super) struct Workspace {
     exports: Vec<Export>,
     mapped: bool,
     legacy: Vec<String>,
+    /// The toolchain building its native code needs, when its build compiles any (`native_toolchain`).
+    native: Option<&'static str>,
+    /// Its entry points as Node loads them.
+    pub(super) runtime: Runtime,
 }
 
 impl Workspace {
     /// The files an import of `subpath` (`.`, `./feature`) of this package reaches, as the compiler resolves it:
     /// through its `exports` map when it has one (a pattern's `*` filled in), else `types`, `typings` and `main` for
     /// the package itself and the path under its directory for a deeper one. Empty when that can't be told.
-    fn targets(&self, subpath: &str) -> Vec<String> {
+    pub(super) fn targets(&self, subpath: &str) -> Vec<String> {
         if !self.mapped && subpath != "." {
             let Some(path) = tsconfig::join(&self.directory, subpath) else {
                 return Vec::new();
@@ -83,6 +90,8 @@ fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
         .filter_map(|field| tsconfig::join(&directory, value[*field].as_str()?))
         .collect();
     let mapped = value.get("exports").is_some();
+    let native = native_toolchain(&value);
+    let runtime = Runtime::read(text.as_bytes(), &directory);
     Some((
         name,
         Workspace {
@@ -90,6 +99,8 @@ fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
             exports,
             mapped,
             legacy,
+            native,
+            runtime,
         },
     ))
 }
@@ -294,9 +305,13 @@ pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
         .into_iter()
         .map(|need| {
             let built = if need.local { ", built only in this working tree" } else { "" };
+            let native = need
+                .native
+                .map(|toolchain| format!("; its build compiles native code, which needs {toolchain}"))
+                .unwrap_or_default();
             let Need { name, directory, target, .. } = need;
             json!({"kind": "build", "message": format!(
-                "its sources import {name}, a package of this repository whose types aren't committed ({target} is build output{built}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
+                "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
                 if directory.is_empty() { "it" } else { directory.as_str() },
                 environment_file(),
                 tsconfig.unwrap_or("its tsconfig"))})
@@ -312,15 +327,25 @@ pub(super) struct Need {
     directory: String,
     target: String,
     local: bool,
+    /// The toolchain building it needs, when it compiles native code.
+    native: Option<&'static str>,
 }
 
-/// The rule for which of the repository's packages (`workspace`) a package (its manifest `manifest`), read with
-/// `config`, needs built before the `imported` specifiers of its program ([`super::choice::program`]) resolve: each it depends on whose types, for one of them,
-/// aren't there to read at every revision because none of the files that import reaches is committed (among `listed`:
-/// build output, though it may be built in the working tree). None is needed for an import that `config`'s
-/// `compilerOptions.paths` map to a committed file (its sources), nor for a package whose project `config` references
-/// (which the extractor reads from its sources), nor for one a declared prepare step builds in each revision's
-/// workspace.
+impl Need {
+    /// The package's name.
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// The build need rule: which of the repository's packages (`workspace`) a package (its manifest `manifest`), read by
+/// `reader` with `config`, needs built before the `imported` specifiers of its program ([`super::choice::program`], or
+/// what the NestJS loader loads) resolve: each it depends on whose entry point, for one of them, isn't there at every
+/// revision because none of the files that import reaches, as `reader` resolves it, is committed (among `listed`: build
+/// output, though it may be built in the working tree). None is needed for an import that `config`'s
+/// `compilerOptions.paths` map to a committed file (its sources), nor, for the compiler, for a package whose project
+/// `config` references (which the extractor reads from its sources), nor for one a declared prepare step builds in each
+/// revision's workspace.
 pub(super) fn needed(
     project: &Path,
     listed: &BTreeSet<&str>,
@@ -328,12 +353,14 @@ pub(super) fn needed(
     manifest: &Value,
     config: &tsconfig::Tsconfig,
     imported: &[String],
+    reader: Reader,
 ) -> Vec<Need> {
     let referenced = |package: &Workspace| {
-        config
-            .references
-            .iter()
-            .any(|reference| package.directory.is_empty() || reference.starts_with(&format!("{}/", package.directory)))
+        reader.reads_referenced_sources()
+            && config
+                .references
+                .iter()
+                .any(|reference| package.directory.is_empty() || reference.starts_with(&format!("{}/", package.directory)))
     };
     let dependencies: BTreeMap<&str, &Workspace> = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
         .iter()
@@ -353,15 +380,16 @@ pub(super) fn needed(
         let Some((name, package)) = dependencies.get_key_value(name) else {
             continue;
         };
-        let mapped = || config.mapped(specifier).iter().any(|file| listed.contains(file.as_str()));
+        let mapped = || {
+            config
+                .mapped(specifier)
+                .iter()
+                .any(|file| listed.contains(file.as_str()) && reader.accepts_mapped(file))
+        };
         if needed.contains_key(name) || mapped() {
             continue;
         }
-        let targets = package.targets(&subpath);
-        let reached: Vec<String> = targets
-            .iter()
-            .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-            .collect();
+        let (targets, reached) = reader.reached(package, &subpath);
         // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
         if let Some(first) = targets
             .first()
@@ -388,6 +416,7 @@ pub(super) fn needed(
             directory: dependencies[name].directory.clone(),
             target,
             local,
+            native: dependencies[name].native,
         })
         .collect()
 }

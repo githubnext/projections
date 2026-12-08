@@ -2041,6 +2041,7 @@ version = "0.3.6"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
+ "serde",
  "serde_json",
  "tempfile",
 ]

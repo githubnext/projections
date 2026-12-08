@@ -64,6 +64,27 @@ export const viewportOf = (iframe: HTMLIFrameElement, view: Window) => ({
   height: Math.round(view.innerHeight),
 })
 
+/** The frame's size, CSS px, as its document's viewport has it: the iframe's client box. */
+export const frameSizeOf = (iframe: HTMLIFrameElement) => ({width: iframe.clientWidth, height: iframe.clientHeight})
+
+/** Reports the frame's size once it is laid out and whenever it changes; nothing where ResizeObserver doesn't exist. */
+export function observeFrameSize(
+  iframe: HTMLIFrameElement,
+  report: (size: {width: number; height: number}) => void,
+): ResizeObserver | undefined {
+  if (typeof ResizeObserver === 'undefined') return undefined
+  let last = ''
+  const observer = new ResizeObserver(() => {
+    const size = frameSizeOf(iframe)
+    const key = `${size.width}x${size.height}`
+    if (key === last) return
+    last = key
+    report(size)
+  })
+  observer.observe(iframe)
+  return observer
+}
+
 /** Reports the viewport whenever the frame resizes and it changed; nothing where ResizeObserver doesn't exist. */
 export function observeViewport(
   iframe: HTMLIFrameElement,

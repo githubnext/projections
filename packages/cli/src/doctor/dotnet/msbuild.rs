@@ -2,6 +2,7 @@
 //! `Directory.Build.targets` imported around it.
 
 use regex::Regex;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -14,15 +15,19 @@ static ITEM_GROUP: LazyLock<Regex> =
 static CHOOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)<Choose[\s>].*?</Choose\s*>").expect("valid pattern"));
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?(?:-->|$)").expect("valid pattern"));
 
+/// The most projects [`Msbuild::built`] follows.
+const MAX_BUILT: usize = 64;
+
 /// A project file with the `Directory.Build.props` and `Directory.Build.targets` MSBuild imports into it, in import
 /// order, without their comments: the nearest of each at or above it in the checkout, and the next one above that
 /// when the nearer one imports it.
-pub(super) struct Msbuild {
+pub(crate) struct Msbuild {
     texts: Vec<String>,
 }
 
 impl Msbuild {
-    pub(super) fn read(root: &Path, project: &Path) -> Option<Self> {
+    /// The project file `project` in the checkout at `root`, with what it imports.
+    pub(crate) fn read(root: &Path, project: &Path) -> Option<Self> {
         let text = std::fs::read_to_string(project).ok()?;
         let root = root.canonicalize().ok()?;
         let mut texts = imported(&root, project.parent()?, "Directory.Build.props");
@@ -31,6 +36,33 @@ impl Msbuild {
         Some(Self {
             texts: texts.iter().map(|text| COMMENT.replace_all(text, "").into_owned()).collect(),
         })
+    }
+
+    /// The project file `project` and each project a build of it builds too, through the project references no
+    /// condition applies to ([`Msbuild::project_references`]), transitively and nearest first: each project's
+    /// canonical path, with what it says. Only projects in the checkout at `root`, and at most [`MAX_BUILT`].
+    pub(crate) fn built(root: &Path, project: &Path) -> Vec<(PathBuf, Self)> {
+        let (Ok(checkout), Ok(start)) = (root.canonicalize(), project.canonicalize()) else {
+            return Vec::new();
+        };
+        let mut seen = vec![start.clone()];
+        let mut queue = VecDeque::from([start]);
+        let mut found = Vec::new();
+        while let Some(path) = queue.pop_front() {
+            let Some(msbuild) = Self::read(root, &path) else { continue };
+            let directory = path.parent().map(Path::to_owned).unwrap_or_default();
+            for reference in msbuild.project_references() {
+                let Ok(canonical) = directory.join(&reference).canonicalize() else {
+                    continue;
+                };
+                if canonical.starts_with(&checkout) && !seen.contains(&canonical) && seen.len() < MAX_BUILT {
+                    seen.push(canonical.clone());
+                    queue.push_back(canonical);
+                }
+            }
+            found.push((path, msbuild));
+        }
+        found
     }
 
     /// Each value property `name` is assigned, in import order: the last applies unless a condition skips it.
@@ -101,7 +133,7 @@ impl Msbuild {
 
     /// The `Include` of each `ProjectReference`, relative to the project file's directory, with `/` separators: those
     /// no condition (its own or its item group's) applies to, which every build builds.
-    pub(super) fn project_references(&self) -> Vec<String> {
+    pub(crate) fn project_references(&self) -> Vec<String> {
         let mut found = Vec::new();
         for text in &self.texts {
             // A `Choose`'s item groups apply only when its `When` does.
@@ -139,7 +171,7 @@ impl Msbuild {
     }
 
     /// Whether a `PackageReference` (or a central `GlobalPackageReference`) includes `package`.
-    pub(super) fn references(&self, package: &str) -> bool {
+    pub(crate) fn references(&self, package: &str) -> bool {
         self.elements(&["PackageReference", "GlobalPackageReference"])
             .iter()
             .any(|attributes| {

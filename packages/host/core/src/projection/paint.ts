@@ -1,6 +1,8 @@
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {twoPaneMode, type ComparisonMode} from '../modes.js'
 import type {PaneKey, ProjectionController, ProjectionOptions, RendererStatus} from './types.js'
+import type {PaneState} from '../pane.js'
+import {frameSizeTolerance} from '../constants.js'
 
 /**
  * Whether the renderer frames show what the controller asks: `none` without a renderer; `loading` or `failed` while a
@@ -33,6 +35,21 @@ export function paintState(
     return rendered !== undefined && (target === undefined || Math.abs(rendered - target) < 1e-9)
   })
   return painted ? 'painted' : 'painting'
+}
+
+/**
+ * Whether a pane's last paint acknowledgement was painted at the size its frame has now (within `frameSizeTolerance`):
+ * a frame the host resized after its renderer painted shows the old drawing until the renderer has painted again, and a
+ * renderer on a busy machine can take seconds to; so does one resized away and back since (`resizedSincePaint`), which
+ * may still show what it drew in between. A host that captures the frame waits for this as well as for
+ * `paintState`. A renderer that reports no size (before `FrameSize`), or a frame not yet laid out, can't say
+ * otherwise, so counts as painted at its size.
+ */
+export function paintedAtFrameSize(pane: Pick<PaneState, 'renderedSize' | 'frameSize' | 'resizedSincePaint'>): boolean {
+  const {renderedSize: painted, frameSize: frame} = pane
+  if (!painted || !frame) return true
+  if (pane.resizedSincePaint) return false
+  return Math.abs(painted.width - frame.width) <= frameSizeTolerance && Math.abs(painted.height - frame.height) <= frameSizeTolerance
 }
 
 /** What `onPainted` reports: the mode and progress the frames settled on. */

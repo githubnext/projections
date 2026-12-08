@@ -400,3 +400,22 @@ fn change_of_maps_each_item_to_its_change_by_collection_and_side() {
         })
     );
 }
+
+#[test]
+fn each_call_costs_one_unit_plus_the_size_of_its_result() {
+    let cost = |expression: &str| {
+        let body = format!("metadata:\n  values:\n    x: \"{expression}\"\n");
+        comparator(&body)
+            .compare_with(&empty(), &empty(), &json!({}), projections_comparator_rules::DEFAULT_BUDGET)
+            .unwrap()
+            .1
+    };
+    let base = cost("1");
+    // An int has no size: the call costs one unit.
+    assert_eq!(cost("size([1, 2, 3])") - base, 1);
+    // A list of three: one unit and three.
+    assert_eq!(cost("[1, 2] + [3]") - base, 4);
+    // Two calls: `string` makes "1" (one unit and one), `_+_` makes "1abcd"
+    // (one unit and five bytes).
+    assert_eq!(cost("string(1) + 'abcd'") - base, (1 + 1) + (1 + 5));
+}

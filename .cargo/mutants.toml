@@ -51,6 +51,12 @@ exclude_re = [
   # always carry `data` as an object, so converting their items generically
   # gives what `item_to_cel` gives.
   '^packages/comparators/rules/src/value\.rs:\d+:\d+: delete match arm \("entities" \| "relationships", Json::Array\(items\)\) in extraction_to_cel$',
+  # Equivalent. An empty state set never accepts and stays empty, so a pair with
+  # one dead side can't reach a match; exploring it only does more work.
+  '^packages/comparators/rules/src/structural/glob\.rs:79:39: replace && with \|\| in Glob::overlaps$',
+  # Only `Debug`, which nothing formats an expression with: diagnostics name its
+  # source and position.
+  "^packages/comparators/rules/src/structural/model\\.rs:\\d+:\\d+: replace <impl std::fmt::Debug for Expression>::fmt -> std::fmt::Result with Ok\\(Default::default\\(\\)\\)$",
   # Compiled only without the `editing` feature, which this configuration turns
   # on, so no test here runs it; the editing build's `placeholder` is tested.
   "^packages/comparators/rules/src/rules/reader\\.rs:136:9: replace Reader<'_>::placeholder -> Option<Expression> with Some\\(Default::default\\(\\)\\)$",
@@ -58,9 +64,14 @@ exclude_re = [
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',
   # Rule coverage's condition text scans to a token's end: stepping back over
-  # an escape, or multiplying an index that starts at 0, never reaches it.
+  # an escape, or multiplying the index (from 0) or the end it extends (by 1)
+  # instead of advancing it, never gets there.
   '^packages/comparators/rules/src/coverage/source\.rs:112:51: replace \+= with -= in complete$',
   '^packages/comparators/rules/src/coverage/source\.rs:120:19: replace \+= with \*= in complete$',
+  '^packages/comparators/rules/src/coverage/source\.rs:134:14: replace \+= with \*= in complete$',
+  # `graph.depths` walks its queue by an index from 0: multiplying it never
+  # moves on, so a root without children is visited forever.
+  '^packages/comparators/rules/src/library/graph\.rs:128:15: replace \+= with \*= in depths$',
   # The rules library's `graph.components` union-find: likewise, looping while
   # a node is its own parent walks the first root's self-loop forever.
   '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',

@@ -27,13 +27,16 @@ pub(super) struct Package {
 pub(super) struct Packages(Vec<Package>);
 
 impl Packages {
-    /// The packages of the root module of the project at `project`, from its Go `files` (each project's files, so
-    /// those of other languages are passed over). `nested` are the directories of the modules below the root, whose
-    /// files aren't the root module's. A package is named by the first of its sources the build doesn't always
-    /// ignore.
-    pub fn read(project: &Path, files: &[String], nested: &[&str]) -> Self {
+    /// The packages of the module in the directory `module` (`""` for the root) of the project at `project`, from its
+    /// Go `files` (each project's files, so those of other languages are passed over). `modules` are the
+    /// directories of every module below the root, whose files belong to them rather than to a module above. A
+    /// package is named by the first of its sources the build doesn't always ignore.
+    pub fn read(project: &Path, files: &[String], module: &str, modules: &[&str]) -> Self {
         let mut packages: Vec<Package> = Vec::new();
-        for file in files.iter().filter(|file| source(file, nested)) {
+        for (file, relative) in files
+            .iter()
+            .filter_map(|file| source(file, module, modules).map(|relative| (file, relative)))
+        {
             let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
             if packages.iter().any(|package| package.directory == directory) {
                 continue;
@@ -41,35 +44,59 @@ impl Packages {
             let Some(name) = std::fs::read_to_string(project.join(file)).ok().and_then(|text| package(&text)) else {
                 continue;
             };
+            let within = relative.rsplit_once('/').map_or("", |(directory, _)| directory);
             packages.push(Package {
                 directory: directory.to_owned(),
-                kind: kind(directory, &name),
+                kind: kind(within, &name),
             });
         }
         Self(packages)
     }
 
-    /// Whether the root module is a program rather than a library: its root package is a command, or none of its
-    /// packages is importable (only commands, such as `cmd/` ones, and internal packages).
-    pub fn program(&self) -> bool {
+    /// Whether the module is a program rather than a library: its own package is a command, or none of its packages
+    /// is importable (only commands, such as `cmd/` ones, and internal packages).
+    pub fn program(&self, module: &str) -> bool {
         self.0
             .iter()
-            .any(|package| package.directory.is_empty() && package.kind == Kind::Command)
-            || !self.0.iter().any(|package| package.kind == Kind::Importable)
+            .any(|package| package.directory == module && package.kind == Kind::Command)
+            || !self.importable()
+    }
+
+    /// Whether any of the module's packages is one other modules can import.
+    pub fn importable(&self) -> bool {
+        self.0.iter().any(|package| package.kind == Kind::Importable)
     }
 }
 
-/// Whether `file` is one of the root module's Go sources the build reads: a `.go` file, not a test, not one the Go
-/// tool ignores (its name starts with `_` or `.`), and not in a module `nested` below the root.
-fn source(file: &str, nested: &[&str]) -> bool {
-    file.ends_with(".go")
-        && !file.ends_with("_test.go")
-        && !file.rsplit('/').next().is_some_and(|name| name.starts_with(['_', '.']))
-        && !nested.iter().any(|module| file.starts_with(&format!("{module}/")))
+/// The path within `module` of `file`, when it is one of that module's Go sources the build reads: a `.go` file, not
+/// a test, in no directory the Go tool skips ([`skipped`]), with a name the Go tool doesn't ignore (one starting with
+/// `_` or `.`), and not in another of the `modules` below it.
+fn source<'a>(file: &'a str, module: &str, modules: &[&str]) -> Option<&'a str> {
+    let relative = if module.is_empty() {
+        file
+    } else {
+        file.strip_prefix(module)?.strip_prefix('/')?
+    };
+    let (directory, name) = relative.rsplit_once('/').unwrap_or(("", relative));
+    let below = |other: &&&str| **other != module && (module.is_empty() || other.starts_with(&format!("{module}/")));
+    (name.ends_with(".go")
+        && !name.ends_with("_test.go")
+        && !name.starts_with(['_', '.'])
+        && !skipped(directory)
+        && !modules.iter().filter(below).any(|other| file.starts_with(&format!("{other}/"))))
+    .then_some(relative)
 }
 
-/// What the package `name` in `directory` is: a command when it is `main`, else internal when any directory on its
-/// path is named `internal`, else importable.
+/// Whether the Go tool skips `directory` (within a module) when it matches `./...`: one at or below a directory
+/// named `testdata` or `vendor`, or whose name starts with `_` or `.`.
+fn skipped(directory: &str) -> bool {
+    directory
+        .split('/')
+        .any(|segment| segment == "testdata" || segment == "vendor" || segment.starts_with(['_', '.']))
+}
+
+/// What the package `name` in `directory` (within its module) is: a command when it is `main`, else internal when
+/// any directory on its path is named `internal`, else importable.
 fn kind(directory: &str, name: &str) -> Kind {
     if name == "main" {
         Kind::Command
@@ -121,7 +148,7 @@ mod tests {
     }
 
     fn program(project: &Path, files: &[String], nested: &[&str]) -> bool {
-        Packages::read(project, files, nested).program()
+        Packages::read(project, files, "", nested).program("")
     }
 
     #[test]
@@ -135,7 +162,7 @@ mod tests {
             ("cmd/tool/main.go", "// Command tool.\npackage main\n"),
             ("README.md", "package readme\n"),
         ]);
-        let found = Packages::read(root.path(), &files, &[]).0;
+        let found = Packages::read(root.path(), &files, "", &[]).0;
         let kinds: Vec<(&str, Kind)> = found.iter().map(|package| (package.directory.as_str(), package.kind)).collect();
         assert_eq!(
             kinds,
@@ -147,6 +174,42 @@ mod tests {
                 ("cmd/tool", Kind::Command),
             ]
         );
+    }
+
+    #[test]
+    fn a_module_below_the_root_has_its_own_packages() {
+        let (root, files) = project(&[
+            ("go.mod", "module example.com/app\n"),
+            ("main.go", "package main\n"),
+            ("tools/go.mod", "module example.com/app/tools\n"),
+            ("tools/main.go", "package main\n"),
+            ("tools/lint/go.mod", "module example.com/app/tools/lint\n"),
+            ("tools/lint/lint.go", "package lint\n"),
+            // Internal to the module above `tools`, not to `tools` itself.
+            ("internal/tools/go.mod", "module example.com/app/internal/tools\n"),
+            ("internal/tools/gen/gen.go", "package gen\n"),
+        ]);
+        let modules = ["tools", "tools/lint", "internal/tools"];
+        let read = |module| Packages::read(root.path(), &files, module, &modules);
+        assert!(!read("").importable());
+        assert!(!read("tools").importable(), "the lint module's package is its own");
+        assert!(read("tools/lint").importable());
+        assert!(read("internal/tools").importable());
+        assert!(read("tools").program("tools"));
+    }
+
+    #[test]
+    fn the_go_tool_skips_test_data_vendored_and_hidden_directories() {
+        let (root, files) = project(&[
+            ("cmd/app/main.go", "package main\n"),
+            ("cmd/app/testdata/golden.go", "package golden\n"),
+            ("vendor/example.com/lib/lib.go", "package lib\n"),
+            ("_examples/basic/basic.go", "package basic\n"),
+            (".github/scripts/check.go", "package scripts\n"),
+        ]);
+        let found = Packages::read(root.path(), &files, "", &[]);
+        assert_eq!(found.0.len(), 1, "{found:?}");
+        assert!(!found.importable());
     }
 
     #[test]

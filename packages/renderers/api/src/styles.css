@@ -219,11 +219,12 @@ del.api-attribute-change .api-attribute-value,
 /*
  * A signature wraps only between its parameters: each part between break points is one unit that moves to the next
  * line whole, wrapping inside only when it alone is too long. Further lines are indented, so they read as its
- * continuation.
+ * continuation, set in by the hanging indent (`--api-signature-indent`) that the first line starts out in.
  */
 .api-signature {
-  padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
-  text-indent: calc(-1 * var(--projections-space-4));
+  --api-signature-indent: var(--projections-space-4);
+  padding-left: calc(var(--projections-space-5) + var(--api-signature-indent));
+  text-indent: calc(-1 * var(--api-signature-indent));
 }
 /*
  * A token too long to break (kit `BreakableText`'s `pk-unbreakable`, cut with an ellipsis) indents nothing of its own,
@@ -240,7 +241,7 @@ del.api-attribute-change .api-attribute-value,
   > :is(.api-line-mark + *, :first-child):is(span, mark, ins, del):not(.api-line-mark, .api-part, .pk-breakable)
   > .pk-breakable:first-child
   > .pk-unbreakable:first-child {
-  max-width: calc(100% + var(--projections-space-4));
+  max-width: calc(100% + var(--api-signature-indent));
 }
 .api-part {
   display: inline-block;
@@ -255,6 +256,17 @@ del.api-attribute-change .api-attribute-value,
 }
 .api-part:not(:has(~ .api-part)) {
   baseline-source: last;
+}
+/*
+ * A signature's first part fills its first line. The first line starts out in the hanging indent, so it has the room
+ * of the signature's content and the indent; but a browser takes the indent off the signature's own width (`fit-content`),
+ * and a part sized to that width alone would wrap inside where its line fits it. A short last part (`s, r` gaining `r`)
+ * leaves less room than the indent, and the first part's last run would wrap under the inserted one, out of source
+ * order. So the first part, always on the first line, is as wide as its text up to that line's room.
+ */
+.api-part:not(.api-part ~ .api-part) {
+  width: max-content;
+  max-width: calc(100% + var(--api-signature-indent));
 }
 .api-signature + .api-signature {
   margin-top: calc(var(--projections-space-1) / 2);

@@ -928,3 +928,25 @@ test('an unclassified comparison keeps its change status in a column of one widt
   assert.doesNotMatch(render(props(extractionModel(before), {comparing: false, highlighting: 0})), /data-status-column/u)
   assert.doesNotMatch(render(await classified({diff: true})), /data-status-column/u)
 })
+
+test("a changed signature's runs are in source order, each insert in place, and its parts cut them there", () => {
+  const head = '-Recurse <switch> · alias '
+  for (const [where, was, now, inserted] of [
+    ['end', `${head}s`, `${head}s, r`, [', r']],
+    ['start', `${head}s`, `${head}r, s`, ['r, ']],
+    ['middle', `${head}s, t`, `${head}s, r, t`, ['r, ']],
+  ]) {
+    const segments = signatureSegments(was, now)
+    assert.equal(signatureLayout(segments), 'inline', where)
+    assert.deepEqual(
+      segments.filter(segment => segment.kind === 'added').map(segment => segment.text),
+      inserted,
+      where,
+    )
+    assert.ok(!segments.some(segment => segment.kind === 'removed'), where)
+    const tokens = signatureTokens(segments, 'after')
+    assert.equal(tokens.map(token => token.text).join(''), now, where)
+    const parts = partsAt(tokens, parameterBreaks(now)).map(part => part.map(run => run.text).join(''))
+    assert.equal(parts.join(' '), now, where)
+  }
+})

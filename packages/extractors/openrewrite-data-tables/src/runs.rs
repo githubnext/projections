@@ -7,9 +7,13 @@
 //! newest would silently cut down to its last module, so that fails
 //! ([`one_run_per_build`]).
 
-use crate::{basename, graph::module_of, tables};
+use crate::{
+    basename,
+    graph::{Options, module_of, project_source},
+    tables,
+};
 use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, exported_path};
+use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The directory holding `file`, `""` for the project's own.
@@ -44,45 +48,54 @@ fn run_timestamp(name: &str) -> bool {
     shaped(time, SHAPE) && (millis.is_empty() || shaped(millis, b"-000"))
 }
 
-/// The build modules whose source files a run's tables (`files`) name, as the
-/// graph places them: `TypeUses` and `MethodCalls` rows' `sourceFile`. A file
-/// that isn't one of the tables, or doesn't parse, names none: only the newest
-/// run is read, and reading it reports its own errors.
-fn modules(cx: &Context, files: &[&String]) -> BTreeSet<String> {
-    let mut modules = BTreeSet::new();
+/// What a run's tables (`files`) cover, as the graph places them: the build
+/// modules of the source files `TypeUses` and `MethodCalls` rows name (read
+/// from `options.root`, relative to the project), and the build projects
+/// `DependenciesInUse` rows name, as `project <name>`. A file that isn't one of
+/// the tables covers nothing. The newest run (`strict`) is the one read, so a
+/// table of it that doesn't parse fails with its own error; an older run's is
+/// skipped, since it isn't read.
+fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) -> Result<BTreeSet<String>> {
+    let mut covered = BTreeSet::new();
     for file in files {
-        let Ok(Some(table)) = cx.read_source(file).and_then(|text| tables::read(file, &text)) else {
-            continue;
+        let table = match cx.read_source(file).and_then(|text| tables::read(file, &text)) {
+            Ok(Some(table)) => table,
+            Ok(None) => continue,
+            Err(error) if strict => return Err(error),
+            Err(_) => continue,
         };
-        if table.table == tables::Table::DependenciesInUse {
-            continue;
-        }
         for row in &table.rows {
-            modules.insert(module_of(&exported_path(&row[0])).to_owned());
+            if table.table == tables::Table::DependenciesInUse {
+                covered.insert(format!("project {}", row[0]));
+            } else if let Some(source) = project_source(options, &row[0]) {
+                covered.insert(module_of(&source).to_owned());
+            }
         }
     }
-    modules
+    Ok(covered)
 }
 
 /// Fails when the sibling runs among `found` (table files, by directory) are
 /// one run per build module rather than runs of the whole build that piled up:
-/// when an older run names source files in a build module the newest run
-/// (`newest`) doesn't. rewrite-maven-plugin's `runPerSubmodule` runs the
-/// recipe once for each module, and every run writes its own timestamped
-/// directory under the directory Maven started in, so the newest holds only
-/// the last module's tables. The message says how to get one run that covers
-/// the whole build, or, when they really are separate runs of the whole build
-/// (whose newest no longer finds anything in a module), to clean them.
-pub(crate) fn one_run_per_build(cx: &Context, found: &[&String], newest: &str) -> Result<()> {
+/// when an older run covers a build module or project ([`coverage`]) the
+/// newest run (`newest`) doesn't. rewrite-maven-plugin's `runPerSubmodule`
+/// runs the recipe once for each module, and every run writes its own
+/// timestamped directory under the directory Maven started in, so the newest
+/// holds only the last module's tables. The message says how to get one run
+/// that covers the whole build, or, when they really are separate runs of the
+/// whole build (whose newest no longer finds anything in a module), to clean
+/// them.
+pub(crate) fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Options) -> Result<()> {
     let mut by_run: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
     for file in found {
         by_run.entry(parent(file)).or_default().push(file);
     }
-    let latest = modules(cx, by_run.get(newest).map_or(&[][..], Vec::as_slice));
+    let latest = coverage(cx, by_run.get(newest).map_or(&[][..], Vec::as_slice), options, true)?;
     let mut elsewhere = BTreeSet::new();
     for (run, files) in &by_run {
         if *run != newest {
-            elsewhere.extend(modules(cx, files).into_iter().filter(|module| !latest.contains(module)));
+            let older = coverage(cx, files, options, false)?;
+            elsewhere.extend(older.into_iter().filter(|covered| !latest.contains(covered)));
         }
     }
     if elsewhere.is_empty() {

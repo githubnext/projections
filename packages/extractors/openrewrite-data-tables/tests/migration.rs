@@ -277,3 +277,59 @@ fn runs_that_each_cover_other_modules_fail_naming_runpersubmodule() {
     assert_eq!(ids(&extraction["entities"], "module"), ["module:app", "module:core"]);
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Extracts the project `project` of the repository at `root`, with `inputs`.
+fn extract_project(root: &Path, project: &str, inputs: Value) -> anyhow::Result<Value> {
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
+    let mut request = testing::request(root, definition, false);
+    request["repository"]["project"] = json!(project);
+    let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)?.with_files(repository_files(root).unwrap());
+    collect(&cx)
+}
+
+#[test]
+fn per_module_runs_are_found_by_their_projects_and_by_modules_in_a_nested_project() {
+    let root = scratch("per-module-nested");
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    // Dependencies only: each run names its own module's build project.
+    let runs = "target/rewrite/datatables";
+    let dependencies =
+        |project: &str| format!("projectName,sourceSet,groupId,artifactId,version,scope\n{project},main,junit,junit,4.13.2,test\n");
+    write(
+        &format!("{runs}/2026-12-04_10-00-00-001/org.openrewrite.maven.table.DependenciesInUse.csv"),
+        &dependencies("core"),
+    );
+    write(
+        &format!("{runs}/2026-12-04_10-00-05-002/org.openrewrite.maven.table.DependenciesInUse.csv"),
+        &dependencies("app"),
+    );
+    let error = extract_at(&root, json!({})).unwrap_err().to_string();
+    assert!(error.contains("has no tables for project core"), "{error}");
+
+    // A definition in `src/`, whose modules' paths all start `src/` from the repository's root.
+    let runs = "src/target/rewrite/datatables";
+    let uses = |source: &str| format!("sourceFile,code,concreteType\n{source},X,org.junit.Test\n");
+    write(
+        &format!("{runs}/2026-12-04_10-00-00-001/TypeUses.csv"),
+        &uses("src/core/src/test/java/CoreTest.java"),
+    );
+    write(
+        &format!("{runs}/2026-12-04_10-00-05-002/TypeUses.csv"),
+        &uses("src/app/src/test/java/AppTest.java"),
+    );
+    let error = extract_project(&root, "src", json!({})).unwrap_err().to_string();
+    assert!(error.contains("has no tables for core"), "{error}");
+
+    // The newest run's own malformed table reports itself, not the runs' coverage.
+    write(
+        &format!("{runs}/2026-12-04_10-00-05-002/TypeUses.csv"),
+        "sourceFile,code\nsrc/app/src/test/java/AppTest.java,X\n",
+    );
+    let error = format!("{:#}", extract_project(&root, "src", json!({})).unwrap_err());
+    assert!(error.contains("no `concreteType` (or `Concrete type`) column"), "{error}");
+    fs::remove_dir_all(root).unwrap();
+}

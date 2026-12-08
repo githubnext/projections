@@ -68,6 +68,16 @@ fn relative_to(project: &str, path: &str) -> String {
     parts.join("/")
 }
 
+/// A table's `sourceFile` as a project-relative path: OpenRewrite writes
+/// `Path.toString()`, so a table exported on Windows separates with `\`; it's
+/// read from `options.root`, then made relative to the project. `None` for a
+/// path that leaves the repository, or names the project itself.
+pub(crate) fn project_source(options: &Options, recorded: &str) -> Option<String> {
+    let source = project_path(&options.root, &exported_path(recorded)).ok()?;
+    let source = relative_to(&options.project, &source);
+    (!source.is_empty()).then_some(source)
+}
+
 /// The build module a source file belongs to: the directory before its `src/`, `.` for the root.
 pub(crate) fn module_of(source: &str) -> &str {
     if source.starts_with("src/") {
@@ -127,16 +137,10 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
                 Table::MethodCalls => (&row[0], type_name(&row[1]), Some(row[2].as_str())),
                 Table::DependenciesInUse => continue,
             };
-            // OpenRewrite writes `Path.toString()`, so a table exported on Windows separates with `\`.
-            // Read from `root`, then made project-relative; a path leaving the repository names no source.
-            let Ok(source) = project_path(&options.root, &exported_path(source)) else {
+            let Some(source) = project_source(options, source) else {
                 continue;
             };
-            let source = relative_to(&options.project, &source);
             let source = source.as_str();
-            if source.is_empty() {
-                continue;
-            }
             modules.insert(module_of(source).to_owned());
             if type_name.is_empty() {
                 continue;

@@ -75,7 +75,7 @@ fn table_file(path: &str) -> bool {
 /// not their subdirectories'), or those named after a table this extractor
 /// reads in the one directory that holds them. `None` when none of the declared
 /// paths exists at this revision.
-fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
+fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Option<Vec<String>>> {
     let files = cx.files()?;
     let Some(declared) = inputs.get("tables") else {
         // A table's file is named after its class or its simple name, as `tables::identify` accepts.
@@ -98,7 +98,7 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
                         .join(", ")
                 );
             };
-            runs::one_run_per_build(cx, &found, newest)?;
+            runs::one_run_per_build(cx, &found, newest, options)?;
             found.retain(|file| runs::parent(file) == newest);
         }
         if found.is_empty() {
@@ -203,7 +203,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         root: source_root(cx, inputs)?,
         ..options(inputs)?
     };
-    let Some(paths) = table_paths(cx, inputs)? else {
+    let Some(paths) = table_paths(cx, inputs, &options)? else {
         // None of the declared tables exists at this revision (before they were added).
         return Ok(extraction(SCHEMA, vec![], vec![], None));
     };

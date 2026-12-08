@@ -148,10 +148,11 @@ Don't turn on rewrite-maven-plugin's `runPerSubmodule`. It runs the recipe once
 per module, and every run writes its own timestamped directory under the
 directory Maven started in, so only the newest would be read and it holds only
 the last module's tables. When the extractor finds sibling runs that cover
-different build modules, it fails with that explanation rather than reading part
-of the build. Separate runs of the whole build fail the same way when the newest
-no longer finds anything in a module an older one did; clean the build
-directory, or delete the older runs, and run the recipe again.
+different build modules (the modules their source files are in, or the build
+projects their dependencies are reported for), it fails with that explanation
+rather than reading part of the build. Separate runs of the whole build fail the
+same way when the newest no longer finds anything in a module an older one did;
+clean the build directory, or delete the older runs, and run the recipe again.
 
 ### Commit them
 

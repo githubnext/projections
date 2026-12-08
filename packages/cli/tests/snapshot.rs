@@ -1229,16 +1229,16 @@ const SLOW_REDRAW: &str = "(() => { let last = innerHeight; addEventListener('re
      if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
      last = innerHeight }) })();";
 
-/// A script that delivers a renderer's frame its resizes late, three seconds after its frame grows by more than 200 px,
+/// A script that delivers a renderer's frame its resizes late, three seconds after its frame first grows by more than 200 px,
 /// as a busy machine does a sandboxed frame's rendering: until then, its `resize` listeners and resize observers hear
 /// nothing and the frame shows only what it drew at its old size, above a blank stage, while the page around it stays
 /// responsive. Unlike `SLOW_REDRAW`, nothing is blocked. The page lays a reopened card's frame out short for a moment
 /// before it grows it again, so the renderer has drawn at the short height when its frame grows.
-const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0; \
+const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = false; \
      const root = document.documentElement; \
      const defer = run => { const now = performance.now(); \
-       if (innerHeight > seen + 200 && now >= until) { \
-         until = now + 3000; root.style.clipPath = 'inset(0 0 ' + (innerHeight - seen) + 'px 0)'; \
+       if (!late && innerHeight > seen + 200) { \
+         late = true; until = now + 3000; root.style.clipPath = 'inset(0 0 ' + (innerHeight - seen) + 'px 0)'; \
          setTimeout(() => { root.style.clipPath = '' }, 3000) } \
        const deliver = () => { seen = innerHeight; run() }; \
        if (until > now) setTimeout(deliver, until - now); else deliver() }; \
@@ -1246,7 +1246,7 @@ const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0; \
      const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window); \
      window.addEventListener = (type, listener, options) => { \
        if (type !== 'resize' || typeof listener !== 'function') return add(type, listener, options); \
-       const late = event => defer(() => listener.call(window, event)); wrapped.set(listener, late); add(type, late, options) }; \
+       const deferred = event => defer(() => listener.call(window, event)); wrapped.set(listener, deferred); add(type, deferred, options) }; \
      window.removeEventListener = (type, listener, options) => remove(type, wrapped.get(listener) ?? listener, options); \
      const Observer = window.ResizeObserver; \
      window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";

@@ -81,24 +81,35 @@ export class RecentCommits {
     recent.sweep = idle('running')
     this.changed()
     if (reveal) await vscode.commands.executeCommand('projections.viewing.focus')
+    // A run that fails to start, or whose answers can't be read, ends `failed`, so Find Recent Changes can run again.
+    let id: string
+    try {
+      id = await this.start(model, projections)
+      this.finds++
+      recent.sweep = {...idle('running'), id}
+      recent.thumbnails.clear()
+      recent.hidden.clear()
+      this.changed()
+      await this.follow(model, recent, id)
+    } catch (error) {
+      recent.sweep = {...recent.sweep, status: 'failed'}
+      this.changed()
+      throw error
+    }
+    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'cancelled'}
+    this.changed()
+    await this.renderThumbnails(model, recent)
+  }
+
+  /** Starts a run over the last commits with `projections`: its ID, or why it didn't start. */
+  private async start(model: FolderModel, projections: string[]): Promise<string> {
     const started = await this.host
       .request(model.folder, {method: 'POST', path: '/api/sweep', body: {projections: projections.slice(0, 50), last: 10}})
       .catch((error: unknown) => ({status: 0, body: {error: error instanceof Error ? error.message : String(error)}}))
     if (started.status !== 202) {
-      recent.sweep = idle('failed')
-      this.changed()
       throw new Error(`Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, 300)}`)
     }
-    this.finds++
-    const {id} = decodeRunnerResponse('sweepStart', started.body)
-    recent.sweep = {...idle('running'), id}
-    recent.thumbnails.clear()
-    recent.hidden.clear()
-    this.changed()
-    await this.follow(model, recent, id)
-    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'cancelled'}
-    this.changed()
-    await this.renderThumbnails(model, recent)
+    return decodeRunnerResponse('sweepStart', started.body).id
   }
 
   /** Follows the run until it ends (or the person cancels it), with the view's progress. */

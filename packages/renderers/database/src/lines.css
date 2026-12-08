@@ -10,3 +10,7 @@
   content: '\A';
   white-space: pre;
 }
+/* A row's parts the layout didn't fit on one line stack, each on lines of its own (measure.tsx `RowText`). */
+.database-rowtext[data-stacked] > * {
+  flex-basis: 100%;
+}

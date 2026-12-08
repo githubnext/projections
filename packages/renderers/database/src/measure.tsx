@@ -19,6 +19,19 @@ export function Breakable({lines, text}: {lines: readonly string[]; text: string
   ))
 }
 
+/**
+ * A row's text: its parts (a column's name and type, a key's columns and name, an enum value) on one line when the
+ * layout fits them there (`fits`), else stacked, each part on lines of its own, as the layout counts them (`lines.css`).
+ * The browser doesn't decide: a wrapped part is only as wide as its longest line, so it could fit beside the next.
+ */
+export function RowText({fits, children}: {fits: boolean; children: ReactNode}): ReactNode {
+  return (
+    <span className="database-rowtext" data-stacked={fits ? undefined : ''}>
+      {children}
+    </span>
+  )
+}
+
 const roles: readonly TextRole[] = ['name', 'kind', 'column', 'type', 'key', 'value', 'status']
 
 /**

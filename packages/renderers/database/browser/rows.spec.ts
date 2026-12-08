@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test'
-import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {extraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {signingKeys} from '../test/fixtures.mjs'
 
@@ -7,6 +7,24 @@ import {signingKeys} from '../test/fixtures.mjs'
 const lineHeight = 16
 /** Frame widths around those where an index name is within the layout's measuring slack of its row (924 and 952 px). */
 const widths = Array.from({length: 51}, (_, index) => 900 + index * 2)
+/** Phone widths, where a long column name wraps on its card. */
+const narrowWidths = Array.from({length: 11}, (_, index) => 360 + index * 4)
+
+/** Each row's room under its last drawn line: its padding, the same in every row, or a line more where a line is blank. */
+async function blankLines(renderer: Awaited<ReturnType<typeof openRenderer>>, width: number): Promise<string[]> {
+  const rows = await renderer.frame.locator('.database-row[data-entity-id]').evaluateAll(nodes =>
+    nodes.flatMap(node => {
+      const bottoms = [...node.querySelectorAll('.database-line')].flatMap(line => [...line.getClientRects()].map(rect => rect.bottom))
+      return bottoms.length
+        ? [{id: node.getAttribute('data-entity-id') ?? '', under: node.getBoundingClientRect().bottom - Math.max(...bottoms)}]
+        : []
+    }),
+  )
+  const least = Math.min(...rows.map(row => row.under))
+  return rows
+    .filter(row => row.under - least > lineHeight / 2)
+    .map(row => `${width} px: ${row.id} has ${Math.round(row.under)} px under its last line`)
+}
 
 test('a row is exactly as tall as the lines it draws: a wrapped index name never leaves a blank line', async ({page}) => {
   test.setTimeout(120_000)
@@ -17,18 +35,32 @@ test('a row is exactly as tall as the lines it draws: a wrapped index name never
     await page.setViewportSize({width, height: 700})
     const renderer = await openRenderer(page, {renderer: 'database', before, after, width, comparisonMode: 'diff', progress: 1})
     await renderer.measure('settle')
-    // The room under each row's last line: its padding, the same in every row, or a line more where a line is blank.
-    const rows = await renderer.frame.locator('.database-row[data-entity-id]').evaluateAll(nodes =>
-      nodes.flatMap(node => {
-        const bottoms = [...node.querySelectorAll('.database-line')].flatMap(line => [...line.getClientRects()].map(rect => rect.bottom))
-        return bottoms.length
-          ? [{id: node.getAttribute('data-entity-id') ?? '', under: node.getBoundingClientRect().bottom - Math.max(...bottoms)}]
-          : []
-      }),
-    )
-    const least = Math.min(...rows.map(row => row.under))
-    for (const row of rows) {
-      if (row.under - least > lineHeight / 2) problems.push(`${width} px: ${row.id} has ${Math.round(row.under)} px under its last line`)
+    problems.push(...(await blankLines(renderer, width)))
+  }
+  expect(problems).toEqual([])
+})
+
+test('a wrapped column name keeps its short type on a line of its own, under it, as the row counts it', async ({page}) => {
+  test.setTimeout(120_000)
+  const name = 'notification_preference_delivery_channel_identifier'
+  const schema = extraction(
+    'database/v0',
+    [
+      {id: 'table:preferences', kind: 'table', label: 'preferences'},
+      {id: `column:preferences.${name}`, kind: 'column', label: name, data: {type: 'int'}},
+    ],
+    [{id: 'contains:preferences.name', kind: 'contains', from: 'table:preferences', to: `column:preferences.${name}`}],
+  )
+  const problems: string[] = []
+  for (const width of narrowWidths) {
+    await page.setViewportSize({width, height: 400})
+    const renderer = await openRenderer(page, {renderer: 'database', extraction: schema, width})
+    await renderer.measure('settle')
+    problems.push(...(await blankLines(renderer, width)))
+    const row = renderer.frame.locator(`[data-entity-id="column:preferences.${name}"]`)
+    const [nameBox, typeBox] = await Promise.all([row.locator('.entity-link').boundingBox(), row.locator('code').boundingBox()])
+    if (nameBox && typeBox && typeBox.y < nameBox.y + nameBox.height - 1) {
+      problems.push(`${width} px: the type sits beside the wrapped name`)
     }
   }
   expect(problems).toEqual([])

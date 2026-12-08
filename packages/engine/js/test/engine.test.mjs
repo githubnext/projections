@@ -193,7 +193,8 @@ for (const [name, engine] of Object.entries(engines)) {
       ['{"format":"one","format":"two"}', 'duplicate-key', '/format'],
       ['{"provenance":{"ref":"one","ref":"two"}}', 'duplicate-key', '/provenance/ref'],
       ['{"title":"\\ud800"}', 'invalid-json', '/title'],
-      ['{"a":1} trailing', 'invalid-json', '/a'],
+      // Trailing text belongs to the document, not to the last value read.
+      ['{"a":1} trailing', 'invalid-json', ''],
     ]) {
       await assert.rejects(engine.parseJson(raw), error => error.diagnostics[0].code === code && error.diagnostics[0].path === path)
     }

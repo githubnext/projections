@@ -10,7 +10,7 @@ import {anyInside, outward} from './boxes.js'
 import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {aroundCards, leastOverlap, overlapSpacing} from './around.js'
 import {centredS} from './gap-alignment.js'
-import {boundaryGaps, type GapRun} from './gaps.js'
+import {boundaryGaps, inGap, type GapRun} from './gaps.js'
 import {finishArrow} from './paths.js'
 
 /**
@@ -239,7 +239,7 @@ function routeWithin(
         base: {x: end.x - facing!.x * edgeArrowHeadLength, y: end.y - facing!.y * edgeArrowHeadLength},
         end,
         ...(turn ? {turns: [{start, end, axis: facing!, lead: true, band: turn.band}]} : {}),
-        ...(centred ? {gaps: [centred.run]} : {}),
+        ...(centred?.run ? {gaps: [centred.run]} : {}),
       }
     : arrowOf(finishArrow(start, control1, control2, end))
   // The boundaries holding either end: the route may run inside them, and crosses their outlines to leave or enter.
@@ -266,7 +266,10 @@ function routeWithin(
       lane,
       route => keeps(sampleSpline(route, 4)),
     )
-    if (corridor) return corridor
+    // A corridor run through a gap between boundaries is left to the centred search below (`gapLegCost`).
+    const run = corridor?.corridor
+    const inAGap = run && centring.gaps.some(gap => inGap({x: run.x + lane, y: run.top}, {x: run.x + lane, y: run.bottom}, gap))
+    if (corridor && !inAGap) return corridor
   }
   const contacts = {
     source: [

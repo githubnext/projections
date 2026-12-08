@@ -65,13 +65,15 @@ export function aroundCards(
     centring: GapCentring
   },
 ): BoxEdge | undefined {
-  const attempts: {kept: readonly ArrowBoundary[]; centred?: GapCentring}[] = boundaries.length
-    ? [{kept: boundaries, centred: centring}, {kept: boundaries}, {kept: []}]
-    : [{kept: []}]
-  for (const {kept, centred} of attempts) {
+  // Keeping to the boundaries before not; and each pair of contacts centred, then uncentred, before the next pair, so
+  // the renderer's ports are kept wherever a course from them keeps to the boundaries.
+  for (const kept of boundaries.length ? [boundaries, []] : [[]]) {
     for (const target of contacts.target) {
       for (const source of contacts.source) {
-        const route = routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centred)
+        const route =
+          (kept.length
+            ? routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centring)
+            : undefined) ?? routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own)
         if (!route) continue
         const base = {x: target.point.x + target.direction.x * arrowHeadLength, y: target.point.y + target.direction.y * arrowHeadLength}
         const course = [...route.slice(0, -1), base]

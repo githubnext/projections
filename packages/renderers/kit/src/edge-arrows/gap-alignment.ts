@@ -1,14 +1,16 @@
 // Gap centring where a route's shape is not the grid's: an S's crossing run, and the port an arrow ends at.
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import {portInset} from '../routes/ports.js'
-import {sTurn, type RouteOptions} from '../routes/s-bend.js'
+import {shortestStretch, sTurn, type RouteOptions} from '../routes/s-bend.js'
 import {gapTolerance} from './constants.js'
 import {gapLine, sideOf, type BoundaryGap, type GapRun} from './gaps.js'
 
 /**
- * Gap centring for an S (see `sBend`) from `start` to `end` along `axis`: the options that put its crossing run on
- * the centre line (or lane, in `lanes`) of the gap it crosses between its ends' boundaries, and that run; undefined
- * where no gap lies between its ends, or the S can't turn there. Of several gaps, the one nearest its run.
+ * Gap centring for an S (see `sBend`) from `start` to `end` along `axis`: the options that put its middle on the
+ * centre line (or lane, in `lanes`) of the gap it crosses between its ends' boundaries, and its crossing run there,
+ * the straight stretch between its two turns; undefined where no gap lies between its ends, or the S can't turn there.
+ * An S whose two shallow arcs meet, with no straight stretch between them, is centred but has no `run`. Of several
+ * gaps, the one nearest its middle.
  */
 export function centredS(
   start: Point,
@@ -16,7 +18,7 @@ export function centredS(
   axis: Point,
   options: RouteOptions,
   {gaps, lanes}: {gaps: readonly BoundaryGap[]; lanes: ReadonlyMap<string, number>},
-): {options: RouteOptions; run: GapRun} | undefined {
+): {options: RouteOptions; run?: GapRun} | undefined {
   const turn = sTurn(start, end, axis, options)
   if (!turn) return undefined
   const across = axis.x === 0 ? 'y' : 'x'
@@ -38,15 +40,24 @@ export function centredS(
   // Kept only where the S can turn there: its band may hold its middle elsewhere.
   const moved = sTurn(start, end, axis, centred)
   if (!moved || Math.abs(start[across] + sign * moved.middle - nearest.line) > gapTolerance) return undefined
+  // The straight run between the turns: each turn rises `rise` across the S, so the run spans the rest.
+  const rise = moved.radius * (1 - Math.cos(moved.angle))
+  const travel = Math.sign(end[along] - start[along])
+  const entry = start[along] + travel * rise,
+    exit = end[along] - travel * rise
+  if (Math.abs(end[along] - start[along]) - 2 * rise <= shortestStretch) return {options: centred}
+  const from = Math.max(nearest.gap.from, Math.min(entry, exit)),
+    to = Math.min(nearest.gap.to, Math.max(entry, exit))
+  if (to <= from) return {options: centred}
   const run: GapRun = {
     gap: nearest.gap.id,
     across,
     at: nearest.line,
-    from: nearest.from,
-    to: nearest.to,
+    from,
+    to,
     ends: [
-      {along: start[along], side: sideOf(start[across] - nearest.line)},
-      {along: end[along], side: sideOf(end[across] - nearest.line)},
+      {along: entry, side: sideOf(start[across] - nearest.line)},
+      {along: exit, side: sideOf(end[across] - nearest.line)},
     ],
   }
   return {options: centred, run}

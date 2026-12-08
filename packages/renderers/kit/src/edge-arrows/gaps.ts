@@ -31,8 +31,8 @@ export const gapLine = (gap: BoundaryGap, lanes: ReadonlyMap<string, number>): n
 
 /**
  * Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more
- * than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between. Nested
- * boundaries make no gap.
+ * than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between (a
+ * boundary enclosing both is round the gap, not in it). Nested boundaries make no gap.
  */
 export function boundaryGaps(boundaries: readonly ArrowBoundary[]): BoundaryGap[] {
   const gaps: BoundaryGap[] = []
@@ -47,10 +47,16 @@ export function boundaryGaps(boundaries: readonly ArrowBoundary[]): BoundaryGap[
         const from = Math.max(first[along], second[along]),
           to = Math.min(first[along] + first[length], second[along] + second[length])
         if (high - low <= 2 * boundaryGutter || to <= from) return
+        const encloses = (outer: ArrowBoundary, inner: ArrowBoundary) =>
+          outer.x <= inner.x &&
+          outer.y <= inner.y &&
+          outer.x + outer.width >= inner.x + inner.width &&
+          outer.y + outer.height >= inner.y + inner.height
         const between = boundaries.some(
           other =>
             other !== first &&
             other !== second &&
+            !(encloses(other, first) && encloses(other, second)) &&
             other[across] < high &&
             other[across] + other[size] > low &&
             other[along] < to &&

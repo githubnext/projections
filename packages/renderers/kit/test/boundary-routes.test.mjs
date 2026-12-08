@@ -382,3 +382,65 @@ test('gapLanes gives a route one lane in a gap however many of its runs share it
     [-10, 0, 10],
   )
 })
+
+test("gap centring keeps the renderer's ports, routing from them uncentred before trying another side", () => {
+  const walls = [
+    {x: -100, y: -100, width: 100, height: 600},
+    {x: 400, y: -100, width: 100, height: 600},
+  ]
+  const ports = {start: {x: 300, y: 60}, end: {x: 300, y: 300}}
+  const routed = routeBoxEdge({x: 260, y: 0, width: 100, height: 60}, {x: 260, y: 300, width: 100, height: 60}, [], {
+    style: 'orthogonal',
+    ports,
+    outset: 0,
+    boundaries: walls,
+  })
+  assert.deepEqual([routed.start, routed.end], [ports.start, ports.end])
+})
+
+test('a corridor run through a gap is left to the centred search, which reports its runs', () => {
+  const from = {x: 0, y: 0, width: 120, height: 60}
+  const to = {x: 0, y: 400, width: 120, height: 60}
+  const block = {x: -20, y: 180, width: 160, height: 80}
+  assert.ok(routeBoxEdge(from, to, [block], {style: 'curved'}).corridor, 'a corridor without boundaries')
+  const walls = [
+    {x: -400, y: -100, width: 300, height: 700},
+    {x: 260, y: -100, width: 200, height: 700},
+  ]
+  const routed = routeBoxEdge(from, to, [block], {style: 'curved', boundaries: walls})
+  assert.equal(routed.corridor, undefined)
+  assert.ok(routed.gaps?.length, routed.d)
+})
+
+test('an S reports its run through a gap only where it has one, between its turns', () => {
+  const sides = [
+    {x: 0, y: -100, width: 140, height: 400},
+    {x: 260, y: -100, width: 140, height: 400},
+  ]
+  const source = {x: 40, y: 20, width: 60, height: 60}
+  const options = {style: 'curved', outset: 0, boundaries: sides}
+  const shallow = routeBoxEdge(source, {x: 300, y: 30, width: 60, height: 60}, [], {
+    ...options,
+    ports: {start: {x: 100, y: 50}, end: {x: 300, y: 60}},
+  })
+  assert.equal(shallow.gaps, undefined, shallow.d)
+  const tall = routeBoxEdge(source, {x: 300, y: 220, width: 60, height: 60}, [], {
+    ...options,
+    ports: {start: {x: 100, y: 50}, end: {x: 300, y: 250}},
+  })
+  const [run] = tall.gaps
+  const drawn = straightRuns(samplePath(tall.d, 0.5), 'x').find(found => found.low === run.at)
+  assert.deepEqual([run.from, run.to], [drawn.from, drawn.to])
+})
+
+test('a boundary enclosing two others leaves the gap between them', () => {
+  const kids = [
+    {x: 0, y: 0, width: 100, height: 200},
+    {x: 200, y: 0, width: 100, height: 200},
+  ]
+  const parent = {x: -50, y: -50, width: 400, height: 300}
+  assert.deepEqual(
+    boundaryGaps([...kids, parent]).map(gap => [gap.low, gap.high]),
+    [[100, 200]],
+  )
+})

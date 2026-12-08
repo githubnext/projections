@@ -124,7 +124,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     projection.stepEnds,
     projection.baseDurationMs,
     // A frame is painted at a size, and the page marks the viewport it is ready at: a resize of either starts over.
-    panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null]),
+    panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null, pane.resizedSincePaint ?? false]),
     viewport,
   ])
   const readiness = snapshotReadiness({

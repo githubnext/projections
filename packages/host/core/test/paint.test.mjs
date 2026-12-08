@@ -54,6 +54,8 @@ test("a pane is painted at its frame's size only when the renderer's last paint 
   // Painted before the page grew its frame: the frame still shows the drawing at the old height.
   assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 200}, frameSize}), false)
   assert.equal(paintedAtFrameSize({renderedSize: {width: 1000, height: 4000}, frameSize}), false)
+  // Resized away and back since: the frame may still show what the renderer drew in between.
+  assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 4000}, frameSize, resizedSincePaint: true}), false)
   // A renderer that reports no size, or a frame not laid out yet, can't say otherwise.
   assert.equal(paintedAtFrameSize({frameSize}), true)
   assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 200}}), true)

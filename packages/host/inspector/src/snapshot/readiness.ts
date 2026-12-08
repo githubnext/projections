@@ -84,5 +84,6 @@ export function sizeWaiting(panes: readonly Pane[]): string | undefined {
   const pane = panes.find(shown => !paintedAtFrameSize(shown))
   if (!pane?.renderedSize || !pane.frameSize) return undefined
   const size = ({width, height}: {width: number; height: number}) => `${Math.round(width)}x${Math.round(height)}`
-  return `its renderer last painted its frame at ${size(pane.renderedSize)} px, and the frame is ${size(pane.frameSize)} px`
+  const frame = pane.resizedSincePaint ? 'the frame has been resized since, to' : 'the frame is'
+  return `its renderer last painted its frame at ${size(pane.renderedSize)} px, and ${frame} ${size(pane.frameSize)} px`
 }

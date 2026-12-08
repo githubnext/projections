@@ -42,6 +42,11 @@ export interface PaneState {
   renderedSize?: FrameSize
   /** The frame's size, CSS px, as the host last laid it out. */
   frameSize?: FrameSize
+  /**
+   * Set when the host resized the frame to a size other than `renderedSize` since that acknowledgement: even back at
+   * that size, the frame may show what the renderer drew in between until it acknowledges a paint again.
+   */
+  resizedSincePaint?: true
   steps: number[]
   /** How many step slots the renderer's presentation spans, when it reports more than its steps. */
   stepSlots?: number

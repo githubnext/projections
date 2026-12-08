@@ -51,6 +51,9 @@ export const loadingLifecycle: PaneLifecycleState = {kind: 'loading', reports: n
 
 type Reporting = Exclude<PaneLifecycleState, {kind: 'failed'}>
 
+/** Whether two frame sizes are the same size, or both unknown. */
+const sameSize = (a: FrameSize | undefined, b: FrameSize | undefined) => a?.width === b?.width && a?.height === b?.height
+
 /** Whether two reported values are equal: the renderer's reports arrive as new copies of plain data. */
 function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
@@ -80,7 +83,7 @@ const reports = {
   ready: (state: Reporting, event: {capabilities: RendererCapabilities}) =>
     reporting(state, {...state.reports, capabilities: event.capabilities, controls: event.capabilities.controls ?? []}),
   rendered: (state: Reporting, event: {progress: number; init: InitPayload; size?: FrameSize | undefined}) => {
-    const {renderedSize: _size, ...rest} = state.reports
+    const {renderedSize: _size, resizedSincePaint: _resized, ...rest} = state.reports
     return reporting(state, {
       ...rest,
       rendered: event.progress,
@@ -88,7 +91,13 @@ const reports = {
       ...(event.size ? {renderedSize: event.size} : {}),
     })
   },
-  resized: (state: Reporting, event: {size: FrameSize}) => reporting(state, {...state.reports, frameSize: event.size}),
+  resized: (state: Reporting, event: {size: FrameSize}) => {
+    const {frameSize: was, renderedSize: painted} = state.reports
+    // A resize away from the size last painted at outdates that paint, even if a later one returns to it: until the
+    // renderer acknowledges a paint again, its frame may show what it drew in between.
+    const outdated = painted !== undefined && !sameSize(event.size, was) && !sameSize(event.size, painted)
+    return reporting(state, {...state.reports, frameSize: event.size, ...(outdated ? {resizedSincePaint: true as const} : {})})
+  },
   controls: (state: Reporting, event: {controls: RendererControl[]}) => reporting(state, {...state.reports, controls: event.controls}),
   steps: (state: Reporting, event: {ends: number[]; slots?: number | undefined}) => {
     const {stepSlots: _slots, ...rest} = state.reports
@@ -125,7 +134,14 @@ const reports = {
 
 /** A new document: the painted progress and the steps belong to the old one. */
 const reinit = <S extends PaneLifecycleState>(state: S): S => {
-  const {rendered: _rendered, renderedInit: _init, renderedSize: _size, stepSlots: _slots, ...rest} = state.reports
+  const {
+    rendered: _rendered,
+    renderedInit: _init,
+    renderedSize: _size,
+    resizedSincePaint: _resized,
+    stepSlots: _slots,
+    ...rest
+  } = state.reports
   return {...state, reports: {...rest, steps: []}}
 }
 

@@ -103,9 +103,10 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
-    if (!options.nounsOf || !init || !resolved) return options.nouns
+    // Only from the document `init` names: a reused frame's new `init` arrives a render before its model.
+    if (!options.nounsOf || !init || !resolved || model?.init !== init) return options.nouns
     return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
-  }, [options, init, resolved, controls])
+  }, [options, init, resolved, model, controls])
   const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
   const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {
     model: model && model.init === init ? model.model : undefined,

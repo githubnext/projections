@@ -1,7 +1,10 @@
 //! The bookmarks adopting adds: the changes a sweep showed a projection's
 //! most-changed cells on, merged into the repository's bookmarks file.
 
-use super::{Change, current};
+use super::{
+    Change, current,
+    legibility::{self, Illegible},
+};
 use crate::{artifact, json_text, sweep};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -18,16 +21,6 @@ pub struct Highlight {
     pub change: sweep::Change,
     pub changes: u64,
 }
-
-/// Most items one change may change and still be bookmarked. A bookmark is a
-/// picture someone reads change by change; past a couple of hundred changed
-/// items (a regenerated lockfile, a deleted directory, a moved package) it is a
-/// wall of colour, and the renderers' own limits are far higher.
-pub const MAX_CHANGED_ITEMS: u64 = 200;
-/// Most step boundaries a renderer may declare: the renderer SDK's `rendererLimits.steps`.
-pub const RENDERER_STEPS: u64 = 1000;
-/// Most item IDs a host filters a picture to: the renderer SDK's `rendererLimits.filterIds`.
-pub const RENDERER_FILTER_IDS: u64 = 20_000;
 
 /// A change adopting passed over for a bookmark, and why.
 #[derive(Clone, Debug)]
@@ -59,41 +52,12 @@ pub struct Highlights {
     pub skipped: Vec<Skipped>,
 }
 
-/// Which bound a picture exceeds (`changes`, `steps` or `items`), and the message saying so.
-type Oversized = (&'static str, String);
-
-/// Why a swept cell's picture is too large to bookmark, if it is: its changed
-/// items, steps (each a renderer declares) and drawn items (each a host may
-/// filter to), from the sweep's comparison.
-fn oversized(cell: &Value) -> Option<Oversized> {
-    let count = |key: &str| cell[key].as_u64().unwrap_or(0);
-    let (changes, steps, items) = (count("changes"), count("steps"), count("items"));
-    if steps > RENDERER_STEPS {
-        Some((
-            "steps",
-            format!("its picture has {steps} steps, more than the {RENDERER_STEPS} a renderer can declare"),
-        ))
-    } else if items > RENDERER_FILTER_IDS {
-        Some((
-            "items",
-            format!("its picture draws {items} items, more than the {RENDERER_FILTER_IDS} a host can filter"),
-        ))
-    } else if changes > MAX_CHANGED_ITEMS {
-        Some((
-            "changes",
-            format!("it changed {changes} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows"),
-        ))
-    } else {
-        None
-    }
-}
-
 /// A projection's most-changed swept changes, most first, at most `count`,
 /// passing over (and reporting) any whose picture would be too large to read
-/// (see `oversized`) for the next most-changed. A change that only moved
+/// (see [`legibility::judge`]) for the next most-changed. A change that only moved
 /// versions (`versionOnly`) changed nothing it shows, so it is never one.
 pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
-    let mut ranked: Vec<(usize, bool, Highlight, Option<Oversized>)> = cells
+    let mut ranked: Vec<(usize, bool, Highlight, Option<Illegible>)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed" && cell["versionOnly"] != true)
         .filter_map(|cell| {
@@ -106,7 +70,7 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
             };
-            Some((index, sweep::presence::outside(cell), highlight, oversized(cell)))
+            Some((index, sweep::presence::outside(cell), highlight, legibility::judge(cell)))
         })
         .collect();
     // A change that added or removed what it describes counts every item as changed, which says nothing about its
@@ -114,17 +78,17 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
     // `changes`, whatever order the cells came in: a sweep reports the cells it reused before the ones it extracted.
     ranked.sort_by_key(|(index, outside, highlight, _)| (*outside, std::cmp::Reverse(highlight.changes), *index));
     let mut result = Highlights::default();
-    for (_, _, highlight, oversized) in ranked {
+    for (_, _, highlight, illegible) in ranked {
         if result.found.len() >= count {
             break;
         }
-        match oversized {
+        match illegible {
             None => result.found.push(highlight),
-            Some((reason, message)) => result.skipped.push(Skipped {
+            Some(Illegible { bound, message }) => result.skipped.push(Skipped {
                 projection: highlight.projection,
                 change: highlight.change,
                 changes: highlight.changes,
-                reason,
+                reason: bound.name(),
                 message,
             }),
         }

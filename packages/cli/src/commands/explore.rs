@@ -236,7 +236,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
         lines.push_str(&format!(
             "Changes too large to read aren't bookmarked: over {} changed items, or past the renderers' limits.\n",
-            onboard::bookmarks::MAX_CHANGED_ITEMS
+            onboard::legibility::MAX_CHANGED_ITEMS
         ));
         io::stderr().lock().write_all(lines.as_bytes())?;
     }

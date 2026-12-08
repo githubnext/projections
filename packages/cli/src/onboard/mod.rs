@@ -7,6 +7,7 @@
 //! nothing here writes a workflow.
 
 pub mod bookmarks;
+pub mod legibility;
 
 use crate::{artifact, json_text, runtime::read_regular};
 use anyhow::{Context, Result, bail, ensure};

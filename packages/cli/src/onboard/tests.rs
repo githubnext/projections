@@ -1,5 +1,6 @@
 use super::{
-    bookmarks::{self, BOOKMARKS, MAX_CHANGED_ITEMS, RENDERER_FILTER_IDS, RENDERER_STEPS, bookmark_id, highlights},
+    bookmarks::{self, BOOKMARKS, bookmark_id, highlights},
+    legibility::{MAX_CHANGED_ITEMS, RENDERER_FILTER_IDS, RENDERER_STEPS},
     *,
 };
 use crate::sweep;
@@ -247,27 +248,6 @@ fn highlights_pass_over_changes_too_large_to_read() {
     let found = highlights("p", &changes, &cells[1..2], 3);
     assert!(found.found.is_empty());
     assert_eq!(found.skipped[0].reason, "changes");
-}
-
-#[test]
-fn bookmark_limits_are_the_renderer_sdks() {
-    let frame = include_str!("../../../renderers/sdk/src/protocol/frame.ts");
-    let limit = |name: &str| {
-        let line = frame
-            .lines()
-            .find(|line| line.trim_start().starts_with(&format!("{name}: ")))
-            .unwrap_or_else(|| panic!("rendererLimits.{name} is in frame.ts"));
-        line.split(':')
-            .nth(1)
-            .unwrap()
-            .trim()
-            .trim_end_matches(',')
-            .replace('_', "")
-            .parse::<u64>()
-            .unwrap()
-    };
-    assert_eq!(limit("steps"), RENDERER_STEPS);
-    assert_eq!(limit("filterIds"), RENDERER_FILTER_IDS);
 }
 
 #[test]

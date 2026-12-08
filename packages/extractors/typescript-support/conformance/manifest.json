@@ -1,4 +1,5 @@
 {
+  "$schema": "./manifest.schema.json",
   "$comment": "How typescript-public-api reads a package's public API from package.json. The Node helper (src/typescript/*.ts, test/manifest-conformance.test.ts) and the Rust statement of the same rules (src/manifest, `cargo test`) both run every case, so neither can change a rule without the other. Add a case here, not to one side's tests. Each section names the functions it pins.",
   "exports": {
     "$comment": "entries.ts mappings, conditions.ts branches (merged by conditions in the order first reached), outputs.ts codeTarget; Rust manifest::exports. Targets are as written, each once, sorted.",
@@ -310,6 +311,13 @@
         "version": "5.9.3",
         "subpath": "./client/http",
         "targets": ["src/client/http"]
+      },
+      {
+        "name": "of patterns with prefixes of the same length, the first the table writes maps a subpath",
+        "manifest": {"typesVersions": {"*": {"*.d.ts": ["src/*"], "*": ["fallback/*"]}}},
+        "version": "5.9.3",
+        "subpath": ".",
+        "targets": ["src/index"]
       },
       {
         "name": "a key with two stars matches nothing",

@@ -2,47 +2,24 @@
 //! table whose range the compiler's version satisfies, an exact key before a pattern, and of patterns the one with the
 //! longest prefix.
 
-use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::Value;
 
 use super::constants::{DEFAULT_TYPES, OPERATORS, RELATIVE_PREFIX, ROOT_SUBPATH};
+use super::exports::Ordered;
 
 /// A compiler version as `[major, minor, patch]`.
 pub type Version = [u32; 3];
 
-/// The fields of a manifest `typesVersions` reads: its tables in the order it writes them, which decides which
-/// applies, and the `types` (or `typings`) file the root subpath stands for.
+/// The fields of a manifest `typesVersions` reads: its tables, and the `types` (or `typings`) file the root subpath
+/// stands for. Its tables, and the keys in each, are read in the order the manifest writes them, which decides which
+/// table applies and which of two patterns with prefixes of the same length maps a subpath.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct TypesVersions {
     types: Option<Value>,
     typings: Option<Value>,
     #[serde(rename = "typesVersions")]
-    tables: Tables,
-}
-
-/// `typesVersions` tables in order.
-#[derive(Debug, Default)]
-struct Tables(Vec<(String, Value)>);
-
-impl<'de> Deserialize<'de> for Tables {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Ordered;
-        impl<'de> Visitor<'de> for Ordered {
-            type Value = Tables;
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("an object")
-            }
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Tables, A::Error> {
-                let mut tables = Vec::new();
-                while let Some(entry) = map.next_entry::<String, Value>()? {
-                    tables.push(entry);
-                }
-                Ok(Tables(tables))
-            }
-        }
-        deserializer.deserialize_map(Ordered)
-    }
+    tables: Ordered,
 }
 
 impl TypesVersions {
@@ -54,19 +31,20 @@ impl TypesVersions {
     /// The package-relative paths `typesVersions` maps `subpath` to for a compiler at `version`: the root subpath stands
     /// for the package's `types` (or `typings`) file, else `index.d.ts`.
     pub fn targets(&self, subpath: &str, version: Version) -> Vec<String> {
-        let Some(paths) = self
-            .tables
-            .0
-            .iter()
-            .find(|(range, _)| in_range(range, version))
-            .and_then(|(_, paths)| paths.as_object())
-        else {
+        let Ordered::Object(tables) = &self.tables else {
+            return Vec::new();
+        };
+        let Some(Ordered::Object(paths)) = tables.iter().find(|(range, _)| in_range(range, version)).map(|(_, paths)| paths) else {
             return Vec::new();
         };
         let request = self.request(subpath);
-        let mut best: Option<(&[Value], &str, usize)> = None;
+        let mut best: Option<(&[Ordered], &str, usize)> = None;
         // A key whose value isn't a list maps nothing, and the compiler looks on.
-        for (pattern, mapped) in paths.iter().filter_map(|(pattern, mapped)| Some((pattern, mapped.as_array()?))) {
+        let lists = paths.iter().filter_map(|(pattern, mapped)| match mapped {
+            Ordered::List(targets) => Some((pattern, targets.as_slice())),
+            _ => None,
+        });
+        for (pattern, mapped) in lists {
             match pattern.split_once('*') {
                 None if *pattern == request => {
                     best = Some((mapped, "", usize::MAX));
@@ -89,8 +67,10 @@ impl TypesVersions {
         };
         mapped
             .iter()
-            .filter_map(Value::as_str)
-            .map(|target| target.replace('*', star))
+            .filter_map(|target| match target {
+                Ordered::Text(target) => Some(target.replace('*', star)),
+                _ => None,
+            })
             .collect()
     }
 

@@ -308,6 +308,11 @@ fn diagnostics_beside_a_macro_keep_their_own_positions() {
         errors(&format!("metadata:\n  values:\n    x: \"{{'k': nope, 'm': {many}}}.k\"\n")),
         ["Line 5, column 15: Undeclared reference `nope`"]
     );
+    // Inside a comprehension.
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"[[0].map(i, nope), {many}]\"\n")),
+        ["Line 5, column 21: Undeclared reference `nope`"]
+    );
 }
 
 #[test]

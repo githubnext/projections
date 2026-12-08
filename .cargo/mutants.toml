@@ -75,6 +75,9 @@ exclude_re = [
   # The rules library's `graph.components` union-find: likewise, looping while
   # a node is its own parent walks the first root's self-loop forever.
   '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',
+  # Structural `no-cycles` walks each node's relationships by position: a
+  # position multiplied from 0 never advances past the first, forever.
+  "^packages/comparators/rules/src/structural/evaluate/cycles\\.rs:\\d+:\\d+: replace \\+= with \\*= in Subject<'_>::components$",
   # Equivalent. Whenever an operand can't be compared, the operands' types differ
   # and aren't both numeric, so the operator's last condition already reports it.
   "^packages/comparators/rules/src/check/operators\\.rs:78:69: replace \\|\\| with && in Walker<'_>::operator$",
@@ -113,9 +116,11 @@ exclude_re = [
   # Equivalent. Inconclusive items are counted only when the data has gaps, which
   # decide the outcome first.
   "^packages/comparators/rules/src/structural/evaluate/mod\\.rs:210:74: replace > with < in Subject<'_>::evaluate$",
-  # Equivalent. The parser numbers a selection after its operand, so its ID is
-  # already the largest in its subtree.
+  # Equivalent. The parser numbers a selection after its operand, and a
+  # comprehension after its parts, so either's ID is already the largest in its
+  # subtree; the rules' macros make no comprehensions.
   "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: delete match arm Expr::Select\\(select\\) in max_id$",
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: delete match arm Expr::Comprehension\\(c\\) in max_id$",
   # Equivalent. Only the IDs of the cost meter's wrapper nodes change, which
   # nothing reads: cel's evaluator ignores node IDs.
   "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: replace \\+= with \\*= in instrument$",
@@ -129,6 +134,13 @@ exclude_re = [
   # Equivalent. A conforming relationship was selected, so its ends matched:
   # `conforming > 0` already implies `ends_matched`.
   "^packages/comparators/rules/src/structural/suite/mod\\.rs:\\d+:\\d+: delete match arm Body::Must\\{select:MustSelect::Relationships\\(_\\), \\.\\.\\} in witnesses$",
+  # Equivalent. Skipping the inputs no expression reads only saves converting
+  # them: the rules can't see what they don't name.
+  "^packages/comparators/rules/src/interpret/mod\\.rs:\\d+:\\d+: replace Comparator::uses -> bool with true$",
+  # Equivalent. Parsing never puts two wildcards together (three `*` in a row
+  # are an error), so the state after a wildcard is a literal's or the end,
+  # which has nothing further to close over.
+  "^packages/comparators/rules/src/structural/glob\\.rs:\\d+:\\d+: replace \\+ with \\* in Glob::closure$",
 ]
 
 # The comparator module tests build a release Wasm module from source: the

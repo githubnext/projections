@@ -7,6 +7,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use super::imports::Imports;
 use super::tsconfig::{self, Tsconfig};
 
 /// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
@@ -76,10 +77,10 @@ pub(super) fn test(file: &str) -> bool {
 pub(super) struct Rank {
     /// Whether it covers the source of any of the package's entry points: one that covers none reads no API.
     reaches: bool,
-    /// How few of the package's imports of itself it leaves unresolved: by name, they resolve to its build output,
-    /// which isn't committed, unless its `compilerOptions.paths` map them back to sources, so with each left
-    /// unresolved the extractor fails at every revision (trpc's `tsconfig.benchmark.json`, which lacks the root
-    /// tsconfig's `paths`).
+    /// How few of the package's imports of itself its program leaves unresolved ([`unresolved`]): by name, they
+    /// resolve to its build output, which isn't committed, unless its `compilerOptions.paths` map them back to
+    /// sources, so with each left unresolved the extractor fails at every revision (trpc's `tsconfig.benchmark.json`,
+    /// which lacks the root tsconfig's `paths`).
     unresolved: Reverse<usize>,
     /// How many of the package's entry points have a source it covers.
     reached: usize,
@@ -90,17 +91,9 @@ pub(super) struct Rank {
 }
 
 impl Rank {
-    /// The rank of `config`, which covers `covered` and reaches `reached` of the package's entry points; `imports` are
-    /// the package's imports of itself that reach no committed file, by the source that writes them
-    /// ([`super::imports::unbuilt_self_imports`]).
-    pub(super) fn of(config: &Tsconfig, covered: &[&String], reached: usize, imports: &BTreeMap<String, Vec<String>>) -> Self {
-        let unresolved = covered
-            .iter()
-            .filter_map(|file| imports.get(file.as_str()))
-            .flatten()
-            .filter(|specifier| !config.paths.iter().any(|pattern| super::imports::matches(pattern, specifier)))
-            .collect::<BTreeSet<_>>()
-            .len();
+    /// The rank of `config`, which covers `covered`, reaches `reached` of the package's entry points and leaves
+    /// `unresolved` of its imports of itself unresolved.
+    pub(super) fn of(config: &Tsconfig, covered: &[&String], reached: usize, unresolved: usize) -> Self {
         Self {
             reaches: reached > 0,
             unresolved: Reverse(unresolved),
@@ -109,6 +102,37 @@ impl Rank {
             named: config.path.rsplit('/').next() == Some("tsconfig.json"),
         }
     }
+}
+
+/// How many distinct imports of the package by its own name `config` leaves unresolved in the program its entry points'
+/// `sources` start: those sources and the package's files they import, through relative imports and the imports of
+/// itself `config` maps to a committed file (among `listed`). An import counts as resolved only when a target of its
+/// `compilerOptions.paths` mapping is committed, not merely because a pattern matches it.
+pub(super) fn unresolved<'a>(
+    config: &Tsconfig,
+    imports: &BTreeMap<String, Imports>,
+    listed: &BTreeSet<&str>,
+    sources: impl IntoIterator<Item = &'a String>,
+) -> usize {
+    let mut queue: Vec<String> = sources.into_iter().cloned().collect();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut unresolved: BTreeSet<&str> = BTreeSet::new();
+    while let Some(file) = queue.pop() {
+        if !seen.insert(file.clone()) {
+            continue;
+        }
+        let Some(imported) = imports.get(&file) else { continue };
+        queue.extend(imported.relative.iter().cloned());
+        for specifier in &imported.unbuilt {
+            match config.mapped(specifier).into_iter().find(|file| listed.contains(file.as_str())) {
+                Some(file) => queue.push(file),
+                None => {
+                    unresolved.insert(specifier);
+                }
+            }
+        }
+    }
+    unresolved.len()
 }
 
 /// The best ranked of `ranked`, ties going to the path that sorts first, with what was worked out for it.
@@ -123,10 +147,6 @@ pub(super) fn best<T>(ranked: impl IntoIterator<Item = (Rank, Tsconfig, T)>) -> 
 mod tests {
     use super::*;
 
-    fn none() -> BTreeMap<String, Vec<String>> {
-        BTreeMap::new()
-    }
-
     fn config(path: &str) -> Tsconfig {
         let mut config = Tsconfig::default();
         config.path = path.to_owned();
@@ -137,17 +157,27 @@ mod tests {
     fn reaching_more_entry_points_outranks_fewer_tests_and_the_name() {
         let tests = ["src/a.test.ts".to_owned()];
         let tested: Vec<&String> = tests.iter().collect();
-        let broad = Rank::of(&config("tsconfig.json"), &tested, 2, &none());
-        let narrow = Rank::of(&config("tsconfig.build.json"), &[], 1, &none());
+        let broad = Rank::of(&config("tsconfig.json"), &tested, 2, 0);
+        let narrow = Rank::of(&config("tsconfig.build.json"), &[], 1, 0);
         assert!(broad > narrow);
         // Reaching as many, the one with fewer tests, then `tsconfig.json`.
-        assert!(Rank::of(&config("tsconfig.build.json"), &[], 2, &none()) > broad);
-        assert!(Rank::of(&config("tsconfig.json"), &[], 1, &none()) > narrow);
+        assert!(Rank::of(&config("tsconfig.build.json"), &[], 2, 0) > broad);
+        assert!(Rank::of(&config("tsconfig.json"), &[], 1, 0) > narrow);
+    }
+
+    #[test]
+    fn leaving_fewer_self_imports_unresolved_outranks_reaching_more_and_fewer_tests() {
+        let files = ["src/index.ts".to_owned(), "src/index.test.ts".to_owned()];
+        let covered: Vec<&String> = files.iter().collect();
+        let unmapped = Rank::of(&config("tsconfig.benchmark.json"), &covered[..1], 2, 1);
+        assert!(Rank::of(&config("tsconfig.json"), &covered, 1, 0) > unmapped);
+        // One that reaches no entry point never wins by resolving more.
+        assert!(Rank::of(&config("tsconfig.json"), &[], 0, 0) < unmapped);
     }
 
     #[test]
     fn a_tie_goes_to_the_path_that_sorts_first() {
-        let rank = Rank::of(&config("b/tsconfig.json"), &[], 1, &none());
+        let rank = Rank::of(&config("b/tsconfig.json"), &[], 1, 0);
         let chosen = best([(rank, config("b/tsconfig.json"), 'b'), (rank, config("a/tsconfig.json"), 'a')]);
         assert_eq!(
             chosen.map(|(config, worked)| (config.path, worked)),
@@ -157,18 +187,47 @@ mod tests {
     }
 
     #[test]
-    fn leaving_fewer_self_imports_unresolved_outranks_reaching_more_and_fewer_tests() {
-        let files = ["src/index.ts".to_owned(), "src/index.test.ts".to_owned()];
-        let covered: Vec<&String> = files.iter().collect();
-        let imports = BTreeMap::from([("src/index.ts".to_owned(), vec!["@acme/server/vendor/x".to_owned()])]);
-        let unmapped = Rank::of(&config("tsconfig.benchmark.json"), &covered[..1], 2, &imports);
-        let mut mapped = config("tsconfig.json");
-        mapped.paths = vec!["@acme/server/*".to_owned()];
-        assert!(Rank::of(&mapped, &covered, 1, &imports) > unmapped);
-        // Without such imports, the ranking is as before.
-        assert!(Rank::of(&mapped, &covered, 1, &none()) < Rank::of(&config("tsconfig.benchmark.json"), &covered[..1], 2, &none()));
-        // One that reaches no entry point never wins by resolving more.
-        assert!(Rank::of(&mapped, &[], 0, &imports) < unmapped);
+    fn self_imports_count_through_what_the_entry_points_import_and_only_mappings_to_committed_files_resolve_them() {
+        let root = tempfile::tempdir().unwrap();
+        for (path, text) in [
+            // Maps the package's own name back to its sources, to its build output, or not at all.
+            ("sources.json", r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./src/*"]}}}"#),
+            ("output.json", r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./dist/*"]}}}"#),
+            ("plain.json", r#"{"include": ["src/index.ts"]}"#),
+        ] {
+            std::fs::write(root.path().join(path), text).unwrap();
+        }
+        let imports = BTreeMap::from([
+            (
+                "src/index.ts".to_owned(),
+                Imports {
+                    relative: vec!["src/internal.ts".to_owned()],
+                    unbuilt: Vec::new(),
+                },
+            ),
+            (
+                "src/internal.ts".to_owned(),
+                Imports {
+                    relative: Vec::new(),
+                    unbuilt: vec!["@acme/server/vendor".to_owned()],
+                },
+            ),
+            // A test the entry points don't import isn't in their program.
+            (
+                "src/index.test.ts".to_owned(),
+                Imports {
+                    relative: Vec::new(),
+                    unbuilt: vec!["@acme/server/testing".to_owned()],
+                },
+            ),
+        ]);
+        let listed = BTreeSet::from(["src/index.ts", "src/internal.ts", "src/vendor.ts", "src/index.test.ts"]);
+        let entries = ["src/index.ts".to_owned()];
+        let count = |path: &str| unresolved(&Tsconfig::read(root.path(), path).unwrap(), &imports, &listed, &entries);
+        assert_eq!(count("sources.json"), 0);
+        assert_eq!(count("output.json"), 1);
+        // Though it includes only the entry point, the import its entry point's import writes is its program's.
+        assert_eq!(count("plain.json"), 1);
     }
 
     #[test]

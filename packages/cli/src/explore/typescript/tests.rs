@@ -514,6 +514,15 @@ fn a_tsconfig_whose_paths_map_the_package_importing_itself_is_chosen() {
         found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
         "{found:?}"
     );
+    // A manifest with a byte order mark names the package as well.
+    let manifest = root.path().join("packages/server/package.json");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, format!("\u{feff}{text}")).unwrap();
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
+        "{found:?}"
+    );
 }
 
 #[test]

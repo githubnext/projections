@@ -28,6 +28,11 @@ pub(super) struct Tsconfig {
     pub references: Vec<String>,
     /// The module specifiers its `compilerOptions.paths` maps (`@acme/core`, `@acme/core/*`).
     pub paths: Vec<String>,
+    /// Each of those with its targets, project-relative: resolved against `baseUrl` when set, else the directory of the
+    /// tsconfig that sets `paths`.
+    mappings: Vec<(String, Vec<String>)>,
+    /// Its `compilerOptions.baseUrl`, project-relative.
+    base_url: Option<String>,
 }
 
 /// `text` without comments and trailing commas, parsed: tsconfig files are JSON with both.
@@ -134,8 +139,17 @@ impl Tsconfig {
         config.composite = value["compilerOptions"]["composite"].as_bool().or(config.composite);
         config.allow_js = value["compilerOptions"]["allowJs"].as_bool().or(config.allow_js);
         config.check_js = value["compilerOptions"]["checkJs"].as_bool().or(config.check_js);
+        config.base_url = option("baseUrl").or(config.base_url);
         if let Some(paths) = value["compilerOptions"]["paths"].as_object() {
             config.paths = paths.keys().cloned().collect();
+            let base = config.base_url.clone().unwrap_or_else(|| directory.to_owned());
+            config.mappings = paths
+                .iter()
+                .map(|(pattern, targets)| {
+                    let targets = strings(targets).unwrap_or_default();
+                    (pattern.clone(), targets.iter().filter_map(|target| join(&base, target)).collect())
+                })
+                .collect();
         }
         config.references = value["references"]
             .as_array()
@@ -164,9 +178,31 @@ impl Tsconfig {
         self.composite = base.composite.or(self.composite.take());
         self.allow_js = base.allow_js.or(self.allow_js.take());
         self.check_js = base.check_js.or(self.check_js.take());
+        self.base_url = base.base_url.or(self.base_url.take());
         if !base.paths.is_empty() {
             self.paths = base.paths;
+            self.mappings = base.mappings;
         }
+    }
+
+    /// The files its `compilerOptions.paths` may resolve `specifier` to, in the order the compiler tries them: each
+    /// target of the pattern that matches it, its `*` filled in, as a module ([`module_files`]).
+    pub(super) fn mapped(&self, specifier: &str) -> Vec<String> {
+        self.mappings
+            .iter()
+            .filter_map(|(pattern, targets)| {
+                let star = match pattern.split_once('*') {
+                    Some((before, after)) => specifier
+                        .strip_prefix(before)
+                        .and_then(|rest| rest.strip_suffix(after))
+                        .filter(|_| specifier.len() >= before.len() + after.len())?,
+                    None if pattern == specifier => "",
+                    None => return None,
+                };
+                Some(targets.iter().flat_map(move |target| module_files(&target.replacen('*', star, 1))))
+            })
+            .flatten()
+            .collect()
     }
 
     /// Whether its `include` names a directory called one of `names` (`test`, `scripts`), which the files explore
@@ -245,6 +281,21 @@ impl Tsconfig {
             .flat_map(|relative| with_source_extensions(&join(&root, relative).unwrap_or_default()))
             .collect()
     }
+}
+
+/// The files a module path without its extension (`src/stream`, `src/vendor`) or with an output one (`src/a.js`) may be,
+/// as the compiler tries them: the path itself, with each source extension, then as a directory's index.
+pub(super) fn module_files(path: &str) -> Vec<String> {
+    let mut files = vec![path.to_owned()];
+    files.extend(with_source_extensions(path));
+    files.extend(
+        [".ts", ".tsx", ".d.ts", ".mts", ".cts"]
+            .iter()
+            .map(|extension| format!("{path}{extension}")),
+    );
+    files.extend(["index.ts", "index.tsx", "index.d.ts"].iter().filter_map(|index| join(path, index)));
+    files.dedup();
+    files
 }
 
 /// Whether a file is a TypeScript source the compiler reads.

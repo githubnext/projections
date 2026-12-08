@@ -67,15 +67,15 @@ pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTree
 
 /// The package whose manifest is at `manifest`, and its name.
 fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
-    let text = std::fs::read(project.join(manifest)).ok()?;
-    let value: Value = serde_json::from_slice(&text).ok()?;
+    let text = super::json_text(&project.join(manifest))?;
+    let value: Value = serde_json::from_str(&text).ok()?;
     let name = value["name"].as_str()?.to_owned();
     let directory = manifest
         .strip_suffix("package.json")
         .unwrap_or_default()
         .trim_end_matches('/')
         .to_owned();
-    let (exports, _) = entries::exports(&text, &directory);
+    let (exports, _) = entries::exports(text.as_bytes(), &directory);
     let legacy = ["types", "typings", "main"]
         .iter()
         .filter_map(|field| tsconfig::join(&directory, value[*field].as_str()?))
@@ -92,18 +92,24 @@ fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
     ))
 }
 
-/// The package in `directory`'s imports of itself by name (`@acme/core/feature` in `@acme/core`) that reach no file
-/// among `listed`, by the source (among `files`) that writes them: its manifest leads them to build output, so they
-/// resolve only where a tsconfig's `compilerOptions.paths` maps them back to its sources.
-pub(super) fn unbuilt_self_imports(
+/// What one of a package's sources imports: the files its relative imports reach, and its imports of the package
+/// itself by name (`@acme/core/feature` in `@acme/core`) that reach no committed file, since the manifest leads them to
+/// build output: they resolve only where a tsconfig's `compilerOptions.paths` maps them back to sources.
+#[derive(Debug, Default)]
+pub(super) struct Imports {
+    pub relative: Vec<String>,
+    pub unbuilt: Vec<String>,
+}
+
+/// What each TypeScript source (among `files`) of the package in `directory` imports, at most [`MOST_READ`] of them;
+/// `listed` are the committed files.
+pub(super) fn package_imports(
     project: &Path,
     files: &[String],
     listed: &std::collections::BTreeSet<&str>,
     directory: &str,
-) -> BTreeMap<String, Vec<String>> {
-    let Some((name, package)) = tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest)) else {
-        return BTreeMap::new();
-    };
+) -> BTreeMap<String, Imports> {
+    let own = tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest));
     files
         .iter()
         .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
@@ -111,19 +117,30 @@ pub(super) fn unbuilt_self_imports(
         .take(MOST_READ)
         .filter_map(|file| {
             let text = std::fs::read_to_string(project.join(file)).ok()?;
-            let unbuilt: Vec<String> = specifiers(&text)
-                .into_iter()
-                .filter(|specifier| {
-                    let (imported, subpath) = split(specifier);
-                    imported == name
-                        && !package
-                            .targets(&subpath)
-                            .iter()
-                            .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-                            .any(|file| listed.contains(file.as_str()))
-                })
-                .collect();
-            (!unbuilt.is_empty()).then(|| (file.clone(), unbuilt))
+            let mut imports = Imports::default();
+            for specifier in specifiers(&text) {
+                if specifier.starts_with('.') {
+                    imports
+                        .relative
+                        .extend(tsconfig::join(tsconfig::parent(file), &specifier).and_then(|path| {
+                            tsconfig::module_files(&path)
+                                .into_iter()
+                                .find(|file| listed.contains(file.as_str()))
+                        }));
+                    continue;
+                }
+                let Some((name, package)) = &own else { continue };
+                let (imported, subpath) = split(&specifier);
+                let built = package
+                    .targets(&subpath)
+                    .iter()
+                    .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
+                    .any(|file| listed.contains(file.as_str()));
+                if imported == name && !built {
+                    imports.unbuilt.push(specifier);
+                }
+            }
+            Some((file.clone(), imports))
         })
         .collect()
 }
@@ -232,7 +249,7 @@ fn split(specifier: &str) -> (&str, String) {
 }
 
 /// Whether a `compilerOptions.paths` pattern (`@acme/core`, `@acme/*`) matches `specifier`.
-pub(super) fn matches(pattern: &str, specifier: &str) -> bool {
+fn matches(pattern: &str, specifier: &str) -> bool {
     match pattern.split_once('*') {
         Some((before, after)) => {
             specifier.len() >= before.len() + after.len() && specifier.starts_with(before) && specifier.ends_with(after)

@@ -49,11 +49,10 @@ function splitTransitions(frame: FrameLocator): Promise<string[]> {
   })
 }
 
-test('every graph scenario sets each changed detail on one line, never broken at its arrow', async ({page}, info) => {
-  test.skip(info.project.name !== 'chromium-desktop', 'Layout of card text, once.')
-  test.setTimeout(600_000)
-  const found: string[] = []
-  for (const key of graph) {
+for (const key of graph) {
+  test(`${key}: each changed detail is on one line, never broken at its arrow`, async ({page}, info) => {
+    test.skip(info.project.name !== 'chromium-desktop', 'Layout of card text, once.')
+    const found: string[] = []
     for (const {width, options} of presentations) {
       const opened = await openStage(page, harnessInspector(), {
         scenario: key,
@@ -64,11 +63,11 @@ test('every graph scenario sets each changed detail on one line, never broken at
         options,
       })
       await opened.measure('settle')
-      for (const split of await splitTransitions(opened.frame)) found.push(`${key} at ${width}px ${JSON.stringify(options)}: ${split}`)
+      for (const split of await splitTransitions(opened.frame)) found.push(`at ${width}px ${JSON.stringify(options)}: ${split}`)
     }
-  }
-  expect(found).toEqual([])
-})
+    expect(found).toEqual([])
+  })
+}
 
 test('a NuGet package with a dependent sets its version change on one line, every package shown', async ({page}) => {
   // The gallery's package-dependencies data, every transitive package shown: Microsoft.Extensions.DependencyInjection.

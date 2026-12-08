@@ -5600,9 +5600,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/renderers/testing/src/checks/frame/opening.ts": {

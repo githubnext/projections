@@ -61,12 +61,6 @@ export interface CheckOptions {
   onResult?: (result: CheckResult) => void
 }
 
-/**
- * The frames `stage-overflow` measures, CSS px: a desktop window (Playwright's Desktop Chrome) and the renderer gallery's
- * stage beside its list of examples and its notes at a 1440px window.
- */
-export const stageOverflowWidths: readonly number[] = [1280, 748]
-
 /** Each built-in check's short title, as the Inspector and test reports name it. */
 export const checkTitles: Record<CheckId, string> = {
   'neutral-endpoints': 'Neutral endpoints',

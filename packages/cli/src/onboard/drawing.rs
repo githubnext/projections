@@ -11,6 +11,7 @@ use std::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
+    time::Instant,
 };
 
 use anyhow::{Result, anyhow};
@@ -44,6 +45,11 @@ pub struct Drawing {
     /// Found the first time a picture is drawn, or why they can't be.
     tools: OnceLock<Result<Tools, String>>,
     cancel: Arc<AtomicBool>,
+    /// A service's other renders: each picture is drawn in its turn, one render at a time.
+    turn: Option<Arc<tokio::sync::Mutex<()>>>,
+    /// When drawing must have stopped (a request's deadline): nothing is drawn after it, and a picture drawn before it
+    /// has only until then.
+    deadline: Option<Instant>,
     notes: Mutex<Vec<String>>,
 }
 
@@ -58,6 +64,8 @@ impl Drawing {
             assets: None,
             tools: OnceLock::new(),
             cancel,
+            turn: None,
+            deadline: None,
             notes: Mutex::new(Vec::new()),
         }
     }
@@ -68,6 +76,15 @@ impl Drawing {
             browsers,
             assets: Some(assets),
             ..Self::new(repo, trust, cancel)
+        }
+    }
+
+    /// Draws each picture in its `turn` among a service's other renders, and none after `deadline`.
+    pub fn within(self, turn: Arc<tokio::sync::Mutex<()>>, deadline: Instant) -> Self {
+        Self {
+            turn: Some(turn),
+            deadline: Some(deadline),
+            ..self
         }
     }
 
@@ -113,6 +130,17 @@ impl Drawing {
         let Some(tools) = self.ready() else {
             return Measure::Unmeasured;
         };
+        let mut timeout = snapshot::paint_timeout(comparison);
+        if let Some(deadline) = self.deadline {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                self.note(format!(
+                    "Changes of {projection} weren't drawn to measure what their pictures draw once there was no time left, so they were judged by the items they changed"
+                ));
+                return Measure::Unmeasured;
+            }
+            timeout = timeout.min(left);
+        }
         let request = |mode| snapshot::Request {
             document: comparison.clone(),
             repo: self.repo.clone(),
@@ -135,7 +163,7 @@ impl Drawing {
             browser: tools.browser.clone(),
             transport: browser::Transport::default(),
             sandbox: browser::Sandbox::from_environment(),
-            timeout: snapshot::paint_timeout(comparison),
+            timeout,
             cancel: self.cancel.clone(),
         };
         // Its own thread and runtime, whether or not the caller runs in one.
@@ -144,6 +172,15 @@ impl Drawing {
                 .spawn(|| -> Result<Option<snapshot::Drawn>> {
                     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
                     runtime.block_on(async {
+                        // Its turn among the service's renders, kept while it draws.
+                        let _turn = match &self.turn {
+                            Some(turn) => Some(
+                                tokio::time::timeout(timeout, turn.clone().lock_owned())
+                                    .await
+                                    .map_err(|_| anyhow!("another render took all the time there was"))?,
+                            ),
+                            None => None,
+                        };
                         // Diff, as a bookmark opens; the renderer's default mode only for a renderer without one, never
                         // again after a timeout or once cancelled.
                         match snapshot::measure_with(request(Some(snapshot::Mode::Diff)), &self.browsers).await {

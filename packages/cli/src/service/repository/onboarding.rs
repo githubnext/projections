@@ -1,6 +1,10 @@
 //! `POST /api/adopt`: adopting explore candidates.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use anyhow::Result;
 use axum::http::StatusCode;
@@ -39,6 +43,11 @@ pub(in crate::service) async fn write(state: &Arc<ServiceState>, body: &Value) -
         HttpError::new(status, format!("{error:#}"))
     })
 }
+
+/// Time kept from a request's deadline for adopting to write its files.
+const WRITING_TIME: Duration = Duration::from_secs(5);
+/// Time kept from drawing for what follows it: the candidates' definitions and bookmarks.
+const DRAWING_MARGIN: Duration = Duration::from_secs(5);
 
 fn invalid(message: &str) -> HttpError {
     HttpError::new(StatusCode::BAD_REQUEST, message)
@@ -87,21 +96,30 @@ fn adopt(
             (sweep.swept.clone(), cells, comparisons)
         })
     };
+    // The request is answered `408` at its deadline; drawing stops in time to write before it, and nothing is written
+    // after it.
+    let deadline = Instant::now() + crate::service::routes::REQUEST_TIMEOUT - WRITING_TIME;
     let drawing = crate::onboard::drawing::Drawing::with(
         &state.repo,
         state.trust,
         state.assets.clone(),
         state.browsers.clone(),
         state.rendering_cancel.clone(),
-    );
+    )
+    .within(state.rendering.clone(), deadline - DRAWING_MARGIN);
     Ok(tokio::task::spawn_blocking(move || {
         let found: Vec<crate::onboard::bookmarks::Highlights> = match &swept {
             Some((changes, cells, comparisons)) => ids
                 .iter()
                 .map(|id| {
+                    // The Inspector's sweeps keep every changed cell's comparison; one without is judged by its changed
+                    // items rather than extracted again within the request.
                     let mut draw = |cell: &Value| {
-                        let comparison = comparisons.get(&crate::sweep::cell_key(cell)).cloned();
-                        drawing.measure_cell(&runner, id, cell, changes, comparison)
+                        comparisons
+                            .get(&crate::sweep::cell_key(cell))
+                            .map_or(crate::onboard::legibility::Measure::Unmeasured, |comparison| {
+                                drawing.measure(id, comparison)
+                            })
                     };
                     crate::onboard::bookmarks::highlights(id, changes, cells, count, &mut draw)
                 })
@@ -115,6 +133,10 @@ fn adopt(
             .collect();
         let root = runner.repository_root()?;
         let candidates = crate::explore::adoptable(&runner, &root, &ids)?;
+        anyhow::ensure!(
+            dry_run || Instant::now() < deadline,
+            "Adopting took longer than the request allows, so nothing was written: preview it again"
+        );
         let mut result = crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)?;
         result["skipped"] = Value::Array(skipped);
         Ok(result)

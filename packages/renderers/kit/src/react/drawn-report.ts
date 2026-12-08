@@ -31,8 +31,9 @@ export function useDrawnPart(size: DrawnSize | undefined): void {
 /**
  * The shell's side of `useDrawnPart`: the total of every part, sent to the host once the parts reporting together have
  * reported (in a microtask, before the paint they are acknowledged with), again for every new document (the host clears
- * what it knew), and otherwise only when it changes. Nothing is sent while no part reports, so a renderer that draws
- * without one says nothing and its host falls back to the comparison's own counts.
+ * what it knew), and otherwise only when it changes. A document no part has reported for sends nothing, so a renderer
+ * that draws without one says nothing and its host falls back to the comparison's own counts; once one has, losing its
+ * last part sends an empty size rather than leaving the last one standing.
  */
 export function useDrawnReport(client: RendererClient | undefined, init: InitPayload | undefined): DrawnReporter {
   const parts = useRef(new Map<string, DrawnSize>())
@@ -49,11 +50,14 @@ export function useDrawnReport(client: RendererClient | undefined, init: InitPay
   const flush = useCallback(() => {
     pending.current = false
     const {client: current, init: document} = latest.current
-    if (!current || !parts.current.size) return
+    if (!current) return
+    const last = sent.current
+    const reported = last?.client === current && last.init === document
+    // With no part left, a document that reported says it now draws nothing; one that never reported stays silent.
+    if (!parts.current.size && !reported) return
     const total = totalDrawn(parts.current.values())
     const key = `${total.items}/${total.changes}`
-    const last = sent.current
-    if (last?.client === current && last.init === document && last.key === key) return
+    if (reported && last.key === key) return
     sent.current = {client: current, init: document, key}
     current.drawn(total)
   }, [])

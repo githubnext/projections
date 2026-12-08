@@ -109,6 +109,29 @@ test('a large schema stacks with a lane for each target row, every trunk in the 
   }
 })
 
+test('a bundled stack keeps every route inside its frame through a comparison, its gutter sized as its stages are placed', async () => {
+  const engine = createNativeEngine()
+  const later = generated('--tables', '33', '--drop', 'billing_entry')
+  for (const [a, b] of [
+    [read('large-schema'), later],
+    [later, read('large-schema')],
+  ]) {
+    const model = comparisonModel(a, b, await engine.compare(a, b))
+    for (const available of [588, 390]) {
+      const transition = createDatabaseTransition(model, scheduleSteps(model), {available})
+      assert.ok(transition.layouts.every(layout => layout.mode === 'stack'))
+      for (let index = 0; index <= 20; index++) {
+        const frame = transition(index / 20)
+        for (const link of frame.links) {
+          for (const point of link.points) {
+            assert.ok(point.x >= 0 && point.x <= frame.width, `${link.key} at ${point.x} of ${frame.width}, ${available} px, ${index / 20}`)
+          }
+        }
+      }
+    }
+  }
+})
+
 test('a hovered key on a shared trunk is drawn again over the keys it shares it with', () => {
   const {frame} = createDatabaseDiff(extractionModel(read('large-schema')), {available: 588})
   const hovered = 'relation:channels_user_id_fkey'

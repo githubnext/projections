@@ -3,8 +3,8 @@ import {createTextSizer, defaultChrome, type CardText, type MeasureText, type Ro
 import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
-import {laneAssignments, stackLayout} from './stack-layout.js'
-import {layoutPlan} from './layout-plan.js'
+import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
+import {layoutPlan, stackGutter} from './layout-plan.js'
 import {wrapRanks} from './wrapped-ranks.js'
 
 /**
@@ -110,11 +110,29 @@ export function layoutStates(
   })
   if (plan.mode === 'columns') return backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
   if (plan.mode === 'stack') {
-    const {cardWidth, gutter, sharing} = plan
+    const {cardWidth, sharing} = plan
+    // Without links drawn, a stack has no gutter.
+    const gutter = links ? Math.max(plan.gutter, stackGutter(placedLanes(models, cardWidth, sizer, sharing))) : plan.gutter
     return backwards(models, (model, later) => stackLayout(model, cardWidth, gutter, sizer, later, sharing))
   }
   const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))
   return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
+}
+
+/**
+ * The most lanes any stage of a stack takes as it is placed: from the last stage back, each keeping the next one's
+ * order (`keepOrder`), at the card width it is placed with. The plan's lanes (`layoutPlan`) take each stage in its own
+ * order at the widest stacked card, which a stage kept in the next one's order can outgrow; a gutter this wide holds
+ * every stage's lanes, so no trunk runs outside the frame.
+ */
+function placedLanes(models: readonly SchemaModel[], cardWidth: number, sizer: TextSizer, sharing: LaneSharing): number {
+  let most = 0
+  let later: Map<string, number> | undefined
+  for (const model of models.toReversed()) {
+    most = Math.max(most, 0, ...[...laneAssignments(model, cardWidth, sizer, later, sharing).values()].map(lane => lane + 1))
+    later = new Map([...stackLayout(model, cardWidth, 0, sizer, later, sharing).tables].map(([id, box]) => [id, box.y]))
+  }
+  return most
 }
 
 /** Sizes cards and rows from what every stage shows, so a card or row fits each version it has. */

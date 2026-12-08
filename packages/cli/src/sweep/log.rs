@@ -32,6 +32,7 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
             let person = |name, email| bots::Person { name, email };
             let attribution = bots::attribute(&bots::Evidence {
                 merge,
+                subject,
                 merged: second
                     .and_then(|second| authors.get(second))
                     .map(|(name, email)| person(name.as_str(), email.as_str())),

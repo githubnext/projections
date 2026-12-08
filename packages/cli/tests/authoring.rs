@@ -2910,6 +2910,33 @@ fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
     assert_eq!(swept["botChanges"], 1);
 }
 
+#[test]
+fn a_merged_bot_branch_is_a_bot_change_though_a_maintainer_updated_it() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let branch = "dependabot/npm_and_yarn/b-2.1.0";
+    git(root, &["checkout", "--quiet", "-b", branch]);
+    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
+    // A maintainer fixed up the bump on Dependabot's branch, so its head commit is theirs.
+    fs::write(root.join("README.md"), "# Docs, bumped and fixed\n").unwrap();
+    git(
+        root,
+        &["commit", "--quiet", "-am", "Fix the bump", "--author=Claire <claire@example.com>"],
+    );
+    git(root, &["checkout", "--quiet", "-"]);
+    let subject = format!("Merge pull request #9 from acme/{branch}");
+    git(root, &["merge", "--quiet", "--no-ff", branch, "-m", &subject, "-m", "Bump b"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]))).unwrap();
+    assert_eq!(
+        (&swept["changes"][0]["number"], &swept["changes"][0]["bot"]),
+        (&json!(9), &json!(true))
+    );
+    assert_eq!(swept["changes"][0]["author"], "Claire");
+    assert_eq!(swept["botChanges"], 1);
+}
+
 #[cfg(unix)]
 #[test]
 fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {

@@ -197,7 +197,7 @@ pub(super) fn labels(subpath: &str, branches: &[(&[String], BTreeSet<&str>)]) ->
 }
 
 /// Whether a target can be code: a script or declaration file, or a path without an extension.
-fn code(target: &str) -> bool {
+pub(super) fn code(target: &str) -> bool {
     let name = target.rsplit('/').next().unwrap_or(target);
     !name.contains('.')
         || [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"]

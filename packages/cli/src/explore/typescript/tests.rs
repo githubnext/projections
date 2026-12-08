@@ -930,7 +930,7 @@ fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
     assert_eq!(
         needs,
         json!([{"kind": "build", "message": concat!(
-            "its sources import @acme/core, a package of this repository whose types aren't committed ",
+            "its sources import @acme/core, a package of this repository whose entry point isn't committed ",
             "(packages/core/dist/index.d.ts is build output): every revision a sweep or comparison reads needs ",
             "packages/core built first, so declare a prepare step that builds it in .github/projections/environment.json, ",
             "which runs in each revision's workspace (with --trust), or map @acme/core to its sources with ",
@@ -1059,7 +1059,7 @@ fn only_real_imports_of_unbuilt_subpaths_need_a_build() {
     assert_eq!(messages.len(), 1, "{messages:?}");
     assert!(
         messages[0].starts_with(
-            "its sources import @acme/feat, a package of this repository whose types aren't committed (packages/feat/dist/button.js is build output)"
+            "its sources import @acme/feat, a package of this repository whose entry point isn't committed (packages/feat/dist/button.js is build output)"
         ),
         "{messages:?}"
     );

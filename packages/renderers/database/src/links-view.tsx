@@ -6,6 +6,7 @@ import {
   edgePaint,
   isChanged,
   isMassFold,
+  raisedEdges,
   routeMark,
   type RouteObstacle,
 } from '@githubnext/projections-renderer-kit'
@@ -32,6 +33,44 @@ function linkPaint(link: FrameLink, props: RendererProps) {
   const emphasis = props.emphasis(link)
   const paint = selected ? {stroke: 'var(--accent)', strokeWidth: 'var(--stroke-strong)'} : edgePaint(link, emphasis, 1.5)
   return {selected, emphasis, paint}
+}
+
+/**
+ * The links drawn again over the others (the kit's `raisedEdges`), so each is traced whole however many share its
+ * route: a hovered or selected table's, then the hovered or selected link. A stack's links to one row share a trunk
+ * (`LaneSharing`), where a hovered link drawn in its turn would lie under the ones drawn after it.
+ */
+export function raisedLinks(links: readonly FrameLink[], props: RendererProps): FrameLink[] {
+  return raisedEdges(links, link => ({key: link.key, id: link.relationship, fromId: link.dependent, toId: link.principal}), [
+    props.hoveredId,
+    props.selectedId,
+  ])
+}
+
+/** A link's line drawn again over the others (`raisedLinks`): artwork only, ringing with its relationship. */
+export function RaisedLink({link, props}: {link: FrameLink; props: RendererProps}) {
+  const {selected, emphasis, paint} = linkPaint(link, props)
+  return (
+    <path
+      className={`database-link${selected ? ' selected' : ''}`}
+      data-projections-edge="line"
+      data-raised-link={link.key}
+      d={linkPath(link)}
+      style={paint}
+      strokeDasharray={linkDash(link, emphasis)}
+      opacity={link.opacity}
+      data-projections-ring-with={link.relationship}
+    />
+  )
+}
+
+/**
+ * A link's dashes: a leaving link is dashed while emphasized, so its status doesn't rest on color alone, and a column's
+ * enum type is dotted, so it never reads as a foreign key.
+ */
+function linkDash(link: FrameLink, emphasis: number): string | undefined {
+  if (emphasis > 0.01 && link.status === 'removed') return '5 4'
+  return link.type === 'enum' ? '1.5 3' : undefined
 }
 
 /** A link's arrowhead, drawn in the layer over the tables. */
@@ -69,10 +108,7 @@ export function Link({
   const selectControl = useSelectControl()
   const own = props.selectedId === link.relationship
   const {selected, emphasis, paint} = linkPaint(link, props)
-  // A leaving link is dashed while emphasized, so its status doesn't rest on color alone.
-  const dashed = emphasis > 0.01 && link.status === 'removed'
-  // A column's enum type is dotted, so it never reads as a foreign key.
-  const dash = dashed ? '5 4' : link.type === 'enum' ? '1.5 3' : undefined
+  const dash = linkDash(link, emphasis)
   const label = emphasis > 0.01 && isChanged(link) ? `${name} (${describeChange(link)})` : name
   const d = linkPath(link)
   const select = () => props.onSelect(link.relationship)

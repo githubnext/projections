@@ -20,7 +20,7 @@ import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
 import {DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
-import {Link, LinkHead, linkCrossings} from './links-view.js'
+import {Link, LinkHead, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
 import type {SchemaFrame} from './frame.js'
@@ -223,6 +223,11 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
                     crosses={crossings.get(link.key) ?? []}
                   />
                 ))}
+                <g aria-hidden="true">
+                  {raisedLinks(frame.links, props).map(link => (
+                    <RaisedLink key={link.key} link={link} props={props} />
+                  ))}
+                </g>
               </svg>
               {frame.tables.map(table => (
                 <Table key={table.change.id} table={table} props={props} diff={diff} wrap={(union ?? transition!).lines} />

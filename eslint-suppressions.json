@@ -3230,9 +3230,6 @@
   "packages/renderers/database/src/links-view.tsx": {
     "constants/no-bare-numbers": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/links.ts": {

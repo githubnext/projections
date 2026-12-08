@@ -15,6 +15,7 @@ import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
 import {analyse} from '../node_modules/.cache/test/diff-states.js'
 import {createTextSizer, defaultChrome} from '../node_modules/.cache/test/text.js'
 import {wrapRanks} from '../node_modules/.cache/test/wrapped-ranks.js'
+import {raisedLinks} from '../node_modules/.cache/test/links-view.js'
 
 const floor = openingFloorPx / defaultChrome.smallestText
 // Lanes a link each, and lanes a target row each (fewer, or as many).
@@ -95,6 +96,23 @@ test('a large schema stacks with a lane for each target row, every trunk in the 
     assert.ok(shared.length > 0)
     for (const list of shared) assert.equal(new Set(list).size, list.length)
   }
+})
+
+test('a hovered key on a shared trunk is drawn again over the keys it shares it with', () => {
+  const {frame} = createDatabaseDiff(extractionModel(read('large-schema')), {available: 588})
+  const hovered = 'relation:channels_user_id_fkey'
+  const raised = raisedLinks(frame.links, {hoveredId: hovered, selectedId: null})
+  assert.equal(raised.at(-1).relationship, hovered)
+  // The others to its row are not: only the hovered key reads whole along the trunk.
+  const target = frame.links.find(link => link.relationship === hovered).principal
+  assert.equal(raised.filter(link => link.principal === target).length, 1)
+  // A hovered table's keys are raised too, under its own.
+  assert.ok(
+    raisedLinks(frame.links, {hoveredId: 'table:users', selectedId: null}).every(link =>
+      [link.dependent, link.principal].includes('table:users'),
+    ),
+  )
+  assert.deepEqual(raisedLinks(frame.links, {hoveredId: null, selectedId: null}), [])
 })
 
 test('a wrapped grid is no wider than its room, wrapping up to it, and its ranks side by side where they are wider', () => {

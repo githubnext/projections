@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
+import {customRendererPrefix, snapshotScope, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
 test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
   assert.deepEqual(snapshotSettings('?view=snapshot'), {theme: 'light', frame: 'card', withheld: false})
@@ -28,6 +28,11 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.equal(snapshotSettings('?direction=backward').direction, -1)
   assert.equal(snapshotSettings('?direction=forward').direction, 1)
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
+})
+
+test('--focus all opens a comparison on everything, else on the scope it opens on', () => {
+  assert.deepEqual(snapshotScope(snapshotSettings('?focus=all&scope=all')), {changesOnly: false})
+  for (const query of ['?focus=all', '?focus=changes', '']) assert.deepEqual(snapshotScope(snapshotSettings(query)), {})
 })
 
 test('snapshot settings reject anything the CLI never sends', () => {

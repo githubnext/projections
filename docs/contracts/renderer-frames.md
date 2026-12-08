@@ -87,10 +87,11 @@ handshake by sending `ready`.
   since a frame the host resized shows the old drawing until its renderer paints
   again. The SDK's client adds it: it reports the size from before a resize
   until the frame has painted since, and once it has, acknowledges the last
-  paint again. A renderer that acknowledges its own paints after a resize
-  connects with `acknowledgeResizes: false`, as the kit does; an acknowledgement
-  it makes before the resize is painted is still sent again once it is. Hosts
-  that don't set `paintSize` get no `size`, which they would refuse.
+  paint again, unless the renderer says it holds its acknowledgement
+  (`acknowledgeResizes`, a function the kit gives while it lays out again) or
+  never wants it (`false`). An acknowledgement made before the resize is painted
+  is still sent again once it is. Hosts that don't set `paintSize` get no
+  `size`, which they would refuse.
 - `select` reports a selection change (`id` or `null`, plus optional `path` for
   renderers declaring `properties`).
 - `annotation` * fires when someone activates an item's annotation marker (`id`)

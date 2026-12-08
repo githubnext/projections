@@ -40,7 +40,7 @@ What `connectRenderer` declares, and where it connects.
 
 | Member | Signature | Description |
 |---|---|---|
-| `acknowledgeResizes` | `acknowledgeResizes?: false` | Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the size each paint was made at (`paintSize`). On by default; `false` when the renderer acknowledges its own paints after a resize, such as one that lays out again (the kit holds its acknowledgement until then). Either way, an acknowledgement made while a resize was still to be painted is sent again once it has been. |
+| `acknowledgeResizes` | `acknowledgeResizes?: (() => boolean) \| false` | Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the size each paint was made at (`paintSize`). On by default. A function says, each time, whether to: false while the renderer holds its acknowledgement, such as while it lays out again for the new size (the kit's paint gate), and acknowledges itself once it releases it. `false` never does, for a renderer that acknowledges every paint after a resize itself. Either way, an acknowledgement made while a resize was still to be painted is sent again once it has been. |
 | `capabilities` | `capabilities: RendererCapabilities` | What the renderer supports, posted in `ready`; the host sends optional messages only for declared capabilities. Invalid `controls` make `connectRenderer` throw. |
 | `rings` | `rings?: false` | Hover, focus and selection rings on every entity's unit, as styling on the unit's own element (see `connectRings`). On by default; `false` leaves them to the renderer, which the renderer checks then hold to the same contract. |
 | `window` | `window?: Window` | Defaults to the global window. Supplied in tests. |
@@ -3065,7 +3065,7 @@ What `useRenderer` declares and how it behaves.
 |---|---|---|
 | `accepts` | `accepts?: A` | The extractions the renderer presents, as its manifest declares them (`rendererConfig({accepts})`). It types `init`, and an extraction outside it is refused with a `failure` rather than presented. |
 | `acknowledge` | `acknowledge?: boolean` | Acknowledge every committed progress value after it is painted (default true). Set false when painting is asynchronous and call `client.rendered` yourself. |
-| `acknowledgeResizes` | `acknowledgeResizes?: false` | `false` when the renderer acknowledges its own paints after its frame resizes (see `ConnectOptions`); read once on mount. |
+| `acknowledgeResizes` | `acknowledgeResizes?: (() => boolean) \| false` | Whether the client acknowledges the last paint again after its frame resizes (see `ConnectOptions`): `false` never, a function each time it says to; read once on mount. |
 | `applyTheme` | `applyTheme?: boolean` | Apply the host theme and reduced-motion preference to the document element (default true). |
 | `capabilities` | `capabilities: RendererCapabilities` | What the renderer supports, posted in `ready`. Read once on mount: later changes are ignored. |
 | `onAction` | `onAction?: (id: string) => void` | Called when the person activates one of the declared `action` controls. |

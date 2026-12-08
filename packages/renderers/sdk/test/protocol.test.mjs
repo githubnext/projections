@@ -1328,6 +1328,60 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   manual.dispose()
 })
 
+test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const frames = new Map()
+  let nextFrame = 1
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
+  const resize = height => {
+    view.innerHeight = height
+    for (const listener of resizes) listener()
+  }
+  const received = []
+  let held = true
+  const client = connectRenderer(
+    {init: payload => received.push(payload)},
+    {capabilities: {changeHighlighting: 'none'}, window: view, acknowledgeResizes: () => !held},
+  )
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  fake.deliver(envelope({...init, generation: 5, paintSize: true}))
+  const earlier = received.at(-1)
+  fake.deliver(envelope({...init, generation: 6, paintSize: true}))
+  client.rendered(1)
+  // Held: what the resize lays out again acknowledges as it releases, so nothing is acknowledged for it here.
+  const posted = fake.posted.length
+  resize(4000)
+  paint()
+  assert.equal(fake.posted.length, posted)
+  // A paint of the earlier document, acknowledged late, isn't the one acknowledged again.
+  client.rendered(1, earlier)
+  assert.equal(rendered().generation, 5)
+  held = false
+  resize(4100)
+  paint()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, generation: 6, size: {width: 1280, height: 4100}})
+  client.dispose()
+})
+
 test('badges at one corner of one item sit side by side, kept inside a clipped item as a strip', async () => {
   const {badgePositions} = await import('../dist/interactions/badges.js')
   const spot = (x, width = 100) => ({

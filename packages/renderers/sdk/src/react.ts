@@ -67,10 +67,10 @@ export interface UseRendererOptions<A extends readonly RendererAccepts[] | undef
    */
   acknowledge?: boolean
   /**
-   * `false` when the renderer acknowledges its own paints after its frame resizes (see `ConnectOptions`); read once on
-   * mount.
+   * Whether the client acknowledges the last paint again after its frame resizes (see `ConnectOptions`): `false`
+   * never, a function each time it says to; read once on mount.
    */
-  acknowledgeResizes?: false
+  acknowledgeResizes?: false | (() => boolean)
   /** Apply the host theme and reduced-motion preference to the document element (default true). */
   applyTheme?: boolean
   /** Called when the person activates one of the declared `action` controls. */
@@ -155,7 +155,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
   // Declared once, as the renderer connects.
   const [capabilities] = useState(options.capabilities)
   const [accepts] = useState(options.accepts)
-  const [acknowledgeResizes] = useState(options.acknowledgeResizes)
+  const [acknowledgeResizes] = useState(() => options.acknowledgeResizes)
   const actionRef = useRef(options.onAction)
   useLayoutEffect(() => {
     actionRef.current = options.onAction
@@ -198,7 +198,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
           environment,
           filter: filter => setState(previous => ({...previous, filter})),
         },
-        {capabilities, ...(acknowledgeResizes === false ? {acknowledgeResizes} : {})},
+        {capabilities, ...(acknowledgeResizes === undefined ? {} : {acknowledgeResizes})},
       ),
     )
   }, [connection, capabilities, accepts, applyTheme, acknowledgeResizes])

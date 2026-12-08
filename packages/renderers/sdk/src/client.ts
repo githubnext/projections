@@ -24,7 +24,7 @@ import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
-import {afterFrames, paintAcknowledgements} from './client/painted-size.js'
+import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -48,11 +48,13 @@ export interface ConnectOptions {
   rings?: false
   /**
    * Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the
-   * size each paint was made at (`paintSize`). On by default; `false` when the renderer acknowledges its own paints
-   * after a resize, such as one that lays out again (the kit holds its acknowledgement until then). Either way, an
-   * acknowledgement made while a resize was still to be painted is sent again once it has been.
+   * size each paint was made at (`paintSize`). On by default. A function says, each time, whether to: false while the
+   * renderer holds its acknowledgement, such as while it lays out again for the new size (the kit's paint gate), and
+   * acknowledges itself once it releases it. `false` never does, for a renderer that acknowledges every paint after a
+   * resize itself. Either way, an acknowledgement made while a resize was still to be painted is sent again once it has
+   * been.
    */
-  acknowledgeResizes?: false
+  acknowledgeResizes?: false | (() => boolean)
 }
 
 /**
@@ -234,7 +236,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   const acknowledgements = paintAcknowledgements(view, {
     post,
     latestInit: () => messages.get('init'),
-    again: options.acknowledgeResizes !== false,
+    again: resizesAcknowledged(options.acknowledgeResizes),
     schedule: callback => afterFrames(callback, view),
   })
   const client: RendererClient = {

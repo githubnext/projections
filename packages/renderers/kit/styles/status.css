@@ -161,12 +161,14 @@
   white-space: nowrap;
 }
 /*
- * A status keeps one baseline whether it shows anything: an inline box with no text takes its bottom edge as its
- * baseline, so a status emptied as its change fades (highlighting off, an endpoint) would sit higher on its line than
- * one showing its words, and resize the line around it. A zero-width first item gives it its text's baseline always.
+ * A status on a line of text sits on the line's middle, not its baseline, so it sits the same whether it shows anything:
+ * an inline box with no text takes its bottom edge as its baseline, so a status emptied as its change fades
+ * (highlighting off, an endpoint) would sit higher on its line than one showing its words, and resize the line around
+ * it. Its own box is centred on its text, so the words sit on the line's middle too. A status laid out as a flex or grid
+ * item (a card's foot, a table's Change column) is placed by its container instead.
  */
-.pk-change-status::before {
-  content: '\200b';
+.pk-change-status {
+  vertical-align: middle;
 }
 .pk-status-text {
   display: inline-flex;

@@ -9,16 +9,10 @@ import {bothPanesLoading, DefaultStatus, StageStatus} from './status.js'
 import {coverTokens, useFrameCovers, type FrameCover} from './cover.js'
 import {UtilityArea} from './utility.js'
 import {SwipeHandle} from './swipe-handle.js'
+import {chipInset} from '../constants.js'
 
 /** What a pane shows while its renderer loads or after it fails, if anything: `ProjectionStage`'s `renderStatus`. */
 export type RenderStatus = ((pane: PaneState, side: Side | 'main') => ReactNode) | null | undefined
-
-/**
- * How far a pane chip sits from its pane's edge when the stage doesn't bleed: where renderers start their content, the
- * renderer kit's stage padding (`pk-stage`, `ContentView`) without a host `stage-inset`, so the chip's edge lines up
- * with the tables and cards under it.
- */
-const chipInset = 12
 
 /** The widest a swipe chip is, CSS px: half the stage less its inset and a gap at the middle, in whole pixels. */
 const swipeChipWidth = (width: number, inset: number) =>

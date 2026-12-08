@@ -655,7 +655,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 34
+      "count": 31
     },
     "no-nested-ternary": {
       "count": 1
@@ -764,7 +764,7 @@
   },
   "packages/host/core/src/fit-plan/choose.ts": {
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     },
     "no-nested-ternary": {
       "count": 1
@@ -808,7 +808,7 @@
   },
   "packages/host/core/src/frame/lifecycle.ts": {
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/fullscreen.ts": {
@@ -818,7 +818,7 @@
   },
   "packages/host/core/src/loading.tsx": {
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/host/core/src/model.ts": {
@@ -828,7 +828,7 @@
   },
   "packages/host/core/src/modes.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/host/core/src/pair.ts": {
@@ -863,14 +863,9 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 2
     },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/projection/create-projection.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -921,9 +916,6 @@
     }
   },
   "packages/host/core/src/projection/playback-lifecycle.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 3
     }
@@ -970,12 +962,7 @@
   },
   "packages/host/core/src/projection/timing.ts": {
     "constants/no-bare-numbers": {
-      "count": 11
-    }
-  },
-  "packages/host/core/src/projections-pane.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
+      "count": 9
     }
   },
   "packages/host/core/src/registry.ts": {
@@ -997,9 +984,6 @@
   "packages/host/core/src/running.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/core/src/scope.ts": {
@@ -1025,25 +1009,15 @@
       "count": 1
     }
   },
-  "packages/host/core/src/stage/arrangement.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
   "packages/host/core/src/stage/body.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 3
     },
     "no-nested-ternary": {
       "count": 4
-    }
-  },
-  "packages/host/core/src/stage/chip-text.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/core/src/stage/cover.ts": {
@@ -1053,7 +1027,7 @@
   },
   "packages/host/core/src/stage/labels.tsx": {
     "constants/no-bare-numbers": {
-      "count": 12
+      "count": 8
     }
   },
   "packages/host/core/src/stage/layout.ts": {
@@ -1077,11 +1051,6 @@
     },
     "no-nested-ternary": {
       "count": 3
-    }
-  },
-  "packages/host/core/src/stage/utility.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/core/src/stage/whole-pixels.ts": {
@@ -1128,9 +1097,6 @@
   "packages/host/core/src/theme-seed.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/about.tsx": {
@@ -1210,11 +1176,6 @@
       "count": 2
     }
   },
-  "packages/host/core/src/ui/projections-pane.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/host/core/src/ui/scope-switch.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -1238,7 +1199,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/host/core/src/ui/toolbar-popover.tsx": {
@@ -1248,7 +1209,7 @@
   },
   "packages/host/core/src/ui/updating-chip.tsx": {
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/host/core/src/ui/verification.tsx": {
@@ -1268,11 +1229,6 @@
     },
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "packages/host/core/src/ui/view/glass.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/view/host-views.tsx": {
@@ -1297,12 +1253,7 @@
   },
   "packages/host/core/src/ui/view/stage-foot.tsx": {
     "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/host/core/src/ui/view/toolbar-room.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/ui/view/utility.tsx": {
@@ -1310,7 +1261,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/host/core/src/ui/views.tsx": {
@@ -1318,7 +1269,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/host/core/src/view-model.ts": {

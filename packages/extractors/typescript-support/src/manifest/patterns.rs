@@ -1,7 +1,7 @@
 //! Node's subpath patterns (`"./*": "./src/*.ts"`) as the extractor matches them against files (`patterns.ts`): every
 //! `*` in a pattern stands for the same text, which may span directories, and tests and tooling under it aren't API.
 
-use super::constants::{DECLARATION_EXTENSIONS, TEST_INFIXES, TOOLING};
+use super::rules::{ends_with_any, holds, rules};
 
 /// The text the `*`s of `pattern` stand for in `file`, both `/`-separated, if it matches (`patternMatch`).
 pub fn pattern_match<'a>(pattern: &str, file: &'a str) -> Option<&'a str> {
@@ -30,12 +30,14 @@ pub fn exposed(pattern: &str, file: &str) -> bool {
     let below = file.get(start.rfind('/').map_or(0, |slash| slash + 1)..).unwrap_or(file);
     let mut directories: Vec<&str> = below.split('/').collect();
     let name = directories.pop().unwrap_or(file);
-    let test = TEST_INFIXES.iter().any(|infix| name.contains(infix)) || directories.iter().any(|directory| TOOLING.contains(directory));
+    let patterns = &rules().patterns;
+    let test = patterns.test_infixes.iter().any(|infix| name.contains(infix.as_str()))
+        || directories.iter().any(|directory| holds(&patterns.tooling, directory));
     !test && (!declaration(file) || declaration(pattern))
 }
 
 fn declaration(path: &str) -> bool {
-    DECLARATION_EXTENSIONS.iter().any(|extension| path.ends_with(extension))
+    ends_with_any(path, &rules().extensions.declaration)
 }
 
 /// The subpaths a pattern export (`./features/*` to `src/features/*.ts`) has among `files`, each with its file: the

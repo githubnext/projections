@@ -207,11 +207,11 @@ impl Tsconfig {
 
     /// Whether its `include` names a directory called one of `names` (`test`, `scripts`), which the files explore
     /// lists leave out.
-    pub(super) fn includes_directory(&self, names: &[&str]) -> bool {
+    pub(super) fn includes_directory(&self, names: &[String]) -> bool {
         self.include
             .iter()
             .flatten()
-            .any(|pattern| pattern.split('/').any(|segment| names.contains(&segment)))
+            .any(|pattern| pattern.split('/').any(|segment| names.iter().any(|name| name == segment)))
     }
 
     /// A solution tsconfig: no files of its own, only the projects it references.

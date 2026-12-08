@@ -6,9 +6,8 @@ use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-use super::constants::{
-    ALWAYS_CONDITIONS, CODE_EXTENSIONS, FORMAT_CONDITIONS, ROOT_SUBPATH, SUBPATH_PREFIX, TYPES_CONDITION, TYPES_VERSIONED_PREFIX,
-};
+use super::constants::{ROOT_SUBPATH, SUBPATH_PREFIX};
+use super::rules::{ends_with_any, holds, rules};
 
 /// A JSON value with its objects' keys in the order the manifest writes them, since TypeScript (and Node) take the
 /// first condition that matches.
@@ -154,12 +153,13 @@ fn mappings(manifest: Manifest) -> Vec<(String, Ordered)> {
 /// Whether a condition chooses a module format or its types rather than an environment (`react-server`, `node`):
 /// these don't label an entry.
 fn format(condition: &str) -> bool {
-    FORMAT_CONDITIONS.contains(&condition) || condition.starts_with(TYPES_VERSIONED_PREFIX)
+    let conditions = &rules().conditions;
+    holds(&conditions.format, condition) || condition.starts_with(conditions.versioned_types_prefix.as_str())
 }
 
 /// Whether TypeScript always matches a condition.
 fn always(condition: &str) -> bool {
-    ALWAYS_CONDITIONS.contains(&condition)
+    holds(&rules().conditions.always, condition)
 }
 
 /// Whether a target always resolves, ending TypeScript's search there: a path, `null` (which excludes the subpath), a
@@ -189,7 +189,10 @@ fn branches(value: &Ordered, conditions: &[String], found: &mut Vec<(Vec<String>
                 Some(last) => &keys[..=last],
                 None => &keys[..],
             };
-            match reachable.iter().find(|(key, item)| key == TYPES_CONDITION && total(item)) {
+            match reachable
+                .iter()
+                .find(|(key, item)| *key == rules().conditions.preferred && total(item))
+            {
                 Some((_, types)) => branches(types, conditions, found),
                 None => reachable
                     .iter()
@@ -221,13 +224,13 @@ fn code_targets(targets: Vec<String>) -> Vec<String> {
 pub fn code_target(target: &str) -> bool {
     match extension(target) {
         None => true,
-        Some(_) => CODE_EXTENSIONS.iter().any(|extension| target.ends_with(extension)),
+        Some(_) => ends_with_any(target, &rules().extensions.code),
     }
 }
 
 /// The extension of a path's last segment as Node's `path.extname` finds it: from its last `.`, unless that `.` is
 /// the segment's first character (`.eslintrc` has none).
-fn extension(path: &str) -> Option<&str> {
+pub(super) fn extension(path: &str) -> Option<&str> {
     let name = path.rsplit('/').next().unwrap_or(path);
     name.rfind('.').filter(|dot| *dot > 0).map(|dot| &name[dot..])
 }

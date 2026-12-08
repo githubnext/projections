@@ -1,6 +1,8 @@
 // How `package.json` `exports` conditions divide a subpath into entries, as TypeScript resolves them.
 // The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
-// (conformance/manifest.json).
+// (conformance/).
+
+import {rules} from './rules.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -9,7 +11,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * The rest (`react-server`, `node`, `browser`, `development`) name environments that can see a different module.
  */
 const format = (condition: string): boolean =>
-  ['import', 'require', 'module', 'module-sync', 'default', 'types'].includes(condition) || condition.startsWith('types@')
+  rules.conditions.format.includes(condition) || condition.startsWith(rules.conditions.versionedTypesPrefix)
 
 /** Targets a subpath reaches under some environment conditions (none for its default). */
 export interface Branch {
@@ -18,7 +20,7 @@ export interface Branch {
 }
 
 /** Conditions TypeScript always matches. */
-const always = (condition: string): boolean => condition === 'types' || condition === 'default'
+const always = (condition: string): boolean => rules.conditions.always.includes(condition)
 
 /**
  * Whether a target always resolves, ending TypeScript's search there: a path, `null` (which excludes the subpath),
@@ -43,7 +45,7 @@ export function branches(value: unknown, conditions: string[] = []): Branch[] {
   const keys = Object.entries(value)
   const last = keys.findIndex(([key, item]) => always(key) && total(item))
   const reachable = last === -1 ? keys : keys.slice(0, last + 1)
-  const types = reachable.find(([key, item]) => key === 'types' && total(item))
+  const types = reachable.find(([key, item]) => key === rules.conditions.preferred && total(item))
   const formats = types
     ? branches(types[1], conditions)
     : reachable.filter(([key]) => format(key)).flatMap(([, item]) => branches(item, conditions))

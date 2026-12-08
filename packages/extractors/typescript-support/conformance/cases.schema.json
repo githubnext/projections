@@ -1,17 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "typescript-public-api manifest conformance cases",
-  "description": "Cases both the Node helper and the Rust statement of its manifest rules run (README.md#manifest-rules-for-callers-that-dont-run-the-helper).",
-  "type": "object",
-  "required": ["exports", "labels", "ranges", "typesVersions", "patterns"],
-  "additionalProperties": false,
-  "properties": {
-    "$schema": {
-      "type": "string"
-    },
-    "$comment": {
-      "type": "string"
-    },
+  "description": "One file per rule: cases the Node helper (test/manifest-conformance.test.ts) and the Rust statement of its manifest rules (src/manifest, `cargo test`) both run, so neither can change a rule without the other. Add a case here, not to one side's tests. Each file's $comment names the functions it pins.",
+  "$defs": {
     "exports": {
       "type": "object",
       "required": ["cases"],
@@ -70,6 +61,9 @@
               }
             }
           }
+        },
+        "$schema": {
+          "type": "string"
         }
       }
     },
@@ -137,6 +131,9 @@
               }
             }
           }
+        },
+        "$schema": {
+          "type": "string"
         }
       }
     },
@@ -166,6 +163,9 @@
               }
             }
           }
+        },
+        "$schema": {
+          "type": "string"
         }
       }
     },
@@ -204,6 +204,9 @@
               }
             }
           }
+        },
+        "$schema": {
+          "type": "string"
         }
       }
     },
@@ -255,6 +258,44 @@
               }
             }
           }
+        },
+        "$schema": {
+          "type": "string"
+        }
+      }
+    },
+    "alternatives": {
+      "type": "object",
+      "required": ["cases"],
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "type": "string"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "target", "alternatives"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "$schema": {
+          "type": "string"
         }
       }
     }

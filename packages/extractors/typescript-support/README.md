@@ -18,16 +18,23 @@ project's own `typescript` is installed, as an argument.
 
 How `typescript-public-api` reads a package's public API from `package.json`
 (its `exports` subpaths and condition branches, which branches are entries and
-their labels, `typesVersions` and pattern exports) is stated twice: in the
-helper (`src/typescript/{manifest,conditions,versions,patterns}.ts`), which the
-extractor runs, and in Rust (`src/manifest`), for callers that propose
-definitions without running it. `projections explore` calls the Rust module and
-keeps no copy of these rules.
+their labels, `typesVersions`, pattern exports and the files a target may name)
+is used in two places: the helper, which the extractor runs
+(`src/typescript/{manifest,conditions,versions,patterns,outputs}.ts`), and Rust
+(`src/manifest`), for callers that propose definitions without running it.
+`projections explore` calls the Rust module and keeps no copy of these rules.
 
-[`conformance/manifest.json`](conformance/manifest.json) holds the cases both
-run: `cargo test -p projections-extractor-typescript-support` and
-`test/manifest-conformance.test.ts`. A change to one of these rules changes both
-statements and adds its case to the corpus, never to one side's tests.
+- **Names and tables are written once**, in
+  [`src/manifest/rules.json`](src/manifest/rules.json): the format and always
+  conditions, code, declaration and source extensions, tests and tooling
+  directories, build directories and the rewrites from an export target to the
+  files it may be. Both sides read it, and
+  [`rules.schema.json`](src/manifest/rules.schema.json) documents each field.
+- **Algorithms are written in each language**, pinned to each other by
+  [`conformance/`](conformance/cases.schema.json), one file of cases per rule,
+  which both run (`cargo test -p projections-extractor-typescript-support` and
+  `test/manifest-conformance.test.ts`). A change to an algorithm changes both
+  and adds its case to the corpus, never to one side's tests.
 
 ## Runtime requirements
 

@@ -84,6 +84,11 @@ pub(super) struct Rank {
     unresolved: Reverse<usize>,
     /// How many of the package's entry points have a source it covers.
     reached: usize,
+    /// How few of the repository's other packages it needs built first ([`super::imports::unbuilt`]): their types are
+    /// build output that isn't committed, unless its `compilerOptions.paths` map them back to their sources or a
+    /// declared prepare step builds them. One that reads them from their sources needs nothing at any revision, where
+    /// one that excludes the tests but needs a build fails until a prepare step is declared, so this outranks the tests.
+    builds: Reverse<usize>,
     /// How few tests it includes, which may not compile with the package's own options.
     tests: Reverse<usize>,
     /// Whether it is a `tsconfig.json`, the one an editor reads.
@@ -91,13 +96,14 @@ pub(super) struct Rank {
 }
 
 impl Rank {
-    /// The rank of `config`, which covers `covered`, reaches `reached` of the package's entry points and leaves
-    /// `unresolved` of its imports of itself unresolved.
-    pub(super) fn of(config: &Tsconfig, covered: &[&String], reached: usize, unresolved: usize) -> Self {
+    /// The rank of `config`, which covers `covered`, reaches `reached` of the package's entry points, leaves
+    /// `unresolved` of its imports of itself unresolved and needs `builds` of the repository's other packages built.
+    pub(super) fn of(config: &Tsconfig, covered: &[&String], reached: usize, unresolved: usize, builds: usize) -> Self {
         Self {
             reaches: reached > 0,
             unresolved: Reverse(unresolved),
             reached,
+            builds: Reverse(builds),
             tests: Reverse(covered.iter().filter(|file| test(file)).count()),
             named: config.path.rsplit('/').next() == Some("tsconfig.json"),
         }
@@ -106,7 +112,8 @@ impl Rank {
 
 /// How many distinct imports of the package by its own name `config` leaves unresolved in the program its entry points'
 /// `sources` start: those sources and the package's files they import, through relative imports and the imports of
-/// itself `config` maps to a committed file (among `listed`). An import counts as resolved only when a target of its
+/// itself `config` maps to a committed file (among `listed`, every file Git lists: those in directories detection skips
+/// by name, as `src/vendor`, are the compiler's as much as any). An import counts as resolved only when a target of its
 /// `compilerOptions.paths` mapping is committed, not merely because a pattern matches it.
 pub(super) fn unresolved<'a>(
     config: &Tsconfig,
@@ -157,27 +164,38 @@ mod tests {
     fn reaching_more_entry_points_outranks_fewer_tests_and_the_name() {
         let tests = ["src/a.test.ts".to_owned()];
         let tested: Vec<&String> = tests.iter().collect();
-        let broad = Rank::of(&config("tsconfig.json"), &tested, 2, 0);
-        let narrow = Rank::of(&config("tsconfig.build.json"), &[], 1, 0);
+        let broad = Rank::of(&config("tsconfig.json"), &tested, 2, 0, 0);
+        let narrow = Rank::of(&config("tsconfig.build.json"), &[], 1, 0, 0);
         assert!(broad > narrow);
         // Reaching as many, the one with fewer tests, then `tsconfig.json`.
-        assert!(Rank::of(&config("tsconfig.build.json"), &[], 2, 0) > broad);
-        assert!(Rank::of(&config("tsconfig.json"), &[], 1, 0) > narrow);
+        assert!(Rank::of(&config("tsconfig.build.json"), &[], 2, 0, 0) > broad);
+        assert!(Rank::of(&config("tsconfig.json"), &[], 1, 0, 0) > narrow);
     }
 
     #[test]
     fn leaving_fewer_self_imports_unresolved_outranks_reaching_more_and_fewer_tests() {
         let files = ["src/index.ts".to_owned(), "src/index.test.ts".to_owned()];
         let covered: Vec<&String> = files.iter().collect();
-        let unmapped = Rank::of(&config("tsconfig.benchmark.json"), &covered[..1], 2, 1);
-        assert!(Rank::of(&config("tsconfig.json"), &covered, 1, 0) > unmapped);
+        let unmapped = Rank::of(&config("tsconfig.benchmark.json"), &covered[..1], 2, 1, 0);
+        assert!(Rank::of(&config("tsconfig.json"), &covered, 1, 0, 0) > unmapped);
         // One that reaches no entry point never wins by resolving more.
-        assert!(Rank::of(&config("tsconfig.json"), &[], 0, 0) < unmapped);
+        assert!(Rank::of(&config("tsconfig.json"), &[], 0, 0, 0) < unmapped);
+    }
+
+    #[test]
+    fn needing_fewer_builds_outranks_fewer_tests_but_not_reaching_more_or_resolving_more() {
+        let files = ["src/index.ts".to_owned(), "src/index.test.ts".to_owned()];
+        let covered: Vec<&String> = files.iter().collect();
+        let build = Rank::of(&config("tsconfig.build.json"), &covered[..1], 2, 0, 1);
+        let mapped = Rank::of(&config("tsconfig.json"), &covered, 2, 0, 0);
+        assert!(mapped > build);
+        assert!(Rank::of(&config("tsconfig.json"), &covered, 1, 0, 0) < build);
+        assert!(Rank::of(&config("tsconfig.json"), &covered, 2, 1, 0) < build);
     }
 
     #[test]
     fn a_tie_goes_to_the_path_that_sorts_first() {
-        let rank = Rank::of(&config("b/tsconfig.json"), &[], 1, 0);
+        let rank = Rank::of(&config("b/tsconfig.json"), &[], 1, 0, 0);
         let chosen = best([(rank, config("b/tsconfig.json"), 'b'), (rank, config("a/tsconfig.json"), 'a')]);
         assert_eq!(
             chosen.map(|(config, worked)| (config.path, worked)),

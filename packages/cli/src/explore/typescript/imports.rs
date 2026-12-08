@@ -101,8 +101,8 @@ pub(super) struct Imports {
     pub unbuilt: Vec<String>,
 }
 
-/// What each TypeScript source (among `files`) of the package in `directory` imports, at most [`MOST_READ`] of them;
-/// `listed` are the committed files.
+/// What each TypeScript source (among `files`) of the package in `directory` imports, at most [`MOST_READ`] of them,
+/// never an installed package's (under [`INSTALLED`]); `listed` are the committed files.
 pub(super) fn package_imports(
     project: &Path,
     files: &[String],
@@ -113,7 +113,7 @@ pub(super) fn package_imports(
     files
         .iter()
         .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
-        .filter(|file| tsconfig::source(file))
+        .filter(|file| tsconfig::source(file) && !file.split('/').any(|part| part == INSTALLED))
         .take(MOST_READ)
         .filter_map(|file| {
             let text = std::fs::read_to_string(project.join(file)).ok()?;
@@ -147,6 +147,9 @@ pub(super) fn package_imports(
 
 /// Source files read for their imports at most.
 const MOST_READ: usize = 2_000;
+
+/// The directory installed packages are in, whose sources are none of the package's own.
+const INSTALLED: &str = "node_modules";
 
 /// A module specifier a file imports, exports from or requires.
 static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {

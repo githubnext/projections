@@ -36,6 +36,16 @@ pub(super) struct Package<'a> {
     pub version: [u32; 3],
 }
 
+/// What choosing a package's tsconfig reads beyond the files detection lists.
+pub(super) struct Program<'a> {
+    /// Every file Git lists, those in directories detection skips by name (`vendor`, `test`) too: the compiler
+    /// resolves the package's imports to them as to any other.
+    pub files: &'a [String],
+    pub listed: &'a BTreeSet<&'a str>,
+    /// How many of the repository's other packages the package, read with the tsconfig at a path, needs built first.
+    pub builds: &'a dyn Fn(&str) -> usize,
+}
+
 /// Where an export's source was found.
 struct Sources {
     files: Vec<String>,
@@ -218,15 +228,15 @@ fn need(message: String) -> Value {
 }
 
 /// The tsconfig a package's proposal reads, as [`choice`] chooses it, and its entry points when the extractor wouldn't
-/// find them in its program by itself.
-pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
+/// find them in its program by itself; `program` is what the compiler resolves its imports among.
+pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package, program: &Program) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
         .exports
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let imports = super::imports::package_imports(project, files, listed, package.directory);
+    let imports = super::imports::package_imports(project, program.files, program.listed, package.directory);
     let evaluate = |config: Tsconfig| {
         let covered = config.covers(files);
         let found: Vec<Sources> = fixed
@@ -250,8 +260,13 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
         );
-        let unresolved = choice::unresolved(&config, &imports, listed, entry_sources);
-        (Rank::of(&config, &covered, reached, unresolved), config, (found, expanded, covered))
+        let unresolved = choice::unresolved(&config, &imports, program.listed, entry_sources);
+        let builds = (program.builds)(&config.path);
+        (
+            Rank::of(&config, &covered, reached, unresolved, builds),
+            config,
+            (found, expanded, covered),
+        )
     };
     let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
         .into_iter()

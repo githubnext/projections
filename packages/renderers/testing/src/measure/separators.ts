@@ -29,15 +29,22 @@ export function loneSeparators(root: Element, textNodes: (element: Element) => T
     const text = shown.map(node => node.data).join('')
     const at = {element: describe(item), text: `${text.trimEnd().slice(-separatorContext)}|${mark.textContent}`}
     if (own.top > before.top + before.height / 2) return [at]
-    // A value cut short (an ellipsis) ends where the box that cuts it does: its hidden characters have no place.
-    let valueEnd = before.right
+    // The value's last character, or, where a box cuts the value short (an ellipsis), that box's edge on its side: its
+    // hidden characters have no place.
+    let [valueStart, valueEnd] = [before.left, before.right]
     for (let box = last.parentElement; box && box !== item; box = box.parentElement) {
       if (getComputedStyle(box).overflowX !== 'visible' && box.scrollWidth > box.clientWidth + overflowSlack) {
-        valueEnd = box.getBoundingClientRect().right
+        const {left, right} = box.getBoundingClientRect()
+        // Both ends at the cut: the hidden characters may be drawn past it (Blink) or within it (WebKit).
+        if (getComputedStyle(box).direction === 'rtl') [valueStart, valueEnd] = [left, Math.max(valueEnd, left)]
+        else [valueStart, valueEnd] = [Math.min(valueStart, right), right]
         break
       }
     }
-    const apart = own.left - valueEnd
+    // The space between the two, on either side (a list right to left puts the separator on the left), in the item's
+    // own CSS pixels, as its font size is: a list drawn scaled down keeps its gap's proportion to its text.
+    const scale = item instanceof HTMLElement && item.offsetWidth > 0 ? item.getBoundingClientRect().width / item.offsetWidth : 1
+    const apart = Math.max(own.left - valueEnd, valueStart - own.right) / scale
     return apart > Number.parseFloat(getComputedStyle(mark).fontSize) ? [{...at, apart: Math.round(apart)}] : []
   })
 }

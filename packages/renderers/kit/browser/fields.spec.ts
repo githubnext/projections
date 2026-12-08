@@ -57,7 +57,7 @@ test("a field's list of selectable items starts on its name's line", async ({pag
   await target.evaluate(() => document.fonts.ready)
   expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
   // Its separator follows its last character, in the button, on its last line.
-  expect(await target.locator('.pk-value-select > .pk-value-separator').count()).toBeGreaterThan(0)
+  expect(await target.locator('.pk-value-select .pk-value-separator').count()).toBeGreaterThan(0)
   expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
 })
 

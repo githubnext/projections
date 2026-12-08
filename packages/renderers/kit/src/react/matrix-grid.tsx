@@ -1,6 +1,6 @@
 // A grid over two axes (a matrix's runs by OS and compiler, flags by environment): headings on each axis once, and in
 // each cell only what its headings don't say, by default a mark that one exists there.
-import type {ReactNode} from 'react'
+import {isValidElement, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {memberMark} from './changed-value.js'
@@ -48,6 +48,12 @@ export interface MatrixCell {
  */
 const shows = (content: unknown): boolean =>
   Array.isArray(content) ? content.some(shows) : content !== undefined && content !== null && typeof content !== 'boolean' && content !== ''
+
+/** Whether a cell's content is one label of the renderer's own (an element with the class `pk-label`) and nothing else. */
+const labelOnly = (content: unknown): boolean =>
+  isValidElement<{className?: unknown}>(content) &&
+  typeof content.props.className === 'string' &&
+  content.props.className.split(/\s+/u).includes('pk-label')
 
 const change = (value: ChangeClassification | undefined) => (value !== undefined && value !== 'unchanged' ? {'data-change': value} : {})
 
@@ -133,7 +139,11 @@ export function MatrixGrid({
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >
-          {content && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
+          {content && (
+            <span className="pk-matrix-content pk-diff-text" data-label-only={labelOnly(found.content) ? '' : undefined}>
+              {found.content}
+            </span>
+          )}
           <span className="sr-only">
             {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
             {found.title ?? (content ? '' : present)}

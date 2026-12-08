@@ -14,12 +14,13 @@ declare global {
   var textBreaks: () => ReturnType<typeof wordBreaks>
 }
 
-const names = ['closed', 'closedAt', 'closedByPullRequestsReferences', 'comments', 'createdAt']
+// A camelCase name that wraps, and one word too long for the card, set whole and cut with an ellipsis.
+const names = ['closed', 'closedAt', 'closedByPullRequestsReferences', 'comments', 'payloadwithoutanybreakopportunity', 'createdAt']
 const items = (prefix: string, changed: boolean, selectable: boolean): ValueItem[] =>
   names.map(name => ({
     key: name,
     label: name,
-    ...(changed && name.startsWith('closedBy') ? {change: 'added' as const} : {}),
+    ...(changed && (name.startsWith('closedBy') || name.startsWith('payload')) ? {change: 'added' as const} : {}),
     ...(selectable ? {entityId: `${prefix}:${name}`} : {}),
   }))
 

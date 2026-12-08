@@ -1,5 +1,5 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Children, Fragment, type ReactNode} from 'react'
+import {Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode} from 'react'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -109,12 +109,22 @@ export function breakable(value: ReactNode, suffix?: ReactNode): ReactNode {
   return typeof value === 'string' ? <BreakableText text={value} {...(suffix !== undefined ? {suffix} : {})} /> : value
 }
 
+/** Each string in `children`, at its top level or in a fragment there, as data text (`breakable`). */
+function breakableStrings(children: ReactNode): ReactNode {
+  if (typeof children === 'string') return breakable(children)
+  return Children.map(children, child =>
+    isValidElement<{children?: ReactNode}>(child) && child.type === Fragment
+      ? cloneElement(child as ReactElement<{children?: ReactNode}>, {}, breakableStrings(child.props.children))
+      : breakable(child),
+  )
+}
+
 /**
- * Content in a component's font (`font`): set as code, each string in it, at its top level, is data text that wraps
- * only between its words (`breakable`), as an `Identifier` among it does, so the text around an identifier never breaks
- * inside a word where its box allows breaking anywhere; in words, or anything other than a string, it is drawn as it is.
+ * Content in a component's font (`font`): set as code, each string in it, at its top level or in a fragment there, is
+ * data text that wraps only between its words (`breakable`), as an `Identifier` among it does, so the text around an
+ * identifier never breaks inside a word where its box allows breaking anywhere. Elements are drawn as they are, and so
+ * is content in words.
  */
 export function inFont(children: ReactNode, font: 'text' | 'code'): ReactNode {
-  if (font !== 'code') return children
-  return typeof children === 'string' ? breakable(children) : Children.map(children, child => breakable(child))
+  return font === 'code' ? breakableStrings(children) : children
 }

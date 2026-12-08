@@ -45,13 +45,18 @@ test("a list's separator stays straight after a value that wraps, selectable or 
   for (const emphasis of [1, 0]) {
     await target.evaluate(shown => globalThis.showValueLists(shown), emphasis)
     await target.evaluate(() => document.fonts.ready)
-    // The long name wraps in every card, so its separator follows a value's second line.
-    const lines = await target
-      .locator('.pk-value-item')
-      .evaluateAll(items =>
-        items.filter(item => item.textContent.includes('closedByPullRequestsReferences')).map(item => item.getClientRects().length),
-      )
-    expect(lines).toHaveLength(3)
+    // The long name wraps in every card, so its separator follows a value's second line: its text's lines, measured.
+    const lines = await target.locator('.pk-value-item').evaluateAll(items =>
+      items
+        .filter(item => item.textContent.includes('closedByPullRequestsReferences'))
+        .map(item => {
+          const range = document.createRange()
+          range.selectNodeContents(item)
+          return new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top))).size
+        }),
+    )
+    expect(lines, `emphasis ${emphasis}`).toHaveLength(3)
+    for (const count of lines) expect(count, `emphasis ${emphasis}`).toBeGreaterThan(1)
     expect(await target.evaluate(() => globalThis.textBreaks()), `emphasis ${emphasis}`).toEqual([])
   }
 })
@@ -59,15 +64,21 @@ test("a list's separator stays straight after a value that wraps, selectable or 
 test('the text-breaks probe finds a separator set apart from its value on its line', async ({page: target}) => {
   await target.setContent(await valueListPage())
   await target.evaluate(() => globalThis.showValueLists(1))
-  // A separator after a box as wide as the line, as one after a button that wraps was.
+  // A separator after a box as wide as the line, as one after a button that wraps was: left to right, right to left
+  // (the separator on the value's left), and drawn at a tenth of its size, its gap less than its font size on screen.
   await target.locator('.pk').evaluate(root => {
+    const list = (word: string, attributes = 'style="width:200px"') =>
+      `<div ${attributes}><ul class="pk-value-list" data-separator="comma"><li class="pk-value-item" style="display:flex"><span style="flex:1">${word}</span><span class="pk-value-separator">,</span></li><li class="pk-value-item">x</li></ul></div>`
     const fixture = document.createElement('div')
-    fixture.style.width = '200px'
-    fixture.innerHTML = `<ul class="pk-value-list" data-separator="comma"><li class="pk-value-item" style="display:flex"><span style="flex:1">References</span><span class="pk-value-separator">,</span></li><li class="pk-value-item">x</li></ul>`
+    fixture.innerHTML = [
+      list('References'),
+      list('Mentions', 'dir="rtl" style="width:200px"'),
+      list('Reviews', 'style="width:200px;transform:scale(0.1);transform-origin:0 0"'),
+    ].join('')
     root.prepend(fixture)
   })
   const found = await target.evaluate(() => globalThis.textBreaks())
-  expect(found).toEqual([expect.objectContaining({text: 'References|,', apart: expect.any(Number)})])
+  expect(found).toEqual(['References|,', 'Mentions|,', 'Reviews|,'].map(text => expect.objectContaining({text, apart: expect.any(Number)})))
 })
 
 test("a card's subtitle in the code font breaks only between words", async ({page: target}) => {

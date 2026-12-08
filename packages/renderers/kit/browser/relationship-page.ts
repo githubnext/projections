@@ -1,7 +1,7 @@
 // The relationship page's script (relationships.spec.ts bundles it): a card in a `CardGrid` whose relationships are
 // flags, added ones drawn on three lines (its name and type, its usage and its status; the second in a span) beside
 // one-line ones.
-import {createElement as h} from 'react'
+import {createElement as h, Fragment} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {ChangeStatus, Identifier} from '../src/react/components.js'
@@ -73,6 +73,20 @@ globalThis.showRelationships = (emphasis, changes = false) => {
               }),
             )
           : []),
+        // A field whose value changed, as text rather than pills: one line, its label trimmed to its capitals.
+        ...(changes
+          ? [
+              h(RelationshipItem, {
+                key: 'timeout',
+                id: 'timeout',
+                selected: false,
+                onSelect: () => undefined,
+                mark: {status: 'modified'},
+                emphasis,
+                children: ['timeout: ', h(ValueChange, {key: 'value', variant: 'text', before: '30s', after: '60s'})],
+              }),
+            ]
+          : []),
         // A transition in the code font: its kind as an identifier, then its target's label as plain text.
         ...(changes
           ? [
@@ -83,6 +97,15 @@ globalThis.showRelationships = (emphasis, changes = false) => {
                 onSelect: () => undefined,
                 font: 'code',
                 children: [h(Identifier, {key: 'kind', children: 'leaves'}), ' → ', 'AccountSession#authenticate_user'],
+              }),
+              // The same, its label in a fragment.
+              h(RelationshipItem, {
+                key: 'transition-fragment',
+                id: 'transition-fragment',
+                selected: false,
+                onSelect: () => undefined,
+                font: 'code',
+                children: h(Fragment, null, h(Identifier, null, 'enters'), ' → AccountSession#deauthenticate_user'),
               }),
             ]
           : []),

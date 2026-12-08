@@ -101,8 +101,10 @@
  * A label holding a value change (`ValueChange`) holds its pills, each a label centring its own text: it keeps its
  * lines' own boxes rather than trimming them, so pills on lines of their own, stacked or wrapped, are inside it and
  * nothing around it clips them. It applies to the labels that hold their content on lines of their own: a chip's
- * (`Chip`, `ValueList display="chips"`) and a relationship's (`RelationshipItem`). A group's meta sets its change on
- * the band's one line instead (layout.css).
+ * (`Chip`, `ValueList display="chips"`) and a relationship's (`RelationshipItem`). A relationship's change as text
+ * (`variant="text"`, `ValueText`) takes it too: its marks' inline boxes are taller than a trimmed label in WebKit, which
+ * the relationship's row would clip, and the line box centres its text as well as the trim does. A group's meta sets
+ * its change on the band's one line instead (layout.css).
  */
 .pk :is(.pk-chip-label, .pk-relationship > button > .pk-label).pk-label:has(> .pk-value-change) {
   text-box: none;

@@ -310,3 +310,14 @@ test('a value a modified row gains, its column giving an empty string before, is
     /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label"><span class="pk-breakable">instagram_<span class="pk-wbr"><\/span>login<\/span><\/span><\/ins>/u,
   )
 })
+
+test("a cell's own text is a label; a column's rendered content keeps its own lines", () => {
+  const rendered = [
+    ...columns.slice(0, 1),
+    {id: 'owner', label: 'Owner', value: item => item.owner, render: item => createElement('div', {className: 'owner'}, item.owner)},
+  ]
+  const markup = table({columns: rendered, progress: 1})
+  assert.match(markup, /<span class="pk-table-text pk-label">/u)
+  assert.match(markup, /<span class="pk-table-text"><div class="owner">/u)
+  assert.match(markup, /<span class="pk-table-reserve-other" aria-hidden="true"><div class="owner">/u)
+})

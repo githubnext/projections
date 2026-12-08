@@ -123,7 +123,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
@@ -377,4 +377,18 @@ test('an empty value list item keeps its separator', () => {
     }),
   )
   assert.equal(plain(markup), ',b')
+})
+
+test("a list's separator is marked as context, so checks comparing an item across revisions leave it out", () => {
+  const markup = html(
+    createElement(ValueList, {
+      label: 'x',
+      items: [
+        {key: 'a', label: 'a', entityId: 'a'},
+        {key: 'b', label: 'b'},
+      ],
+      onSelect: () => undefined,
+    }),
+  )
+  assert.match(markup, /<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span>/u)
 })

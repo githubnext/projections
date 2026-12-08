@@ -1206,6 +1206,51 @@ test('the projection step writes each verification beside its extraction, annota
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
 })
 
+test('a violation is annotated on the code its evidence cites, so it shows in the diff', async () => {
+  const {verificationAnnotations} = await import('../src/verification.mjs')
+  const violation = (message, evidence) => ({message, evidence: {relationships: [], ...evidence}})
+  const document = {
+    rules: {path: 'service/.github/projections/api-usage.rules.yaml'},
+    results: [
+      {
+        rule: 'no-okhttp',
+        enforcement: 'fail',
+        violations: [
+          // The relationship cites nothing, so its source file's entity does, with the line.
+          violation('Probe uses okhttp3', {relationships: ['uses:probe'], entities: ['source:probe', 'package:okhttp3']}),
+          violation('Client uses okhttp3', {entities: ['source:client']}),
+          // Evidence outside the repository, or none, leaves it on the rules file.
+          violation('Escape uses okhttp3', {entities: ['source:escape']}),
+          violation('okhttp3 is used', {entities: ['package:okhttp3']}),
+        ],
+      },
+    ],
+  }
+  const extraction = {
+    extraction: {
+      entities: [
+        {id: 'source:probe', evidence: [{kind: 'file', source: 'src/main/java/Probe.java', location: {line: 12}}]},
+        {id: 'source:client', evidence: [{kind: 'file', source: './src/main/java/Client.java'}]},
+        {id: 'source:escape', evidence: [{kind: 'file', source: '../../outside/Escape.java'}]},
+        {id: 'package:okhttp3'},
+      ],
+      relationships: [{id: 'uses:probe'}],
+    },
+  }
+  const manifest = {projections: [{id: 'api-usage', verification: {enforcement: 'fail'}}]}
+  const verifications = new Map([['api-usage', document]])
+  const title = 'title=Rule no-okhttp (api-usage)'
+  const rules = 'file=service/.github/projections/api-usage.rules.yaml'
+  assert.deepEqual(verificationAnnotations(manifest, verifications, new Map([['api-usage', extraction]])), [
+    `::error file=service/src/main/java/Probe.java,line=12,${title}::Probe uses okhttp3`,
+    `::error file=service/src/main/java/Client.java,${title}::Client uses okhttp3`,
+    `::error ${rules},${title}::Escape uses okhttp3`,
+    `::error ${rules},${title}::okhttp3 is used`,
+  ])
+  // Without the extraction, every violation stays on the rules file.
+  assert.ok(verificationAnnotations(manifest, verifications).every(line => line.startsWith(`::error ${rules},`)))
+})
+
 test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {
   const action = await import('../src/verification.mjs')
   const shared = await import('@githubnext/projections-schemas')

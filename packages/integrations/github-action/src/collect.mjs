@@ -76,7 +76,14 @@ for (const projection of manifest.projections) {
     verifications.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.verification.path), 'utf8')))
   }
 }
-for (const line of verificationAnnotations(manifest, verifications)) console.log(line)
+// A failing rule's violations are annotated on the code its extraction's evidence cites, so they show in the diff.
+const extractions = new Map()
+for (const projection of manifest.projections) {
+  if (projection.path && verifications.has(projection.id) && verifications.get(projection.id).enforcement !== 'pass') {
+    extractions.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.path), 'utf8')))
+  }
+}
+for (const line of verificationAnnotations(manifest, verifications, extractions)) console.log(line)
 output('directory', directory)
 output('verification-failed', failedVerifications(manifest))
 output('manifest', path.join(directory, artifactManifest))

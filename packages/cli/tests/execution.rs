@@ -1806,6 +1806,37 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
     );
 }
 
+#[test]
+fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
+    let (repository, _) = with_build_outputs();
+    let root = repository.path();
+    let report = root.join("ignored/report.txt");
+    let written_earlier = |path: &Path| {
+        let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        fs::File::options().write(true).open(path).unwrap().set_modified(earlier).unwrap();
+    };
+    // Written before a commit, which records the working tree, they're current.
+    written_earlier(&report);
+    fs::write(root.join("file.txt"), "second").unwrap();
+    commit(root);
+    repository.runner().show("outputs", "working-tree", None).unwrap();
+    // Checking out another commit replaces the tracked files but leaves the ignored output.
+    git(root, &["checkout", "--quiet", "HEAD~1"]);
+    for revision in ["working-tree", "HEAD"] {
+        let message = format!("{:#}", repository.runner().show("outputs", revision, None).unwrap_err());
+        assert!(
+            message.contains(
+                "may be another revision's: the newest, ignored/report.txt, was written before HEAD last moved (checkout: moving from"
+            ),
+            "{message}"
+        );
+        assert!(message.contains("Run the step that produces them again"), "{message}");
+    }
+    // Produced again, they're the checkout's own.
+    fs::write(&report, "rebuilt").unwrap();
+    repository.runner().show("outputs", "working-tree", None).unwrap();
+}
+
 fn sha256(text: &str) -> String {
     use sha2::Digest;
     format!("{:x}", sha2::Sha256::digest(text.as_bytes()))

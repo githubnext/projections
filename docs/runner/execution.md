@@ -444,6 +444,16 @@ a projection whose build outputs the job didn't produce as
 reuses the extraction a commit's CI run made in place, and says when CI hasn't
 produced it.
 
+In place, the files must also be the checkout's own. Git leaves ignored files
+alone when it checks out another commit, so build output written before then was
+produced from another revision's files: tables built at a pull request's head,
+say, still on disk after checking out its base. When the newest file the globs
+match was written before `HEAD` last moved to other files (a checkout, switch,
+reset, merge, rebase or pull in its reflog; a commit doesn't count, since it
+records the working tree rather than replacing it), the extraction fails, naming
+the file and the move, instead of reading them as this revision's. Run the step
+that produces them again, and extract after it.
+
 The files a run reads go to the extractor in `repository.buildOutputs`, and the
 SDKs list them with the revision's other files. They're recorded, with their
 SHA-256 digests, in `provenance.execution.buildOutputs`, so the extraction says

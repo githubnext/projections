@@ -17,6 +17,16 @@ use super::{Runner, effective_scope, placement::Placement, revision::Revision, s
 /// The most files a definition's build outputs may match.
 const MAX_FILES: usize = 10_000;
 
+/// How many of HEAD's newest reflog entries are read looking for its last
+/// move ([`last_move`]); a checkout with more commits than that since is not
+/// judged.
+const REFLOG_ENTRIES: &str = "1000";
+
+/// How a reflog message of a commit starts (`commit`, `commit (amend)`,
+/// `commit (merge)`, `commit (initial)`): it records the working tree rather
+/// than replacing its files.
+const COMMIT: &str = "commit";
+
 /// A definition's build outputs couldn't be found where it was extracted, so
 /// the extractor didn't run: an extraction without them would describe a
 /// revision that doesn't exist, not this one.
@@ -167,7 +177,69 @@ pub(super) fn copy_into(from: &Path, to: &Path, outputs: &[Value]) -> Result<()>
     Ok(())
 }
 
+/// HEAD's last move to other files, from its reflog (`git reflog show
+/// --date=unix --format=%gd%x09%gs`, newest first): when, in seconds since the
+/// epoch, and the reflog's message, such as `checkout: moving from feature to
+/// main`. A checkout, switch, reset, merge, rebase or pull replaces the working
+/// tree's files with another commit's; a commit ([`COMMIT`]) records them, so
+/// it's skipped. `None` when the reflog records no such move.
+fn last_move(reflog: &str) -> Option<(u64, &str)> {
+    reflog.lines().find_map(|line| {
+        let (selector, message) = line.split_once('\t')?;
+        if message.starts_with(COMMIT) {
+            return None;
+        }
+        let seconds = selector.rsplit_once("@{")?.1.strip_suffix('}')?.parse().ok()?;
+        Some((seconds, message))
+    })
+}
+
+/// The newest of `files` under `root` and when it was last written, in
+/// seconds since the epoch; `None` for none.
+fn newest_written<'a>(root: &Path, files: &'a [String]) -> Result<Option<(&'a str, u64)>> {
+    let mut newest = None;
+    for file in files {
+        let written = std::fs::metadata(root.join(file))?
+            .modified()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        if newest.is_none_or(|(_, seconds)| written > seconds) {
+            newest = Some((file.as_str(), written));
+        }
+    }
+    Ok(newest)
+}
+
 impl Runner {
+    /// Fails when the build outputs `files` in the checkout `root`, extracted
+    /// in place, are older than its files: when the newest of them was written
+    /// before HEAD last moved to other files ([`last_move`]). Git leaves
+    /// ignored build output alone when it checks out another commit, so output
+    /// a build wrote before then was produced from another revision's files (a
+    /// pull request's head's, say, read after checking out its base), and
+    /// reading it as this revision's would show that revision instead, with no
+    /// sign of it. A checkout whose HEAD has no reflog isn't judged.
+    fn current_build_outputs(&self, root: &Path, revision: &str, files: &[String]) -> Result<()> {
+        let Some((newest, written)) = newest_written(root, files)? else {
+            return Ok(());
+        };
+        let Ok(reflog) = self.git_text(
+            root,
+            &["reflog", "show", "--date=unix", "--format=%gd%x09%gs", "-n", REFLOG_ENTRIES, "HEAD"],
+        ) else {
+            return Ok(());
+        };
+        let Some((moved, message)) = last_move(&reflog) else {
+            return Ok(());
+        };
+        if written >= moved {
+            return Ok(());
+        }
+        bail!(
+            "Build outputs at {revision} may be another revision's: the newest, {newest}, was written before HEAD last moved ({message}), so they were produced from other files than the ones checked out now. Run the step that produces them again before extracting"
+        );
+    }
+
     /// The build outputs a placed extractor is given, `{path, sha256}` each, or
     /// [`BuildOutputsUnavailable`] when a declared glob matches nothing where it
     /// runs. They're looked for in the checkout extracted in place, and in a
@@ -209,6 +281,9 @@ impl Runner {
                 missing.join(", ")
             )));
         }
+        if placement.mode == "in-place" {
+            self.current_build_outputs(&root, &revision, &files)?;
+        }
         if let Some(scope) = effective_scope(definition)
             && let Some(outside) = files.iter().find(|file| !projections_extractor_sdk::within(&scope, file))
         {
@@ -229,6 +304,14 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_move_skips_commits_which_record_the_working_tree() {
+        let reflog = "HEAD@{1700000300}\tcommit (amend): Fix\nHEAD@{1700000200}\tcommit: Change\nHEAD@{1700000100}\tcheckout: moving from feature to main\nHEAD@{1700000000}\tcommit (initial): First";
+        assert_eq!(last_move(reflog), Some((1_700_000_100, "checkout: moving from feature to main")));
+        assert_eq!(last_move("HEAD@{1700000000}\tcommit (initial): First"), None);
+        assert_eq!(last_move(""), None);
+    }
 
     #[test]
     fn a_glob_is_walked_from_its_literal_directory() {

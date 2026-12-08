@@ -97,6 +97,7 @@ export function layoutStates(
     ranks,
     need,
     floor: openingFloorPx / (chrome ?? defaultChrome).smallestText,
+    selfLoops: links && models.some(model => model.links.some(link => link.dependent === link.principal)),
     lanes: sharing =>
       !links
         ? 0

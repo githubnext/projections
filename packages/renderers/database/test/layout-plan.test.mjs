@@ -4,6 +4,7 @@ import {mkdtempSync, readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {comparisonModel, extractionModel, scheduleSteps} from '@githubnext/projections-renderer-kit'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
@@ -16,10 +17,17 @@ import {analyse} from '../node_modules/.cache/test/diff-states.js'
 import {createTextSizer, defaultChrome} from '../node_modules/.cache/test/text.js'
 import {wrapRanks} from '../node_modules/.cache/test/wrapped-ranks.js'
 import {raisedLinks} from '../node_modules/.cache/test/links-view.js'
+import {selfLoopRoom} from '../node_modules/.cache/test/links.js'
 
 const floor = openingFloorPx / defaultChrome.smallestText
 // Lanes a link each, and lanes a target row each (fewer, or as many).
-const demand = (ranks, lanes, targets = lanes) => ({ranks, need: 0, lanes: sharing => (sharing === 'link' ? lanes : targets), floor})
+const demand = (ranks, lanes, targets = lanes) => ({
+  ranks,
+  need: 0,
+  lanes: sharing => (sharing === 'link' ? lanes : targets),
+  floor,
+  selfLoops: false,
+})
 
 test('the layout plan: ranked columns where the ranks fit, a stack while its lanes are no wider than its cards, else wrapped ranks', () => {
   assert.equal(layoutPlan(1280, demand(4, 30)).mode, 'columns')
@@ -42,6 +50,8 @@ test('the layout plan: ranked columns where the ranks fit, a stack while its lan
   assert.ok(wrapped.room * floor <= 1280 && (wrapped.room + 1) * floor > 1280)
   // A frame where text needs no floor: its own width.
   assert.equal(wrappedRoom(588, 0), 588)
+  // A self-loop's room, which the frame adds right of the cards, is kept out of the grid's.
+  assert.equal(layoutPlan(1280, {...demand(7, 100, 60), selfLoops: true}).room, wrappedRoom(1280, floor) - selfLoopRoom)
   // Without links, a stack has no gutter.
   assert.equal(layoutPlan(1280, demand(7, 0)).mode, 'stack')
 })
@@ -50,7 +60,8 @@ const read = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`,
 /** A schema from make-large-schema.mjs (deterministic), too large to check in: a hundred-odd tables that wrap. */
 const generated = (...args) => {
   const out = join(mkdtempSync(join(tmpdir(), 'large-schema-')), 'schema.json')
-  execFileSync(process.execPath, [new URL('../fixtures/make-large-schema.mjs', import.meta.url).pathname, ...args, '--out', out])
+  const script = fileURLToPath(new URL('../fixtures/make-large-schema.mjs', import.meta.url))
+  execFileSync(process.execPath, [script, ...args, '--out', pathToFileURL(out).href])
   return JSON.parse(readFileSync(out, 'utf8'))
 }
 const hundred = generated('--tables', '100')
@@ -113,6 +124,36 @@ test('a hovered key on a shared trunk is drawn again over the keys it shares it 
     ),
   )
   assert.deepEqual(raisedLinks(frame.links, {hoveredId: null, selectedId: null}), [])
+  // A selected column's links are raised, as its selection paints them, under a hovered link.
+  const column = frame.links.find(link => link.relationship === hovered).dependentColumn
+  const selected = raisedLinks(frame.links, {hoveredId: 'relation:users_organization_id_fkey', selectedId: column})
+  assert.ok(selected.some(link => link.dependentColumn === column))
+  assert.equal(selected.at(-1).relationship, 'relation:users_organization_id_fkey')
+})
+
+test('a wrapped grid with a self-loop leaves the loop its room: the frame is no wider than the stage at the floor', () => {
+  // A hundred and fifty tables in twelve ranks wrap; a large smallest text (a low floor) gives the grid room to wrap
+  // into more columns than its ranks, and a frame whose room is a few pixels wider than the widest grid that fits.
+  const schema = generated('--tables', '150')
+  schema.relationships.push({
+    id: 'relation:users_mentor_id_fkey',
+    kind: 'relation',
+    from: 'table:users',
+    to: 'table:users',
+    data: {columns: ['organization_id'], principalColumns: ['id'], name: 'users_mentor_id_fkey'},
+  })
+  const chrome = {...defaultChrome, smallestText: 40}
+  const low = openingFloorPx / chrome.smallestText
+  const model = extractionModel(schema)
+  const unbounded = createDatabaseDiff(model, {available: 1, chrome}).layout
+  const columns = new Set([...unbounded.tables.values()].map(box => box.x)).size
+  const width = count => count * (unbounded.cardWidth + schemaMetrics.rankGap) - schemaMetrics.rankGap
+  // Room for the grid one column short of what the frame's own room gives, and half a self-loop's room to spare.
+  const available = Math.ceil((width(columns + 2) + selfLoopRoom / 2) * low)
+  const {frame, layout} = createDatabaseDiff(model, {available, chrome})
+  assert.equal(layout.mode, 'columns')
+  assert.ok(new Set([...layout.tables.values()].map(box => box.x)).size > columns, 'the grid wraps into more columns than its ranks')
+  assert.ok(frame.width * low <= available, `${frame.width} × ${low} in ${available}`)
 })
 
 test('a wrapped grid is no wider than its room, wrapping up to it, and its ranks side by side where they are wider', () => {

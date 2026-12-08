@@ -1,5 +1,6 @@
 // The schema layout's mode policy: which arrangement a schema takes at the frame's width, and how wide its cards are.
 import {schemaMetrics} from './schema.js'
+import {selfLoopRoom} from './links.js'
 import type {LaneSharing} from './stack-layout.js'
 
 /** How a schema's cards are arranged (`layoutPlan`), and how wide they are. */
@@ -24,6 +25,8 @@ export interface LayoutDemand {
    * the view opens no smaller, however much fitting would shrink it (`useOpeningFloor`).
    */
   floor: number
+  /** Whether a drawn link references its own table in any stage: a self-loop takes `selfLoopRoom` right of the cards. */
+  selfLoops: boolean
 }
 
 /**
@@ -80,10 +83,12 @@ export function wrappedCardWidth(need: number): number {
  * The widest a wrapped grid may be: as wide as the frame shows at the opening floor (`LayoutDemand.floor`). A wrapped
  * schema is too large to fit any stage with its text readable, so it opens at that floor; no wider than this, it opens
  * across the frame and scrolls only down, never sideways, however narrow the frame. The frame's whole width when the
- * floor is no scale at all.
+ * floor is no scale at all. A self-loop's room (`selfLoopRoom`), which the frame adds right of the cards, is kept out
+ * of it when the schema draws one.
  */
-export function wrappedRoom(available: number, floor: number): number {
-  return floor > 0 ? Math.floor(available / floor) : available
+export function wrappedRoom(available: number, floor: number, selfLoops = false): number {
+  const frame = floor > 0 ? Math.floor(available / floor) : available
+  return Math.max(0, frame - (selfLoops ? selfLoopRoom : 0))
 }
 
 /** The lane sharings a stack tries, in order (`layoutPlan`): a lane for each link first, then one for each target row. */
@@ -110,5 +115,5 @@ export function layoutPlan(available: number, demand: LayoutDemand): LayoutPlan 
     const cardWidth = stackCardWidth(available, gutter, demand.need)
     if (stackServes(gutter, cardWidth)) return {mode: 'stack', cardWidth, gutter, sharing}
   }
-  return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need), room: wrappedRoom(available, demand.floor)}
+  return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need), room: wrappedRoom(available, demand.floor, demand.selfLoops)}
 }

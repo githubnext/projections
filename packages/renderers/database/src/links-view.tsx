@@ -37,30 +37,43 @@ function linkPaint(link: FrameLink, props: RendererProps) {
 
 /**
  * The links drawn again over the others (the kit's `raisedEdges`), so each is traced whole however many share its
- * route: a hovered or selected table's, then the hovered or selected link. A stack's links to one row share a trunk
- * (`LaneSharing`), where a hovered link drawn in its turn would lie under the ones drawn after it.
+ * route: those with a hovered or selected end, then the hovered or selected link. A link's end is its column when
+ * that column is the hovered or selected item (`linkPaint` marks a selected column's links), else its table. A stack's
+ * links to one row share a trunk (`LaneSharing`), where a hovered link drawn in its turn would lie under the ones drawn
+ * after it.
  */
-export function raisedLinks(links: readonly FrameLink[], props: RendererProps): FrameLink[] {
-  return raisedEdges(links, link => ({key: link.key, id: link.relationship, fromId: link.dependent, toId: link.principal}), [
-    props.hoveredId,
-    props.selectedId,
-  ])
+export function raisedLinks(links: readonly FrameLink[], props: Pick<RendererProps, 'hoveredId' | 'selectedId'>): FrameLink[] {
+  const ringed = [props.hoveredId, props.selectedId]
+  const end = (table: string, column: string | undefined) => (column !== undefined && ringed.includes(column) ? column : table)
+  return raisedEdges(
+    links,
+    link => ({
+      key: link.key,
+      id: link.relationship,
+      fromId: end(link.dependent, link.dependentColumn),
+      toId: end(link.principal, link.principalColumn),
+    }),
+    ringed,
+  )
 }
 
-/** A link's line drawn again over the others (`raisedLinks`): artwork only, ringing with its relationship. */
+/**
+ * A link's line drawn again over the others (`raisedLinks`): artwork only, no target of its own, but its relationship's
+ * element as the original is (`data-entity-id`), so the host's hover, selection and filter mark it as they mark the
+ * original, and a filtered link recedes here too. Its own class (`database-raised-link`): it is a link's copy, not a link.
+ */
 export function RaisedLink({link, props}: {link: FrameLink; props: RendererProps}) {
   const {selected, emphasis, paint} = linkPaint(link, props)
   return (
-    <path
-      className={`database-link${selected ? ' selected' : ''}`}
-      data-projections-edge="line"
-      data-raised-link={link.key}
-      d={linkPath(link)}
-      style={paint}
-      strokeDasharray={linkDash(link, emphasis)}
-      opacity={link.opacity}
-      data-projections-ring-with={link.relationship}
-    />
+    <g opacity={link.opacity} data-raised-link={link.key} {...(isMassFold(link.relationship) ? {} : {'data-entity-id': link.relationship})}>
+      <path
+        className={`database-raised-link${selected ? ' selected' : ''}`}
+        data-projections-edge="line"
+        d={linkPath(link)}
+        style={paint}
+        strokeDasharray={linkDash(link, emphasis)}
+      />
+    </g>
   )
 }
 

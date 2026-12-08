@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test'
+import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {scenarios} from './scenarios.js'
@@ -86,18 +87,29 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
 /** How long a renderer may take to settle to its stage's size before it is measured, ms. */
 const settleMs = 3000
 
-/** What a stage shows of a scenario: its extraction, or its diff and either end of its animation, as declared. */
-function presentations(subject: 'extraction' | 'comparison', modes: readonly string[]) {
+/**
+ * What a stage shows of a scenario: its extraction, or its diff and either end of its comparison, in the modes it
+ * declares (the SDK's default when it declares none). The ends are the animation's, else the held panes of side by side
+ * or swipe, highlighted as a host holds them.
+ */
+function presentations(subject: 'extraction' | 'comparison', declared: readonly ComparisonMode[]) {
   if (subject !== 'comparison') return [{name: 'the extraction', load: {progress: 1}}]
+  const modes = declared.length ? declared : (['animated', 'side-by-side', 'swipe'] as const)
   const diff = modes.includes('diff') ? [{name: 'the diff', load: {comparisonMode: 'diff', progress: 1} as const}] : []
-  const animated = modes.length === 0 || modes.includes('animated')
-  const ends = animated
-    ? [
-        {name: 'Before', load: {comparisonMode: 'animated', progress: 0} as const},
-        {name: 'After', load: {comparisonMode: 'animated', progress: 1} as const},
-      ]
-    : []
-  return [...diff, ...ends]
+  if (modes.includes('animated')) {
+    return [
+      ...diff,
+      {name: 'Before', load: {comparisonMode: 'animated', progress: 0} as const},
+      {name: 'After', load: {comparisonMode: 'animated', progress: 1} as const},
+    ]
+  }
+  const paned = modes.find(mode => mode === 'side-by-side' || mode === 'swipe')
+  if (!paned) return diff
+  return [
+    ...diff,
+    {name: 'Before', load: {comparisonMode: paned, pane: 'before', progress: 0, highlighting: 1} as const},
+    {name: 'After', load: {comparisonMode: paned, pane: 'after', progress: 1, highlighting: 1} as const},
+  ]
 }
 
 for (const {key} of scenarios) {

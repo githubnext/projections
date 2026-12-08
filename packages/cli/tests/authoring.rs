@@ -1852,10 +1852,7 @@ fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("cargo-dependencies has no bookmarks: it failed on 2 of "), "{notes}");
-    assert!(
-        notes.contains("so its signal is partial; it showed no change on the other 1"),
-        "{notes}"
-    );
+    assert!(notes.contains("), and showed no change on the other 1"), "{notes}");
     assert!(!notes.contains("showed no change in"), "{notes}");
 }
 

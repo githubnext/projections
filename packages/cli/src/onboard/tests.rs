@@ -165,7 +165,7 @@ fn a_projection_without_bookmarks_says_why_and_never_calls_a_failure_no_change()
     assert_eq!(
         note(&[failed("a"), failed("b"), cell("c", "unchanged"), cell("d", "unchanged")]).as_deref(),
         Some(
-            "p has no bookmarks: it failed on 2 of the 4 changes sampled (A compatible .NET SDK was not found), so its signal is partial; it showed no change on the other 2"
+            "p has no bookmarks: it failed on 2 of the 4 changes sampled (A compatible .NET SDK was not found), and showed no change on the other 2"
         )
     );
     // Every one failed.

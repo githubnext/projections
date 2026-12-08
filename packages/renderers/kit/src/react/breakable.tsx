@@ -1,5 +1,5 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Fragment, type ReactNode} from 'react'
+import {Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode} from 'react'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -64,7 +64,8 @@ function breaksAfter(text: string, next: string | undefined): boolean {
  * (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
  * that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
  * break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
- * the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment. A line
+ * the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
+ * set whole and cut short where the line is too narrow for both. A line
  * break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
  * collapses white space and still ends the line where text keeps it.
  */
@@ -72,11 +73,13 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
   const segments = textSegments(text)
   const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
   if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
-  // What follows the text and stays on its last line, such as a list's separator: inside a last segment set whole, so
-  // that segment, cut short, leaves it room; else straight after the text.
+  // What follows the text and stays on its last line, such as a list's separator: inside its last segment, set whole
+  // whatever its length, so that segment, cut short where the line is too narrow for both, leaves it room (a short
+  // word and its comma in a narrow column would otherwise run past its edge); else straight after the text.
   const last = segments.at(-1) ?? ''
-  const inside = suffix !== undefined && last.trim().length >= longSegment && last.trimEnd() === last
-  if (segments.length <= 1 && text.trim().length < longSegment) {
+  const inside = suffix !== undefined && last.trim() !== '' && last.trimEnd() === last
+  const whole = (segment: string, index: number) => segment.trim().length >= longSegment || (inside && index === segments.length - 1)
+  if (segments.length <= 1 && !whole(text, 0)) {
     // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
     return (
       <span className="pk-breakable">
@@ -91,7 +94,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
       {keyed(segments, segment => segment).map(([key, segment], index) => (
         <Fragment key={key}>
           {index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />}
-          {segment.trim().length >= longSegment ? (
+          {whole(segment, index) ? (
             <Unbreakable segment={segment} title={text} {...(inside && index === segments.length - 1 ? {suffix} : {})} />
           ) : (
             segment
@@ -107,4 +110,24 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
 /** A value as data text: a string wraps only between its words (`BreakableText`); anything else is drawn as it is. */
 export function breakable(value: ReactNode, suffix?: ReactNode): ReactNode {
   return typeof value === 'string' ? <BreakableText text={value} {...(suffix !== undefined ? {suffix} : {})} /> : value
+}
+
+/** Each string in `children`, at its top level or in a fragment there, as data text (`breakable`). */
+function breakableStrings(children: ReactNode): ReactNode {
+  if (typeof children === 'string') return breakable(children)
+  return Children.map(children, child =>
+    isValidElement<{children?: ReactNode}>(child) && child.type === Fragment
+      ? cloneElement(child as ReactElement<{children?: ReactNode}>, {}, breakableStrings(child.props.children))
+      : breakable(child),
+  )
+}
+
+/**
+ * Content in a component's font (`font`): set as code, each string in it, at its top level or in a fragment there, is
+ * data text that wraps only between its words (`breakable`), as an `Identifier` among it does, so the text around an
+ * identifier never breaks inside a word where its box allows breaking anywhere. Elements are drawn as they are, and so
+ * is content in words.
+ */
+export function inFont(children: ReactNode, font: 'text' | 'code'): ReactNode {
+  return font === 'code' ? breakableStrings(children) : children
 }

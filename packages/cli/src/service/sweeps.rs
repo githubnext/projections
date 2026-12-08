@@ -218,12 +218,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                 },
                 &|row| update(&|sweep| sweep.rows.push(row.clone())),
                 &|cell| {
-                    let key = format!(
-                        "{}|{}|{}",
-                        cell.value["projection"].as_str().unwrap_or_default(),
-                        cell.value["before"].as_str().unwrap_or_default(),
-                        cell.value["after"].as_str().unwrap_or_default()
-                    );
+                    let key = crate::sweep::cell_key(&cell.value);
                     update(&|sweep| {
                         sweep.cells.push(cell.value.clone());
                         if let Some(comparison) = &cell.comparison {

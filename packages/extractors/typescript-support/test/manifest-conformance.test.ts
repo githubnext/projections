@@ -1,13 +1,28 @@
-// The cases in conformance/manifest.json, run against the helper's own functions. The Rust statement of the same rules
+// The cases in conformance/, run against the helper's own functions. The Rust statement of the same rules
 // (src/manifest, which `projections explore` calls) runs them too, so neither can change a rule without the other.
 
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
+import {registerHooks} from 'node:module'
+import path from 'node:path'
 import {test} from 'node:test'
-import {branches, labelled} from '../src/typescript/conditions.ts'
-import {codeTargets, mappings} from '../src/typescript/manifest.ts'
-import {exposed, patternMatch} from '../src/typescript/patterns.ts'
-import {inRange, typesVersionTargets} from '../src/typescript/versions.ts'
+
+// The helper's sources import each other as `.js`, as its bundle builds them; run from source, each is its `.ts`.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.endsWith('.ts')) {
+      const source = new URL(`${specifier.slice(0, -'.js'.length)}.ts`, context.parentURL)
+      if (existsSync(source)) return next(source.href, context)
+    }
+    return next(specifier, context)
+  },
+})
+
+const {branches, labelled} = await import('../src/typescript/conditions.ts')
+const {codeTargets, mappings} = await import('../src/typescript/manifest.ts')
+const {alternatives} = await import('../src/typescript/outputs.ts')
+const {exposed, patternMatch} = await import('../src/typescript/patterns.ts')
+const {inRange, typesVersionTargets} = await import('../src/typescript/versions.ts')
 
 interface Corpus {
   exports: {
@@ -28,23 +43,34 @@ interface Corpus {
   ranges: {cases: {range: string; version: string; matches: boolean}[]}
   typesVersions: {cases: {name: string; manifest: Record<string, unknown>; version: string; subpath: string; targets: string[]}[]}
   patterns: {cases: {name: string; subpath: string; pattern: string; files: string[]; exposed: [string, string][]}[]}
+  alternatives: {cases: {name: string; target: string; alternatives: string[]}[]}
 }
 
-/** Whether a parsed corpus has every section, each with its cases; the cases' shapes are the corpus's own contract. */
+/** The files of cases, one per rule, by the section of `Corpus` each fills. */
+const FILES: Record<keyof Corpus, string> = {
+  exports: 'exports',
+  labels: 'labels',
+  ranges: 'ranges',
+  typesVersions: 'types-versions',
+  patterns: 'patterns',
+  alternatives: 'alternatives',
+}
+
+/** Whether every section has its cases; the cases' shapes are `cases.schema.json`'s, which DollarLint checks. */
 function isCorpus(value: unknown): value is Corpus {
-  const sections = ['exports', 'labels', 'ranges', 'typesVersions', 'patterns']
   return (
     typeof value === 'object' &&
     value !== null &&
-    sections.every(section => {
+    Object.keys(FILES).every(section => {
       const found: unknown = Reflect.get(value, section)
       return typeof found === 'object' && found !== null && Array.isArray(Reflect.get(found, 'cases'))
     })
   )
 }
 
-const parsed: unknown = JSON.parse(readFileSync(new URL('../conformance/manifest.json', import.meta.url), 'utf8'))
-assert.ok(isCorpus(parsed), 'conformance/manifest.json has every section')
+const read = (file: string): unknown => JSON.parse(readFileSync(new URL(`../conformance/${file}.json`, import.meta.url), 'utf8'))
+const parsed: unknown = Object.fromEntries(Object.entries(FILES).map(([section, file]) => [section, read(file)]))
+assert.ok(isCorpus(parsed), 'conformance/ has a file of cases for every rule')
 const corpus = parsed
 
 /**
@@ -95,4 +121,13 @@ for (const {name, subpath, pattern, files, exposed: expected} of corpus.patterns
     })
     assert.deepEqual(found, expected)
   })
+}
+
+for (const {name, target, alternatives: expected} of corpus.alternatives.cases) {
+  // The helper joins native paths; the cases are `/`-separated, as on every platform but Windows.
+  test(`alternatives: ${name}`, () =>
+    assert.deepEqual(
+      alternatives(target).map(file => file.replaceAll(path.sep, '/')),
+      expected,
+    ))
 }

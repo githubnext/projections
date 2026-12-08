@@ -1,4 +1,5 @@
 import {
+  fittingDrawnSize,
   isPropertyPath,
   parseControls,
   parseHostMessage,
@@ -8,6 +9,7 @@ import {
   rendererProtocolVersion,
   type AnchorRect,
   type ControlValue,
+  type DrawnSize,
   type HostMessage,
   type InitPayload,
   type RendererControl,
@@ -100,6 +102,12 @@ export interface RendererClient {
    * are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`).
    */
   scope: (context: readonly string[]) => void
+  /**
+   * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
+   * scope, and how much of that is drawn as a change. Call it whenever that changes, before acknowledging the paint
+   * that draws it. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   */
+  drawn: (size: DrawnSize) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */
   height: (px: number) => void
   /**
@@ -268,6 +276,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       post({type: 'summary', items: summary.items})
     },
     scope: context => post({type: 'scope', context: fittingIds(context)}),
+    drawn: size => post({type: 'drawn', ...fittingDrawnSize(size)}),
     height: px => post({type: 'height', px: clamp(px)}),
     aspect: ratio =>
       post({

@@ -63,8 +63,10 @@ export const textChecks: Pick<Checks, 'text-breaks' | 'kind-lines' | 'subject-ic
       subject,
       settings,
       () => driver.measure<WordBreak[]>('textBreaks'),
-      (where, {element, text}) =>
-        `${where}: ${element} breaks a line inside a word, at "${text}": break only after a space or one of , . _ / - :, before a capital inside a camelCase name, or before a ( [ or < that opens an argument list, index or generic (the kit's \`wrapText\`, or \`BreakableText\` in HTML), and cut a word longer than the line with an ellipsis`,
+      (where, {element, text, apart}) =>
+        apart !== undefined
+          ? `${where}: ${element} sets its separator ${apart}px from its value, at "${text}": draw a list's separator straight after its value's last character, in the box that wraps the value (the kit's \`ValueList\`), not after a box as wide as the line`
+          : `${where}: ${element} breaks a line inside a word, at "${text}": break only after a space or one of , . _ / - :, before a capital inside a camelCase name, or before a ( [ or < that opens an argument list, index or generic (the kit's \`wrapText\`, or \`BreakableText\` in HTML), and cut a word longer than the line with an ellipsis`,
     ),
   'kind-lines': (driver, subject, settings) =>
     collect(

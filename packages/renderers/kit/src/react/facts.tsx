@@ -7,7 +7,7 @@ import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
-import {separatorInside, ValueSeparator} from './value-separator.js'
+import {drawsSeparator, separatorInside, ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
@@ -226,25 +226,28 @@ export function ValueList({
         const change = paneChange(item.change ?? 'unchanged', pane)
         const id = item.entityId
         const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
-        const inline = separatorInside(change, own(item), Boolean(id !== undefined && onSelect && selectable))
-        const value =
-          change === 'modified' && item.was !== undefined && !pane ? (
-            // Said in words, as a marked item is: the status, then what it was and is.
-            <>
-              <span className="sr-only">{statusLabels.modified}: </span>
-              <ValueText before={text(item.was)} after={text(item.label)} />
-            </>
-          ) : change === 'unchanged' ? (
-            text(own(item), inline ? separated : undefined)
-          ) : (
-            <ValueMark change={change} sign={sign}>
-              {text(own(item))}
-            </ValueMark>
-          )
+        const both = change === 'modified' && item.was !== undefined && !pane
+        // The text it ends with: a modified item's new value, else its own.
+        const inline = separatorInside(both ? item.label : own(item))
+        const suffix = inline && drawsSeparator(layout, separator, index === items.length - 1) ? separated : undefined
+        const value = both ? (
+          // Said in words, as a marked item is: the status, then what it was and is.
+          <>
+            <span className="sr-only">{statusLabels.modified}: </span>
+            <ValueText before={text(item.was)} after={text(item.label, suffix)} />
+          </>
+        ) : change === 'unchanged' ? (
+          text(own(item), suffix)
+        ) : (
+          <ValueMark change={change} sign={sign}>
+            {text(own(item), suffix)}
+          </ValueMark>
+        )
+        const button = id !== undefined && onSelect && selectable
         return (
           <li key={item.key} className="pk-value-item">
-            <span className="pk-value-body" data-select={id !== undefined && onSelect && selectable ? '' : undefined}>
-              {id !== undefined && onSelect && selectable ? (
+            <span className="pk-value-body" data-select={button ? '' : undefined}>
+              {button ? (
                 <button
                   type="button"
                   className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
@@ -257,6 +260,8 @@ export function ValueList({
                   }}
                 >
                   {value}
+                  {/* In the button, after the value's last line: outside it, it would follow the button's edge. */}
+                  {!inline && separated}
                 </button>
               ) : id !== undefined && onSelect ? (
                 // Not selectable here, still the item the host's filter and annotations find.
@@ -266,7 +271,7 @@ export function ValueList({
               ) : (
                 <span className="pk-value-text">{value}</span>
               )}
-              {!inline && separated}
+              {!inline && !button && separated}
             </span>
           </li>
         )

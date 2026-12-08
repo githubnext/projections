@@ -1,5 +1,7 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {existsSync} from 'node:fs'
+import {dirname, join, resolve} from 'node:path'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
@@ -92,6 +94,18 @@ function decodeBatch(value, operation) {
     throw new Error(`The CLI did not produce a ${operation} batch document`)
   }
   return /** @type {CliBatch} */ (batch)
+}
+
+/**
+ * The root of the Git repository holding `directory`: the nearest directory at or above it with a `.git` entry (a
+ * directory, or the file a worktree or submodule has), else `directory` itself, as an absolute path. It reads the
+ * file system, running no Git command.
+ */
+export function repositoryRoot(directory) {
+  for (let current = resolve(directory); ; current = dirname(current)) {
+    if (existsSync(join(current, '.git'))) return current
+    if (dirname(current) === current) return resolve(directory)
+  }
 }
 
 /**

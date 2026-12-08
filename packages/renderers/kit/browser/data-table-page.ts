@@ -28,6 +28,8 @@ export interface TableMode {
   long?: boolean
   /** Under the Changes scope: the unchanged rows fold, and a group of cards follows, between folds. */
   folded?: boolean
+  /** Every column fits its content (`width: 'fit'`), the first included, so none takes the spare width. */
+  fit?: boolean
 }
 
 declare global {
@@ -76,6 +78,17 @@ const longRows: TableRow<Package>[] = [
     before: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the first release')},
     after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
     status: 'modified',
+  },
+  // An added row whose summary wraps onto a second line, so its height comes from the text, not the cell's minimum.
+  {
+    id: 'formatter',
+    after: {
+      name: 'Formatter',
+      version: '0.2.0',
+      files: 4,
+      summary: 'Formats every workflow file it reads in the repository style and reports each line it changed',
+    },
+    status: 'added',
   },
   // An identifier with no spaces, longer than its column, unchanged.
   {
@@ -137,10 +150,10 @@ const models = (emphasis: number) =>
       ],
     }),
   })
-globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false}) => {
+globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false, fit = false}) => {
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns: long ? longColumns : columns,
+    columns: (long ? longColumns : columns).map(column => (fit ? {...column, width: 'fit' as const} : column)),
     rows: long ? longRows : folded ? foldedRows : rows,
     comparing: true,
     diff,

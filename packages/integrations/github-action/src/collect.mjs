@@ -7,9 +7,9 @@
 // it produces depends only on that commit. Comparing is for consumers of the
 // artifact, such as `projections compare --ci`.
 import {spawnSync} from 'node:child_process'
-import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {artifactManifest, cliArguments, eventSubject, splitBatch} from './lib.mjs'
+import {artifactManifest, cliArguments, eventSubject, repositoryRoot, splitBatch} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
 const environment = process.env
@@ -76,7 +76,19 @@ for (const projection of manifest.projections) {
     verifications.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.verification.path), 'utf8')))
   }
 }
-for (const line of verificationAnnotations(manifest, verifications)) console.log(line)
+// A failing rule's violations are annotated on the code its extraction's evidence cites, so they show in the diff.
+const extractions = new Map()
+for (const projection of manifest.projections) {
+  if (projection.path && verifications.has(projection.id) && projection.verification.enforcement !== 'pass') {
+    extractions.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.path), 'utf8')))
+  }
+}
+// Evidence paths are relative to the repository the job checked out (an annotation's path is too), so whether one
+// names a file is asked of that repository's root: the nearest directory holding `.git` at or above the working
+// directory, which may be a project inside it or a checkout outside the workspace's root.
+const repository = repositoryRoot(repo)
+const isFile = file => statSync(path.join(repository, ...file.split('/')), {throwIfNoEntry: false})?.isFile() === true
+for (const line of verificationAnnotations(manifest, verifications, {extractions, isFile})) console.log(line)
 output('directory', directory)
 output('verification-failed', failedVerifications(manifest))
 output('manifest', path.join(directory, artifactManifest))

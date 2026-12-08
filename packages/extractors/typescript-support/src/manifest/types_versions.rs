@@ -4,8 +4,9 @@
 
 use serde_json::Value;
 
-use super::constants::{DEFAULT_TYPES, OPERATORS, RELATIVE_PREFIX, ROOT_SUBPATH};
+use super::constants::{OPERATORS, RELATIVE_PREFIX, ROOT_SUBPATH};
 use super::exports::Ordered;
+use super::rules::rules;
 
 /// A compiler version as `[major, minor, patch]`.
 pub type Version = [u32; 3];
@@ -81,7 +82,7 @@ impl TypesVersions {
             return subpath.strip_prefix(RELATIVE_PREFIX).unwrap_or(subpath).to_owned();
         }
         let declared = self.types.as_ref().or(self.typings.as_ref()).and_then(Value::as_str);
-        let declared = declared.unwrap_or(DEFAULT_TYPES);
+        let declared = declared.unwrap_or(rules().types_versions.default_types.as_str());
         declared.strip_prefix(RELATIVE_PREFIX).unwrap_or(declared).to_owned()
     }
 }

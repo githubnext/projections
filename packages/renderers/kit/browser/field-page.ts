@@ -15,7 +15,6 @@ declare global {
   var showFields: (width: number, layout: 'inline' | 'stack', selectable?: boolean) => void
   var textBreaks: () => ReturnType<typeof wordBreaks>
   var nameLines: () => ReturnType<typeof labelLines>
-  var offSeparators: () => string[]
   var showRich: () => void
 }
 
@@ -70,27 +69,6 @@ globalThis.showFields = (width, layout, selectable = false) => {
 
 globalThis.textBreaks = () => wordBreaks()
 globalThis.nameLines = () => labelLines()
-
-// Each separator after a selectable item's button that isn't on the line of the button's last character.
-globalThis.offSeparators = () =>
-  [...document.querySelectorAll('.pk-value-select + .pk-value-separator')].flatMap(separator => {
-    const button = separator.previousElementSibling
-    const walker = button ? document.createTreeWalker(button, NodeFilter.SHOW_TEXT) : undefined
-    let last: Text | undefined
-    for (let node = walker?.nextNode(); node; node = walker?.nextNode()) {
-      if (node instanceof Text && node.data.trim() !== '' && !node.parentElement?.closest('.sr-only')) last = node
-    }
-    if (!last) return []
-    const range = document.createRange()
-    const end = last.data.trimEnd().length
-    range.setStart(last, end - 1)
-    range.setEnd(last, end)
-    const character = range.getBoundingClientRect()
-    range.selectNodeContents(separator)
-    const own = range.getBoundingClientRect()
-    const middle = (box: DOMRect) => box.top + box.height / 2
-    return Math.abs(middle(own) - middle(character)) > character.height / 2 ? [`${button?.textContent ?? ''}${separator.textContent}`] : []
-  })
 
 // A selectable item whose label is runs of its own, a space between them.
 globalThis.showRich = () => {

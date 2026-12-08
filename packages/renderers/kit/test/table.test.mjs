@@ -167,7 +167,7 @@ test('a value only one version has is one pill, and a changed cell reserves both
   // nothing.
   assert.match(
     moving,
-    /<span class="pk-table-reserve"><span class="pk-table-text">1<\/span><span class="pk-table-reserve-other" aria-hidden="true">1,000,000<\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1<\/span><\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1,000,000<\/span><\/span><\/span><\/span>/u,
+    /<span class="pk-table-reserve"><span class="pk-table-text pk-label">1<\/span><span class="pk-table-reserve-other pk-label" aria-hidden="true">1,000,000<\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1<\/span><\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span class="pk-table-value pk-table-value-room"><span class="pk-label">1,000,000<\/span><\/span><\/span><\/span>/u,
   )
 })
 
@@ -278,7 +278,7 @@ test('useTableProps changes each row in its own step: nothing while the host hol
   // The row's Lines cell: its second.
   const shown = (markup, id) => {
     const row = markup.slice(markup.indexOf(`data-entity-id="${id}"`)).split('data-entity-id=')[1] ?? ''
-    return [...row.matchAll(/class="pk-table-text"[^>]*>([^<]*)</gu)][1]?.[1]
+    return [...row.matchAll(/class="pk-table-text pk-label"[^>]*>([^<]*)</gu)][1]?.[1]
   }
   assert.equal(shown(at(0), 'm'), '5')
   assert.equal(shown(at(1), 'm'), '40')
@@ -309,4 +309,15 @@ test('a value a modified row gains, its column giving an empty string before, is
     // Its words break where an identifier may (`BreakableText`).
     /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label"><span class="pk-breakable">instagram_<span class="pk-wbr"><\/span>login<\/span><\/span><\/ins>/u,
   )
+})
+
+test("a cell's own text is a label; a column's rendered content keeps its own lines", () => {
+  const rendered = [
+    ...columns.slice(0, 1),
+    {id: 'owner', label: 'Owner', value: item => item.owner, render: item => createElement('div', {className: 'owner'}, item.owner)},
+  ]
+  const markup = table({columns: rendered, progress: 1})
+  assert.match(markup, /<span class="pk-table-text pk-label">/u)
+  assert.match(markup, /<span class="pk-table-text"><div class="owner">/u)
+  assert.match(markup, /<span class="pk-table-reserve-other" aria-hidden="true"><div class="owner">/u)
 })

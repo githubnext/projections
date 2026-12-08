@@ -56,9 +56,9 @@ test("a field's list of selectable items starts on its name's line", async ({pag
   await expect(target.locator('.pk-value-select').first()).toBeVisible()
   await target.evaluate(() => document.fonts.ready)
   expect(await target.evaluate(() => globalThis.nameLines())).toEqual([])
-  // Its separator follows its last line, outside the button.
-  expect(await target.locator('.pk-value-select + .pk-value-separator').count()).toBeGreaterThan(0)
-  expect(await target.evaluate(() => globalThis.offSeparators())).toEqual([])
+  // Its separator follows its last character, in the button, on its last line.
+  expect(await target.locator('.pk-value-select .pk-value-separator').count()).toBeGreaterThan(0)
+  expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
 })
 
 test("a selectable item's label of several runs keeps the spaces between them", async ({page: target}) => {

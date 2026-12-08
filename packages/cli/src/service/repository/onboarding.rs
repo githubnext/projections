@@ -1,6 +1,9 @@
 //! `POST /api/adopt`: adopting explore candidates.
 
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use anyhow::Result;
 use axum::http::StatusCode;
@@ -40,6 +43,11 @@ pub(in crate::service) async fn write(state: &Arc<ServiceState>, body: &Value) -
     })
 }
 
+/// Time kept from a request's deadline for adopting to write its files.
+const WRITING_TIME: Duration = Duration::from_secs(5);
+/// Time kept from drawing for what follows it: the candidates' definitions and bookmarks.
+const DRAWING_MARGIN: Duration = Duration::from_secs(5);
+
 fn invalid(message: &str) -> HttpError {
     HttpError::new(StatusCode::BAD_REQUEST, message)
 }
@@ -66,24 +74,62 @@ fn adopt(
             .ok_or_else(|| invalid("bookmarks must be 0-20"))? as usize,
     };
     // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read.
-    let found: Vec<crate::onboard::bookmarks::Highlights> = {
+    let swept = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
-        match sweep.as_ref() {
-            Some(sweep) if count > 0 => ids
+        sweep.as_ref().filter(|_| count > 0).map(|sweep| {
+            let cells: Vec<Value> = sweep
+                .cells
                 .iter()
-                .map(|id| crate::onboard::bookmarks::highlights(id, &sweep.swept, &sweep.cells, count))
-                .collect(),
-            _ => Vec::new(),
-        }
+                .filter(|cell| ids.iter().any(|id| cell["projection"] == id.as_str()))
+                .cloned()
+                .collect();
+            (sweep.id.clone(), sweep.swept.clone(), cells)
+        })
     };
-    let highlights: Vec<_> = found.iter().flat_map(|found| found.found.clone()).collect();
-    let skipped: Vec<Value> = found
-        .iter()
-        .flat_map(|found| found.skipped.iter().map(crate::onboard::bookmarks::Skipped::json))
-        .collect();
+    // The request is answered `408` at its deadline; drawing stops in time to write before it, and nothing is written
+    // after it.
+    let deadline = Instant::now() + crate::service::routes::REQUEST_TIMEOUT - WRITING_TIME;
+    let drawing = crate::onboard::drawing::Drawing::with(
+        &state.repo,
+        state.trust,
+        state.assets.clone(),
+        state.browsers.clone(),
+        state.rendering_cancel.clone(),
+    )
+    .within(state.rendering.clone(), deadline - DRAWING_MARGIN);
+    let sweeps = state.clone();
     Ok(tokio::task::spawn_blocking(move || {
+        let found: Vec<crate::onboard::bookmarks::Highlights> = match &swept {
+            Some((sweep_id, changes, cells)) => ids
+                .iter()
+                .map(|id| {
+                    // The Inspector's sweep keeps every changed cell's comparison for its thumbnails; one is looked up
+                    // only when its turn to be drawn comes, so the request holds one at a time. A cell without one, or
+                    // whose sweep another has replaced, is judged by its changed items rather than extracted again.
+                    let mut draw = |cell: &Value| {
+                        let comparison = |_: &crate::sweep::Change| {
+                            let sweep = sweeps.sweep.lock().unwrap_or_else(|error| error.into_inner());
+                            let sweep = sweep.as_ref().filter(|sweep| &sweep.id == sweep_id)?;
+                            sweep.comparisons.get(&crate::sweep::cell_key(cell)).cloned()
+                        };
+                        crate::onboard::drawing::on_demand(cell, changes, comparison, |comparison| drawing.measure(id, comparison))
+                    };
+                    crate::onboard::bookmarks::highlights(id, changes, cells, count, &mut draw)
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let highlights: Vec<_> = found.iter().flat_map(|found| found.found.clone()).collect();
+        let skipped: Vec<Value> = found
+            .iter()
+            .flat_map(|found| found.skipped.iter().map(crate::onboard::bookmarks::Skipped::json))
+            .collect();
         let root = runner.repository_root()?;
         let candidates = crate::explore::adoptable(&runner, &root, &ids)?;
+        anyhow::ensure!(
+            dry_run || Instant::now() < deadline,
+            "Adopting took longer than the request allows, so nothing was written: preview it again"
+        );
         let mut result = crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)?;
         result["skipped"] = Value::Array(skipped);
         Ok(result)

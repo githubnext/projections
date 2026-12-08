@@ -194,7 +194,9 @@ The [Projections Action](../setup/ci.md) is the projection step. For every
 projection with a rules file, it enforces the rules read from the commit it
 projects, writes a verification document beside the extraction in the artifact
 (`projections/<id>.verification.json`), reports each violation as an annotation
-on the rules file, and lists the results in the job summary and pull request
+on the code its evidence cites (the file, and the line when the extraction
+records one, so it shows in the pull request's diff) or, when it cites none, on
+the rules file, and lists the results in the job summary and pull request
 comment: unexcepted violations first, then stale and loose exceptions, then
 excepted violations. A failed verification fails the job, separately from an
 extraction failure; set the Action's `enforce: false` to report without failing.

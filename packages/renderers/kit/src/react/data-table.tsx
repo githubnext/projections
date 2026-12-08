@@ -29,7 +29,8 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   align?: 'start' | 'end'
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
-   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words.
+   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the
+   * spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame.
    */
   width?: 'fill' | 'fit'
 }
@@ -87,9 +88,23 @@ export interface DataTableProps<T> {
  */
 const longestCell = 'var(--pk-table-fit-max)'
 
+/** How wide a column is: `fill` for the first column, `fit` for the others, unless it says. */
+const widthOf = <T,>(column: DataTableColumn<T>, index: number) => column.width ?? (index === 0 ? 'fill' : 'fit')
+
 /** The width each column's grid track takes. */
 function track<T>(column: DataTableColumn<T>, index: number): string {
-  return (column.width ?? (index === 0 ? 'fill' : 'fit')) === 'fill' ? 'minmax(max-content, 1fr)' : `fit-content(${longestCell})`
+  return widthOf(column, index) === 'fill' ? 'minmax(max-content, 1fr)' : `fit-content(${longestCell})`
+}
+
+/**
+ * The table's grid tracks: a track per column, then, in a comparison, the Change column's. The table always fills its
+ * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` column takes the
+ * width to spare, and when every column fits, an empty track takes it, before the Change column,
+ * which stays at the right edge (table.css).
+ */
+export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing: boolean): string {
+  const spare = columns.some((column, index) => widthOf(column, index) === 'fill') ? [] : ['minmax(0, 1fr)']
+  return [...columns.map(track), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
 }
 
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */
@@ -139,7 +154,7 @@ export function DataTable<T>({
     [rows, columns, sort, comparing, changesFirst, locale],
   )
   const {entries, expand, collapse} = useFolds(ordered, row => row.id, scope)
-  const template = [...columns.map(track), ...(comparing ? ['max-content'] : [])].join(' ')
+  const template = tableTracks(columns, comparing)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">

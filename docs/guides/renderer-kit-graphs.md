@@ -10,6 +10,18 @@ and dependency graph renderers all share `GraphCanvas`. Alongside
 `icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`,
 `changedFields` and `changedRelationshipFields`.
 
+**What the canvas draws.** `GraphCanvas` tells the host how much it draws (the
+renderer message `drawn`): the cards and boundaries of the frame it settles on,
+after its mass folds, the Changes scope and its cap, and how many are drawn as
+changes (a card holding changes, `holdsChanges`, is one). `projections adopt`
+judges whether a change is legible enough to bookmark by it, so a renderer that
+folds items before handing the canvas its model, as the dependency graph folds
+transitive packages into the cards that pull them in, is judged by its folded
+picture. Another kit component reports what it lays out with
+`useDrawnPart(drawnSize(rows, holdsChanges))`, and the shell sends the total of
+every part; a renderer that reports nothing is judged by its comparison's
+changed items.
+
 In diff mode, `GraphCanvas` renders one static union of both revisions (see
 [Diff mode](renderer-kit.md#diff-mode)): every card and relationship sits where
 the union layout places it and carries its change mark, while the host's summary

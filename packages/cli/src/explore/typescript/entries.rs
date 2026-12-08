@@ -10,7 +10,7 @@ use super::tsconfig::{join, with_source_extensions};
 
 // The extractor's own rules for what a manifest exposes, which explore calls rather than restates.
 pub(super) use manifest::patterns::expand;
-pub(super) use manifest::{Ordered, TOOLING, code_target, label, labels};
+pub(super) use manifest::{Ordered, code_target, label, labels};
 
 /// One public subpath under some environment conditions (none for its default), and the project-relative files
 /// they name.
@@ -33,8 +33,6 @@ impl Export {
     }
 }
 
-/// Directories that conventionally hold build output.
-const BUILD: [&str; 4] = ["dist", "build", "out", "lib"];
 /// Subdirectories of build output that hold one flavor of it (`dist/types`, `dist/esm`).
 const FLAVORS: [&str; 5] = ["types", "esm", "cjs", "es", "mjs"];
 
@@ -119,7 +117,7 @@ pub(super) fn conventional(files: &BTreeSet<&str>, directory: &str, target: &str
         target.strip_prefix(&format!("{directory}/"))?
     };
     let (first, rest) = relative.split_once('/')?;
-    if !BUILD.contains(&first) {
+    if !manifest::rules().build_directories.iter().any(|build| build == first) {
         return None;
     }
     let unflavored = rest

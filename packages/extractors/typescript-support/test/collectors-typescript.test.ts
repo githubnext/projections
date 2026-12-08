@@ -6,7 +6,6 @@ import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions, modifiedLabels} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
-import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Extraction, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
@@ -1951,12 +1950,6 @@ test("a tsconfig broader than the entry points records its tests' errors, which 
   const scoped = await collectTypeScript(context)
   assert.equal(stringData(scoped.entities[0], 'signature'), 'greet(name: string): string')
   assert.doesNotMatch(JSON.stringify(scoped.metadata?.limitations), /TS2550/u)
-})
-test('typesVersions ranges read as the compiler reads them', () => {
-  assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
-  assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))
-  assert.ok(inRange('~5.9', '5.9.3') && !inRange('~5.9', '5.10.0'))
-  assert.ok(inRange('5.0 - 5.9', '5.4.0') && !inRange('5.0 - 5.9', '6.0.0') && inRange('<4.8 || >=5', '5.0.0'))
 })
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')

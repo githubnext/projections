@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -7,7 +7,8 @@ import type {TableMode} from './data-table-page.js'
 /**
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
  * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
- * changed value or a rename shows are centred on their capitals, and the group's edge is drawn as the check allows, in
+ * changed value or a rename shows are centred on their capitals, a row's status is on whole pixels however tall the
+ * row, and the group's edge is drawn as the check allows, in
  * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
@@ -50,6 +51,9 @@ const modes: TableMode[] = [
   // Folds: a fold's band in the table draws the frame's edge as its rows do, and cards between folds in a group are
   // set in from its edge.
   {diff: true, progress: 1, emphasis: 1, folded: true},
+  // Rows that wrap, as tall as their lines, whose height needn't be whole or even: the status still lands on whole pixels.
+  {diff: true, progress: 1, emphasis: 1, long: true},
+  {diff: false, progress: 1, emphasis: 1, long: true},
 ]
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
@@ -82,6 +86,21 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
       )
     expect(await probe('labels'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
+    expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
+    // Each row's status (`pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
+    // its centre: the gap below it is as large, and less than two pixels larger.
+    const statuses = await target.locator('.pk-pixel-centred').evaluateAll(each =>
+      each.map(status => {
+        const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
+        return {above: box.top - cell.top, below: cell.bottom - box.bottom}
+      }),
+    )
+    expect(statuses.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    for (const {above, below} of statuses) {
+      expect(Math.abs(above - Math.round(above)), JSON.stringify(mode)).toBeLessThan(0.02)
+      expect(below - above, JSON.stringify(mode)).toBeGreaterThanOrEqual(-0.02)
+      expect(below - above, JSON.stringify(mode)).toBeLessThan(2)
+    }
   }
 })
 
@@ -108,6 +127,89 @@ test('a long value, changed or one identifier with no spaces, wraps within its c
       // Its column grows to the table's limit, the cell's padding beside it, and no further: its values wrap inside it.
       expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
       expect(measured.outside, JSON.stringify(mode)).toBe(0)
+    }
+  }
+})
+
+/** What the checks' probe answers to `call` on a top-level page, its own parent. */
+const probeOn = (target: Page, call: string) =>
+  target.evaluate(
+    name =>
+      new Promise<unknown>((resolve, reject) => {
+        const channel = new MessageChannel()
+        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+          if (data.id !== 1) return
+          if (data.error) reject(new Error(data.error))
+          else resolve(data.result)
+        })
+        channel.port1.start()
+        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+        channel.port1.postMessage({id: 1, call: name})
+      }),
+    call,
+  )
+
+test('a table whose columns all fit still fills its frame, its Change column at the right edge', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, fit: true},
+    {diff: false, progress: 0.25, emphasis: 0.5, fit: true, folded: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
+    const edges = await target
+      .locator('.pk-table-frame')
+      .first()
+      .evaluate(frame => {
+        const right = (element: Element | null) => element?.getBoundingClientRect().right ?? 0
+        const table = frame.querySelector('.pk-table')
+        return {
+          frame: right(frame),
+          rows: [...(table?.querySelectorAll(':scope > .pk-table-row') ?? [])].map(right),
+          statuses: [...(table?.querySelectorAll('.pk-table-status') ?? [])].map(right),
+          // The first column keeps the width its content asks for: the spare width is past the last column.
+          first: (table?.querySelector('[data-entity-id="engine"] > .pk-table-cell')?.getBoundingClientRect().width ?? 0) < 200,
+        }
+      })
+    // The rows end at the frame's edge; the Change column inside a row's right line.
+    for (const right of edges.rows) expect(Math.abs(right - edges.frame), JSON.stringify(mode)).toBeLessThan(0.5)
+    for (const right of edges.statuses) expect(edges.frame - right, JSON.stringify(mode)).toBeLessThan(1.5)
+    expect(edges.statuses.length, JSON.stringify(mode)).toBeGreaterThan(1)
+    expect(edges.first, JSON.stringify(mode)).toBe(true)
+    expect(await probeOn(target, 'frames'), JSON.stringify(mode)).toEqual([])
+  }
+})
+
+test("a cell that wraps keeps its lines' room from the row's lines, in the diff and while it changes", async ({page: target}) => {
+  await target.setContent(await tablePage())
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, long: true},
+    {diff: false, progress: 0.25, emphasis: 0.5, long: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    // The added row's summary and the unchanged row's long identifier, each on two lines: from the top of the first
+    // line's box and the bottom of the last's to the row's edges.
+    const room = await target.locator('[data-entity-id="formatter"], [data-entity-id="factory"]').evaluateAll(rows =>
+      rows.map(row => {
+        const text = row.querySelectorAll('.pk-table-text')[3]
+        const range = document.createRange()
+        if (text) range.selectNodeContents(text)
+        const lines = [...range.getClientRects()]
+        const box = row.getBoundingClientRect()
+        return {
+          lines: new Set(lines.map(line => Math.round(line.top))).size,
+          above: (lines[0]?.top ?? 0) - box.top,
+          below: box.bottom - (lines.at(-1)?.bottom ?? 0),
+        }
+      }),
+    )
+    expect(room, JSON.stringify(mode)).toHaveLength(2)
+    for (const {lines, above, below} of room) {
+      expect(lines, JSON.stringify(mode)).toBeGreaterThan(1)
+      expect(above, JSON.stringify(mode)).toBeGreaterThanOrEqual(2)
+      expect(below, JSON.stringify(mode)).toBeGreaterThanOrEqual(2)
     }
   }
 })

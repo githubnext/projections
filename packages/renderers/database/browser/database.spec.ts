@@ -487,20 +487,27 @@ test("a column row's status is a two-character icon cell, so names and types kee
   expect(headers).toContain('Added')
 })
 
-test('every name, type, key and value shows whole in every scenario and mode (animated and diff), at full, narrow-column and phone width: nothing overflows or is clipped', async ({
-  page,
-}) => {
-  test.setTimeout(240_000)
-  const {readFile} = await import('node:fs/promises')
-  const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
-  const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
-  const {scenarios} = JSON.parse(await readFile(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
+/**
+ * The renderer's scenarios (scenarios.json), each checked whole by a test of its own, so a test's time budget is one
+ * scenario's, never all of them together: a single test over every scenario outgrew its budget on CI's WebKit as
+ * scenarios were added, and timed out on the last one.
+ */
+const wholeTextScenarios = (
+  JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
     scenarios: {id: string; before?: unknown; after?: unknown; extraction?: unknown}[]
   }
-  let checked = 0
-  for (const scenario of scenarios)
-  // 1000px is where four ranks of cards sit side by side at their narrowest, which once ellipsized names.
-  {
+).scenarios
+
+for (const scenario of wholeTextScenarios) {
+  test(`${scenario.id}: every name, type, key and value shows whole in every mode (animated and diff), at full, narrow-column and phone width: nothing overflows or is clipped`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const {readFile} = await import('node:fs/promises')
+    const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
+    const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
+    let checked = 0
+    // 1000px is where four ranks of cards sit side by side at their narrowest, which once ellipsized names.
     for (const width of [1440, 1000, 390]) {
       await page.setViewportSize({width: width + 80, height: 1000})
       const subject =
@@ -573,9 +580,10 @@ test('every name, type, key and value shows whole in every scenario and mode (an
         }
       }
     }
-  }
-  expect(checked).toBeGreaterThan(10)
-})
+    // Three widths, each at least one picture.
+    expect(checked).toBeGreaterThanOrEqual(3)
+  })
+}
 
 test('arrowheads are painted over the tables, so a tip stays whole where it meets a border', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'database', before, after, progress: 1})

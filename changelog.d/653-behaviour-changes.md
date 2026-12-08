@@ -1,0 +1,5 @@
+---
+section: behaviour-changes
+---
+
+- **`adopt` judges whether a change is legible by what its picture draws, not by how many items it changed** (#653). A bookmark is still skipped when its picture draws more than 200 changes, but a change whose comparison changed more than 200 items is now drawn by its projection's renderer in a headless browser, and judged by the changes the renderer says its picture draws after its folds and the Changes scope. A lockfile update that moves hundreds of transitive packages, which the dependency graph folds into the cards of the few packages that pull them in, is now bookmarked where it used to be skipped. At most 8 such changes are drawn per projection. A change is still judged by the items it changed when its renderer doesn't say what it draws (for now, every built-in renderer but `graph`), and when nothing can draw it: without a Chrome, Chromium or Edge, adopt says so in a note. `adopt --json` gives what a picture draws as `drawn` (`{items, changes}`) on a bookmark and on a skipped change that was drawn, and a skipped change's message says which measure it exceeded.

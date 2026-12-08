@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "typescript-public-api manifest rules",
+  "description": "The names and tables typescript-public-api reads a package's manifest with, which both the Node helper (src/typescript/rules.ts) and the Rust statement of its rules (src/manifest) read, so they are written once. The algorithms that use them are pinned by conformance/.",
+  "type": "object",
+  "required": ["conditions", "extensions", "patterns", "typesVersions", "buildDirectories", "alternatives"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "conditions": {
+      "type": "object",
+      "description": "`package.json` `exports` conditions.",
+      "required": ["format", "versionedTypesPrefix", "always", "preferred"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Conditions that choose a module format or its types rather than an environment: they never label an entry."
+        },
+        "versionedTypesPrefix": {
+          "type": "string",
+          "description": "The prefix of a `types` condition for a range of compiler versions (`types@>=5.0`), a format condition too."
+        },
+        "always": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Conditions TypeScript always matches: one that always resolves ends its search."
+        },
+        "preferred": {
+          "type": "string",
+          "description": "The condition TypeScript takes first among the format conditions when it always resolves."
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "File extensions.",
+      "required": ["code", "declaration", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Extensions of an export target that is code (a script or declaration file); a target without an extension is code too."
+        },
+        "declaration": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Declaration file extensions: a pattern of sources (`*.ts`) doesn't expose them."
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Extensions a source may have, in the order an extensionless target tries them."
+        }
+      }
+    },
+    "patterns": {
+      "type": "object",
+      "description": "Pattern exports (`./*` to `./src/*.ts`).",
+      "required": ["tooling", "testInfixes"],
+      "additionalProperties": false,
+      "properties": {
+        "tooling": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Directories of tests and tooling, whose files a pattern export doesn't expose as API."
+        },
+        "testInfixes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Infixes that mark a file a test, whatever directory it is in."
+        }
+      }
+    },
+    "typesVersions": {
+      "type": "object",
+      "description": "`package.json` `typesVersions`.",
+      "required": ["defaultTypes"],
+      "additionalProperties": false,
+      "properties": {
+        "defaultTypes": {
+          "type": "string",
+          "description": "The file the root subpath stands for in `typesVersions` when the manifest names no `types` or `typings`."
+        }
+      }
+    },
+    "buildDirectories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "Directories that conventionally hold build output, which a revision doesn't include unless it is committed."
+    },
+    "alternatives": {
+      "type": "object",
+      "description": "The files an export target may name, in the order the extractor tries them.",
+      "required": ["rewrites", "extensionless", "index"],
+      "additionalProperties": false,
+      "properties": {
+        "rewrites": {
+          "type": "array",
+          "description": "The files an export target may be, after the target itself: one per rewrite, in order. A rewrite replaces the target's suffix with the first of its pairs (`[suffix, replacement]`) that matches; with none, it is the target itself.",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "extensionless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "For a target without an extension: each extension in order, appended to the target and then to `<target>/<index>`."
+        },
+        "index": {
+          "type": "string",
+          "description": "The module name a directory target stands for."
+        }
+      }
+    }
+  }
+}

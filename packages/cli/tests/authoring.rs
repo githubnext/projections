@@ -1112,7 +1112,7 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     for (path, text) in [
         ("go.mod", "module example.com/server\n\ngo 1.24\n"),
         ("main.go", "package main\n\nfunc main() {}\n"),
-        ("version/version.go", "package version\n"),
+        ("api/types.go", "package api\n"),
         ("sdk/go.mod", "module example.com/server/sdk\n\ngo 1.24\n"),
         ("sdk/sdk.go", "package sdk\n"),
         ("tools/go.mod", "module example.com/server/tools\n\ngo 1.24\n"),

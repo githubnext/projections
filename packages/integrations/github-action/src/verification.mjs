@@ -1,10 +1,14 @@
 // Structural verification in the projection step: each projection's verification document (what enforcing its
-// rules found in the extraction) goes into the artifact beside the extraction, its violations become annotations,
-// and the summary and comment list unexcepted violations first (with why an exception that matched one didn't accept
-// it), then stale, moved and loose exceptions (with what to do), then excepted ones.
+// rules found in the extraction) goes into the artifact beside the extraction, its violations become annotations
+// (on the code their evidence cites, when it cites any), and the summary and comment list unexcepted violations first
+// (with why an exception that matched one didn't accept it), then stale, moved and loose exceptions (with what to do),
+// then excepted ones.
 import {createHash} from 'node:crypto'
+import {violationLocator} from './locations.mjs'
 
 const maxDocumentBytes = 32 * 1024 * 1024
+// The most annotations one rule adds: GitHub shows only so many a step, and the summary lists the rest.
+const maxRuleAnnotations = 20
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const truncate = (value, length) => (value.length <= length ? value : `${value.slice(0, length - 1)}…`)
 
@@ -88,11 +92,19 @@ const described = (violation, code = plain, text = plain) =>
 
 /**
  * GitHub workflow commands for a manifest's verifications: an error for each unexcepted violation of a failing
- * rule, stale, moved or loose exception and rules file that couldn't be enforced, a warning for each warning.
+ * rule, stale, moved or loose exception and rules file that couldn't be enforced, a warning for each warning, at most
+ * `maxRuleAnnotations` per rule. A violation is annotated where its evidence is in the code ([violationLocator],
+ * reading the projection's extraction from `extractions`, by projection ID, and asking `isFile` whether a path is a
+ * file in the checkout), else on the rules file, like everything else.
  */
-export function verificationAnnotations(manifest, verifications) {
+export function verificationAnnotations(manifest, verifications, {extractions = new Map(), isFile = () => false} = {}) {
   const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
   const property = value => escape(value).replaceAll(':', '%3A').replaceAll(',', '%2C')
+  const located = (location, rules) => {
+    if (!location) return `file=${rules}`
+    const file = `file=${property(location.file)}`
+    return location.line ? `${file},line=${location.line}` : file
+  }
   const lines = []
   for (const projection of manifest.projections) {
     const verification = projection.verification
@@ -103,6 +115,7 @@ export function verificationAnnotations(manifest, verifications) {
     const document = verifications.get(projection.id)
     if (!document) continue
     const file = property(document.rules.path)
+    const locate = violationLocator(extractions.get(projection.id), document.rules.path, isFile)
     const exceptions = document.exceptions?.message
     if (exceptions) lines.push(`::warning file=${file},title=${property(`Exceptions of ${projection.id}`)}::${escape(exceptions)}`)
     for (const result of document.results) {
@@ -110,12 +123,15 @@ export function verificationAnnotations(manifest, verifications) {
       const level = result.enforcement === 'fail' ? 'error' : 'warning'
       const title = property(`Rule ${result.rule} (${projection.id})`)
       const messages = [
-        ...unexceptedViolations(result).map(violation => described(violation)),
-        ...(result.error ? [result.error] : []),
-        ...exceptionFindings(result).map(finding => exceptionAdvice(finding)),
-        ...(result.outcome === 'inconclusive' ? [`Inconclusive: ${(result.missing ?? []).join('; ')}`] : []),
+        ...unexceptedViolations(result).map(violation => ({message: described(violation), violation})),
+        ...(result.error ? [{message: result.error}] : []),
+        ...exceptionFindings(result).map(finding => ({message: exceptionAdvice(finding)})),
+        ...(result.outcome === 'inconclusive' ? [{message: `Inconclusive: ${(result.missing ?? []).join('; ')}`}] : []),
       ]
-      for (const message of messages.slice(0, 20)) lines.push(`::${level} file=${file},title=${title}::${escape(message)}`)
+      for (const {message, violation} of messages.slice(0, maxRuleAnnotations)) {
+        const location = violation && locate(violation)
+        lines.push(`::${level} ${located(location, file)},title=${title}::${escape(message)}`)
+      }
     }
   }
   return lines

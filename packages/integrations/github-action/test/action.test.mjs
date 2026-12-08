@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -1204,6 +1204,75 @@ test('the projection step writes each verification beside its extraction, annota
     /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u,
   )
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
+})
+
+test('a violation is annotated on the code its evidence cites, so it shows in the diff', async () => {
+  const {verificationAnnotations} = await import('../src/verification.mjs')
+  const violation = (message, evidence) => ({message, evidence: {relationships: [], ...evidence}})
+  const document = {
+    rules: {path: 'service/.github/projections/api-usage.rules.yaml'},
+    results: [
+      {
+        rule: 'no-okhttp',
+        enforcement: 'fail',
+        violations: [
+          // The relationship cites nothing, so its source file's entity does, with the line.
+          violation('Probe uses okhttp3', {relationships: ['uses:probe'], entities: ['source:probe', 'package:okhttp3']}),
+          violation('Client uses okhttp3', {entities: ['source:client']}),
+          // Evidence outside the repository, or that names no file, leaves it on the rules file.
+          violation('Escape uses okhttp3', {entities: ['source:escape']}),
+          violation('A model uses okhttp3', {entities: ['model:author']}),
+          violation('okhttp3 is used', {entities: ['package:okhttp3']}),
+        ],
+      },
+    ],
+  }
+  const extraction = {
+    extraction: {
+      entities: [
+        {id: 'source:probe', evidence: [{kind: 'file', source: 'src/main/java/Probe.java', location: {line: 12}}]},
+        {id: 'source:client', evidence: [{kind: 'file', source: './src/main/java/Client.java'}]},
+        {id: 'source:escape', evidence: [{kind: 'file', source: '../../outside/Escape.java'}]},
+        {id: 'model:author', evidence: [{kind: 'django-meta', source: 'schemaapp.Author'}]},
+        {id: 'package:okhttp3'},
+      ],
+      relationships: [{id: 'uses:probe'}],
+    },
+  }
+  const manifest = {projections: [{id: 'api-usage', verification: {enforcement: 'fail'}}]}
+  const verifications = new Map([['api-usage', document]])
+  const title = 'title=Rule no-okhttp (api-usage)'
+  const rules = 'file=service/.github/projections/api-usage.rules.yaml'
+  const files = new Set(['service/src/main/java/Probe.java', 'service/src/main/java/Client.java'])
+  const extractions = new Map([['api-usage', extraction]])
+  assert.deepEqual(verificationAnnotations(manifest, verifications, {extractions, isFile: file => files.has(file)}), [
+    `::error file=service/src/main/java/Probe.java,line=12,${title}::Probe uses okhttp3`,
+    `::error file=service/src/main/java/Client.java,${title}::Client uses okhttp3`,
+    `::error ${rules},${title}::Escape uses okhttp3`,
+    `::error ${rules},${title}::A model uses okhttp3`,
+    `::error ${rules},${title}::okhttp3 is used`,
+  ])
+  // Without the extraction, every violation stays on the rules file.
+  assert.ok(verificationAnnotations(manifest, verifications).every(line => line.startsWith(`::error ${rules},`)))
+})
+
+test('evidence is looked up in the repository the working directory is in, wherever it was checked out', async () => {
+  const {repositoryRoot} = await import('../src/lib.mjs')
+  const workspace = mkdtempSync(path.join(tmpdir(), 'projections-root-'))
+  try {
+    const checkout = path.join(workspace, 'checkout')
+    mkdirSync(path.join(checkout, '.git'), {recursive: true})
+    mkdirSync(path.join(checkout, 'service'), {recursive: true})
+    assert.equal(repositoryRoot(path.join(checkout, 'service')), checkout)
+    assert.equal(repositoryRoot(checkout), checkout)
+    // A worktree or submodule has a `.git` file.
+    const linked = path.join(workspace, 'linked')
+    mkdirSync(linked)
+    writeFileSync(path.join(linked, '.git'), 'gitdir: elsewhere\n')
+    assert.equal(repositoryRoot(linked), linked)
+  } finally {
+    rmSync(workspace, {recursive: true, force: true})
+  }
 })
 
 test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {

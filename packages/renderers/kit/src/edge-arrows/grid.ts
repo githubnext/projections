@@ -4,11 +4,23 @@ import type {ArrowBox, Point} from '../edge-arrows.js'
 import type {ArrowBoundary} from './boundaries.js'
 import {boundaryLegCost, boundaryLines} from './boundary-costs.js'
 import {departureStub, turnCost} from './constants.js'
+import {gapLegCost, gapLine, type BoundaryGap} from './gaps.js'
 import {clearance, crossesBox} from './boxes.js'
+
+/** Gap centring on the grid (see `gapLegCost`): the gaps between boundaries, and the lanes routes take through them. */
+export interface GapCentring {
+  gaps: readonly BoundaryGap[]
+  lanes: ReadonlyMap<string, number>
+}
+
+/** The grid lines gap centring adds across `axis`: each gap's centre line, or its lane. */
+const centringLines = (centring: GapCentring | undefined, axis: 'x' | 'y'): number[] =>
+  centring ? centring.gaps.filter(gap => gap.across === axis).map(gap => gapLine(gap, centring.lanes)) : []
 
 /**
  * The cheapest orthogonal course from `start` to `end`, leaving and arriving along the given directions, round
- * `boxes` and keeping to `boundaries` (see `boundaryLegCost`; `own` are those holding its ends). Undefined when none.
+ * `boxes` and keeping to `boundaries` (see `boundaryLegCost`; `own` are those holding its ends), and with `centring`,
+ * down the middle of every gap between them it runs through (or its lane there). Undefined when none.
  */
 export function routeAroundCards(
   start: Point,
@@ -18,6 +30,7 @@ export function routeAroundCards(
   boxes: ArrowBox[],
   boundaries: readonly ArrowBoundary[] = [],
   own: ReadonlySet<ArrowBoundary> = new Set(),
+  centring?: GapCentring,
 ): Point[] | undefined {
   const departure = {x: start.x + startDirection.x * departureStub, y: start.y + startDirection.y * departureStub}
   // Far enough out that the last corner's curve ends before the arrowhead's straight lead-in begins.
@@ -28,6 +41,7 @@ export function routeAroundCards(
       arrival.x,
       ...boxes.flatMap(box => [box.x - clearance, box.x + box.width + clearance]),
       ...boundaryLines(boundaries, 'x'),
+      ...centringLines(centring, 'x'),
     ]),
   ].toSorted((a, b) => a - b)
   const ys = [
@@ -36,6 +50,7 @@ export function routeAroundCards(
       arrival.y,
       ...boxes.flatMap(box => [box.y - clearance, box.y + box.height + clearance]),
       ...boundaryLines(boundaries, 'y'),
+      ...centringLines(centring, 'y'),
     ]),
   ].toSorted((a, b) => a - b)
   const point = (x: number, y: number): Point => ({x: xs[x]!, y: ys[y]!})
@@ -78,7 +93,10 @@ export function routeAroundCards(
         to = point(nx, ny)
       found = boxes.some(box => crossesBox(from, to, box))
         ? Infinity
-        : (boundaries.length ? boundaryLegCost(from, to, boundaries, own) : 0) + Math.abs(to.x - from.x) + Math.abs(to.y - from.y)
+        : (boundaries.length ? boundaryLegCost(from, to, boundaries, own, centring?.gaps) : 0) +
+          (centring ? gapLegCost(from, to, centring.gaps, centring.lanes) : 0) +
+          Math.abs(to.x - from.x) +
+          Math.abs(to.y - from.y)
       legs.set(id, found)
     }
     return found

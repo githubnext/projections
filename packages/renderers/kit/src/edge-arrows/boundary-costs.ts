@@ -3,6 +3,7 @@
 import type {Point} from '../edge-arrows.js'
 import {boundaryCornerClearance, type ArrowBoundary} from './boundaries.js'
 import {boundaryGutter, outlineBesideCost, outlineCrossingCost, outlineNearGutters} from './constants.js'
+import {inGap, type BoundaryGap} from './gaps.js'
 
 /**
  * The grid lines boundaries add: a gutter either side of each outline, round each heading, and the middle of every
@@ -36,9 +37,16 @@ const boundaryNear = outlineNearGutters * boundaryGutter
  * What a straight leg from `a` to `b` (horizontal or vertical) costs past the boundaries, or Infinity where it may not
  * go: through a heading, along an outline within the gutter, or across one near a corner. Crossing an outline costs
  * `outlineCrossingCost` and running near one `outlineBesideCost` a unit; a boundary that holds neither end (not in `own`) may not
- * be entered at all.
+ * be entered at all. A leg in one of `gaps` runs near neither of its sides: gap centring places it there (see
+ * `gapLegCost`).
  */
-export function boundaryLegCost(a: Point, b: Point, boundaries: readonly ArrowBoundary[], own: ReadonlySet<ArrowBoundary>): number {
+export function boundaryLegCost(
+  a: Point,
+  b: Point,
+  boundaries: readonly ArrowBoundary[],
+  own: ReadonlySet<ArrowBoundary>,
+  gaps: readonly BoundaryGap[] = [],
+): number {
   const horizontal = a.y === b.y
   const [low, high] = horizontal ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)]
   const at = horizontal ? a.y : a.x
@@ -60,7 +68,8 @@ export function boundaryLegCost(a: Point, b: Point, boundaries: readonly ArrowBo
       if (overlap <= 0) continue
       const distance = Math.abs(at - side)
       if (distance < boundaryGutter) return Infinity
-      if (distance < boundaryNear) cost += overlap * outlineBesideCost
+      const placed = gaps.some(gap => (gap.low === side || gap.high === side) && inGap(a, b, gap) !== undefined)
+      if (distance < boundaryNear && !placed) cost += overlap * outlineBesideCost
     }
     // Across the sides square to it.
     if (at <= c0 || at >= c1) continue

@@ -5,8 +5,10 @@ import {
   arrowHeadLength,
   arrowHeadReach,
   boundaryAround,
+  boundaryGaps,
   boundaryGutter,
   boundaryPadding,
+  gapLanes,
   routeBoxEdge,
 } from '../dist/index.js'
 import {respectsBoundaries} from '../dist/edge-arrows/boundaries.js'
@@ -157,4 +159,128 @@ test('facing ports on one line closer than a lead-in and head join with a straig
     routed.d,
   )
   assert.deepEqual(routed.base, {x: 118 - arrowHeadLength, y: 30})
+})
+
+/** The straight runs of a sampled path parallel to `axis` (`x` for vertical runs) at least `shortest` long, as boxes. */
+function straightRuns(points, axis, shortest = 8) {
+  const along = axis === 'x' ? 'y' : 'x'
+  const runs = []
+  let run = [points[0]]
+  for (const point of points.slice(1)) {
+    if (Math.abs(point[axis] - run[0][axis]) < 1e-6) run.push(point)
+    else {
+      runs.push(run)
+      run = [point]
+    }
+  }
+  runs.push(run)
+  return runs.flatMap(stretch => {
+    const values = stretch.map(point => point[along])
+    const [low, high] = [Math.min(...values), Math.max(...values)]
+    if (high - low < shortest) return []
+    const across = stretch.map(point => point[axis])
+    return [{low: Math.min(...across), high: Math.max(...across), from: low, to: high}]
+  })
+}
+
+// Two columns side by side, each in its own boundary, and a card below both: the owner's board, where a route leaves
+// one column's card for the card below, and another leaves the left column for the right one.
+const left = {x: 0, y: 60, width: 200, height: 120}
+const right = [
+  {x: 320, y: 0, width: 200, height: 100},
+  {x: 320, y: 160, width: 200, height: 100},
+]
+const below = {x: 0, y: 420, width: 520, height: 80}
+const columns = [boundaryAround([left]), boundaryAround(right)]
+
+test('boundaryGaps finds the gap between facing outlines, and none through a third, too narrow or nested', () => {
+  const [gap] = boundaryGaps(columns)
+  assert.deepEqual(gap, {
+    id: 'x:0:1',
+    across: 'x',
+    low: columns[0].x + columns[0].width,
+    high: columns[1].x,
+    from: columns[0].y,
+    to: columns[0].y + columns[0].height,
+  })
+  assert.equal(boundaryGaps(columns).length, 1)
+  const middle = {x: columns[0].x + columns[0].width + 20, y: -100, width: 10, height: 500}
+  assert.deepEqual(
+    boundaryGaps([...columns, middle]).filter(found => found.id === 'x:0:1'),
+    [],
+  )
+  const narrow = [columns[0], {...columns[1], x: columns[0].x + columns[0].width + 2 * boundaryGutter}]
+  assert.deepEqual(boundaryGaps(narrow), [])
+  const inside = {x: columns[1].x + 40, y: columns[1].y + 40, width: 40, height: 40}
+  assert.deepEqual(boundaryGaps([columns[1], inside]), [])
+})
+
+test('a run through the gap between two boundaries lies on its centre line, as far from one outline as the other', () => {
+  const [low, high] = [columns[0].x + columns[0].width, columns[1].x]
+  const wires = [
+    // Across from the left column to the top card on the right: its turn down the gap.
+    {from: left, to: right[0], ports: {start: {x: 200, y: 150}, end: {x: 320, y: 50}}},
+    // Down from the left column's card to the card below both: its drop down the gap.
+    {from: left, to: below, ports: {start: {x: 200, y: 160}, end: {x: 250, y: 420}}},
+  ]
+  for (const style of ['orthogonal', 'curved']) {
+    for (const [index, {from, to, ports}] of wires.entries()) {
+      if (style === 'curved' && index === 1) continue
+      const others = [left, ...right, below].filter(card => card !== from && card !== to)
+      const routed = routeBoxEdge(from, to, others, {style, ports, outset: 0, boundaries: columns})
+      const [gap] = boundaryGaps(columns)
+      const inGap = straightRuns(samplePath(routed.d, 0.5), 'x').filter(
+        run => run.low > low && run.high < high && run.to > gap.from && run.from < gap.to,
+      )
+      assert.equal(inGap.length, 1, `${style} ${index}: one run down the gap, in ${routed.d}`)
+      const [run] = inGap
+      assert.ok(Math.abs(run.high - run.low) < 1e-6, `${style} ${index}: the run is straight`)
+      assert.ok(Math.abs(run.low - low - (high - run.high)) < 0.01, `${style} ${index}: ${run.low} is centred between ${low} and ${high}`)
+      assert.deepEqual(
+        routed.gaps?.map(found => found.at),
+        [(low + high) / 2],
+      )
+    }
+  }
+})
+
+test('routes sharing a gap are spread evenly about its centre line, in lanes whose legs cross least', () => {
+  const [gap] = boundaryGaps(columns)
+  const centre = (gap.low + gap.high) / 2
+  // Three routes up the gap, each entering lower and leaving lower than the last.
+  const wires = [
+    {start: {x: 200, y: 100}, end: {x: 320, y: 30}},
+    {start: {x: 200, y: 140}, end: {x: 320, y: 50}},
+    {start: {x: 200, y: 170}, end: {x: 320, y: 70}},
+  ]
+  const route = lanes =>
+    wires.map((ports, index) =>
+      routeBoxEdge(left, right[0], [right[1]], {
+        style: 'orthogonal',
+        ports,
+        outset: 0,
+        boundaries: columns,
+        ...(lanes ? {gapLanes: lanes[index]} : {}),
+      }),
+    )
+  const first = route()
+  assert.deepEqual(
+    first.map(routed => routed.gaps?.map(run => run.at)),
+    [[centre], [centre], [centre]],
+  )
+  const lanes = gapLanes(
+    first.map(routed => routed.gaps),
+    [gap],
+  )
+  const xs = route(lanes).map(routed => {
+    const run = straightRuns(samplePath(routed.d, 0.5), 'x').find(found => found.low > gap.low && found.high < gap.high)
+    return run.low
+  })
+  // Evenly about the centre: the outermost as far either side, and the middle one on it.
+  assert.deepEqual(
+    xs.toSorted((a, b) => a - b),
+    [centre - 10, centre, centre + 10],
+  )
+  // Nested so none crosses another: the one entering and leaving highest nearest the side they enter from.
+  assert.deepEqual(xs, [centre - 10, centre, centre + 10])
 })

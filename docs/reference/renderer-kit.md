@@ -247,6 +247,34 @@ boundaryCornerClearance: number
 
 How near a corner of a boundary's outline no route crosses it: its rounded corner and a gutter.
 
+### `BoundaryGap`
+
+```ts
+interface BoundaryGap
+```
+
+The gap between two boundaries' facing sides, where nothing else lies between them: one boundary's right side and
+another's left (`across` is `x`: a run through it is vertical), or one's bottom and another's top (`across` is `y`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap: the one a run through it keeps constant. |
+| `from` | `from: number` | Where along the gap both boundaries face each other: from here… |
+| `high` | `high: number` | The farther side, across: the second boundary's near side. |
+| `id` | `id: string` | Which gap this is: the axis across it and the indices of the two boundaries, in the order they come along it. |
+| `low` | `low: number` | The nearer side, across: the first boundary's far side. |
+| `to` | `to: number` | …to here. |
+
+### `boundaryGaps`
+
+```ts
+boundaryGaps(boundaries: Array<ArrowBoundary>): Array<BoundaryGap>
+```
+
+Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more
+than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between. Nested
+boundaries make no gap.
+
 ### `boundaryGutter`
 
 ```ts
@@ -312,7 +340,8 @@ its border (see `cardBorderOutset`, the default for kit cards).
 With `boundaries` (pass `BoxEdgeOptions` in place of `style`), the arrow keeps to the boundaries round cards: it
 crosses an outline only to leave its source's boundaries or enter its target's, square to it and away from its
 corners, never runs along one within `boundaryGutter`, never crosses a heading and passes through no other
-boundary, going round them through the gaps between them; where no such route exists, it is routed as without them.
+boundary, going round them through the gaps between them, down each gap's middle (see `boundaryGaps`; `gapLanes`
+spreads routes sharing a gap); where no such route exists, it is routed as without them.
 
 ### `BoxEdge`
 
@@ -328,6 +357,7 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | `corridor` | `corridor?: CorridorRun` | A drafted route's run down a corridor between cards, for `corridorLanes`. |
 | `d` | `d: string` | The SVG path, from `start` to the head's `base`. |
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
+| `gaps` | `gaps?: Array<GapRun>` | Its runs through the gaps between its `boundaries`, for `gapLanes`. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
 | `turns` | `turns?: Array<EdgeTurn>` | The S turns a downward route takes, for `routeTracks`. |
 
@@ -342,6 +372,7 @@ Every option of `boxEdge` and `routeBoxEdge`, as one object in place of `style`;
 | Member | Signature | Description |
 |---|---|---|
 | `boundaries` | `boundaries?: Array<ArrowBoundary> \| undefined` | The boundaries round cards the arrow keeps to (see `ArrowBoundary` and `boundaryAround`): drawn outlines it crosses only to leave its source's or enter its target's, and headings it never crosses. |
+| `gapLanes` | `gapLanes?: ReadonlyMap<string, number> \| undefined` | Where the arrow's runs through gaps between `boundaries` sit off each gap's centre line, by gap id, when routes share a gap (see `gapLanes`); each gap's centre line by default. |
 | `lane` | `lane?: number \| undefined` | Where a drafted arrow's run down a corridor sits off its middle (see `routeBoxEdge`). |
 | `outset` | `outset?: number \| undefined` | How far outside the target's box the head's tip stops; `cardBorderOutset()` by default. |
 | `ports` | `ports?: undefined \| { end?: Point; start?: Point }` | Where on the source and target boxes the arrow leaves and arrives, instead of the nearest sides. |
@@ -2089,6 +2120,27 @@ formatValue(value: unknown): string
 
 An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
 
+### `gapCentre`
+
+```ts
+gapCentre(gap: BoundaryGap): number
+```
+
+The gap's centre line, across: halfway between its sides.
+
+### `gapLanes`
+
+```ts
+gapLanes(routes: Array<Array<GapRun> | undefined>, gaps: Array<BoundaryGap>, spacing?: number): Array<Map<string, number>>
+```
+
+Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
+runs that overlap along a gap are spread evenly about its centre line, `spacing` apart, or closer where the gap
+between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
+runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
+(`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
+none keeps the centre line.
+
 ### `gappedBend`
 
 ```ts
@@ -2098,6 +2150,22 @@ gappedBend(start: Point, end: Point, axis: Point, from: number, to: number, opti
 The S confined to `[from, to]` along the axis (distances from `start`):
 straight stubs outside it. Used to fit an S through the gap between two
 rows of cards when a full-height one would cross a card.
+
+### `GapRun`
+
+```ts
+interface GapRun
+```
+
+Where a route runs in a gap: its position across, its extent along inside the gap, and its two ends.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: number` | Where the run lies across the gap. |
+| `ends` | `ends: [{ along: number; side: -1 \| 0 \| 1 }, { along: number; side: -1 \| 0 \| 1 }]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
+| `from` | `from: number` | Where it starts along the gap, clipped to where the gap is… |
+| `gap` | `gap: string` | The gap's `BoundaryGap.id`. |
+| `to` | `to: number` | …and where it ends. |
 
 ### `GraphAlignment`
 

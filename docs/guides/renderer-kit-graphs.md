@@ -453,10 +453,26 @@ to draw and to route by. Arrows then keep to them: they cross an outline only to
 leave their source's boundaries or enter their target's, square to it and at
 least `boundaryCornerClearance` from its corners; never run along an outline
 within `boundaryGutter`; never cross a heading; and go round a boundary that
-holds neither end, down the middle of the gap between boundaries where there is
-room. The renderer checks' `link-craft` measures the same rules in the drawn
-document, for any renderer that marks its regions
+holds neither end. The renderer checks' `link-craft` measures the same rules in
+the drawn document, for any renderer that marks its regions
 `data-projections-surface="group"`.
+
+**Gap centring.** Where an arrow runs through the gap between two boundaries'
+facing outlines (`boundaryGaps`: one's right side and another's left, or one's
+bottom and another's top, with nothing between them), the run lies on the gap's
+centre line (`gapCentre`), as far from one outline as the other. Arrows drawn
+together that share a gap would lie on one another there. `boxEdge` reports each
+arrow's runs through gaps as `gaps`. Pass them to `gapLanes`, which spreads runs
+that overlap along a gap evenly about its centre line, `trackSpacing` apart
+(closer where the gap is narrower), ordered so their legs in and out cross each
+other least. Then re-route each arrow with its lanes as `gapLanes`:
+
+```ts
+const gaps = boundaryGaps(boundaries)
+const first = wires.map(w => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries}))
+const lanes = gapLanes(first.map(edge => edge.gaps), gaps)
+const edges = wires.map((w, i) => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries, gapLanes: lanes[i]}))
+```
 
 ELK ([elkjs](https://github.com/kieler/elkjs), EPL-2.0) is roughly 1.6 MB of
 JavaScript. Because each renderer bundle is a self-contained single document,

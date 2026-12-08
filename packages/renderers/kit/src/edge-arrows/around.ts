@@ -7,7 +7,8 @@ import type {BlockedBoxEdge, BoxEdge} from './box-edge.js'
 import {contains} from './boxes.js'
 import {candidateReachMax, candidateReachMin, candidateReachShare, roundCornerRadius, tightCornerRadius} from './constants.js'
 import {flowingRoute} from './flowing.js'
-import {routeAroundCards} from './grid.js'
+import {gapRuns} from './gaps.js'
+import {routeAroundCards, type GapCentring} from './grid.js'
 import {finishArrow, roundedRoute} from './paths.js'
 
 /** Points along a polyline every 2 units, its corners included. */
@@ -43,8 +44,9 @@ export interface Contacts {
 
 /**
  * The arrow round `boxes` on their grid (see `routeAroundCards`), flowing (`curved`) or with rounded corners, from the
- * first contacts that have a course: keeping to the boundaries, and failing that round the cards alone. Undefined
- * when no course clears the cards.
+ * first contacts that have a course: keeping to the boundaries down the middle of the gaps between them (`centring`),
+ * failing that keeping to them anywhere in their gaps, and failing that round the cards alone. Undefined when no
+ * course clears the cards. Its runs through gaps are `gaps`, for `gapLanes`.
  */
 export function aroundCards(
   boxes: ArrowBox[],
@@ -55,12 +57,21 @@ export function aroundCards(
     boundaries,
     own,
     keeps,
-  }: {boundaries: readonly ArrowBoundary[]; own: ReadonlySet<ArrowBoundary>; keeps: (samples: readonly Point[]) => boolean},
+    centring,
+  }: {
+    boundaries: readonly ArrowBoundary[]
+    own: ReadonlySet<ArrowBoundary>
+    keeps: (samples: readonly Point[]) => boolean
+    centring: GapCentring
+  },
 ): BoxEdge | undefined {
-  for (const kept of boundaries.length ? [boundaries, []] : [[]]) {
+  const attempts: {kept: readonly ArrowBoundary[]; centred?: GapCentring}[] = boundaries.length
+    ? [{kept: boundaries, centred: centring}, {kept: boundaries}, {kept: []}]
+    : [{kept: []}]
+  for (const {kept, centred} of attempts) {
     for (const target of contacts.target) {
       for (const source of contacts.source) {
-        const route = routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own)
+        const route = routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centred)
         if (!route) continue
         const base = {x: target.point.x + target.direction.x * arrowHeadLength, y: target.point.y + target.direction.y * arrowHeadLength}
         const flowing =
@@ -68,13 +79,16 @@ export function aroundCards(
             ? flowingRoute(route, base, source.direction, target.direction, obstacles, samples => !kept.length || keeps(samples))
             : undefined
         // The whole course, its first and last legs too, keeps to the boundaries, or the next contacts are tried.
-        if (!flowing && kept.length && !keeps(alongCourse([...route.slice(0, -1), base]))) continue
+        const course = [...route.slice(0, -1), base]
+        if (!flowing && kept.length && !keeps(alongCourse(course))) continue
+        const gaps = kept.length ? gapRuns(course, centring.gaps) : []
         return {
           // Corners kept tight beside a boundary's outline, so a rounded corner never cuts across its gutter.
           d: flowing ?? roundedRoute(route, base, style === 'orthogonal' || kept.length ? tightCornerRadius : roundCornerRadius),
           start: source.point,
           end: target.point,
           base,
+          ...(gaps.length ? {gaps} : {}),
         }
       }
     }

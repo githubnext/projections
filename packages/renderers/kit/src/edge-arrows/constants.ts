@@ -37,3 +37,8 @@ export const minimumHandle = 8
  * outline) by one sample (`respectsBoundaries` samples every 4 units).
  */
 export const alongLimit = 8
+/**
+ * How far a run may sit off its gap's centre line, or off square to it, and still count as on it (`gapLegCost`): the
+ * rounding of a route's arithmetic, not a looseness in the rule.
+ */
+export const gapTolerance = 0.01

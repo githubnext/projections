@@ -9,7 +9,8 @@ import {holding, respectsBoundaries, type ArrowBoundary} from './boundaries.js'
 import {anyInside, outward} from './boxes.js'
 import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {aroundCards, leastOverlap, overlapSpacing} from './around.js'
-import {boundaryGaps, centredS, type GapRun} from './gaps.js'
+import {centredS} from './gap-alignment.js'
+import {boundaryGaps, type GapRun} from './gaps.js'
 import {finishArrow} from './paths.js'
 
 /**

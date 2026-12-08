@@ -6,6 +6,7 @@ import {
   arrowHeadReach,
   boundaryAround,
   boundaryGaps,
+  gapAlignedPort,
   boundaryGutter,
   boundaryPadding,
   gapLanes,
@@ -283,4 +284,24 @@ test('routes sharing a gap are spread evenly about its centre line, in lanes who
   )
   // Nested so none crosses another: the one entering and leaving highest nearest the side they enter from.
   assert.deepEqual(xs, [centre - 10, centre, centre + 10])
+})
+
+test('an end port aligned with the gap the arrow drops down takes it straight in, with no jog after the gap', () => {
+  const [gap] = boundaryGaps(columns)
+  const centre = (gap.low + gap.high) / 2
+  const others = [...right]
+  const options = {style: 'orthogonal', outset: 0, boundaries: columns}
+  const first = routeBoxEdge(left, below, others, {...options, ports: {start: {x: 200, y: 160}, end: {x: 250, y: 420}}})
+  // Off the gap's line, the drop jogs once it leaves the gap.
+  assert.equal(straightRuns(samplePath(first.d, 0.5), 'x').length, 2)
+  const end = gapAlignedPort(first.gaps, below)
+  assert.deepEqual(end, {x: centre, y: below.y})
+  const aligned = routeBoxEdge(left, below, others, {...options, ports: {start: {x: 200, y: 160}, end}})
+  const drops = straightRuns(samplePath(aligned.d, 0.5), 'x')
+  assert.equal(drops.length, 1, aligned.d)
+  assert.deepEqual([drops[0].low, drops[0].high, drops[0].to], [centre, centre, below.y - arrowHeadLength])
+  // Not for a target beside the run rather than ahead of it, nor one whose side the line meets by its corner.
+  const across = routeBoxEdge(left, right[0], [right[1]], {...options, ports: {start: {x: 200, y: 150}, end: {x: 320, y: 50}}})
+  assert.equal(gapAlignedPort(across.gaps, right[0]), undefined)
+  assert.equal(gapAlignedPort(first.gaps, {x: centre - 8, y: below.y, width: 200, height: 80}), undefined)
 })

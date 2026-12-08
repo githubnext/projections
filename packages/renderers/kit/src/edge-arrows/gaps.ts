@@ -1,8 +1,6 @@
-// Gap centring: a route running through the gap between two boundaries' outlines runs down the gap's middle, and
-// routes that share a gap are spread evenly about it.
+// Gap centring: a route running through the gap between two boundaries' outlines runs down the gap's middle (see
+// `gap-lanes.ts` for routes that share a gap, and `gap-alignment.ts` for an S's run and an arrow's end).
 import type {Point} from '../edge-arrows.js'
-import {sTurn, type RouteOptions} from '../routes/s-bend.js'
-import {trackSpacing} from '../routes/tracks.js'
 import type {ArrowBoundary} from './boundaries.js'
 import {boundaryGutter, gapTolerance} from './constants.js'
 
@@ -77,6 +75,8 @@ export interface GapRunEnd {
 export interface GapRun {
   /** The gap's `BoundaryGap.id`. */
   gap: string
+  /** The axis across the gap (`BoundaryGap.across`): the one the run keeps constant. */
+  across: 'x' | 'y'
   /** Where the run lies across the gap. */
   at: number
   /** Where it starts along the gap, clipped to where the gap is… */
@@ -88,7 +88,7 @@ export interface GapRun {
 }
 
 /** Which side across a difference lies on, within `gapTolerance` of none. */
-function sideOf(difference: number): -1 | 0 | 1 {
+export function sideOf(difference: number): -1 | 0 | 1 {
   if (Math.abs(difference) <= gapTolerance) return 0
   return difference < 0 ? -1 : 1
 }
@@ -129,7 +129,7 @@ export function gapRuns(points: readonly Point[], gaps: readonly BoundaryGap[]):
         along: at[along],
         side: next ? sideOf(next[gap.across] - run.at) : 0,
       })
-      return [{gap: gap.id, ...run, ends: [end(a, course[index - 1]), end(b, course[index + 2])]}]
+      return [{gap: gap.id, across: gap.across, ...run, ends: [end(a, course[index - 1]), end(b, course[index + 2])]}]
     })
   })
 }
@@ -145,105 +145,4 @@ export function gapLegCost(a: Point, b: Point, gaps: readonly BoundaryGap[], lan
     if (run && Math.abs(run.at - gapLine(gap, lanes)) > gapTolerance) return Infinity
   }
   return 0
-}
-
-/**
- * How many times two runs' legs cross, with `low` in the lane nearer the gap's low side: a leg leaving a run toward
- * the other run's side crosses it where it leaves within the other's extent along the gap.
- */
-function crossings(low: GapRun, high: GapRun): number {
-  const within = (end: GapRunEnd, run: GapRun) =>
-    end.along > Math.min(run.ends[0].along, run.ends[1].along) && end.along < Math.max(run.ends[0].along, run.ends[1].along)
-  return (
-    low.ends.filter(end => end.side === 1 && within(end, high)).length + high.ends.filter(end => end.side === -1 && within(end, low)).length
-  )
-}
-
-/**
- * Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
- * runs that overlap along a gap are spread evenly about its centre line, `spacing` apart, or closer where the gap
- * between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
- * runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
- * (`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
- * none keeps the centre line.
- */
-export function gapLanes(
-  routes: readonly (readonly GapRun[] | undefined)[],
-  gaps: readonly BoundaryGap[],
-  spacing = trackSpacing,
-): Map<string, number>[] {
-  const lanes = routes.map(() => new Map<string, number>())
-  for (const gap of gaps) {
-    const runs = routes.flatMap((route, index) => (route ?? []).filter(run => run.gap === gap.id).map(run => ({run, index})))
-    // Runs that overlap along the gap, chained: each such group is spread across the gap together.
-    const groups: (typeof runs)[] = []
-    for (const item of runs.toSorted((p, q) => p.run.from - q.run.from)) {
-      const group = groups.at(-1)
-      if (group && Math.max(...group.map(other => other.run.to)) > item.run.from) group.push(item)
-      else groups.push([item])
-    }
-    const room = gap.high - gap.low - 2 * boundaryGutter
-    for (const group of groups) {
-      // Each route once, by its first run in the group.
-      const members = [...new Map(group.toReversed().map(item => [item.index, item.run])).entries()].toSorted(([p], [q]) => p - q)
-      if (members.length < 2) continue
-      const order: (typeof members)[number][] = []
-      for (const member of members) {
-        const cost = (position: number) =>
-          order.reduce((sum, other, at) => sum + (at < position ? crossings(other[1], member[1]) : crossings(member[1], other[1])), 0)
-        let best = order.length
-        for (let position = order.length - 1; position >= 0; position--) if (cost(position) < cost(best)) best = position
-        order.splice(best, 0, member)
-      }
-      const step = Math.min(spacing, room / (order.length - 1))
-      for (const [position, [index]] of order.entries()) lanes[index]?.set(gap.id, (position - (order.length - 1) / 2) * step)
-    }
-  }
-  return lanes
-}
-
-/**
- * Gap centring for an S (see `sBend`) from `start` to `end` along `axis`: the options that put its crossing run on
- * the centre line (or lane, in `lanes`) of the gap it crosses between its ends' boundaries, and that run; undefined
- * where no gap lies between its ends, or the S can't turn there. Of several gaps, the one nearest its run.
- */
-export function centredS(
-  start: Point,
-  end: Point,
-  axis: Point,
-  options: RouteOptions,
-  {gaps, lanes}: {gaps: readonly BoundaryGap[]; lanes: ReadonlyMap<string, number>},
-): {options: RouteOptions; run: GapRun} | undefined {
-  const turn = sTurn(start, end, axis, options)
-  if (!turn) return undefined
-  const across = axis.x === 0 ? 'y' : 'x'
-  const along = across === 'x' ? 'y' : 'x'
-  const sign = axis[across]
-  const runFrom = Math.min(start[along], end[along]),
-    runTo = Math.max(start[along], end[along])
-  const now = start[across] + sign * turn.middle
-  const candidates = gaps.flatMap(gap => {
-    const line = gapLine(gap, lanes)
-    const from = Math.max(gap.from, runFrom),
-      to = Math.min(gap.to, runTo)
-    if (gap.across !== across || (line - start[across]) * sign <= 0 || (end[across] - line) * sign <= 0 || to <= from) return []
-    return [{gap, line, from, to}]
-  })
-  const nearest = candidates.toSorted((p, q) => Math.abs(p.line - now) - Math.abs(q.line - now))[0]
-  if (!nearest) return undefined
-  const centred = {...options, track: (options.track ?? 0) + (nearest.line - now) * sign}
-  // Kept only where the S can turn there: its band may hold its middle elsewhere.
-  const moved = sTurn(start, end, axis, centred)
-  if (!moved || Math.abs(start[across] + sign * moved.middle - nearest.line) > gapTolerance) return undefined
-  const run: GapRun = {
-    gap: nearest.gap.id,
-    at: nearest.line,
-    from: nearest.from,
-    to: nearest.to,
-    ends: [
-      {along: start[along], side: sideOf(start[across] - nearest.line)},
-      {along: end[along], side: sideOf(end[across] - nearest.line)},
-    ],
-  }
-  return {options: centred, run}
 }

@@ -2120,6 +2120,18 @@ formatValue(value: unknown): string
 
 An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
 
+### `gapAlignedPort`
+
+```ts
+gapAlignedPort(runs: Array<GapRun> | undefined, target: ArrowBox): Point | undefined
+```
+
+Port alignment, the gap centring rule at an arrow's end: where on `target` the arrow should end so its last run
+through a gap (the last of `runs`, its `BoxEdge.gaps`) carries on straight into it, without a jog after the gap. That
+is the point on the target's side facing the run, on the run's line, when the target lies straight ahead of the run
+and the line meets that side at least `portInset` from its corners; undefined otherwise, or for no runs. Ports are
+the renderer's to choose: route once, then again with this as `ports.end` where there is one.
+
 ### `gapCentre`
 
 ```ts
@@ -2161,11 +2173,25 @@ Where a route runs in a gap: its position across, its extent along inside the ga
 
 | Member | Signature | Description |
 |---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap (`BoundaryGap.across`): the one the run keeps constant. |
 | `at` | `at: number` | Where the run lies across the gap. |
-| `ends` | `ends: [{ along: number; side: -1 \| 0 \| 1 }, { along: number; side: -1 \| 0 \| 1 }]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
+| `ends` | `ends: [GapRunEnd, GapRunEnd]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
 | `from` | `from: number` | Where it starts along the gap, clipped to where the gap is… |
 | `gap` | `gap: string` | The gap's `BoundaryGap.id`. |
 | `to` | `to: number` | …and where it ends. |
+
+### `GapRunEnd`
+
+```ts
+interface GapRunEnd
+```
+
+One end of a run through a gap: where along the gap it is, and which side across the route goes on from there.
+
+| Member | Signature | Description |
+|---|---|---|
+| `along` | `along: number` | Where along the gap the run ends (its whole run, not clipped to the gap). |
+| `side` | `side: -1 \| 0 \| 1` | Which way across the route's leg from there goes: -1 toward the gap's low side, 1 its high side, 0 none. |
 
 ### `GraphAlignment`
 

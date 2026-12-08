@@ -1,0 +1,11 @@
+// The database renderer's named numbers (see tools/scripts/constants-rule.mjs).
+
+/**
+ * The proportions, width to height, a wrapped schema aims for (`wrapRanks`): a desktop stage's (16:10), so fitting the
+ * whole schema to such a stage draws it as large as the stage allows in both directions, and a snapshot of it is about
+ * a screen's shape rather than a strip.
+ */
+export const wrappedAspect = 16 / 10
+
+/** Where a crossing link runs in its slot of a rank's crossing band, as a share of the slot's height: its middle. */
+export const slotMiddle = 0.5

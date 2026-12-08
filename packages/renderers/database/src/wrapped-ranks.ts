@@ -2,13 +2,9 @@
 import {cardHeight, orderRanks, rowGeometry} from './geometry.js'
 import {schemaMetrics, type SchemaLink, type SchemaModel} from './schema.js'
 import type {TextSizer} from './text.js'
+import {wrappedAspect} from './constants.js'
 
-/**
- * The proportions, width to height, a wrapped schema aims for: a desktop stage's (16:10), so fitting the whole schema
- * to such a stage draws it as large as the stage allows in both directions, and a snapshot of it is about a screen's
- * shape rather than a strip.
- */
-export const wrappedAspect = 16 / 10
+export {wrappedAspect} from './constants.js'
 
 /** One rank's cards, in order, with their heights. */
 type RankCards = readonly {id: string; height: number}[]

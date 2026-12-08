@@ -1,5 +1,6 @@
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {TextSizer} from './text.js'
+import {slotMiddle} from './constants.js'
 import {anchor, cardHeight, keepOrder, orderRanks, rowGeometry, type Geometry} from './geometry.js'
 import {schemaMetrics, type SchemaBox, type SchemaLayout, type SchemaLink, type SchemaModel, type SchemaPoint} from './schema.js'
 
@@ -89,7 +90,7 @@ function slotCrossings(placement: Placement, crossing: readonly SchemaLink[], ra
       .map(link => ({link, desired: previousY(placement, link, rank)}))
       .toSorted((a, b) => a.desired - b.desired || compareIds(a.link.key, b.link.key))
       .forEach(({link}, index) => {
-        placement.waypoints.set(link.key, [...(placement.waypoints.get(link.key) ?? []), {rank, y: (index + 0.5) * waypoint}])
+        placement.waypoints.set(link.key, [...(placement.waypoints.get(link.key) ?? []), {rank, y: (index + slotMiddle) * waypoint}])
       })
     return
   }

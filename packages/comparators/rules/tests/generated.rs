@@ -96,3 +96,27 @@ fn rules_read_generated_values_and_order_model_upgrades_last() {
     assert_eq!(comparison["metadata"]["flags"]["a"], json!([[true, []]]));
     assert_eq!(comparison["variation"], json!({"within": 1, "beyond": 3}));
 }
+
+#[test]
+fn a_generated_value_on_one_side_only_says_why_it_varied() {
+    let rules = "format: projections.comparator
+version: 0
+metadata:
+  values:
+    varied: \"changes.map(c, c.varied.map(v, [v.path, has(v.reason) ? v.reason : 'none', v.generated]))\"
+";
+    let before = classes(&[("a", "Validates orders.", "sha256:a", "m@1", 1)]);
+    let mut after = before.clone();
+    let data = after["entities"][0]["data"].as_object_mut().unwrap();
+    data.remove("summary");
+    data.remove("summaryBasis");
+    let comparison = compare(rules, &before, &after);
+    assert_eq!(
+        comparison["metadata"]["varied"],
+        json!([[["/data/summary", "Generated only before", true]]])
+    );
+    // With the value on both sides, there is no reason.
+    let after = classes(&[("a", "Checks orders.", "sha256:a", "m@1", 1)]);
+    let comparison = compare(rules, &before, &after);
+    assert_eq!(comparison["metadata"]["varied"], json!([[["/data/summary", "none", true]]]));
+}

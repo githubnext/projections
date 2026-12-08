@@ -187,12 +187,16 @@ test('the facts come from the repository', () => {
   for (const suite of Object.keys(rules.browser.suites)) assert.ok(suites.includes(suite), suite)
   assert.ok(facts.browserSuites.find(suite => suite.path === 'packages/host/core')?.uses.includes('tools/storybook'))
   assert.ok(facts.harnessRenderers.includes('database') && !facts.harnessRenderers.includes('kit'))
-  assert.deepEqual(facts.coverage, ['packages/engine', 'packages/comparators/default'])
+  assert.deepEqual(facts.coverage, ['packages/engine', 'packages/comparators/default', 'packages/comparators/rules'])
+  assert.ok(facts.coverageWatch.includes('packages/cli/src/verification.rs'))
   assert.ok(facts.mutants.examine.includes('packages/engine/src/**/*.rs'))
+  assert.ok(facts.mutants.examine.includes('packages/cli/src/verification.rs'))
 })
 
-test('TOML arrays skip comments and read either quote', () => {
+test('TOML arrays skip comments, read either quote and end at the first bracket outside a string', () => {
   assert.deepEqual(tomlStrings('a = [\n  # "not this"\n  "x", \'y\',\n]\nb = ["z"]\n', 'a'), ['x', 'y'])
+  assert.deepEqual(tomlStrings('a = ["x[0-9]", \'y]\'] # "not this"\nb = ["z"]\n', 'a'), ['x[0-9]', 'y]'])
+  assert.deepEqual(tomlStrings('b = ["z"]\n', 'a'), [])
 })
 
 test('a renderer grep matches its specs and the tests titled for it alone; inverted, it keeps the rest', () => {

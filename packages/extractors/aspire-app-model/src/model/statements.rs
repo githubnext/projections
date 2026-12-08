@@ -195,7 +195,7 @@ impl Evaluator<'_, '_> {
                 let value = self.eval(&parse::expression(&tokens[equals + 1..]));
                 let target = &tokens[..equals];
                 let name = target.last().and_then(Token::ident);
-                let member = target.len() > 1 && (target[target.len() - 2].is(".") || target[target.len() - 2].is("?."));
+                let member = target.len() > 1 && parse::member_access(target, target.len() - 2) == Some(target.len() - 1);
                 if let Some(name) = name
                     && !member
                 {

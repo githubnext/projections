@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rust coverage gates (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .cargo/coverage.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["description", "gates"],
+  "properties": {
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "packages", "args", "thresholds"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "What `npm run test:rust:coverage -- <name>` runs."
+          },
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "packages": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+            "minItems": 1,
+            "description": "The Cargo packages whose tests run (`cargo llvm-cov -p`)."
+          },
+          "args": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+            "description": "cargo llvm-cov's other arguments; after `--`, the tests'."
+          },
+          "watch": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A repository-relative glob: `*` within a path segment, `**` across them."
+            },
+            "minItems": 1,
+            "description": "The files whose change runs the gate in CI; without it, a change that reaches one of its packages does."
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["paths", "lines", "regions"],
+              "properties": {
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A repository-relative glob: `*` within a path segment, `**` across them."
+                  },
+                  "minItems": 1,
+                  "description": "The files whose coverage is summed."
+                },
+                "lines": {"type": "number", "minimum": 0, "maximum": 100},
+                "regions": {"type": "number", "minimum": 0, "maximum": 100}
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

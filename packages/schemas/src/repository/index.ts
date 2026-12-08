@@ -17,6 +17,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
   {name: 'clippy', title: 'Clippy configuration', files: 'packages/cli/clippy.toml', schema: tooling.ClippySchema},
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
+  {name: 'coverage-gates', title: 'Rust coverage gates', files: '.cargo/coverage.json', schema: tooling.CoverageGatesSchema},
   {name: 'notices', title: 'Third-party notices', files: 'notices/notices.json', schema: tooling.NoticesSchema},
   {
     name: 'machines-baseline',

@@ -3,8 +3,7 @@
 // prints it; it reads the same plan and execution list CI's `changes` job does.
 import type {RepoFacts} from './ci-facts.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
-import {holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
-import {matches} from './repo.ts'
+import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
 
 export interface Trace {
   holds: boolean
@@ -43,6 +42,7 @@ export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts): Con
     docsOnly: plan.docsOnly,
     paths: plan.files.map(file => file.path),
     mutants: facts.mutants,
+    coverageWatch: facts.coverageWatch,
     touched: new Set(plan.changed),
     reached: new Map([...plan.changed.map(unit => [unit, unit] as const), ...Object.entries(plan.dependants)]),
   }
@@ -64,11 +64,12 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
     }
   }
   if ('changes' in when) {
-    const globs = Array.isArray(when.changes) ? when.changes : undefined
-    const hits = context.paths.filter(path =>
-      globs ? matches(path, globs) : matches(path, context.mutants.examine) && !matches(path, context.mutants.exclude),
-    )
-    const what = globs ? `changes ${few(globs, 6)}` : 'changes a file .cargo/mutants.toml examines'
+    const what = Array.isArray(when.changes)
+      ? `changes ${few(when.changes, 6)}`
+      : when.changes.facts === 'coverage'
+        ? 'changes a file a coverage gate watches'
+        : 'changes a file a cargo-mutants configuration examines'
+    const hits = context.paths.filter(path => changes(when.changes, context, path))
     return leaf(hits.length ? `${what}: ${few(hits)}` : what)
   }
   const name = 'touches' in when ? when.touches : when.reaches

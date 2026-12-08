@@ -58,6 +58,12 @@ that runs the same commands from anywhere, using the checkout you are in.
   [the state machines guide](docs/guides/state-machines.md). Every machine gets
   an `explore` test, and `npm run check:machines` stops implicit lifecycles from
   growing.
+- Write a decision as a named, documented rule (a helper, a lookup table or a
+  function that returns early), never nested ternaries, and put sizes,
+  thresholds, limits and timings in the package's `constants.ts` with a comment
+  each, never inline: lint enforces both (`no-nested-ternary`,
+  `constants/no-bare-numbers`; see
+  [linting](docs/maintainers/linting.md#rules-of-our-own)).
 - Browser suites run only as `tools test <workspace> --browser <project>`: one
   project at a time, never in parallel.
 - Never edit generated files by hand: `tools explain` says whether a file is

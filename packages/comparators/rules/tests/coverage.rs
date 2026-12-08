@@ -165,3 +165,157 @@ fn coverage_counts_failing_comparisons_too() {
         assert_eq!(count(&coverage, "or", "options.fail == false", json!(false)), 1);
     });
 }
+
+/// The coverage of one comparison of empty extractions under `body`.
+fn covered(body: &str) -> Value {
+    let comparator = Comparator::with_coverage(&format!("format: projections.comparator\nversion: 0\n{body}")).unwrap();
+    comparator.compare(&extraction(&[]), &extraction(&[]), &json!({})).unwrap();
+    comparator.coverage().unwrap()
+}
+
+#[test]
+fn coverage_counts_decisions_inside_literals_and_bindings() {
+    common::with_stack(|| {
+        let coverage = covered(
+            "defaults:
+  point: false
+metadata:
+  values:
+    list: \"[size(after.entities) > 0 ? 'some' : 'none']\"
+    map: \"{'k': size(before.entities) == 0 ? 1 : 2}\"
+    sorted: \"[3, 1, 2].sortBy(x, x > 1 ? 0 : x)\"
+    mapped: \"optional.of(2).optMap(v, v > 1 ? 'big' : 'small').value()\"
+    point: \"options.point ? Point{x: 1 > 0 ? 1 : 2} : 0\"
+",
+        );
+        assert_eq!(count(&coverage, "conditional", "size(after.entities) > 0", json!(false)), 1);
+        assert_eq!(count(&coverage, "conditional", "size(after.entities) > 0", json!(true)), 0);
+        assert_eq!(count(&coverage, "conditional", "size(before.entities) == 0", json!(true)), 1);
+        // `sortBy` and `optMap` bind their input with a comprehension of their own.
+        assert_eq!(count(&coverage, "conditional", "x > 1", json!(true)), 2);
+        assert_eq!(count(&coverage, "conditional", "x > 1", json!(false)), 1);
+        assert_eq!(count(&coverage, "conditional", "v > 1", json!(true)), 1);
+        // A message literal's fields are listed, though never run.
+        assert_eq!(count(&coverage, "conditional", "1 > 0", json!(true)), 0);
+        assert_eq!(count(&coverage, "conditional", "options.point", json!(false)), 1);
+    });
+}
+
+#[test]
+fn coverage_shows_conditions_as_written() {
+    common::with_stack(|| {
+        let coverage = covered(
+            "defaults:
+  point: false
+metadata:
+  values:
+    a: \"cond({'abc'.startsWith('a'): 1}, 2)\"
+    b: \"cond({[1, 2].size() > 1: 1}, 2)\"
+    c: \"cond({{'k': 1}.size() > 0: 1}, 2)\"
+    d: \"options.point && 0 < Point{x: 1}.x\"
+    e: \"cond({size(after.entities) + size(before.entities) + size(after.relationships) + size(before.relationships) > 100: 1}, 2)\"
+",
+        );
+        let conditions: Vec<String> = entries(&coverage, "branches")
+            .into_iter()
+            .filter(|(_, _, outcome, _)| *outcome == json!(true))
+            .map(|(_, condition, _, _)| condition)
+            .collect();
+        assert_eq!(
+            conditions,
+            [
+                "'abc'.startsWith('a')",
+                "[1, 2].size() > 1",
+                "{'k': 1}.size() > 0",
+                "options.point",
+                "0 < Point{x: 1}.x",
+                // Long conditions are shortened.
+                "size(after.entities) + size(before.entities) + size(after.relationships) + size…",
+            ]
+        );
+        assert_eq!(count(&coverage, "cond", "'abc'.startsWith('a')", json!(true)), 1);
+        assert_eq!(count(&coverage, "and", "0 < Point{x: 1}.x", json!(true)), 0);
+    });
+}
+
+#[test]
+fn coverage_ignore_needs_a_comment_and_a_reason() {
+    common::with_stack(|| {
+        let coverage = covered(
+            "defaults:
+  point: false
+metadata:
+  values:
+    x: \"options.point ? 'coverage-ignore: not a comment' : 'b'\"
+    y: \"options.point ? 'a' : 'b'\" # coverage-ignore:
+    z: \"options.point ? 'a' : 'b'\" # coverage-ignore: a reason
+",
+        );
+        let excluded: Vec<(String, Value)> = coverage["branches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| {
+                (
+                    entry["path"].as_str().unwrap().to_owned(),
+                    entry.get("excluded").cloned().unwrap_or(Value::Null),
+                )
+            })
+            .collect();
+        assert_eq!(
+            excluded,
+            [
+                ("/metadata/values/x".to_owned(), Value::Null),
+                ("/metadata/values/x".to_owned(), Value::Null),
+                ("/metadata/values/y".to_owned(), Value::Null),
+                ("/metadata/values/y".to_owned(), Value::Null),
+                ("/metadata/values/z".to_owned(), json!("a reason")),
+                ("/metadata/values/z".to_owned(), json!("a reason")),
+            ]
+        );
+    });
+}
+
+#[test]
+fn a_functions_variables_count_as_part_of_it() {
+    common::with_stack(|| {
+        let coverage = covered(
+            "functions:
+  big:
+    params: [n]
+    variables:
+      - name: over
+        expression: 'n > 1 ? true : false'
+    body: variables.over
+metadata:
+  values:
+    x: big(2)
+",
+        );
+        let functions: Vec<(String, u64)> = entries(&coverage, "functions")
+            .into_iter()
+            .map(|(name, _, _, count)| (name, count))
+            .collect();
+        assert_eq!(functions, [("big".to_owned(), 1)]);
+        let expressions: Vec<String> = entries(&coverage, "expressions").into_iter().map(|(path, ..)| path).collect();
+        assert_eq!(expressions, ["/metadata/values/x"]);
+        assert_eq!(count(&coverage, "conditional", "n > 1", json!(true)), 1);
+    });
+}
+
+#[test]
+fn a_macro_beside_a_message_literal_leaves_its_conditions_as_written() {
+    common::with_stack(|| {
+        let comparator = Comparator::with_coverage(
+            "format: projections.comparator\nversion: 0\nmetadata:\n  values:\n    x: \"options.go ? [] : [match('a', {'a': 1, 'b': 2, 'c': 3}, 4), Point{x: size(before.entities) > 0 ? 1 : 2}]\"\n",
+        )
+        .unwrap();
+        let coverage = comparator.coverage().unwrap();
+        let conditions: Vec<String> = entries(&coverage, "branches")
+            .into_iter()
+            .filter(|(kind, _, outcome, _)| kind == "conditional" && *outcome == json!(true))
+            .map(|(_, condition, _, _)| condition)
+            .collect();
+        assert_eq!(conditions, ["options.go", "size(before.entities) > 0"]);
+    });
+}

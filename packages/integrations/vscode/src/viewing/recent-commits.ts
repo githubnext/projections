@@ -1,5 +1,6 @@
 import {decodeRunnerResponse, type Sweep} from '@githubnext/projections-schemas/runner'
 import * as vscode from 'vscode'
+import {recentCommitsChecked, recentPollMs, recentProjectionsLimit, refusalExcerptLength, statusAccepted, statusOk} from '../constants.ts'
 import {recentChanges} from '../choices/recent.js'
 import type {RecentState} from '../choices/viewing-rows.js'
 import {sweepProgress} from '../develop-model.js'
@@ -104,10 +105,16 @@ export class RecentCommits {
   /** Starts a run over the last commits with `projections`: its ID, or why it didn't start. */
   private async start(model: FolderModel, projections: string[]): Promise<string> {
     const started = await this.host
-      .request(model.folder, {method: 'POST', path: '/api/sweep', body: {projections: projections.slice(0, 50), last: 10}})
+      .request(model.folder, {
+        method: 'POST',
+        path: '/api/sweep',
+        body: {projections: projections.slice(0, recentProjectionsLimit), last: recentCommitsChecked},
+      })
       .catch((error: unknown) => ({status: 0, body: {error: error instanceof Error ? error.message : String(error)}}))
-    if (started.status !== 202) {
-      throw new Error(`Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, 300)}`)
+    if (started.status !== statusAccepted) {
+      throw new Error(
+        `Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, refusalExcerptLength)}`,
+      )
     }
     return decodeRunnerResponse('sweepStart', started.body).id
   }
@@ -127,14 +134,14 @@ export class RecentCommits {
         try {
           for (;;) {
             const response = await this.host.request(model.folder, {method: 'GET', path: '/api/sweep'})
-            if (response.status !== 200) break
+            if (response.status !== statusOk) break
             const {sweep} = decodeRunnerResponse('sweep', response.body)
             if (sweep?.id !== id) break
             recent.sweep = sweep
             this.changed()
             if (sweep.status !== 'running') break
             await new Promise(resolve => {
-              setTimeout(resolve, 500)
+              setTimeout(resolve, recentPollMs)
             })
           }
         } finally {
@@ -161,7 +168,10 @@ export class RecentCommits {
         .catch(() => undefined)
       if (recent.sweep?.id !== id || recent.theme !== theme) return
       const base64 = (response?.body as {base64?: unknown} | null)?.base64
-      recent.thumbnails.set(change.key, response?.status === 200 && typeof base64 === 'string' ? `data:image/png;base64,${base64}` : null)
+      recent.thumbnails.set(
+        change.key,
+        response?.status === statusOk && typeof base64 === 'string' ? `data:image/png;base64,${base64}` : null,
+      )
       this.changed()
     }
   }

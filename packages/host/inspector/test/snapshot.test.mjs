@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
+import {customRendererPrefix, snapshotScope, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
 test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
   assert.deepEqual(snapshotSettings('?view=snapshot'), {theme: 'light', frame: 'card', withheld: false})
@@ -18,6 +18,9 @@ test('snapshot settings come from the query string, with light theme, the card f
   // --focus, --entity and --fit become the renderers' focus.
   assert.deepEqual(snapshotSettings('?focus=changes&fit=1').focus, {on: 'changes', fit: true})
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})
+  // --focus all shows everything, not the Changes scope; focus=all alone frames what is drawn.
+  assert.equal(snapshotSettings('?focus=all&scope=all').scope, 'all')
+  assert.equal(snapshotSettings('?focus=all').scope, undefined)
   assert.equal(snapshotSettings('?frame=none').frame, 'none')
   assert.equal(snapshotSettings('?frame=card&matte=%230d1117').matte, '#0d1117')
   // --png gives a hugging card's stage the content's own height when its renderer asks for less.
@@ -27,12 +30,18 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
 })
 
+test('--focus all opens a comparison on everything, else on the scope it opens on', () => {
+  assert.deepEqual(snapshotScope(snapshotSettings('?focus=all&scope=all')), {changesOnly: false})
+  for (const query of ['?focus=all', '?focus=changes', '']) assert.deepEqual(snapshotScope(snapshotSettings(query)), {})
+})
+
 test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?theme=sepia'), /theme/u)
   assert.throws(() => snapshotSettings('?mode=swipe'), /mode/u)
   for (const progress of ['2', '-0.1', '', 'NaN', 'one']) assert.throws(() => snapshotSettings(`?progress=${progress}`), /progress/u)
   assert.throws(() => snapshotSettings('?definition=HEAD'), /full commit/u)
   assert.throws(() => snapshotSettings('?focus=middle'), /focus/u)
+  assert.throws(() => snapshotSettings('?scope=changes'), /scope/u)
   assert.throws(() => snapshotSettings('?entity='), /entity/u)
   assert.throws(() => snapshotSettings('?frame=polaroid'), /frame/u)
   for (const matte of ['white', '#12345', '0d1117']) assert.throws(() => snapshotSettings(`?matte=${encodeURIComponent(matte)}`), /matte/u)

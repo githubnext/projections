@@ -112,15 +112,12 @@ fn rule(result: &Value) -> String {
             "      ✗ The budget at {pointer} is above the violations it covers: lower it (projections enforce --record).\n"
         ));
     }
-    let excepted = violations.iter().filter(|violation| violation.get("exception").is_some()).count();
-    if excepted > 0 && count(&result["violations"]) > 0 {
-        for violation in violations.iter().filter(|violation| violation.get("exception").is_some()) {
-            text.push_str(&format!(
-                "      · {} (excepted at {})\n",
-                violation["message"].as_str().unwrap_or_default(),
-                violation["exception"].as_str().unwrap_or_default()
-            ));
-        }
+    for violation in violations.iter().filter(|violation| violation.get("exception").is_some()) {
+        text.push_str(&format!(
+            "      · {} (excepted at {})\n",
+            violation["message"].as_str().unwrap_or_default(),
+            violation["exception"].as_str().unwrap_or_default()
+        ));
     }
     text
 }
@@ -159,3 +156,6 @@ pub fn enforce(document: &Value) -> String {
     ));
     text
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,6 +3,7 @@
 
 use crate::yaml::{Document, Position, Style};
 use serde_json::Value;
+use std::cmp::Reverse;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -157,7 +158,14 @@ impl<'a> Writer<'a> {
         for line in start + 1..self.lines.len() {
             let text = self.lines[line];
             let trimmed = text.trim_start();
-            if trimmed.is_empty() || (trimmed.starts_with('#') && indentation(text) > indent) {
+            // A comment indented past the entry's `- ` is the entry's; another doesn't end it, nor belong to it.
+            if trimmed.starts_with('#') {
+                if indentation(text) > indent {
+                    end = line;
+                }
+                continue;
+            }
+            if trimmed.is_empty() {
                 continue;
             }
             if indentation(text) <= indent {
@@ -170,9 +178,12 @@ impl<'a> Writer<'a> {
 
     pub(super) fn delete_item(&mut self, pointer: &str) -> Result<()> {
         let (mut first, last, indent) = self.item(pointer)?;
-        // Comments directly above an entry belong to it.
-        while first > 0 && self.lines[first - 1].trim_start().starts_with('#') && indentation(self.lines[first - 1]) == indent {
-            first -= 1;
+        // Comments directly above an entry, at its indentation, belong to it.
+        while let Some(above) = first.checked_sub(1)
+            && self.lines[above].trim_start().starts_with('#')
+            && indentation(self.lines[above]) == indent
+        {
+            first = above;
         }
         self.edits.push(Edit::Delete { first, last });
         Ok(())
@@ -255,13 +266,13 @@ fn apply(lines: &[&str], mut edits: Vec<Edit>) -> String {
     let mut lines: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
     // Bottom up, and right to left within a line, so earlier positions stay valid. An insert after a line goes in
     // before an edit of that line: it lands below the line, so a delete of the line still removes only the line.
-    edits.sort_by(|a, b| {
-        b.line().cmp(&a.line()).then_with(|| match (a, b) {
-            (Edit::Replace { column: x, .. }, Edit::Replace { column: y, .. }) => y.cmp(x),
-            (Edit::Insert { .. }, _) => std::cmp::Ordering::Less,
-            (_, Edit::Insert { .. }) => std::cmp::Ordering::Greater,
-            _ => std::cmp::Ordering::Equal,
-        })
+    edits.sort_by_key(|edit| {
+        let column = match edit {
+            Edit::Insert { .. } => None,
+            Edit::Replace { column, .. } => Some(Reverse(*column)),
+            Edit::Delete { .. } => Some(Reverse(0)),
+        };
+        (Reverse(edit.line()), column)
     });
     for edit in edits {
         match edit {

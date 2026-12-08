@@ -76,3 +76,21 @@ fn cost_is_deterministic_and_bounded_by_the_budget_() {
     let failure = comparator.compare_with(&before, &after, &json!({}), cost - 1).unwrap_err();
     assert_eq!(failure[0].code, "cost-limit");
 }
+
+#[test]
+fn a_failure_within_the_budget_keeps_its_own_code() {
+    common::with_stack(a_failure_within_the_budget_keeps_its_own_code_);
+}
+
+fn a_failure_within_the_budget_keeps_its_own_code_() {
+    // A map with an int key has no JSON form, so it fails after spending what
+    // the same map with a string key spends.
+    let fits = Comparator::from_yaml(&metadata("{'1': 'x' + 'y'}")).unwrap();
+    let (_, cost) = fits.compare_with(&empty(), &empty(), &json!({}), u64::MAX).unwrap();
+    assert!(cost > 0);
+    let fails = Comparator::from_yaml(&metadata("{1: 'x' + 'y'}")).unwrap();
+    let failure = fails.compare_with(&empty(), &empty(), &json!({}), cost).unwrap_err();
+    assert_eq!(failure[0].code, "rules-evaluation", "{failure:?}");
+    let failure = fails.compare_with(&empty(), &empty(), &json!({}), cost - 1).unwrap_err();
+    assert_eq!(failure[0].code, "cost-limit", "{failure:?}");
+}

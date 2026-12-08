@@ -1,4 +1,5 @@
 import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
+import {jobPollMs, statusAccepted, statusOk} from '../constants.ts'
 import type {Lease} from '../backends.js'
 import {workspaceChanges} from '../bridge/responses.ts'
 import {jobChangeCount, type RevisionPair} from '../projections/pairs.ts'
@@ -44,7 +45,7 @@ export type CommittedDefinitions = {state: 'read'; definitions: DefinitionList} 
 /** `HEAD`'s definitions from the backend's answer; `hasCommits` is whether the repository has a `HEAD` commit. */
 export function committedDefinitions(response: {status: number; body: unknown} | Unreachable, hasCommits: boolean): CommittedDefinitions {
   if ('unreachable' in response) return {state: 'failed', reason: `HEAD's definitions couldn't be requested: ${response.unreachable}`}
-  if (response.status !== 200) {
+  if (response.status !== statusOk) {
     return hasCommits ? {state: 'failed', reason: readable(response.status, response.body)} : {state: 'absent'}
   }
   try {
@@ -69,7 +70,7 @@ export async function countChanges(
       {method: 'POST', path: '/api/jobs', body: {projectionId: projection, before: pair.before, after: pair.after}},
       signal,
     )
-    if (created.status !== 202) throw new Error(readable(created.status, created.body))
+    if (created.status !== statusAccepted) throw new Error(readable(created.status, created.body))
     let job = decodeRunnerResponse('job', created.body)
     const {id} = job
     while (job.status === 'running') {
@@ -78,10 +79,10 @@ export async function countChanges(
         return undefined
       }
       await new Promise(resolve => {
-        setTimeout(resolve, 300)
+        setTimeout(resolve, jobPollMs)
       })
       const polled = await runner.request({method: 'GET', path: `/api/jobs/${id}`}, signal)
-      if (polled.status !== 200) throw new Error(readable(polled.status, polled.body))
+      if (polled.status !== statusOk) throw new Error(readable(polled.status, polled.body))
       job = decodeRunnerResponse('job', polled.body)
     }
     const count = jobChangeCount(job)

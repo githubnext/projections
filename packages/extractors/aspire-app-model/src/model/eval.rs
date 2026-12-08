@@ -26,9 +26,10 @@ impl Evaluator<'_, '_> {
                 self.eval(value)
             }
             Expr::Index { target, key } => self.index(target, key),
-            Expr::Name(name) if name == NULL => Value::Null,
             Expr::Name(name) => match self.find(name) {
                 Some(value) => value,
+                // The literal: `null` can't name a variable, and `@null`, which can, is found above without its `@`.
+                None if name == NULL => Value::Null,
                 None => self.constant(expr),
             },
             Expr::Member { target, name } => match self.eval(target) {

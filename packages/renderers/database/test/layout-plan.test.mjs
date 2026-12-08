@@ -1,10 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {extractionModel} from '@githubnext/projections-renderer-kit'
+import {comparisonModel, extractionModel, scheduleSteps} from '@githubnext/projections-renderer-kit'
+import {createNativeEngine} from '@githubnext/projections-engine/native'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {layoutPlan, stackGutter} from '../node_modules/.cache/test/layout-plan.js'
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
+import {createDatabaseTransition} from '../node_modules/.cache/test/transition.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
 import {wrappedAspect} from '../node_modules/.cache/test/wrapped-ranks.js'
 
@@ -26,6 +28,16 @@ test('the layout plan: ranked columns where the ranks fit, a stack while its lan
   assert.equal(layoutPlan(1280, demand(7, 0)).mode, 'stack')
 })
 
+const read = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+const overlapping = boxes => {
+  for (const [index, a] of boxes.entries()) {
+    for (const b of boxes.slice(index + 1)) {
+      if (!(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)) return [a, b]
+    }
+  }
+  return undefined
+}
+
 test('a large schema wraps into a grid of a stage’s proportions, every link still running between columns', () => {
   const schema = JSON.parse(readFileSync(new URL('../fixtures/large-schema.json', import.meta.url), 'utf8'))
   for (const available of [1280, 390]) {
@@ -38,11 +50,45 @@ test('a large schema wraps into a grid of a stage’s proportions, every link st
     const x = new Map([...layout.tables].map(([id, box]) => [id, box.x]))
     const forward = frame.links.filter(link => x.get(link.principal) < x.get(link.dependent))
     assert.ok(forward.length / frame.links.length > 0.9)
-    // No two cards overlap.
+    assert.equal(overlapping([...layout.tables.values()]), undefined)
+    // A link crossing a column passes above all of its cards (the crossing band), never between two.
     const boxes = [...layout.tables.values()]
-    for (const [index, a] of boxes.entries()) {
-      for (const b of boxes.slice(index + 1)) {
-        assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)
+    for (const [key, route] of layout.routes) {
+      for (const point of route) {
+        const column = boxes.filter(box => box.x === point.x || box.x + box.width === point.x)
+        assert.ok(column.length === 0 || point.y < Math.min(...column.map(box => box.y)), `${key} at ${point.x}, ${point.y}`)
+      }
+    }
+  }
+})
+
+test('a wrapped schema animates in one frame: every stage wraps, cards keep their columns and never overlap, and the frame never resizes', async () => {
+  // Three tables arrive and one leaves with the foreign keys to it, while the schema stays too large to stack.
+  const engine = createNativeEngine()
+  for (const [a, b] of [
+    [read('large-schema'), read('large-schema-after')],
+    [read('large-schema-after'), read('large-schema')],
+  ]) {
+    const model = comparisonModel(a, b, await engine.compare(a, b))
+    for (const available of [1280, 390]) {
+      const transition = createDatabaseTransition(model, scheduleSteps(model), {available})
+      assert.ok(transition.layouts.length > 1)
+      for (const layout of transition.layouts) assert.equal(layout.mode, 'columns')
+      // No card changes column between stages: a column a stage leaves empty stays, so nothing slides sideways.
+      const column = new Map()
+      for (const layout of transition.layouts) {
+        for (const [id, box] of layout.tables) {
+          assert.equal(column.get(id) ?? box.x, box.x, id)
+          column.set(id, box.x)
+        }
+      }
+      const first = transition(0)
+      for (let index = 0; index <= 100; index++) {
+        const frame = transition(index / 100)
+        assert.equal(frame.width, first.width)
+        assert.equal(frame.height, first.height)
+        const visible = frame.tables.filter(table => table.opacity > 0.01).map(table => table.box)
+        assert.equal(overlapping(visible), undefined, `${available} px at ${index / 100}`)
       }
     }
   }

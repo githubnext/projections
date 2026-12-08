@@ -31,10 +31,19 @@ function sharedDepths(models: readonly SchemaModel[]): Map<string, number> {
 }
 
 /**
- * Every stage's columns from one placement over all of them (`sharedDepths`, or wrapped ranks' columns), with columns
- * no card of a stage uses closed up. So a card a later stage adds or a dependency it introduces inserts a column
+ * Every stage's columns from one ranking over all of them (`sharedDepths`), with columns no card of a stage uses closed
+ * up. So a card a later stage adds or a dependency it introduces inserts a column
  * rather than reshuffling the others.
  */
+/**
+ * Every stage's columns from wrapped ranks (`wrapRanks`), with no column closed up: a column a stage leaves empty stays
+ * as a gap. Closing it would slide every card right of it sideways by a column, its links sweeping behind the cards
+ * they pass, while a stage of a large grid can spare a column's room.
+ */
+function fixedColumns(models: readonly SchemaModel[], column: ReadonlyMap<string, number>): SchemaModel[] {
+  return models.map(model => ({...model, rank: new Map(model.tables.map(table => [table, column.get(table) ?? 0]))}))
+}
+
 function stageRanks(models: readonly SchemaModel[], column: ReadonlyMap<string, number>): SchemaModel[] {
   return models.map(model => {
     const used = [...new Set(model.tables.map(table => column.get(table)!))].toSorted((a, b) => a - b)
@@ -93,8 +102,8 @@ export function layoutStates(
   })
   if (plan.mode === 'columns') return backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
   if (plan.mode === 'stack') return backwards(models, (model, later) => stackLayout(model, plan.cardWidth, plan.gutter, sizer, later))
-  const wrapped = stageRanks(source, wrapRanks(models, depth, plan.cardWidth, sizer))
-  return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
+  const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, sizer))
+  return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
 }
 
 /** Sizes cards and rows from what every stage shows, so a card or row fits each version it has. */

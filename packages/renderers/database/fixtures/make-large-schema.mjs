@@ -2,13 +2,18 @@
 // that most others reference and chains of dependents several ranks deep: `large-schema.json`, 30 tables beside the
 // hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card,
 // so it exercises the database renderer's wrapped ranks. `--tables 100` draws a mature application's hundred-odd
-// tables, as in a pull request's screenshots. Deterministic: the same file every run.
+// tables, as in a pull request's screenshots. `large-schema-after.json` is a later revision for an animated comparison
+// that stays wrapped: three more tables, and one of the first ones dropped with the foreign keys to it. Deterministic:
+// the same files every run.
 //
-//   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--out large-schema.json]
+//   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--drop <table>] [--out large-schema.json]
+//   node renderers/database/fixtures/make-large-schema.mjs --tables 33 --drop billing_entry --out large-schema-after.json
 import {writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 
-const {values} = parseArgs({options: {tables: {type: 'string', default: '30'}, out: {type: 'string', default: 'large-schema.json'}}})
+const {values} = parseArgs({
+  options: {tables: {type: 'string', default: '30'}, drop: {type: 'string'}, out: {type: 'string', default: 'large-schema.json'}},
+})
 
 const entities = []
 const relationships = []
@@ -68,5 +73,13 @@ for (let index = 0; index < count; index++) {
   ;(ranks[rank] ??= []).push(name)
 }
 
-const extraction = {protocolVersion: 0, schema: 'database/v0', entities, relationships}
+// A dropped table leaves with its columns and keys, and the foreign keys to it; the columns that held them stay.
+const dropped = values.drop
+const gone = new Set(dropped ? entities.filter(entity => entity.id === `table:${dropped}` || entity.id.startsWith(`column:${dropped}.`) || entity.id === `key:${dropped}_pkey`).map(entity => entity.id) : [])
+const extraction = {
+  protocolVersion: 0,
+  schema: 'database/v0',
+  entities: entities.filter(entity => !gone.has(entity.id)),
+  relationships: relationships.filter(relationship => !gone.has(relationship.from) && !gone.has(relationship.to)),
+}
 writeFileSync(new URL(values.out, import.meta.url), `${JSON.stringify(extraction, null, 2)}\n`)

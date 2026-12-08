@@ -146,7 +146,8 @@ async function captureScenario(session, inspector, key, {widths, themes, out}) {
       const declared = opened.state.capabilities?.comparisonModes
       const modes = declared && declared.length > 0 ? declared : ['animated', 'side-by-side', 'swipe']
       for (const frame of visualFrames(opened.subject, modes)) {
-        const file = join(key, `${width}-${theme}-${frame.name}.png`)
+        // Slash-separated on every platform, as manifests and problems name frames; joined natively only to write it.
+        const file = `${key}/${width}-${theme}-${frame.name}.png`
         try {
           const {shot, stable} = await inPage(session, async page => {
             await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})

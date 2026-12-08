@@ -2,6 +2,7 @@
 // change meant to look the same (a refactor, a moved constant) can show that nothing it draws changed.
 import {existsSync, readFileSync, writeFileSync} from 'node:fs'
 import {join, relative} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {Cli, z} from 'incur'
 import {TOOLS} from '../lib/gates.ts'
 import {resolveBase} from '../lib/git.ts'
@@ -119,6 +120,20 @@ async function step(root: string, command: Command, what: string, progress?: (li
 }
 
 /**
+ * Builds what is out of date of each target with the base's own build planning, in a process of its own: `tools build`
+ * always rebuilds the target it is asked for, and a warm base needs nothing rebuilt. Arguments: the planner's module
+ * URL, the base's root, then the targets.
+ */
+const staleBuild = `
+const [planner, root, ...targets] = process.argv.slice(1)
+const {buildReport} = await import(planner)
+for (const target of targets) {
+  const report = await buildReport(root, {target, stale: true})
+  if (report.status === 'fail') throw new Error('Building ' + target + ' failed: npm run tools -- build ' + target + ' says why')
+}
+`
+
+/**
  * A worktree of `commit` under `.data/visual-diff/base`, its dependencies installed when its lockfile changed since the
  * last run, and its renderers built: what the base draws.
  */
@@ -146,16 +161,16 @@ async function baseWorktree(root: string, commit: string, build: boolean, progre
     writeFileSync(installed, lock)
   }
   if (build) {
-    for (const target of rendererWorkspaces(worktree)) {
-      await step(root, {argv: ['npm', 'run', '--silent', 'tools', '--', 'build', target], cwd: worktree}, `base: build ${target}`, progress)
-    }
+    const planner = pathToFileURL(join(worktree, 'tools/cli/src/commands/work/build.ts')).href
+    const argv = ['node', '--input-type=module', '-e', staleBuild, planner, worktree, ...rendererWorkspaces(worktree)]
+    await step(root, {argv, cwd: worktree}, 'build the base renderers that are out of date', progress)
   }
   return worktree
 }
 
 async function buildHere(root: string, progress?: (line: string) => void) {
   for (const target of [...drawing, ...rendererWorkspaces(root)]) {
-    const report = await buildReport(root, {target}, progress)
+    const report = await buildReport(root, {target, stale: true}, progress)
     if (report.status === 'fail') {
       const failed = report.steps.find(item => item.status === 'failed')
       throw new Error(`Building ${target} failed at ${failed?.workspace ?? target}; ${TOOLS} build ${target} says why`)
@@ -220,7 +235,7 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
   const again = keys.length ? await draw('recheck', keys) : undefined
   const result = again ? mergeRecheck(first, again, keys) : first
   const diffs = join(root, directory, again ? 'recheck' : 'frames', 'diffs')
-  if (result.frames + result.added.length + result.removed.length === 0) {
+  if (result.frames + result.added.length + result.removed.length + result.problems.length === 0) {
     throw new UsageError(
       `Nothing was drawn${options.filter ? `: no scenario key contains ${options.filter}` : ''}`,
       'Keys are <renderer>/<scenario>, as in packages/renderers/<renderer>/scenarios.json',
@@ -249,7 +264,12 @@ export function visualDiffCommand(root: string) {
   return Cli.command({
     description:
       'Draw every built-in renderer scenario at a base revision and at this checkout (each comparison mode, 1280 and 390 px, light and dark) and compare the PNGs byte for byte: a change meant to look the same shows that it does',
-    hint: "Both sides are drawn by this checkout's CLI and Inspector, so only the renderers, the kit and the scenarios differ. The base is checked out and built in .data/visual-diff/base; frames and diff images (changed pixels in magenta) are kept in .data/visual-diff. A scenario that draws anything differently, or fails to draw, is drawn again on both sides, and only what differs again is reported (rechecked lists them). Heavy: a browser draws thousands of frames. Exits 1 when any frame differs.",
+    hint: [
+      "Both sides are drawn by this checkout's CLI and Inspector, so only the renderers, the kit and the scenarios differ.",
+      'The base is checked out and built in .data/visual-diff/base; frames and diff images (changed pixels in magenta) are kept in .data/visual-diff.',
+      'A scenario that draws anything differently, or fails to draw, is drawn again on both sides, and only what differs again is reported (rechecked lists them).',
+      'Heavy: a browser draws thousands of frames. Exits 1 when any frame differs.',
+    ].join(' '),
     options: z.object({
       base: z.string().optional().describe('Compare with this ref instead of the merge base with the upstream or default branch'),
       filter: z.string().optional().describe('Only scenarios whose key (<renderer>/<scenario>) contains this'),

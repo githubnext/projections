@@ -38,6 +38,19 @@ const overlapping = boxes => {
   return undefined
 }
 
+/** Whether a straight segment from `a` to `b` passes through a box's inside (its border's width in from each edge). */
+const crosses = (a, b, box) => {
+  const inset = 1
+  const [left, right, top, bottom] = [box.x + inset, box.x + box.width - inset, box.y + inset, box.y + box.height - inset]
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4)
+  for (let step = 0; step <= steps; step++) {
+    const x = a.x + ((b.x - a.x) * step) / Math.max(1, steps),
+      y = a.y + ((b.y - a.y) * step) / Math.max(1, steps)
+    if (x > left && x < right && y > top && y < bottom) return true
+  }
+  return false
+}
+
 test('a large schema wraps into a grid of a stage’s proportions, every link still running between columns', () => {
   const schema = JSON.parse(readFileSync(new URL('../fixtures/large-schema.json', import.meta.url), 'utf8'))
   for (const available of [1280, 390]) {
@@ -87,8 +100,16 @@ test('a wrapped schema animates in one frame: every stage wraps, cards keep thei
         const frame = transition(index / 100)
         assert.equal(frame.width, first.width)
         assert.equal(frame.height, first.height)
-        const visible = frame.tables.filter(table => table.opacity > 0.01).map(table => table.box)
-        assert.equal(overlapping(visible), undefined, `${available} px at ${index / 100}`)
+        const visible = frame.tables.filter(table => table.opacity > 0.01)
+        assert.equal(overlapping(visible.map(table => table.box)), undefined, `${available} px at ${index / 100}`)
+        // No visible link runs through a visible card other than its own two.
+        for (const link of frame.links.filter(item => item.opacity > 0.01)) {
+          for (const table of visible) {
+            if (table.change.id === link.dependent || table.change.id === link.principal) continue
+            const crossing = link.points.slice(1).some((point, at) => crosses(link.points[at], point, table.box))
+            assert.equal(crossing, false, `${link.key} through ${table.change.id} at ${index / 100}, ${available} px`)
+          }
+        }
       }
     }
   }

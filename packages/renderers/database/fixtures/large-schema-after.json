@@ -31,7 +31,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "varchar(64)",
         "nullable": false
       }
     },
@@ -40,7 +40,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -49,7 +49,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -58,7 +58,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -67,7 +67,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -76,7 +76,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -109,7 +109,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -127,7 +127,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -136,7 +136,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -145,7 +145,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -154,7 +154,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -163,7 +163,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -172,7 +172,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -214,7 +214,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -223,7 +223,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -232,7 +232,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -241,7 +241,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -250,7 +250,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -301,7 +301,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -310,7 +310,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -319,7 +319,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -328,7 +328,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -337,7 +337,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -346,7 +346,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -397,7 +397,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -406,7 +406,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -415,7 +415,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -424,7 +424,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -484,7 +484,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -535,7 +535,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -544,7 +544,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -553,7 +553,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -571,7 +571,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -580,7 +580,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -631,7 +631,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -640,7 +640,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -691,7 +691,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -700,7 +700,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -709,7 +709,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -718,7 +718,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -727,7 +727,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -736,7 +736,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -769,7 +769,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -778,7 +778,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -847,7 +847,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -856,7 +856,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -865,7 +865,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -907,7 +907,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -916,7 +916,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -925,7 +925,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -934,7 +934,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -994,7 +994,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1003,7 +1003,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1012,7 +1012,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1063,7 +1063,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1072,7 +1072,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1081,7 +1081,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1090,7 +1090,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1099,7 +1099,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1108,7 +1108,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1159,7 +1159,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1168,7 +1168,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1177,7 +1177,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1186,7 +1186,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1195,7 +1195,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1204,7 +1204,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1255,7 +1255,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1264,7 +1264,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1273,7 +1273,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1306,7 +1306,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1315,7 +1315,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1357,7 +1357,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1366,7 +1366,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1426,7 +1426,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1435,7 +1435,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1453,7 +1453,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1462,7 +1462,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1471,7 +1471,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1513,7 +1513,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1522,7 +1522,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1531,7 +1531,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1540,7 +1540,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1573,7 +1573,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1582,7 +1582,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1624,7 +1624,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1633,7 +1633,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1642,7 +1642,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1651,7 +1651,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1702,7 +1702,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1711,7 +1711,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1753,7 +1753,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1762,7 +1762,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1804,7 +1804,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1813,7 +1813,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1822,7 +1822,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1831,7 +1831,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1873,7 +1873,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1882,7 +1882,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1891,7 +1891,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1900,7 +1900,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1909,7 +1909,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1969,7 +1969,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1978,7 +1978,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -1987,7 +1987,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -1996,7 +1996,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2005,7 +2005,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2014,7 +2014,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2065,7 +2065,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2074,7 +2074,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2125,7 +2125,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2134,7 +2134,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2161,7 +2161,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2170,7 +2170,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2221,7 +2221,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2230,7 +2230,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2239,7 +2239,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2248,7 +2248,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2308,7 +2308,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2317,7 +2317,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2377,7 +2377,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2386,7 +2386,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2395,7 +2395,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "varchar(64)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2404,7 +2404,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2413,7 +2413,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2422,7 +2422,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "smallint",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2473,7 +2473,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2482,7 +2482,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2491,7 +2491,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2500,7 +2500,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2542,7 +2542,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2551,7 +2551,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "timestamp with time zone",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2602,7 +2602,7 @@
       "kind": "column",
       "label": "status",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2611,7 +2611,7 @@
       "kind": "column",
       "label": "kind",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2620,7 +2620,7 @@
       "kind": "column",
       "label": "created_at",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2629,7 +2629,7 @@
       "kind": "column",
       "label": "updated_at",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2680,7 +2680,7 @@
       "kind": "column",
       "label": "position",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2689,7 +2689,7 @@
       "kind": "column",
       "label": "description",
       "data": {
-        "type": "boolean",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2698,7 +2698,7 @@
       "kind": "column",
       "label": "is_active",
       "data": {
-        "type": "integer",
+        "type": "bigint",
         "nullable": false
       }
     },
@@ -2707,7 +2707,7 @@
       "kind": "column",
       "label": "value",
       "data": {
-        "type": "jsonb",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2716,7 +2716,7 @@
       "kind": "column",
       "label": "flags",
       "data": {
-        "type": "varchar(200)",
+        "type": "bigint",
         "nullable": true
       }
     },
@@ -2725,7 +2725,7 @@
       "kind": "column",
       "label": "name",
       "data": {
-        "type": "text",
+        "type": "bigint",
         "nullable": true
       }
     },

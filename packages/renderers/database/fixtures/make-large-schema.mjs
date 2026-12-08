@@ -2,9 +2,9 @@
 // that most others reference and chains of dependents several ranks deep: `large-schema.json`, 30 tables beside the
 // hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card,
 // so it exercises the database renderer's wrapped ranks. `--tables 100` draws a mature application's hundred-odd
-// tables, as in a pull request's screenshots. `large-schema-after.json` is a later revision for an animated comparison
-// that stays wrapped: three more tables, and one of the first ones dropped with the foreign keys to it and their columns. Deterministic:
-// the same files every run.
+// tables, as in a pull request's screenshots. `large-schema-after.json` is a later revision, for an animated
+// comparison that stays wrapped (layout-plan.test.mjs scrubs it): three more tables, and one of the first ones dropped
+// with the foreign keys to it and their columns. Deterministic: the same files every run.
 //
 //   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--drop <table>] [--out large-schema.json]
 //   node renderers/database/fixtures/make-large-schema.mjs --tables 33 --drop billing_entry --out large-schema-after.json
@@ -23,7 +23,7 @@ const next = limit => {
   seed = (seed * 1103515245 + 12345) % 2147483648
   return seed % limit
 }
-const types = ['bigint', 'integer', 'boolean', 'text', 'varchar(64)', 'varchar(200)', 'timestamp with time zone', 'jsonb', 'smallint']
+const types = ['bigint', 'integer', 'boolean', 'text', 'varchar(64)', 'varchar(200)', 'jsonb', 'smallint']
 const words = ['name', 'status', 'kind', 'created_at', 'updated_at', 'position', 'description', 'is_active', 'value', 'flags']
 
 /** A table with an `id` key, `extra` plain columns, and a foreign-key column to each of `references`. */

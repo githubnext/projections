@@ -13,10 +13,10 @@ use std::path::Path;
 
 use super::{candidate, slug};
 use modfile::{Requirements, module_path, tagged};
-use source::program;
+use packages::Packages;
 
 mod modfile;
-mod source;
+mod packages;
 
 pub(super) const EXTRACTOR: &str = "go-public-api";
 
@@ -95,7 +95,7 @@ pub(super) fn candidates(
         let basis = json!({"pattern": "go.mod", "count": 1, "examples": ["go.mod"], "file": "go.mod", "project": ""});
         let main = candidate(descriptor, EXTRACTOR, basis, adopted, descriptor["template"].clone());
         let modules: Vec<&str> = nested.iter().map(|(_, _, module)| *module).collect();
-        if program(&project, files, &modules) {
+        if Packages::read(&project, files, &modules).program() {
             proposals.push(main);
         } else {
             proposals.insert(0, main);

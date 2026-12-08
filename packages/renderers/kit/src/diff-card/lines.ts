@@ -1,4 +1,5 @@
-import type {FieldLine} from '../diff/lines.js'
+import {fieldLineValues, type FieldLine} from '../diff/lines.js'
+import {fieldValueLength, inlineArrow, presenceLines, presenceTone} from './field-presence.js'
 import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
@@ -42,7 +43,7 @@ export function nextLine(card: CardLines, gap = 0): number {
 /** A change on one line: the old value struck, an arrow, then the new value. */
 const inlineChange = (before: string, after: string): DiffCardSpan[] => [
   {text: before, tone: 'was'},
-  {text: ' → ', tone: 'arrow'},
+  {text: inlineArrow, tone: 'arrow'},
   {text: after, tone: 'now'},
 ]
 
@@ -268,9 +269,18 @@ function writeFieldValue(card: CardLines, field: FieldLine, index: number): void
   const value = (spans: DiffCardSpan[], wrap: {wrap?: string} = {}): void => {
     card.lines.push({...wrap, x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
   }
+  const values = fieldLineValues(field)
+  // A field only one revision has: its one value alone, never a change from or to `null`.
+  if (values.status !== 'modified') {
+    const tone = presenceTone[values.status]
+    const {parts, cut} = presenceLines(values.value, card.room)
+    if (cut && !card.cut.includes(values.value)) card.cut.push(values.value)
+    parts.forEach(part => value([{text: part, tone}], wrapKey(`field-${index}-${tone}`, parts.length)))
+    return
+  }
   const limit = diffCardMetrics.valueLineLimit
-  let [before, after] = [field.before, field.after]
-  if (before.length + after.length + 3 <= card.room) {
+  let {before, after} = values
+  if (fieldValueLength({before, after}) <= card.room) {
     value(inlineChange(before, after))
     return
   }
@@ -279,16 +289,16 @@ function writeFieldValue(card: CardLines, field: FieldLine, index: number): void
   // Each side gets half the lines, less the arrow before the new value; text that wraps early at its separators gets a
   // smaller excerpt until it fits.
   for (let budget = card.room * Math.floor(limit / 2) - 2; lines.length > limit && budget > 4; budget = Math.floor(budget * 0.75)) {
-    ;[before, after] = changedExcerpt(field.before, field.after, budget)
+    ;[before, after] = changedExcerpt(values.before, values.after, budget)
     card.cut.length = cut
     lines = changeLines(card, before, after, card.room)
   }
   // An excerpt shows part of each value: the tooltip has both whole, not the excerpts or what they cut.
-  if (before !== field.before || after !== field.after) {
+  if (before !== values.before || after !== values.after) {
     card.cut.length = cut
-    for (const whole of [field.before, field.after]) if (!card.cut.includes(whole)) card.cut.push(whole)
+    for (const whole of [values.before, values.after]) if (!card.cut.includes(whole)) card.cut.push(whole)
   }
-  if (before.length + after.length + 3 <= card.room) value(inlineChange(before, after))
+  if (fieldValueLength({before, after}) <= card.room) value(inlineChange(before, after))
   else changeGroups(lines, `field-${index}`, value)
 }
 

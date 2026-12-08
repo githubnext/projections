@@ -1,6 +1,13 @@
 // How infrastructure resources read on their cards: planned actions, resource types and attribute changes.
 import type {Entity} from '@githubnext/projections-schemas'
-import {type ComparisonModel, type FieldLine, type StatusPart, type TransitionNode, fieldLines} from '@githubnext/projections-renderer-kit'
+import {
+  type ComparisonModel,
+  type FieldLine,
+  type StatusPart,
+  type TransitionNode,
+  fieldLine,
+  fieldLines,
+} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 
 /**
@@ -113,5 +120,5 @@ export function attributeChanges(row: EntityChange<Entity>): FieldLine[] {
   // Between two plans, the action planned for it can change alone (`update` → `replace`): then it is what changed.
   const actions = [plannedAction(row.before), plannedAction(row.after)]
   if (lines.length || !row.before || !row.after || actions[0] === actions[1]) return lines
-  return [{key: 'action', before: actions[0] ?? 'null', after: actions[1] ?? 'null'}]
+  return [fieldLine('action', actions[0], actions[1])]
 }

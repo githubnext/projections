@@ -176,7 +176,11 @@ export function DependencyGraph(props: RendererProps) {
 }
 
 /** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
-const shortCommit = (value: string) => (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value) ? value.slice(0, 12) : value)
+/** A full Git commit as Git abbreviates it; any other value, or none, as it is. */
+function shortCommit(value: string | undefined): string | undefined {
+  if (value === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value)) return value
+  return value.slice(0, 12)
+}
 
 /**
  * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated

@@ -101,6 +101,13 @@ test('column changes are stated only where the data supports them', async () => 
     {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
+  // A field only one version has is added or removed, with its one value: never a change from or to `null`.
+  assert.deepEqual(columnChanges(change(column({type: 'Int'}), column({type: 'Int', default: 0}))), [
+    {key: 'field-default', word: 'Default added', after: '0'},
+  ])
+  assert.deepEqual(columnChanges(change(column({type: 'Int', check: 'x > 0'}), column({type: 'Int'}))), [
+    {key: 'field-check', word: 'Check removed', before: 'x > 0'},
+  ])
   // Values that read alike though they differ are told apart as JSON.
   assert.deepEqual(columnChanges(change(column({type: 'String', default: null}), column({type: 'String', default: 'null'}))), [
     {key: 'field-default', word: 'Default changed', before: 'null', after: '"null"'},

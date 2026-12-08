@@ -5,7 +5,7 @@ import {type StatusPart, type ChangeClassification, describeChange} from '../../
 import type {GraphTransition, TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {changeMark} from '../../diff/model.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
-import type {FieldLine} from '../../diff/lines.js'
+import {fieldLineWords, type FieldLine} from '../../diff/lines.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
@@ -72,10 +72,7 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     const kind = kindOf(entity)?.text
     const was = diff && node.before && node.after && node.before.label !== node.after.label ? `, was ${node.before.label}` : ''
     const lines = props.fields?.get(node.id)
-    const changed =
-      lines?.length !== undefined && lines.length > 0
-        ? `, ${lines.map(line => (line.summary ? line.key : `${line.key} ${line.before} to ${line.after}`)).join(', ')}`
-        : ''
+    const changed = lines?.length !== undefined && lines.length > 0 ? `, ${lines.map(fieldLineWords).join(', ')}` : ''
     const facts = [props.subtitle?.(entity), props.accent?.(entity)?.label, ...(props.badges?.(entity) ?? []).map(badgeText)].filter(
       Boolean,
     )

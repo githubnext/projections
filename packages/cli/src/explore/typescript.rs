@@ -15,6 +15,7 @@ use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
 mod bundle;
+mod choice;
 mod entries;
 mod generated;
 mod group;

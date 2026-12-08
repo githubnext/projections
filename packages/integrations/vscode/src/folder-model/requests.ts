@@ -1,5 +1,8 @@
+import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
+import {jobPollMs, statusAccepted, statusOk} from '../constants.ts'
 import type {Lease} from '../backends.js'
-import {jobChangeCount, type Pair} from '../projections/pairs.ts'
+import {workspaceChanges} from '../bridge/responses.ts'
+import {jobChangeCount, type RevisionPair} from '../projections/pairs.ts'
 import {parseDefinitions, type DefinitionList} from '../projections/definitions.ts'
 import {noop} from '../noop.ts'
 
@@ -30,14 +33,7 @@ export async function fetchFolder(runner: Runner, known: number) {
     // The current generation, which `since=0` answers at once.
     known ? undefined : runner.request({method: 'GET', path: '/api/changes?since=0'}).catch(() => undefined),
   ])
-  const generation = (changes?.body as {generation?: unknown} | undefined)?.generation
-  return {
-    definitions,
-    committed,
-    explore,
-    pairs,
-    generation: typeof generation === 'number' && Number.isSafeInteger(generation) ? generation : undefined,
-  }
+  return {definitions, committed, explore, pairs, generation: workspaceChanges(changes?.body)?.generation}
 }
 
 /**
@@ -49,7 +45,7 @@ export type CommittedDefinitions = {state: 'read'; definitions: DefinitionList} 
 /** `HEAD`'s definitions from the backend's answer; `hasCommits` is whether the repository has a `HEAD` commit. */
 export function committedDefinitions(response: {status: number; body: unknown} | Unreachable, hasCommits: boolean): CommittedDefinitions {
   if ('unreachable' in response) return {state: 'failed', reason: `HEAD's definitions couldn't be requested: ${response.unreachable}`}
-  if (response.status !== 200) {
+  if (response.status !== statusOk) {
     return hasCommits ? {state: 'failed', reason: readable(response.status, response.body)} : {state: 'absent'}
   }
   try {
@@ -66,7 +62,7 @@ export function committedDefinitions(response: {status: number; body: unknown} |
 export async function countChanges(
   runner: Runner,
   projection: string,
-  pair: Pair,
+  pair: RevisionPair,
   signal: AbortSignal,
 ): Promise<{count: number} | {failed: string} | undefined> {
   try {
@@ -74,23 +70,23 @@ export async function countChanges(
       {method: 'POST', path: '/api/jobs', body: {projectionId: projection, before: pair.before, after: pair.after}},
       signal,
     )
-    if (created.status !== 202) throw new Error(readable(created.status, created.body))
-    const id = (created.body as {id?: string}).id
-    let job = created.body as {status?: string; diagnostics?: {message?: string}[]}
+    if (created.status !== statusAccepted) throw new Error(readable(created.status, created.body))
+    let job = decodeRunnerResponse('job', created.body)
+    const {id} = job
     while (job.status === 'running') {
       if (signal.aborted) {
         await runner.request({method: 'POST', path: `/api/jobs/${id}/cancel`, body: {}}).catch(noop)
         return undefined
       }
       await new Promise(resolve => {
-        setTimeout(resolve, 300)
+        setTimeout(resolve, jobPollMs)
       })
-      job = (await runner.request({method: 'GET', path: `/api/jobs/${id}`}, signal)).body as typeof job
+      const polled = await runner.request({method: 'GET', path: `/api/jobs/${id}`}, signal)
+      if (polled.status !== statusOk) throw new Error(readable(polled.status, polled.body))
+      job = decodeRunnerResponse('job', polled.body)
     }
     const count = jobChangeCount(job)
-    return count === undefined
-      ? {failed: (job.diagnostics?.map(item => item.message).join('; ') ?? '') || 'The comparison failed'}
-      : {count}
+    return count === undefined ? {failed: job.diagnostics.map(item => item.message).join('; ') || 'The comparison failed'} : {count}
   } catch (error) {
     if (signal.aborted) return undefined
     return {failed: error instanceof Error ? error.message : String(error)}

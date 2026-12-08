@@ -1,5 +1,5 @@
-name: Engine coverage and mutation testing
-description: Enforce coverage thresholds or run cargo-mutants on the core Engine and the default comparator
+name: Rust coverage and mutation testing
+description: Enforce the coverage gates (.cargo/coverage.json) or run cargo-mutants on the core Engine, the comparators and the CLI's structural verification
 inputs:
   workspace:
     description: Workspace path relative to the repository checkout
@@ -13,6 +13,9 @@ inputs:
   shard:
     description: cargo-mutants shard (k/n, 0-based) for the mutants and mutants-diff tasks
     default: '0/1'
+  configs:
+    description: Space-separated cargo-mutants configurations to run, each with its own mutants.out
+    default: .cargo/mutants.toml .cargo/mutants-cli.toml
   artifact:
     description: Name for the uploaded mutants.out artifact
     default: mutants
@@ -31,6 +34,7 @@ runs:
         TASK: ${{ inputs.task }}
         BASE_REF: ${{ inputs.base-ref }}
         SHARD: ${{ inputs.shard }}
+        CONFIGS: ${{ inputs.configs }}
       run: |
         set -euo pipefail
         rustc --version
@@ -39,13 +43,25 @@ runs:
             rustup component add llvm-tools
             npm run test:rust:coverage
             ;;
-          mutants-diff)
-            git diff --relative "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/mutants.diff"
+          mutants-diff | mutants)
             # Round-robin, so the slower mutants (one file's are adjacent in the list) spread across shards.
-            npm run test:rust:mutants -- --jobs 2 --in-diff "$RUNNER_TEMP/mutants.diff" --shard "$SHARD" --sharding round-robin --output "$RUNNER_TEMP"
-            ;;
-          mutants)
-            npm run test:rust:mutants -- --jobs 2 --shard "$SHARD" --output "$RUNNER_TEMP"
+            args=(--jobs 2 --shard "$SHARD" --sharding round-robin)
+            if [ "$TASK" = mutants-diff ]; then
+              git diff --relative "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/mutants.diff"
+              args+=(--in-diff "$RUNNER_TEMP/mutants.diff")
+            fi
+            # A mutant that disables a limit (a cost budget, a size check) can let a test allocate without bound, which
+            # starves the runner until it drops off rather than failing the test. Capping each process's address space
+            # makes that allocation fail instead, so the mutant is caught. The suites need well under this.
+            ulimit -v $((8 * 1024 * 1024))
+            # Every configuration runs, and the step fails if any found a mutant no test kills.
+            status=0
+            for config in $CONFIGS; do
+              output="$RUNNER_TEMP/mutants/$(basename "$config" .toml)"
+              mkdir -p "$output"
+              npm run test:rust:mutants -- --config "$config" "${args[@]}" --output "$output" || status=$?
+            done
+            exit "$status"
             ;;
           *)
             echo "Unknown task $TASK" >&2
@@ -56,6 +72,6 @@ runs:
       uses: actions/upload-artifact@v7.0.2
       with:
         name: ${{ inputs.artifact }}
-        path: ${{ runner.temp }}/mutants.out
+        path: ${{ runner.temp }}/mutants
         if-no-files-found: ignore
         retention-days: 14

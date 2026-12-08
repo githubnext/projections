@@ -18,16 +18,8 @@ use super::sample::Touch;
 pub use super::wording::{advice, note};
 use serde_json::Value;
 
-/// Below this many judged changes (swept, not failed, and with what it describes on both sides), a projection isn't
-/// judged.
-pub const JUDGED_FROM: usize = 4;
-
-/// How much a bot change counts, as a share of a change people made: a quarter (1 / `BOT_SHARE`). A dependency bump,
-/// translation sync or release commit says little about what a projection shows of the work a repository's people
-/// do, but not nothing: a bump can still reshape a dependency graph. A quarter keeps a run of them (the 7 bumps of 20
-/// changes a busy repository's Renovate makes) from deciding a projection's signal, which then rests on the changes
-/// people made, while a projection that changes on every bot change and every other change stays noisy.
-pub const BOT_SHARE: usize = 4;
+pub use super::constants::{BOT_SHARE, JUDGED_FROM};
+use super::constants::{NOISY_FROM, RARE_UP_TO};
 
 /// A projection's signal across a sweep, best first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -35,7 +27,7 @@ pub enum Signal {
     /// Changed on a quarter of the changes or fewer: the structural ones.
     Rare,
     Steady,
-    /// Too few changes to judge, such as one whose subject is absent at most of them.
+    /// Too few changes to judge, or none, such as one whose subject is absent at most of them or was only added.
     Unknown,
     /// Failed on some changes, so not judged: what it showed on the rest may not be all it would show.
     Partial,
@@ -131,11 +123,144 @@ impl Tally {
     }
 }
 
+/// The conditions [`RULES`] classify a tally by.
+impl Tally {
+    /// No change of the window touched the files it reads, so it was swept on none: it sampled its changes from those
+    /// that do ([`Tally::touch`]).
+    pub fn untouched(&self) -> bool {
+        self.touch.is_some_and(|touch| touch.touching == 0)
+    }
+
+    /// It failed on every change it was swept on.
+    pub fn failed_on_every_change(&self) -> bool {
+        self.failed > 0 && self.judged + self.outside() == 0
+    }
+
+    /// It failed on at least one change it was swept on.
+    pub fn failed_on_some_change(&self) -> bool {
+        self.failed > 0
+    }
+
+    /// None of the changes it was swept on could be judged: each added or removed what it describes, or lacked it on
+    /// both sides. Such a change shows every item as added or removed, or has nothing to compare, so it says nothing
+    /// about how often the projection changes, however many of them there were.
+    pub fn nothing_judged(&self) -> bool {
+        self.judged == 0
+    }
+
+    /// It was swept on every change of the window that touches it, a window of at least [`JUDGED_FROM`], so its rate
+    /// is known however few those were.
+    pub fn swept_every_touching_change(&self) -> bool {
+        self.touch
+            .is_some_and(|touch| self.judged + self.outside() == touch.touching && touch.window >= JUDGED_FROM)
+    }
+
+    /// Fewer than [`JUDGED_FROM`] of its changes were judged, and it wasn't swept on every change that touches it.
+    pub fn too_few_judged(&self) -> bool {
+        self.judged < JUDGED_FROM && !self.swept_every_touching_change()
+    }
+
+    /// It changed on none of the changes it was judged on, apart from versions, or only on bot changes once at least
+    /// [`JUDGED_FROM`] changes people made were judged.
+    pub fn never_changed(&self) -> bool {
+        self.changed == 0 || (self.changed == self.bots && self.judged - self.bots_judged >= JUDGED_FROM)
+    }
+
+    /// It changes on [`NOISY_FROM`] of the window's changes or more.
+    pub fn changes_often(&self) -> bool {
+        let (changed, of) = self.rate();
+        changed * NOISY_FROM.of >= of * NOISY_FROM.parts
+    }
+
+    /// It changes on [`RARE_UP_TO`] of the window's changes or fewer.
+    pub fn changes_seldom(&self) -> bool {
+        let (changed, of) = self.rate();
+        changed * RARE_UP_TO.of <= of * RARE_UP_TO.parts
+    }
+
+    /// How often it changes on the window's changes, as a fraction: (touching / window) × (changed / judged), its
+    /// changes weighted as [`Tally::weighted_changed`] says. Without sampling, every change of the window touches it.
+    fn rate(&self) -> (usize, usize) {
+        let (touching, window) = self
+            .touch
+            .map_or((self.judged, self.judged), |touch| (touch.touching, touch.window));
+        (self.weighted_changed() * touching, self.weighted_judged() * window)
+    }
+}
+
+/// A share of changes: `parts` in every `of`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub parts: usize,
+    pub of: usize,
+}
+
+/// One rule of [`classify`]: the signal a tally gets when this is the first rule that holds for it.
+pub struct Rule {
+    pub signal: Signal,
+    pub holds: fn(&Tally) -> bool,
+}
+
+/// How a tally's signal is decided, in order: the first rule that holds gives it, and a tally none holds for is
+/// [`Signal::Steady`].
+///
+/// 1. `quiet` when no change of the window touched it ([`Tally::untouched`]): sampled by the files it reads, it
+///    provably didn't change on any of them.
+/// 2. `failed` when it failed on every change it was swept on ([`Tally::failed_on_every_change`]), and 3. `partial`
+///    when it failed on some ([`Tally::failed_on_some_change`]): any failure is said, never read as a projection that
+///    showed nothing.
+/// 4. `unknown` when none of its changes could be judged ([`Tally::nothing_judged`]), such as one whose only change
+///    added what it describes, even having swept every change that touches it: not judged is never quiet. 5. `unknown`
+///    too when too few of them could be ([`Tally::too_few_judged`]).
+/// 6. `quiet` when it never changed on them, or only on bot changes ([`Tally::never_changed`]).
+/// 7. `noisy` when it changes on [`NOISY_FROM`] of changes or more ([`Tally::changes_often`]), and 8. `rare` when on
+///    [`RARE_UP_TO`] or fewer ([`Tally::changes_seldom`]).
+pub const RULES: [Rule; 8] = [
+    Rule {
+        signal: Signal::Quiet,
+        holds: Tally::untouched,
+    },
+    Rule {
+        signal: Signal::Failed,
+        holds: Tally::failed_on_every_change,
+    },
+    Rule {
+        signal: Signal::Partial,
+        holds: Tally::failed_on_some_change,
+    },
+    Rule {
+        signal: Signal::Unknown,
+        holds: Tally::nothing_judged,
+    },
+    Rule {
+        signal: Signal::Unknown,
+        holds: Tally::too_few_judged,
+    },
+    Rule {
+        signal: Signal::Quiet,
+        holds: Tally::never_changed,
+    },
+    Rule {
+        signal: Signal::Noisy,
+        holds: Tally::changes_often,
+    },
+    Rule {
+        signal: Signal::Rare,
+        holds: Tally::changes_seldom,
+    },
+];
+
+/// A tally's signal, by the first of [`RULES`] that holds for it.
+pub fn classify(tally: &Tally) -> Signal {
+    RULES
+        .iter()
+        .find(|rule| (rule.holds)(tally))
+        .map_or(Signal::Steady, |rule| rule.signal)
+}
+
 /// The tally of `projection`'s cells, given how often changes touch it (`touch`) when it sampled them from those that
-/// do: it changes on about (touching / window) × (changed / judged) of the window's changes, its changes weighted as
-/// [`Tally::weighted_changed`] says, and it is judged on that. With no change touching it, it is `quiet`; having swept
-/// every change that touches it, it is judged however few. Cells of changes outside its relevance hints
-/// (`outsideHints`) are counted apart ([`Tally::beyond_hints`], [`Tally::failed_beyond_hints`]) and judge nothing.
+/// do, with its signal by [`classify`]. Cells of changes outside its relevance hints (`outsideHints`) are counted apart
+/// ([`Tally::beyond_hints`], [`Tally::failed_beyond_hints`]) and judge nothing.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, touch: Option<Touch>) -> Tally {
     let (mut changed, mut bots, mut versions, mut judged, mut bots_judged, mut failed) = (0, 0, 0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
@@ -190,29 +315,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
         changed_beyond_hints,
         failed_beyond_hints,
     };
-    let (weighted, of) = (tally.weighted_changed(), tally.weighted_judged());
-    // Without sampling, every change of the window touches it.
-    let (touching, window) = touch.map_or((judged, judged), |touch| (touch.touching, touch.window));
-    // Every change that touches it was swept, so its rate is known however few there were.
-    let whole = touch.is_some() && judged + added + removed + absent == touching && window >= JUDGED_FROM;
-    // Any failure is said, never read as a projection that showed nothing.
-    tally.signal = if touch.is_some_and(|touch| touch.touching == 0) {
-        Signal::Quiet
-    } else if failed > 0 && judged + added + removed + absent == 0 {
-        Signal::Failed
-    } else if failed > 0 {
-        Signal::Partial
-    } else if judged < JUDGED_FROM && !whole {
-        Signal::Unknown
-    } else if changed == 0 || (changed == bots && judged - bots_judged >= JUDGED_FROM) {
-        Signal::Quiet
-    } else if weighted * touching * 5 >= of * window * 4 {
-        Signal::Noisy
-    } else if weighted * touching * 4 <= of * window {
-        Signal::Rare
-    } else {
-        Signal::Steady
-    };
+    tally.signal = classify(&tally);
     tally
 }
 

@@ -103,6 +103,16 @@ impl FocusOn {
             FocusOn::All => "all",
         }
     }
+
+    /// The snapshot page's query parameters for it. Everything is every item, not only what the Changes scope shows
+    /// (`scope=all`): the page's `focus=all` alone frames what is drawn, as a fitted measure of that scope asks
+    /// (`width::fitted`).
+    pub fn parameters(self) -> &'static str {
+        match self {
+            FocusOn::Changes => "&focus=changes",
+            FocusOn::All => "&focus=all&scope=all",
+        }
+    }
 }
 
 /// Rejects view settings that are out of range, before any work.

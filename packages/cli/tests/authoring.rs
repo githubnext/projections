@@ -1857,6 +1857,80 @@ fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
 }
 
 #[test]
+#[cfg(unix)]
+fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    // Each change adds a local crate as a dependency, so Cargo needs no network.
+    let manifest = |dependencies: &[&str]| {
+        let mut text = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n".to_owned();
+        for name in dependencies {
+            text.push_str(&format!("{name} = {{ path = \"{name}\" }}\n"));
+        }
+        text
+    };
+    let add = |dependencies: &[&str]| {
+        let name = dependencies.last().unwrap();
+        fs::create_dir_all(root.join(name).join("src")).unwrap();
+        fs::write(root.join(name).join("src/lib.rs"), "").unwrap();
+        fs::write(
+            root.join(name).join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"),
+        )
+        .unwrap();
+        fs::write(root.join("Cargo.toml"), manifest(dependencies)).unwrap();
+    };
+    fs::write(root.join("Cargo.toml"), manifest(&[])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 7, "Add one", || add(&["one"]));
+    merge(root, "two", 8, "Add two", || add(&["one", "two"]));
+    // cargo-dependencies runs Cargo, so it is environmental: a `cargo` first on PATH counts its runs.
+    let cache = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("runs.log");
+    let cargo = bin.path().join("cargo");
+    fs::write(
+        &cargo,
+        format!(
+            "#!/bin/sh\necho run >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            std::env::var("CARGO").unwrap()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .env("PATH", &path)
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "--trust", "-p", "cargo-dependencies"]));
+    let swept = runs();
+    assert!(swept > 0, "the sweep ran Cargo");
+    // Its kept results aren't reused, but the sweep's extractions are: adopt extracts nothing again.
+    let output = run(&["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(runs(), swept, "{stderr}");
+    assert!(
+        stderr.contains("extracting only what wasn't cached in this same environment"),
+        "{stderr}"
+    );
+    assert!(adopted["bookmarked"].to_string().contains("cargo-dependencies-pr-"), "{adopted}");
+}
+
+#[test]
 fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() {
     let repo = swept_repository();
     let root = repo.path();
@@ -3595,7 +3669,60 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     assert!(!stderr.contains("Swept "), "{stderr}");
 }
 
-/// A projection sampling changes that aren't next to each other stops on three timeouts running among its own
+/// A workflow added by one of four changes, the only one touching it: swept on every change that touches it, but on
+/// none it could judge, so its signal is unknown, never quiet.
+#[test]
+fn a_projection_whose_only_change_added_it_is_not_judged() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflows = root.join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("a.yml"), workflow(&["build"])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=4 {
+        if number == 2 {
+            fs::write(workflows.join("d.yml"), workflow(&["check", "lint"])).unwrap();
+        } else {
+            fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        }
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change {number} (#{number})")]);
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    let sweep = |format: Option<&str>| {
+        let mut args = vec!["explore", "--sweep", "--since", "1d", "-p", "github-actions-jobs-d"];
+        args.extend(format);
+        run(&args)
+    };
+    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == "github-actions-jobs-d")
+        .unwrap();
+    assert_eq!(
+        (&row["sampled"], &row["touching"], &row["presence"]["added"], &row["signal"]),
+        (&json!(1), &json!(1), &json!(1), &json!("unknown")),
+        "{row}"
+    );
+    let text = succeed(sweep(None));
+    assert!(
+        text.contains("what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged"),
+        "{text}"
+    );
+    assert!(!text.contains("Never changed") && !text.contains("never changed"), "{text}");
+}
 /// revisions, however many another projection's lie between them; and `execution.scope` is what it reads.
 #[test]
 #[cfg(unix)]

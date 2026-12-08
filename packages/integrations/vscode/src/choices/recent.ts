@@ -1,4 +1,4 @@
-import type {DevelopCell, DevelopChange} from '../develop-model.js'
+import type {SweepCell, SweepChange} from '@githubnext/projections-schemas/runner'
 import {plural} from '../plural.ts'
 
 /*
@@ -41,8 +41,8 @@ export const recentLimit = 10
  * changes (a changed cell). Pairs the run was given (`kind: pair`) and hidden ones are left out.
  */
 export function recentChanges(input: {
-  changes: readonly DevelopChange[]
-  cells: readonly DevelopCell[]
+  changes: readonly SweepChange[]
+  cells: readonly SweepCell[]
   title?: (id: string) => string
   hidden?: ReadonlySet<string>
   limit?: number

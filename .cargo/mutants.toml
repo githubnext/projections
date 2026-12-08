@@ -1,9 +1,11 @@
-# cargo-mutants configuration for the core Rust Engine and the default
-# comparator. Policy (packages/engine/TESTING.md): kill every viable mutant with a
-# behavioral test; exclude only equivalent or natively untestable mutants, each
-# with a reason.
+# cargo-mutants configuration for the core Rust Engine, the default comparator
+# and the rules comparator. Policy (packages/engine/TESTING.md): kill every
+# viable mutant with a behavioral test; exclude only equivalent or natively
+# untestable mutants, each with a reason. The CLI's structural verification has
+# its own configuration, .cargo/mutants-cli.toml, since its tests need other
+# arguments.
 
-examine_globs = ["packages/engine/src/**/*.rs", "packages/comparators/default/src/**/*.rs"]
+examine_globs = ["packages/engine/src/**/*.rs", "packages/comparators/default/src/**/*.rs", "packages/comparators/rules/src/**/*.rs"]
 
 exclude_globs = [
   # Compiled only for wasm32, so native tests cannot reach them. The Engine ABI
@@ -11,7 +13,12 @@ exclude_globs = [
   # runtime's tests against the built module.
   "packages/engine/src/wasm.rs",
   "packages/comparators/default/src/wasm.rs",
+  "packages/comparators/rules/src/wasm.rs",
 ]
+
+# The rules comparator's `editing` feature (what the editor's module links) is
+# tested natively too. The other crates' only feature, `abi`, is on by default.
+all_features = true
 
 # packages/engine/verified is not examined here: Verus proves it for every input, and
 # its own mutation check (packages/engine/verified/scripts/mutants.mjs) plants a bug in
@@ -35,12 +42,119 @@ exclude_re = [
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace \+= with \*= in unique_ids$',
   '^packages/comparators/default/src/order\.rs:44:15: replace \+= with \*= in layer_depths$',
   '^packages/comparators/default/src/order\.rs:\d+:\d+: replace != with == in components::find$',
+  # Equivalent. Rebasing the baseline's steps looks changes up by their items;
+  # the mutation only adds variation changes, which no baseline step holds, and
+  # pairs the file's own identity passes made, whose items are two-sided while
+  # the baseline had those IDs as one-sided additions and removals.
+  '^packages/comparators/rules/src/steps\.rs:\d+:\d+: replace && with \|\| in rebase$',
+  # Equivalent. The rules convert only normalized extractions, whose items
+  # always carry `data` as an object, so converting their items generically
+  # gives what `item_to_cel` gives.
+  '^packages/comparators/rules/src/value\.rs:\d+:\d+: delete match arm \("entities" \| "relationships", Json::Array\(items\)\) in extraction_to_cel$',
+  # Equivalent. An empty state set never accepts and stays empty, so a pair with
+  # one dead side can't reach a match; exploring it only does more work.
+  '^packages/comparators/rules/src/structural/glob\.rs:79:39: replace && with \|\| in Glob::overlaps$',
+  # Only `Debug`, which nothing formats an expression with: diagnostics name its
+  # source and position.
+  "^packages/comparators/rules/src/structural/model\\.rs:\\d+:\\d+: replace <impl std::fmt::Debug for Expression>::fmt -> std::fmt::Result with Ok\\(Default::default\\(\\)\\)$",
+  # Compiled only without the `editing` feature, which this configuration turns
+  # on, so no test here runs it; the editing build's `placeholder` is tested.
+  "^packages/comparators/rules/src/rules/reader\\.rs:136:9: replace Reader<'_>::placeholder -> Option<Expression> with Some\\(Default::default\\(\\)\\)$",
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',
+  # Rule coverage's condition text scans to a token's end: stepping back over
+  # an escape, or multiplying the index (from 0) or the end it extends (by 1)
+  # instead of advancing it, never gets there.
+  '^packages/comparators/rules/src/coverage/source\.rs:112:51: replace \+= with -= in complete$',
+  '^packages/comparators/rules/src/coverage/source\.rs:120:19: replace \+= with \*= in complete$',
+  '^packages/comparators/rules/src/coverage/source\.rs:134:14: replace \+= with \*= in complete$',
+  # `graph.depths` walks its queue by an index from 0: multiplying it never
+  # moves on, so a root without children is visited forever.
+  '^packages/comparators/rules/src/library/graph\.rs:128:15: replace \+= with \*= in depths$',
+  # The rules library's `graph.components` union-find: likewise, looping while
+  # a node is its own parent walks the first root's self-loop forever.
+  '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',
+  # Structural `no-cycles` walks each node's relationships by position: a
+  # position multiplied from 0 never advances past the first, forever.
+  "^packages/comparators/rules/src/structural/evaluate/cycles\\.rs:\\d+:\\d+: replace \\+= with \\*= in Subject<'_>::components$",
+  # Equivalent. Whenever an operand can't be compared, the operands' types differ
+  # and aren't both numeric, so the operator's last condition already reports it.
+  "^packages/comparators/rules/src/check/operators\\.rs:78:69: replace \\|\\| with && in Walker<'_>::operator$",
+  # Equivalent. Every `@` name is one the macros bind as a comprehension variable,
+  # so it is found among the bound names first; source can't write `@`.
+  "^packages/comparators/rules/src/check/walker\\.rs:\\d+:\\d+: replace match guard name\\.starts_with\\('@'\\) with false in Walker<'_>::ident$",
+  # Equivalent. Rule coverage walks a comprehension's steps only for the five
+  # built-in macros, which accumulate into `@result` exactly where these guards look.
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace is_accumulator -> bool with true$",
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace match guard is_accumulator\\(&found\\.args\\[0\\]\\) with true in Walk<'_, '_>::comprehension$",
+  "^packages/comparators/rules/src/coverage/comprehension\\.rs:\\d+:\\d+: replace match guard is_accumulator\\(&found\\.args\\[2\\]\\) with true in Walk<'_, '_>::comprehension$",
+  # Equivalent. A function's name is an identifier, so the only expression under
+  # `/functions/<name>` ending in `/body` is its body.
+  "^packages/comparators/rules/src/coverage/instrument\\.rs:\\d+:\\d+: replace match guard !name\\.contains\\('/'\\) with true in Builder::instrument$",
+  # Equivalent. Probe nodes would share IDs, which nothing reads: checking and the
+  # condition text use the parsed expression, and cel doesn't use node IDs to run.
+  "^packages/comparators/rules/src/coverage/instrument\\.rs:\\d+:\\d+: replace \\+= with \\*= in Walk<'_, '_>::node$",
+  # Equivalent. A condition's text is extended past what the parser's spans miss:
+  # `stop` is always a token's end, at least 1; the identifier checks only matter
+  # where valid CEL never puts an identifier character; and a list's, map's or
+  # message's own token comes before its children, whose ends already reach its
+  # closing bracket.
+  "^packages/comparators/rules/src/coverage/source\\.rs:123:21: replace > with >= in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:126:44: replace - with / in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:129: replace - with \\+ in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:129: replace - with / in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:33: replace == with != in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:127:41: replace && with \\|\\| in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: replace \\+ with \\* in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: replace \\+ with - in complete$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::List\\(items\\) in span$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::Map\\(map\\) in span$",
+  "^packages/comparators/rules/src/coverage/source\\.rs:\\d+:\\d+: delete match arm Expr::Struct\\(structure\\) in span$",
+  # Equivalent. A baseline's metadata is always null, so its object arm never runs.
+  "^packages/comparators/rules/src/interpret/finish\\.rs:\\d+:\\d+: delete match arm Value::Object\\(metadata\\) in Comparator::metadata$",
+  # Equivalent. Inconclusive items are counted only when the data has gaps, which
+  # decide the outcome first.
+  "^packages/comparators/rules/src/structural/evaluate/mod\\.rs:210:74: replace > with < in Subject<'_>::evaluate$",
+  # Equivalent. The parser numbers a selection after its operand, and a
+  # comprehension after its parts, so either's ID is already the largest in its
+  # subtree; the rules' macros make no comprehensions.
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: delete match arm Expr::Select\\(select\\) in max_id$",
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: delete match arm Expr::Comprehension\\(c\\) in max_id$",
+  # Equivalent. Only the IDs of the cost meter's wrapper nodes change, which
+  # nothing reads: cel's evaluator ignores node IDs.
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: replace \\+= with \\*= in instrument$",
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: replace \\+= with -= in instrument$",
+  # Equivalent. The checker rejects a rules function called as a method or with
+  # the wrong number of arguments when the file loads, so this never fires.
+  "^packages/comparators/rules/src/eval\\.rs:\\d+:\\d+: replace \\|\\| with && in define$",
+  # Equivalent. A component of more than one member always holds a selected
+  # relationship between its members, which already decides.
+  "^packages/comparators/rules/src/structural/evaluate/cycles\\.rs:\\d+:\\d+: replace > with < in Subject<'_>::components$",
+  # Equivalent. A conforming relationship was selected, so its ends matched:
+  # `conforming > 0` already implies `ends_matched`.
+  "^packages/comparators/rules/src/structural/suite/mod\\.rs:\\d+:\\d+: delete match arm Body::Must\\{select:MustSelect::Relationships\\(_\\), \\.\\.\\} in witnesses$",
+  # Equivalent. Skipping the inputs no expression reads only saves converting
+  # them: the rules can't see what they don't name.
+  "^packages/comparators/rules/src/interpret/mod\\.rs:\\d+:\\d+: replace Comparator::uses -> bool with true$",
+  # Equivalent. Parsing never puts two wildcards together (three `*` in a row
+  # are an error), so the state after a wildcard is a literal's or the end,
+  # which has nothing further to close over.
+  "^packages/comparators/rules/src/structural/glob\\.rs:\\d+:\\d+: replace \\+ with \\* in Glob::closure$",
 ]
 
-# The comparator module test builds a release Wasm module from source to inspect
-# its imports and exports; it does not observe behavior and only reaches
-# wasm.rs, which is excluded above.
-additional_cargo_test_args = ["--", "--skip", "module_has_zero_imports_and_the_comparator_abi_exports"]
+# The comparator module tests build a release Wasm module from source: the
+# default comparator's inspects its imports and exports, and the rules
+# comparator's run it in the sandbox and compare it with the native result, so
+# a mutant changes both sides. They only add wasm.rs, which is excluded above.
+additional_cargo_test_args = [
+  "--",
+  "--skip",
+  "module_has_zero_imports_and_the_comparator_abi_exports",
+  "--skip",
+  "the_module_runs_the_rules_in_the_sandbox",
+  "--skip",
+  "rules_stay_within_their_sandboxed_regression_ceilings",
+  "--skip",
+  "structural_rules_run_in_the_sandbox",
+]

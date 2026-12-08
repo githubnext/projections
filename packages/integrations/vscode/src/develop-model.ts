@@ -4,26 +4,6 @@
  * VS Code (or anything at run time).
  */
 
-/** A sweep cell, as `GET /api/sweep` lists it. */
-export interface DevelopCell {
-  projection: string
-  before: string
-  after: string
-  status: 'changed' | 'unchanged' | 'failed'
-  changes?: number
-  counts?: Record<string, number>
-  error?: string
-}
-
-/** A swept change, as `GET /api/sweep` lists it. */
-export interface DevelopChange {
-  before: string
-  after: string
-  title: string
-  kind: string
-  date?: string
-}
-
 /**
  * JSON text for a workspace file: indented like `existing` (the file's current text), else by two spaces (as when it
  * is new or minified), with a final newline.

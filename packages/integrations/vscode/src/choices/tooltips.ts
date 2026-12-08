@@ -1,4 +1,4 @@
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import {plural} from '../plural.ts'
 import type {Choice, RepositoryFacts} from './model.ts'
 import {resolveChoice, unavailableReason} from './resolve.ts'
@@ -26,7 +26,7 @@ export function choiceMeaning(choice: Choice, facts: RepositoryFacts): string {
  * `3 commits` (Branch changes), a short commit (Last commit, a bookmark), `a1b2c3d → e4f5a6b` (two revisions), or
  * `unavailable`.
  */
-export function choiceFact(choice: Choice, facts: RepositoryFacts, pair: Pair | undefined = resolveChoice(choice, facts)): string {
+export function choiceFact(choice: Choice, facts: RepositoryFacts, pair: RevisionPair | undefined = resolveChoice(choice, facts)): string {
   if (unavailableReason(choice, facts)) return 'unavailable'
   const id = choice.id
   if (id === 'uncommitted') return facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, 'file') : ''
@@ -44,7 +44,7 @@ export function choiceFact(choice: Choice, facts: RepositoryFacts, pair: Pair | 
 }
 
 /** Two revisions as a short fact: `a1b2c3d → e4f5a6b`, `main → working tree`. */
-export function pairFact(pair: Pair): string {
+export function pairFact(pair: RevisionPair): string {
   return pair.before ? `${shortCommit(pair.before)} → ${shortCommit(pair.after)}` : shortCommit(pair.after)
 }
 
@@ -55,7 +55,7 @@ export function choiceTooltip(
   options: {
     detail?: string | undefined
     selected?: boolean
-    pair?: Pair | undefined
+    pair?: RevisionPair | undefined
   } = {},
 ): string {
   const reason = unavailableReason(choice, facts)

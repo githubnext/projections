@@ -13,8 +13,9 @@ const Globs = Type.Array(Type.String({minLength: 1}), {
 })
 const Name = Type.String({pattern: '^[a-z][a-z0-9-]*$'})
 const Facts = {
-  mutants: 'The files .cargo/mutants.toml examines (examine_globs, without exclude_globs)',
-  coverage: 'The crates `npm run test:rust:coverage` measures',
+  mutants: 'The files the cargo-mutants configurations (.cargo/mutants*.toml) examine (examine_globs, without exclude_globs)',
+  coverage: 'The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them',
+  coverageWatch: 'The files whose change runs a coverage gate (`watch` in .cargo/coverage.json)',
   harnessRenderers: 'The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json',
 }
 
@@ -42,10 +43,10 @@ export const When = Type.Cyclic(
       Type.Literal('docsOnly', {description: 'Every changed file is documentation'}),
       Type.Object({if: Name}, {...Strict, description: 'A named condition holds'}),
       Type.Object(
-        {changes: Type.Union([Globs, Type.Object({facts: Type.Literal('mutants')}, Strict)])},
+        {changes: Type.Union([Globs, Type.Object({facts: Type.Union([Type.Literal('mutants'), Type.Literal('coverage')])}, Strict)])},
         {
           ...Strict,
-          description: `A changed file's path matches, whatever its class; {"facts": "mutants"}: ${Facts.mutants}`,
+          description: `A changed file's path matches, whatever its class; {"facts": "mutants"}: ${Facts.mutants}; {"facts": "coverage"}: ${Facts.coverageWatch}`,
         },
       ),
       Type.Object(

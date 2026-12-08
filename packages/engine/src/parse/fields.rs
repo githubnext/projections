@@ -72,7 +72,25 @@ pub(crate) fn version_zero(value: &Value, path: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The length of a value's compact JSON.
+/// The length of a value's compact JSON, counted as it is written rather than
+/// held: a limit-sized extraction's JSON would otherwise be allocated, at up to
+/// twice its size while the buffer grows, beside the extraction itself.
 pub(crate) fn length(value: &impl serde::Serialize) -> usize {
-    serde_json::to_vec(value).expect("JSON values and the model serialize").len()
+    let mut counted = Counted(0);
+    serde_json::to_writer(&mut counted, value).expect("JSON values and the model serialize");
+    counted.0
+}
+
+/// A writer that keeps only how many bytes were written to it.
+struct Counted(usize);
+
+impl std::io::Write for Counted {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 += bytes.len();
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }

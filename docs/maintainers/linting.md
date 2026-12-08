@@ -149,14 +149,36 @@ Left out:
   `.tsx` it also takes every component for an async function, because React 19's
   `ReactNode` includes `Promise`. `no-floating-promises` and
   `no-misused-promises` catch the promise bugs that matter.
-- Style without a bug class: `no-plusplus`, `no-nested-ternary`,
-  `no-negated-condition`, `prefer-destructuring`, `prefer-named-capture-group`.
+- Style without a bug class: `no-plusplus`, `no-negated-condition`,
+  `prefer-destructuring`, `prefer-named-capture-group`.
 - `no-template-curly-in-string`, in the few tests whose strings are GitHub
   Actions expressions (`${{ … }}`) or prose about template literals: the literal
   `${` is what they check.
 
 ## Rules of our own
 
+- `no-nested-ternary`, on all TypeScript, tests included: a ternary inside a
+  ternary is a decision with no name, and chains of them in render code are
+  where behaviour gets lost and regresses. Write the decision as a named rule
+  instead: a helper function with a doc comment, a lookup table keyed by the
+  case, or a function that returns early, each testable on its own.
+- `constants/no-bare-numbers` (`tools/scripts/constants-rule.mjs`): sizes,
+  thresholds, limits and timings are named and documented in the package's
+  constants file (`src/constants.ts`, or modules under `src/constants/` when one
+  file grows too big) and imported from there. A number anywhere else is
+  reported, even one named in place (`const gap = 12` in a component), which
+  ESLint's `no-magic-numbers` allows: the point is one documented definition in
+  a known place. Allowed everywhere are 0, 1, -1 and 2 (empty, one, not found,
+  halving and doubling), a whole, non-negative index into something with a
+  length (an array, tuple, string or typed array; a numeric-keyed object's key
+  is a value), and numbers in types, numeric member keys included. Tests (with
+  their Playwright helpers and `fixtures.ts` files), stories, `*.config.ts`
+  files and the sample projects under `docs/` are exempt: a test states its
+  numbers where it checks them. The most common numbers it reports (0.5, 0.01,
+  100, 1000, 1024) aren't allowed on purpose: each means different things in
+  different places (a comparison's midpoint, an emphasis that is visible, a
+  percentage, milliseconds, a size in bytes), which is what a name says. Numbers
+  inside strings (`'12px'`) aren't literals and aren't reported.
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick
   in a regular expression literal is written `\x60`. Considered's scc provider
   reads a bare one as the start of a template string and stops counting the
@@ -232,7 +254,7 @@ violations fails the lint, so the change that fixes one also lowers its count:
 new file never appears in it. ESLint writes it in its own layout, so oxfmt
 leaves it alone.
 
-Three rules are suppressed this way, each for the hand work its violations need:
+Five rules are suppressed this way, each for the hand work its violations need:
 
 - `no-non-null-assertion` (`!`): most mark an index or lookup the code knows is
   there; each becomes a check that says what happens when it isn't, or a type
@@ -243,6 +265,10 @@ Three rules are suppressed this way, each for the hand work its violations need:
   check that nothing changes for a while after an action; each becomes a wait on
   what would change it (a message handled, frames painted, a timer run with
   Playwright's clock).
+- `no-nested-ternary`: each chain becomes a named rule (above), and in renderers
+  the change has to render identically.
+- `constants/no-bare-numbers`: each number moves to its package's constants file
+  with a name and a comment saying what it is and why it has that value.
 
 ## Recorded debt
 

@@ -1,22 +1,16 @@
+import type {Pair} from '@githubnext/projections-schemas/runner'
 import type {RefNames} from '../labels.js'
 import {record} from './definitions.ts'
 
-/** A Before → After pair (or one revision, `after`). */
-export interface Pair {
-  before?: string
-  after: string
-}
+/** A Before → After pair (or one revision, `after`): the revisions of a pair the runner suggests. */
+export type RevisionPair = Pick<Pair, 'before' | 'after'>
 
 /** A suggested or bookmarked pair, as `GET /api/pairs` lists them. */
-export interface SuggestedPair extends Pair {
-  label: string
-  source: string
-  identical?: boolean
-}
+export type SuggestedPair = RevisionPair & Pick<Pair, 'label' | 'source' | 'identical'>
 
 /** `GET /api/pairs`, as the side bar uses it. */
 export interface PairList {
-  default: Pair | undefined
+  default: RevisionPair | undefined
   suggestions: SuggestedPair[]
   bookmarks: (SuggestedPair & {id?: string; projection?: string})[]
   branches: string[]
@@ -35,17 +29,17 @@ export function refLabel(value: string): string {
 }
 
 /** `main → HEAD`, or one revision alone. */
-export function pairLabel(pair: Pair): string {
+export function pairLabel(pair: RevisionPair): string {
   return pair.before ? `${refLabel(pair.before)} → ${refLabel(pair.after)}` : refLabel(pair.after)
 }
 
 /** Whether two pairs are the same. */
-export function samePair(a: Pair | undefined, b: Pair | undefined): boolean {
+export function samePair(a: RevisionPair | undefined, b: RevisionPair | undefined): boolean {
   return a !== undefined && a.after === b?.after && (a.before ?? '') === (b.before ?? '')
 }
 
 /** The pair swapped; one revision stays as it is. */
-export function swapped(pair: Pair): Pair {
+export function swapped(pair: RevisionPair): RevisionPair {
   return pair.before ? {before: pair.after, after: pair.before} : pair
 }
 

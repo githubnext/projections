@@ -1,7 +1,7 @@
 // What a choice shows: the pair it resolves to from what the repository says, the automatic choice before anyone picks,
 // why a choice doesn't apply here, and the choice a pair is. Like the rest of `choices/`, nothing here imports VS Code.
 
-import {type Pair, samePair} from '../projections/pairs.ts'
+import {type RevisionPair, samePair} from '../projections/pairs.ts'
 import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
 
 /** The repository's latest release tag, from its suggestions. */
@@ -24,7 +24,7 @@ export function automaticChoice(facts: RepositoryFacts): Choice {
 }
 
 /** The pair a choice shows now, or none when it doesn't apply here (Branch changes on the default branch, say). */
-export function resolveChoice(choice: Choice, facts: RepositoryFacts): Pair | undefined {
+export function resolveChoice(choice: Choice, facts: RepositoryFacts): RevisionPair | undefined {
   const id = choice.id
   if (id === 'now') return {after: 'working-tree'}
   if (id === 'uncommitted') return facts.head ? {before: 'HEAD', after: 'working-tree'} : undefined
@@ -62,7 +62,10 @@ export function unavailableReason(choice: Choice, facts: RepositoryFacts): strin
  * What a remembered choice shows now: it, resolved again (refs move: the merge base, `HEAD`), or, when it no longer
  * applies, the automatic choice. `automatic` says the person hasn't picked (or their pick doesn't apply here).
  */
-export function effectiveChoice(remembered: Choice | undefined, facts: RepositoryFacts): {choice: Choice; pair: Pair; automatic: boolean} {
+export function effectiveChoice(
+  remembered: Choice | undefined,
+  facts: RepositoryFacts,
+): {choice: Choice; pair: RevisionPair; automatic: boolean} {
   const pair = remembered ? resolveChoice(remembered, facts) : undefined
   if (remembered && pair) return {choice: remembered, pair, automatic: false}
   const automatic = automaticChoice(facts)
@@ -70,7 +73,7 @@ export function effectiveChoice(remembered: Choice | undefined, facts: Repositor
 }
 
 /** The choice a pair is, when one names it (from Swap or an agent tool), else two revisions (`custom`). */
-export function identifyPair(pair: Pair, facts: RepositoryFacts): Choice {
+export function identifyPair(pair: RevisionPair, facts: RepositoryFacts): Choice {
   for (const id of ['now', 'uncommitted', 'branch', 'last-commit', 'release']) if (samePair(resolveChoice({id}, facts), pair)) return {id}
   const bookmark = facts.bookmarks.find(item => !!item.id && samePair(item, pair))
   if (bookmark) return {id: `bookmark:${bookmark.id}`}

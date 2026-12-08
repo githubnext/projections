@@ -3,7 +3,7 @@
 
 use super::construct::{construction, elements};
 use super::expr::{Expr, argument, expression, generics_end, text};
-use super::{closing, split};
+use super::{closing, member_access, split};
 use crate::lexer::{Kind, Token};
 
 /// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
@@ -61,8 +61,8 @@ pub(super) fn chain(tokens: &[Token]) -> Option<Expr> {
         let token = &tokens[index];
         if token.is("!") {
             index += 1;
-        } else if token.is(".") || token.is("?.") {
-            let (next_expr, next) = member(Some(expr), tokens, index + 1)?;
+        } else if let Some(name) = member_access(tokens, index) {
+            let (next_expr, next) = member(Some(expr), tokens, name)?;
             expr = next_expr;
             index = next;
         } else if token.is("[") || (token.is("?") && tokens.get(index + 1).is_some_and(|t| t.is("["))) {

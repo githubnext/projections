@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
 import type {Runner} from './runner.js'
 import {byTitle} from './projections/definitions.js'
 import {parseWrite, refusal, type ExploreCandidate, type OnboardingArguments, type OnboardingFile, type OnboardingWrite} from './writes.js'
@@ -39,9 +40,7 @@ export class PreviewDocuments implements vscode.TextDocumentContentProvider {
 async function candidates(runner: Pick<Runner, 'request'>): Promise<ExploreCandidate[]> {
   const response = await runner.request({method: 'GET', path: '/api/explore'})
   if (response.status !== 200) throw new Error(`Could not list the candidates: ${refusal(response)}`)
-  const list = (response.body as {candidates?: (ExploreCandidate | null)[]} | null)?.candidates
-  if (!Array.isArray(list)) throw new TypeError('The Projections backend returned invalid candidates')
-  return list.filter((candidate): candidate is ExploreCandidate => typeof candidate?.id === 'string' && !candidate.adopted)
+  return decodeRunnerResponse('explore', response.body).candidates.filter(candidate => !candidate.adopted)
 }
 
 /**

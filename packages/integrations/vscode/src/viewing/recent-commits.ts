@@ -1,9 +1,11 @@
+import {decodeRunnerResponse, type Sweep} from '@githubnext/projections-schemas/runner'
 import * as vscode from 'vscode'
+import {recentCommitsChecked, recentPollMs, recentProjectionsLimit, refusalExcerptLength, statusAccepted, statusOk} from '../constants.ts'
 import {recentChanges} from '../choices/recent.js'
 import type {RecentState} from '../choices/viewing-rows.js'
 import {sweepProgress} from '../develop-model.js'
 import type {FolderModel} from '../folder-model.js'
-import type {Recent, Sweep, ViewingHost} from './types.js'
+import type {Recent, ViewingHost} from './types.js'
 import {noop} from '../noop.ts'
 
 const themeOf = (): 'light' | 'dark' => {
@@ -11,7 +13,8 @@ const themeOf = (): 'light' | 'dark' => {
   return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast ? 'dark' : 'light'
 }
 
-const idle = (status: string): Sweep => ({id: '', status, changes: [], cells: []})
+/** A run this extension hasn't heard of from the backend yet: none, or one it is starting. */
+const idle = (status: Sweep['status']): Sweep => ({id: '', status, error: null, changes: [], projections: [], cells: []})
 
 /** Each folder's run over the recent commits (`/api/sweep`), the thumbnails of what they change and those hidden. */
 export class RecentCommits {
@@ -45,7 +48,9 @@ export class RecentCommits {
   recentState(model: FolderModel): RecentState {
     const recent = this.state(model)
     const sweep = recent.sweep
-    const ready = sweep?.projections?.filter(row => row.status === 'ready').length ?? model.projections.length
+    // Until the backend reports the run's projections, all of the folder's are expected to run.
+    const reported = sweep?.projections ?? []
+    const ready = reported.length > 0 ? reported.filter(row => row.status === 'ready').length : model.projections.length
     return {
       status: !sweep
         ? 'none'
@@ -77,24 +82,41 @@ export class RecentCommits {
     recent.sweep = idle('running')
     this.changed()
     if (reveal) await vscode.commands.executeCommand('projections.viewing.focus')
-    const started = await this.host
-      .request(model.folder, {method: 'POST', path: '/api/sweep', body: {projections: projections.slice(0, 50), last: 10}})
-      .catch((error: unknown) => ({status: 0, body: {error: error instanceof Error ? error.message : String(error)}}))
-    if (started.status !== 202) {
-      recent.sweep = idle('failed')
+    // A run that fails to start, or whose answers can't be read, ends `failed`, so Find Recent Changes can run again.
+    let id: string
+    try {
+      id = await this.start(model, projections)
+      this.finds++
+      recent.sweep = {...idle('running'), id}
+      recent.thumbnails.clear()
+      recent.hidden.clear()
       this.changed()
-      throw new Error(`Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, 300)}`)
+      await this.follow(model, recent, id)
+    } catch (error) {
+      recent.sweep = {...recent.sweep, status: 'failed'}
+      this.changed()
+      throw error
     }
-    this.finds++
-    const id = String((started.body as {id?: unknown}).id)
-    recent.sweep = {id, status: 'running', changes: [], cells: []}
-    recent.thumbnails.clear()
-    recent.hidden.clear()
-    this.changed()
-    await this.follow(model, recent, id)
     if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'cancelled'}
     this.changed()
     await this.renderThumbnails(model, recent)
+  }
+
+  /** Starts a run over the last commits with `projections`: its ID, or why it didn't start. */
+  private async start(model: FolderModel, projections: string[]): Promise<string> {
+    const started = await this.host
+      .request(model.folder, {
+        method: 'POST',
+        path: '/api/sweep',
+        body: {projections: projections.slice(0, recentProjectionsLimit), last: recentCommitsChecked},
+      })
+      .catch((error: unknown) => ({status: 0, body: {error: error instanceof Error ? error.message : String(error)}}))
+    if (started.status !== statusAccepted) {
+      throw new Error(
+        `Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, refusalExcerptLength)}`,
+      )
+    }
+    return decodeRunnerResponse('sweepStart', started.body).id
   }
 
   /** Follows the run until it ends (or the person cancels it), with the view's progress. */
@@ -112,13 +134,14 @@ export class RecentCommits {
         try {
           for (;;) {
             const response = await this.host.request(model.folder, {method: 'GET', path: '/api/sweep'})
-            const sweep = (response.body as {sweep?: Sweep | null} | null)?.sweep
+            if (response.status !== statusOk) break
+            const {sweep} = decodeRunnerResponse('sweep', response.body)
             if (sweep?.id !== id) break
             recent.sweep = sweep
             this.changed()
             if (sweep.status !== 'running') break
             await new Promise(resolve => {
-              setTimeout(resolve, 500)
+              setTimeout(resolve, recentPollMs)
             })
           }
         } finally {
@@ -145,7 +168,10 @@ export class RecentCommits {
         .catch(() => undefined)
       if (recent.sweep?.id !== id || recent.theme !== theme) return
       const base64 = (response?.body as {base64?: unknown} | null)?.base64
-      recent.thumbnails.set(change.key, response?.status === 200 && typeof base64 === 'string' ? `data:image/png;base64,${base64}` : null)
+      recent.thumbnails.set(
+        change.key,
+        response?.status === statusOk && typeof base64 === 'string' ? `data:image/png;base64,${base64}` : null,
+      )
       this.changed()
     }
   }

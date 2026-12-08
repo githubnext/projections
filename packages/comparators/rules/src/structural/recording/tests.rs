@@ -410,3 +410,110 @@ fn a_quoted_scalar_ends_at_its_closing_quote() {
     assert_eq!(quoted_length(r#""a\\", c"#), Some(5));
     assert_eq!(quoted_length("'open"), None);
 }
+
+#[test]
+fn recording_deletes_an_entry_with_its_own_comments_and_adds_exceptions_to_a_rule_without_them() {
+    let rules = "format: projections.rules
+version: 0
+rules:
+- id: layers
+  description: Layers.
+  enforcement: required
+  never: {select: {from: {kind: package}}, reach: direct}
+  exceptions:
+    - from: a
+    # Between its keys, at the dash's indentation.
+      to: b
+      reason: Stale.
+      # After its keys, indented past the dash: its own.
+    # Above the next entry: that entry's.
+    - from: c
+      to: d
+      reason: Kept.
+- id: plain
+  description: No exceptions yet.
+  enforcement: required
+  never: {select: {from: {kind: crate}}, reach: direct}
+";
+    let crates = [entity("x", "crate", json!({})), entity("y", "crate", json!({}))];
+    let packages = ["a", "b", "c", "d"].map(package);
+    let current = extraction(
+        packages.into_iter().chain(crates).collect(),
+        vec![relationship("c", "d", "depends"), relationship("x", "y", "depends")],
+    );
+    let recording = recorded(rules, &current, true);
+    assert_eq!((recording.removed, recording.added), (1, 1));
+    assert_eq!(
+        recording.text,
+        "format: projections.rules
+version: 0
+rules:
+- id: layers
+  description: Layers.
+  enforcement: required
+  never: {select: {from: {kind: package}}, reach: direct}
+  exceptions:
+    # Above the next entry: that entry's.
+    - from: c
+      to: d
+      reason: Kept.
+- id: plain
+  description: No exceptions yet.
+  enforcement: required
+  never: {select: {from: {kind: crate}}, reach: direct}
+  exceptions:
+    - from: x
+      to: y
+      reason: ''
+"
+    );
+}
+
+#[test]
+fn recording_adds_below_a_removed_one_line_entry_not_below_the_line_after_it() {
+    let rules = "format: projections.rules
+version: 0
+rules:
+  - id: layers
+    description: Layers.
+    enforcement: required
+    never: {select: {from: {kind: package}}, reach: direct}
+    exceptions:
+      - {from: a, to: b, reason: Kept.}
+      - {from: c, to: d, reason: Stale.}
+  - id: next
+    description: Next.
+    enforcement: required
+    never: {select: {from: {kind: crate}}, reach: direct}
+";
+    let current = extraction(
+        ["a", "b", "c", "d", "q", "r"].map(package).into(),
+        vec![relationship("a", "b", "depends"), relationship("q", "r", "depends")],
+    );
+    let recording = recorded(rules, &current, true);
+    assert_eq!(
+        recording.text,
+        rules.replace(
+            "      - {from: c, to: d, reason: Stale.}\n",
+            "      - from: q\n        to: r\n        reason: ''\n"
+        )
+    );
+}
+
+#[test]
+fn recording_refuses_to_move_an_id_written_as_a_block_scalar() {
+    let rules = RENAMED_ENDS.replace("      - from: workspace:old\n", "      - from: >-\n          workspace:old\n");
+    let (diagnostics, failure) = record(
+        &rules,
+        &renamed_ends(&[("workspace:new", "e")]),
+        Completeness::default(),
+        None,
+        false,
+    )
+    .unwrap_err();
+    assert!(!diagnostics);
+    assert_eq!(
+        failure[0].message,
+        "The value at /rules/0/exceptions/0/from is a block scalar; change it by hand"
+    );
+}

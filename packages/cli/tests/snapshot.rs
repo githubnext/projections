@@ -1348,6 +1348,61 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
     assert!(green > 500, "the added package is not in the image ({green} green pixels)");
 }
 
+/// `--focus all` draws everything, not the Changes scope: a canvas renderer (`scope.layout` `subset`) lays out only what
+/// the scope shows, so a comparison that adds one service among twenty unchanged ones draws one card by default and all
+/// twenty-one with `--focus all`.
+#[test]
+fn focus_all_draws_what_the_changes_scope_hides() {
+    let Some(browser) = prerequisites("snapshot of everything") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    fs::write(
+        repo.path().join(".projections/services.json"),
+        serde_json::to_vec(&json!({"id": "services", "renderer": "graph",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for (name, added) in [("before.json", false), ("after.json", true)] {
+        let mut entities: Vec<_> = (0..20)
+            .map(|index| json!({"id": format!("svc-{index:02}"), "kind": "service", "label": format!("svc-{index:02}")}))
+            .collect();
+        if added {
+            entities.push(json!({"id": "added", "kind": "service", "label": "added"}));
+        }
+        let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": []});
+        fs::write(output.path().join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let draw = |name: &str, extra: &[&str]| {
+        let (before, after, png) = (file("before.json"), file("after.json"), file(name));
+        let args = [
+            &[
+                "compare",
+                "--before-extraction",
+                &before,
+                "--after-extraction",
+                &after,
+                "-p",
+                "services",
+            ][..],
+            extra,
+            &["--png", &png],
+        ];
+        succeeded(&cli(repo.path(), &browser, &args.concat()));
+        fs::read(&png).unwrap()
+    };
+    let scoped = dimensions(&draw("scoped.png", &[])).1;
+    let everything = dimensions(&draw("everything.png", &["--focus", "all"])).1;
+    // One row of cards, then five.
+    assert!(
+        everything > scoped * 2,
+        "--focus all drew {everything} px tall, the Changes scope {scoped} px"
+    );
+}
+
 /// The default frame is one rounded card, transparent outside its corners; a matte fills them, and `--frame none`
 /// draws the renderer's content alone, edge to edge.
 #[test]

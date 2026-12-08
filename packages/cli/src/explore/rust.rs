@@ -116,10 +116,7 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
         .filter(|file| file.rsplit('/').next() == Some("Cargo.toml"))
         .filter_map(|file| Some(read(file, &std::fs::read_to_string(project.join(file)).ok()?, files)))
         .collect();
-    if manifests
-        .iter()
-        .any(|manifest| manifest.path == "Cargo.toml" && manifest.package.is_some())
-    {
+    if documented_at_root(&manifests) {
         return None;
     }
     let crates: Vec<&Manifest> = manifests
@@ -176,6 +173,14 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
             })
             .collect(),
     )
+}
+
+/// The rule for when the extractor's own proposal, which runs `cargo rustdoc` on the root manifest without a package,
+/// documents the project instead of one proposal per crate: when the root `Cargo.toml` is a package.
+fn documented_at_root(manifests: &[Manifest]) -> bool {
+    manifests
+        .iter()
+        .any(|manifest| manifest.path == "Cargo.toml" && manifest.package.is_some())
 }
 
 /// Sets the inputs of the `rust-public-api` `definition` (the extractor `id`) for the root package of the project at

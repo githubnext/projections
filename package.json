@@ -42,7 +42,7 @@
     "test:rust:coverage": "node --test tools/scripts/rust-coverage.test.mjs && node tools/scripts/rust-coverage.mjs",
     "test:rust:mutants": "cargo mutants",
     "typecheck": "node tools/scripts/workspaces.mjs typecheck",
-    "lint": "node tools/scripts/lint.mjs --quiet",
+    "lint": "node --test --test-reporter=dot tools/scripts/constants-rule.test.mjs && node tools/scripts/lint.mjs --quiet",
     "icons": "node tools/scripts/product-icons.mjs",
     "social-preview": "node tools/scripts/social-preview.mjs",
     "format": "oxfmt",

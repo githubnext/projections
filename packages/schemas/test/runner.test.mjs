@@ -23,7 +23,15 @@ const candidate = {
   definition: {id: 'repository-map', extractor: 'repository-map', renderer: 'treemap'},
 }
 const sweep = {id: 's', status: 'completed', error: null, changes: [change], projections: [{projection: 'map', status: 'ready'}], cells: []}
-const cell = {projection: 'map', before: 'a', after: 'b', status: 'changed', changes: 1, steps: 1, counts: {added: 1}}
+const cell = {
+  projection: 'map',
+  before: 'a',
+  after: 'b',
+  status: 'changed',
+  changes: 1,
+  steps: 1,
+  counts: {entities: {added: 1}, relationships: {}},
+}
 
 test('a well-formed response decodes as itself, with opaque documents passed through', () => {
   const explore = {session: true, candidates: [candidate]}

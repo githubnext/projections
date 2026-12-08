@@ -9,8 +9,9 @@
 use serde_json::Value;
 use std::path::Path;
 
-/// A rule: why the candidate with `definition`, in the project at `project`, needs the network, if it does.
-type Rule = fn(&Path, &Value) -> Option<String>;
+/// A rule: why the candidate with `definition`, in the project at `project` of the checkout at `root`, needs the
+/// network, if it does.
+type Rule = fn(&Path, &Path, &Value) -> Option<String>;
 
 /// The rules [`detect`] applies, as the module documentation lists them.
 const RULES: &[Rule] = &[libman];
@@ -20,7 +21,7 @@ pub(super) fn detect(root: &Path, candidate: &Value) -> Vec<super::Need> {
     let project = crate::project::directory(root);
     RULES
         .iter()
-        .filter_map(|rule| rule(&project, &candidate["definition"]))
+        .filter_map(|rule| rule(root, &project, &candidate["definition"]))
         .map(|message| super::Need::new(super::Kind::Network, message))
         .collect()
 }
@@ -35,31 +36,38 @@ const LIBMAN_BUILD_PACKAGE: &str = "Microsoft.Web.LibraryManager.Build";
 /// LibMan's provider that copies files from the file system; its others (`cdnjs`, `unpkg`, `jsdelivr`) download.
 const LIBMAN_LOCAL_PROVIDER: &str = "filesystem";
 
-/// The LibMan rule: a definition that builds a .NET project ([`DOTNET_BUILDS`]) referencing [`LIBMAN_BUILD_PACKAGE`]
-/// (itself, or in a `Directory.Build.props` or `.targets` it imports),
-/// whose `libman.json` beside it takes a library from a CDN provider, needs the network: the build restores those
-/// libraries, and offline LibMan has only those its cache holds.
-fn libman(project: &Path, definition: &Value) -> Option<String> {
+/// The LibMan rule: a definition that builds a .NET project ([`DOTNET_BUILDS`]) needs the network when that project,
+/// or one its build builds through a project reference, references [`LIBMAN_BUILD_PACKAGE`] (itself, or in a
+/// `Directory.Build.props` or `.targets` it imports) and has a `libman.json` beside it that takes a library from a CDN
+/// provider: the build restores those libraries, and offline LibMan has only those its cache holds.
+fn libman(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let extractor = definition["extractor"].as_str()?;
     if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::requires_trust(definition) {
         return None;
     }
     let file = definition["inputs"]["project"].as_str()?;
-    // Read as doctor reads it: without comments, in either quote, and with the Directory.Build files it imports.
-    if !crate::doctor::dotnet::msbuild::Msbuild::read(project, &project.join(file))?.references(LIBMAN_BUILD_PACKAGE) {
-        return None;
-    }
-    let manifest = file
-        .rsplit_once('/')
-        .map_or_else(|| "libman.json".to_owned(), |(directory, _)| format!("{directory}/libman.json"));
-    let libraries = crate::explore::jsonc(&std::fs::read_to_string(project.join(&manifest)).ok()?)?;
-    let providers = downloading_providers(&libraries);
-    (!providers.is_empty()).then(|| {
-        format!(
-            "building {file} restores the client-side libraries in {} with LibMan, downloading them from {}; offline, only those already in LibMan's cache restore",
-            manifest,
+    let base = project.canonicalize().ok()?;
+    let shown = |path: &Path| path.strip_prefix(&base).unwrap_or(path).to_string_lossy().replace('\\', "/");
+    // Read as doctor reads them: without comments, in either quote, and with the Directory.Build files each imports.
+    let built = crate::doctor::dotnet::msbuild::Msbuild::built(root, &project.join(file));
+    built.iter().enumerate().find_map(|(index, (path, msbuild))| {
+        if !msbuild.references(LIBMAN_BUILD_PACKAGE) {
+            return None;
+        }
+        let manifest = path.parent()?.join("libman.json");
+        let providers = downloading_providers(&crate::explore::jsonc(&std::fs::read_to_string(&manifest).ok()?)?);
+        if providers.is_empty() {
+            return None;
+        }
+        let builds = match index {
+            0 => format!("building {file}"),
+            _ => format!("building {file} also builds {}, which", shown(path)),
+        };
+        Some(format!(
+            "{builds} restores the client-side libraries in {} with LibMan, downloading them from {}; offline, only those already in LibMan's cache restore",
+            shown(&manifest),
             providers.join(" and "),
-        )
+        ))
     })
 }
 
@@ -109,7 +117,7 @@ mod tests {
                 "{\n  // Client-side libraries.\n  \"version\": \"1.0\",\n  \"defaultProvider\": \"cdnjs\",\n  \"libraries\": [\n    {\"library\": \"jquery@3.7.1\", \"destination\": \"wwwroot/lib/jquery\"},\n    {\"library\": \"bootstrap@5.3.3\", \"provider\": \"unpkg\", \"destination\": \"wwwroot/lib/bootstrap\"},\n  ]\n}\n",
             ),
         ]);
-        let found = libman(root.path(), &di("src/Web/Web.csproj")).unwrap();
+        let found = libman(root.path(), root.path(), &di("src/Web/Web.csproj")).unwrap();
         assert_eq!(
             found,
             "building src/Web/Web.csproj restores the client-side libraries in src/Web/libman.json with LibMan, downloading them from cdnjs and unpkg; offline, only those already in LibMan's cache restore"
@@ -117,18 +125,18 @@ mod tests {
         // Every .NET extractor that builds the project needs it; one that doesn't build, or another project, doesn't.
         for extractor in DOTNET_BUILDS {
             let definition = json!({"extractor": extractor, "inputs": {"project": "src/Web/Web.csproj"}});
-            assert!(libman(root.path(), &definition).is_some(), "{extractor}");
+            assert!(libman(root.path(), root.path(), &definition).is_some(), "{extractor}");
         }
         // A reference in single quotes, or in the Directory.Build.props the project imports, is one too.
         let quoted = "<Project Sdk='Microsoft.NET.Sdk.Web'><ItemGroup><PackageReference Include='Microsoft.Web.LibraryManager.Build' /></ItemGroup></Project>";
         std::fs::write(root.path().join("src/Web/Web.csproj"), quoted).unwrap();
-        assert!(libman(root.path(), &di("src/Web/Web.csproj")).is_some());
+        assert!(libman(root.path(), root.path(), &di("src/Web/Web.csproj")).is_some());
         std::fs::write(root.path().join("src/Web/Web.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />").unwrap();
         let props = "<Project><ItemGroup><PackageReference Include=\"Microsoft.Web.LibraryManager.Build\" /></ItemGroup></Project>";
         std::fs::write(root.path().join("src/Directory.Build.props"), props).unwrap();
-        assert!(libman(root.path(), &di("src/Web/Web.csproj")).is_some());
+        assert!(libman(root.path(), root.path(), &di("src/Web/Web.csproj")).is_some());
         let restore = json!({"extractor": "nuget-dependencies", "inputs": {"project": "src/Web/Web.csproj"}});
-        assert!(libman(root.path(), &restore).is_none());
+        assert!(libman(root.path(), root.path(), &restore).is_none());
     }
 
     #[test]
@@ -139,18 +147,54 @@ mod tests {
             ("Web/Web.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
             ("Web/libman.json", cdn),
         ]);
-        assert!(libman(root.path(), &di("Web/Web.csproj")).is_none());
+        assert!(libman(root.path(), root.path(), &di("Web/Web.csproj")).is_none());
         let commented = "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><ItemGroup><!-- <PackageReference Include=\"Microsoft.Web.LibraryManager.Build\" /> --></ItemGroup></Project>";
         let root = project(&[("Web/Web.csproj", commented), ("Web/libman.json", cdn)]);
-        assert!(libman(root.path(), &di("Web/Web.csproj")).is_none());
+        assert!(libman(root.path(), root.path(), &di("Web/Web.csproj")).is_none());
         // Libraries copied from the file system download nothing.
         let local =
             "{\"defaultProvider\": \"cdnjs\", \"libraries\": [{\"library\": \"node_modules/jquery/dist/\", \"provider\": \"filesystem\"}]}";
         let root = project(&[("Web/Web.csproj", WEB), ("Web/libman.json", local)]);
-        assert!(libman(root.path(), &di("Web/Web.csproj")).is_none());
+        assert!(libman(root.path(), root.path(), &di("Web/Web.csproj")).is_none());
         // No libman.json beside the project, no libraries.
         let root = project(&[("Web/Web.csproj", WEB), ("libman.json", cdn)]);
-        assert!(libman(root.path(), &di("Web/Web.csproj")).is_none());
+        assert!(libman(root.path(), root.path(), &di("Web/Web.csproj")).is_none());
+    }
+
+    #[test]
+    fn a_project_the_build_builds_through_a_reference_counts_too() {
+        let cdn = "{\"defaultProvider\": \"cdnjs\", \"libraries\": [{\"library\": \"jquery@3.7.1\"}]}";
+        let root = project(&[
+            (
+                "src/AppHost/AppHost.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"..\\Web\\Web.csproj\" /></ItemGroup></Project>",
+            ),
+            ("src/Web/Web.csproj", WEB),
+            ("src/Web/libman.json", cdn),
+        ]);
+        let found = libman(root.path(), root.path(), &di("src/AppHost/AppHost.csproj")).unwrap();
+        assert!(
+            found.starts_with("building src/AppHost/AppHost.csproj also builds src/Web/Web.csproj, which restores the client-side libraries in src/Web/libman.json"),
+            "{found}"
+        );
+    }
+
+    #[test]
+    fn a_nested_project_reads_the_checkouts_directory_build_files() {
+        // The Projections project is services/Web, below the checkout whose Directory.Build.props references LibMan.
+        let cdn = "{\"defaultProvider\": \"cdnjs\", \"libraries\": [{\"library\": \"jquery@3.7.1\"}]}";
+        let props = "<Project><ItemGroup><PackageReference Include=\"Microsoft.Web.LibraryManager.Build\" /></ItemGroup></Project>";
+        let root = project(&[
+            ("Directory.Build.props", props),
+            ("services/Web/Web.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("services/Web/libman.json", cdn),
+        ]);
+        let nested = root.path().join("services/Web");
+        assert!(libman(root.path(), &nested, &di("Web.csproj")).is_some());
+        assert!(
+            libman(&nested, &nested, &di("Web.csproj")).is_none(),
+            "the checkout bounds what it reads"
+        );
     }
 
     #[test]

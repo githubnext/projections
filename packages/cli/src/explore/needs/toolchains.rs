@@ -1,39 +1,22 @@
-//! What a proposal's toolchain needs installed before it can extract, as `projections doctor` finds it for an adopted
-//! definition: a `dotnet` with an SDK the project's `global.json` accepts (and its target framework's runtime, when
-//! its build runs the application), the rustup toolchain its
+//! The toolchain need detector: what a proposal's toolchain needs installed before it can extract, as
+//! `projections doctor` finds it for an adopted definition: a `dotnet` with an SDK the project's `global.json` accepts
+//! (and its target framework's runtime, when its build runs the application), the rustup toolchain its
 //! `rust-toolchain.toml` pins, and each program its extractor runs (`terraform`, `helm`). Each is an `install` need,
 //! beside those the TypeScript proposals find.
 
 use crate::doctor::{dotnet, toolchains};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
 
-/// Adds each candidate's missing toolchain to its `needs`.
-pub(super) fn toolchains(root: &Path, candidates: &mut [Value]) {
+/// The toolchain detector: an `install` need for each toolchain the candidate's definition needs and this machine
+/// lacks.
+pub(super) fn detect(root: &Path, candidate: &Value) -> Vec<super::Need> {
     let project = crate::project::directory(root);
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
-    for candidate in candidates {
-        let found = of(root, &project, &candidate["definition"], variable);
-        if found.is_empty() {
-            continue;
-        }
-        if !candidate["needs"].is_array() {
-            candidate["needs"] = json!([]);
-        }
-        let needs = candidate["needs"].as_array_mut().expect("needs is an array");
-        needs.extend(found.into_iter().map(|message| json!({"kind": "install", "message": message})));
-    }
-}
-
-/// Why a candidate needs `--trust`, for the list: the prepare steps it runs, or its extractor's running repository code.
-pub(super) fn trust_note(candidate: &Value) -> Option<String> {
-    match candidate["prepares"].as_array() {
-        Some(steps) => Some(format!(
-            "runs the environment's prepare steps ({}), which run repository code: --trust",
-            steps.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
-        )),
-        None => (candidate["requiresTrust"] == true).then(|| "runs repository code: --trust".to_owned()),
-    }
+    of(root, &project, &candidate["definition"], variable)
+        .into_iter()
+        .map(|message| super::Need::new(super::Kind::Install, message))
+        .collect()
 }
 
 /// What the `definition` of the project at `project`, in the checkout at `root`, needs installed; `variable` reads

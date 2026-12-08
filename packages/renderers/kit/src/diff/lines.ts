@@ -82,7 +82,9 @@ export interface ListItem {
 
 /** Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`). */
 export interface ListChange {
+  /** The Before list, in its order, an item the After one has fewer of marked `removed`. */
   before: ListItem[]
+  /** The After list, in its order, an item the Before one has fewer of marked `added`. */
   after: ListItem[]
 }
 

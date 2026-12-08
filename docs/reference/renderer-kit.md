@@ -2536,6 +2536,44 @@ What a list draws of the rows it presents, and what it leaves out (see `listCap`
 | `kept` | `kept: ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
 | `leftOut` | `leftOut: number` | How many presented rows are left out, none of them changes. |
 
+### `listChange`
+
+```ts
+listChange(before: unknown, after: unknown): ListChange | undefined
+```
+
+A list's change read as the list: both revisions whole, in their own order, the items both keep unmarked and only
+those one side has more of marked, `removed` in Before and `added` in After, counting repeats. So `[sort_path]` to
+`[sort_path, id]` reads `(sort_path) → (sort_path, +id)`: the list gained `id`, and nothing it kept reads as changed,
+where its members alone (`listMembers`) would leave `id` without the list it joined. A list whose items only moved has
+none marked; the two orders say how. Undefined unless both are lists of strings, numbers or booleans.
+
+### `ListChange`
+
+```ts
+interface ListChange
+```
+
+Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: Array<ListItem>` | The After list, in its order, an item the Before one has fewer of marked `added`. |
+| `before` | `before: Array<ListItem>` | The Before list, in its order, an item the After one has fewer of marked `removed`. |
+
+### `ListItem`
+
+```ts
+interface ListItem
+```
+
+One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
+| `text` | `text: string` | The item as written (`formatValue`). |
+
 ### `listMembers`
 
 ```ts
@@ -2558,6 +2596,14 @@ The members a list gained and lost (see `listMembers`), each as written (`format
 |---|---|---|
 | `added` | `added: Array<string>` | Members the After list has more of than the Before one. |
 | `removed` | `removed: Array<string>` | Members the Before list has more of than the After one. |
+
+### `listSigns`
+
+```ts
+listSigns: { added: "+"; removed: "−" }
+```
+
+The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each.
 
 ### `LucideCardIconName`
 
@@ -5391,6 +5437,16 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 
 Connects a kit renderer component to its host through the renderer frame protocol.
 
+### `ListChangeMark`
+
+```ts
+ListChangeMark({ change, sign, children }: { change: "added" | "removed"; children: ReactNode; sign?: boolean }): Element
+```
+
+An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
+when removed, with its sign (`+`, `−`) so the change never rests on hue alone. `sign` false continues an item a line
+break split, whose sign its first part showed.
+
 ### `MassFolding`
 
 ```ts
@@ -6237,7 +6293,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange({ before, after, layout, font, code, variant, limit, members: given, memberLabel, className }: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; memberLabel?: ((member: string) => ReactNode) | undefined; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
+ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then

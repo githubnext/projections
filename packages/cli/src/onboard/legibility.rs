@@ -153,12 +153,12 @@ mod tests {
 
     #[test]
     fn bookmark_limits_are_the_renderer_sdks() {
-        let frame = include_str!("../../../renderers/sdk/src/protocol/frame.ts");
+        let constants = include_str!("../../../renderers/sdk/src/constants.ts");
         let limit = |name: &str| {
-            let line = frame
+            let line = constants
                 .lines()
                 .find(|line| line.trim_start().starts_with(&format!("{name}: ")))
-                .unwrap_or_else(|| panic!("rendererLimits.{name} is in frame.ts"));
+                .unwrap_or_else(|| panic!("rendererLimits.{name} is in the renderer SDK's constants.ts"));
             line.split(':')
                 .nth(1)
                 .unwrap()

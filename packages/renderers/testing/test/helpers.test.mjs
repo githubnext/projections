@@ -1237,6 +1237,20 @@ test('stage-overflow measures each stage width, in the diff and through the anim
   assert.equal(narrow.status, 'pass')
 })
 
+test('stage-overflow measures the held panes of a renderer without an animation; phone-overflow keeps its progresses', async () => {
+  const overflow = load =>
+    load.pane === 'after' && load.width === 1280
+      ? {scrollWidth: 1400, clientWidth: 1280, offenders: ['table.wide']}
+      : {scrollWidth: 300, clientWidth: 300, offenders: []}
+  const {driver, loads} = fakeDriver(['side-by-side', 'diff'], {overflow})
+  const [stage, phone] = await runChecks(driver, subject, {checks: ['stage-overflow', 'phone-overflow']})
+  assert.equal(stage.status, 'fail')
+  assert.deepEqual(stage.details, ['At the held After pane and 1280px, the document is 1400px wide for a 1280px viewport: table.wide.'])
+  assert.ok(loads.some(load => load.pane === 'before' && load.highlighting === 1 && load.comparisonMode === 'side-by-side'))
+  assert.equal(phone.status, 'pass')
+  assert.ok(!loads.some(load => load.width === 390 && load.pane !== undefined))
+})
+
 test('runChecks names the checks when asked for one that does not exist', async () => {
   await assert.rejects(
     runChecks({}, {mode: 'extraction'}, {checks: ['opens-fitted', 'no-such-check']}),

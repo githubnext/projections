@@ -89,9 +89,9 @@ Build the bundle before the tests. The checks:
   0, 0.5 and 1).
 - `stage-overflow`: At 1280 px (a desktop window) and 748 px (a gallery's stage
   beside its list of examples) the document never scrolls sideways, in the diff
-  and at progress 0, 0.5 and 1. A view wider than its frame opens fitted or pans
-  in its own scrolling region. `stageWidths` in the check options sets the
-  widths.
+  and at progress 0, 0.5 and 1 (a renderer without an animation in its held
+  Before and After panes). A view wider than its frame opens fitted or pans in
+  its own scrolling region. `stageWidths` in the check options sets the widths.
 - `selection`: Clicking an entity reports it; the host's selection is shown and
   can be cleared. An entity element that is its own action
   (`data-projections-action`, such as a fold) is passed by.

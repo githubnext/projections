@@ -135,7 +135,7 @@ export const checkDescriptions: Record<CheckId, string> = {
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',
   'stage-overflow':
-    "At a desktop window's width (1280px) and a gallery stage's beside its list of examples (748px), the renderer document never scrolls sideways: in the diff, and at the start, middle and end of the animation (a two-pane mode's endpoints). A view wider than its frame opens fitted or pans inside its own scrolling region, as the kit's stage zoom does.",
+    "At a desktop window's width (1280px) and a gallery stage's beside its list of examples (748px), the renderer document never scrolls sideways: in the diff, and at the start, middle and end of the animation (a renderer without one, in its held Before and After panes). A view wider than its frame opens fitted or pans inside its own scrolling region, as the kit's stage zoom does.",
   selection:
     "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown. An entity element that is its own action (data-projections-action, such as a fold) is passed by.",
   'read-only':

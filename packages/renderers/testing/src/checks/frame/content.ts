@@ -42,7 +42,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
 
   async 'stage-overflow'(driver, subject, {stageWidths, modes}) {
     const failures: string[] = []
-    for (const width of stageWidths) failures.push(...(await overflowAt(driver, subject, modes, width)))
+    for (const width of stageWidths) failures.push(...(await overflowAt(driver, subject, modes, width, {panes: true})))
     return failures
   },
 
@@ -111,9 +111,16 @@ async function identifiersAt(driver: CheckDriver, where: string): Promise<{count
 
 /**
  * Where the renderer document scrolls sideways in a frame `width` px wide: in the diff, when declared, and at the
- * start, middle and end of the animation (the endpoints of a two-pane mode; once for an extraction).
+ * start, middle and end of the animation (the endpoints of a two-pane mode; once for an extraction). With `panes`, a
+ * renderer without an animation is measured in its held Before and After panes, highlighted as a host holds them.
  */
-async function overflowAt(driver: CheckDriver, subject: StageSubject, modes: readonly ComparisonMode[], width: number): Promise<string[]> {
+async function overflowAt(
+  driver: CheckDriver,
+  subject: StageSubject,
+  modes: readonly ComparisonMode[],
+  width: number,
+  {panes = false}: {panes?: boolean} = {},
+): Promise<string[]> {
   const failures: string[] = []
   const measure = async (where: string) => {
     await driver.measure('settle')
@@ -127,6 +134,17 @@ async function overflowAt(driver: CheckDriver, subject: StageSubject, modes: rea
   if (subject.mode === 'comparison' && modes.includes('diff')) {
     await driver.load(subject, {progress: 1, width, comparisonMode: 'diff'})
     await measure('the diff')
+  }
+  const paned = panes && subject.mode === 'comparison' && !modes.includes('animated') ? heldPaneMode(modes) : undefined
+  if (paned) {
+    for (const [pane, progress] of [
+      ['before', 0],
+      ['after', 1],
+    ] as const) {
+      await driver.load(subject, {progress, width, comparisonMode: paned, pane, highlighting: 1})
+      await measure(`the held ${pane === 'before' ? 'Before' : 'After'} pane`)
+    }
+    return failures
   }
   const progresses = overflowProgresses(subject, modes)
   if (!progresses.length) return failures
@@ -144,4 +162,9 @@ function overflowProgresses(subject: StageSubject, modes: readonly ComparisonMod
   if (modes.includes('animated')) return [0, 0.5, 1]
   if (modes.some(mode => progressModes.includes(mode))) return [0, 1]
   return []
+}
+
+/** The declared mode that holds Before and After as panes, if any: side by side, else swipe. */
+function heldPaneMode(modes: readonly ComparisonMode[]): ComparisonMode | undefined {
+  return modes.find(mode => mode === 'side-by-side' || mode === 'swipe')
 }

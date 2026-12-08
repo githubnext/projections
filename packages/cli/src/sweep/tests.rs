@@ -1089,6 +1089,10 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
 #[test]
 fn each_projection_keeps_the_range_it_was_last_swept_across() {
     use super::range::Ranges;
+    let range = |last: usize| super::Range {
+        last,
+        ..Default::default()
+    };
     let sampled = |last: usize, ids: &[&str]| super::Range {
         last,
         samples: ids.iter().map(|id| ((*id).to_owned(), vec!["a".repeat(40)])).collect(),

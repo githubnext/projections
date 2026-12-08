@@ -26,7 +26,9 @@ pub use document::{Document, Shared, Specification};
 
 use anyhow::ensure;
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction, input, parse_yaml, strings, without_bom};
+use projections_extractor_sdk::{
+    Access, Context, Descriptor, Determinism, KeyLines, Trust, extraction, input, parse_yaml, strings, without_bom,
+};
 use serde_json::{Value, json};
 
 pub const ID: &str = "openapi-spec";
@@ -85,19 +87,41 @@ const LIMITATIONS: [&str; 4] = [
 /// YAML, and anything else whichever its first character says.
 pub fn parse(path: &str, source: &str) -> Result<Value> {
     let source = without_bom(source);
-    let lower = path.to_ascii_lowercase();
-    let json = lower.ends_with(".json") || !(lower.ends_with(".yaml") || lower.ends_with(".yml")) && source.trim_start().starts_with('{');
-    if json {
+    if is_json(path, source) {
         json::parse(source).with_context(|| format!("{path} isn't valid JSON"))
     } else {
         parse_yaml(source, path)
     }
 }
 
+fn is_json(path: &str, source: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".json") || !(lower.ends_with(".yaml") || lower.ends_with(".yml")) && source.trim_start().starts_with('{')
+}
+
 /// The `api/v0` extraction of the document `root`, read from `path`, and what
 /// reading it left out, keeping the `x-` extensions `extensions` names (see `extensions`).
+/// Its evidence has no lines: [`extract_source`] reads them from the document's text.
 pub fn extract(root: &Value, path: &str, extensions: &[String]) -> Result<(Value, Vec<String>)> {
-    let document = Document::new(root, path)?.with_extensions(extensions.to_vec());
+    extract_located(root, path, extensions, KeyLines::default())
+}
+
+/// The `api/v0` extraction of the document whose text is `source`, read from `path`, as [`extract`] gives it, with
+/// each declaration's evidence at the line of the key that declares it: an operation's method under its path, a
+/// schema's, property's, shared component's or security scheme's name.
+pub fn extract_source(path: &str, source: &str, extensions: &[String]) -> Result<(Value, Vec<String>)> {
+    let root = parse(path, source)?;
+    let source = without_bom(source);
+    let lines = if is_json(path, source) {
+        KeyLines::json(source)
+    } else {
+        KeyLines::yaml(source)
+    };
+    extract_located(&root, path, extensions, lines)
+}
+
+fn extract_located(root: &Value, path: &str, extensions: &[String], lines: KeyLines) -> Result<(Value, Vec<String>)> {
+    let document = Document::new(root, path)?.with_extensions(extensions.to_vec()).with_lines(lines);
     let mut entities = operations::operations(&document, path);
     entities.extend(shared::shared(&document, path));
     let (schemas, relationships) = schemas::schemas(&document, path);
@@ -127,8 +151,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
     let extensions = extensions(cx.definition())?;
-    let root = parse(path, &cx.read_source(path)?)?;
-    let (extraction, notes) = extract(&root, path, &extensions)?;
+    let (extraction, notes) = extract_source(path, &cx.read_source(path)?, &extensions)?;
     for note in notes {
         cx.diagnose(&note);
     }
@@ -154,11 +177,6 @@ pub fn extensions(definition: &Value) -> Result<Vec<String>> {
 /// separates a schema from its properties in their IDs.
 fn id_part(name: &str) -> String {
     name.replace('%', "%25").replace(' ', "%20")
-}
-
-/// Where every declaration comes from: the document.
-fn evidence(source: &str) -> Value {
-    json!([{"kind": "openapi", "source": source}])
 }
 
 #[cfg(test)]

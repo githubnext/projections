@@ -146,7 +146,13 @@ intersection (`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a
 `{ id: integer, tag?: string }` (`{…}` beyond three levels), and a map
 `{[key: string]: Pet}`.
 
-Every item's evidence names the document. Metadata records the document, the
+Every item's evidence names the document, at the line of the key that declares
+it: an operation's method under its path or webhook, or a schema's, property's,
+shared component's or security scheme's name. An item the document brings in
+from elsewhere (a path item a `$ref` names, a property an `allOf` adds) is at
+the key holding it. So a structural rule's violation lands on that line of a pull
+request's diff, and since the default comparator ignores evidence, an item that
+moves within the document is no change. Metadata records the document, the
 specification and its version, the API's title and version, and the extraction's
 limitations.
 

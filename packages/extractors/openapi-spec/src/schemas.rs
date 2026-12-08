@@ -5,8 +5,8 @@
 
 use crate::document::{Document, Specification};
 use crate::types::{self, literal, member, type_of};
-use crate::{attributes, evidence, id_part};
-use projections_extractor_sdk::relationship;
+use crate::{attributes, id_part};
+use projections_extractor_sdk::{json_pointer, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,14 +23,16 @@ fn property_id(schema: &str, property: &str) -> String {
 
 /// Every named schema and its properties, and the `contains` relationships between them.
 pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
-    let named = match document.specification {
-        Specification::OpenApi3 => document.root.pointer("/components/schemas"),
-        Specification::Swagger2 => document.root.get("definitions"),
+    let at: &[&str] = match document.specification {
+        Specification::OpenApi3 => &["components", "schemas"],
+        Specification::Swagger2 => &["definitions"],
     };
+    let named = document.root.pointer(&json_pointer(at));
     let mut entities = Vec::new();
     let mut relationships = Vec::new();
     for (name, schema) in named.and_then(Value::as_object).into_iter().flatten() {
         let id = schema_id(name);
+        let schema_at = [at, &[name.as_str()]].concat();
         let (properties, required) = own_properties(schema);
         let declares_properties = !properties.is_empty();
         document.take_details();
@@ -42,7 +44,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
         entities.push(json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
             "data": data,
-            "evidence": evidence(source),
+            "evidence": document.evidence(source, &json_pointer(&schema_at)),
         }));
         for (property, definition) in properties {
             let property_id = property_id(name, property);
@@ -54,7 +56,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             entities.push(json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",
                 "data": data,
-                "evidence": evidence(source),
+                "evidence": document.evidence(source, &json_pointer(&[&schema_at[..], &["properties", property]].concat())),
             }));
             relationships.push(relationship("contains", &id, &property_id));
         }
@@ -65,7 +67,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
                     "id": value_id, "kind": "value", "label": label(value),
                     "confidence": "authoritative",
                     "data": {"signature": literal(value)},
-                    "evidence": evidence(source),
+                    "evidence": document.evidence(source, &json_pointer(&schema_at)),
                 }));
                 relationships.push(relationship("contains", &id, &value_id));
             }

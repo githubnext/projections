@@ -131,6 +131,12 @@ labeled with the locked range (none for pnpm), and the lockfile as evidence.
 They carry no `resolved` value: the installed package's version is its own data,
 so a transitive relationship changes only when the requested range does.
 
+A workspace package's evidence is its manifest at the line of its `name`, and a
+declared dependency's is the declaring manifest at the line of its key, so a
+structural rule's violation lands on that line of a pull request's diff. Lines
+are evidence only, which the default comparator ignores: a key that moves within
+its manifest changes nothing.
+
 <!-- prettier-ignore -->
 | `data` field | Meaning |
 |---|---|

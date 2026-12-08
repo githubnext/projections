@@ -607,6 +607,56 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     assert_eq!(entity(&extraction, "workspace:./packages/a")["label"], "a");
 }
 
+/// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.
+fn lined_workspace(name: &str, ui: &str) -> Scratch {
+    Scratch::new(
+        name,
+        &[
+            ("package.json", "{\n  \"name\": \"root\",\n  \"workspaces\": [\"packages/*\"]\n}\n"),
+            ("packages/ui/package.json", ui),
+            ("packages/reports/package.json", r#"{"name":"@acme/reports"}"#),
+            ("packages/db/package.json", r#"{"name":"@acme/db"}"#),
+        ],
+    )
+}
+
+fn manifest_line(extraction: &Value, collection: &str, id: &str) -> Value {
+    let item = extraction[collection]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == id)
+        .unwrap();
+    item["evidence"][0]["location"]["line"].clone()
+}
+
+#[test]
+fn manifest_evidence_is_at_each_key_s_line_and_a_key_that_moves_is_no_change() {
+    const REPORTS: &str = r#"dependency:["./packages/ui","dependencies","@acme/reports"]"#;
+    const DB: &str = r#"dependency:["./packages/ui","dependencies","@acme/db"]"#;
+    let before = lined_workspace(
+        "lines-before",
+        "{\n  \"name\": \"@acme/ui\",\n  \"dependencies\": {\n    \"@acme/db\": \"*\",\n    \"@acme/reports\": \"*\"\n  }\n}\n",
+    );
+    let after = lined_workspace(
+        "lines-after",
+        "{\n  \"description\": \"The UI\",\n  \"name\": \"@acme/ui\",\n  \"dependencies\": {\n    \"@acme/reports\": \"*\",\n    \"@acme/db\": \"*\"\n  }\n}\n",
+    );
+    let base = extract(&before.0, json!({})).unwrap();
+    let head = extract(&after.0, json!({})).unwrap();
+    assert_eq!(manifest_line(&base, "entities", "workspace:./packages/ui"), 2);
+    assert_eq!(manifest_line(&base, "relationships", DB), 4);
+    assert_eq!(manifest_line(&base, "relationships", REPORTS), 5);
+    assert_eq!(manifest_line(&head, "entities", "workspace:./packages/ui"), 3);
+    assert_eq!(manifest_line(&head, "relationships", REPORTS), 5);
+    assert_eq!(manifest_line(&head, "relationships", DB), 6);
+    assert_eq!(manifest_line(&base, "entities", "workspace-root"), 2);
+    // A one-line manifest's keys are all on its first line.
+    assert_eq!(manifest_line(&base, "entities", "workspace:./packages/db"), 1);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    assert_eq!(comparison["changes"], json!([]), "{comparison:#}");
+}
+
 #[test]
 fn lockfiles_and_workspace_files_with_a_byte_order_mark_read_as_their_managers_read_them() {
     const BOM: &str = "\u{feff}";

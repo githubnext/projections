@@ -2051,6 +2051,7 @@ name = "projections-extractor-workspace-dependencies"
 version = "0.3.6"
 dependencies = [
  "anyhow",
+ "projections-comparator-default",
  "projections-extractor-sdk",
  "regex",
  "serde_json",

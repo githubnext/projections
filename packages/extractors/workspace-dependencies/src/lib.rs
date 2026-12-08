@@ -11,7 +11,7 @@ mod workspace;
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
 pub use manager::Manager;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path, without_bom};
+use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, repository_path, without_bom};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use workspace::{Package, Workspace};
@@ -81,8 +81,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if !cx.subject_exists(&root_file)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
     }
-    let root_manifest = cx.read_json(&root_file)?;
-    object(&root_manifest, &root_file)?;
+    let root = Package::read(cx, String::new(), root_file)?;
     let read_text = |name: &str| -> Result<Option<String>> {
         let file = format!("{base}{name}");
         if present.contains(file.as_str()) {
@@ -96,14 +95,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
         .into_iter()
         .filter(|name| present.contains(format!("{base}{name}").as_str()))
         .collect();
-    let manager = manager::detect(definition, &root_manifest, &lockfiles, &read_text)?;
+    let manager = manager::detect(definition, &root.manifest, &lockfiles, &read_text)?;
     let lockfile_name = manager.lockfile(&lockfiles);
-    let selection = workspace::selection(manager, &root_manifest, &read_text)?;
-    let root = Package {
-        directory: String::new(),
-        manifest_path: root_file,
-        manifest: root_manifest,
-    };
+    let selection = workspace::selection(manager, &root.manifest, &read_text)?;
     let workspace = Workspace::read(cx, files, &base, manager, &selection, root)?;
     let lockfile = match lockfile_name {
         Some(name) => Some(Lockfile::parse(manager, name, &read_text(name)?.context("lockfile disappeared")?)?),

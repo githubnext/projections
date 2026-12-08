@@ -6,6 +6,7 @@ mod context;
 mod descriptor;
 mod entry;
 mod generation;
+mod lines;
 mod paths;
 mod process;
 pub mod relevance;
@@ -19,6 +20,7 @@ pub use context::{ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, serve};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, sha256};
+pub use lines::{KeyLines, json_pointer};
 pub use paths::{
     Scratch, basename, canonical, exported_path, glob, globs, parent, path, project_path, read_file, read_json, read_source, relative_path,
     repository_files, repository_path, slashed, windows_reason, without_bom,

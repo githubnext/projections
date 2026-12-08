@@ -169,10 +169,11 @@ first release:
   `v*` excluding `v*.*` (for major-version tags like `v0`) that blocks creation,
   updates, and deletion except via a deploy key — GitHub doesn't allow the
   Actions app as a bypass actor here, so the workflow token can't move major
-  tags on its own. Create a third ruleset targeting
-  `packages/extractors/sdk-go/v*` that blocks updates and deletion (but not
-  creation, which the release workflow's token does), so a Go module version,
-  once the checksum database records it, can't change.
+  tags on its own. A third ruleset, "Go SDK module tags are immutable"
+  (29030171), targets `refs/tags/packages/extractors/sdk-go/v*` and blocks
+  updates and deletion but not creation, which the release workflow's token
+  does, so a Go module version, once the checksum database records it, can't
+  change.
 - **Deploy key:** add a write-enabled deploy key (for instance, "Release: move
   major version tag") as the bypass for the major-tag ruleset. Store its private
   key as the `MAJOR_TAG_DEPLOY_KEY` secret in the **`major-tag` environment**,

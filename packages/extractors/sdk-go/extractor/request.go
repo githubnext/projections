@@ -21,7 +21,8 @@ type Request struct {
 	Repository Repository `json:"repository"`
 	// Capabilities are whether the run is trusted and may use the network.
 	Capabilities Capabilities `json:"capabilities"`
-	// Upstream holds the upstream built-in extractions the definition names, by name.
+	// Upstream holds the upstream built-in extractions the definition names, by name; nil, which reads as empty,
+	// when it names none.
 	Upstream map[string]Extraction `json:"upstream,omitempty"`
 	// Generations is the generation store's snapshot, when it holds values to reuse; see [LoadGenerations].
 	Generations *GenerationSnapshot `json:"generations,omitempty"`
@@ -103,12 +104,7 @@ type GenerationSnapshot struct {
 	File string `json:"file"`
 }
 
-// ReadStdin reads the extractor request from stdin; see [ReadRequest].
-func ReadStdin() (*Request, error) {
-	return ReadRequest(os.Stdin)
-}
-
-// ReadRequest reads the extractor request from r, failing with a clear message when there is none (r is a
+// ReadRequest reads the extractor request from r (os.Stdin in an extractor), failing with a clear message when there is none (r is a
 // terminal), it isn't a JSON object or it speaks another protocol version.
 func ReadRequest(r io.Reader) (*Request, error) {
 	if file, ok := r.(*os.File); ok {
@@ -220,14 +216,6 @@ func (r *Request) DecodeInputs(v any) error {
 		return fmt.Errorf("The definition's inputs don't fit %T: %w", v, err)
 	}
 	return nil
-}
-
-// UpstreamExtractions is the upstream built-in extractions the definition names, by name, never nil.
-func (r *Request) UpstreamExtractions() map[string]Extraction {
-	if r.Upstream == nil {
-		return map[string]Extraction{}
-	}
-	return r.Upstream
 }
 
 // Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools.

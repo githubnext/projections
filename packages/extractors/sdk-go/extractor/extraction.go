@@ -28,7 +28,7 @@ type Extraction struct {
 	Volatile []Volatile
 	// MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have.
 	MissingInputs []string
-	// Presence is whether the projection's subject exists at the revision; empty is unknown. [Request.WithSubject]
+	// Presence is whether the projection's subject exists at the revision; empty is unknown. [Request.Finish]
 	// fills it in from the subject checks.
 	Presence Presence
 	// Metadata is data about the extraction as a whole.
@@ -251,7 +251,7 @@ func Write(w io.Writer, e Extraction) (Extraction, error) {
 		return normalized, unrepresentable("", err)
 	}
 	if _, err := w.Write(text); err != nil {
-		return normalized, fmt.Errorf("writing the extraction: %w", err)
+		return normalized, fmt.Errorf("The extraction could not be written: %w", err)
 	}
 	return normalized, nil
 }

@@ -152,7 +152,7 @@ func runCase(t *testing.T, c helperCase) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if extraction, err = request.WithSubject(extraction); err != nil {
+	if extraction, err = request.Finish(extraction); err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer
@@ -183,7 +183,10 @@ func accessor(r *Request, name string) (any, error) {
 	case "inputs":
 		return r.Inputs(), nil
 	case "upstream":
-		return r.UpstreamExtractions(), nil
+		if r.Upstream == nil {
+			return map[string]Extraction{}, nil
+		}
+		return r.Upstream, nil
 	case "trusted":
 		return r.Trusted(), nil
 	}

@@ -11,6 +11,7 @@ import {versionProblems} from './release-check.ts'
 import {changelogProblems} from './changelog.ts'
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
+import {goToolOutputBytes} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -83,7 +84,7 @@ function goPlan(context: GateContext): Plan {
   return {
     internal: () =>
       modules.flatMap(unit => {
-        const options = {cwd: join(context.root, unit.path), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024} as const
+        const options = {cwd: join(context.root, unit.path), encoding: 'utf8', maxBuffer: goToolOutputBytes} as const
         const unformatted = spawnSync('gofmt', ['-l', '.'], options)
         const vet = spawnSync('go', ['vet', './...'], options)
         const failed = (tool: string, ran: typeof vet): Problem[] => {

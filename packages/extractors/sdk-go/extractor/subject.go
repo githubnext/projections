@@ -96,7 +96,7 @@ func (r *Request) listing() ([]string, error) {
 
 // SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a
 // schema file), is one of the project's [Request.Files] or a folder holding some. One that isn't is recorded as a
-// missing input, and [Request.WithSubject] reports the subject's presence: [Absent] when no anchor checked exists
+// missing input, and [Request.Finish] reports the subject's presence: [Absent] when no anchor checked exists
 // (the extraction must then have no items), else [Present]. Don't check inputs whose absence leaves the subject in
 // place this way.
 func (r *Request) SubjectExists(path string) (bool, error) {
@@ -143,11 +143,12 @@ func (r *Request) SubjectMatches(pattern string) (bool, error) {
 	return matches, nil
 }
 
-// WithSubject is e with what the extractor found of its subject through [Request.SubjectExists] and
+// Finish is e with what the extractor found of its subject through [Request.SubjectExists] and
 // [Request.SubjectMatches]: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report
 // its Presence itself, Presence: [Absent] when none exists, else [Present]. It fails when none exists but e has
-// items, as an absent subject has none. [Main] calls it; call it yourself before [Result] when you don't use Main.
-func (r *Request) WithSubject(e Extraction) (Extraction, error) {
+// items, as an absent subject has none. [Main] calls it, as the Rust SDK's serve calls Context::finish; call it
+// yourself before [Result] when you don't use Main.
+func (r *Request) Finish(e Extraction) (Extraction, error) {
 	if len(r.subject.missing) > 0 {
 		missing := slices.Concat(e.MissingInputs, r.subject.missing)
 		slices.Sort(missing)

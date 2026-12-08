@@ -317,7 +317,7 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 		t.Fatalf("inputs: %d (%v)", inputs.Big, err)
 	}
 	var out bytes.Buffer
-	if _, err := Write(&out, request.UpstreamExtractions()["u"]); err != nil {
+	if _, err := Write(&out, request.Upstream["u"]); err != nil {
 		t.Fatal(err)
 	}
 	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{"n":9007199254740993}}],` +

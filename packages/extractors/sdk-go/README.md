@@ -81,9 +81,9 @@ declares, with evidence.
 - `Main(extract)` runs the extractor process: it reads the request, calls
   `extract` and writes its extraction, or writes `error: ` and the message to
   stderr, with nothing on stdout, and exits with status 1.
-- `ReadRequest(reader)` and `ReadStdin()` read the request, failing with a clear
-  message when there is none, it isn't a JSON object or it speaks another
-  protocol version. `Request` holds the protocol's fields, with accessors:
+- `ReadRequest(os.Stdin)` reads the request, failing with a clear message when
+  there is none, it isn't a JSON object or it speaks another protocol version.
+  `Request` holds the protocol's fields, with accessors:
   - `Root()`: the project's directory in the examined revision, where its files
     are read and to which evidence is relative; `RepositoryRoot()` and
     `Project()`, what it is made of;
@@ -103,8 +103,7 @@ declares, with evidence.
   - `Checkout()`: where the project's dependencies are installed, if anywhere;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
     repository code or ecosystem tools;
-  - `UpstreamExtractions()`: the upstream built-in extractions the definition
-    names.
+  - `Upstream`: the upstream built-in extractions the definition names.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor
@@ -113,7 +112,7 @@ declares, with evidence.
   unique across entities and relationships; each entity's kind; each
   relationship's kind, from and to; a domain schema) and its items sorted by ID
   in the Engine's order. A value JSON can't hold, such as an infinite number, is
-  an error naming its item. Without `Main`, call `request.WithSubject` before
+  an error naming its item. Without `Main`, call `request.Finish` before
   `Result` to report what the subject checks found.
 - For [generated values](../../../docs/design/generated-values.md), such as
   summaries a language model writes: `NewBasis` records what a value was
@@ -141,3 +140,7 @@ TypeScript and Python helpers share
 checks that its constants and types match the JSON Schemas and the other SDKs.
 From the repository's root, `npm run tools -- test packages/extractors/sdk-go`
 does the same and `npm run tools -- check --only go` runs gofmt and go vet.
+
+The SDKs in every language share their concepts and names, differing only where
+a language's idioms require it; a change to one is checked against the others in
+[SDK consistency](../../../docs/contracts/extractors.md#sdk-consistency).

@@ -8,8 +8,10 @@ description: The Rust library for writing extractors
 [extractor](../../../docs/contracts/extractors.md): a process that reads one
 extractor request on stdin and writes one extraction on stdout. Every built-in
 extractor is written with it and depends on nothing else from Projections, so
-the built-ins use exactly what a third-party extractor can. No SDK is required:
-an extractor can be written in any language.
+the built-ins use exactly what a third-party extractor can. The SDKs for other
+languages share its concepts
+([SDK consistency](../../../docs/contracts/extractors.md#sdk-consistency)). No
+SDK is required: an extractor can be written in any language.
 
 ## Write an extractor in Rust
 

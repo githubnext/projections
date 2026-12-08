@@ -69,3 +69,19 @@ test("a matrix cell's content is centred on its capitals, whatever it holds", as
     expect(await probe(target, 'pixels'), `emphasis ${emphasis}`).toEqual([])
   }
 })
+
+test('a selectable cell is drawn as the cell it would be, and passes the same checks', async ({page: target}) => {
+  await target.setContent(await matrixPage())
+  await target.addScriptTag({path: probeScript})
+  const shot = async (selectable: boolean) => {
+    await target.evaluate(shown => globalThis.showMatrix(1, shown), selectable)
+    await target.evaluate(() => document.fonts.ready)
+    // Selection tints the selected cell: compare the grid with nothing selected but its geometry.
+    return target.locator('.pk-matrix-cell').evaluateAll(cells => cells.map(cell => JSON.stringify(cell.getBoundingClientRect())))
+  }
+  const plain = await shot(false)
+  expect(await shot(true)).toEqual(plain)
+  await expect(target.locator('button.pk-matrix-cell[data-entity-id="run:ubuntu:20"]')).toBeVisible()
+  expect(await probe(target, 'labels')).toEqual([])
+  expect(await probe(target, 'pixels')).toEqual([])
+})

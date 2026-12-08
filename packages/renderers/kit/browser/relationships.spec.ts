@@ -9,7 +9,7 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
  * height. One holding a value change (`ValueChange`) shows both values whole, on one line or stacked, and one named by
  * a long identifier shows all of it, measured by the clipping and label-centring checks' probe. One whose label is
  * code (`font="code"`) breaks its text only between words, as an `Identifier` does, measured by the text-breaks check's
- * probe.
+ * probe. One holding its status on its line (`ChangeStatus`) keeps its height as the status fades out and back.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -185,3 +185,20 @@ for (const width of [0, 200, 160]) {
     expect(await probe(target, 'clipping')).toEqual([])
   })
 }
+
+test('a relationship holding its status keeps its height whether the status shows or not', async ({page: target}) => {
+  await target.setContent(await relationshipPage())
+  const heights = async (emphasis: number) => {
+    await target.evaluate(shown => globalThis.showRelationships(shown, true), emphasis)
+    await target.evaluate(() => document.fonts.ready)
+    return target
+      .locator('.pk-relationship[data-entity-id^="option-"]')
+      .evaluateAll(items => items.map(item => item.getBoundingClientRect().height))
+  }
+  const shown = await heights(1)
+  expect(shown).toHaveLength(2)
+  // Faded out, as with highlighting off or at an endpoint, the status is empty.
+  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(1)
+  expect(await heights(0)).toEqual(shown)
+  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(0)
+})

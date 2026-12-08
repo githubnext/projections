@@ -4,6 +4,7 @@
 import {createElement as h, Fragment} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
+import {BreakableText} from '../src/react/breakable.js'
 import {ChangeStatus, Identifier} from '../src/react/components.js'
 import {ValueChange} from '../src/react/diff-components.js'
 import {CardGrid, ContentView, EntityCard, Group, RelationshipItem, RelationshipList, Stack} from '../src/react/layout-components.js'
@@ -86,6 +87,33 @@ globalThis.showRelationships = (emphasis, changes = false) => {
                 children: ['timeout: ', h(ValueChange, {key: 'value', variant: 'text', before: '30s', after: '60s'})],
               }),
             ]
+          : []),
+        // Options in the code font, each its name and type in a span then its status, on one line, as a card's option
+        // rows draw them: one added, one with its type changed.
+        ...(changes
+          ? (['added', 'modified'] as const).map(status =>
+              h(RelationshipItem, {
+                key: `option-${status}`,
+                id: `option-${status}`,
+                selected: false,
+                onSelect: () => undefined,
+                font: 'code',
+                mark: {status},
+                emphasis,
+                changeText: status,
+                children: [
+                  h(
+                    'span',
+                    {key: 'name'},
+                    h(BreakableText, {text: 'verification.typ', next: ': string'}),
+                    status === 'modified'
+                      ? h(ValueChange, {key: 'type', variant: 'text', font: 'code', before: ': string', after: ': string | undefined'})
+                      : ': string',
+                  ),
+                  h(ChangeStatus, {key: 'status', change: {status}, emphasis}),
+                ],
+              }),
+            )
           : []),
         // A transition in the code font: its kind as an identifier, then its target's label as plain text.
         ...(changes

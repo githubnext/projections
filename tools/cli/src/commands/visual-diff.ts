@@ -8,6 +8,7 @@ import {resolveBase} from '../lib/git.ts'
 import {loadUnits} from '../lib/packages.ts'
 import {git, run, type Command} from '../lib/repo.ts'
 import {tail} from '../lib/problems.ts'
+import {failureTailLines, shortCommitLength} from '../constants.ts'
 import {buildReport} from './work/build.ts'
 import {UsageError} from './work/change-set.ts'
 import {guard, next, progress as reporter, settle} from '../outcome.ts'
@@ -113,7 +114,7 @@ export function mergeRecheck(first: Comparison, again: Comparison, keys: readonl
 async function step(root: string, command: Command, what: string, progress?: (line: string) => void) {
   progress?.(`▸ ${what}`)
   const ran = await run(root, command, {echo: progress !== undefined})
-  if (ran.exitCode !== 0) throw new Error(`${what} failed (${ran.command}):\n${tail(ran.output, 20).join('\n')}`)
+  if (ran.exitCode !== 0) throw new Error(`${what} failed (${ran.command}):\n${tail(ran.output, failureTailLines).join('\n')}`)
   return ran
 }
 
@@ -127,14 +128,14 @@ async function baseWorktree(root: string, commit: string, build: boolean, progre
     await step(
       root,
       {argv: ['git', '-C', worktree, 'checkout', '--quiet', '--force', '--detach', commit]},
-      `base worktree at ${commit.slice(0, 12)}`,
+      `base worktree at ${commit.slice(0, shortCommitLength)}`,
       progress,
     )
   } else {
     await step(
       root,
       {argv: ['git', 'worktree', 'add', '--force', '--detach', worktree, commit]},
-      `base worktree at ${commit.slice(0, 12)}`,
+      `base worktree at ${commit.slice(0, shortCommitLength)}`,
       progress,
     )
   }
@@ -162,6 +163,12 @@ async function buildHere(root: string, progress?: (line: string) => void) {
   }
 }
 
+/** Which scenarios a capture draws: exactly `keys` when given (a recheck), else those `filter` matches, else all. */
+function scenarioArguments(options: {keys?: readonly string[]; filter?: string | undefined}): string[] {
+  if (options.keys) return ['--keys', options.keys.join(',')]
+  return options.filter ? ['--filter', options.filter] : []
+}
+
 async function captureFrames(
   root: string,
   out: string,
@@ -178,7 +185,7 @@ async function captureFrames(
     out,
     '--renderers',
     renderers,
-    ...(options.keys ? ['--keys', options.keys.join(',')] : options.filter ? ['--filter', options.filter] : []),
+    ...scenarioArguments(options),
     ...(options.workers !== undefined ? ['--workers', String(options.workers)] : []),
     ...(options.stress ? ['--stress'] : []),
   ]
@@ -202,7 +209,7 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
     await captureFrames(root, frames.head, join(root, 'packages/renderers'), scope, 'draw this checkout', progress)
     const compared = await step(root, {argv: ['node', script, 'compare', frames.base, frames.head, '--out', diffs]}, 'compare', progress)
     const result = lastJson(compared.output)
-    if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, 20).join('\n')}`)
+    if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, failureTailLines).join('\n')}`)
     return result
   }
   const first = await draw('frames')

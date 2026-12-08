@@ -74,7 +74,7 @@ export interface RevealAxis {
 }
 
 /**
- * Along one axis, whether the span `from`–`to` is outside the scrollport, and the scroll position that reveals it,
+ * Along one axis, whether the span `from`–`to` is outside the scrollport less its scroll padding, and the scroll position that reveals it,
  * within the scroll range, if it is (else the current position). The revealing rule:
  * - A span that fits in the scrollport (less its scroll padding) is centred, so an item's counterpart in the other pane
  *   lines up with it.
@@ -84,7 +84,8 @@ export interface RevealAxis {
  */
 export function revealAlong(axis: RevealAxis, from: number, to: number): {hidden: boolean; value: number} {
   const {scroll, scrollSize, start, size, paddingStart, paddingEnd} = axis
-  const hidden = from < start || to > start + size
+  // What the scroll padding covers (a pane's label, a floating summary) doesn't show the item either.
+  const hidden = from < start + paddingStart || to > start + size - paddingEnd
   if (!hidden) return {hidden, value: scroll}
   const room = size - paddingStart - paddingEnd
   const length = to - from

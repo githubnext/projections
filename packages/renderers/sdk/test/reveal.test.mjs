@@ -21,6 +21,12 @@ test('reveal shows an item taller than the frame from its start, at the padding'
   assert.deepEqual(revealAlong({...frame, scroll: 3200}, -2200, -400), {hidden: true, value: 988})
 })
 
+test('reveal counts what the scroll padding covers as hidden', () => {
+  // Under a 100px overlay, an item at 20–120 isn't shown: it is centred in the 700px below the overlay.
+  const overlaid = {...frame, scroll: 1000, paddingStart: 100}
+  assert.deepEqual(revealAlong(overlaid, 20, 120), {hidden: true, value: 1000 + 70 - (100 + 350)})
+})
+
 test('reveal keeps within the scroll range', () => {
   assert.deepEqual(revealAlong(frame, 3500, 3990), {hidden: true, value: 3200})
   // Starting 5px down the document, it can only scroll to the top.

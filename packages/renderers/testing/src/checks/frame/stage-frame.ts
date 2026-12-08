@@ -1,6 +1,6 @@
 // The check that nothing frames the stage: no edge along the frame's sides, no scroller inside the document, and a tall
 // item revealed from its start (probe calls `stageFrame`, `revealTarget`, `scrollToEnd` and `revealed`).
-import type {RevealedItem, StageFrameMeasurement, StageSubject} from '../../types.js'
+import type {RevealedItem, RevealTarget, StageFrameMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {frameSlack, revealWait, stageFrameHeight} from '../../constants.js'
 import {primaryMode, limit, type Checks} from '../support.js'
@@ -20,21 +20,22 @@ function frameFailures(measured: StageFrameMeasurement, where: string): string[]
 }
 
 /**
- * A selection made elsewhere reveals a unit taller than the frame from its start: scrolled to the end first, then
- * selected by the host, its first element starts in view, within the stage's top padding; and its selection ring, like
- * anything else, frames no more than the unit. No failures when every unit fits.
+ * With a unit selected by the host (the tallest), nothing frames the stage either: a ring is the unit's, never the
+ * document's. A unit taller than the frame, selected while the document is scrolled to its end, is revealed from its
+ * start: its first element within the stage's top padding. No failures when nothing is drawn to select.
  */
-async function revealFailures(driver: CheckDriver, where: string): Promise<string[]> {
-  const id = await driver.measure<string | null>('revealTarget')
-  if (id === null) return []
-  await driver.measure('scrollToEnd')
+async function selectedFailures(driver: CheckDriver, where: string): Promise<string[]> {
+  const target = await driver.measure<RevealTarget | null>('revealTarget')
+  if (target === null) return []
+  const {id, tall} = target
+  if (tall) await driver.measure('scrollToEnd')
   await driver.select(id)
   await driver.sleep(revealWait)
   await driver.measure('settle')
-  const {top, allowance} = await driver.measure<RevealedItem>('revealed', id)
   const failures = frameFailures(await driver.measure<StageFrameMeasurement>('stageFrame'), `With "${id}" selected`)
+  const {top, allowance} = await driver.measure<RevealedItem>('revealed', id)
   await driver.select(null)
-  if (top !== null && top >= -frameSlack && top <= allowance + frameSlack) return failures
+  if (!tall || (top !== null && top >= -frameSlack && top <= allowance + frameSlack)) return failures
   const at = top === null ? 'not drawn' : `${top}px from the frame top`
   return [
     ...failures,
@@ -48,7 +49,7 @@ export const stageFrameChecks: Pick<Checks, 'stage-frame'> = {
     await driver.load(subject, {progress: 1, height: stageFrameHeight, ...primaryMode(subject, modes)})
     await driver.measure('settle')
     failures.push(...frameFailures(await driver.measure<StageFrameMeasurement>('stageFrame'), 'At rest'))
-    failures.push(...(await revealFailures(driver, 'In a frame of fixed height')))
+    failures.push(...(await selectedFailures(driver, 'In a frame of fixed height')))
     return failures.slice(0, limit)
   },
 }

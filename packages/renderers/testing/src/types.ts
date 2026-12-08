@@ -620,6 +620,12 @@ export interface StageFrameMeasurement {
   scrollers: string[]
 }
 
+/** The unit `stage-frame` selects (probe call `revealTarget`): its ID, and whether it is taller than the frame shows. */
+export interface RevealTarget {
+  id: string
+  tall: boolean
+}
+
 /** Where a revealed item starts in the frame (probe call `revealed`), and the top the stage pads, CSS px. */
 export interface RevealedItem {
   /** Its first element's top, or `null` when nothing draws it. */

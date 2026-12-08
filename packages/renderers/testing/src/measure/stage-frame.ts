@@ -1,8 +1,9 @@
 // What frames the stage: edges drawn along both sides of the frame, scrollers inside the document, and what a revealed
 // item shows of itself (probe calls `stageFrame`, `revealTarget`, `scrollToEnd` and `revealed`).
-import type {RevealedItem, StageFrameMeasurement} from '../types.js'
+import type {RevealedItem, RevealTarget, StageFrameMeasurement} from '../types.js'
 import {frameSlack, stagePaddingFallback} from '../constants.js'
 import {colorAlpha, describe, visible} from './paint.js'
+import {spreads} from './rings/edges.js'
 
 /** The stage padding this document resolves: the host's `stage-inset` (else the kit's default), and the top it overlays. */
 function stagePadding(): {side: number; top: number} {
@@ -29,17 +30,32 @@ function outlineReach(style: CSSStyleDeclaration): number | undefined {
 
 /**
  * The edge an element draws along both of its sides, as the horizontal span from the outside of its left edge to the
- * outside of its right one, or `undefined` when it draws none on one of them. A border draws on its box; an outline
- * where its offset puts it; a box shadow (a ring, or a frame's shadow) around the box.
+ * outside of its right one, or `undefined` when it draws none. Every edge it paints counts, and the outermost decides:
+ * a border on both sides draws on its box; an outline where its offset puts it (inside the box at a negative offset);
+ * a solid spread shadow (a ring) inside the box or as far out as it spreads. A blurred shadow is elevation, not an edge.
  */
 function sideEdges(style: CSSStyleDeclaration, box: DOMRect): {left: number; right: number; by: string} | undefined {
-  if (borderShows(style, 'left') && borderShows(style, 'right')) return {left: box.left, right: box.right, by: 'border'}
-  const reach = outlineReach(style)
-  if (reach !== undefined) return {left: box.left - Math.max(0, reach), right: box.right + Math.max(0, reach), by: 'outline'}
-  if (style.boxShadow !== 'none' && colorAlpha(style.boxShadow.replace(/\)\s.*$/u, ')')) > 0) {
-    return {left: box.left, right: box.right, by: 'box shadow'}
-  }
-  return undefined
+  const reaches: [by: string, outside: number][] = []
+  if (borderShows(style, 'left') && borderShows(style, 'right')) reaches.push(['border', 0])
+  const outline = outlineReach(style)
+  if (outline !== undefined) reaches.push(['outline', Math.max(0, outline)])
+  const shadow = spreads(style.boxShadow)
+  if (shadow.inner > 0 || shadow.outer > 0) reaches.push(['box shadow', shadow.outer])
+  if (!reaches.length) return undefined
+  const outside = Math.max(...reaches.map(([, reach]) => reach))
+  return {left: box.left - outside, right: box.right + outside, by: reaches.map(([by]) => by).join(' and ')}
+}
+
+/**
+ * Whether an element scrolls as the document: the root, whose overflow is the viewport's, or the body while the root's
+ * overflow is visible, so the body's is the viewport's too. A body that scrolls under a root with an overflow of its
+ * own owns a scrollport inside the document's.
+ */
+function scrollsAsDocument(element: Element): boolean {
+  if (element === document.documentElement || element === document.scrollingElement) return true
+  if (element !== document.body) return false
+  const root = getComputedStyle(document.documentElement)
+  return root.overflowX === 'visible' && root.overflowY === 'visible'
 }
 
 /** Whether an element is, or is inside, a zoomable canvas: it pans in its own scroller, as the stage-overflow check allows. */
@@ -70,9 +86,8 @@ export function stageFrame(): StageFrameMeasurement {
         `${describe(element)} (its ${edges.by}, ${Math.round(edges.left)}px and ${Math.round(width - edges.right)}px from the frame's sides)`,
       )
     }
-    const scrollingElement = element === document.scrollingElement || element === document.documentElement || element === document.body
     const scrolls = style.overflowY === 'auto' || style.overflowY === 'scroll'
-    if (!scrollingElement && scrolls && element.scrollHeight > element.clientHeight + frameSlack && !inZoomCanvas(element)) {
+    if (!scrollsAsDocument(element) && scrolls && element.scrollHeight > element.clientHeight + frameSlack && !inZoomCanvas(element)) {
       scrollers.push(`${describe(element)} (${element.clientHeight}px tall, scrolling ${element.scrollHeight}px)`)
     }
   }
@@ -87,20 +102,21 @@ function units(): Element[] {
 }
 
 /**
- * The tallest visible unit that is taller than the frame can show below its top padding, by its ID, or `null` when
- * every unit fits (or the document is a zoomable canvas, whose items are revealed inside it).
+ * The unit the check selects (probe call `revealTarget`): the tallest visible one, by its ID, and whether it is taller
+ * than the frame shows below its top padding, so revealing it must show its start; `null` when no unit shows. In a
+ * zoomable canvas items are revealed inside it, so none counts as tall there.
  */
-export function revealTarget(): string | null {
-  if (document.querySelector('[data-zoom]')) return null
+export function revealTarget(): RevealTarget | null {
+  const zoomed = document.querySelector('[data-zoom]') !== null
   const room = innerHeight - stagePadding().top
   let tallest: {id: string; height: number} | null = null
   for (const element of units()) {
     if (!visible(element)) continue
     const {height} = element.getBoundingClientRect()
     const id = element.getAttribute('data-entity-id')
-    if (id !== null && height > room && height > (tallest?.height ?? 0)) tallest = {id, height}
+    if (id !== null && height > (tallest?.height ?? 0)) tallest = {id, height}
   }
-  return tallest?.id ?? null
+  return tallest ? {id: tallest.id, tall: !zoomed && tallest.height > room} : null
 }
 
 /** Scrolls the document to its end, so an item above it is out of view until revealed. */

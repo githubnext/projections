@@ -1611,14 +1611,14 @@ test("a built-in renderer's own craft isn't checked against a definition, unless
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
-  const frameDriver = ({framing = [], scrollers = [], target = null, top = 12}) => {
+  const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {
     const selections = []
     return {
       selections,
       load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
       measure: async call => {
-        if (call === 'stageFrame') return {framing, scrollers}
-        if (call === 'revealTarget') return target
+        if (call === 'stageFrame') return {framing: selections.at(-1) ? selectedFraming : framing, scrollers}
+        if (call === 'revealTarget') return target && {id: target, tall}
         if (call === 'revealed') return {top, allowance: 12}
         return undefined
       },
@@ -1647,4 +1647,15 @@ test('stage-frame names an edge around the stage, a nested scroller and a tall i
     centred.details[0],
     /selecting "grant:a" \(taller than the frame\) from the host leaves its start -807px from the frame top/u,
   )
+  // A unit that fits is still selected, so a stage-wide ring drawn only on selection fails, wherever it was revealed.
+  const ringed = frameDriver({
+    target: 'card:a',
+    tall: false,
+    top: 400,
+    selectedFraming: ['body (its outline, 0px and 0px from the frame’s sides)'],
+  })
+  const [selected] = await runChecks(ringed, subject, {checks: ['stage-frame']})
+  assert.equal(selected.status, 'fail')
+  assert.equal(selected.details.length, 1)
+  assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
 })

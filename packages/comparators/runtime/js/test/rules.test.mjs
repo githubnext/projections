@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
 import {ComparatorRuntimeError, RulesError, createRulesRuntime, isComparatorFile} from '../dist/node.js'
-import {checkRulesInThreadForTests, runRulesInThreadForTests} from '../dist/testing.js'
+import {MEMORY_PER_INPUT_BYTE, checkRulesInThreadForTests, limits, memoryPagesForInput, runRulesInThreadForTests} from '../dist/testing.js'
 
 const root = new URL('../../../../../', import.meta.url)
 const read = async path => new Uint8Array(await readFile(new URL(path, root)))
@@ -66,6 +66,24 @@ test('grows its bounds for an input larger than they allow, as the Rust runtime 
   // An input many times the input bound still compares, as with the default bounds.
   const small = createRulesRuntime({maxInputBytes: 1024})
   assert.deepEqual(await small.compare(rules, input), await createRulesRuntime().compare(rules, input))
+})
+
+test('gives a comparison memory in proportion to its input at every size, as the Rust runtime does', () => {
+  const page = 65_536
+  const defaults = limits.memoryPages
+  const crossover = Math.floor((defaults * page) / MEMORY_PER_INPUT_BYTE)
+  assert.equal(memoryPagesForInput(0, defaults), defaults)
+  assert.equal(memoryPagesForInput(crossover, defaults), defaults)
+  assert.equal(memoryPagesForInput(crossover + page, defaults), defaults + MEMORY_PER_INPUT_BYTE)
+  // A large Go module's API, just under the default input bound, gets the rate rather than the default.
+  const goModule = 31_000_000
+  assert.ok(goModule < limits.inputBytes)
+  assert.equal(memoryPagesForInput(goModule, defaults), Math.ceil((goModule * MEMORY_PER_INPUT_BYTE) / page))
+  // No step at the input bound, and never more than 32-bit memory.
+  const atBound = memoryPagesForInput(limits.inputBytes, defaults)
+  assert.equal(memoryPagesForInput(limits.inputBytes + 1, defaults) - atBound, 1)
+  assert.equal(memoryPagesForInput(320 * 1024 * 1024, defaults), limits.maxMemoryPages)
+  assert.equal(memoryPagesForInput(0, limits.maxMemoryPages), limits.maxMemoryPages)
 })
 
 test('returns lint warnings with a checked rules file', async () => {

@@ -2,7 +2,7 @@
 // unless Show committed holds the tab on the committed version for those edits.
 import {definitionRevisionFor} from '../../edits.js'
 import type {FolderModel} from '../../folder-model.js'
-import type {Pair} from '../../projections/pairs.js'
+import type {RevisionPair} from '../../projections/pairs.js'
 import type {TabPairLabels} from '../../protocol.js'
 
 export class DefinitionRevision {
@@ -32,7 +32,7 @@ export class DefinitionRevision {
   }
 
   /** The revision whose definition this tab applies to a pair: the working tree's while it has edits, unless Show committed. */
-  for(pair: Pair | undefined): 'working-tree' | 'HEAD' {
+  for(pair: RevisionPair | undefined): 'working-tree' | 'HEAD' {
     const model = this.model()
     return definitionRevisionFor({
       now: Boolean(pair && !pair.before && pair.after === 'working-tree'),
@@ -73,7 +73,7 @@ export class DefinitionRevision {
    * committed) or, by Show committed, the committed version (with Use my edits). Nothing while it has no edits, or
    * until Refresh applies them.
    */
-  edits(pair: Pair | undefined, applied: string | undefined): TabPairLabels['edits'] {
+  edits(pair: RevisionPair | undefined, applied: string | undefined): TabPairLabels['edits'] {
     if (this.model().edits.get(this.projection) !== 'edited') return undefined
     if ((applied ?? this.for(pair)) === 'working-tree') return 'yours'
     return this.showsCommitted() ? 'committed' : undefined

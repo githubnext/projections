@@ -1,6 +1,6 @@
 import {runningText, type Running} from '@githubnext/projections-host-vscode/running'
 import type {SideLabel} from '../labels.js'
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import {plural} from '../plural.ts'
 import type {Choice, RepositoryFacts} from './model.ts'
 import {branchDetail, choiceName} from './names.ts'
@@ -12,7 +12,7 @@ export interface StatusInput {
   defines: boolean
   choice: Choice
   facts: RepositoryFacts
-  pair: Pair | undefined
+  pair: RevisionPair | undefined
   labels?: {before?: SideLabel; after: SideLabel} | undefined
   /** How many files differ between Before and After, once git said. */
   files?: number | undefined

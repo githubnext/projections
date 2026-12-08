@@ -11,7 +11,9 @@ import globals from 'globals'
 import {defineConfig} from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import {consideredPlugin} from './tools/scripts/considered-rule.mjs'
-import {engineContractsRule} from './tools/scripts/engine-contracts.mjs'
+import {constantsPlugin} from './tools/scripts/constants-rule.mjs'
+import {engineContracts, engineContractsRule} from './tools/scripts/engine-contracts.mjs'
+import {schemaContracts} from './tools/scripts/schema-contracts.mjs'
 import {lifecycleFiles, machinesPlugin} from './tools/scripts/check-machines/lifecycle-rule.mjs'
 
 // Vendored shadcn/ui components: each with a pristine base in upstream/, which test/shadcn.test.mjs reproduces it from.
@@ -241,6 +243,13 @@ export default defineConfig(
     rules: {'no-restricted-syntax': engineContractsRule},
   },
   {
+    // Shapes the schemas own (tools/scripts/schema-contracts.mjs): the VS Code extension takes their types and decoders
+    // from `@githubnext/projections-schemas` rather than declaring its own. Beside the engine's contracts, which this
+    // entry replaces for these files.
+    files: ['packages/integrations/vscode/src/**/*.ts'],
+    rules: {'no-restricted-syntax': ['error', ...engineContracts, ...schemaContracts()]},
+  },
+  {
     // Hosts should use host core's `rendererCatalog` so callers share in-flight requests and failed loads report their
     // error and retry instead of looking like an empty catalog.
     files: ['**/*.{ts,tsx,js,mjs}'],
@@ -428,6 +437,33 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    // A decision is a named rule (a helper, a lookup table, a function that returns early), not a chain of ternaries
+    // (docs/maintainers/linting.md#rules-of-our-own). Tests too: a test's expectation should read as plainly as the code.
+    files: ['**/*.{ts,tsx}'],
+    rules: {'no-nested-ternary': 'error'},
+  },
+  {
+    // Sizes, thresholds, limits and timings are named and documented in a constants file (tools/scripts/constants-rule.mjs).
+    // Tests, their Playwright helpers and fixtures, stories and configuration state their numbers where they use them;
+    // the screenshot sources under docs/ are sample projects.
+    files: ['**/*.{ts,tsx}'],
+    ignores: [
+      '**/test/**',
+      '**/tests/**',
+      '**/browser/**',
+      '**/playwright/**',
+      '**/fixtures.ts',
+      '**/*.{test,spec}.{ts,tsx}',
+      '**/*.stories.{ts,tsx}',
+      'tools/storybook/stories/**',
+      '**/*.config.ts',
+      '**/*.d.{ts,mts}',
+      'docs/**',
+    ],
+    plugins: {constants: constantsPlugin},
+    rules: {'constants/no-bare-numbers': 'error'},
   },
   {
     // Lifecycles are explicit state machines (docs/guides/state-machines.md). A warning here; npm run check:machines

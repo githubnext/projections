@@ -6,8 +6,8 @@ function definitionDiagnostics(model: FolderModel) {
   return model.invalid.map(invalid => ({
     uri: vscode.Uri.joinPath(model.folder.uri, ...invalid.path.split('/')),
     items: invalid.diagnostics.map(diagnostic => {
-      const line = Math.max(0, (diagnostic.location?.line ?? 1) - 1)
-      const column = Math.max(0, (diagnostic.location?.column ?? 1) - 1)
+      const line = Math.max(0, diagnostic.location.line - 1)
+      const column = Math.max(0, diagnostic.location.column - 1)
       const item = new vscode.Diagnostic(new vscode.Range(line, column, line, column), diagnostic.message, vscode.DiagnosticSeverity.Error)
       item.source = 'projections'
       item.code = diagnostic.code

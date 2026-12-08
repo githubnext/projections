@@ -5,83 +5,27 @@
  * in tree views, Problems and projection tabs.
  */
 
-/** A located diagnostic of a definition file, as the runner reports it. */
-export interface DefinitionDiagnostic {
-  code: string
-  message: string
-  pointer?: string
-  location?: {path: string; line: number; column: number}
-}
+import type {Definition} from '@githubnext/projections-schemas'
+import {decodeRunnerResponse, type Definitions, type ExploreCandidate} from '@githubnext/projections-schemas/runner'
 
-/** A definition file that isn't valid: its projection ID (when it has one), its path and why. */
-export interface InvalidDefinition {
-  id: string | null
-  path: string
-  diagnostics: DefinitionDiagnostic[]
-}
+export type {Definition, InvalidDefinition} from '@githubnext/projections-schemas'
+export type {DefinitionPolicy} from '@githubnext/projections-schemas/runner'
 
-export interface DefinitionPolicy {
-  id: string
-  requiresTrust: boolean
-  rendererRequiresTrust: boolean
-}
+/** `GET /api/definitions?ref=…`, as the side bar uses it: `setup` when the repository defines no projections yet. */
+export type DefinitionList = Pick<Definitions, 'definitions' | 'policies' | 'invalid' | 'executionAuthorized'> & {setup: boolean}
 
-/** A valid definition, as far as the side bar reads it. */
-export interface ProjectionDefinition {
-  id: string
-  title?: string
-  description?: string
-  extractor: string | {command: string[]; sources?: string[]}
-  renderer: string | {bundle: string}
-  comparator?: string | {file?: string; options?: unknown}
-}
-
-/** `GET /api/definitions?ref=working-tree`, as the side bar uses it. */
-export interface DefinitionList {
-  definitions: ProjectionDefinition[]
-  policies: DefinitionPolicy[]
-  invalid: InvalidDefinition[]
-  executionAuthorized: boolean
-  /** Present when the repository defines no projections (the definitions are then the built-in defaults). */
-  setup: boolean
-}
-
-/** An explore candidate, with why it applies here. */
-export interface Candidate {
-  id: string
-  /** The built-in extractor it uses; its ID when absent. */
+/**
+ * An explore candidate as the side bar offers it: `extractor` only when it isn't the candidate's ID, the `inputs` its
+ * trial definition sets, and `adopted` only when a projection already adopts it.
+ */
+export type Proposal = Pick<ExploreCandidate, 'id' | 'title' | 'description' | 'renderer' | 'requiresTrust' | 'basis'> & {
   extractor?: string
-  /** Inputs it sets, such as the one workflow it reads. */
-  inputs?: Record<string, unknown>
-  title: string
-  description?: string
-  renderer?: string
-  requiresTrust: boolean
-  /** The projection that already adopts it, if any. */
+  inputs?: Definition['inputs']
   adopted?: string
-  basis: {pattern: string; count: number; examples: string[]}
 }
 
 export const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined
-
-function diagnostics(value: unknown): DefinitionDiagnostic[] {
-  return (Array.isArray(value) ? value : []).flatMap(entry => {
-    const item = record(entry)
-    if (!item || typeof item.message !== 'string') return []
-    const location = record(item.location)
-    return [
-      {
-        code: typeof item.code === 'string' ? item.code : 'INVALID_DEFINITION',
-        message: item.message,
-        ...(typeof item.pointer === 'string' ? {pointer: item.pointer} : {}),
-        ...(location && typeof location.path === 'string' && typeof location.line === 'number'
-          ? {location: {path: location.path, line: location.line, column: typeof location.column === 'number' ? location.column : 1}}
-          : {}),
-      },
-    ]
-  })
-}
 
 const titleOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true})
 
@@ -95,64 +39,29 @@ export function byTitle<T>(items: readonly T[], title: (item: T) => string, id: 
   )
 }
 
-/** Reads `GET /api/definitions`' body. */
+/** Reads `GET /api/definitions`' body, decoded by its schema. */
 export function parseDefinitions(body: unknown): DefinitionList {
-  const value = record(body)
-  if (!value || !Array.isArray(value.definitions)) throw new Error('The backend listed definitions in an unexpected shape')
-  const definitions = value.definitions.flatMap(entry => {
-    const item = record(entry)
-    return item && typeof item.id === 'string' ? [item as unknown as ProjectionDefinition] : []
-  })
-  const policies = (Array.isArray(value.policies) ? value.policies : []).flatMap(entry => {
-    const item = record(entry)
-    return item && typeof item.id === 'string'
-      ? [{id: item.id, requiresTrust: item.requiresTrust === true, rendererRequiresTrust: item.rendererRequiresTrust === true}]
-      : []
-  })
-  const invalid = (Array.isArray(value.invalid) ? value.invalid : []).flatMap(entry => {
-    const item = record(entry)
-    return item && typeof item.path === 'string'
-      ? [{id: typeof item.id === 'string' ? item.id : null, path: item.path, diagnostics: diagnostics(item.diagnostics)}]
-      : []
-  })
-  return {definitions, policies, invalid, executionAuthorized: value.executionAuthorized === true, setup: value.setup !== undefined}
+  const {definitions, policies, invalid, executionAuthorized, setup} = decodeRunnerResponse('definitions', body)
+  return {definitions, policies, invalid, executionAuthorized, setup: setup !== undefined}
 }
 
-/** A candidate's inputs, from its trial definition, when it sets any. */
-function inputsOf(definition: unknown): {inputs?: Record<string, unknown>} {
-  const inputs = record(record(definition)?.inputs)
-  return inputs ? {inputs} : {}
-}
-
-/** Reads `GET /api/explore`'s candidates. */
-export function parseCandidates(body: unknown): Candidate[] {
-  const candidates = record(body)?.candidates
-  return (Array.isArray(candidates) ? candidates : []).flatMap(entry => {
-    const item = record(entry)
-    if (!item || typeof item.id !== 'string') return []
-    const basis = record(item.basis) ?? {}
-    return [
-      {
-        id: item.id,
-        ...(typeof item.extractor === 'string' && item.extractor !== item.id ? {extractor: item.extractor} : {}),
-        ...inputsOf(item.definition),
-        title: typeof item.title === 'string' ? item.title : item.id,
-        ...(typeof item.description === 'string' ? {description: item.description} : {}),
-        ...(typeof item.renderer === 'string' ? {renderer: item.renderer} : {}),
-        requiresTrust: item.requiresTrust === true,
-        ...(typeof item.adopted === 'string' ? {adopted: item.adopted} : {}),
-        basis: {
-          pattern: typeof basis.pattern === 'string' ? basis.pattern : '',
-          count: typeof basis.count === 'number' ? basis.count : 0,
-          examples: Array.isArray(basis.examples) ? basis.examples.filter((path): path is string => typeof path === 'string') : [],
-        },
-      },
-    ]
-  })
+/** Reads `GET /api/explore`'s candidates, decoded by its schema. */
+export function parseCandidates(body: unknown): Proposal[] {
+  return decodeRunnerResponse('explore', body).candidates.map(candidate => ({
+    id: candidate.id,
+    ...(candidate.extractor === candidate.id ? {} : {extractor: candidate.extractor}),
+    ...(candidate.definition.inputs ? {inputs: candidate.definition.inputs} : {}),
+    title: candidate.title,
+    description: candidate.description,
+    renderer: candidate.renderer,
+    requiresTrust: candidate.requiresTrust,
+    ...(candidate.adopted === null ? {} : {adopted: candidate.adopted}),
+    basis: candidate.basis,
+  }))
 }
 
 /** Why a candidate applies: how many tracked files match the pattern its extractor detects. */
-export function candidateReason(candidate: Candidate): string {
+export function candidateReason(candidate: Proposal): string {
   const files = `${candidate.basis.count} file${candidate.basis.count === 1 ? '' : 's'}`
   return candidate.basis.pattern ? `${files} match ${candidate.basis.pattern}` : files
 }

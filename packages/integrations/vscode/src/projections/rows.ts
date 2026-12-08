@@ -1,5 +1,6 @@
+import {customComparator} from '@githubnext/projections-schemas'
 import type {ProjectionFailure} from '../protocol.js'
-import type {DefinitionPolicy, InvalidDefinition, ProjectionDefinition} from './definitions.ts'
+import type {DefinitionPolicy, InvalidDefinition, Definition} from './definitions.ts'
 
 /** What a projection tab last reported: its pair, extraction status and change counts. */
 export interface TabSummary {
@@ -30,7 +31,7 @@ export interface TabSummary {
 }
 
 /** The codicon for a renderer's kind; custom bundles and unknown renderers get a generic one. */
-export function rendererIcon(renderer: ProjectionDefinition['renderer'] | undefined): string {
+export function rendererIcon(renderer: Definition['renderer'] | undefined): string {
   if (typeof renderer !== 'string') return 'symbol-misc'
   const icons: Record<string, string> = {
     graph: 'type-hierarchy',
@@ -86,7 +87,7 @@ export function statusText({
 }
 
 /** A definition's parts as the tree shows them: what each is, and the repository file it names, if any. */
-export function parts(definition: ProjectionDefinition): {part: 'extractor' | 'comparator' | 'renderer'; label: string; file?: string}[] {
+export function parts(definition: Definition): {part: 'extractor' | 'comparator' | 'renderer'; label: string; file?: string}[] {
   const extractor =
     typeof definition.extractor === 'string'
       ? {part: 'extractor' as const, label: definition.extractor}
@@ -97,8 +98,7 @@ export function parts(definition: ProjectionDefinition): {part: 'extractor' | 'c
             ? {file: definition.extractor.command[1]}
             : {}),
         }
-  // A string or an object with `file` names a comparator file; an object without `file` is the default comparator.
-  const comparatorFile = typeof definition.comparator === 'string' ? definition.comparator : definition.comparator?.file
+  const comparatorFile = customComparator(definition.comparator)?.file
   const comparator = comparatorFile
     ? {part: 'comparator' as const, label: comparatorFile, file: comparatorFile}
     : {part: 'comparator' as const, label: 'default'}
@@ -115,8 +115,9 @@ export function failureFor(invalid: InvalidDefinition): ProjectionFailure {
     title: `${invalid.id ?? invalid.path} can't load: its definition is invalid`,
     diagnostics: invalid.diagnostics.map(diagnostic => ({
       message: diagnostic.message,
-      path: diagnostic.location?.path ?? invalid.path,
-      ...(diagnostic.location ? {line: diagnostic.location.line, column: diagnostic.location.column} : {}),
+      path: diagnostic.location.path,
+      line: diagnostic.location.line,
+      column: diagnostic.location.column,
     })),
   }
 }

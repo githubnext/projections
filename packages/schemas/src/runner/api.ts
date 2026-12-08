@@ -4,6 +4,7 @@
 // generated from them, and the CLI's service tests check every response the Rust service writes against it.
 import Type, {type Static, type TProperties, type TSchema} from 'typebox'
 import type {ComparisonDocument, Definition, Diagnostic, ExtractionDocument, Verification} from '../index.js'
+import {InvalidDefinitionSchema} from '../typebox/cli-common.js'
 import {Dictionary, MaxTimeoutMs} from '../typebox/support.js'
 
 const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
@@ -186,6 +187,38 @@ export const PairsResponseSchema = Type.Object({
   bookmarksError: Type.Optional(Type.String()),
 })
 
+/** What using a listed definition requires, by its `id`, and what its custom renderer offers. */
+export const DefinitionPolicySchema = Type.Object({
+  id: Type.String(),
+  requiresTrust: Type.Boolean({description: 'Whether its extractor runs repository code.'}),
+  rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
+  rendererDevServer: Type.Optional(
+    Type.String({description: "The working tree's custom renderer's development server, offered only with `--trust`."}),
+  ),
+  scenarios: Type.Optional(Type.String({description: "Its renderer package's sample scenarios file, relative to the repository."})),
+})
+
+/**
+ * `GET /api/definitions`: the definitions at a revision (`ref`) with their policies, its comparator files (`rules`) and
+ * the definition files that don't load (`invalid`). `setup` is present when the working tree defines no projections of
+ * its own, so the definitions are the built-in defaults.
+ */
+export const DefinitionsResponseSchema = Type.Object({
+  definitions: Type.Array(Opaque<Definition>({id: Type.String()}, 'A definition, which the runner validated when it loaded it.')),
+  policies: Type.Array(DefinitionPolicySchema),
+  rules: Type.Array(Type.String({description: 'A comparator file, relative to the repository.'})),
+  invalid: Type.Array(InvalidDefinitionSchema),
+  ref: Type.String(),
+  commit: Type.Optional(Type.String({description: 'The commit a symbolic revision (`HEAD`, a branch) names now.'})),
+  executionAuthorized: Type.Boolean({description: "Whether the runner may run the repository's extractor code (`--trust`)."}),
+  setup: Type.Optional(
+    Type.Object(
+      {command: Type.String(), prompt: Type.String()},
+      {description: 'How to make a projection: the command, and a prompt for a coding agent.'},
+    ),
+  ),
+})
+
 /** `POST /api/definition`: what saving parts writes (`dryRun`), or wrote. */
 export const DefinitionSaveResponseSchema = Type.Object({
   path: Type.String({description: 'The definition file, relative to the repository.'}),
@@ -272,6 +305,7 @@ export const runnerResponses = {
   sweepStart: {request: 'POST /api/sweep', schema: SweepStartResponseSchema},
   sweep: {request: 'GET /api/sweep', schema: SweepResponseSchema},
   pairs: {request: 'GET /api/pairs', schema: PairsResponseSchema},
+  definitions: {request: 'GET /api/definitions', schema: DefinitionsResponseSchema},
   definitionSave: {request: 'POST /api/definition', schema: DefinitionSaveResponseSchema},
   changes: {request: 'GET /api/changes', schema: ChangesResponseSchema},
   fixturesChanges: {request: 'GET /api/fixtures/changes', schema: FixturesChangesResponseSchema},
@@ -304,6 +338,10 @@ export type OnboardingWrite = Static<typeof AdoptResponseSchema>
 export type Pair = Static<typeof PairSchema>
 /** What the runner offers as Before → After pairs (`GET /api/pairs`). */
 export type Pairs = Static<typeof PairsResponseSchema>
+/** What using a listed definition requires (`GET /api/definitions`' `policies`). */
+export type DefinitionPolicy = Static<typeof DefinitionPolicySchema>
+/** The definitions at a revision, their policies and the files that don't load (`GET /api/definitions`). */
+export type Definitions = Static<typeof DefinitionsResponseSchema>
 /** What saving definition parts writes, or wrote (`POST /api/definition`). */
 export type DefinitionSave = Static<typeof DefinitionSaveResponseSchema>
 /** What changed in the working tree since a generation (`GET /api/changes`). */

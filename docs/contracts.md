@@ -159,6 +159,12 @@ do: any undeclared property fails the test. When you change a response, start in
 the TypeBox source, regenerate the schema, and let the service tests hold the
 Rust side to it.
 
+**No copies in the clients.** The VS Code extension takes these types and
+decoders from `@githubnext/projections-schemas` too. The `no-restricted-syntax`
+rules in `tools/scripts/schema-contracts.mjs` flag its source when it declares a
+type the schemas package exports under the same name, or casts a value to one
+instead of decoding it. A view of a schema type derives from it with `Pick`.
+
 Host-to-renderer and renderer-to-host frame validation is intentionally
 asymmetric (see [renderer frames](contracts/renderer-frames.md)) and stays
 outside this rule.

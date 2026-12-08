@@ -1,10 +1,10 @@
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import {staleByChanges} from '../staleness/changes.js'
 import type {ChangeRecord} from '../staleness.js'
 
 /** A projection's change count Compare All found, for the pair, generation and `HEAD` it was counted at. */
 export interface Counted {
-  pair: Pair
+  pair: RevisionPair
   count?: number
   failed?: string
   generation: number

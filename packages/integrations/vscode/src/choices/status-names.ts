@@ -1,5 +1,5 @@
 import type {SideLabel} from '../labels.js'
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import type {Choice, RepositoryFacts} from './model.ts'
 import {choiceName} from './names.ts'
 import {escapeMarkdown, shortCommit} from './recent.ts'
@@ -42,7 +42,7 @@ function sideName(ref: string, label: SideLabel | undefined): string {
 }
 
 /** Two revisions as the status bar names them: `main → feature/auth`, a short commit only when nothing names it. */
-export function pairName(pair: Pair, labels?: {before?: SideLabel; after: SideLabel}): string {
+export function pairName(pair: RevisionPair, labels?: {before?: SideLabel; after: SideLabel}): string {
   const after = truncate(sideName(pair.after, labels?.after), refLimit)
   return pair.before ? `${truncate(sideName(pair.before, labels?.before), refLimit)} → ${after}` : after
 }
@@ -54,7 +54,7 @@ export function pairName(pair: Pair, labels?: {before?: SideLabel; after: SideLa
 export function statusName(
   choice: Choice,
   facts: RepositoryFacts,
-  pair: Pair | undefined,
+  pair: RevisionPair | undefined,
   labels?: {before?: SideLabel; after: SideLabel},
 ): string {
   const id = choice.id

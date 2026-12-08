@@ -471,6 +471,110 @@ fn a_tsconfig_is_chosen_by_the_sources_of_unbuilt_entry_points() {
 }
 
 #[test]
+fn a_tsconfig_whose_paths_map_the_package_importing_itself_is_chosen() {
+    // As trpc's packages/server: every tsconfig includes `src`, but only the one extending the root tsconfig maps the
+    // package's imports of itself back to its sources; the build and benchmark ones exclude the tests and don't.
+    let (root, files) = repository(&[
+        (
+            "tsconfig.json",
+            r#"{"extends": "./tsconfig.build.json", "exclude": [],
+                "compilerOptions": {"paths": {"@acme/server": ["./packages/server/src"], "@acme/server/*": ["./packages/server/src/*"]}}}"#,
+        ),
+        (
+            "tsconfig.build.json",
+            r#"{"compilerOptions": {"outDir": "./dist"}, "exclude": ["**/*.test.ts"]}"#,
+        ),
+        (
+            "packages/server/package.json",
+            r#"{"name": "@acme/server", "exports": {".": {"import": {"types": "./dist/index.d.mts", "default": "./dist/index.mjs"}}}}"#,
+        ),
+        (
+            "packages/server/tsconfig.json",
+            r#"{"extends": "../../tsconfig.json", "include": ["src"]}"#,
+        ),
+        (
+            "packages/server/tsconfig.build.json",
+            r#"{"extends": "../../tsconfig.build.json", "include": ["src"]}"#,
+        ),
+        (
+            "packages/server/tsconfig.benchmark.json",
+            r#"{"extends": "./tsconfig.build.json", "include": ["src"]}"#,
+        ),
+        ("packages/server/src/index.ts", "export * from './stream';\n"),
+        (
+            "packages/server/src/stream.ts",
+            "import { isPlainObject } from '@acme/server/vendor/is-plain-object';\nexport const stream = isPlainObject;\n",
+        ),
+        ("packages/server/src/vendor/is-plain-object.ts", "export const isPlainObject = 1;\n"),
+        ("packages/server/src/stream.test.ts", "import { stream } from './stream';\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
+        "{found:?}"
+    );
+    // A manifest with a byte order mark names the package as well.
+    let manifest = root.path().join("packages/server/package.json");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, format!("\u{feff}{text}")).unwrap();
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
+        "{found:?}"
+    );
+}
+
+#[test]
+fn the_nearest_tsconfig_above_an_entry_point_source_is_a_candidate() {
+    // As vite's packages/vite: beside the manifest, a build-scripts tsconfig and a base one that selects everything but
+    // can't resolve the package's import of itself; src/node/tsconfig.json, nearest the entry point, maps it.
+    let (root, files) = repository(&[
+        (
+            "packages/vite/package.json",
+            r#"{"name": "vite", "exports": {".": "./dist/node/index.js"}}"#,
+        ),
+        (
+            "packages/vite/tsconfig.json",
+            r#"{"extends": "./tsconfig.base.json", "include": ["rolldown.config.ts", "scripts"]}"#,
+        ),
+        (
+            "packages/vite/tsconfig.base.json",
+            r#"{"compilerOptions": {"rootDir": ".", "noEmit": true}}"#,
+        ),
+        (
+            "packages/vite/src/node/tsconfig.json",
+            r#"{"extends": "../../tsconfig.base.json", "include": ["./", "../module-runner"], "exclude": ["**/__tests__"],
+                "compilerOptions": {"paths": {"vite/module-runner": ["../module-runner"]}}}"#,
+        ),
+        (
+            "packages/vite/src/module-runner/tsconfig.json",
+            r#"{"extends": "../../tsconfig.base.json", "include": ["./", "../node"], "exclude": ["../**/__tests__"]}"#,
+        ),
+        ("packages/vite/rolldown.config.ts", "export default {};\n"),
+        ("packages/vite/scripts/release.ts", "export {};\n"),
+        ("packages/vite/src/node/index.ts", "export { createServer } from './server';\n"),
+        (
+            "packages/vite/src/node/server.ts",
+            "import { ModuleRunner } from 'vite/module-runner';\nexport const createServer = () => new ModuleRunner();\n",
+        ),
+        (
+            "packages/vite/src/node/__tests__/server.spec.ts",
+            "import { createServer } from '../server';\n",
+        ),
+        ("packages/vite/src/module-runner/index.ts", "export class ModuleRunner {}\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"],
+        json!({"tsconfig": "packages/vite/src/node/tsconfig.json", "entrypoints": {".": "packages/vite/src/node/index.ts"}}),
+        "{found:?}"
+    );
+    assert_eq!(found[0]["needs"], json!([]));
+}
+
+#[test]
 fn any_tsconfig_file_suggests_the_extractor() {
     let descriptor = crate::extractors::catalog()["extractors"]
         .as_array()

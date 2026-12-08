@@ -3,20 +3,20 @@
 // tab's counts and staleness are for its own pair.
 import type {Choice} from '../../choices/model.js'
 import type {FolderModel} from '../../folder-model.js'
-import {samePair, type Pair} from '../../projections/pairs.js'
+import {samePair, type RevisionPair} from '../../projections/pairs.js'
 import type {TabSummary} from '../../projections/rows.js'
 import {movedPin} from './context.js'
 import type {TabStale} from './freshness.js'
 
-export type Pin = Choice & {pair: Pair}
+export type Pin = Choice & {pair: RevisionPair}
 
 export class Following {
   /** The choice the tab is pinned to and its pair (kept with the page's state), or none: it follows the folder's. */
   pinned: Pin | undefined
   /** The folder pair the tab last followed. */
-  followed: Pair | undefined
+  followed: RevisionPair | undefined
   /** The pair the repository's choice (or the pinned choice) moved to with the refs, shown once refreshed. */
-  private pendingPair: Pair | undefined
+  private pendingPair: RevisionPair | undefined
   private pendingPin: Pin | undefined
 
   private readonly model: () => FolderModel
@@ -33,7 +33,7 @@ export class Following {
   }
 
   /** The pair the tab shows: its pinned pair, else the folder's it follows. */
-  shown(): Pair | undefined {
+  shown(): RevisionPair | undefined {
     return this.pinned?.pair ?? this.followed ?? this.model().pair
   }
 
@@ -42,7 +42,7 @@ export class Following {
    * isn't pinned follows a pick at once (the pair returned); a pair that moved with the refs (a new merge base) makes a
    * shown result (`stamped`) out of date instead: nothing extracts on its own.
    */
-  modelChanged(stamped: boolean): Pair | undefined {
+  modelChanged(stamped: boolean): RevisionPair | undefined {
     const model = this.model()
     this.pendingPin = movedPin(this.pinned, model)
     if (this.pinned) return undefined
@@ -53,7 +53,7 @@ export class Following {
   }
 
   /** The tab shows the folder's pair. */
-  follow(pair: Pair) {
+  follow(pair: RevisionPair) {
     this.followed = pair
     this.pendingPair = undefined
   }
@@ -66,7 +66,7 @@ export class Following {
   }
 
   /** Refresh: the folder's pair the choice moved to, which a tab that follows shows now. */
-  pendingFollow(): Pair | undefined {
+  pendingFollow(): RevisionPair | undefined {
     const pair = this.model().pair
     return !this.pinned && this.pendingPair && pair ? pair : undefined
   }

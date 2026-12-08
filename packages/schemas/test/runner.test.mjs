@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {decodeRunnerResponse, RunnerResponseError} from '../dist/runner/index.js'
+import {decodeRunnerResponse, isRunnerResponse, RunnerResponseError} from '../dist/runner/index.js'
 
 const rejects = (name, value, request, pointer) =>
   assert.throws(
@@ -42,5 +42,34 @@ test('a malformed nested entry is a boundary error naming the request and its JS
   assert.throws(() => decodeRunnerResponse('sweep', {sweep: {...sweep, cells: [{...cell, status: 'skipped'}]}}), {
     message: `The local runner's response to GET /api/sweep is invalid at /sweep/cells/0/status: must be one of "changed", "unchanged", "failed"`,
   })
+  assert.equal(isRunnerResponse('changes', {generation: 3, changes: ['definitions'], complete: true}), true)
+  assert.equal(isRunnerResponse('changes', {generation: -1, changes: [], complete: true}), false)
   assert.throws(() => decodeRunnerResponse('pairs', null), {message: /GET \/api\/pairs is invalid at its root: must be object/u})
+})
+
+test('the definitions decode with their invalid files, whose diagnostics are those the CLI lists', () => {
+  const diagnostic = {
+    code: 'INVALID_DEFINITION',
+    severity: 'error',
+    message: 'extractor must be a string',
+    path: '.projections/broken.json',
+    location: {path: '.projections/broken.json', line: 1, column: 20},
+    pointer: '/extractor',
+  }
+  const definitions = {
+    definitions: [{id: 'map', extractor: 'repository-map', renderer: 'treemap'}],
+    policies: [{id: 'map', requiresTrust: false, rendererRequiresTrust: false}],
+    rules: [],
+    invalid: [{id: 'broken', path: '.projections/broken.json', diagnostics: [diagnostic]}],
+    ref: 'working-tree',
+    executionAuthorized: false,
+  }
+  assert.equal(decodeRunnerResponse('definitions', definitions), definitions)
+  const {location: _, ...unlocated} = diagnostic
+  rejects(
+    'definitions',
+    {...definitions, invalid: [{...definitions.invalid[0], diagnostics: [unlocated]}]},
+    'GET /api/definitions',
+    '/invalid/0/diagnostics/0',
+  )
 })

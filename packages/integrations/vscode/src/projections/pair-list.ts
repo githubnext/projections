@@ -1,84 +1,50 @@
+import {decodeRunnerResponse, type Pairs} from '@githubnext/projections-schemas/runner'
 import type {RefNames} from '../labels.js'
-import {record} from './definitions.ts'
-import {pairLabel, type Pair, type PairList} from './pairs.ts'
+import type {PairList, RevisionPair, SuggestedPair} from './pairs.ts'
 
-const ref = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
+/** A pair's revisions; an empty Before is one revision alone. */
+const revisions = ({before, after}: RevisionPair): RevisionPair => (before ? {before, after} : {after})
 
-function pairOf(value: unknown): Pair | undefined {
-  const item = record(value)
-  const after = ref(item?.after)
-  if (!item || !after) return undefined
-  const before = ref(item.before)
-  return {...(before ? {before} : {}), after}
+/** `HEAD`'s branch and commit, each when it has one. */
+function headNames(head: Pairs['head']): NonNullable<RefNames['head']> {
+  return {...(head.branch ? {branch: head.branch} : {}), ...(head.commit ? {commit: head.commit} : {})}
 }
 
-/** Reads `GET /api/pairs`' body. */
-export function parsePairs(body: unknown): PairList {
-  const value = record(body) ?? {}
-  const suggestions = (Array.isArray(value.suggestions) ? value.suggestions : []).flatMap(entry => {
-    const pair = pairOf(entry)
-    const item = record(entry)
-    if (!pair || !item) return []
-    const failed = Boolean(item.error)
-    return failed
-      ? []
-      : [{...pair, label: ref(item.label) ?? pairLabel(pair), source: ref(item.source) ?? 'suggestion', identical: item.identical === true}]
-  })
-  const bookmarks = (Array.isArray(value.bookmarks) ? value.bookmarks : []).flatMap(entry => {
-    const pair = pairOf(entry)
-    const item = record(entry)!
-    if (!pair) return []
-    const projection = ref(item.projectionId) ?? ref(item.projection)
-    const id = ref(item.id)
-    return [
-      {
-        ...pair,
-        label: ref(item.title) ?? id ?? pairLabel(pair),
-        source: 'bookmark',
-        ...(id ? {id} : {}),
-        ...(projection ? {projection} : {}),
-      },
-    ]
-  })
-  const names = (list: unknown) =>
-    (Array.isArray(list) ? list : []).flatMap(entry => {
-      const name = ref(record(entry)?.name)
-      return name ? [name] : []
-    })
-  const head = record(value.head)
-  const named = (list: unknown) =>
-    (Array.isArray(list) ? list : []).flatMap(entry => {
-      const item = record(entry)
-      const name = ref(item?.name)
-      return name
-        ? [{name, ...(ref(item!.commit) ? {commit: ref(item!.commit)!} : {}), ...(item!.current === true ? {current: true} : {})}]
-        : []
-    })
-  const refs: RefNames = {
-    branches: named(value.branches),
-    tags: named(value.tags),
-    ...(head
-      ? {head: {...(ref(head.branch) ? {branch: ref(head.branch)!} : {}), ...(ref(head.commit) ? {commit: ref(head.commit)!} : {})}}
-      : {}),
-    ...(ref(value.mergeBase) ? {mergeBase: ref(value.mergeBase)!} : {}),
-    ...(ref(value.defaultBranch) ? {defaultBranch: ref(value.defaultBranch)!} : {}),
-  }
+/** The repository's names for commits: its branches, tags, `HEAD`, merge base and default branch. */
+function refNames(pairs: Pairs): RefNames {
   return {
-    refs,
-    default: pairOf(value.default),
+    branches: pairs.branches.map(({name, commit, current}) => ({name, commit, ...(current ? {current} : {})})),
+    tags: pairs.tags.map(({name, commit}) => ({name, commit})),
+    head: headNames(pairs.head),
+    ...(pairs.mergeBase ? {mergeBase: pairs.mergeBase} : {}),
+    ...(pairs.defaultBranch ? {defaultBranch: pairs.defaultBranch} : {}),
+  }
+}
+
+/**
+ * Reads `GET /api/pairs`' body, decoded by its schema: a pair the runner can't compare here (one with an `error`) isn't
+ * offered, and a bookmark is labelled by its title.
+ */
+export function parsePairs(body: unknown): PairList {
+  const pairs = decodeRunnerResponse('pairs', body)
+  const suggestions: SuggestedPair[] = pairs.suggestions
+    .filter(pair => !pair.error)
+    .map(pair => ({...revisions(pair), label: pair.label, source: pair.source, identical: pair.identical === true}))
+  const bookmarks = pairs.bookmarks.map(bookmark => ({
+    ...revisions(bookmark),
+    label: bookmark.title || bookmark.id,
+    source: 'bookmark' as const,
+    id: bookmark.id,
+    projection: bookmark.projectionId,
+  }))
+  return {
+    refs: refNames(pairs),
+    default: revisions(pairs.default),
     suggestions,
     bookmarks,
-    branches: names(value.branches),
-    tags: names(value.tags),
-    ...(head
-      ? {
-          head: {
-            ...(ref(head.branch) ? {branch: ref(head.branch)!} : {}),
-            ...(ref(head.commit) ? {commit: ref(head.commit)!} : {}),
-            ...(typeof head.dirty === 'boolean' ? {dirty: head.dirty} : {}),
-          },
-        }
-      : {}),
-    ...(ref(value.defaultBranch) ? {defaultBranch: ref(value.defaultBranch)!} : {}),
+    branches: pairs.branches.map(branch => branch.name),
+    tags: pairs.tags.map(tag => tag.name),
+    head: {...headNames(pairs.head), dirty: pairs.head.dirty},
+    ...(pairs.defaultBranch ? {defaultBranch: pairs.defaultBranch} : {}),
   }
 }

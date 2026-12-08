@@ -8,7 +8,7 @@ import {changed, coalesce} from './updates.js'
 import {rowStatus} from './row-status.js'
 import {SidebarDiagnostics} from './sidebar/diagnostics.js'
 import {sidebarItem, type Node} from './sidebar/items.js'
-import type {Pair} from './projections/pairs.js'
+import type {RevisionPair} from './projections/pairs.js'
 import type {Running} from '@githubnext/projections-host-vscode/running'
 import {FolderModel} from './folder-model.js'
 import {RowDecorations, rowUri} from './decorations.js'
@@ -22,7 +22,7 @@ export interface ActiveTab {
   projection: string
   title: string
   /** The choice the tab is pinned to, with the pair it resolved to. */
-  pinned?: (Choice & {pair: Pair}) | undefined
+  pinned?: (Choice & {pair: RevisionPair}) | undefined
   /** When its result is out of date: how many files changed since, when known. */
   stale?: {files?: number | undefined} | undefined
   /** What its job is doing while one runs (its page's report): extracting, or comparing. */

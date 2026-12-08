@@ -111,8 +111,9 @@ tables:
           - packages/renderers/agentic-workflows
           - packages/renderers/github-actions
           - packages/renderers/text-diff
+      # The VS Code extension decodes the runner's responses with the shared schemas, as the Inspector does.
       - key: packages/integrations/vscode
-        production: [packages/machine, packages/host/vscode-ui, packages/host/inspector]
+        production: [packages/schemas, packages/machine, packages/host/vscode-ui, packages/host/inspector]
       # The CLI embeds the Inspector, the renderer checks, the TypeScript helper and the SDK's extractor helpers (for
       # Node extractors) at build time.
       - key: packages/cli

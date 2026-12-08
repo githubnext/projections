@@ -1,4 +1,5 @@
-import type {RunnerResponse} from '../runner.ts'
+import {isRunnerResponse, type WorkspaceChanges} from '@githubnext/projections-schemas/runner'
+import type {RunnerReply} from '../runner.ts'
 
 /**
  * The largest backend response the bridge relays (an extraction or comparison document, base64 comparator rules): as
@@ -7,18 +8,12 @@ import type {RunnerResponse} from '../runner.ts'
  */
 export const maxResponseBytes = 336 * 1024 * 1024
 
-/** The working-tree changes since a generation, as `GET /api/changes?since=` and the `changes` notification carry them. */
-export interface WorkspaceChanges {
-  generation: number
-  changes: string[]
-  complete: boolean
-}
-
+/**
+ * The working-tree changes since a generation, as `GET /api/changes?since=` and the `changes` notification carry them,
+ * decoded by their schema; nothing when they don't match it.
+ */
 export function workspaceChanges(value: unknown): WorkspaceChanges | undefined {
-  const changes = value as Partial<WorkspaceChanges> | null
-  return changes && Number.isSafeInteger(changes.generation) && Array.isArray(changes.changes) && typeof changes.complete === 'boolean'
-    ? (changes as WorkspaceChanges)
-    : undefined
+  return isRunnerResponse('changes', value) ? value : undefined
 }
 
 /** A custom renderer bundle file's path: `/custom-renderers/…`, server-relative, without traversal or fragments. */
@@ -47,7 +42,7 @@ const bodyText = (body: unknown) => (typeof body === 'string' ? body : JSON.stri
  * What the webview gets for a backend response: a blob's type and base64 bytes, a JSON body, or an error's text (cut
  * at 2 KiB); a failure when it is too large or a success isn't JSON.
  */
-export function relayed(response: RunnerResponse, blob: boolean): Relayed {
+export function relayed(response: RunnerReply, blob: boolean): Relayed {
   const {status, contentType} = response
   const base64 = (response.body as {base64?: unknown} | null)?.base64
   const encoded = typeof base64 === 'string' ? base64 : Buffer.from(bodyText(response.body)).toString('base64')
@@ -63,7 +58,7 @@ export function relayed(response: RunnerResponse, blob: boolean): Relayed {
 }
 
 /** A custom renderer bundle file from the backend's response, or why it is unavailable. */
-export function rendererFileOf(response: RunnerResponse): RendererFile {
+export function rendererFileOf(response: RunnerReply): RendererFile {
   if (response.status !== 200) {
     return {error: `The custom renderer is unavailable (${response.status}): ${bodyText(response.body).slice(0, 1024)}`}
   }

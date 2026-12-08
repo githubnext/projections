@@ -5,7 +5,7 @@ import {unusualProvenance} from '../../configuration-model.js'
 import {provenanceBadge} from '../../environment-model.js'
 import type {FolderModel} from '../../folder-model.js'
 import {relativeAge, sideIcons, sideText, type SideLabel} from '../../labels.js'
-import {pairLabel, refLabel, type Pair} from '../../projections/pairs.js'
+import {pairLabel, refLabel, type RevisionPair} from '../../projections/pairs.js'
 import {pairTag, type TabPairLabels, type TabSide} from '../../protocol.js'
 import {observation, type ResultStamp} from '../../staleness.js'
 import {resultBadge, staleNotice, staleText, staleTitle} from '../../staleness/notices.js'
@@ -64,8 +64,8 @@ export function refreshAction(applied: string | undefined, desired: string, stal
 export interface TabLabelsInput {
   model: FolderModel
   /** The choice the tab is pinned to and its pair, if it is. */
-  pinned: (Choice & {pair: Pair}) | undefined
-  pair: Pair | undefined
+  pinned: (Choice & {pair: RevisionPair}) | undefined
+  pair: RevisionPair | undefined
   edits: TabPairLabels['edits']
   stamp: ResultStamp | undefined
   stale: TabStale | undefined

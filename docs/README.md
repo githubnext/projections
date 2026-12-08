@@ -49,7 +49,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
 
 - **Extractors** read a repository and emit an extraction. Begin with
   [write your first extractor](guides/first-extractor.md), then keep the
-  [extractor SDK API](reference/extractor-sdk.md) and the
+  [extractor SDK API](reference/extractor-sdk.md) (Rust), the
+  [Go extractor SDK API](reference/go-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references.
 - **Comparators** determine what changed between revisions. See real examples in
   [Custom comparators: what they make possible](guides/comparators.md), follow

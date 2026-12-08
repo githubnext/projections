@@ -1,0 +1,56 @@
+// Command flags is an example extractor written with the Go SDK: each flags.txt in the project declares one flag per
+// line. Name it in a projection definition with its sources, so a change to it is recognized:
+//
+//	{"id": "flags", "extractor": {"command": ["go", "run", "./tools/flags"], "sources": ["tools/flags"]}, "renderer": "graph"}
+package main
+
+import (
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+)
+
+func main() {
+	extractor.Main(extract)
+}
+
+func extract(request *extractor.Request) (extractor.Extraction, error) {
+	root, err := request.Root()
+	if err != nil {
+		return extractor.Extraction{}, err
+	}
+	files, err := request.Files()
+	if err != nil {
+		return extractor.Extraction{}, err
+	}
+	var extraction extractor.Extraction
+	for _, file := range files {
+		if path.Base(file) != "flags.txt" {
+			continue
+		}
+		text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+		if err != nil {
+			return extractor.Extraction{}, err
+		}
+		owner := "file:" + file
+		extraction.Entities = append(extraction.Entities, extractor.Entity{ID: owner, Kind: "file", Label: file})
+		for number, line := range strings.Split(string(text), "\n") {
+			flag := strings.TrimSpace(line)
+			if flag == "" {
+				continue
+			}
+			id := "flag:" + flag
+			extraction.Entities = append(extraction.Entities, extractor.Entity{
+				ID: id, Kind: "flag", Label: flag,
+				Evidence: []extractor.Evidence{{Kind: "file", Source: file, Location: &extractor.Location{Line: number + 1}}},
+			})
+			extraction.Relationships = append(extraction.Relationships, extractor.Relationship{
+				ID: "declares:" + file + ">" + flag, Kind: "declares", From: owner, To: id,
+			})
+		}
+	}
+	return extraction, nil
+}

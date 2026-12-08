@@ -217,7 +217,9 @@ leaving every other import untouched. Because ES modules don't search
 such as `npx tsx` import it. Run `projections __node-require` to print the
 preload script's path when running an extractor by hand. Both the Python and
 Node modules share the same behavior and error messages, enforced by
-`packages/schemas/fixtures/extractor-helpers.json`.
+`packages/schemas/fixtures/extractor-helpers.json`. The
+[Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
+extractor depends on rather than one the runner injects, runs the same cases.
 
 When a command starts with the bare program name `python3` or `python`, the
 runner resolves this machine's Python 3 regardless of how the launcher is named:

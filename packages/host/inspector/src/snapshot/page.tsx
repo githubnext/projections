@@ -92,6 +92,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     rendererNotice: resolution.notice,
     presentation,
     ...(settings.focus ? {focus: settings.focus} : {}),
+    ...(settings.scope === 'all' ? {changesOnly: false} : {}),
     colorMode: settings.theme,
     // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
     ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),

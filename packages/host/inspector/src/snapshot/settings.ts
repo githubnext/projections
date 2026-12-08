@@ -23,6 +23,11 @@ export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybac
   withheld: boolean
   /** Where the renderers open their view (`--focus`, `--entity`, `--fit`); omitted, their own choice. */
   focus?: RendererFocus
+  /**
+   * `all` (`--focus all`): a comparison shows everything rather than the Changes scope, whatever the definition's
+   * `presentation.changesOnly`; omitted, the scope a comparison opens on.
+   */
+  scope?: 'all'
   /** A comparison's commit subjects (`before-subject`, `after-subject`), which the CLI reads from the repository. */
   subjects?: {before?: string; after?: string}
 }
@@ -52,6 +57,8 @@ export function snapshotSettings(search: string): SnapshotSettings {
   const entity = query.get('entity') ?? undefined
   if (entity !== undefined && !entity) throw new Error('The snapshot entity must be a selection ID')
   const fit = query.get('fit') === '1'
+  const scope = query.get('scope') ?? undefined
+  if (scope !== undefined && scope !== 'all') throw new Error(`Unknown snapshot scope ${scope}`)
   const focus: RendererFocus = {...(on ? {on} : {}), ...(entity !== undefined ? {id: entity} : {}), ...(fit ? {fit} : {})}
   const subject = (side: 'before' | 'after') => {
     const text = query.get(`${side}-subject`)
@@ -63,6 +70,7 @@ export function snapshotSettings(search: string): SnapshotSettings {
     ...framing,
     withheld: query.get('withheld') === '1',
     ...(Object.keys(focus).length ? {focus} : {}),
+    ...(scope ? {scope} : {}),
     ...(progress === undefined ? {} : {progress}),
     ...snapshotPlaybackSettings(query),
     ...(mode ? {mode: mode as SnapshotMode} : {}),

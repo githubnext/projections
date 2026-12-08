@@ -265,7 +265,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         parameters += &query("progress", &progress.to_string());
     }
     if let Some(on) = request.focus.on {
-        parameters += &query("focus", on.name());
+        parameters += on.parameters();
     }
     if let Some(entity) = &request.focus.entity {
         ensure!(!entity.is_empty(), "--entity names an item by its ID");

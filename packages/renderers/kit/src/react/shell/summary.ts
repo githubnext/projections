@@ -17,21 +17,19 @@ const noop = () => undefined
 export function useSummaryReport(
   client: RendererClient | undefined,
   init: InitPayload | undefined,
-  options: Pick<MountOptions, 'nouns' | 'facts'>,
+  options: {nouns?: SummaryNouns | undefined; facts?: MountOptions['facts']},
   onError: (message: string) => void,
   document: {model: ComparisonModel | Error | undefined; controls: Record<string, ControlValue>},
 ): (nouns: SummaryNouns | undefined) => void {
-  const nouns = useRef<SummaryNouns | undefined>(options.nouns)
+  // What the renderer declared (`declareNouns`), which replaces `options.nouns` until it declares none.
+  const declared = useRef<SummaryNouns | undefined>(undefined)
   const summarized = useRef<{model?: ComparisonModel | Error; controls: Record<string, ControlValue>}>({controls: {}})
   const sentSummary = useRef('')
   const sendSummary = useRef<() => void>(noop)
-  const declareNouns = useCallback(
-    (next: SummaryNouns | undefined) => {
-      nouns.current = next ?? options.nouns
-      sendSummary.current()
-    },
-    [options.nouns],
-  )
+  const declareNouns = useCallback((next: SummaryNouns | undefined) => {
+    declared.current = next
+    sendSummary.current()
+  }, [])
   // What the summary is made from, as committed, for the effect below and the renderer's `declareNouns`.
   useLayoutEffect(() => {
     summarized.current = {...(document.model ? {model: document.model} : {}), controls: document.controls}
@@ -48,7 +46,7 @@ export function useSummaryReport(
         }
       }
       try {
-        const summary = rendererSummary(init, nouns.current, facts)
+        const summary = rendererSummary(init, declared.current ?? options.nouns, facts)
         const key = JSON.stringify(summary)
         if (key === sentSummary.current) return
         sentSummary.current = key
@@ -58,6 +56,6 @@ export function useSummaryReport(
       }
     }
   })
-  useEffect(() => sendSummary.current(), [client, init, document.model, document.controls])
+  useEffect(() => sendSummary.current(), [client, init, document.model, document.controls, options.nouns])
   return declareNouns
 }

@@ -17,7 +17,7 @@ import type {
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
-import type {SummaryFacts} from '../../summary.js'
+import type {SummaryFacts, SummaryNounsOf} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
 import type {ScopedParts, ScopeView} from '../../scope.js'
@@ -217,10 +217,11 @@ export interface MountOptions {
    */
   uncheckedSurfaces?: Readonly<Record<string, string>>
   /**
-   * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see
-   * `declareNouns` for words that depend on the document.
+   * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`): the same for every document,
+   * or computed from the document (`SummaryNounsOf`), which the shell does whether or not the renderer's picture is
+   * drawn. `declareNouns` replaces them from the picture instead.
    */
-  nouns?: SummaryNouns
+  nouns?: SummaryNouns | SummaryNounsOf
   /**
    * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
    * doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes

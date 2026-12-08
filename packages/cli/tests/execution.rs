@@ -1814,12 +1814,16 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     // Written `seconds` ago, so a later write is told apart at the reflog's whole seconds.
     let written_ago = |path: &Path, seconds: u64| {
         let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
-        fs::File::options().write(true).open(path).unwrap().set_modified(earlier).unwrap();
+        fs::File::open(path).unwrap().set_modified(earlier).unwrap();
     };
+    // Every tracked file and the directories holding them, whose times change when an entry is added or removed.
     let tracked_written_ago = |seconds: u64| {
         for file in git(root, &["ls-files"]).lines() {
-            written_ago(&root.join(file), seconds);
+            for path in Path::new(file).ancestors().filter(|path| !path.as_os_str().is_empty()) {
+                written_ago(&root.join(path), seconds);
+            }
         }
+        written_ago(root, seconds);
     };
     let current = || repository.runner().show("outputs", "working-tree", None).unwrap();
     let stale = |revision: &str| {
@@ -1852,7 +1856,18 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     // Produced again, they're the checkout's own.
     fs::write(&report, "rebuilt").unwrap();
     current();
+    // Checking out a commit without a file its successor added only removes that file.
+    git(root, &["checkout", "--quiet", "-b", "addition"]);
+    fs::create_dir_all(root.join("probe")).unwrap();
+    fs::write(root.join("probe/Probe.java"), "class Probe {}").unwrap();
+    commit(root);
+    tracked_written_ago(30);
+    written_ago(&report, 20);
+    current();
+    git(root, &["checkout", "--quiet", "feature"]);
+    assert!(stale("working-tree").contains("(checkout: moving from addition to feature)"));
     // Checking out another commit replaces the tracked files but leaves the ignored output.
+    fs::write(&report, "rebuilt").unwrap();
     written_ago(&report, 60);
     git(root, &["checkout", "--quiet", "--detach", "HEAD~1"]);
     for revision in ["working-tree", "HEAD"] {

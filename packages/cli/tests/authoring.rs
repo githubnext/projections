@@ -1862,7 +1862,7 @@ fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
     )
     .unwrap();
     fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
-    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap_or_default());
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
     let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_projections"))

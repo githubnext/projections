@@ -1815,26 +1815,37 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
         let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
         fs::File::options().write(true).open(path).unwrap().set_modified(earlier).unwrap();
     };
-    // Written before a commit, which records the working tree, they're current.
-    written_earlier(&report);
-    fs::write(root.join("file.txt"), "second").unwrap();
-    commit(root);
-    repository.runner().show("outputs", "working-tree", None).unwrap();
-    // Checking out another commit replaces the tracked files but leaves the ignored output.
-    git(root, &["checkout", "--quiet", "HEAD~1"]);
-    for revision in ["working-tree", "HEAD"] {
+    let stale = |revision: &str| {
         let message = format!("{:#}", repository.runner().show("outputs", revision, None).unwrap_err());
         assert!(
-            message.contains(
-                "may be another revision's: the newest, ignored/report.txt, was written before HEAD last moved (checkout: moving from"
-            ),
+            message.contains("may be another revision's: the newest, ignored/report.txt, was written before HEAD moved to other files"),
             "{message}"
         );
         assert!(message.contains("Run the step that produces them again"), "{message}");
-    }
+        message
+    };
+    // Written before a commit, which records the working tree, they're current.
+    written_earlier(&report);
+    fs::write(root.join("file.txt"), "second").unwrap();
+    let second = commit(root);
+    repository.runner().show("outputs", "working-tree", None).unwrap();
+    // So they are after moves that leave the files: a new branch where HEAD is, and a soft reset.
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    repository.runner().show("outputs", "working-tree", None).unwrap();
+    git(root, &["reset", "--quiet", "--soft", "HEAD~1"]);
+    repository.runner().show("outputs", "working-tree", None).unwrap();
+    // Resetting the files too replaces them.
+    git(root, &["reset", "--quiet", "--hard"]);
+    stale("working-tree");
     // Produced again, they're the checkout's own.
     fs::write(&report, "rebuilt").unwrap();
     repository.runner().show("outputs", "working-tree", None).unwrap();
+    // Checking out another commit replaces the tracked files but leaves the ignored output.
+    written_earlier(&report);
+    git(root, &["checkout", "--quiet", "--detach", &second]);
+    for revision in ["working-tree", "HEAD"] {
+        assert!(stale(revision).contains("(checkout: moving from feature to "));
+    }
 }
 
 fn sha256(text: &str) -> String {

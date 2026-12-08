@@ -17,9 +17,8 @@ use super::{Runner, effective_scope, placement::Placement, revision::Revision, s
 /// The most files a definition's build outputs may match.
 const MAX_FILES: usize = 10_000;
 
-/// How many of HEAD's newest reflog entries are read looking for its last
-/// move ([`last_move`]); a checkout with more commits than that since is not
-/// judged.
+/// How many of HEAD's newest reflog entries are read looking for its moves
+/// ([`moves`]); a move older than that isn't judged.
 const REFLOG_ENTRIES: &str = "1000";
 
 /// How a reflog message of a commit starts (`commit`, `commit (amend)`,
@@ -177,21 +176,40 @@ pub(super) fn copy_into(from: &Path, to: &Path, outputs: &[Value]) -> Result<()>
     Ok(())
 }
 
-/// HEAD's last move to other files, from its reflog (`git reflog show
-/// --date=unix --format=%gd%x09%gs`, newest first): when, in seconds since the
-/// epoch, and the reflog's message, such as `checkout: moving from feature to
-/// main`. A checkout, switch, reset, merge, rebase or pull replaces the working
-/// tree's files with another commit's; a commit ([`COMMIT`]) records them, so
-/// it's skipped. `None` when the reflog records no such move.
-fn last_move(reflog: &str) -> Option<(u64, &str)> {
-    reflog.lines().find_map(|line| {
-        let (selector, message) = line.split_once('\t')?;
-        if message.starts_with(COMMIT) {
-            return None;
-        }
-        let seconds = selector.rsplit_once("@{")?.1.strip_suffix('}')?.parse().ok()?;
-        Some((seconds, message))
-    })
+/// One move of HEAD from its reflog: when, in seconds since the epoch, the
+/// commit it moved from (`None` for the oldest entry read, such as a clone's)
+/// and the reflog's message, such as `checkout: moving from feature to main`.
+#[derive(Debug, PartialEq, Eq)]
+struct Move<'a> {
+    seconds: u64,
+    from: Option<&'a str>,
+    message: &'a str,
+}
+
+/// HEAD's moves that may have replaced the working tree's files, newest first,
+/// from its reflog (`git reflog show --date=unix --format=%gd%x09%H%x09%gs`,
+/// newest first, each entry's commit the one the next entry moved from): a
+/// checkout, switch, reset, merge, rebase or pull. A commit ([`COMMIT`])
+/// records the working tree rather than replacing it, so it's skipped; whether
+/// a move did replace the files is for [`Runner::replaced_files`].
+fn moves(reflog: &str) -> Vec<Move<'_>> {
+    let entries: Vec<(&str, &str, &str)> = reflog
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.splitn(3, '\t');
+            Some((fields.next()?, fields.next()?, fields.next()?))
+        })
+        .collect();
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, _, message))| !message.starts_with(COMMIT))
+        .filter_map(|(index, (selector, _, message))| {
+            let seconds = selector.rsplit_once("@{")?.1.strip_suffix('}')?.parse().ok()?;
+            let from = entries.get(index + 1).map(|(_, commit, _)| *commit);
+            Some(Move { seconds, from, message })
+        })
+        .collect()
 }
 
 /// The newest of `files` under `root` and when it was last written, in
@@ -211,33 +229,57 @@ fn newest_written<'a>(root: &Path, files: &'a [String]) -> Result<Option<(&'a st
 }
 
 impl Runner {
+    /// Whether HEAD's move from the commit `from` replaced the working tree's
+    /// files: whether they now differ from that commit's. A switch to a new
+    /// branch where HEAD is, or a soft reset, moves HEAD but leaves the files,
+    /// so they still match it. A move from no known commit (a clone), or one
+    /// Git can't compare (a commit since pruned), counts as replacing them.
+    fn replaced_files(&self, root: &Path, from: Option<&str>) -> bool {
+        let Some(from) = from else {
+            return true;
+        };
+        self.git_text(root, &["diff", "--name-only", from, "--"])
+            .map_or(true, |changed| !changed.is_empty())
+    }
+
     /// Fails when the build outputs `files` in the checkout `root`, extracted
     /// in place, are older than its files: when the newest of them was written
-    /// before HEAD last moved to other files ([`last_move`]). Git leaves
-    /// ignored build output alone when it checks out another commit, so output
-    /// a build wrote before then was produced from another revision's files (a
-    /// pull request's head's, say, read after checking out its base), and
-    /// reading it as this revision's would show that revision instead, with no
-    /// sign of it. A checkout whose HEAD has no reflog isn't judged.
+    /// before a move of HEAD ([`moves`]) that replaced the working tree's files
+    /// ([`Runner::replaced_files`]). Git leaves ignored build output alone when
+    /// it checks out another commit, so output a build wrote before then was
+    /// produced from another revision's files (a pull request's head's, say,
+    /// read after checking out its base), and reading it as this revision's
+    /// would show that revision instead, with no sign of it. A checkout whose
+    /// HEAD has no reflog isn't judged.
     fn current_build_outputs(&self, root: &Path, revision: &str, files: &[String]) -> Result<()> {
         let Some((newest, written)) = newest_written(root, files)? else {
             return Ok(());
         };
         let Ok(reflog) = self.git_text(
             root,
-            &["reflog", "show", "--date=unix", "--format=%gd%x09%gs", "-n", REFLOG_ENTRIES, "HEAD"],
+            &[
+                "reflog",
+                "show",
+                "--date=unix",
+                "--format=%gd%x09%H%x09%gs",
+                "-n",
+                REFLOG_ENTRIES,
+                "HEAD",
+            ],
         ) else {
             return Ok(());
         };
-        let Some((moved, message)) = last_move(&reflog) else {
-            return Ok(());
-        };
-        if written >= moved {
-            return Ok(());
+        let replacing = moves(&reflog)
+            .into_iter()
+            .take_while(|moved| moved.seconds > written)
+            .find(|moved| self.replaced_files(root, moved.from));
+        if let Some(moved) = replacing {
+            bail!(
+                "Build outputs at {revision} may be another revision's: the newest, {newest}, was written before HEAD moved to other files ({}), so they were produced from other files than the ones checked out now. Run the step that produces them again before extracting",
+                moved.message
+            );
         }
-        bail!(
-            "Build outputs at {revision} may be another revision's: the newest, {newest}, was written before HEAD last moved ({message}), so they were produced from other files than the ones checked out now. Run the step that produces them again before extracting"
-        );
+        Ok(())
     }
 
     /// The build outputs a placed extractor is given, `{path, sha256}` each, or
@@ -306,11 +348,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_last_move_skips_commits_which_record_the_working_tree() {
-        let reflog = "HEAD@{1700000300}\tcommit (amend): Fix\nHEAD@{1700000200}\tcommit: Change\nHEAD@{1700000100}\tcheckout: moving from feature to main\nHEAD@{1700000000}\tcommit (initial): First";
-        assert_eq!(last_move(reflog), Some((1_700_000_100, "checkout: moving from feature to main")));
-        assert_eq!(last_move("HEAD@{1700000000}\tcommit (initial): First"), None);
-        assert_eq!(last_move(""), None);
+    fn moves_skip_commits_and_know_the_commit_they_left() {
+        let reflog = "HEAD@{1700000300}\tc3\tcommit (amend): Fix\nHEAD@{1700000200}\tc2\tcommit: Change\nHEAD@{1700000100}\tc1\tcheckout: moving from feature to main\nHEAD@{1700000000}\tc0\tclone: from origin";
+        assert_eq!(
+            moves(reflog),
+            [
+                Move {
+                    seconds: 1_700_000_100,
+                    from: Some("c0"),
+                    message: "checkout: moving from feature to main"
+                },
+                Move {
+                    seconds: 1_700_000_000,
+                    from: None,
+                    message: "clone: from origin"
+                },
+            ]
+        );
+        assert_eq!(moves("HEAD@{1700000000}\tc0\tcommit (initial): First"), []);
+        assert_eq!(moves(""), []);
     }
 
     #[test]

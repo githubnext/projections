@@ -7,7 +7,7 @@
 // it produces depends only on that commit. Comparing is for consumers of the
 // artifact, such as `projections compare --ci`.
 import {spawnSync} from 'node:child_process'
-import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {artifactManifest, cliArguments, eventSubject, splitBatch} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
@@ -83,7 +83,10 @@ for (const projection of manifest.projections) {
     extractions.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.path), 'utf8')))
   }
 }
-for (const line of verificationAnnotations(manifest, verifications, extractions)) console.log(line)
+// Evidence paths are repository-relative, and only one naming a file in the checkout is an annotation's target.
+const checkout = environment.GITHUB_WORKSPACE || repo
+const isFile = file => statSync(path.join(checkout, ...file.split('/')), {throwIfNoEntry: false})?.isFile() === true
+for (const line of verificationAnnotations(manifest, verifications, {extractions, isFile})) console.log(line)
 output('directory', directory)
 output('verification-failed', failedVerifications(manifest))
 output('manifest', path.join(directory, artifactManifest))

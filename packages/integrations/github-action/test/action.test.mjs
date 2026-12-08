@@ -1219,8 +1219,9 @@ test('a violation is annotated on the code its evidence cites, so it shows in th
           // The relationship cites nothing, so its source file's entity does, with the line.
           violation('Probe uses okhttp3', {relationships: ['uses:probe'], entities: ['source:probe', 'package:okhttp3']}),
           violation('Client uses okhttp3', {entities: ['source:client']}),
-          // Evidence outside the repository, or none, leaves it on the rules file.
+          // Evidence outside the repository, or that names no file, leaves it on the rules file.
           violation('Escape uses okhttp3', {entities: ['source:escape']}),
+          violation('A model uses okhttp3', {entities: ['model:author']}),
           violation('okhttp3 is used', {entities: ['package:okhttp3']}),
         ],
       },
@@ -1232,6 +1233,7 @@ test('a violation is annotated on the code its evidence cites, so it shows in th
         {id: 'source:probe', evidence: [{kind: 'file', source: 'src/main/java/Probe.java', location: {line: 12}}]},
         {id: 'source:client', evidence: [{kind: 'file', source: './src/main/java/Client.java'}]},
         {id: 'source:escape', evidence: [{kind: 'file', source: '../../outside/Escape.java'}]},
+        {id: 'model:author', evidence: [{kind: 'django-meta', source: 'schemaapp.Author'}]},
         {id: 'package:okhttp3'},
       ],
       relationships: [{id: 'uses:probe'}],
@@ -1241,10 +1243,13 @@ test('a violation is annotated on the code its evidence cites, so it shows in th
   const verifications = new Map([['api-usage', document]])
   const title = 'title=Rule no-okhttp (api-usage)'
   const rules = 'file=service/.github/projections/api-usage.rules.yaml'
-  assert.deepEqual(verificationAnnotations(manifest, verifications, new Map([['api-usage', extraction]])), [
+  const files = new Set(['service/src/main/java/Probe.java', 'service/src/main/java/Client.java'])
+  const extractions = new Map([['api-usage', extraction]])
+  assert.deepEqual(verificationAnnotations(manifest, verifications, {extractions, isFile: file => files.has(file)}), [
     `::error file=service/src/main/java/Probe.java,line=12,${title}::Probe uses okhttp3`,
     `::error file=service/src/main/java/Client.java,${title}::Client uses okhttp3`,
     `::error ${rules},${title}::Escape uses okhttp3`,
+    `::error ${rules},${title}::A model uses okhttp3`,
     `::error ${rules},${title}::okhttp3 is used`,
   ])
   // Without the extraction, every violation stays on the rules file.

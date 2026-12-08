@@ -448,10 +448,12 @@ In place, the files must also be the checkout's own. Git leaves ignored files
 alone when it checks out another commit, so build output written before then was
 produced from another revision's files: tables built at a pull request's head,
 say, still on disk after checking out its base. When the newest file the globs
-match was written before `HEAD` last moved to other files (a checkout, switch,
-reset, merge, rebase or pull in its reflog; a commit doesn't count, since it
-records the working tree rather than replacing it), the extraction fails, naming
-the file and the move, instead of reading them as this revision's. Run the step
+match was written before `HEAD` moved to other files, the extraction fails,
+naming the file and the move, instead of reading them as this revision's. A move
+is a checkout, switch, reset, merge, rebase or pull in `HEAD`'s reflog that left
+the tracked files different from the commit it moved from; a commit records the
+working tree rather than replacing it, and a new branch where `HEAD` is, or a
+soft reset, leaves the files as they were, so none of those count. Run the step
 that produces them again, and extract after it.
 
 The files a run reads go to the extractor in `repository.buildOutputs`, and the

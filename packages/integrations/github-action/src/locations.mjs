@@ -31,26 +31,31 @@ function repositoryPath(project, source) {
 }
 
 /**
- * Where a violation is in the code, so its annotation shows in the pull request's diff: the first file the items its
- * evidence names cite (its relationships, then its entities, in the order it lists them), with the line when the
- * extraction records one. `document` is the projection's saved extraction and `rulesPath` its rules file's
- * repository-relative path, whose project the evidence's project-relative sources are joined to. None when no item
- * cites a file in the repository, or there's no extraction to read: the annotation then goes on the rules file.
- * @returns {{file: string, line?: number} | undefined}
+ * How to find where a projection's violations are in the code, so their annotations show in the pull request's diff:
+ * a function from a violation to the first repository file the items its evidence names cite (its relationships,
+ * then its entities, in the order it lists them), with the line when the extraction records one. `document` is the
+ * projection's saved extraction, indexed once for all its violations; `rulesPath` is its rules file's
+ * repository-relative path, whose project the evidence's project-relative sources are joined to; and `isFile` says
+ * whether a repository-relative path is a file in the checkout. Not every evidence `source` is a file (the Django
+ * extractor's are model labels such as `app.Author`), so a source that isn't one is passed over. A violation whose
+ * items cite no file, or a projection without an extraction, has no location: its annotation goes on the rules file.
+ * @returns {(violation: object) => {file: string, line?: number} | undefined}
  */
-export function violationLocation(violation, document, rulesPath) {
+export function violationLocator(document, rulesPath, isFile) {
   const extraction = document?.extraction
-  if (!extraction) return undefined
+  if (!extraction) return () => undefined
   const items = new Map([...(extraction.relationships ?? []), ...(extraction.entities ?? [])].map(item => [item.id, item]))
   const project = rulesProject(rulesPath)
-  const named = [...(violation.evidence?.relationships ?? []), ...(violation.evidence?.entities ?? [])]
-  for (const id of named) {
-    for (const evidence of items.get(id)?.evidence ?? []) {
-      const file = repositoryPath(project, evidence.source)
-      if (!file) continue
-      const line = evidence.location?.line
-      return Number.isInteger(line) && line > 0 ? {file, line} : {file}
+  return violation => {
+    const named = [...(violation.evidence?.relationships ?? []), ...(violation.evidence?.entities ?? [])]
+    for (const id of named) {
+      for (const evidence of items.get(id)?.evidence ?? []) {
+        const file = repositoryPath(project, evidence.source)
+        if (!file || !isFile(file)) continue
+        const line = evidence.location?.line
+        return Number.isInteger(line) && line > 0 ? {file, line} : {file}
+      }
     }
+    return undefined
   }
-  return undefined
 }

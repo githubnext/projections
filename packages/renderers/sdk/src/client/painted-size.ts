@@ -11,8 +11,11 @@ export interface PaintedSize {
    * drew at its old size.
    */
   current: () => FrameSize | undefined
-  /** Whether the frame has resized since it was last painted: a paint acknowledged now may be of the size before. */
-  resizing: () => boolean
+  /**
+   * The resize still to be painted, numbered from 1 in the order the frame heard of them, or undefined when the frame
+   * has painted since its last: a paint acknowledged meanwhile may be of the size before.
+   */
+  resizing: () => number | undefined
   dispose: () => void
 }
 
@@ -47,18 +50,29 @@ export function afterFrames(callback: () => void, view: Window): () => void {
  * `schedule` stands for) the size last painted is still the one before: an acknowledgement in between reports that
  * one, and a host that waits for a paint at the frame's size waits for the next. Once the frame has painted, the size
  * it had at that `resize` is the size painted, never one read later, which a resize not yet heard of may have changed;
- * then `repainted` is called, so the renderer can acknowledge that paint.
+ * then `repainted` is called with that resize's number, so the renderer can acknowledge that paint. A resize heard of
+ * before the last was painted supersedes it: only the last is painted.
  */
-export function paintedSize(view: Window, schedule: (callback: () => void) => () => void, repainted: () => void): PaintedSize {
+export function paintedSize(
+  view: Window,
+  schedule: (callback: () => void) => () => void,
+  repainted: (resize: number) => void,
+): PaintedSize {
   let painted = viewport(view)
   let pending: (() => void) | undefined
+  let resizes = 0
+  let unpainted: number | undefined
   const resized = () => {
     pending?.()
     const size = viewport(view)
+    resizes += 1
+    const resize = resizes
+    unpainted = resize
     pending = schedule(() => {
       pending = undefined
+      unpainted = undefined
       painted = size
-      repainted()
+      repainted(resize)
     })
   }
   // Captured, so it runs before a renderer's own `resize` listeners, and its paint callback before theirs: a renderer
@@ -66,10 +80,11 @@ export function paintedSize(view: Window, schedule: (callback: () => void) => ()
   view.addEventListener('resize', resized, {capture: true})
   return {
     current: () => painted,
-    resizing: () => pending !== undefined,
+    resizing: () => unpainted,
     dispose() {
       pending?.()
       pending = undefined
+      unpainted = undefined
       view.removeEventListener('resize', resized, {capture: true})
     },
   }
@@ -96,8 +111,10 @@ export interface Acknowledgement {
  * Posts a renderer's paint acknowledgements (`rendered`) with the size its frame was painted at (`paintedSize`), to a
  * host whose latest `init` sets `paintSize` (hosts before it refuse a `rendered` that carries a size). Once the frame
  * has painted after a resize, it acknowledges the last paint again when `again`, and always when that acknowledgement
- * was made while the resize was still to be painted, so reported the size from before: a renderer's own paint callback
- * can run before the one that records the new size, and the paint it acknowledged was at the new size.
+ * was made while that same resize was still to be painted, so reported the size from before: a renderer's own paint
+ * callback can run before the one that records the new size, and the paint it acknowledged was at the new size. An
+ * acknowledgement made while an earlier resize was to be painted says nothing of a later one, which superseded it: the
+ * renderer may still be laying that one out.
  */
 export function paintAcknowledgements(
   view: Window,
@@ -108,10 +125,10 @@ export function paintAcknowledgements(
     return latest?.type === 'init' && latest.paintSize === true
   }
   let acknowledged: Acknowledgement | undefined
-  // Whether the last acknowledgement was made while a resize was still to be painted.
-  let early = false
-  const painted = paintedSize(view, schedule, () => {
-    if ((again || early) && acknowledged && sizing()) acknowledge(acknowledged)
+  // The resize that was still to be painted when the last acknowledgement was made, if one was.
+  let early: number | undefined
+  const painted = paintedSize(view, schedule, resize => {
+    if ((again || early === resize) && acknowledged && sizing()) acknowledge(acknowledged)
   })
   function acknowledge(paint: Acknowledgement) {
     acknowledged = paint

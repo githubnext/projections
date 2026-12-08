@@ -1245,19 +1245,30 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
 
   const fake = fakeWindow()
   const resizes = new Set()
-  const frames = []
+  const frames = new Map()
+  let nextFrame = 1
   const view = {
     ...fake.view,
     innerWidth: 1280,
     innerHeight: 480,
-    requestAnimationFrame: callback => frames.push(callback),
-    cancelAnimationFrame: noop,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
     addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
     removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
   }
   const received = []
   const client = connectRenderer({init: payload => received.push(payload)}, {capabilities: {changeHighlighting: 'none'}, window: view})
   const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  // Runs the animation frames the frame asked for, and those they ask for in turn.
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
   // A host before `paintSize` would refuse the size.
   fake.deliver(envelope(init))
   client.rendered(1)
@@ -1272,7 +1283,7 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   client.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
   const posted = fake.posted.length
-  while (frames.length) frames.shift()()
+  paint()
   assert.equal(fake.posted.length, posted + 1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4000}})
   client.dispose()
@@ -1285,7 +1296,7 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   const before = fake.posted.length
   view.innerHeight = 4096
   for (const listener of resizes) listener()
-  while (frames.length) frames.shift()()
+  paint()
   assert.equal(fake.posted.length, before)
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
@@ -1294,13 +1305,24 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   for (const listener of resizes) listener()
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
-  while (frames.length) frames.shift()()
+  paint()
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4200}})
+  // An acknowledgement made before one resize is painted isn't sent again for a later resize that superseded it.
+  view.innerHeight = 4300
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  view.innerHeight = 4350
+  for (const listener of resizes) listener()
+  const superseded = fake.posted.length
+  paint()
+  assert.equal(fake.posted.length, superseded)
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4350}})
   // A paint is of the size the frame had at its resize, not one it took after without the renderer hearing of it yet.
   view.innerHeight = 320
   for (const listener of resizes) listener()
   view.innerHeight = 4400
-  while (frames.length) frames.shift()()
+  paint()
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
   manual.dispose()

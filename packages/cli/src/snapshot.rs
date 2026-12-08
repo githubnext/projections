@@ -539,7 +539,14 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
             "{}",
             readiness::unready(&last, options.width, options.height, options.timeout)
         );
-        last = page_state(browser, session, deadline)?;
+        last = match page_state(browser, session, deadline) {
+            Ok(mark) => mark,
+            // Out of time while reading the page: why it wasn't ready says more than the browser's timeout.
+            Err(_) if Instant::now() >= deadline => {
+                bail!("{}", readiness::unready(&last, options.width, options.height, options.timeout))
+            }
+            Err(error) => return Err(error),
+        };
         match readiness::readiness(&last, options.width, options.height) {
             readiness::Readiness::Ready => return Ok(()),
             readiness::Readiness::Failed(message) => bail!("{message}"),
@@ -551,6 +558,9 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
 /// How long `wait_ready` waits between readings of the page's marker.
 const READING_INTERVAL: Duration = Duration::from_millis(100);
 
+/// How many captures `stable_capture` takes at most, since the page was last ready, to find two consecutive ones alike.
+const STABLE_ATTEMPTS: usize = 10;
+
 /// Same input, same image: waits for fonts and two frames, then takes
 /// captures until two consecutive ones match, each taken while the page is still ready (`readiness`): a snapshot page
 /// that stops being ready (a renderer asked for a new height, or its frame resized) is waited for again, and its
@@ -558,7 +568,9 @@ const READING_INTERVAL: Duration = Duration::from_millis(100);
 fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<(Vec<u8>, bool)> {
     let cancel = &options.cancel;
     let mut previous: Option<Vec<u8>> = None;
-    for _ in 0..10 {
+    let mut attempts = 0;
+    while attempts < STABLE_ATTEMPTS {
+        attempts += 1;
         browser.call(
             "Runtime.evaluate",
             json!({
@@ -576,8 +588,10 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
         match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
             readiness::Readiness::Failed(message) => bail!("{message}"),
             readiness::Readiness::Waiting if options.snapshot => {
+                // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.
                 wait_ready(browser, session, options, deadline)?;
                 previous = None;
+                attempts = 0;
                 continue;
             }
             _ => {}

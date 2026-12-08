@@ -872,6 +872,7 @@ fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
     // A bare integer's pre-, post- and development release (PEP 440) too.
     assert!(versions(">=1.0", ">=1.0,<2a0"));
     assert!(versions(">=1.0,<2rc1", ">=1.0,<2dev0"));
+    assert!(versions("==1.0", "==1.0,!=2+cpu"));
     // As is npm's wildcard component, but not an `x` anywhere else.
     assert!(versions(">=1.2.0", ">=1.2.0 <2.x"));
     assert!(versions("1.2.X", "1.3.x"));

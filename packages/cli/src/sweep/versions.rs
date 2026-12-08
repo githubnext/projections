@@ -170,10 +170,13 @@ static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| 
     .expect("a valid pattern")
 });
 
-/// A bare integer version, with any [`RELEASE_SUFFIX`] (`2`, `2a0`, `2rc1`, `2dev0`): a version only within a
-/// [`requirement`], where nothing but versions has digits.
+/// A PEP 440 local version label (`+cpu`, `+cu121`), which may follow a bare integer version.
+const LOCAL_SUFFIX: &str = r"(?:\+[0-9A-Za-z.]+)?";
+
+/// A bare integer version, with any [`RELEASE_SUFFIX`] and [`LOCAL_SUFFIX`] (`2`, `2a0`, `2rc1`, `2dev0`, `2+cpu`): a
+/// version only within a [`requirement`], where nothing but versions has digits.
 static INTEGER_VERSION: std::sync::LazyLock<regex::Regex> =
-    std::sync::LazyLock::new(|| regex::Regex::new(&format!(r"\b\d+{RELEASE_SUFFIX}")).expect("a valid pattern"));
+    std::sync::LazyLock::new(|| regex::Regex::new(&format!(r"\b\d+{RELEASE_SUFFIX}{LOCAL_SUFFIX}")).expect("a valid pattern"));
 
 /// A version attribute's value with every [`VERSION`] in it masked, and a [`requirement`] masked whole.
 fn mask(value: &Value) -> Value {

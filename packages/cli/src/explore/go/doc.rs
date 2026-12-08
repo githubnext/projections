@@ -12,10 +12,9 @@ pub(super) fn doc_comment(text: &str) -> Option<String> {
             group.push(inside);
             block = !closed;
         } else if let Some(comment) = trimmed.strip_prefix("//") {
-            // Directives (`//go:build`, `//go:generate`) and legacy constraints are no documentation.
-            if comment.starts_with("go:") || comment.trim_start().starts_with("+build") {
-                group.clear();
-            } else {
+            // Directives (`//go:build`, `//go:generate`) and legacy constraints are no documentation, but stay in the
+            // comment group, as `go doc` reads it.
+            if !(comment.starts_with("go:") || comment.trim_start().starts_with("+build")) {
                 group.push(comment.trim());
             }
         } else if let Some(comment) = trimmed.strip_prefix("/*") {
@@ -48,5 +47,8 @@ mod tests {
         // A blank line between them, or only a directive, is no doc comment.
         assert_eq!(doc_comment("// Package api is detached.\n\npackage api\n"), None);
         assert_eq!(doc_comment("//go:build linux\npackage api\n"), None);
+        // A directive between the documentation and the clause keeps it.
+        let generated = doc_comment("// Package remote provides the client API.\n//go:generate stringer -type=Mode\npackage remote\n");
+        assert_eq!(generated.as_deref(), Some("Package remote provides the client API."));
     }
 }

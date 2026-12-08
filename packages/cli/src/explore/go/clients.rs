@@ -33,9 +33,10 @@ impl Context {
     /// What the rules need to judge the packages of the module in `module` (`""` for the root) of the project at
     /// `project`: the imports of the Go sources among `files` that the module and the `modules` below it don't hold.
     pub(super) fn read(project: &Path, files: &[String], module: &str, modules: &[&str]) -> Self {
+        let rooted = project.join("go.mod").is_file();
         let imported = files
             .iter()
-            .filter(|file| elsewhere(file, module, modules))
+            .filter(|file| elsewhere(file, module, modules, rooted))
             .take(MOST_READ)
             .filter_map(|file| std::fs::read_to_string(project.join(file)).ok())
             .flat_map(|text| imports(&text))
@@ -84,7 +85,7 @@ fn named_as_client(package: &Package, _: &Context) -> bool {
 /// The documentation rule: the package's doc comment names it a client ([`CLIENT_WORDS`], as a word: `client-side`
 /// counts, `clientele` doesn't).
 fn documented_as_client(package: &Package, _: &Context) -> bool {
-    package.doc.as_deref().is_some_and(|doc| {
+    package.docs.iter().any(|doc| {
         doc.split(|character: char| !character.is_alphanumeric())
             .any(|word| CLIENT_WORDS.contains(&word.to_ascii_lowercase().as_str()))
     })
@@ -98,31 +99,85 @@ fn imported_by_another_module(package: &Package, context: &Context) -> bool {
 /// One import path, as a Go import declaration names it (`"example.com/app/api"`, `api "example.com/app/api"`).
 static SPEC: LazyLock<Option<regex::Regex>> = LazyLock::new(|| regex::Regex::new(r#"^\s*(?:[\w.]+\s+)?"([^"\n]+)""#).ok());
 
-/// The import paths a Go source file's import declarations name: `import "x"` and each line of `import ( … )`.
+/// The import paths a Go source file's import declarations name: `import "x"` and each line of `import ( … )`, read
+/// as Go does, between the package clause and the first other declaration, with comments taken out. An import written
+/// in a comment, or in a string of a later declaration (an example, a code generator's template), is none.
 fn imports(text: &str) -> Vec<String> {
     let Some(spec) = SPEC.as_ref() else {
         return Vec::new();
     };
     let mut found = Vec::new();
+    let mut packaged = false;
     let mut grouped = false;
-    for line in text.lines().map(|line| line.split("//").next().unwrap_or_default().trim()) {
-        if grouped {
-            if line.starts_with(')') {
-                grouped = false;
-            } else {
-                found.extend(spec.captures(line).map(|captured| captured[1].to_owned()));
-            }
+    for line in uncommented(text) {
+        let line = line.trim();
+        if !packaged {
+            packaged = line.starts_with("package ") || line == "package";
+        } else if grouped {
+            let (inside, closed) = line.split_once(')').map_or((line, false), |(inside, _)| (inside, true));
+            found.extend(spec.captures(inside).map(|captured| captured[1].to_owned()));
+            grouped = !closed;
         } else if let Some(rest) = line.strip_prefix("import") {
             let rest = rest.trim_start();
             if let Some(group) = rest.strip_prefix('(') {
-                grouped = !group.contains(')');
-                found.extend(spec.captures(group).map(|captured| captured[1].to_owned()));
+                let (inside, closed) = group.split_once(')').map_or((group, false), |(inside, _)| (inside, true));
+                found.extend(spec.captures(inside).map(|captured| captured[1].to_owned()));
+                grouped = !closed;
             } else {
                 found.extend(spec.captures(rest).map(|captured| captured[1].to_owned()));
             }
+        } else if !line.is_empty() {
+            // The first declaration that isn't an import ends them.
+            break;
         }
     }
     found
+}
+
+/// `text`'s lines with its comments taken out: `// …` to the end of a line, and `/* … */` across lines. Strings aren't
+/// told apart, which before the first declaration other than an import only the import paths are.
+fn uncommented(text: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut block = false;
+    for line in text.lines() {
+        let mut kept = String::new();
+        let mut rest = line;
+        loop {
+            if block {
+                match rest.split_once("*/") {
+                    Some((_, after)) => {
+                        block = false;
+                        rest = after;
+                    }
+                    None => break,
+                }
+            } else {
+                let line_comment = rest.find("//");
+                let block_comment = rest.find("/*");
+                match (line_comment, block_comment) {
+                    (Some(at), Some(open)) if at < open => {
+                        kept.push_str(&rest[..at]);
+                        break;
+                    }
+                    (Some(at), None) => {
+                        kept.push_str(&rest[..at]);
+                        break;
+                    }
+                    (_, Some(open)) => {
+                        kept.push_str(&rest[..open]);
+                        block = true;
+                        rest = &rest[open + 2..];
+                    }
+                    (None, None) => {
+                        kept.push_str(rest);
+                        break;
+                    }
+                }
+            }
+        }
+        lines.push(kept);
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -141,7 +196,7 @@ mod tests {
 
     #[test]
     fn import_declarations_name_their_paths() {
-        let text = "package main\n\nimport \"fmt\"\nimport api \"example.com/app/api\"\nimport (\n\t\"os\" // the OS\n\t_ \"embed\"\n\tsdk \"example.com/app/sdk\"\n)\n\nvar s = \"import \\\"not/this\\\"\"\n";
+        let text = "/* import \"before/package\" */\npackage main\n\nimport \"fmt\"\nimport api \"example.com/app/api\"\n/*\nimport \"in/a/comment\"\n*/\nimport (\n\t\"os\" // the OS\n\t_ \"embed\"\n\tsdk \"example.com/app/sdk\"\n)\n\nvar template = `\nimport \"example.com/app/runner\"\n`\n";
         assert_eq!(imports(text), ["fmt", "example.com/app/api", "os", "embed", "example.com/app/sdk"]);
     }
 
@@ -165,12 +220,19 @@ mod tests {
             ("internal/sdk/sdk.go", "package sdk\n"),
             ("plugins/go.mod", "module example.com/app/plugins\n"),
             ("plugins/main.go", "package main\n\nimport \"example.com/app/format\"\n"),
+            // The module's own ignored generator, and a package whose second file calls it a client.
+            ("_scripts/gen.go", "package main\n\nimport \"example.com/app/llm\"\n"),
+            ("remote/a.go", "// Package remote talks to peers.\npackage remote\n"),
+            (
+                "remote/doc.go",
+                "// Package remote is the client of the app's server.\npackage remote\n",
+            ),
         ]);
         let modules = ["plugins"];
         let packages = Packages::read(root.path(), &files, "", &modules);
         let context = Context::read(root.path(), &files, "", &modules);
         // Named, documented and imported by the plugins module; never an internal one, whatever its name.
-        assert_eq!(clients(&packages, "", &context), ["api", "format", "pkg/remote"]);
+        assert_eq!(clients(&packages, "", &context), ["api", "format", "pkg/remote", "remote"]);
     }
 
     #[test]

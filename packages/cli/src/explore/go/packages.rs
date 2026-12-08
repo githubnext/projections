@@ -16,13 +16,13 @@ pub(super) enum Kind {
 }
 
 /// One package: its directory, relative to the project (`""` for the project's own), its import path (its directory
-/// within the module when the module's path can't be read), what it is, and its doc comment, the first of its sources'.
+/// within the module when the module's path can't be read), what it is, and the doc comments of its sources.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Package {
     pub directory: String,
     pub import: String,
     pub kind: Kind,
-    pub doc: Option<String>,
+    pub docs: Vec<String>,
 }
 
 /// A module's packages ([`Packages::read`]).
@@ -44,7 +44,7 @@ impl Packages {
             .ok()
             .and_then(|text| super::modfile::module_path(&text));
         // Each directory, with its import path, the package names its sources declare and its doc comment.
-        let mut directories: Vec<(&str, String, Vec<String>, Option<String>)> = Vec::new();
+        let mut directories: Vec<(&str, String, Vec<String>, Vec<String>)> = Vec::new();
         for (file, relative) in files
             .iter()
             .filter_map(|file| source(file, module, modules).map(|relative| (file, relative)))
@@ -58,11 +58,9 @@ impl Packages {
             let doc = super::doc::doc_comment(&text);
             let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
             match directories.iter_mut().find(|(known, ..)| *known == directory) {
-                Some((_, _, names, documented)) => {
+                Some((_, _, names, docs)) => {
                     names.push(name);
-                    if documented.is_none() {
-                        *documented = doc;
-                    }
+                    docs.extend(doc);
                 }
                 None => {
                     let within = relative.rsplit_once('/').map_or("", |(directory, _)| directory);
@@ -71,18 +69,18 @@ impl Packages {
                         .filter(|part| !part.is_empty())
                         .collect::<Vec<_>>()
                         .join("/");
-                    directories.push((directory, import, vec![name], doc));
+                    directories.push((directory, import, vec![name], doc.into_iter().collect()));
                 }
             }
         }
         Self(
             directories
                 .into_iter()
-                .map(|(directory, import, names, doc)| Package {
+                .map(|(directory, import, names, docs)| Package {
                     directory: directory.to_owned(),
                     kind: kind(&import, &names),
                     import,
-                    doc,
+                    docs,
                 })
                 .collect(),
         )
@@ -108,10 +106,18 @@ impl Packages {
     }
 }
 
-/// Whether `file` is a Go source of none of the module in `module` and the `modules` below it: one another module
-/// of the repository holds, or none does.
-pub(super) fn elsewhere(file: &str, module: &str, modules: &[&str]) -> bool {
-    file.ends_with(".go") && !file.ends_with("_test.go") && source(file, module, modules).is_none()
+/// Whether `file` is a Go source the build reads of a module other than the one in `module`: the module that owns it
+/// (the nearest at or above it among the `modules` below the root, else the root module when `rooted`) is another,
+/// and it is one of that module's sources ([`source`]). A file the build of no module reads, an ignored one of the
+/// module itself (`_scripts/gen.go`) included, is none.
+pub(super) fn elsewhere(file: &str, module: &str, modules: &[&str], rooted: bool) -> bool {
+    let owner = modules
+        .iter()
+        .copied()
+        .filter(|candidate| file.starts_with(&format!("{candidate}/")))
+        .max_by_key(|candidate| candidate.len())
+        .or(rooted.then_some(""));
+    owner.is_some_and(|owner| owner != module && source(file, owner, modules).is_some())
 }
 
 /// The path within `module` of `file`, when it is one of that module's Go sources the build reads: a `.go` file, not

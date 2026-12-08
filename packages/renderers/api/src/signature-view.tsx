@@ -6,6 +6,7 @@ import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer
 import {dataChanges} from './model.js'
 import {Marked, Plain, Segments} from './runs.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Side} from './signature.js'
+import {dataChangeLimit} from './constants.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
@@ -124,9 +125,6 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
     </Line>
   )
 }
-
-/** Above this many changed fields, a row lists these and counts the rest. */
-const dataChangeLimit = 6
 
 /** The `data` fields that hold words (a description, why a path is computed); every other field holds code. */
 const proseFields = new Set([

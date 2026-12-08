@@ -17,6 +17,8 @@ import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwne
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
+import {packageLabelLines} from '../constants.js'
+export {packageLabelLines} from '../constants.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
 export const dependencyControls: readonly RendererControl[] = [
@@ -40,12 +42,6 @@ export const dependencyControls: readonly RendererControl[] = [
     default: false,
   },
 ]
-
-/**
- * Lines a package name wraps onto, after its dots: NuGet's long dotted IDs (`Microsoft.Extensions.Logging.Abstractions`)
- * show whole on narrower cards instead of cut short on one line.
- */
-export const packageLabelLines = 3
 
 /**
  * A package dependency graph, left to right from the workspace members or

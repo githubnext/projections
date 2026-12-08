@@ -1,11 +1,8 @@
 // The data fields a document's cards can show, and how an entity reads in each.
 import type {Entity} from '@githubnext/projections-schemas'
 import {isCardIconName, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-
-/** Choice values longer than this aren't offered (the protocol's limit), so neither are fields with longer pointers. */
-const choiceLength = 64
-/** Most fields offered per control, within the protocol's 50 choices beside `none` and `kind`. */
-export const fieldLimit = 40
+import {choiceLength} from '../constants.js'
+export {fieldLimit} from '../constants.js'
 
 /** A top-level data field as an RFC 6901 JSON pointer (`/data/capabilities`). */
 export function fieldPointer(field: string): string {

@@ -1,10 +1,14 @@
-// Writes `large-schema.json`: a synthetic schema of a hundred-odd tables, the size of a mature web application's, with
-// a few hub tables (organizations, users, channels, messages) that most others reference and chains of dependents
-// seven ranks deep. Ranked columns don't fit a desktop frame, and its links need more lanes than a stack can give them
-// beside a card, so it exercises the database renderer's wrapped ranks. Deterministic: the same file every run.
+// Writes a synthetic schema of a web application, with a few hub tables (organizations, users, channels, messages)
+// that most others reference and chains of dependents several ranks deep: `large-schema.json`, 30 tables beside the
+// hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card,
+// so it exercises the database renderer's wrapped ranks. `--tables 100` draws a mature application's hundred-odd
+// tables, as in a pull request's screenshots. Deterministic: the same file every run.
 //
-//   node renderers/database/fixtures/make-large-schema.mjs
+//   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--out large-schema.json]
 import {writeFileSync} from 'node:fs'
+import {parseArgs} from 'node:util'
+
+const {values} = parseArgs({options: {tables: {type: 'string', default: '30'}, out: {type: 'string', default: 'large-schema.json'}}})
 
 const entities = []
 const relationships = []
@@ -48,11 +52,12 @@ table('users', 8, ['organizations'])
 table('channels', 5, ['organizations', 'users'])
 table('messages', 6, ['channels', 'users'])
 const ranks = [['organizations'], ['users'], ['channels'], ['messages']]
-// Then a hundred tables, each in the rank after its deepest reference: most reference a hub, some an earlier table.
+// Then the other tables, each in the rank after its deepest reference: most reference a hub, some an earlier table.
 const areas = ['billing', 'audit', 'analytics', 'settings', 'invites', 'reactions', 'uploads', 'drafts', 'alerts', 'exports']
 const things = ['entry', 'event', 'record', 'state', 'count', 'log', 'link', 'rule']
-for (let index = 0; index < 100; index++) {
-  const name = `${areas[index % areas.length]}_${things[Math.floor(index / areas.length) % things.length]}${index >= 80 ? '_history' : ''}`
+const count = Number(values.tables)
+for (let index = 0; index < count; index++) {
+  const name = `${areas[index % areas.length]}_${things[Math.floor(index / areas.length) % things.length]}${index >= areas.length * things.length ? '_history' : ''}`
   const hubs = ['organizations', 'users', 'channels', 'messages'].filter(() => next(3) === 0)
   const deeper = ranks.slice(4).flat()
   const earlier = deeper.length && next(2) === 0 ? [deeper[next(deeper.length)]] : []
@@ -64,4 +69,4 @@ for (let index = 0; index < 100; index++) {
 }
 
 const extraction = {protocolVersion: 0, schema: 'database/v0', entities, relationships}
-writeFileSync(new URL('large-schema.json', import.meta.url), `${JSON.stringify(extraction, null, 2)}\n`)
+writeFileSync(new URL(values.out, import.meta.url), `${JSON.stringify(extraction, null, 2)}\n`)

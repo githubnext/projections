@@ -50,7 +50,7 @@ export const listSigns = {added: '+', removed: '−'} as const
 
 /** One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does. */
 export interface ListItem {
-  /** The item as written (`formatValue`), as JSON where another item of either list would read the same. */
+  /** The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. */
   text: string
   /** `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. */
   change?: 'added' | 'removed'
@@ -74,17 +74,16 @@ export interface ListChange {
 export function listChange(before: unknown, after: unknown): ListChange | undefined {
   if (!Array.isArray(before) || !Array.isArray(after) || !before.every(isScalar) || !after.every(isScalar)) return undefined
   const key = (value: Scalar) => JSON.stringify(value)
-  // Items that would read alike though they differ (`1` and `"1"`) are written as JSON, in both lists, as `formatChange`
-  // writes a change between them, so a reorder or a swap between them still shows.
+  // Items that would read alike though they differ (`1` and `"1"`): then every item of both lists is written as JSON,
+  // as `formatChange` writes a change between such values, so no two differing items read alike, a quoted string's
+  // JSON included, and a reorder or a swap between them still shows.
   const readings = new Map<string, Set<string>>()
   for (const value of [...before, ...after]) {
     const text = formatValue(value)
     readings.set(text, (readings.get(text) ?? new Set()).add(key(value)))
   }
-  const written = (value: Scalar) => {
-    const text = formatValue(value)
-    return (readings.get(text)?.size ?? 0) > 1 ? key(value) : text
-  }
+  const collides = [...readings.values()].some(values => values.size > 1)
+  const written = (value: Scalar) => (collides ? key(value) : formatValue(value))
   const mark = (from: readonly Scalar[], other: readonly Scalar[], change: 'added' | 'removed'): ListItem[] => {
     const left = new Map<string, number>()
     for (const value of other) left.set(key(value), (left.get(key(value)) ?? 0) + 1)

@@ -591,4 +591,9 @@ test("a list's change reads as the list: both whole, only what one side alone ha
     before: [{text: '1'}, {text: '"1"'}],
     after: [{text: '"1"'}, {text: '1'}],
   })
+  // All of them, so a string that is itself quoted JSON never reads as another item's JSON.
+  assert.deepEqual(listChange([1, '1', '"1"'], [1, '"1"', '1']), {
+    before: [{text: '1'}, {text: '"1"'}, {text: String.raw`"\"1\""`}],
+    after: [{text: '1'}, {text: String.raw`"\"1\""`}, {text: '"1"'}],
+  })
 })

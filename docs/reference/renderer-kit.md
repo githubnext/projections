@@ -2572,7 +2572,7 @@ One item of a list as `listChange` reads it: unmarked when both lists have it, e
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
-| `text` | `text: string` | The item as written (`formatValue`). |
+| `text` | `text: string` | The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. |
 
 ### `listMembers`
 

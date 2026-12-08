@@ -40,6 +40,15 @@ custom comparator file, for example
 `examples/comparators/priority-order/priority-order.comparator.yaml`, to show
 that a renderer follows a comparator's own order.
 
+## What fits a stage
+
+`browser/opens-across.spec.ts` pins how wide a stage each scenario opens across
+without anything scrolling sideways: the gallery's stage at a 1280 px window
+(588 px), at a 1440 px window (748 px), or a desktop frame (1280 px). A scenario
+not listed in its `opensAcrossFrom` must fit the narrowest stage. The list is a
+ratchet: lower an entry when its scenario comes to fit a narrower stage, and
+never raise one to let a change pass.
+
 ## Writing a suite
 
 Put Playwright specs in `packages/renderers/<package>/browser/*.spec.ts`. The

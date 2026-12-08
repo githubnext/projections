@@ -633,6 +633,7 @@ export type CheckId =
   | 'legend'
   | 'summary'
   | 'phone-overflow'
+  | 'stage-overflow'
   | 'selection'
   | 'read-only'
   | 'identifiers'

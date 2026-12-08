@@ -19,6 +19,8 @@ export const progressModes: readonly ComparisonMode[] = ['animated', 'side-by-si
 export interface Settings {
   maxEntities: number
   phoneWidth: number
+  /** The wider frames `stage-overflow` measures, CSS px. */
+  stageWidths: readonly number[]
   /** The renderer's declared comparison modes. */
   modes: readonly ComparisonMode[]
   /** The renderer options the subject is presented with (see `CheckOptions.rendererOptions`). */

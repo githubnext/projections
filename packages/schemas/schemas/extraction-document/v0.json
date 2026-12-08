@@ -38,7 +38,7 @@
               "minLength": 1
             },
             "release": {
-              "description": "The Projections release whose built-in extractor produced it, as `projections --version` prints it. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.",
+              "description": "The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 100

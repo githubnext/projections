@@ -21,7 +21,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `provenance.extractor` | object | Yes |  |
 | `provenance.extractor.id` | string | Yes | At least 1 character. |
 | `provenance.extractor.version` | string | Yes | A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor. At least 1 character. |
-| `provenance.extractor.release` | string |  | The Projections release whose built-in extractor produced it, as `projections --version` prints it. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it. At least 1 character. At most 100 characters. |
+| `provenance.extractor.release` | string |  | The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it. At least 1 character. At most 100 characters. |
 | `provenance.definition` | [Projection definition](definition.md) | Yes |  |
 | `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its extractor's and comparator's declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
 | `provenance.reproducibility` | [`reproducibility`](definition.md#reproducibility) | Yes |  |

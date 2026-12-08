@@ -310,6 +310,8 @@ fn symlinks_resolve_as_the_file_system_does_before_a_later_parent_and_never_leav
     let directory = repository(&[]);
     let root = directory.path();
     fs::create_dir_all(root.join("real/deep")).unwrap();
+    // Git keeps a directory only with a file in it.
+    fs::write(root.join("real/deep/index.ts"), "\n").unwrap();
     fs::write(root.join("real/report.ts"), "import {query} from 'db'\n").unwrap();
     fs::write(root.join("report.ts"), "// Not this one.\n").unwrap();
     // `alias/..` is `real`, not the root: the link is followed first.
@@ -370,5 +372,31 @@ fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_
             "{args:?}"
         );
         assert!(results[1]["message"]["text"].as_str().unwrap().contains("more than one rules"));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_parent_after_a_missing_directory_a_file_or_a_dangling_link_locates_nothing() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::write(root.join("report.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("plain"), "\n").unwrap();
+    std::os::unix::fs::symlink("nowhere", root.join("dangle")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Paths"]);
+    for source in ["missing/../report.ts", "plain/../report.ts", "dangle/../report.ts"] {
+        fs::write(root.join("extraction.json"), cited(source, 1).to_string()).unwrap();
+        git(root, &["commit", "--quiet", "-am", source]);
+        for revision in ["working-tree", "HEAD"] {
+            let name = format!("{}-{revision}.sarif", source.split('/').next().unwrap());
+            let (log, _) = sarif(root, &["enforce", revision], &name);
+            // At its rule, not at the unrelated root `report.ts`.
+            assert_eq!(
+                location(&log["runs"][0]["results"][0]),
+                (".github/projections/deps.rules.yaml", Some(8)),
+                "{source} at {revision}"
+            );
+        }
     }
 }

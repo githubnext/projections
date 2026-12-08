@@ -121,10 +121,12 @@ pub(super) struct Program {
 }
 
 /// The program `config` checks from the entry points' `sources`: those sources and the package's files they import,
-/// through relative imports and the imports of itself `config` maps to a committed file (among `listed`, every file
-/// Git lists: those in directories detection skips by name, as `src/vendor`, are the compiler's as much as any), at
-/// most [`MOST_READ`] of them, read in the order they are reached. An import of the package itself counts as resolved
-/// only when a target of its `compilerOptions.paths` mapping is committed, not merely because a pattern matches it.
+/// at most [`MOST_READ`] of them, read in the order they are reached. A file is reached through a relative import, a
+/// bare specifier `config`'s `compilerOptions.paths` map to a committed file (among `listed`, every file Git lists:
+/// those in directories detection skips by name, as `src/vendor`, are the compiler's as much as any), or an import of
+/// the package itself whose manifest leads to a committed file, as the compiler tries them. An import of the package
+/// itself counts as resolved only when one of those reaches a committed file, not merely because a pattern matches
+/// it. Another package's files are read for none of its imports: its own name means something else there.
 /// The extractor fails on an error only in a file that declares the API, which is in this program, so its tests and
 /// scripts are no part of it.
 pub(super) fn program<'a>(
@@ -144,15 +146,19 @@ pub(super) fn program<'a>(
             continue;
         }
         let imported = imports(&file);
+        let committed = |specifier: &str| config.mapped(specifier).into_iter().find(|file| listed.contains(file.as_str()));
         queue.extend(imported.relative.iter().cloned());
-        found.bare.extend(imported.bare.iter().cloned());
-        for specifier in &imported.unbuilt {
-            match config.mapped(specifier).into_iter().find(|file| listed.contains(file.as_str())) {
+        for own in &imported.own {
+            match committed(&own.specifier).or_else(|| own.committed.clone()) {
                 Some(file) => queue.push_back(file),
                 None => {
-                    found.unresolved.insert(specifier.clone());
+                    found.unresolved.insert(own.specifier.clone());
                 }
             }
+        }
+        for specifier in &imported.bare {
+            queue.extend(committed(specifier));
+            found.bare.push(specifier.clone());
         }
     }
     found
@@ -169,6 +175,7 @@ pub(super) fn best<T>(ranked: impl IntoIterator<Item = (Rank, Tsconfig, T)>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explore::typescript::imports::Own;
     use std::collections::BTreeMap;
 
     fn config(path: &str) -> Tsconfig {
@@ -221,63 +228,107 @@ mod tests {
         assert!(best(Vec::<(Rank, Tsconfig, ())>::new()).is_none());
     }
 
+    fn own(specifier: &str, committed: Option<&str>) -> Own {
+        Own {
+            specifier: specifier.to_owned(),
+            committed: committed.map(str::to_owned),
+        }
+    }
+
     #[test]
-    fn self_imports_count_through_what_the_entry_points_import_and_only_mappings_to_committed_files_resolve_them() {
+    fn a_program_is_what_the_entry_points_reach_and_only_committed_targets_resolve_its_self_imports() {
         let root = tempfile::tempdir().unwrap();
         for (path, text) in [
-            // Maps the package's own name back to its sources, to its build output, or not at all.
-            ("sources.json", r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./src/*"]}}}"#),
-            ("output.json", r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./dist/*"]}}}"#),
-            ("plain.json", r#"{"include": ["src/index.ts"]}"#),
+            // Maps the package's own name back to its sources, to its build output, or not at all; each maps a local
+            // alias to its sources.
+            (
+                "sources.json",
+                r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./src/*"], "@models/*": ["./src/models/*"]}}}"#,
+            ),
+            (
+                "output.json",
+                r#"{"compilerOptions": {"paths": {"@acme/server/*": ["./dist/*"], "@models/*": ["./src/models/*"]}}}"#,
+            ),
+            (
+                "plain.json",
+                r#"{"include": ["src/index.ts"], "compilerOptions": {"paths": {"@models/*": ["./src/models/*"]}}}"#,
+            ),
         ] {
             std::fs::write(root.path().join(path), text).unwrap();
         }
         let imports = BTreeMap::from(
             [
                 (
-                    "src/index.ts".to_owned(),
+                    "src/index.ts",
                     Imports {
                         relative: vec!["src/internal.ts".to_owned()],
-                        ..Imports::default()
+                        own: vec![own("@acme/server/shared", Some("src/shared.ts"))],
+                        bare: vec!["@models/value".to_owned()],
                     },
                 ),
                 (
-                    "src/internal.ts".to_owned(),
+                    "src/internal.ts",
                     Imports {
-                        unbuilt: vec!["@acme/server/vendor".to_owned()],
+                        own: vec![own("@acme/server/vendor", None)],
                         ..Imports::default()
                     },
                 ),
                 (
-                    "src/vendor.ts".to_owned(),
+                    "src/vendor.ts",
                     Imports {
                         bare: vec!["@acme/core".to_owned()],
                         ..Imports::default()
                     },
                 ),
+                // Reached through the manifest's committed target and through a local alias.
+                (
+                    "src/shared.ts",
+                    Imports {
+                        bare: vec!["@acme/shared".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
+                (
+                    "src/models/value.ts",
+                    Imports {
+                        bare: vec!["@acme/models".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
                 // A test the entry points don't import isn't in their program.
                 (
-                    "src/index.test.ts".to_owned(),
+                    "src/index.test.ts",
                     Imports {
-                        unbuilt: vec!["@acme/server/testing".to_owned()],
+                        own: vec![own("@acme/server/testing", None)],
                         bare: vec!["@acme/testing".to_owned()],
                         ..Imports::default()
                     },
                 ),
             ]
-            .map(|(file, imports)| (file, Rc::new(imports))),
+            .map(|(file, imports)| (file.to_owned(), Rc::new(imports))),
         );
         let read = |file: &str| imports.get(file).cloned().unwrap_or_default();
-        let listed = BTreeSet::from(["src/index.ts", "src/internal.ts", "src/vendor.ts", "src/index.test.ts"]);
+        let listed = BTreeSet::from([
+            "src/index.ts",
+            "src/internal.ts",
+            "src/vendor.ts",
+            "src/shared.ts",
+            "src/models/value.ts",
+            "src/index.test.ts",
+        ]);
         let entries = ["src/index.ts".to_owned()];
         let of = |path: &str| program(&Tsconfig::read(root.path(), path).unwrap(), &read, &listed, &entries);
         assert_eq!(of("sources.json").unresolved.len(), 0);
         assert_eq!(of("output.json").unresolved.len(), 1);
         // Though it includes only the entry point, the import its entry point's import writes is its program's.
         assert_eq!(of("plain.json").unresolved.len(), 1);
-        // The other packages it imports are those of the files its program reaches, through a mapped import too.
-        assert_eq!(of("sources.json").bare, ["@acme/core"]);
-        assert!(of("output.json").bare.is_empty());
+        // The other packages it imports are those of the files its program reaches, through each kind of import.
+        let mut bare = of("sources.json").bare;
+        bare.sort();
+        assert_eq!(bare, ["@acme/core", "@acme/models", "@acme/shared", "@models/value"]);
+        let mut bare = of("output.json").bare;
+        bare.sort();
+        assert_eq!(bare, ["@acme/models", "@acme/shared", "@models/value"]);
     }
 
     #[test]

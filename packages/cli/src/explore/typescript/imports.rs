@@ -95,14 +95,21 @@ fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
 }
 
 /// What one of a package's sources imports: the files its relative imports reach, its imports of the package itself
-/// by name (`@acme/core/feature` in `@acme/core`) that reach no committed file, since the manifest leads them to build
-/// output: they resolve only where a tsconfig's `compilerOptions.paths` maps them back to sources; and its other bare
-/// specifiers (`@acme/server`, `react`), among them the repository's other packages ([`needed`]).
+/// by name (`@acme/core/feature` in `@acme/core`), and its other bare specifiers (`@acme/server`, `@models/value`,
+/// `react`), among them the repository's other packages ([`needed`]) and a tsconfig's local `paths` aliases.
 #[derive(Debug, Default)]
 pub(super) struct Imports {
     pub relative: Vec<String>,
-    pub unbuilt: Vec<String>,
+    pub own: Vec<Own>,
     pub bare: Vec<String>,
+}
+
+/// An import of the package by its own name, and the committed file its manifest leads it to, if any: usually none,
+/// since that is build output, so it resolves only where a tsconfig's `compilerOptions.paths` maps it to sources.
+#[derive(Debug, Default)]
+pub(super) struct Own {
+    pub specifier: String,
+    pub committed: Option<String>,
 }
 
 /// The imports of a package's TypeScript sources, each read when first asked for: a proposal's program is what its
@@ -161,14 +168,12 @@ impl<'a> Graph<'a> {
             let (imported, subpath) = split(&specifier);
             match &self.own {
                 Some((name, package)) if imported == name => {
-                    let built = package
+                    let committed = package
                         .targets(&subpath)
                         .iter()
                         .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-                        .any(|file| self.listed.contains(file.as_str()));
-                    if !built {
-                        imports.unbuilt.push(specifier);
-                    }
+                        .find(|file| self.listed.contains(file.as_str()));
+                    imports.own.push(Own { specifier, committed });
                 }
                 _ => imports.bare.push(specifier),
             }

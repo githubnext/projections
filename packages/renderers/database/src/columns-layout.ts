@@ -1,5 +1,6 @@
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {TextSizer} from './text.js'
+import {slotMiddle} from './constants.js'
 import {anchor, cardHeight, keepOrder, orderRanks, rowGeometry, type Geometry} from './geometry.js'
 import {schemaMetrics, type SchemaBox, type SchemaLayout, type SchemaLink, type SchemaModel, type SchemaPoint} from './schema.js'
 
@@ -14,7 +15,18 @@ interface Placement {
   later: ReadonlyMap<string, number> | undefined
   tables: Map<string, SchemaBox>
   waypoints: Waypoints
+  /** Where crossing links pass a rank (`CrossingPolicy`). */
+  crossings: CrossingPolicy
 }
+
+/**
+ * Where a link crossing a rank passes it. `nearest`: the free run nearest its route, above the cards, between two or
+ * below, so links stay short. `above`: a band above all of the rank's cards, so no card ever lies between two of the
+ * rank's slots. Wrapped ranks take `above`: their columns are tall and their stages move cards up and down a column, and
+ * a slot between two cards in one stage and between two others in the next would sweep across a card mid-move. With
+ * every slot above every card in each stage, each frame between them keeps it so.
+ */
+export type CrossingPolicy = 'nearest' | 'above'
 
 /**
  * Where a link's route stands in the rank before this one: its slot there, or the row it comes from in an earlier
@@ -31,7 +43,7 @@ const previousY = ({model, geometry, tables, waypoints}: Placement, link: Schema
 const origin: SchemaBox = {x: 0, y: 0, width: 0, height: 0}
 
 /** Places one rank's cards near the rows they reference, in that order, without overlapping; returns the runs they take. */
-function placeRank(placement: Placement, cards: readonly string[], rank: number): [number, number][] {
+function placeRank(placement: Placement, cards: readonly string[], rank: number, top = 0): [number, number][] {
   const {model, geometry, cardWidth, later, tables} = placement
   const {rankGap, tableGap, clearance} = schemaMetrics
   const placed = cards.map(table => {
@@ -58,7 +70,7 @@ function placeRank(placement: Placement, cards: readonly string[], rank: number)
     later,
   )
   placed.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-  let cursor = 0
+  let cursor = top
   const occupied: [number, number][] = []
   for (const card of placed) {
     const y = Number.isNaN(card.desired) ? cursor : Math.max(cursor, card.desired)
@@ -72,6 +84,16 @@ function placeRank(placement: Placement, cards: readonly string[], rank: number)
 /** A link crossing this rank takes the nearest free run: above the cards, between two, or below. */
 function slotCrossings(placement: Placement, crossing: readonly SchemaLink[], rank: number, occupied: [number, number][]) {
   const {waypoint} = schemaMetrics
+  if (placement.crossings === 'above') {
+    // In the band above the cards, in the order the routes arrive, so they don't cross each other there.
+    crossing
+      .map(link => ({link, desired: previousY(placement, link, rank)}))
+      .toSorted((a, b) => a.desired - b.desired || compareIds(a.link.key, b.link.key))
+      .forEach(({link}, index) => {
+        placement.waypoints.set(link.key, [...(placement.waypoints.get(link.key) ?? []), {rank, y: (index + slotMiddle) * waypoint}])
+      })
+    return
+  }
   const passing = crossing
     .map(link => ({link, desired: previousY(placement, link, rank)}))
     .toSorted((a, b) => a.desired - b.desired || compareIds(a.link.key, b.link.key))
@@ -91,7 +113,13 @@ function slotCrossings(placement: Placement, crossing: readonly SchemaLink[], ra
   }
 }
 
-export function columnsLayout(model: SchemaModel, cardWidth: number, sizer: TextSizer, later?: ReadonlyMap<string, number>): SchemaLayout {
+export function columnsLayout(
+  model: SchemaModel,
+  cardWidth: number,
+  sizer: TextSizer,
+  later?: ReadonlyMap<string, number>,
+  policy: CrossingPolicy = 'nearest',
+): SchemaLayout {
   const {rankGap, waypoint} = schemaMetrics
   const geometry = rowGeometry(model, cardWidth, sizer)
   const ranks = orderRanks(model, later)
@@ -107,15 +135,17 @@ export function columnsLayout(model: SchemaModel, cardWidth: number, sizer: Text
   const waypoints: Waypoints = new Map()
   // Long links reserve a slot in every rank they cross, so they never pass through a card: from the dependent's rank to
   // the principal's, which is usually earlier, but later for a link running back (see `layerDepths`).
-  const crossings: {link: SchemaLink; rank: number}[] = []
+  const passing: {link: SchemaLink; rank: number}[] = []
   for (const link of model.links) {
     const [from, to] = [model.rank.get(link.dependent)!, model.rank.get(link.principal)!]
-    for (let rank = Math.min(from, to) + 1; rank < Math.max(from, to); rank++) crossings.push({link, rank})
+    for (let rank = Math.min(from, to) + 1; rank < Math.max(from, to); rank++) passing.push({link, rank})
   }
-  const placement: Placement = {model, geometry, cardWidth, later, tables, waypoints}
+  const placement: Placement = {model, geometry, cardWidth, later, tables, waypoints, crossings: policy}
   for (let rank = 0; rank < ranks.length; rank++) {
-    const occupied = placeRank(placement, ranks[rank]!, rank)
-    const crossing = crossings.filter(item => item.rank === rank).map(({link}) => link)
+    const crossing = passing.filter(item => item.rank === rank).map(({link}) => link)
+    // Above: the band of the rank's crossing links, and the clearance a card keeps from a link.
+    const band = policy === 'above' && crossing.length ? crossing.length * waypoint + schemaMetrics.clearance : 0
+    const occupied = placeRank(placement, ranks[rank]!, rank, band)
     slotCrossings(placement, crossing, rank, occupied)
   }
   // Runs above the first card may be negative; shift the whole layout so it starts at zero.

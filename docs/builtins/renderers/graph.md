@@ -372,11 +372,13 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   amber fill and edge. Rewired arrows appear twice—removed on the old route and
   added on the new one. Diff cards wrap text instead of truncating, and modified
   cards list up to three changed `data` fields inline (old value struck through,
-  then new value, using `null` when absent) before counting the rest. In
-  `infrastructure`, changed resource cards instead list attribute-level diffs
-  (down to paths like `properties.hardwareProfile.vmSize`), putting changes that
-  force replacement first and apply-time values last. Added badges appear in the
-  added color and removed badges are struck through.
+  then new value; a field only one side has shows only its value, marked new
+  where it was added and struck through where it was removed) before counting
+  the rest. In `infrastructure`, changed resource cards instead list
+  attribute-level diffs (down to paths like
+  `properties.hardwareProfile.vmSize`), putting changes that force replacement
+  first and apply-time values last. Added badges appear in the added color and
+  removed badges are struck through.
 
 Change marks follow the host's highlighting toggle, so Before, After, and
 unhighlighted views render plain.

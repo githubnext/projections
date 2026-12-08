@@ -41,6 +41,16 @@ export function changesScope(model: ComparisonModel | undefined, filter: FilterP
 }
 
 /**
+ * The no-change rule: whether the host shows the Changes scope of a comparison without changes, which leaves nothing
+ * to lay out. A kit renderer then draws the no-change state (`NoChanges`: "No schema changes") in place of its picture,
+ * rather than every item as if it were context; All still draws every item. A comparison's changes are its rows whose
+ * status or identity changed (`isScopeChange`), so one whose values only varied within tolerance has none.
+ */
+export function showsNoChanges(model: ComparisonModel | undefined, filter: FilterPayload | undefined): boolean {
+  return model?.mode === 'comparison' && filter?.changesOnly === true && ![...model.entities, ...model.relationships].some(isScopeChange)
+}
+
+/**
  * The Changes scope as a kit renderer receives it (`RendererProps.scope`): what it shows, every item's model, and a way
  * to show more of it.
  */

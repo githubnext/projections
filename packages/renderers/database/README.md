@@ -64,12 +64,20 @@ Tables rank from referenced (principal) tables on the left to dependent tables
 on the right, and each foreign key links its dependent row to the principal row,
 routed around any card it would cross. When the ranks don't fit the frame's
 width, cards stack in one column and links run in lanes along the left gutter.
-The schema, with its keys and indexes, opens fitted to the frame (scaled down to
-fit both dimensions) and centred, unless that draws its text below the kit's 8
-px opening floor: then it opens at the floor on its top row of tables (the kit's
-`contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
-on its first change, an item the host focuses (`--entity`) centred, and scrolls.
-Zoom in enlarges it and Fit to view returns to all of it.
+When the lanes would be wider than the cards (a large schema's lanes, one for
+each foreign key whose span overlaps another's, can outgrow any frame), the
+ranks wrap instead: each rank's cards fill columns of one shared height, a tall
+rank continuing in the next column, so the schema becomes a grid of about a
+desktop stage's proportions (16:10) rather than one tall column; a link crossing
+a column there runs in a band above its cards, and a comparison's stages keep
+every card in its column, so no link sweeps behind a card that moves. The
+layout's rules are `layoutPlan` in `src/layout-plan.ts`. The schema, with its
+keys and indexes, opens fitted to the frame (scaled down to fit both dimensions)
+and centred, unless that draws its text below the kit's 8 px opening floor: then
+it opens at the floor on its top row of tables (the kit's `contentStart`, so a
+stack's gutter of link lanes can't fill the view), a diff on its first change,
+an item the host focuses (`--entity`) centred, and scrolls. Zoom in enlarges it
+and Fit to view returns to all of it.
 
 ## Comparisons
 
@@ -85,6 +93,10 @@ column that becomes a foreign key) fades out, lets its neighbours close and open
 the gap, and fades in at its new place rather than sliding through them. Links
 never outlast their cards or rows. A column's label and type switch halfway
 through its own step.
+
+In the Changes scope, a comparison with no changes draws a short "No schema
+changes" state, as every kit renderer does in that case, rather than the whole
+schema; All draws the whole schema.
 
 Change status is text in reserved space, never color alone, reserved at all
 times so nothing moves when it appears: each table header ends in a status cell

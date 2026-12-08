@@ -48,7 +48,6 @@ const budgets = [
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
-    'diff-neutral': "In the diff, Table000's unchanged Notes column is drawn in the muted colour, not as an unchanged comparison draws it.",
   },
 }
 

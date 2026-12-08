@@ -42,6 +42,20 @@ for (const {key} of scenarios) {
     for (const colorMode of ['light', 'dark'] as const) {
       const stage = await openStage(page, harnessInspector(), {scenario: key, progress: 1, comparisonMode: 'diff', colorMode})
       await stage.measure('settle')
+      // At the content's own size: a view opened at the text floor (a large schema) draws its frames scaled down, and a
+      // border rasterized at a fractional device width thins round any curve in WebKit, however the frame is built.
+      const scaled = await stage.frame.locator('body').evaluate(body => {
+        let found = 0
+        for (const element of body.querySelectorAll<HTMLElement>('*')) {
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform)
+          if (matrix.is2D && matrix.b === 0 && matrix.c === 0 && matrix.a === matrix.d && matrix.a !== 1) {
+            element.style.transform = `translate(${matrix.e}px, ${matrix.f}px)`
+            found++
+          }
+        }
+        return found
+      })
+      if (scaled) await stage.measure('settle')
       if (colorMode === 'light') {
         failures.push(
           ...(await stage.frame.locator('body').evaluate(body => {

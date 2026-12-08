@@ -1,8 +1,9 @@
-import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent} from 'react'
+import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
-import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {AbsentDomain} from '../absent.js'
+import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
@@ -37,6 +38,7 @@ import {
   useStepsReport,
 } from './reports.js'
 import {focusedIds, focusRequest} from '../../focus.js'
+import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {useScopeContextReport, useScopeView} from './scope.js'
@@ -103,14 +105,22 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
-  const declareNouns = useSummaryReport(client, init, options, onError, {
+  // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
+  // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
+  const documentNouns = useMemo((): SummaryNouns | undefined => {
+    // Only from the document `init` names: a reused frame's new `init` arrives a render before its model.
+    if (!options.nounsOf || !init || !resolved || model?.init !== init) return options.nouns
+    return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
+  }, [options, init, resolved, model, controls])
+  const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
+  const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {
     model: model && model.init === init ? model.model : undefined,
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
   // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
   const definitionKinds = init?.projection.kinds
-  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, options.nouns), [definitionKinds, options.nouns])
+  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
   // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
   const touched = useMemo(() => {
     const rows = new Set<string>()
@@ -182,6 +192,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     (init?.mode === 'extraction' || held !== undefined) &&
     sideAbsent(presence, absentSide)
 
+  // The Changes scope of a comparison without changes says so (`showsNoChanges`) rather than drawing nothing.
+  const unchanged = showsNoChanges(resolved, filter)
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
@@ -195,6 +208,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       return (
         <FrameFill value={fill}>
           <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+        </FrameFill>
+      )
+    }
+    if (unchanged) {
+      return (
+        <FrameFill value={fill}>
+          <StatePane>
+            <NoChanges noun={options.subjectNoun} />
+          </StatePane>
         </FrameFill>
       )
     }
@@ -293,13 +315,25 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
 }
 
-/** The height an absent revision's state asks a host that sizes its frame to the content for, CSS px. */
-const absentHeight = 320
+/**
+ * The height a state drawn in place of the renderer (an absent revision's, or a comparison's without changes) asks a
+ * host that sizes its frame to the content for, CSS px.
+ */
+const stateHeight = 320
 
-/** An absent revision's state, filling the frame so it sits centred in a pane as tall as the other. */
+/** A state drawn in place of the renderer, filling the frame so it sits centred in a pane as tall as the other. */
+function StatePane({children}: {children: ReactNode}) {
+  useFrameFill(stateHeight)
+  return children
+}
+
+/** An absent revision's state (`StatePane`). */
 function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
-  useFrameFill(absentHeight)
-  return <AbsentDomain {...props} />
+  return (
+    <StatePane>
+      <AbsentDomain {...props} />
+    </StatePane>
+  )
 }
 
 function Failure({title, message}: {title: string; message: string}) {

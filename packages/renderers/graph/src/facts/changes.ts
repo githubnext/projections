@@ -1,7 +1,7 @@
 // What a modified card lists of its data changes in the diff.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldLines, formatValue, leafChanges, type FieldLine} from '@githubnext/projections-renderer-kit'
+import {fieldLine, fieldLines, formatValue, leafChanges, type FieldLine} from '@githubnext/projections-renderer-kit'
 import {compactNumbers} from './numbers.js'
 
 const isRecord = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,10 +33,11 @@ export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] 
   const lines = fieldLines(row, {exclude: shown})
   const bulky = (line: FieldLine) => [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
   // A number of a thousand or more reads compactly, as precisely as it takes to tell its two values apart.
-  const large = (text: string) => /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000
+  const large = (text: string | undefined): text is string =>
+    text !== undefined && /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000
   const numbers = (line: FieldLine) => {
     const compact = compactNumbers([line.before, line.after].filter(large).map(Number), locale)
-    const number = (text: string) => (large(text) ? compact(Number(text)) : text)
+    const number = (text: string | undefined) => (large(text) ? compact(Number(text)) : text)
     return {before: number(line.before), after: number(line.after)}
   }
   const places = (line: FieldLine) => {
@@ -52,7 +53,7 @@ export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] 
     .filter(line => !bulky(line))
     .flatMap((line): FieldLine[] => {
       const changed = places(line)
-      if (changed) return changed.map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
+      if (changed) return changed.map(change => fieldLine(change.key, change.before, change.after))
       return [{...line, key: fieldWords(line.key), ...numbers(line), prose: true}]
     })
   const objects = lines.filter(bulky)

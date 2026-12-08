@@ -165,6 +165,11 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     let authored: Vec<&Value> = definitions.iter().collect();
     // What each revision a sweep or comparison reads installs, rather than what the working tree has installed.
     let committed = committed::Committed::head(runner, root);
+    let listing = Listing {
+        files: &files,
+        subjects: &subjects,
+        every: &every,
+    };
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -243,21 +248,12 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         rust::document_as_docs_rs(&mut definition, id, root);
         aspire::scope(&mut definition, id, root, &files, &matched);
         let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed, adopted);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(
-                &mut definition,
-                id,
-                root,
-                &django::Listing {
-                    files: &files,
-                    subjects: &subjects,
-                    every: &every,
-                },
-            ),
+            django::prepare(&mut definition, id, root, &listing),
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
@@ -285,16 +281,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         }
     }
     specific.extend(general);
-    django::named(
-        &mut specific,
-        ids,
-        root,
-        &django::Listing {
-            files: &files,
-            subjects: &subjects,
-            every: &every,
-        },
-    );
+    django::named(&mut specific, ids, root, &listing);
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
@@ -304,6 +291,15 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     timeouts::annotate(&mut specific, &definitions);
     hints::hint(&mut specific);
     Ok(specific)
+}
+
+/// The project's files, as explore lists them: outside ignored directories and those `.gitattributes` marks
+/// (`files`); outside ignored directories and vendored ones, generated ones included (`subjects`); and every one
+/// (`every`). Each is sorted.
+pub(super) struct Listing<'a> {
+    pub(super) files: &'a [String],
+    pub(super) subjects: &'a [String],
+    pub(super) every: &'a [String],
 }
 
 fn candidate(descriptor: &Value, id: &str, basis: Value, adopted: Option<&str>, definition: Value) -> Value {

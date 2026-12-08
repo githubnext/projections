@@ -14,6 +14,7 @@ use std::path::Path;
 use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
+mod builds;
 mod bundle;
 mod choice;
 mod entries;
@@ -23,15 +24,20 @@ mod imports;
 mod install;
 mod plan;
 pub(super) mod prepare;
+mod reader;
+mod runtime;
 
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
 mod versions;
 
+pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
+pub(super) use imports::Reader;
 use imports::{placeholder_module, unbuilt, workspace_packages};
 pub(super) use install::{install_command, installed};
 use plan::{Package, Program, plan, timeout};
+pub(super) use runtime::Mode;
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -139,7 +145,7 @@ fn packages(
                 )
             };
             let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
-                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported)
+                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported, Reader::Compiler)
             };
             let program = Program {
                 listed: &tracked_listed,

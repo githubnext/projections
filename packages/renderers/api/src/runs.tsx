@@ -22,14 +22,17 @@ export const segmentElement = (segment: Segment, index: number, segments: readon
 /**
  * Runs that wrap first between parameters (`parameterBreaks`): each part between break points is one unit, which moves
  * to the next line whole, and wraps inside only when it alone is too long, where the kit's `BreakableText` breaks it.
- * Runs with no break point are drawn as they are.
+ * Between two parts is the space or line break they were cut at, so the next overload still starts its own line. Runs
+ * with no break point are drawn as they are.
  */
 function Parts<T extends {text: string}>({runs, draw}: {runs: readonly T[]; draw: (runs: readonly T[]) => ReactNode}) {
-  const breaks = parameterBreaks(runs.map(run => run.text).join(''))
+  const text = runs.map(run => run.text).join('')
+  const breaks = parameterBreaks(text)
   if (!breaks.length) return draw(runs)
+  const separators = breaks.map(at => text.charAt(at))
   return keyed(partsAt(runs, breaks), part => part.map(run => run.text).join('')).map(([key, part], index) => (
     <Fragment key={key}>
-      {index > 0 && ' '}
+      {index > 0 && separators[index - 1]}
       <span className="api-part">{draw(part)}</span>
     </Fragment>
   ))

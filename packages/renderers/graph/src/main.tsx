@@ -6,7 +6,6 @@ import {
   graphCanvasControls,
   graphCanvasPace,
   mountRenderer,
-  useSummaryNouns,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
@@ -25,8 +24,8 @@ import {dependents} from './infrastructure/dependents.js'
 import {infrastructureFacts} from './infrastructure/facts.js'
 import {DependencyGraph} from './dependencies/view.js'
 import {dependencyContext} from './dependencies/scope.js'
-import {ArchitectureRenderer} from './architecture/view.js'
-import {dependencyFacts} from './dependencies/facts.js'
+import {ArchitectureRenderer, architectureNouns} from './architecture/view.js'
+import {dependencyFacts, dependencyNouns} from './dependencies/facts.js'
 import {accepts} from './accepts.js'
 import {graphNouns} from './nouns.js'
 import {FactGraph} from './fact-graph.js'
@@ -82,11 +81,6 @@ function InfrastructureRenderer(props: RendererProps) {
     },
     [comparing],
   )
-  // The host's summary bar counts the resources and states the plan: how many each planned action touches.
-  useSummaryNouns(
-    props.declareNouns,
-    useMemo(() => ({...infrastructureNouns, ...boundaryNouns(model, boundaryKinds)}), [model]),
-  )
   const focus = useMemo(() => {
     if (props.controls.dependents === false || !selectedId) return undefined
     const row = model.entities.find(entity => entity.id === selectedId)
@@ -139,6 +133,19 @@ function graphFacts({model, rendererName, controls}: SummaryFactContext) {
   return unknownIconFacts(model, controls.icon)
 }
 
+/**
+ * The summary bar's words, by renderer, from the whole document (the Changes scope lays out only part of it, and the
+ * Changes scope of a comparison without changes draws no picture): a dependency graph's packages and projects, an
+ * architecture's components and an infrastructure's resources, without the kinds drawn only as boundaries; the other
+ * graphs' kinds as `graphNouns` words them.
+ */
+function graphNounsOf({model, rendererName}: SummaryFactContext): SummaryNouns {
+  if (rendererName === 'dependencies') return dependencyNouns(model)
+  if (rendererName === 'architecture') return architectureNouns(model)
+  if (rendererName === 'infrastructure') return {...infrastructureNouns, ...boundaryNouns(model, boundaryKinds)}
+  return graphNouns
+}
+
 mountRenderer(GraphRenderer, {
   name: 'graph',
   // The Changes scope lays out only the changes and their context: the rest takes no room. A dependency graph keeps each
@@ -151,5 +158,6 @@ mountRenderer(GraphRenderer, {
   capabilities: {changeHighlighting: 'supported', pace: graphCanvasPace, comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   controls: graphCanvasControls,
   nouns: graphNouns,
+  nounsOf: graphNounsOf,
   facts: graphFacts,
 })

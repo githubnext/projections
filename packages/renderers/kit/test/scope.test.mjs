@@ -11,6 +11,7 @@ import {
   partOwners,
   placingContext,
   scopedModel,
+  showsNoChanges,
 } from '../dist/index.js'
 import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
 
@@ -337,4 +338,14 @@ test("what a subset draws beyond the scope follows its parts: kept whole they ar
     ),
     [],
   )
+})
+
+test('the Changes scope of a comparison without changes draws the no-change state; All, or any change, draws the picture', () => {
+  const same = comparisonModel(schemaBefore, schemaBefore, {protocolVersion: 0, changes: [], steps: []})
+  const changes = {query: '', changesOnly: true, ids: null, scope: []}
+  assert.equal(showsNoChanges(same, changes), true)
+  assert.equal(showsNoChanges(same, {...changes, changesOnly: false, scope: null}), false)
+  assert.equal(showsNoChanges(same, undefined), false)
+  assert.equal(showsNoChanges(schemaModel, changes), false)
+  assert.equal(showsNoChanges(extractionModel(schemaBefore), changes), false)
 })

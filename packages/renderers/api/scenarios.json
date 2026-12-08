@@ -200,6 +200,79 @@
       }
     },
     {
+      "id": "signature-insertions",
+      "title": "Signatures gaining a short run",
+      "description": "Parameters whose alias lists gain one alias at the end, in the middle and at the start, a function of two overloads, one per line, that gains a parameter in each, and unchanged functions of two and three overloads. Every signature reads in source order with each insertion in place, and every row is as tall as its signature: a first part fills its first line, and each overload starts its own line.",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "make_model",
+            "kind": "function",
+            "label": "make_model",
+            "data": {
+              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: None = None, module: str = __name__, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, **fields: Any) -> type[T]"
+            }
+          },
+          {
+            "id": "private_attr",
+            "kind": "function",
+            "label": "private_attr",
+            "data": {
+              "signature": "def private_attr(default: T, *, init: Literal[False]=False) -> T\ndef private_attr(*, factory: Callable[[], T] | Callable[[dict[str, Any]], T], init: Literal[False]=False) -> T\ndef private_attr(*, init: Literal[False]=False) -> Any"
+            }
+          },
+          {
+            "id": "validated",
+            "kind": "function",
+            "label": "validated",
+            "data": {
+              "signature": "def validated(*, config: Config | None=None, check_return: bool=False) -> Callable[[F], F]\ndef validated(func: F, /) -> F"
+            }
+          },
+          {"id": "Item.-End", "kind": "parameter", "label": "-End", "data": {"signature": "-End <switch> · alias s"}},
+          {"id": "Item.-Middle", "kind": "parameter", "label": "-Middle", "data": {"signature": "-Middle <switch> · alias s, t"}},
+          {"id": "Item.-Start", "kind": "parameter", "label": "-Start", "data": {"signature": "-Start <switch> · alias s"}}
+        ],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "make_model",
+            "kind": "function",
+            "label": "make_model",
+            "data": {
+              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: None = None, module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[T]"
+            }
+          },
+          {
+            "id": "private_attr",
+            "kind": "function",
+            "label": "private_attr",
+            "data": {
+              "signature": "def private_attr(default: T, *, init: Literal[False]=False) -> T\ndef private_attr(*, factory: Callable[[], T] | Callable[[dict[str, Any]], T], init: Literal[False]=False) -> T\ndef private_attr(*, init: Literal[False]=False) -> Any"
+            }
+          },
+          {
+            "id": "validated",
+            "kind": "function",
+            "label": "validated",
+            "data": {
+              "signature": "def validated(*, config: Config | None=None, check_return: bool=False) -> Callable[[F], F]\ndef validated(func: F, /) -> F"
+            }
+          },
+          {"id": "Item.-End", "kind": "parameter", "label": "-End", "data": {"signature": "-End <switch> · alias s, r"}},
+          {"id": "Item.-Middle", "kind": "parameter", "label": "-Middle", "data": {"signature": "-Middle <switch> · alias s, r, t"}},
+          {"id": "Item.-Start", "kind": "parameter", "label": "-Start", "data": {"signature": "-Start <switch> · alias r, s"}}
+        ],
+        "relationships": []
+      }
+    },
+    {
       "id": "long-operations",
       "title": "Operations whose filters wrap",
       "description": "List operations that take three dozen filters each, so their signatures wrap onto several lines before their response, beside short retrieve operations: each changes its count of lookups, and half gain a filter. Every row is as tall as its signature.",

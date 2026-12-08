@@ -3,11 +3,18 @@
 //! default, else the repository's root), so an application in a workspace package (`server/src/main.ts`) whose
 //! TypeScript is installed there, and not at the root, needs `inputs.entry` set to be found at all: until it is, the
 //! proposal needs that configuration, and judges what is installed by the application's package, not the root.
+//!
+//! Loading the application imports the repository's own packages as Node resolves them, through their `package.json`
+//! entry points: one whose entry point is build output that isn't committed needs building first at every revision,
+//! which the build need rule `typescript-public-api` proposals use too says, judged by what the loader loads
+//! ([`root`]).
 
 use serde_json::{Value, json};
 
 use super::committed::{Committed, EVERY_REVISION, Fit};
 use std::path::Path;
+
+mod root;
 
 pub(super) const EXTRACTOR: &str = "nestjs-di";
 
@@ -42,7 +49,7 @@ pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: 
 }
 
 /// Prepares the `nestjs-di` `definition` (the extractor `id`) for the project in the repository at `root`, whose
-/// `files` hold the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
+/// files `listing` lists, among them the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
 /// `src/main.ts` that calls `NestFactory`, and returns what the proposal needs. The `adopted` definition's own
 /// `inputs.module` or `inputs.entry`, when it has one, names the application instead, and its `inputs.snapshot` needs
 /// nothing installed. `None` for another extractor.
@@ -50,7 +57,7 @@ pub(super) fn prepare(
     definition: &mut Value,
     id: &str,
     root: &Path,
-    files: &[String],
+    listing: &super::Listing,
     matched: &[(&str, &String)],
     committed: &Committed,
     adopted: Option<&Value>,
@@ -58,6 +65,7 @@ pub(super) fn prepare(
     if id != EXTRACTOR {
         return None;
     }
+    let files = listing.files;
     let inputs = adopted.map(|adopted| &adopted["inputs"]);
     if inputs.is_some_and(|inputs| inputs.get("snapshot").is_some()) {
         return Some(Vec::new());
@@ -111,6 +119,15 @@ pub(super) fn prepare(
     needs.extend(super::typescript::installed(&project, start, committed));
     if let Some(application) = application {
         needs.extend(core(&project, application, committed));
+        needs.extend(root::unbuilt(
+            &project,
+            files,
+            listing.every,
+            application,
+            entry.as_deref(),
+            matched,
+            inputs,
+        ));
     }
     Some(needs)
 }
@@ -234,319 +251,4 @@ fn core_here(project: &Path, directory: &str, older: impl Fn((u32, u32)) -> bool
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_project_that_uses_nest_is_proposed() {
-        let root = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-        // An Angular client's `@NgModule`s.
-        write("client/package.json", r#"{"dependencies": {"@angular/core": "^20.0.0"}}"#);
-        write(
-            "client/src/app/app.module.ts",
-            "import {NgModule} from '@angular/core'\n@NgModule({})\nexport class AppModule {}\n",
-        );
-        let mut files: Vec<String> = ["client/package.json", "client/src/app/app.module.ts"].map(str::to_owned).into();
-        let module = files[1].clone();
-        let matched = vec![("**/*.module.ts", &module)];
-        assert!(excluded(EXTRACTOR, root.path(), &files, &matched));
-        assert!(!excluded("typescript-public-api", root.path(), &files, &matched));
-        // A package that depends on Nest proposes it, as does a bootstrap file without one (a vendored install).
-        write("server/package.json", r#"{"devDependencies": {"@nestjs/core": "^11.0.0"}}"#);
-        files.push("server/package.json".to_owned());
-        assert!(!excluded(EXTRACTOR, root.path(), &files, &matched));
-        files.pop();
-        write("client/src/main.ts", "NestFactory.create(AppModule)\n");
-        files.push("client/src/main.ts".to_owned());
-        assert!(!excluded(EXTRACTOR, root.path(), &files, &matched));
-    }
-
-    #[test]
-    fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {
-        let root = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-        write("package.json", r#"{"name": "repo", "private": true}"#);
-        write("pnpm-lock.yaml", "");
-        write("server/package.json", r#"{"name": "server"}"#);
-        write(
-            "server/src/main.ts",
-            "import {NestFactory} from '@nestjs/core'\nimport {AppModule} from './app.module'\nNestFactory.create(AppModule)\n",
-        );
-        write("server/src/app.module.ts", "export class AppModule {}");
-        write("server/src/users/users.module.ts", "export class UsersModule {}");
-        write("server/src/main.spec.ts", "NestFactory.create(AppModule)");
-        let files: Vec<String> = [
-            "package.json",
-            "server/package.json",
-            "server/src/main.ts",
-            "server/src/main.spec.ts",
-            "server/src/app.module.ts",
-            "server/src/users/users.module.ts",
-        ]
-        .map(str::to_owned)
-        .into();
-        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[4]), ("**/*.module.ts", &files[5])];
-        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        // Nothing is installed: the proposal needs TypeScript and NestJS, each from the server package.
-        let needs = prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(root.path()),
-            None,
-        )
-        .unwrap();
-        assert_eq!(definition["inputs"]["entry"], "server/src/main.ts");
-        let messages: Vec<&str> = needs.iter().map(|need| need["message"].as_str().unwrap()).collect();
-        assert_eq!(
-            messages,
-            [
-                "the repository's own TypeScript isn't installed: run pnpm install",
-                "the application's own @nestjs/core isn't installed: run pnpm install"
-            ]
-        );
-        // TypeScript and NestJS installed in the workspace package, not at the root, are found there.
-        write(
-            "server/node_modules/typescript/package.json",
-            r#"{"name": "typescript", "version": "5.9.3"}"#,
-        );
-        write(
-            "server/node_modules/@nestjs/core/package.json",
-            r#"{"name": "@nestjs/core", "version": "10.4.0"}"#,
-        );
-        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        assert_eq!(
-            prepare(
-                &mut definition,
-                EXTRACTOR,
-                root.path(),
-                &files,
-                &matched,
-                &Committed::working_tree(root.path()),
-                None
-            )
-            .unwrap(),
-            Vec::<Value>::new()
-        );
-        // Upgraded only in the working tree, it is still too old at every revision that installs what the last commit
-        // declares.
-        let commit = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(commit.path().join("server")).unwrap();
-        std::fs::write(
-            commit.path().join("server/package.json"),
-            r#"{"dependencies": {"@nestjs/core": "^8.4.7", "typescript": "^5.9.3"}}"#,
-        )
-        .unwrap();
-        let needs = prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(commit.path()),
-            None,
-        )
-        .unwrap();
-        assert_eq!(
-            needs,
-            [json!({"kind": "install", "message": format!(
-                "the application's @nestjs/core is ^8.4.7 in server/package.json, older than 9.3, which has the preview mode the extractor reads: upgrade it (upgraded only in this working tree: {})",
-                super::super::committed::EVERY_REVISION)})]
-        );
-        // Installed only in the working tree, while the last commit's lockfile has none, every revision lacks it.
-        std::fs::write(
-            commit.path().join("server/pnpm-lock.yaml"),
-            "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies: {}\n",
-        )
-        .unwrap();
-        let needs = prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(commit.path()),
-            None,
-        )
-        .unwrap();
-        let messages: Vec<&str> = needs.iter().map(|need| need["message"].as_str().unwrap()).collect();
-        assert!(
-            messages.iter().any(|message| message.starts_with(
-                "the application's own @nestjs/core isn't in server/pnpm-lock.yaml: add it (installed only in this working tree: "
-            )),
-            "{messages:?}"
-        );
-        // A NestJS too old for preview mode is a need.
-        write(
-            "server/node_modules/@nestjs/core/package.json",
-            r#"{"name": "@nestjs/core", "version": "8.4.7"}"#,
-        );
-        let needs = prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(root.path()),
-            None,
-        )
-        .unwrap();
-        assert!(needs[0]["message"].as_str().unwrap().contains("older than 9.3"), "{needs:?}");
-        // Two bootstrap files need configuration.
-        write("server/src/worker.ts", "NestFactory.createMicroservice(AppModule)");
-        let files: Vec<String> = files.iter().cloned().chain(["server/src/worker.ts".to_owned()]).collect();
-        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[4])];
-        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        let needs = prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(root.path()),
-            None,
-        )
-        .unwrap();
-        assert!(definition["inputs"].get("entry").is_none());
-        assert_eq!(needs[0]["kind"], "configuration");
-        assert!(
-            needs[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("server/src/main.ts, server/src/worker.ts"),
-            "{needs:?}"
-        );
-        assert!(
-            prepare(
-                &mut definition,
-                "spring-di",
-                root.path(),
-                &files,
-                &matched,
-                &Committed::working_tree(root.path()),
-                None
-            )
-            .is_none()
-        );
-        // A bootstrap file at the root is found from a module below it.
-        write("main.ts", "NestFactory.create(AppModule)");
-        let files: Vec<String> = ["main.ts".to_owned(), "app/app.module.ts".to_owned()].into();
-        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[1])];
-        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        prepare(
-            &mut definition,
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &Committed::working_tree(root.path()),
-            None,
-        )
-        .unwrap();
-        assert_eq!(definition["inputs"]["entry"], "main.ts");
-    }
-
-    #[test]
-    fn an_application_whose_bootstrap_files_are_beside_its_modules_is_judged_by_its_package() {
-        let root = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-        // A workspace whose server runs as native ES modules, bootstraps from a directory beside its modules, and has
-        // TypeScript and NestJS installed only in its own package.
-        write("package.json", r#"{"name": "repo", "private": true}"#);
-        write("pnpm-lock.yaml", "");
-        write("server/package.json", r#"{"name": "server", "type": "module"}"#);
-        write(
-            "server/node_modules/typescript/package.json",
-            r#"{"name": "typescript", "version": "6.0.2"}"#,
-        );
-        write(
-            "server/node_modules/@nestjs/core/package.json",
-            r#"{"name": "@nestjs/core", "version": "12.0.0"}"#,
-        );
-        write("server/src/workers/api.ts", "await NestFactory.create(ApiModule)");
-        write(
-            "server/src/workers/microservices.ts",
-            "await NestFactory.createApplicationContext(AppModule)",
-        );
-        let files: Vec<String> = [
-            "package.json",
-            "server/package.json",
-            "server/src/app.module.ts",
-            "server/src/workers/api.ts",
-            "server/src/workers/microservices.ts",
-        ]
-        .map(str::to_owned)
-        .into();
-        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[2])];
-        let template = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
-        let committed = Committed::working_tree(root.path());
-        let mut definition = template.clone();
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched, &committed, None).unwrap();
-        // Only the configuration: no TypeScript install at the root, which none would put there, and nothing about ES
-        // modules, which load as they run.
-        assert_eq!(
-            needs,
-            [json!({"kind": "configuration", "message":
-                "several files call NestFactory (server/src/workers/api.ts, server/src/workers/microservices.ts): set inputs.entry to the application's main file"})]
-        );
-        // Adopted with its entry, it needs nothing.
-        let adopted = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "inputs": {"entry": "server/src/workers/api.ts"}});
-        let needs = prepare(
-            &mut template.clone(),
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &committed,
-            Some(&adopted),
-        );
-        assert_eq!(needs.unwrap(), Vec::<Value>::new());
-        // What its package lacks is a need, wherever the configuration points.
-        std::fs::remove_dir_all(root.path().join("server/node_modules/typescript")).unwrap();
-        let needs = prepare(&mut template.clone(), EXTRACTOR, root.path(), &files, &matched, &committed, None).unwrap();
-        assert_eq!(needs.len(), 2, "{needs:?}");
-        assert_eq!(
-            needs[1]["message"],
-            "the repository's own TypeScript isn't installed: run pnpm install"
-        );
-        let module = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "inputs": {"module": "server/src/app.module.ts#AppModule"}});
-        let needs = prepare(
-            &mut template.clone(),
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &committed,
-            Some(&module),
-        )
-        .unwrap();
-        assert_eq!(needs.len(), 1, "{needs:?}");
-        // A snapshot runs nothing.
-        let snapshot = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "inputs": {"snapshot": "nestjs.json"}});
-        let needs = prepare(
-            &mut template.clone(),
-            EXTRACTOR,
-            root.path(),
-            &files,
-            &matched,
-            &committed,
-            Some(&snapshot),
-        );
-        assert_eq!(needs.unwrap(), Vec::<Value>::new());
-    }
-}
+mod tests;

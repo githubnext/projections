@@ -1,0 +1,56 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "client",
+      "kind": "package",
+      "label": "client"
+    },
+    {
+      "id": "httpLink",
+      "kind": "link",
+      "label": "httpLink",
+      "data": {
+        "transport": "fetch"
+      }
+    },
+    {
+      "id": "wsLink",
+      "kind": "link",
+      "label": "wsLink",
+      "data": {
+        "transport": "websocket",
+        "deprecated": true
+      }
+    },
+    {
+      "id": "localLink",
+      "kind": "link",
+      "label": "localLink",
+      "data": {
+        "transport": "in-process"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "client->httpLink",
+      "kind": "uses",
+      "from": "client",
+      "to": "httpLink"
+    },
+    {
+      "id": "client->wsLink",
+      "kind": "uses",
+      "from": "client",
+      "to": "wsLink"
+    },
+    {
+      "id": "client->localLink",
+      "kind": "uses",
+      "from": "client",
+      "to": "localLink"
+    }
+  ]
+}

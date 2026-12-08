@@ -86,6 +86,13 @@
       "description": "A test job whose matrix crosses two operating systems with two Node.js versions, and whose include entry adds an experimental Node.js 24 run on Linux beside the grid; checkout moves to v5 and the runs stay the same.",
       "before": "../../extractors/github-actions-jobs/tests/fixtures/include/before.expected.json",
       "after": "../../extractors/github-actions-jobs/tests/fixtures/include/after.expected.json"
+    },
+    {
+      "id": "publish",
+      "title": "Publish on a release instead of a tag push",
+      "description": "A publish workflow stops starting on a push of a version tag under the crate paths and starts when a release is published instead. The push event leaves with its tags and paths filters, struck through as removed with it; the release event arrives with its types filter, marked as added with it.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/publish/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/publish/after.expected.json"
     }
   ]
 }

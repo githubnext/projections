@@ -2,7 +2,7 @@
 // its inputs do, the interaction reducer, the selection helpers and the status events.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {subjectRows} from '../dist/index.js'
+import {scopeChoice, subjectRows} from '../dist/index.js'
 import {createRowFilter} from '../dist/projection/filtering.js'
 import {createRendererPayloads} from '../dist/projection/payloads.js'
 import {initialInteraction, interaction} from '../dist/projection/interaction.js'
@@ -49,6 +49,24 @@ test('the row filter keeps its result while its inputs are the same, and recompu
   const changes = select(rows, subject, filters({scope: 'changes', changesOnly: true}), summary)
   assert.equal(changes.filter.changesOnly, true)
   assert.equal(changes.counts.changes, 1)
+})
+
+test("an unchanged comparison's Changes scope shows nothing rather than every item, and says it hides them all", () => {
+  const same = {mode: 'comparison', before, after: before, comparison: {protocolVersion: 0, changes: [], steps: []}}
+  const sameRows = subjectRows(same)
+  const select = createRowFilter()
+  const changes = select(sameRows, same, filters({scope: 'changes', changesOnly: true}), summary)
+  assert.equal(changes.filter.changesOnly, true)
+  assert.deepEqual(changes.filter.scope, [])
+  assert.equal(changes.visibleRows.length, 0)
+  // Every item is left out, so the scope switch offers All, and Changes again from it.
+  assert.equal(changes.counts.hidden, 3)
+  assert.equal(scopeChoice({scope: 'changes', scopeCounts: changes.counts}).nothingHidden, false)
+  // All still shows every item.
+  const all = select(sameRows, same, filters(), summary)
+  assert.equal(all.filter.changesOnly, false)
+  assert.equal(all.visibleRows.length, 3)
+  assert.equal(scopeChoice({scope: 'all', scopeCounts: all.counts}).nothingHidden, false)
 })
 
 const options = (change = {}) => ({subject, projection: {id: 'p', title: 'P'}, ...change})

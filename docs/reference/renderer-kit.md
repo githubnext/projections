@@ -1666,6 +1666,7 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 | `before` | `before: unknown` | The field's value in Before; `undefined` when that version lacks the `data` field. |
 | `key` | `key: string` | `label`, `kind`, `confidence` or a `data` field's name. |
 | `source` | `source: "data" \| "entity"` | Whose field it is: the entity's own (`label`, `kind`, `confidence`) or one of its `data` fields. A `data` field may share an entity field's name (`data.label`), so read `source` with `key` to tell a renamed entity from a changed field. |
+| `status` | `status: FieldStatus` | Whether the field was added, removed or its value modified (see `fieldStatus`). |
 
 ### `fieldChanges`
 
@@ -1680,6 +1681,17 @@ entity's own fields by name, the rest `data` fields. Pass `data` instead to
 compare only those `data` fields, whatever their names, so a `data.label`
 is never read as the entity's label.
 
+### `fieldLine`
+
+```ts
+fieldLine(key: string, before: unknown, after: unknown): FieldLine
+```
+
+One field's change as a line (see `FieldLine`), the field presence rule applied (`fieldStatus`): a field only one
+revision has is added or removed, its one value written and the absent side `undefined`, and a list of strings,
+numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
+is modified, its two values written apart (`formatChange`) with the members its list gained and lost.
+
 ### `FieldLine`
 
 ```ts
@@ -1690,8 +1702,8 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `after: string` | The After value as written (`formatValue`): `null` when absent. |
-| `before` | `before: string` | The Before value as written (`formatValue`): `null` when absent. |
+| `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
+| `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -1705,12 +1717,56 @@ fieldLines(row: EntityChange<Entity>, options?: { exclude?: Array<string>; field
 ```
 
 Field changes between two versions as text lines (see `fieldChanges`),
-`data` fields only unless `fields` names others; values verbatim
-(`formatValue`), and a list of strings, numbers or booleans with the
-members it gained and lost (`listMembers`). Pass `object` to compare the fields of one object-valued
+`data` fields only unless `fields` names others, each one added, removed or
+modified (`fieldLine`): values verbatim (`formatValue`), and a list of
+strings, numbers or booleans with the members it gained and lost
+(`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
+
+### `fieldLineValues`
+
+```ts
+fieldLineValues(line: Pick<FieldLine, "after" | "before">): FieldLineValues
+```
+
+A line's values by how its field changed (see `FieldLineValues`), read from the sides it has.
+
+### `FieldLineValues`
+
+```ts
+type FieldLineValues = { after: string; before: string; status: "modified" } | { status: "added" | "removed"; value: string }
+```
+
+A line's values by how its field changed (`fieldStatus`): the one value an added or removed field has, or both.
+
+### `fieldLineWords`
+
+```ts
+fieldLineWords(line: FieldLine): string
+```
+
+A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
+`indirect true removed`; a summary line is its words alone.
+
+### `fieldStatus`
+
+```ts
+fieldStatus(before: unknown, after: unknown): FieldStatus
+```
+
+The field presence rule: a field only one revision has is an addition (only After has it) or a removal (only Before
+has it), never a value changed from or to `null`; a field both have whose value differs is `modified`. Absent is
+`undefined`. An extracted `null` is a value like any other, so `null` to `3` is a modification.
+
+### `FieldStatus`
+
+```ts
+type FieldStatus = "added" | "modified" | "removed"
+```
+
+How one field changed between two revisions (see `fieldStatus`).
 
 ### `fileCategory`
 
@@ -3144,7 +3200,7 @@ relationshipLines(row: { after?: Relationship | undefined; before?: Relationship
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
-then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatChange`: as JSON where two would read alike), and a list of
+then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
 a data field's change (a dependency labelled with its version range) is left to that field.
@@ -3548,6 +3604,17 @@ A scale over both revisions (`sharedScale`).
 |---|---|---|
 | `max` | `max: number` | The largest value either revision has; 0 when none is positive. |
 | `scale` | `scale: (value: number) => number` | A value as a fraction of `max`, 0 to 1 (0 when `max` is 0): a bar's length, a circle's area. |
+
+### `showsNoChanges`
+
+```ts
+showsNoChanges(model: ComparisonModel<Extraction> | undefined, filter: FilterPayload | undefined): boolean
+```
+
+The no-change rule: whether the host shows the Changes scope of a comparison without changes, which leaves nothing
+to lay out. A kit renderer then draws the no-change state (`NoChanges`: "No schema changes") in place of its picture,
+rather than every item as if it were context; All still draws every item. A comparison's changes are its rows whose
+status or identity changed (`isScopeChange`), so one whose values only varied within tolerance has none.
 
 ### `smootherstep`
 
@@ -4063,6 +4130,16 @@ A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (l
 `SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
 collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
 first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
+
+### `SummaryNounsOf`
+
+```ts
+type SummaryNounsOf = (context: SummaryFactContext) => SummaryNouns
+```
+
+A renderer's words for the host's summary bar computed from the document (`MountOptions.nounsOf`), as `SummaryFacts`
+are: from the whole model and the control values, whatever the Changes scope shows and whether the renderer's own
+picture is drawn (the Changes scope of a comparison without changes draws `NoChanges` instead).
 
 ### `summarySentence`
 
@@ -5460,10 +5537,11 @@ How `mountRenderer` connects a renderer component to its host.
 | `facts` | `facts?: SummaryFacts` | The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its own: what it would count goes here. |
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
-| `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
+| `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
+| `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
-| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
+| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes". |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
@@ -5487,6 +5565,17 @@ NameLine({ children, badges, className }: { badges?: ReactNode; children: ReactN
 One line holding a name and its change badges: the name takes the room
 left over and truncates with an ellipsis, while badges keep their full
 width on the same line, never wrapping below or clipping at the edge.
+
+### `NoChanges`
+
+```ts
+NoChanges({ noun }: { noun?: string | undefined }): Element
+```
+
+What a kit renderer draws in the Changes scope of a comparison without changes (`showsNoChanges`), in place of its
+picture. `noun` is what the projection describes (`MountOptions.subjectNoun`, for example `schema`): "No schema
+changes", "Both revisions present the same schema." Without a noun: "No changes", "Both revisions present the same
+items." It is neutral, as nothing changed; the host's All scope still draws every item.
 
 ### `Notice`
 
@@ -6301,7 +6390,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

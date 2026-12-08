@@ -295,6 +295,36 @@ test('with highlighting off the diff still marks a change, its hue faded to neut
   )
 })
 
+test('a removed trigger’s filters are removed with it, and an added one’s arrive with it, signed on the event alone', async () => {
+  const before = fixture('publish/before')
+  const after = fixture('publish/after')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const props = {
+    model,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    highlighting: 1,
+    emphasis: () => 1,
+    selectedId: null,
+    onSelect: () => undefined,
+    controls: {},
+  }
+  const frame = {props, side: 'diff', comparing: true, strength: () => 1}
+  const markup = renderToStaticMarkup(createElement(TriggerCard, {row: model.entities.find(item => item.id === 'trigger:on'), frame}))
+  const marked = tag => [...markup.matchAll(new RegExp(`<${tag} class="pk-value-mark"[^>]*>(.*?)</${tag}>`, 'gu'))].map(match => match[1])
+  // A mark's visible text: the runs between its tags, less the words said only to assistive technology.
+  const text = html =>
+    [...`${html}<`.matchAll(/>([^<]+)</gu)]
+      .map(match => match[1])
+      .filter(run => !/^(?:Removed|Added): $/u.test(run))
+      .join('')
+  assert.deepEqual(marked('del').map(text), ['−push', 'paths', 'crates/**', 'Cargo.toml', 'tags', 'v*'])
+  assert.deepEqual(marked('ins').map(text), ['+release', 'types', 'published'])
+  // Only the events carry a sign: their filters are drawn as their content, not as changes of their own.
+  assert.equal(markup.match(/pk-value-sign/gu)?.length, 2)
+})
+
 test('a matrix diff says in words which runs and values leave', async () => {
   const before = fixture('matrix/before')
   const after = fixture('matrix/after')

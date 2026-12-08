@@ -12,7 +12,8 @@ export function transitionText(before: string, after: string): string {
  * The value transition rule: a changed value, `old → new`, is one unit. A diff card sizes itself for the whole
  * transition beside its kind (see `diffCardText`), and sets it on one line wherever it fits `room` characters: beside
  * the kind, else on a line of its own, never broken at the arrow. Only a transition longer than a whole line of the
- * card wraps, its old value's lines and then its new value's after the arrow.
+ * card wraps, its old value's lines and then its new value's after the arrow. A field's change is measured the same way
+ * (`fieldValueLength`).
  */
 export function transitionOnOneLine(before: string, after: string, room: number): boolean {
   return transitionText(before, after).length <= room

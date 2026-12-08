@@ -1006,6 +1006,12 @@
           }
         ]
       }
+    },
+    {
+      "id": "large-schema",
+      "title": "A schema too large to stack",
+      "description": "One revision of a synthetic 34-table schema with 63 foreign keys, most to four hub tables (make-large-schema.mjs; --tables 100 draws a hundred-odd). Its ranks are too many for a desktop frame and its links need more lanes than a stack can give them beside a card, so the ranks wrap into a grid of about a desktop stage's proportions instead of one tall column.",
+      "extraction": "fixtures/large-schema.json"
     }
   ]
 }

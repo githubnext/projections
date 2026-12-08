@@ -57,6 +57,9 @@ const BROWSER_ONLY: [&str; 4] = [
     "WebAssemblyHostBuilder",
 ];
 
+/// The entry points of an application `dotnet-di` is detected by (its descriptor's `detects`), beside its project.
+const ENTRY_POINTS: [&str; 2] = ["Program.cs", "Startup.cs"];
+
 /// The candidates of the .NET extractor `descriptor`, from the detected files `matched` (pattern, file) among
 /// `files` in the project at `root`; `None` for any other extractor.
 pub(super) fn candidates(
@@ -156,7 +159,7 @@ fn words(name: &str) -> Vec<&str> {
 /// extractor can run on the host to capture its services. It composes one (`builds_host`), it isn't a harness that
 /// exercises other code (`harness`), and it doesn't run only in the browser (`browser_only`), where its host can't start.
 fn dotnet_di_can_run(root: &Path, file: &str, project: &str) -> bool {
-    !harness(project) && builds_host(root, file, project) && !browser_only(root, file, project)
+    !harness(project) && builds_host(root, file, project) && !browser_only(root, project)
 }
 
 /// Whether the entry point `file` builds a host or service collection, or its `project` references what one needs
@@ -165,10 +168,20 @@ fn builds_host(root: &Path, file: &str, project: &str) -> bool {
     says(root, file, &HOST_SOURCE) || says(root, project, &HOST_PROJECT)
 }
 
-/// Whether the entry point `file` or its `project` runs only in the browser (`BROWSER_ONLY`), as a Blazor WebAssembly
-/// app does: `dotnet-di` runs the program on the host, where it can't start.
-fn browser_only(root: &Path, file: &str, project: &str) -> bool {
-    says(root, project, &BROWSER_ONLY) || says(root, file, &BROWSER_ONLY)
+/// Whether `project` runs only in the browser (`BROWSER_ONLY`), as a Blazor WebAssembly app does: by the project file,
+/// or by any of its entry points (`ENTRY_POINTS`), whichever one matched, since an app with both is one program.
+/// `dotnet-di` runs the program on the host, where it can't start.
+fn browser_only(root: &Path, project: &str) -> bool {
+    let directory = directory(project);
+    says(root, project, &BROWSER_ONLY)
+        || ENTRY_POINTS.iter().any(|name| {
+            let file = if directory.is_empty() {
+                (*name).to_owned()
+            } else {
+                format!("{directory}/{name}")
+            };
+            says(root, &file, &BROWSER_ONLY)
+        })
 }
 
 /// Whether the file at `path` (relative to the project in the repository at `root`) holds any of `words`.
@@ -290,11 +303,16 @@ mod tests {
             ),
             ("src/Client/Client.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
             ("src/Client/Program.cs", "var builder = WebAssemblyHostBuilder.CreateDefault(args);"),
+            // Its Startup.cs is one of the same program's entry points, though it alone says nothing of the browser.
+            (
+                "src/Client/Startup.cs",
+                "class Startup { void ConfigureServices(IServiceCollection services) {} }",
+            ),
         ]);
         let programs: Vec<_> = files
             .iter()
-            .filter(|file| file.ends_with("Program.cs"))
-            .map(|file| ("**/Program.cs", file))
+            .filter(|file| file.ends_with("Program.cs") || file.ends_with("Startup.cs"))
+            .map(|file| ("**/*.cs", file))
             .collect();
         let di = candidates(root.path(), &descriptor("dotnet-di"), &programs, &files, &[]).unwrap();
         assert_eq!(projects(&di), ["src/Worker/Worker.csproj", "src/Contest/Contest.csproj"]);

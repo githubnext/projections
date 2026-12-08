@@ -8,6 +8,7 @@ import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLine
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 import type {FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
+import {transitionText} from './transition.js'
 
 interface Label {
   text: string
@@ -27,7 +28,8 @@ function kindLine(input: DiffCardInput): KindLine {
     note,
     noteText: note ? ` · ${note}` : '',
     context: contextLength(input.kind),
-    detail: changed && details[0] !== undefined && details[1] !== undefined ? `${details[0]} → ${details[1]}` : (details[1] ?? details[0]),
+    detail:
+      changed && details[0] !== undefined && details[1] !== undefined ? transitionText(details[0], details[1]) : (details[1] ?? details[0]),
     details,
     changed,
     indent: input.icon ? cardIconRoom : 0,

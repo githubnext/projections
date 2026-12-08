@@ -4309,6 +4309,14 @@ trackSpacing: 10
 
 Space between the crossing runs of S routes that share a gap and would otherwise lie on one another.
 
+### `transitionArrow`
+
+```ts
+transitionArrow: " → "
+```
+
+What separates a transition's old value from its new one.
+
 ### `TransitionBlock`
 
 ```ts
@@ -4385,6 +4393,25 @@ how present it is. A row too faint to see at this progress is left out of the fr
 | `width` | `width: number` | The card's width, interpolated between the layouts the frame moves between. |
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
+
+### `transitionOnOneLine`
+
+```ts
+transitionOnOneLine(before: string, after: string, room: number): boolean
+```
+
+The value transition rule: a changed value, `old → new`, is one unit. A diff card sizes itself for the whole
+transition beside its kind (see `diffCardText`), and sets it on one line wherever it fits `room` characters: beside
+the kind, else on a line of its own, never broken at the arrow. Only a transition longer than a whole line of the
+card wraps, its old value's lines and then its new value's after the arrow.
+
+### `transitionText`
+
+```ts
+transitionText(before: string, after: string): string
+```
+
+A value's transition as one line of text: `8.0.2 → 9.0.0`.
 
 ### `Turn`
 

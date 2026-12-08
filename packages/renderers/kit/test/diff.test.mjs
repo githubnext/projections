@@ -19,6 +19,7 @@ import {
   pluralKind,
   textBreaks,
   textSegments,
+  transitionOnOneLine,
   wrapCut,
   wrapText,
   sameValue,
@@ -519,6 +520,32 @@ test("a diff card with labelLines is as wide as its long label's wrapped block, 
   const prose = diffCardText({after: summary, kind: {text: 'Transitive'}, prose: true, labelLines: 3})
   assert.ok(!labels(prose).join('').includes('…'), labels(prose).join('|'))
   assert.equal(labels(prose).join('').replaceAll(' ', ''), 'synchronizationconfiguration')
+})
+
+test('the value transition rule: old → new stays on one line, beside the kind or on a line of its own', () => {
+  assert.equal(transitionOnOneLine('8.0.2', '9.0.0', 13), true)
+  assert.equal(transitionOnOneLine('8.0.2', '9.0.0', 12), false)
+  const details = card =>
+    card.lines.filter(line => line.className === 'node-detail').map(line => line.spans.map(span => `${span.tone}:${span.text}`).join(''))
+  const before = {id: 'p', kind: 'package', label: 'certifi', data: {version: '2025.1.31'}}
+  const after = {...before, data: {version: '2026.10.23'}}
+  const row = {before, after, icon: true, detail: revision => revision.data.version}
+  // Beside the kind where the card holds both, and a note about the view takes a line of its own rather than push it off.
+  const short = {before: {...before, data: {version: '8.0.2'}}, after: {...after, data: {version: '9.0.0'}}}
+  const beside = diffCardText({...row, ...short, kind: {text: 'Package', note: '+1 dependent', context: true}})
+  assert.deepEqual(details(beside), ['was:8.0.2arrow: → now:9.0.0'])
+  assert.equal(beside.lines.find(line => line.className === 'node-detail').y, beside.lines[0].y)
+  // Too long beside the kind on the widest card, it takes a line of its own, whole, rather than breaking at the arrow.
+  for (const kind of [{text: 'Package'}, {text: 'Package', note: '+1 dependent', context: true}]) {
+    const own = diffCardText({...row, kind})
+    assert.deepEqual(details(own), ['was:2025.1.31arrow: → now:2026.10.23'], kind.text)
+    assert.ok(own.lines.find(line => line.className === 'node-detail').y > own.lines[0].y)
+  }
+  // Only a transition longer than a whole line wraps: the old value's lines, then the new one's after the arrow.
+  const long = {before: {...before, data: {version: '1.0.0-preview.3.24172.9'}}, after: {...after, data: {version: '1.0.0-rc.1.24452.1'}}}
+  const wrapped = details(diffCardText({...row, ...long, kind: {text: 'Package'}}))
+  assert.ok(wrapped.length > 1, wrapped.join('|'))
+  assert.ok(wrapped.some(line => line.startsWith('arrow:')))
 })
 
 test('a field change too long for a card shows the part that differs', () => {

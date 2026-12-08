@@ -4083,7 +4083,7 @@
       "count": 7
     },
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 5
     },
     "no-nested-ternary": {
       "count": 4
@@ -4099,7 +4099,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/kit/src/diff/fields.ts": {

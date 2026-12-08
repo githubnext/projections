@@ -1639,6 +1639,7 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 | `before` | `before: unknown` | The field's value in Before; `undefined` when that version lacks the `data` field. |
 | `key` | `key: string` | `label`, `kind`, `confidence` or a `data` field's name. |
 | `source` | `source: "data" \| "entity"` | Whose field it is: the entity's own (`label`, `kind`, `confidence`) or one of its `data` fields. A `data` field may share an entity field's name (`data.label`), so read `source` with `key` to tell a renamed entity from a changed field. |
+| `status` | `status: FieldStatus` | Whether the field was added, removed or its value modified (see `fieldStatus`). |
 
 ### `fieldChanges`
 
@@ -1653,6 +1654,17 @@ entity's own fields by name, the rest `data` fields. Pass `data` instead to
 compare only those `data` fields, whatever their names, so a `data.label`
 is never read as the entity's label.
 
+### `fieldLine`
+
+```ts
+fieldLine(key: string, before: unknown, after: unknown): FieldLine
+```
+
+One field's change as a line (see `FieldLine`), the field presence rule applied (`fieldStatus`): a field only one
+revision has is added or removed, its one value written and the absent side `undefined`, and a list of strings,
+numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
+is modified, its two values written apart (`formatChange`) with the members its list gained and lost.
+
 ### `FieldLine`
 
 ```ts
@@ -1663,8 +1675,8 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `after: string` | The After value as written (`formatValue`): `null` when absent. |
-| `before` | `before: string` | The Before value as written (`formatValue`): `null` when absent. |
+| `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
+| `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -1678,12 +1690,56 @@ fieldLines(row: EntityChange<Entity>, options?: { exclude?: Array<string>; field
 ```
 
 Field changes between two versions as text lines (see `fieldChanges`),
-`data` fields only unless `fields` names others; values verbatim
-(`formatValue`), and a list of strings, numbers or booleans with the
-members it gained and lost (`listMembers`). Pass `object` to compare the fields of one object-valued
+`data` fields only unless `fields` names others, each one added, removed or
+modified (`fieldLine`): values verbatim (`formatValue`), and a list of
+strings, numbers or booleans with the members it gained and lost
+(`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
+
+### `fieldLineValues`
+
+```ts
+fieldLineValues(line: Pick<FieldLine, "after" | "before">): FieldLineValues
+```
+
+A line's values by how its field changed (see `FieldLineValues`), read from the sides it has.
+
+### `FieldLineValues`
+
+```ts
+type FieldLineValues = { after: string; before: string; status: "modified" } | { status: "added" | "removed"; value: string }
+```
+
+A line's values by how its field changed (`fieldStatus`): the one value an added or removed field has, or both.
+
+### `fieldLineWords`
+
+```ts
+fieldLineWords(line: FieldLine): string
+```
+
+A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
+`indirect true removed`; a summary line is its words alone.
+
+### `fieldStatus`
+
+```ts
+fieldStatus(before: unknown, after: unknown): FieldStatus
+```
+
+The field presence rule: a field only one revision has is an addition (only After has it) or a removal (only Before
+has it), never a value changed from or to `null`; a field both have whose value differs is `modified`. Absent is
+`undefined`. An extracted `null` is a value like any other, so `null` to `3` is a modification.
+
+### `FieldStatus`
+
+```ts
+type FieldStatus = "added" | "modified" | "removed"
+```
+
+How one field changed between two revisions (see `fieldStatus`).
 
 ### `fileCategory`
 
@@ -3117,7 +3173,7 @@ relationshipLines(row: { after?: Relationship | undefined; before?: Relationship
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
-then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), values verbatim (`formatChange`: as JSON where two would read alike), and a list of
+then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
 a data field's change (a dependency labelled with its version range) is left to that field.

@@ -3430,7 +3430,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 5
     },
     "no-nested-ternary": {
       "count": 5

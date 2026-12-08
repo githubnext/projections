@@ -48,6 +48,12 @@ export interface DiTransition {
   (progress: number): DiFrame
   /** Every unit and link either endpoint shows, for stable framing and ports. */
   endpoints: {units: DiUnitFrame[]; links: DiLinkFrame[]}
+  /** How many units the transition draws, of both revisions (`diCap`). */
+  drawn: number
+  /** How many units both revisions have, drawn or not. */
+  total: number
+  /** How many changed units are left out (`diCap`). */
+  changesLeftOut: number
   /** Whether either revision resolves a service at run time rather than by constructor injection. */
   runtimeResolution: boolean
   /** Whether either revision has an alias registration. */
@@ -79,7 +85,7 @@ export function createDiTransition(
   /** Every card's height: a comparison's reserves the status footer (see `diCardHeight`). */
   height: number = diMetrics.height,
 ): DiTransition {
-  const {before: beforeUnits, after: afterUnits, ids, positions, statuses, links: union} = diUnion(model, height)
+  const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union} = diUnion(model, height)
   const stepOf = new Map<string, ScheduledStep>()
   for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   // The part whose step brings, takes or changes each unit (its emphasis follows the same step).
@@ -167,6 +173,9 @@ export function createDiTransition(
     linkStepRow: (key: string) => linkRow.get(key) ?? key,
     height,
     endpoints: {units: [...start.units, ...end.units], links: [...endpointLinks.values()]},
+    drawn: ids.length,
+    total,
+    changesLeftOut,
     runtimeResolution: [...endpointLinks.values()].some(link => link.resolution),
     aliases: [...endpointLinks.values()].some(link => link.alias),
   })

@@ -294,6 +294,20 @@ fn diagnostics_beside_a_macro_keep_their_own_positions() {
         errors("metadata:\n  values:\n    x: \"[match('a', {'a': 1}, 2), nope]\"\n"),
         ["Line 5, column 35: Undeclared reference `nope`"]
     );
+    // Written before a macro, inside a list, a map or a selection.
+    let many = "match('a', {'a': 1, 'b': 2, 'c': 3}, 4)";
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"[nope, {many}]\"\n")),
+        ["Line 5, column 10: Undeclared reference `nope`"]
+    );
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"{{'k': nope, 'm': {many}}}\"\n")),
+        ["Line 5, column 15: Undeclared reference `nope`"]
+    );
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"{{'k': nope, 'm': {many}}}.k\"\n")),
+        ["Line 5, column 15: Undeclared reference `nope`"]
+    );
 }
 
 #[test]

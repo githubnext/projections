@@ -381,3 +381,22 @@ rules:
     assert_eq!(report["ok"], true, "{report:#}");
     assert_eq!(rule(&report, "tags")["problems"], json!([]));
 }
+
+#[test]
+fn a_must_over_entities_is_witnessed_by_an_entity_it_judges_true() {
+    let rules = r#"
+format: projections.rules
+version: 0
+rules:
+  - id: versioned
+    description: d
+    enforcement: required
+    must: {select: {kind: service}, expression: has(item.data.version), message: item.id}
+"#;
+    let services = extraction(vec![entity("s1", "service", json!({"version": "1"}))], vec![]);
+    let report = Rules::from_yaml(rules)
+        .unwrap()
+        .test(&tests(&case("versioned", &services, &json!({"outcome": "pass"}))))
+        .unwrap();
+    assert_eq!(rule(&report, "versioned")["witnessed"], true);
+}

@@ -57,6 +57,10 @@ exclude_re = [
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',
+  # Rule coverage's condition text scans to a token's end: stepping back over
+  # an escape, or multiplying an index that starts at 0, never reaches it.
+  '^packages/comparators/rules/src/coverage/source\.rs:112:51: replace \+= with -= in complete$',
+  '^packages/comparators/rules/src/coverage/source\.rs:120:19: replace \+= with \*= in complete$',
   # The rules library's `graph.components` union-find: likewise, looping while
   # a node is its own parent walks the first root's self-loop forever.
   '^packages/comparators/rules/src/library/graph\.rs:\d+:\d+: replace != with == in components::find$',
@@ -98,6 +102,22 @@ exclude_re = [
   # Equivalent. Inconclusive items are counted only when the data has gaps, which
   # decide the outcome first.
   "^packages/comparators/rules/src/structural/evaluate/mod\\.rs:210:74: replace > with < in Subject<'_>::evaluate$",
+  # Equivalent. The parser numbers a selection after its operand, so its ID is
+  # already the largest in its subtree.
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: delete match arm Expr::Select\\(select\\) in max_id$",
+  # Equivalent. Only the IDs of the cost meter's wrapper nodes change, which
+  # nothing reads: cel's evaluator ignores node IDs.
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: replace \\+= with \\*= in instrument$",
+  "^packages/comparators/rules/src/cost\\.rs:\\d+:\\d+: replace \\+= with -= in instrument$",
+  # Equivalent. The checker rejects a rules function called as a method or with
+  # the wrong number of arguments when the file loads, so this never fires.
+  "^packages/comparators/rules/src/eval\\.rs:\\d+:\\d+: replace \\|\\| with && in define$",
+  # Equivalent. A component of more than one member always holds a selected
+  # relationship between its members, which already decides.
+  "^packages/comparators/rules/src/structural/evaluate/cycles\\.rs:\\d+:\\d+: replace > with < in Subject<'_>::components$",
+  # Equivalent. A conforming relationship was selected, so its ends matched:
+  # `conforming > 0` already implies `ends_matched`.
+  "^packages/comparators/rules/src/structural/suite/mod\\.rs:\\d+:\\d+: delete match arm Body::Must\\{select:MustSelect::Relationships\\(_\\), \\.\\.\\} in witnesses$",
 ]
 
 # The comparator module tests build a release Wasm module from source: the

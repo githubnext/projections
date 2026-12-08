@@ -302,3 +302,20 @@ metadata:
         assert_eq!(count(&coverage, "conditional", "n > 1", json!(true)), 1);
     });
 }
+
+#[test]
+fn a_macro_beside_a_message_literal_leaves_its_conditions_as_written() {
+    common::with_stack(|| {
+        let comparator = Comparator::with_coverage(
+            "format: projections.comparator\nversion: 0\nmetadata:\n  values:\n    x: \"options.go ? [] : [match('a', {'a': 1, 'b': 2, 'c': 3}, 4), Point{x: size(before.entities) > 0 ? 1 : 2}]\"\n",
+        )
+        .unwrap();
+        let coverage = comparator.coverage().unwrap();
+        let conditions: Vec<String> = entries(&coverage, "branches")
+            .into_iter()
+            .filter(|(kind, _, outcome, _)| kind == "conditional" && *outcome == json!(true))
+            .map(|(_, condition, _, _)| condition)
+            .collect();
+        assert_eq!(conditions, ["options.go", "size(before.entities) > 0"]);
+    });
+}

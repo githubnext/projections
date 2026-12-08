@@ -925,3 +925,93 @@ fn without_exceptions_another_extractor_version_changes_nothing() {
     assert_eq!(verification["exceptions"]["current"], false);
     assert_eq!(verification["enforcement"], "pass");
 }
+
+#[test]
+fn selectors_match_numbers_by_value_and_exclude_what_not_names() {
+    let rules = file(
+        "selectors:\n  entities:\n    one: {description: One., data: {count: 1}}\n    named: {description: Named., kind: package, name: 'a*'}\n  relationships:\n    secure: {description: Secure., data: {secure: true}}\n    insecure: {description: Insecure., kind: calls, not: secure}\nrules: []\n",
+    );
+    let extraction = extraction(
+        vec![
+            entity("e1", "package", json!({"count": 1.0, "name": "b"})),
+            entity("e2", "package", json!({"count": 1, "name": "c"})),
+            entity("e3", "package", json!({"count": 2})),
+            entity("a1", "library", json!({"name": "a1"})),
+        ],
+        vec![
+            related("c1", "e1", "e2", "calls", json!({"secure": true})),
+            related("c2", "e1", "e3", "calls", json!({})),
+            related("c3", "e2", "e3", "calls", json!({})),
+        ],
+    );
+    let verification = verify(&rules, &extraction);
+    let selectors = &verification["selectors"];
+    assert_eq!(selectors["one"]["matched"], 2);
+    assert_eq!(selectors["insecure"]["matched"], 2);
+    // `a1` matches the name, but isn't a package: the glob matched no candidate.
+    assert_eq!(selectors["named"]["matched"], 0);
+    assert_eq!(selectors["named"]["unmatchedGlobs"], json!([{"field": "name", "glob": "a*"}]));
+}
+
+#[test]
+fn transitive_never_counts_the_relationships_it_follows() {
+    let extraction = extraction(
+        vec![
+            entity("a", "package", json!({})),
+            entity("b", "package", json!({})),
+            entity("c", "package", json!({})),
+        ],
+        vec![
+            relationship("a", "b", "uses"),
+            relationship("b", "c", "uses"),
+            relationship("c", "a", "loads"),
+        ],
+    );
+    let found = verify(
+        &rule("never: {select: {from: {id: a}, to: {id: c}, via: {kind: uses}}, reach: transitive}"),
+        &extraction,
+    );
+    assert_eq!(only(&found)["selected"], 2);
+}
+
+#[test]
+fn a_where_reads_any_field_of_what_it_selects() {
+    let entities = rule(
+        "never: {select: {from: {kind: service, where: 'item.data.?tier.orValue(\"\") == \"gold\"'}, to: {kind: service}}, reach: direct}",
+    );
+    assert_eq!(
+        enforce(
+            &entities,
+            &services(),
+            &json!({"entities": {"service": {"fields": {"data.tier": "partial"}}}})
+        )["results"][0]["missing"],
+        json!(["`data.tier` of entity kind `service` is partial"])
+    );
+    let relationships = rule(
+        "never: {select: {from: {kind: service}, to: {kind: service}, via: {kind: calls, where: 'item.data.?secure.orValue(false)'}}, reach: direct}",
+    );
+    assert_eq!(
+        enforce(
+            &relationships,
+            &services(),
+            &json!({"relationships": {"calls": {"fields": {"data.weight": "partial"}}}})
+        )["results"][0]["missing"],
+        json!(["`data.weight` of relationship kind `calls` is partial"])
+    );
+}
+
+#[test]
+fn a_values_field_reads_the_data_field_its_path_starts_with() {
+    let rules = rule("values: {select: {kind: package}, field: data.meta.tags, none-of: [x]}");
+    let extraction = extraction(vec![entity("p", "package", json!({"meta": {"tags": ["y"]}}))], vec![]);
+    let partial = |field: &str| {
+        let found = enforce(
+            &rules,
+            &extraction,
+            &json!({"entities": {"package": {"fields": {field: "partial"}}}}),
+        );
+        only(&found).get("missing").cloned().unwrap_or(Value::Null)
+    };
+    assert_eq!(partial("data.meta"), json!(["`data.meta` of entity kind `package` is partial"]));
+    assert_eq!(partial("data.other"), Value::Null);
+}

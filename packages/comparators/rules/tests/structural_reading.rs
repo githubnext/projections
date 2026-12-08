@@ -676,3 +676,11 @@ fn no_cycles_takes_only_a_selection_and_a_message() {
         &[("/rules/0/no-cycles/field", "Unknown field `field`; expected one of select, message")],
     );
 }
+
+#[test]
+fn rows_naming_private_use_characters_are_still_told_apart() {
+    // `\u{e000}*` matches `\u{e000}x`, which `*\u{e000}` doesn't: the earlier row doesn't cover the later.
+    loads(&file(
+        "tables:\n  t: {description: T., key: data.path, precedence: first, rows: [{key: \"*\\ue000\"}, {key: \"\\ue000*\"}]}\nrules: []\n",
+    ));
+}

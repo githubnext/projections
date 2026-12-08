@@ -379,3 +379,24 @@ fn the_extractions_items_always_carry_data() {
     let comparison = comparator(body).compare(&side, &side, &json!({})).unwrap();
     assert_eq!(comparison["metadata"], json!({"x": [{}, {"n": 1}], "y": [{}]}));
 }
+
+#[test]
+fn change_of_maps_each_item_to_its_change_by_collection_and_side() {
+    let body = "metadata:\n  values:\n    x: changeOf\n";
+    let before = extraction(
+        json!([{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B"}]),
+        json!([{"id": "a>b", "kind": "calls", "from": "a", "to": "b"}]),
+    );
+    let after = extraction(
+        json!([{"id": "a", "kind": "k", "label": "A2"}, {"id": "c", "kind": "k", "label": "C"}]),
+        json!([{"id": "a>c", "kind": "calls", "from": "a", "to": "c"}]),
+    );
+    let comparison = comparator(body).compare(&before, &after, &json!({})).unwrap();
+    assert_eq!(
+        comparison["metadata"]["x"],
+        json!({
+            "entities": {"before": {"a": "a", "b": "b"}, "after": {"a": "a", "c": "c"}},
+            "relationships": {"before": {"a>b": "a>b"}, "after": {"a>c": "a>c"}},
+        })
+    );
+}

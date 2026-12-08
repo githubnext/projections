@@ -317,8 +317,11 @@ impl<'a> GitHub<'a> {
             .filter_map(|result| signed_workflow(&result["verificationResult"]["signature"]["certificate"], &prefix, id))
             .collect::<Vec<_>>();
         anyhow::ensure!(!signed.is_empty(), "no attestation names run {id} of {}", self.repository);
-        // Whatever its conclusion ([`Stage`]): the attestation covers what it published.
+        // Completed, as a download's run must be, whatever its conclusion ([`Stage`]).
         let run = self.api(&format!("repos/{}/actions/runs/{id}", self.repository))?;
+        if let Stage::Pending(status) = Stage::of(&run) {
+            anyhow::bail!("run {id} is {status}, not completed");
+        }
         let (workflow, _) = self
             .accepted(&run)?
             .with_context(|| format!("run {id} isn't this repository's own Projections workflow"))?;

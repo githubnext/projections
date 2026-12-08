@@ -904,6 +904,16 @@ fn an_imported_artifact_is_official_only_when_its_attestation_verifies() {
     assert_eq!(execution["official"], true);
     assert_eq!(execution["ci"]["authentication"], "attestation");
     assert_eq!(execution["ci"]["workflow"], ".github/workflows/ci.yml");
+    // A run that failed after publishing it authenticates it too; one still running doesn't yet.
+    let mut run = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    run["status"] = json!("completed");
+    run["conclusion"] = json!("failure");
+    let (execution, _bin) = attested(run.to_string());
+    assert_eq!(execution["official"], true);
+    run["status"] = json!("in_progress");
+    run["conclusion"] = Value::Null;
+    let (execution, _bin) = attested(run.to_string());
+    assert_eq!(execution["official"], false);
     // A fork's run can't authenticate an artifact, even with an attestation.
     let (execution, _bin) = attested(workflow_run(4242, "pull_request", "mallory/demo"));
     assert_eq!(execution["official"], false);

@@ -423,24 +423,67 @@ fn a_rules_interpreter_is_identified_by_the_source_digest_its_build_embeds() {
 
 #[test]
 fn limits_grow_with_a_large_input_up_to_their_caps() {
-    use projections_comparator_runtime::{MAX_INPUT_BYTES, MAX_MEMORY_BYTES, MAX_OUTPUT_BYTES};
+    use projections_comparator_runtime::{MAX_INPUT_BYTES, MAX_MEMORY_BYTES, MAX_OUTPUT_BYTES, MEMORY_PER_INPUT_BYTE};
     let defaults = Limits::default();
-    // An input within the limits keeps them.
-    assert_eq!(defaults.for_input(defaults.max_input_bytes), defaults);
-    // Three times over: three times the fuel and output, twelve times the input's memory, and room for the largest input.
+    // An input within the limits keeps their fuel, input and output bounds, with memory for its size.
+    let fitting = defaults.for_input(defaults.max_input_bytes);
+    assert_eq!(
+        fitting,
+        Limits {
+            max_memory_bytes: MEMORY_PER_INPUT_BYTE * defaults.max_input_bytes,
+            ..defaults
+        }
+    );
+    // Three times over: three times the fuel and output, memory for its size, and room for the largest input.
     let input = 2 * defaults.max_input_bytes + 1;
     let grown = defaults.for_input(input);
     assert_eq!(grown.fuel, 3 * defaults.fuel);
-    assert_eq!(grown.max_memory_bytes, 12 * input);
+    assert_eq!(grown.max_memory_bytes, MEMORY_PER_INPUT_BYTE * input);
     assert_eq!(grown.max_output_bytes, 3 * defaults.max_output_bytes);
     assert_eq!(grown.max_input_bytes, MAX_INPUT_BYTES);
     let largest = defaults.for_input(MAX_INPUT_BYTES);
-    assert_eq!(largest.max_memory_bytes, 12 * MAX_INPUT_BYTES);
-    assert!(largest.max_memory_bytes <= MAX_MEMORY_BYTES);
+    assert_eq!(largest.max_memory_bytes, MAX_MEMORY_BYTES);
     assert_eq!(largest.max_output_bytes, MAX_OUTPUT_BYTES);
     // A rules comparator keeps its own fuel, grown the same way.
     assert_eq!(
         Limits::rules().for_input(2 * defaults.max_input_bytes).fuel,
         2 * Limits::rules().fuel
     );
+}
+
+/// The memory policy: the limits' own memory until the input needs more, then
+/// a fixed amount per byte up to the 32-bit maximum, with no step at the input
+/// limit where fuel and output start to grow.
+#[test]
+fn memory_follows_the_input_continuously() {
+    use projections_comparator_runtime::{MAX_INPUT_BYTES, MAX_MEMORY_BYTES, MEMORY_PER_INPUT_BYTE};
+    let defaults = Limits::default();
+    let threshold = defaults.max_input_bytes;
+    // Where the rate overtakes the default memory.
+    let crossover = defaults.max_memory_bytes / MEMORY_PER_INPUT_BYTE;
+    assert_eq!(defaults.memory_for_input(0), defaults.max_memory_bytes);
+    assert_eq!(defaults.memory_for_input(crossover), defaults.max_memory_bytes);
+    assert_eq!(defaults.memory_for_input(crossover + 1), MEMORY_PER_INPUT_BYTE * (crossover + 1));
+    // A large Go module's API, just under the input limit, gets the rate, not the default.
+    let go_module = 31 * 1000 * 1000;
+    assert!(go_module < threshold);
+    assert_eq!(defaults.for_input(go_module).max_memory_bytes, MEMORY_PER_INPUT_BYTE * go_module);
+    // Either side of the input limit, memory per byte is the same.
+    for bytes in [threshold - 1, threshold, threshold + 1] {
+        assert_eq!(defaults.for_input(bytes).max_memory_bytes, MEMORY_PER_INPUT_BYTE * bytes, "{bytes}");
+    }
+    // Never less for a larger input, up to the cap.
+    let sizes: Vec<usize> = (0..=64).map(|step| step * (MAX_INPUT_BYTES / 64)).collect();
+    for pair in sizes.windows(2) {
+        let (smaller, larger) = (defaults.for_input(pair[0]), defaults.for_input(pair[1]));
+        assert!(smaller.max_memory_bytes <= larger.max_memory_bytes, "{pair:?}");
+        assert!(larger.max_memory_bytes <= MAX_MEMORY_BYTES, "{pair:?}");
+    }
+    assert_eq!(defaults.memory_for_input(usize::MAX), MAX_MEMORY_BYTES);
+    // Limits with more memory of their own keep it.
+    let generous = Limits {
+        max_memory_bytes: MAX_MEMORY_BYTES,
+        ..defaults
+    };
+    assert_eq!(generous.memory_for_input(threshold), MAX_MEMORY_BYTES);
 }

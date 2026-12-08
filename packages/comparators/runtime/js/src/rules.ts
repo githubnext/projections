@@ -135,6 +135,22 @@ const maxScaledInputBytes = 320 * 1024 * 1024
 /** The largest output a grown comparison may return. */
 const maxScaledOutputBytes = 256 * 1024 * 1024
 
+/**
+ * Linear memory a comparison gets per byte of input, as the Rust runtime's `MEMORY_PER_INPUT_BYTE`: a comparator holds
+ * an extraction's parsed JSON and its typed model, so it peaks at up to about 15 times its input.
+ */
+export const MEMORY_PER_INPUT_BYTE = 24
+
+/**
+ * The memory pages for an input of `bytes`, as the Rust runtime's `Limits::memory_for_input`: `MEMORY_PER_INPUT_BYTE`
+ * for every byte, up to the 32-bit maximum, and never fewer than `maxMemoryPages`. It grows continuously with the
+ * input, so no input size gets less memory per byte than a slightly larger one.
+ */
+export function memoryPagesForInput(bytes: number, maxMemoryPages: number): number {
+  const needed = Math.min(Math.ceil((bytes * MEMORY_PER_INPUT_BYTE) / PAGE_BYTES), limits.maxMemoryPages)
+  return Math.max(maxMemoryPages, needed)
+}
+
 /** How many times over `maxInputBytes` an input of `bytes` is, at least 1. */
 const scale = (bytes: number, maxInputBytes: number) => Math.max(1, Math.ceil(bytes / maxInputBytes))
 
@@ -145,8 +161,8 @@ export function scaledDeadline(deadlineMs: number, request: ExecuteRequest, maxI
 
 /**
  * The request that compares two extractions with a rules file; the interpreter computes the default baseline itself.
- * An input over `maxInputBytes`, up to 320 MiB, grows the bounds as the Rust runtime does: output in proportion and
- * memory to twelve times the input, up to 4 GiB.
+ * Its memory follows the input's size (`memoryPagesForInput`), and an input over `maxInputBytes`, up to 320 MiB, grows
+ * output in proportion too, as the Rust runtime does.
  */
 export function compareRequest(
   interpreter: RulesInterpreter,
@@ -162,16 +178,16 @@ export function compareRequest(
   const wrapped =
     envelope && typeof envelope === 'object' ? {...envelope, options: {rules: new TextDecoder().decode(rules), options}} : envelope
   const encoded = encodeInput(wrapped, Math.max(maxInputBytes, maxScaledInputBytes))
+  const memory = memoryPagesForInput(encoded.length, maxMemoryPages)
   if (encoded.length > maxInputBytes) {
-    const pages = Math.ceil((encoded.length * 12) / PAGE_BYTES)
     return {
       module: interpreter.module,
       input: encoded,
-      maxMemoryPages: Math.min(Math.max(maxMemoryPages, pages), limits.maxMemoryPages),
+      maxMemoryPages: memory,
       maxOutputBytes: Math.min(Math.max(maxOutputBytes, maxOutputBytes * scale(encoded.length, maxInputBytes)), maxScaledOutputBytes),
     }
   }
-  return {module: interpreter.module, input: encoded, maxMemoryPages, maxOutputBytes}
+  return {module: interpreter.module, input: encoded, maxMemoryPages: memory, maxOutputBytes}
 }
 
 /** Reads the interpreter's check: the checked rules' digest, or a `RulesError`. */

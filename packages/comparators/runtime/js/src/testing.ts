@@ -14,6 +14,7 @@ import {checkedRules, compareRequest, inspectRequest, type CheckedRules} from '.
 export {ComparatorRuntimeError, decodeOutput, limits} from './abi.js'
 export {encodeInput} from './input.js'
 export {inspectModule} from './module-check/inspect.js'
+export {MEMORY_PER_INPUT_BYTE, memoryPagesForInput} from './rules.js'
 
 /** For tests only: runs on the calling thread and returns the raw output bytes after checking them. */
 export async function runComparatorBytesInThreadForTests(

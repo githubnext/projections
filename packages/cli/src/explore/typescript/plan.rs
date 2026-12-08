@@ -226,27 +226,42 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let (config, (found, mut expanded, covered)) =
-        choice::best(choice::candidates(project, files, package.directory).into_iter().map(|config| {
-            let covered = config.covers(files);
-            let found: Vec<Sources> = fixed
+    let imports = super::imports::unbuilt_self_imports(project, files, listed, package.directory);
+    let evaluate = |config: Tsconfig| {
+        let covered = config.covers(files);
+        let found: Vec<Sources> = fixed
+            .iter()
+            .map(|export| sources(&config, &covered, listed, package, export))
+            .collect();
+        let expanded: Vec<Expansion> = patterns
+            .iter()
+            .map(|export| expansion(project, &config, &covered, listed, export))
+            .collect();
+        let reached = found
+            .iter()
+            .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
+            .count()
+            + expanded
                 .iter()
-                .map(|export| sources(&config, &covered, listed, package, export))
-                .collect();
-            let expanded: Vec<Expansion> = patterns
+                .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
+                .count();
+        (Rank::of(&config, &covered, reached, &imports), config, (found, expanded, covered))
+    };
+    let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
+        .into_iter()
+        .map(evaluate)
+        .collect();
+    let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
+    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _))| {
+        found.iter().flat_map(|sources| &sources.files).chain(
+            expanded
                 .iter()
-                .map(|export| expansion(project, &config, &covered, listed, export))
-                .collect();
-            let reached = found
-                .iter()
-                .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
-                .count()
-                + expanded
-                    .iter()
-                    .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
-                    .count();
-            (Rank::of(&config, &covered, reached), config, (found, expanded, covered))
-        }))?;
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        )
+    });
+    let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
+    ranked.extend(nearest.into_iter().map(evaluate));
+    let (config, (found, mut expanded, covered)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig

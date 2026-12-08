@@ -61,30 +61,69 @@ pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTree
     manifests
         .iter()
         .filter(|manifest| !manifest.split('/').any(|directory| DEMONSTRATIONS.contains(&directory)))
-        .filter_map(|manifest| {
-            let text = std::fs::read(project.join(manifest)).ok()?;
-            let value: Value = serde_json::from_slice(&text).ok()?;
-            let name = value["name"].as_str()?.to_owned();
-            let directory = manifest
-                .strip_suffix("package.json")
-                .unwrap_or_default()
-                .trim_end_matches('/')
-                .to_owned();
-            let (exports, _) = entries::exports(&text, &directory);
-            let legacy = ["types", "typings", "main"]
-                .iter()
-                .filter_map(|field| tsconfig::join(&directory, value[*field].as_str()?))
+        .filter_map(|manifest| workspace(project, manifest))
+        .collect()
+}
+
+/// The package whose manifest is at `manifest`, and its name.
+fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
+    let text = std::fs::read(project.join(manifest)).ok()?;
+    let value: Value = serde_json::from_slice(&text).ok()?;
+    let name = value["name"].as_str()?.to_owned();
+    let directory = manifest
+        .strip_suffix("package.json")
+        .unwrap_or_default()
+        .trim_end_matches('/')
+        .to_owned();
+    let (exports, _) = entries::exports(&text, &directory);
+    let legacy = ["types", "typings", "main"]
+        .iter()
+        .filter_map(|field| tsconfig::join(&directory, value[*field].as_str()?))
+        .collect();
+    let mapped = value.get("exports").is_some();
+    Some((
+        name,
+        Workspace {
+            directory,
+            exports,
+            mapped,
+            legacy,
+        },
+    ))
+}
+
+/// The package in `directory`'s imports of itself by name (`@acme/core/feature` in `@acme/core`) that reach no file
+/// among `listed`, by the source (among `files`) that writes them: its manifest leads them to build output, so they
+/// resolve only where a tsconfig's `compilerOptions.paths` maps them back to its sources.
+pub(super) fn unbuilt_self_imports(
+    project: &Path,
+    files: &[String],
+    listed: &std::collections::BTreeSet<&str>,
+    directory: &str,
+) -> BTreeMap<String, Vec<String>> {
+    let Some((name, package)) = tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest)) else {
+        return BTreeMap::new();
+    };
+    files
+        .iter()
+        .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
+        .filter(|file| tsconfig::source(file))
+        .take(MOST_READ)
+        .filter_map(|file| {
+            let text = std::fs::read_to_string(project.join(file)).ok()?;
+            let unbuilt: Vec<String> = specifiers(&text)
+                .into_iter()
+                .filter(|specifier| {
+                    let (imported, subpath) = split(specifier);
+                    imported == name
+                        && !package
+                            .targets(&subpath)
+                            .iter()
+                            .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
+                            .any(|file| listed.contains(file.as_str()))
+                })
                 .collect();
-            let mapped = value.get("exports").is_some();
-            Some((
-                name,
-                Workspace {
-                    directory,
-                    exports,
-                    mapped,
-                    legacy,
-                },
-            ))
+            (!unbuilt.is_empty()).then(|| (file.clone(), unbuilt))
         })
         .collect()
 }
@@ -193,7 +232,7 @@ fn split(specifier: &str) -> (&str, String) {
 }
 
 /// Whether a `compilerOptions.paths` pattern (`@acme/core`, `@acme/*`) matches `specifier`.
-fn matches(pattern: &str, specifier: &str) -> bool {
+pub(super) fn matches(pattern: &str, specifier: &str) -> bool {
     match pattern.split_once('*') {
         Some((before, after)) => {
             specifier.len() >= before.len() + after.len() && specifier.starts_with(before) && specifier.ends_with(after)

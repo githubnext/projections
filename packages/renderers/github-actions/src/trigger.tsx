@@ -3,7 +3,7 @@ import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
 import {EntityCard} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {entries, triggerEvents, type Entry, type TriggerEvent} from './model.js'
+import {entries, triggerEvents, type Entry, type Mark, type TriggerEvent} from './model.js'
 import {code, Single, Value, Values, type Frame} from './values.js'
 
 /** Filters in words. */
@@ -45,7 +45,23 @@ function patterns(key: string, before: readonly string[], after: readonly string
   return entries(was.map(tagged('before')), now.map(tagged('after')), frame.side)
 }
 
-/** One event and its filters; an event that arrives or leaves carries its filters with it, unmarked. */
+/** The changes an event makes whole: it arrives or leaves with everything under it, rather than changing inside. */
+type WholeChange = 'added' | 'removed'
+
+/** Whether an event arrives or leaves whole, rather than staying (perhaps with its filters changed). */
+const arrivesOrLeaves = (mark: Mark): mark is WholeChange => mark === 'added' || mark === 'removed'
+
+/**
+ * A removed trigger's filters are removed with it, and an added trigger's filters arrive with it: every pattern under an
+ * event that leaves or arrives takes the event's own change, so nothing under a struck-through `push` reads as if it
+ * stayed. Each pattern is marked as content of the event (its hue, struck through when it leaves) rather than as a
+ * change of its own: the event's name carries the sign, and none of its filters repeats it.
+ */
+function filtersWithEvent(change: WholeChange, items: readonly Entry[]): Entry[] {
+  return items.map(item => ({key: item.key, text: item.text, mark: change}))
+}
+
+/** One event and its filters; an event that arrives or leaves carries its filters with it (`filtersWithEvent`). */
 function Event({
   event,
   was,
@@ -60,23 +76,27 @@ function Event({
   strength: number
 }) {
   const keys = [...new Set([...(was?.filters ?? []), ...(is?.filters ?? [])].map(filter => filter.key))]
-  const whole = event.mark === 'added' || event.mark === 'removed'
+  const whole = arrivesOrLeaves(event.mark) ? event.mark : undefined
   const values = (side: TriggerEvent | undefined, key: string) => side?.filters.find(filter => filter.key === key)?.values ?? []
   return (
     <div className="gha-event">
       <dt className="gha-event-name">
-        <Value mark={whole ? event.mark : 'unchanged'} frame={frame} strength={strength}>
+        <Value mark={whole ?? 'unchanged'} frame={frame} strength={strength}>
           {code(event.key)}
         </Value>
       </dt>
       {keys.map(key => {
-        const items = patterns(key, values(was, key), values(is, key), frame).map(entry =>
-          whole ? {...entry, mark: 'unchanged' as const} : entry,
-        )
+        const marked = patterns(key, values(was, key), values(is, key), frame)
+        const items = whole ? filtersWithEvent(whole, marked) : marked
+        const words = filterWords[key] ?? key
         return items.length ? (
           <dd key={key} className="gha-filter">
-            <span className="gha-filter-key">{filterWords[key] ?? key}</span>
-            <Values items={items} frame={frame} strength={strength} label={filterWords[key] ?? key} />
+            <span className="gha-filter-key">
+              <Value mark={whole ?? 'unchanged'} frame={frame} strength={strength} sign={false}>
+                {words}
+              </Value>
+            </span>
+            <Values items={items} frame={frame} strength={strength} label={words} sign={!whole} />
           </dd>
         ) : null
       })}

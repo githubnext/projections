@@ -63,7 +63,9 @@ run where that fits the stage across at a readable size, else top to bottom.
 Supports Diff (the default) and Side by side. In Diff mode, added jobs, needs,
 events, filters, actions, and runs are highlighted, while removed ones are
 struck through or dashed in the removed color. Dashed means removed and nothing
-else. A value that changes in place reads old → new. Matrix axes combine the
+else. An event that arrives or leaves takes its filters with it: they're drawn
+in the event's color, struck through when it leaves, with the sign on the event
+alone. A value that changes in place reads old → new. Matrix axes combine the
 values from both revisions, so adding or removing dimension values reads as
 rows, columns, or grids appearing or disappearing, with each run matched by its
 position in the grid (`18 runs → 6 runs`). In a comparison, each column of jobs

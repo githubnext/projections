@@ -1,6 +1,6 @@
 //! A Go module's packages, from its sources' package clauses, and which of them other modules can import: those that
-//! are neither commands (`package main`) nor internal (under a directory named `internal`, which only the tree above
-//! it may import). These are the packages `go-public-api` reads.
+//! are neither commands (`package main`) nor internal (with an `internal` element in their import path, which only the
+//! tree above it may import). These are the packages `go-public-api` reads.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use std::path::Path;
 pub(super) enum Kind {
     /// A command, `package main`, which nothing imports.
     Command,
-    /// A package under an `internal` directory, which only the tree above that directory may import.
+    /// A package with an `internal` element in its import path, which only the tree above that element may import.
     Internal,
     /// A package other modules may import.
     Importable,
@@ -29,28 +29,49 @@ pub(super) struct Packages(Vec<Package>);
 impl Packages {
     /// The packages of the module in the directory `module` (`""` for the root) of the project at `project`, from its
     /// Go `files` (each project's files, so those of other languages are passed over). `modules` are the
-    /// directories of every module below the root, whose files belong to them rather than to a module above. A
-    /// package is named by the first of its sources the build doesn't always ignore.
+    /// directories of every module below the root, whose files belong to them rather than to a module above.
+    ///
+    /// Build constraints aren't evaluated, so a directory is a command only when every source the build doesn't
+    /// always ignore says `package main`: one that a constraint such as `//go:build generate` keeps out of the
+    /// default build mustn't hide the library beside it. Whether a package is internal is decided by its import path,
+    /// the module's path (from its `go.mod`) and the directory within it, as the extractor decides it.
     pub fn read(project: &Path, files: &[String], module: &str, modules: &[&str]) -> Self {
-        let mut packages: Vec<Package> = Vec::new();
+        let manifest = project.join(module).join("go.mod");
+        let path = std::fs::read_to_string(manifest)
+            .ok()
+            .and_then(|text| super::modfile::module_path(&text));
+        // Each directory, with its import path and the package names its sources declare.
+        let mut directories: Vec<(&str, String, Vec<String>)> = Vec::new();
         for (file, relative) in files
             .iter()
             .filter_map(|file| source(file, module, modules).map(|relative| (file, relative)))
         {
-            let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
-            if packages.iter().any(|package| package.directory == directory) {
-                continue;
-            }
             let Some(name) = std::fs::read_to_string(project.join(file)).ok().and_then(|text| package(&text)) else {
                 continue;
             };
-            let within = relative.rsplit_once('/').map_or("", |(directory, _)| directory);
-            packages.push(Package {
-                directory: directory.to_owned(),
-                kind: kind(within, &name),
-            });
+            let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
+            match directories.iter_mut().find(|(known, _, _)| *known == directory) {
+                Some((_, _, names)) => names.push(name),
+                None => {
+                    let within = relative.rsplit_once('/').map_or("", |(directory, _)| directory);
+                    let import = [path.as_deref().unwrap_or_default(), within]
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("/");
+                    directories.push((directory, import, vec![name]));
+                }
+            }
         }
-        Self(packages)
+        Self(
+            directories
+                .into_iter()
+                .map(|(directory, import, names)| Package {
+                    directory: directory.to_owned(),
+                    kind: kind(&import, &names),
+                })
+                .collect(),
+        )
     }
 
     /// Whether the module is a program rather than a library: its own package is a command, or none of its packages
@@ -95,12 +116,13 @@ fn skipped(directory: &str) -> bool {
         .any(|segment| segment == "testdata" || segment == "vendor" || segment.starts_with(['_', '.']))
 }
 
-/// What the package `name` in `directory` (within its module) is: a command when it is `main`, else internal when
-/// any directory on its path is named `internal`, else importable.
-fn kind(directory: &str, name: &str) -> Kind {
-    if name == "main" {
+/// What the package whose sources in one directory declare `names`, at the import path `import`, is: a command when
+/// they all say `main`, else internal when any segment of its import path is `internal` (which the Go tool lets only
+/// the tree above that segment import, and the extractor leaves out), else importable.
+fn kind(import: &str, names: &[String]) -> Kind {
+    if names.iter().all(|name| name == "main") {
         Kind::Command
-    } else if directory.split('/').any(|segment| segment == "internal") {
+    } else if import.split('/').any(|segment| segment == "internal") {
         Kind::Internal
     } else {
         Kind::Importable
@@ -185,17 +207,36 @@ mod tests {
             ("tools/main.go", "package main\n"),
             ("tools/lint/go.mod", "module example.com/app/tools/lint\n"),
             ("tools/lint/lint.go", "package lint\n"),
-            // Internal to the module above `tools`, not to `tools` itself.
+            // Its module path is internal, so its packages are too, whatever their directories within it.
             ("internal/tools/go.mod", "module example.com/app/internal/tools\n"),
             ("internal/tools/gen/gen.go", "package gen\n"),
+            // A directory inside `internal/` that is its own module, with a path that isn't, is importable.
+            ("internal/sdk/go.mod", "module example.com/sdk\n"),
+            ("internal/sdk/sdk.go", "package sdk\n"),
         ]);
-        let modules = ["tools", "tools/lint", "internal/tools"];
+        let modules = ["tools", "tools/lint", "internal/tools", "internal/sdk"];
         let read = |module| Packages::read(root.path(), &files, module, &modules);
         assert!(!read("").importable());
         assert!(!read("tools").importable(), "the lint module's package is its own");
         assert!(read("tools/lint").importable());
-        assert!(read("internal/tools").importable());
+        assert!(!read("internal/tools").importable());
+        assert!(read("internal/sdk").importable());
         assert!(read("tools").program("tools"));
+    }
+
+    #[test]
+    fn a_directory_is_a_command_only_when_all_its_sources_say_main() {
+        // A generator kept out of the default build by its constraint doesn't hide the library beside it.
+        let (root, files) = project(&[
+            ("a_generate.go", "//go:build generate\n\npackage main\n"),
+            ("lib.go", "//go:build !generate\n\npackage lib\n"),
+            ("cmd/tool/main.go", "package main\n"),
+            ("cmd/tool/flags.go", "package main\n"),
+        ]);
+        let found = Packages::read(root.path(), &files, "", &[]);
+        let kinds: Vec<Kind> = found.0.iter().map(|package| package.kind).collect();
+        assert_eq!(kinds, [Kind::Importable, Kind::Command]);
+        assert!(!found.program(""));
     }
 
     #[test]

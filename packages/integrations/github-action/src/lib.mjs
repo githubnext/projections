@@ -98,8 +98,8 @@ function decodeBatch(value, operation) {
 
 /**
  * The root of the Git repository holding `directory`: the nearest directory at or above it with a `.git` entry (a
- * directory, or the file a worktree or submodule has), else `directory` itself. It reads the file system, running no
- * Git command.
+ * directory, or the file a worktree or submodule has), else `directory` itself, as an absolute path. It reads the
+ * file system, running no Git command.
  */
 export function repositoryRoot(directory) {
   for (let current = resolve(directory); ; current = dirname(current)) {

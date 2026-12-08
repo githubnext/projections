@@ -36,9 +36,10 @@ struct Move<'a> {
 }
 
 /// HEAD's moves that may have replaced the working tree's files, newest first,
-/// from its reflog (`git reflog show --date=unix --format=%gd%x09%H%x09%gs`,
-/// newest first, so each entry's commit is the one the entry above it moved
-/// from): a checkout, switch, reset, merge, rebase or pull. A commit
+/// from its reflog (`git reflog show --date=unix --format=%gd%x09%H%x09%gs`:
+/// `--date=unix` makes `%gd` `HEAD@{<seconds since the epoch>}` rather than an
+/// index, and each entry's commit is the one the entry above it moved from): a
+/// checkout, switch, reset, merge, rebase or pull. A commit
 /// ([`COMMIT`]) records the working tree rather than replacing it, so it's
 /// skipped; whether a move did replace the files is decided by what changed
 /// as it ran ([`Runner::current_build_outputs`]).

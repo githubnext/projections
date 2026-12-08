@@ -79,7 +79,7 @@ for (const projection of manifest.projections) {
 // A failing rule's violations are annotated on the code its extraction's evidence cites, so they show in the diff.
 const extractions = new Map()
 for (const projection of manifest.projections) {
-  if (projection.path && verifications.has(projection.id) && verifications.get(projection.id).enforcement !== 'pass') {
+  if (projection.path && verifications.has(projection.id) && projection.verification.enforcement !== 'pass') {
     extractions.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.path), 'utf8')))
   }
 }

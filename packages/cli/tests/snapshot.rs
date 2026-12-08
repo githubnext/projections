@@ -1229,20 +1229,27 @@ const SLOW_REDRAW: &str = "(() => { let last = innerHeight; addEventListener('re
      if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
      last = innerHeight }) })();";
 
-/// A script that holds a renderer's height requests back until it has acknowledged its first paint, as a busy machine
-/// delivers a frame its new height only after the renderer has stopped waiting for it (the kit waits a second): the
-/// renderer acknowledges a paint at the frame's first height, which the page grows only then. It stands between the
-/// renderer and its host (the frame's `parent`, which a frame may replace), passing everything else on as it comes.
-const LATE_HEIGHT: &str = "(() => { const host = window.parent; let painted = false; const held = []; \
-     const parent = { postMessage(message, target) { \
-       if (!painted && message && message.type === 'height') { held.push([message, target]); return } \
-       host.postMessage(message, target); \
-       if (!painted && message && message.type === 'rendered') { painted = true; for (const [m, t] of held.splice(0)) host.postMessage(m, t) } } }; \
-     Object.defineProperty(window, 'parent', { value: parent, configurable: true }); \
-     const listen = window.addEventListener.bind(window); \
-     window.addEventListener = (type, listener, options) => listen(type, type === 'message' && typeof listener === 'function' \
-       ? event => listener(event.source === host ? { data: event.data, origin: event.origin, source: parent } : event) \
-       : listener, options) })();";
+/// A script that delivers a renderer's frame its resizes late, three seconds after its frame grows by more than 200 px,
+/// as a busy machine does a sandboxed frame's rendering: until then, its `resize` listeners and resize observers hear
+/// nothing and the frame shows only what it drew at its old size, above a blank stage, while the page around it stays
+/// responsive. Unlike `SLOW_REDRAW`, nothing is blocked. The page lays a reopened card's frame out short for a moment
+/// before it grows it again, so the renderer has drawn at the short height when its frame grows.
+const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0; \
+     const root = document.documentElement; \
+     const defer = run => { const now = performance.now(); \
+       if (innerHeight > seen + 200 && now >= until) { \
+         until = now + 3000; root.style.clipPath = 'inset(0 0 ' + (innerHeight - seen) + 'px 0)'; \
+         setTimeout(() => { root.style.clipPath = '' }, 3000) } \
+       const deliver = () => { seen = innerHeight; run() }; \
+       if (until > now) setTimeout(deliver, until - now); else deliver() }; \
+     const wrapped = new WeakMap(); \
+     const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window); \
+     window.addEventListener = (type, listener, options) => { \
+       if (type !== 'resize' || typeof listener !== 'function') return add(type, listener, options); \
+       const late = event => defer(() => listener.call(window, event)); wrapped.set(listener, late); add(type, late, options) }; \
+     window.removeEventListener = (type, listener, options) => remove(type, wrapped.get(listener) ?? listener, options); \
+     const Observer = window.ResizeObserver; \
+     window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";
 
 /// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
 /// built-in graph renderer with `scripts` run before it: the image's width, height and pixels, and what the CLI noted.
@@ -1341,16 +1348,17 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     );
 }
 
-/// As above, but the renderer has acknowledged a paint at its frame's first height before the page grows the frame,
-/// as on a busy machine, where the frame takes its new height only after the renderer stopped waiting for it. However
-/// often the page is opened again, each opening's renderer painted at the old height: the capture waits for a paint at
-/// the frame's new size (the capture readiness rule), not a quiet moment after the page grew it.
+/// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a
+/// paint at the frame's first height, and the page grows the frame only then, which the renderer lays out and draws
+/// again seconds later. However often the page is opened again, each opening's renderer painted at the old height
+/// first: the capture waits for a paint at the frame's new size (the capture readiness rule), not a quiet moment after
+/// the page grew it.
 #[test]
 fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before() {
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_HEIGHT, SLOW_REDRAW]);
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE]);
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,

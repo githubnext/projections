@@ -49,7 +49,8 @@ export interface ConnectOptions {
   /**
    * Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the
    * size each paint was made at (`paintSize`). On by default; `false` when the renderer acknowledges its own paints
-   * after a resize, such as one that lays out again (the kit holds its acknowledgement until then).
+   * after a resize, such as one that lays out again (the kit holds its acknowledgement until then). Either way, an
+   * acknowledgement made while a resize was still to be painted is sent again once it has been.
    */
   acknowledgeResizes?: false
 }

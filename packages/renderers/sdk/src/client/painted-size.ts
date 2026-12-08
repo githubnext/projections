@@ -3,8 +3,15 @@ import type {FrameSize, HostMessage, RendererMessage} from '../protocol.js'
 
 /** What `paintedSize` follows: the frame's current size, and whether a resize is still to be painted. */
 export interface PaintedSize {
-  /** The size the frame was last painted at, or undefined where the document can't say (no viewport). */
+  /**
+   * The size the frame was last painted at, or undefined where the document can't say (no viewport): its size when
+   * the renderer connected, then after each resize once painted. Never read live: a frame's viewport changes before
+   * its `resize` reaches the renderer, which on a busy machine can be seconds later, and until then it shows what it
+   * drew at its old size.
+   */
   current: () => FrameSize | undefined
+  /** Whether the frame has resized since it was last painted: a paint acknowledged now may be of the size before. */
+  resizing: () => boolean
   dispose: () => void
 }
 
@@ -39,10 +46,8 @@ export function paintedSize(view: Window, schedule: (callback: () => void) => ()
   // that acknowledges once a resize is painted (the kit) reports the new size.
   view.addEventListener('resize', resized, {capture: true})
   return {
-    current() {
-      if (!pending) painted = viewport(view)
-      return painted
-    },
+    current: () => painted,
+    resizing: () => pending !== undefined,
     dispose() {
       pending?.()
       pending = undefined
@@ -70,8 +75,10 @@ export interface Acknowledgement {
 
 /**
  * Posts a renderer's paint acknowledgements (`rendered`) with the size its frame was painted at (`paintedSize`), to a
- * host whose latest `init` sets `paintSize` (hosts before it refuse a `rendered` that carries a size), and, when
- * `again`, acknowledges the last paint again once the frame has painted after a resize.
+ * host whose latest `init` sets `paintSize` (hosts before it refuse a `rendered` that carries a size). Once the frame
+ * has painted after a resize, it acknowledges the last paint again when `again`, and always when that acknowledgement
+ * was made while the resize was still to be painted, so reported the size from before: a renderer's own paint callback
+ * can run before the one that records the new size, and the paint it acknowledged was at the new size.
  */
 export function paintAcknowledgements(
   view: Window,
@@ -82,11 +89,14 @@ export function paintAcknowledgements(
     return latest?.type === 'init' && latest.paintSize === true
   }
   let acknowledged: Acknowledgement | undefined
+  // Whether the last acknowledgement was made while a resize was still to be painted.
+  let early = false
   const painted = paintedSize(view, schedule, () => {
-    if (again && acknowledged && sizing()) acknowledge(acknowledged)
+    if ((again || early) && acknowledged && sizing()) acknowledge(acknowledged)
   })
   function acknowledge(paint: Acknowledgement) {
     acknowledged = paint
+    early = painted.resizing()
     const size = sizing() ? painted.current() : undefined
     post({type: 'rendered', ...paint, ...(size ? {size} : {})})
   }

@@ -85,11 +85,12 @@ handshake by sending `ready`.
   in CSS px (the renderer document's viewport) when it was painted. A host that
   captures the frame (`--png`) waits for a paint at the size the frame has now,
   since a frame the host resized shows the old drawing until its renderer paints
-  again. The SDK's client adds it, reports the size from before a resize until
-  the frame has painted since, and acknowledges the last paint again once it
-  has; a renderer that acknowledges its own paints after a resize connects with
-  `acknowledgeResizes: false`, as the kit does. Hosts that don't set `paintSize`
-  get no `size`, which they would refuse.
+  again. The SDK's client adds it: it reports the size from before a resize
+  until the frame has painted since, and once it has, acknowledges the last
+  paint again. A renderer that acknowledges its own paints after a resize
+  connects with `acknowledgeResizes: false`, as the kit does; an acknowledgement
+  it makes before the resize is painted is still sent again once it is. Hosts
+  that don't set `paintSize` get no `size`, which they would refuse.
 - `select` reports a selection change (`id` or `null`, plus optional `path` for
   renderers declaring `properties`).
 - `annotation` * fires when someone activates an item's annotation marker (`id`)

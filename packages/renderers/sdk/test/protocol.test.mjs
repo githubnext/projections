@@ -1289,6 +1289,13 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   assert.equal(fake.posted.length, before)
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  // Its own acknowledgement made before the resize is painted reports the size before, and is sent again once it is.
+  view.innerHeight = 4200
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  while (frames.length) frames.shift()()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4200}})
   manual.dispose()
 })
 

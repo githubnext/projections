@@ -138,9 +138,10 @@ fn packages(
                     std::borrow::Cow::Owned(listed.iter().copied().chain(named.iter().map(String::as_str)).collect()),
                 )
             };
-            let builds = |tsconfig: &str| unbuilt(&project, &planned, tracked, &workspace, directory, &value, Some(tsconfig)).len();
+            let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
+                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported)
+            };
             let program = Program {
-                files: tracked,
                 listed: &tracked_listed,
                 builds: &builds,
             };
@@ -170,15 +171,7 @@ fn packages(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory, committed));
-            needs.extend(unbuilt(
-                &project,
-                &planned,
-                tracked,
-                &workspace,
-                directory,
-                &value,
-                tsconfig.as_str(),
-            ));
+            needs.extend(unbuilt(plan.builds, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {

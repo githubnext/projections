@@ -4,10 +4,11 @@
 //! candidates there are and how they are ordered.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
+use std::rc::Rc;
 
-use super::imports::Imports;
+use super::imports::{Imports, MOST_READ};
 use super::tsconfig::{self, Tsconfig};
 
 /// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
@@ -77,16 +78,16 @@ pub(super) fn test(file: &str) -> bool {
 pub(super) struct Rank {
     /// Whether it covers the source of any of the package's entry points: one that covers none reads no API.
     reaches: bool,
-    /// How few of the package's imports of itself its program leaves unresolved ([`unresolved`]): by name, they
+    /// How few of the package's imports of itself its program leaves unresolved ([`program`]): by name, they
     /// resolve to its build output, which isn't committed, unless its `compilerOptions.paths` map them back to
     /// sources, so with each left unresolved the extractor fails at every revision (trpc's `tsconfig.benchmark.json`,
     /// which lacks the root tsconfig's `paths`).
     unresolved: Reverse<usize>,
     /// How many of the package's entry points have a source it covers.
     reached: usize,
-    /// How few of the repository's other packages it needs built first ([`super::imports::unbuilt`]): their types are
-    /// build output that isn't committed, unless its `compilerOptions.paths` map them back to their sources or a
-    /// declared prepare step builds them. One that reads them from their sources needs nothing at any revision, where
+    /// How few of the repository's other packages its program needs built first ([`super::imports::needed`]): their
+    /// types are build output that isn't committed, unless its `compilerOptions.paths` map them to their committed
+    /// sources, it references their projects, or a declared prepare step builds them. One that reads them from their sources needs nothing at any revision, where
     /// one that excludes the tests but needs a build fails until a prepare step is declared, so this outranks the tests.
     builds: Reverse<usize>,
     /// How few tests it includes, which may not compile with the package's own options.
@@ -110,36 +111,51 @@ impl Rank {
     }
 }
 
-/// How many distinct imports of the package by its own name `config` leaves unresolved in the program its entry points'
-/// `sources` start: those sources and the package's files they import, through relative imports and the imports of
-/// itself `config` maps to a committed file (among `listed`, every file Git lists: those in directories detection skips
-/// by name, as `src/vendor`, are the compiler's as much as any). An import counts as resolved only when a target of its
-/// `compilerOptions.paths` mapping is committed, not merely because a pattern matches it.
-pub(super) fn unresolved<'a>(
+/// What the program a proposal checks imports: the program its entry points start, read with one tsconfig.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Program {
+    /// Its imports of the package by its own name that the tsconfig leaves unresolved.
+    pub unresolved: BTreeSet<String>,
+    /// Its other bare specifiers, which [`super::imports::needed`] reads for the repository's packages it needs built.
+    pub bare: Vec<String>,
+}
+
+/// The program `config` checks from the entry points' `sources`: those sources and the package's files they import,
+/// through relative imports and the imports of itself `config` maps to a committed file (among `listed`, every file
+/// Git lists: those in directories detection skips by name, as `src/vendor`, are the compiler's as much as any), at
+/// most [`MOST_READ`] of them, read in the order they are reached. An import of the package itself counts as resolved
+/// only when a target of its `compilerOptions.paths` mapping is committed, not merely because a pattern matches it.
+/// The extractor fails on an error only in a file that declares the API, which is in this program, so its tests and
+/// scripts are no part of it.
+pub(super) fn program<'a>(
     config: &Tsconfig,
-    imports: &BTreeMap<String, Imports>,
+    imports: &dyn Fn(&str) -> Rc<Imports>,
     listed: &BTreeSet<&str>,
     sources: impl IntoIterator<Item = &'a String>,
-) -> usize {
-    let mut queue: Vec<String> = sources.into_iter().cloned().collect();
+) -> Program {
+    let mut queue: VecDeque<String> = sources.into_iter().cloned().collect();
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    let mut unresolved: BTreeSet<&str> = BTreeSet::new();
-    while let Some(file) = queue.pop() {
+    let mut found = Program::default();
+    while let Some(file) = queue.pop_front() {
+        if seen.len() >= MOST_READ {
+            break;
+        }
         if !seen.insert(file.clone()) {
             continue;
         }
-        let Some(imported) = imports.get(&file) else { continue };
+        let imported = imports(&file);
         queue.extend(imported.relative.iter().cloned());
+        found.bare.extend(imported.bare.iter().cloned());
         for specifier in &imported.unbuilt {
             match config.mapped(specifier).into_iter().find(|file| listed.contains(file.as_str())) {
-                Some(file) => queue.push(file),
+                Some(file) => queue.push_back(file),
                 None => {
-                    unresolved.insert(specifier);
+                    found.unresolved.insert(specifier.clone());
                 }
             }
         }
     }
-    unresolved.len()
+    found
 }
 
 /// The best ranked of `ranked`, ties going to the path that sorts first, with what was worked out for it.
@@ -153,6 +169,7 @@ pub(super) fn best<T>(ranked: impl IntoIterator<Item = (Rank, Tsconfig, T)>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     fn config(path: &str) -> Tsconfig {
         let mut config = Tsconfig::default();
@@ -215,37 +232,52 @@ mod tests {
         ] {
             std::fs::write(root.path().join(path), text).unwrap();
         }
-        let imports = BTreeMap::from([
-            (
-                "src/index.ts".to_owned(),
-                Imports {
-                    relative: vec!["src/internal.ts".to_owned()],
-                    unbuilt: Vec::new(),
-                },
-            ),
-            (
-                "src/internal.ts".to_owned(),
-                Imports {
-                    relative: Vec::new(),
-                    unbuilt: vec!["@acme/server/vendor".to_owned()],
-                },
-            ),
-            // A test the entry points don't import isn't in their program.
-            (
-                "src/index.test.ts".to_owned(),
-                Imports {
-                    relative: Vec::new(),
-                    unbuilt: vec!["@acme/server/testing".to_owned()],
-                },
-            ),
-        ]);
+        let imports = BTreeMap::from(
+            [
+                (
+                    "src/index.ts".to_owned(),
+                    Imports {
+                        relative: vec!["src/internal.ts".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
+                (
+                    "src/internal.ts".to_owned(),
+                    Imports {
+                        unbuilt: vec!["@acme/server/vendor".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
+                (
+                    "src/vendor.ts".to_owned(),
+                    Imports {
+                        bare: vec!["@acme/core".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
+                // A test the entry points don't import isn't in their program.
+                (
+                    "src/index.test.ts".to_owned(),
+                    Imports {
+                        unbuilt: vec!["@acme/server/testing".to_owned()],
+                        bare: vec!["@acme/testing".to_owned()],
+                        ..Imports::default()
+                    },
+                ),
+            ]
+            .map(|(file, imports)| (file, Rc::new(imports))),
+        );
+        let read = |file: &str| imports.get(file).cloned().unwrap_or_default();
         let listed = BTreeSet::from(["src/index.ts", "src/internal.ts", "src/vendor.ts", "src/index.test.ts"]);
         let entries = ["src/index.ts".to_owned()];
-        let count = |path: &str| unresolved(&Tsconfig::read(root.path(), path).unwrap(), &imports, &listed, &entries);
-        assert_eq!(count("sources.json"), 0);
-        assert_eq!(count("output.json"), 1);
+        let of = |path: &str| program(&Tsconfig::read(root.path(), path).unwrap(), &read, &listed, &entries);
+        assert_eq!(of("sources.json").unresolved.len(), 0);
+        assert_eq!(of("output.json").unresolved.len(), 1);
         // Though it includes only the entry point, the import its entry point's import writes is its program's.
-        assert_eq!(count("plain.json"), 1);
+        assert_eq!(of("plain.json").unresolved.len(), 1);
+        // The other packages it imports are those of the files its program reaches, through a mapped import too.
+        assert_eq!(of("sources.json").bare, ["@acme/core"]);
+        assert!(of("output.json").bare.is_empty());
     }
 
     #[test]

@@ -8,6 +8,7 @@ use std::path::Path;
 
 use super::choice::{self, Rank};
 use super::entries::{self, Export};
+use super::imports::Need;
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
 
@@ -22,6 +23,8 @@ pub(super) struct Plan {
     pub entries: Vec<String>,
     /// Each subpath and its source, when it needs nothing.
     pub subpaths: Vec<(String, String)>,
+    /// The repository's other packages its tsconfig's program needs built first.
+    pub builds: Vec<Need>,
 }
 
 /// The package a plan is for.
@@ -40,10 +43,10 @@ pub(super) struct Package<'a> {
 pub(super) struct Program<'a> {
     /// Every file Git lists, those in directories detection skips by name (`vendor`, `test`) too: the compiler
     /// resolves the package's imports to them as to any other.
-    pub files: &'a [String],
     pub listed: &'a BTreeSet<&'a str>,
-    /// How many of the repository's other packages the package, read with the tsconfig at a path, needs built first.
-    pub builds: &'a dyn Fn(&str) -> usize,
+    /// The repository's other packages the package, read with a tsconfig, needs built first for the bare specifiers
+    /// its program imports ([`super::imports::needed`]).
+    pub builds: &'a dyn Fn(&Tsconfig, &[String]) -> Vec<Need>,
 }
 
 /// Where an export's source was found.
@@ -236,7 +239,8 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let imports = super::imports::package_imports(project, program.files, program.listed, package.directory);
+    let graph = super::imports::Graph::new(project, program.listed, package.directory);
+    let imports = |file: &str| graph.imports(file);
     let evaluate = |config: Tsconfig| {
         let covered = config.covers(files);
         let found: Vec<Sources> = fixed
@@ -260,12 +264,13 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
         );
-        let unresolved = choice::unresolved(&config, &imports, program.listed, entry_sources);
-        let builds = (program.builds)(&config.path);
+        let checked = choice::program(&config, &imports, program.listed, entry_sources);
+        let unresolved = checked.unresolved.len();
+        let builds = (program.builds)(&config, &checked.bare);
         (
-            Rank::of(&config, &covered, reached, unresolved, builds),
+            Rank::of(&config, &covered, reached, unresolved, builds.len()),
             config,
-            (found, expanded, covered),
+            (found, expanded, covered, builds),
         )
     };
     let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
@@ -273,7 +278,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         .map(evaluate)
         .collect();
     let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
-    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _))| {
+    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _, _))| {
         found.iter().flat_map(|sources| &sources.files).chain(
             expanded
                 .iter()
@@ -282,7 +287,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     });
     let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
     ranked.extend(nearest.into_iter().map(evaluate));
-    let (config, (found, mut expanded, covered)) = choice::best(ranked)?;
+    let (config, (found, mut expanded, covered, builds)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
@@ -454,6 +459,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         sources: config.program_size(files),
         entries,
         subpaths,
+        builds,
     })
 }
 

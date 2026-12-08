@@ -69,6 +69,6 @@ test("a saved comparison's lead is shown once, whatever count it was worded with
   assert.deepEqual(viewNotices({subject: unreviewed, notices: [lead, 'A notice.']}, false), ['A notice.'])
   const added = byId('recipe-added')
   const swapped = comparison(reversedAttribution(added.attribution), 4)
-  assert.match(viewAttributionLead(swapped.attribution ? {subject: swapped} : {}), /\x60rewrite\.yml\x60 removed/u)
+  assert.match(viewAttributionLead({subject: swapped}), /\x60rewrite\.yml\x60 removed/u)
   assert.deepEqual(viewNotices({subject: swapped, notices: [added.lead, 'A notice.']}, false), ['A notice.'])
 })

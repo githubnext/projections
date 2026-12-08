@@ -3,13 +3,13 @@ import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
 import {laneAssignments, stackLayout} from './stack-layout.js'
+import {layoutPlan} from './layout-plan.js'
 
 /**
  * Relationship-aware layout for `database/v0`: tables become ERD cards, ranked
  * from referenced (principal) tables on the left to dependent tables on the
  * right, with one link per foreign key drawn between the participating rows.
- * When the ranks do not fit, cards stack in one column and links run in lanes
- * along the left gutter.
+ * Which arrangement a schema takes at the frame's width is `layoutPlan`'s.
  */
 
 function rankCount(model: SchemaModel): number {
@@ -52,10 +52,10 @@ export function layoutStates(
   extra?: (card: string) => Pick<CardText, 'status' | 'rename'>,
 ): SchemaLayout[] {
   const sizer = stageSizer(source, measure, chrome, extra)
-  const {rankGap, minCard, maxCard, maxStackedCard, maxContentCard, lane, gutterPad} = schemaMetrics
+  const {maxStackedCard} = schemaMetrics
   const models = sharedRanks(source)
-  // Cards are as wide as their widest text needs on one line (never narrower than the usual card, never wider than
-  // maxContentCard), when the frame has room; with less, text wraps and rows grow.
+  // What the widest card needs to show its text on one line; `layoutPlan` gives cards that where the frame has room, and
+  // with less, text wraps and rows grow.
   const need = Math.max(
     0,
     ...[...new Set(models.flatMap(model => model.tables))].map(card =>
@@ -73,17 +73,16 @@ export function layoutStates(
     }
     return result
   }
-  if (ranks * minCard + (ranks - 1) * rankGap <= available) {
-    const share = Math.floor((available - (ranks - 1) * rankGap) / ranks)
-    const cardWidth = Math.min(share, Math.max(maxCard, Math.min(need, maxContentCard)))
-    return backwards((model, later) => columnsLayout(model, cardWidth, sizer, later))
-  }
-  const laneCount = !links
-    ? 0
-    : Math.max(0, ...models.flatMap(model => [...laneAssignments(model, maxStackedCard, sizer).values()].map(index => index + 1)))
-  const gutter = laneCount ? gutterPad + laneCount * lane : 0
-  const cardWidth = Math.max(minCard, Math.min(Math.max(maxStackedCard, Math.min(need, maxContentCard)), Math.floor(available - gutter)))
-  return backwards((model, later) => stackLayout(model, cardWidth, gutter, sizer, later))
+  const plan = layoutPlan(available, {
+    ranks,
+    need,
+    lanes: () =>
+      !links
+        ? 0
+        : Math.max(0, ...models.flatMap(model => [...laneAssignments(model, maxStackedCard, sizer).values()].map(index => index + 1))),
+  })
+  if (plan.mode === 'columns') return backwards((model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
+  return backwards((model, later) => stackLayout(model, plan.cardWidth, plan.gutter, sizer, later))
 }
 
 /** Sizes cards and rows from what every stage shows, so a card or row fits each version it has. */

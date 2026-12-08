@@ -1244,8 +1244,10 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     fs::copy(assets().join("renderers/graph/renderer.json"), bundle.join("renderer.json")).unwrap();
     fs::write(
         path.join(".projections/chain.json"),
+        // The chain compared with itself: All, since the Changes scope of a comparison without changes draws no chain.
         serde_json::to_vec(&json!({"id": "chain", "renderer": {"bundle": ".projections/chain/ui"},
-            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]},
+            "presentation": {"changesOnly": false}}))
         .unwrap(),
     )
     .unwrap();

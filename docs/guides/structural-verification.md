@@ -235,8 +235,12 @@ It is written from what's on disk, like the rest of enforcement:
   that couldn't be extracted) an `error` at its rules file.
 - **Fingerprints.** Each result's `primaryLocationLineHash` hashes its rule and
   what identifies the violation (its `from`, `to`, `entity`, `field`, `value`
-  and `members`, the keys an exception matches on), never its file or line, so
-  an alert follows a violation when its code moves or its file is renamed.
+  and `members`, the keys an exception matches on), not its line or the line's
+  text, so an alert stays the same alert while lines are added above it or the
+  cited line is edited. Code scanning also tracks an alert by its file: when a
+  violation's evidence moves to another file, its alert closes and a new one
+  opens. `upload-sarif` warns, for each result, that the line hash it computes
+  differs from this fingerprint; it keeps the fingerprint.
 
 ```json
 {

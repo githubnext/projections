@@ -8,6 +8,30 @@ use serde_json::{Value, json};
 use super::{DefinitionSource, Runner, compare::definition_name, diagnostic, revision::Revision};
 use crate::artifact;
 
+/// A projection's rules file as [`Runner::show_all_with_rules`] found it:
+/// where it is, and what it says when it could be read.
+pub struct FoundRules {
+    pub path: String,
+    pub source: Option<super::RulesSource>,
+}
+
+impl FoundRules {
+    /// What reading a projection's rules found: the file, read or not; none
+    /// when it has no rules (or reading failed for another reason).
+    fn of(read: &Result<Option<super::RulesSource>>) -> Option<Self> {
+        match read {
+            Ok(source) => source.as_ref().map(|source| Self {
+                path: source.path.clone(),
+                source: Some(source.clone()),
+            }),
+            Err(error) => super::UnreadableRules::path(error).map(|path| Self {
+                path: path.to_owned(),
+                source: None,
+            }),
+        }
+    }
+}
+
 /// Which definition a bookmark run applies to both of a bookmark's revisions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DefinitionChoice {
@@ -45,8 +69,8 @@ impl Runner {
     }
 
     /// [`Runner::show_all`], and the rules file each projection that has one
-    /// read, by ID (for its SARIF).
-    pub fn show_all_with_rules(&self, reference: &str, selected: &[String]) -> Result<(Value, BTreeMap<String, super::RulesSource>)> {
+    /// has, by ID (for its SARIF).
+    pub fn show_all_with_rules(&self, reference: &str, selected: &[String]) -> Result<(Value, BTreeMap<String, FoundRules>)> {
         let revision = self.capture(reference)?;
         let mut results = Vec::new();
         let mut rules = BTreeMap::new();
@@ -58,11 +82,14 @@ impl Runner {
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
                 // The projection step enforces the rules read from the same revision.
-                let verified = self.rules_source_in(&revision, &id).and_then(|source| {
-                    let Some(source) = source else { return Ok(None) };
-                    let verification = super::verify(&id, &source, &item["extraction"], super::Verify::default());
-                    rules.insert(id.clone(), source);
-                    verification.map(Some)
+                let read = self.rules_source_in(&revision, &id);
+                if let Some(found) = FoundRules::of(&read) {
+                    rules.insert(id.clone(), found);
+                }
+                let verified = read.and_then(|source| {
+                    source
+                        .map(|source| super::verify(&id, &source, &item["extraction"], super::Verify::default()))
+                        .transpose()
                 });
                 match verified {
                     Ok(Some(mut verification)) => {
@@ -76,9 +103,9 @@ impl Runner {
             })();
             // A projection that wasn't extracted still has rules that weren't enforced.
             if result.is_err()
-                && let Ok(Some(source)) = self.rules_source_in(&revision, &id)
+                && let Some(found) = FoundRules::of(&self.rules_source_in(&revision, &id))
             {
-                rules.insert(id.clone(), source);
+                rules.insert(id.clone(), found);
             }
             results.push(self.batch_result(&id, definition.as_ref(), result)?);
         }

@@ -16,8 +16,10 @@
 //!   rules file.
 //! - **Fingerprints:** `partialFingerprints.primaryLocationLineHash`, the only
 //!   one code scanning reads, hashes the result's rule and what identifies it
-//!   ([`IDENTITY`], the keys an exception matches on), never its file or line,
-//!   so an alert follows a violation when its code moves.
+//!   ([`IDENTITY`], the keys an exception matches on), never its file, line or
+//!   the line's text, so an alert stays the same alert while its file changes
+//!   around it (code scanning tracks an alert per file, so a violation that
+//!   moves to another file is a new alert there).
 //!
 //! At most [`MAX_RESULTS`] results, code scanning's limit for one run.
 

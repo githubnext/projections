@@ -4,7 +4,7 @@
 //! rules interpreter module evaluates them in the comparator runtime's
 //! sandbox; this assembles the verification document around what it returns.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use projections_comparator_runtime::{Limits, RULES_ENFORCE_EXPORT, RULES_RECORD_EXPORT, RULES_TEST_EXPORT};
 use serde_json::{Map, Value, json};
 
@@ -84,11 +84,19 @@ impl Runner {
         Ok((document, self.rules_source_in(program, rules_id)))
     }
 
+    /// The rules `id` has in `revision`, or, when they can't be read, an
+    /// [`UnreadableRules`] that says which file.
     pub(super) fn rules_source_in(&self, revision: &Revision, id: &str) -> Result<Option<RulesSource>> {
         let present: Vec<String> = candidates(id).into_iter().filter(|path| revision.files.contains(path)).collect();
         let (tests, rules): (Vec<&String>, Vec<&String>) = present.iter().partition(|path| path.contains(".rules.test."));
+        // A rules file's path, from a rules or tests file's.
+        let rules_path = |path: &str| path.replace(".rules.test.", ".rules.");
         if rules.len() > 1 || tests.len() > 1 {
-            bail!("Projection {id} has more than one rules or rule tests file: keep one of each, as .yaml");
+            let path = rules.first().or(tests.first()).map_or_else(String::new, |path| rules_path(path));
+            return Err(UnreadableRules::at(
+                &path,
+                anyhow!("Projection {id} has more than one rules or rule tests file: keep one of each, as .yaml"),
+            ));
         }
         let read = |path: &String| -> Result<String> {
             if !revision.is_regular(path) {
@@ -98,23 +106,56 @@ impl Runner {
         };
         let Some(path) = rules.first() else {
             if let Some(tests) = tests.first() {
-                bail!(
-                    "{tests} tests rules that don't exist: write {} beside it",
-                    tests.replace(".rules.test.", ".rules.")
-                );
+                let path = rules_path(tests);
+                return Err(UnreadableRules::at(
+                    &path,
+                    anyhow!("{tests} tests rules that don't exist: write {path} beside it"),
+                ));
             }
             return Ok(None);
         };
+        let unreadable = |error| UnreadableRules::at(path, error);
         Ok(Some(RulesSource {
             path: (*path).clone(),
-            text: read(path)?,
+            text: read(path).map_err(unreadable)?,
             tests: tests
                 .first()
-                .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests)?)))
+                .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests).map_err(unreadable)?)))
                 .transpose()?,
         }))
     }
 }
+
+/// A projection's rules that couldn't be read (two rules files, tests without
+/// rules, a symlink or a file that isn't UTF-8), and the rules file it is about,
+/// so the failure is reported there.
+#[derive(Debug)]
+pub struct UnreadableRules {
+    pub path: String,
+    error: anyhow::Error,
+}
+
+impl UnreadableRules {
+    fn at(path: &str, error: anyhow::Error) -> anyhow::Error {
+        anyhow::Error::new(Self {
+            path: path.to_owned(),
+            error,
+        })
+    }
+
+    /// The rules file `error` is about, when it is an [`UnreadableRules`].
+    pub fn path(error: &anyhow::Error) -> Option<&str> {
+        error.downcast_ref::<Self>().map(|unreadable| unreadable.path.as_str())
+    }
+}
+
+impl std::fmt::Display for UnreadableRules {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:#}", self.error)
+    }
+}
+
+impl std::error::Error for UnreadableRules {}
 
 /// Calls one of the interpreter's structural rules entry points.
 fn call(export: &'static str, input: &Value, path: &str) -> Result<Map<String, Value>> {

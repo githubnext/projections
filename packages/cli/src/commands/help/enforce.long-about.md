@@ -23,7 +23,7 @@ the rules file. --sarif FILE also writes the result as SARIF 2.1.0 for GitHub
 code scanning: a result per unexcepted violation, stale or loose exception,
 erring or inconclusive rule, and projection whose rules couldn't be enforced,
 each fingerprinted by its rule and the violation's keys, not its line, so an
-alert follows the code when it moves (at most 25,000 results).
+alert stays the same alert while its file changes (at most 25,000 results).
 
 --record rewrites the working tree's rules files from this evaluation, keeping
 their comments and order: it removes stale exceptions, moves an entry whose IDs

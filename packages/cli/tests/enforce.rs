@@ -303,3 +303,72 @@ fn a_violation_cited_through_a_symlink_is_at_the_file_it_links_to_in_the_working
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn symlinks_resolve_as_the_file_system_does_before_a_later_parent_and_never_leave_the_repository() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("real/deep")).unwrap();
+    fs::write(root.join("real/report.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("report.ts"), "// Not this one.\n").unwrap();
+    // `alias/..` is `real`, not the root: the link is followed first.
+    std::os::unix::fs::symlink("real/deep", root.join("alias")).unwrap();
+    fs::write(root.join("extraction.json"), cited("alias/../report.ts", 1).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Alias"]);
+    for (revision, name) in [("working-tree", "tree.sarif"), ("HEAD", "commit.sarif")] {
+        let (log, _) = sarif(root, &["enforce", revision], name);
+        assert_eq!(location(&log["runs"][0]["results"][0]), ("real/report.ts", Some(1)), "{revision}");
+    }
+
+    // The working tree as it is, not as the index has it: a file replaced by a link, unstaged, is followed.
+    fs::remove_file(root.join("report.ts")).unwrap();
+    std::os::unix::fs::symlink("real/report.ts", root.join("report.ts")).unwrap();
+    fs::write(root.join("extraction.json"), cited("report.ts", 1).to_string()).unwrap();
+    let (log, _) = sarif(root, &["enforce"], "swapped.sarif");
+    assert_eq!(location(&log["runs"][0]["results"][0]), ("real/report.ts", Some(1)));
+
+    // A link out of the repository locates nothing: the violation is at its rule.
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("secret.ts"), "\n").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.join("out")).unwrap();
+    fs::write(root.join("extraction.json"), cited("out/secret.ts", 1).to_string()).unwrap();
+    let (log, _) = sarif(root, &["enforce"], "outside.sarif");
+    assert_eq!(
+        location(&log["runs"][0]["results"][0]),
+        (".github/projections/deps.rules.yaml", Some(8))
+    );
+}
+
+#[test]
+fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_still_enforced() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    fs::write(
+        root.join(".github/projections/other.json"),
+        json!({"id": "other", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}}).to_string(),
+    )
+    .unwrap();
+    fs::write(root.join(".github/projections/other.rules.yaml"), RULES).unwrap();
+    fs::write(root.join(".github/projections/other.rules.yml"), RULES).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Two rules files"]);
+    for (args, name) in [(&["enforce"][..], "enforce.sarif"), (&["show", "--all", "HEAD"][..], "batch.sarif")] {
+        let (log, _) = sarif(root, args, name);
+        let results = log["runs"][0]["results"].as_array().unwrap();
+        let summary: Vec<(&str, &str)> = results
+            .iter()
+            .map(|result| (result["ruleId"].as_str().unwrap(), location(result).0))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("deps/ui-never-uses-db", ".github/projections/deps.rules.yaml"),
+                ("unenforceable-rules", ".github/projections/other.rules.yaml"),
+            ],
+            "{args:?}"
+        );
+        assert!(results[1]["message"]["text"].as_str().unwrap().contains("more than one rules"));
+    }
+}

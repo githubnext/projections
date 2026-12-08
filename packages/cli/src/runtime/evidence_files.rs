@@ -5,6 +5,7 @@
 
 use anyhow::Result;
 use serde_json::Value;
+use std::collections::VecDeque;
 
 use super::{Runner, revision::Revision};
 
@@ -15,12 +16,21 @@ const MAX_SYMLINKS: usize = 16;
 /// The longest symlink target read.
 const MAX_TARGET_BYTES: usize = 4096;
 
-/// `path`'s directory, repository-relative; empty at the root.
-fn parent(path: &str) -> &str {
-    path.rsplit_once('/').map_or("", |(directory, _)| directory)
-}
+/// The characters that separate a path's components: `/`, and on Windows `\\`
+/// too, so a component never holds a path of its own there.
+const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
 
 impl Runner {
+    /// Whether `path`, a repository-relative path with no `.` or `..`, is a
+    /// symlink of `revision`: on disk for a revision there (whatever the
+    /// index says of it), else by its Git mode.
+    fn is_symlink(revision: &Revision, path: &str) -> bool {
+        match revision.directory() {
+            Some(root) => std::fs::symlink_metadata(root.join(path)).is_ok_and(|metadata| metadata.is_symlink()),
+            None => revision.entries.get(path).is_some_and(|(mode, _)| mode == SYMLINK_MODE),
+        }
+    }
+
     /// What a symlink of `revision` points to, as written.
     fn link_target(&self, revision: &Revision, path: &str) -> Option<String> {
         let bytes = match revision.directory() {
@@ -33,29 +43,47 @@ impl Runner {
         String::from_utf8(bytes).ok()
     }
 
-    /// The regular file of `revision` that `path` (repository-relative) is,
-    /// once the symlinks it is or passes through are followed, or none when
-    /// it isn't one or a link leaves the repository.
+    /// The regular file of `revision` that `path` (relative to the
+    /// repository's root, as written: `.`, `..` and symlinks anywhere in it)
+    /// is, repository-relative, or none when it isn't one of the revision's
+    /// files or leaves the repository. Resolved as the file system does, one
+    /// component at a time: each symlink is followed before a later `..`
+    /// climbs from where it led.
     pub(super) fn regular_file(&self, revision: &Revision, path: &str) -> Option<String> {
-        let mut path = path.to_owned();
-        for _ in 0..MAX_SYMLINKS {
-            let (link, rest) = match revision.entries.get(&path) {
-                Some((mode, _)) if mode != SYMLINK_MODE => return Some(path),
-                Some(_) => (path.clone(), String::new()),
-                // A symlinked directory on the way: Git lists the link, not what is beneath it.
-                None => {
-                    let link = path
-                        .match_indices('/')
-                        .map(|(end, _)| &path[..end])
-                        .find(|ancestor| revision.entries.get(*ancestor).is_some_and(|(mode, _)| mode == SYMLINK_MODE))?;
-                    (link.to_owned(), path[link.len() + 1..].to_owned())
+        let mut pending: VecDeque<String> = path.split(SEPARATORS).map(str::to_owned).collect();
+        let mut resolved: Vec<String> = Vec::new();
+        let mut followed = 0;
+        while let Some(component) = pending.pop_front() {
+            match component.as_str() {
+                "" | "." => continue,
+                ".." => {
+                    resolved.pop()?;
+                    continue;
                 }
-            };
-            let target = self.link_target(revision, &link)?;
-            let resolved = projections_extractor_sdk::project_path(parent(&link), &target).ok()?;
-            path = projections_extractor_sdk::project_path(&resolved, &rest).ok()?;
+                // A drive or stream name on Windows.
+                _ if cfg!(windows) && component.contains(':') => return None,
+                _ => resolved.push(component),
+            }
+            let current = resolved.join("/");
+            if !Self::is_symlink(revision, &current) {
+                continue;
+            }
+            followed += 1;
+            if followed > MAX_SYMLINKS {
+                return None;
+            }
+            let target = self.link_target(revision, &current)?;
+            if target.starts_with(SEPARATORS) || std::path::Path::new(&target).is_absolute() {
+                return None;
+            }
+            // The link's target replaces it, relative to the link's directory.
+            resolved.pop();
+            for component in target.split(SEPARATORS).rev() {
+                pending.push_front(component.to_owned());
+            }
         }
-        None
+        let file = resolved.join("/");
+        revision.entries.contains_key(&file).then_some(file)
     }
 
     /// Writes each violation's location into `verification`, which judged

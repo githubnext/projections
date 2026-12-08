@@ -10,8 +10,8 @@
 //! extractor runs there), so they are joined to it. Not every `source` is a
 //! file (the Django extractor's are model labels such as `app.Author`), so a
 //! source that doesn't resolve to a regular file of the revision is passed
-//! over: the caller's `resolve` says which repository-relative paths are, and
-//! what each is once symlinks are followed.
+//! over: the caller's `resolve` says which file a path (`.`, `..` and
+//! symlinks in it) is, if any, as the file system would resolve it.
 
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -28,22 +28,23 @@ fn is_absolute_or_url(source: &str) -> bool {
     scheme || source.starts_with(['/', '\\'])
 }
 
-/// The repository-relative paths an evidence `source` may name, in the order
-/// to try them: as written, then with `\` as a separator (an extractor on
-/// Windows may write one), each joined to the project `project`. None when it
-/// is absolute, a URL or climbs out of the repository.
+/// The paths an evidence `source` may name, relative to the repository's
+/// root, in the order to try them: as written, then with `\` as a separator
+/// (an extractor on Windows may write one), each joined to the project
+/// `project` as written, so its `..` resolve after its symlinks. None when it
+/// is absolute or a URL.
 pub fn candidates(project: &str, source: &str) -> Vec<String> {
     if source.contains('\0') || is_absolute_or_url(source) {
         return Vec::new();
     }
-    let mut paths: Vec<String> = Vec::new();
-    for written in [source.to_owned(), projections_extractor_sdk::exported_path(source)] {
-        if let Ok(path) = projections_extractor_sdk::project_path(project, &written)
-            && !path.is_empty()
-            && !paths.contains(&path)
-        {
-            paths.push(path);
-        }
+    let joined = |written: &str| match project {
+        "" => written.to_owned(),
+        project => format!("{project}/{written}"),
+    };
+    let slashed = projections_extractor_sdk::exported_path(source);
+    let mut paths = vec![joined(source)];
+    if slashed != source {
+        paths.push(joined(&slashed));
     }
     paths
 }
@@ -133,10 +134,12 @@ mod tests {
         })
     }
 
+    /// A revision's files, resolving paths lexically (it has no symlinks).
     fn files(path: &str) -> Option<String> {
+        let path = projections_extractor_sdk::project_path("", path).ok()?;
         ["web/ui/package.json", "web/db/package.json", "web/ui/src/db.ts", "outside.ts"]
-            .contains(&path)
-            .then(|| path.to_owned())
+            .contains(&path.as_str())
+            .then_some(path)
     }
 
     fn violation(entities: &[&str], relationships: &[&str]) -> Value {
@@ -173,16 +176,15 @@ mod tests {
     }
 
     #[test]
-    fn sources_are_relative_paths_inside_the_repository() {
-        assert_eq!(candidates("", "./src/a.rs"), ["src/a.rs"]);
-        assert_eq!(candidates("web", "../src/a.rs"), ["src/a.rs"]);
-        assert!(candidates("", "../a.rs").is_empty());
+    fn sources_are_relative_paths_joined_to_the_project_as_written() {
+        assert_eq!(candidates("", "./src/a.rs"), ["./src/a.rs"]);
+        // `..` is left for resolving, after the symlinks before it.
+        assert_eq!(candidates("web", "../src/a.rs"), ["web/../src/a.rs"]);
         assert!(candidates("", "/etc/passwd").is_empty());
         assert!(candidates("", "C:\\src\\a.rs").is_empty());
         assert!(candidates("", "file:src/a.rs").is_empty());
         // A Windows extractor's separators: tried after the path as written, which on Unix may name a file.
-        let windows = candidates("web", "src\\a.rs");
-        assert_eq!(windows.last().map(String::as_str), Some("web/src/a.rs"));
+        assert_eq!(candidates("web", "src\\a.rs"), ["web/src\\a.rs", "web/src/a.rs"]);
     }
 
     #[test]

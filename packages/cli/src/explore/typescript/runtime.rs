@@ -5,7 +5,7 @@
 //! JavaScript is build output can't be loaded until it is built. Nor can a package whose native code isn't built, and
 //! building that needs a compiler toolchain ([`native_toolchain`]).
 
-use super::entries::{Ordered, code};
+use super::entries::{Ordered, code_target};
 use super::tsconfig::join;
 use serde_json::Value;
 
@@ -149,7 +149,7 @@ fn most_specific<'a, 'b>(map: &'a [(String, Ordered)], subpath: &'b str) -> Opti
 
 /// Whether Node can load `target`: JavaScript or TypeScript source (the loader transpiles it), JSON or a native addon.
 fn loadable(target: &str) -> bool {
-    code(target) || target.ends_with(".json") || target.ends_with(".node")
+    code_target(target) || target.ends_with(".json") || target.ends_with(".node")
 }
 
 /// Adds the target Node resolves `value` to in `mode`: the first condition it matches, in the order the manifest

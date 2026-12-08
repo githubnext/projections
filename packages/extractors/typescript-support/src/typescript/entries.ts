@@ -1,7 +1,8 @@
 import path from 'node:path'
 import {branches, labelled} from './conditions.js'
 import {code, entryMappings, inputs, native, slash, type Package, type Project} from './model.js'
-import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
+import {codeTargets, mappings} from './manifest.js'
+import {alternatives, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
 import {exposed, patternMatch} from './patterns.js'
 import {typesVersionTargets} from './versions.js'
 
@@ -19,18 +20,6 @@ export interface Entry {
 }
 /** A subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
 type Resolve = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => string
-
-/** A package's public subpaths and their targets, from `exports`, or `types`/`typings`. */
-function mappings(manifest: Record<string, unknown>): [string, unknown][] {
-  const exports = manifest.exports
-  if (exports !== undefined) {
-    return exports && typeof exports === 'object' && !Array.isArray(exports) && Object.keys(exports).some(key => key.startsWith('.'))
-      ? Object.entries(exports)
-      : [['.', exports]]
-  }
-  if (manifest.types !== undefined || manifest.typings !== undefined) return [['.', manifest.types ?? manifest.typings]]
-  return []
-}
 
 /**
  * The program's modules a pattern (`/`-separated and absolute) matches that the package exposes, each with the text
@@ -101,7 +90,7 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
         surface.files.set(concrete, (surface.files.get(concrete) ?? new Set()).add(file))
       }
       // A subpath that exports only data or styles (`./package.json`, `./styles.css`) has no API.
-      for (const target of [...new Set(targets)].toSorted().filter(codeTarget)) {
+      for (const target of codeTargets(targets)) {
         if (!target.startsWith('./') && exports !== undefined) {
           throw new Error(`Package export ${code(pkg.name)} ${code(subpath)} must be repository-local; set \`inputs.entrypoints\``)
         }

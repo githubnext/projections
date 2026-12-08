@@ -1,11 +1,15 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api` and `nestjs-di`).
+//! TypeScript compiler extractors (`typescript-public-api` and `nestjs-di`),
+//! and states the rules it reads a package's manifest by for callers that
+//! don't run it ([`manifest`]).
 
 use anyhow::{Result, anyhow, ensure};
 use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
+
+pub mod manifest;
 
 /// How to install the Node.js the TypeScript compiler extractors run: the project's own.
 pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/en/download), as the project's own build does";

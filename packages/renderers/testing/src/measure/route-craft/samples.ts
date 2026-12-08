@@ -88,15 +88,15 @@ export function straightRun({total, scale, step: spacing}: Measured, path: SVGGe
   }
   let inside = total
   for (let along = total - spacing; along > -spacing; along -= spacing) {
-    const at = Math.max(0, along)
-    if (at >= total - straightStep) continue
-    if (straightAt(at)) {
-      inside = at
-      if (at === 0) break
+    const back = Math.max(0, along)
+    if (back >= total - straightStep) continue
+    if (straightAt(back)) {
+      inside = back
+      if (back === 0) break
       continue
     }
-    // The run ends between `at` and the last straight step back: found to within `straightPrecision`.
-    let [low, high] = [at, inside]
+    // The run ends between `back` and the last straight step back: found to within `straightPrecision`.
+    let [low, high] = [back, inside]
     while (high - low > straightPrecision) {
       const middle = (low + high) / 2
       if (straightAt(middle)) high = middle

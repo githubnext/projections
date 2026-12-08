@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationHook;
@@ -200,24 +201,38 @@ public final class Extractor {
             String action = Constants.SCHEMA_GENERATION_ACTION;
             boolean generationOff = options.withoutServices().containsKey(action)
                 && Objects.equals(options.properties().get(action), options.withoutServices().get(action));
-            return new MissingSchema.Database(urls, bootDataSources, bootJpa(factory, application), generationOff);
+            return new MissingSchema.Database(urls, bootDataSources, jpa(factory, application).generatesSchema(), generationOff);
         });
     }
 
     /**
-     * Whether {@code factory} has an entity manager factory and every one is Spring Boot's auto-configured one: an
-     * application that excludes Spring Boot's JPA auto-configuration, or defines its own, has none that reads
-     * {@code spring.jpa.properties}, whatever its classpath holds.
+     * {@code factory}'s JPA, for {@link MissingSchema.Jpa}: none when spring-orm isn't on the classpath. An application
+     * that excludes Spring Boot's JPA auto-configuration has no entity manager factory, whatever its classpath holds.
      */
-    private static boolean bootJpa(RecordingBeanFactory factory, Class<?> application) {
-        Class<?> type;
-        try {
-            type = Class.forName(Constants.ENTITY_MANAGER_FACTORY_BEAN, false, application.getClassLoader());
-        } catch (ClassNotFoundException absent) {
-            return false;
-        }
+    private static MissingSchema.Jpa jpa(RecordingBeanFactory factory, Class<?> application) {
+        ClassLoader loader = application.getClassLoader();
+        Class<?> type = load(Constants.ENTITY_MANAGER_FACTORY_BEAN, loader);
+        if (type == null) return new MissingSchema.Jpa(0, false, false, false);
         String[] factories = factory.getBeanNamesForType(type, true, false);
-        return factories.length > 0 && Arrays.stream(factories).allMatch(name -> definedBySpringBoot(factory, name));
+        boolean bootDefined = Arrays.stream(factories).allMatch(name -> definedBySpringBoot(factory, name));
+        // A FactoryBean's names by type carry the & prefix; it was recorded by its bean name.
+        boolean bootstrapped = Arrays.stream(factories)
+            .allMatch(name -> factory.bootstrapped.contains(BeanFactoryUtils.transformedBeanName(name)));
+        boolean customized = Constants.HIBERNATE_PROPERTIES_CUSTOMIZERS.stream()
+            .map(name -> load(name, loader))
+            .filter(Objects::nonNull)
+            .flatMap(customizer -> Arrays.stream(factory.getBeanNamesForType(customizer, true, false)))
+            .anyMatch(name -> !definedBySpringBoot(factory, name));
+        return new MissingSchema.Jpa(factories.length, bootDefined, bootstrapped, customized);
+    }
+
+    /** The class {@code name} from {@code loader}, or null when the application doesn't have it. */
+    private static Class<?> load(String name, ClassLoader loader) {
+        try {
+            return Class.forName(name, false, loader);
+        } catch (ClassNotFoundException absent) {
+            return null;
+        }
     }
 
     /** Whether the bean {@code name} is defined by Spring Boot's own classes: its auto-configuration's, say. */

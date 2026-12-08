@@ -47,6 +47,9 @@ final class RecordingBeanFactory extends DefaultListableBeanFactory {
      */
     final Map<String, String> dataSourceUrls = new ConcurrentHashMap<>();
 
+    /** The entity manager factories that finished starting: Hibernate has generated the schema, if it was asked to. */
+    final Set<String> bootstrapped = Collections.synchronizedSet(new TreeSet<>());
+
     @Override
     protected void invokeInitMethods(String beanName, Object bean, RootBeanDefinition mbd) throws Throwable {
         if (bean instanceof DataSource) {
@@ -58,11 +61,17 @@ final class RecordingBeanFactory extends DefaultListableBeanFactory {
             return;
         }
         super.invokeInitMethods(beanName, bean, mbd);
+        if (is(bean.getClass(), Set.of(Constants.ENTITY_MANAGER_FACTORY_BEAN))) bootstrapped.add(beanName);
     }
 
     static boolean initializesDatabase(Class<?> type) {
+        return is(type, DATABASE_INITIALIZERS);
+    }
+
+    /** Whether {@code type} is, or extends, a class {@code names} names. */
+    private static boolean is(Class<?> type, Set<String> names) {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            if (DATABASE_INITIALIZERS.contains(current.getName())) return true;
+            if (names.contains(current.getName())) return true;
         }
         return false;
     }

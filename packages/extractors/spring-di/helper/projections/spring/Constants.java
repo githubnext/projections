@@ -36,6 +36,30 @@ final class Constants {
     static final String ENTITY_MANAGER_FACTORY_BEAN = "org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean";
 
     /**
+     * Spring Boot's {@code HibernatePropertiesCustomizer}, by its Spring Boot 3 and 4 names. An application's own
+     * customizer runs after Spring Boot assembles Hibernate's settings, so it can ignore the schema generation action
+     * or give schema generation a connection of its own.
+     */
+    static final List<String> HIBERNATE_PROPERTIES_CUSTOMIZERS = List.of(
+        "org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer",
+        "org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer");
+
+    /**
+     * Getters by which a pool reports that it connects through a data source of its own rather than its JDBC URL
+     * (HikariCP's {@code getDataSource} and {@code getDataSourceClassName}, which take precedence over the URL), so the
+     * URL doesn't say which database it connects to.
+     */
+    static final List<String> DATA_SOURCE_OVERRIDE_GETTERS = List.of("getDataSource", "getDataSourceClassName");
+
+    /**
+     * Data sources that wrap another without a URL getter of their own, and whose {@code unwrap} returns the one they
+     * wrap without connecting: Spring's embedded database, which Spring Boot builds when no connection pool is on the
+     * classpath.
+     */
+    static final Set<String> UNWRAPPABLE_DATA_SOURCES = Set.of(
+        "org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseFactory$EmbeddedDataSourceProxy");
+
+    /**
      * The getters connection pools and data sources name their JDBC URL by: HikariCP's {@code getJdbcUrl}, the Tomcat
      * and Commons DBCP pools' and Spring's own data sources' {@code getUrl}, and H2's and Derby's {@code getURL}.
      */

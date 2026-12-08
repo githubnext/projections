@@ -119,12 +119,16 @@ the tables of the application's entities:
 `spring.jpa.properties.jakarta.persistence.schema-generation.database.action`,
 set to `create` (`helper/projections/spring/MissingSchema.java`). It says so
 only when the entity manager factory is Spring Boot's auto-configured one (which
-reads `spring.jpa.properties`), its schema generation is still off, and every
-`DataSource` is Spring Boot's own and connects to an in-memory database. The URL
-is the one each data source was built with (`DataSourceUrls.java`), whether it
-came from `spring.datasource.url`, a pool's own setting such as
-`spring.datasource.hikari.jdbc-url`, or Spring Boot's embedded database.
-Otherwise, or when any of this can't be read, the failure is Spring's own.
+reads `spring.jpa.properties`), it had started before the failure, no
+`HibernatePropertiesCustomizer` of the application's could change its settings,
+its schema generation is still off, and every `DataSource` is Spring Boot's own
+and connects to an in-memory database. The URL is the one each data source was
+built with (`DataSourceUrls.java`), whether it came from
+`spring.datasource.url`, a pool's own setting such as
+`spring.datasource.hikari.jdbc-url`, or Spring Boot's embedded database (read
+through Spring's wrapper when no pool is on the classpath). A pool that connects
+through a data source of its own (HikariCP's `dataSourceClassName`) has no known
+URL. Otherwise, or when any of this can't be read, the failure is Spring's own.
 
 The helper writes its diagnosis of any failure last, on the line after
 `Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after

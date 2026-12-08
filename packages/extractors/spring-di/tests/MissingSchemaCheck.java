@@ -1,8 +1,13 @@
 package projections.spring;
 
+import java.io.PrintWriter;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.logging.Logger;
+import javax.sql.DataSource;
 
 /**
  * Prints, through {@link MissingSchema} and {@link DataSourceUrls}, the failure for application contexts that failed as
@@ -19,6 +24,40 @@ public final class MissingSchemaCheck {
     /** A data source named by {@code getUrl}, as the Tomcat and Commons DBCP pools are. */
     public static final class Simple {
         public String getUrl() { return "jdbc:derby:memory:trading"; }
+    }
+
+    /** A HikariCP-like pool connecting through a data source class of its own, which takes precedence over its URL. */
+    public static final class Delegating {
+        public String getJdbcUrl() { return "jdbc:h2:mem:trading"; }
+        public String getDataSourceClassName() { return "org.postgresql.ds.PGSimpleDataSource"; }
+    }
+
+    /** A data source wrapping another without a URL getter, as Spring's embedded database does. */
+    public static final class Wrapper implements DataSource {
+        private final Simple wrapped = new Simple();
+        public Connection getConnection() { throw new UnsupportedOperationException("connects"); }
+        public Connection getConnection(String user, String password) { throw new UnsupportedOperationException("connects"); }
+        public PrintWriter getLogWriter() { return null; }
+        public void setLogWriter(PrintWriter out) {}
+        public void setLoginTimeout(int seconds) {}
+        public int getLoginTimeout() { return 0; }
+        public Logger getParentLogger() { return null; }
+        public <T> T unwrap(Class<T> type) { return type.cast(new SimpleDataSource()); }
+        public boolean isWrapperFor(Class<?> type) { return true; }
+    }
+
+    /** The data source {@link Wrapper} wraps: Spring's SimpleDriverDataSource, named by {@code getUrl}. */
+    public static final class SimpleDataSource implements DataSource {
+        public String getUrl() { return "jdbc:h2:mem:embedded"; }
+        public Connection getConnection() { throw new UnsupportedOperationException("connects"); }
+        public Connection getConnection(String user, String password) { throw new UnsupportedOperationException("connects"); }
+        public PrintWriter getLogWriter() { return null; }
+        public void setLogWriter(PrintWriter out) {}
+        public void setLoginTimeout(int seconds) {}
+        public int getLoginTimeout() { return 0; }
+        public Logger getParentLogger() { return null; }
+        public <T> T unwrap(Class<T> type) { return type.cast(this); }
+        public boolean isWrapperFor(Class<?> type) { return false; }
     }
 
     /** A data source whose URL getter throws. */
@@ -72,5 +111,17 @@ public final class MissingSchemaCheck {
         System.out.println(DataSourceUrls.of(new Simple()));
         System.out.println(DataSourceUrls.of(new Broken()));
         System.out.println(DataSourceUrls.of(new Object()));
+        // A pool whose own data source class takes precedence over its URL; a wrapper unwrapped only when it is known.
+        System.out.println(DataSourceUrls.of(new Delegating()));
+        System.out.println(DataSourceUrls.of(new Wrapper(), Set.of(Wrapper.class.getName())));
+        System.out.println(DataSourceUrls.of(new Wrapper(), Set.of()));
+        // JPA that generates the schema: Spring Boot's own, started, and not customized; then none, the application's
+        // own, not started before the failure (a bean that queried the database first), and customized.
+        for (MissingSchema.Jpa jpa : new MissingSchema.Jpa[] {
+                new MissingSchema.Jpa(1, true, true, false), new MissingSchema.Jpa(0, true, true, false),
+                new MissingSchema.Jpa(1, false, true, false), new MissingSchema.Jpa(1, true, false, false),
+                new MissingSchema.Jpa(1, true, true, true)}) {
+            System.out.println(jpa.generatesSchema());
+        }
     }
 }

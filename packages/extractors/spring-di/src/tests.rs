@@ -281,7 +281,7 @@ fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibern
         "com.example.App's application context reads a table its in-memory database doesn't have: spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so the database starts empty. To let Hibernate create the tables of the application's entities, set inputs.properties {action} to create."
     );
     let lines: Vec<&str> = printed.lines().collect();
-    assert_eq!(lines.len(), 19, "{printed}");
+    assert_eq!(lines.len(), 27, "{printed}");
     // H2, Spring Boot's embedded database and Derby.
     assert_eq!(lines[..3], [diagnosis.as_str(); 3]);
     // The application's own DataSource, a pool connecting to a file-backed database, an unknown URL, a second data
@@ -291,7 +291,15 @@ fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibern
     // A class the application lacks (NoClassDefFoundError), or an unresolvable placeholder, while reading the database.
     assert_eq!(lines[13..15], ["null"; 2]);
     // Data sources' URLs, by the getter each has; unknown when it throws or has none.
-    assert_eq!(lines[15..], ["jdbc:h2:file:./trading", "jdbc:derby:memory:trading", "null", "null"]);
+    assert_eq!(
+        lines[15..19],
+        ["jdbc:h2:file:./trading", "jdbc:derby:memory:trading", "null", "null"]
+    );
+    // A pool connecting through a data source class of its own is unknown, whatever its URL; a known wrapper (Spring's
+    // embedded database, without a pool) is read through what it wraps, an unknown one isn't.
+    assert_eq!(lines[19..22], ["null", "jdbc:h2:mem:embedded", "null"]);
+    // Only Spring Boot's own JPA, started before the failure and not customized, generates the schema.
+    assert_eq!(lines[22..], ["true", "false", "false", "false", "false"]);
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's

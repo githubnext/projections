@@ -21,14 +21,30 @@ final class MissingSchema {
      * The database the application context started with. {@code urls}: the JDBC URL each {@code DataSource} bean
      * connects to, as it was built ({@link DataSourceUrls}), {@code null} where unknown. {@code bootDataSources}: every
      * one is Spring Boot's own, so it is the one Spring Boot's JPA auto-configuration generates the schema in.
-     * {@code bootJpa}: an entity manager factory exists, and every one is Spring Boot's auto-configured one, which
-     * reads {@code spring.jpa.properties}. {@code generationOff}: its schema generation keeps spring-di's default, off.
+     * {@code bootJpa}: Spring Boot's JPA would generate the schema there ({@link Jpa#generatesSchema}).
+     * {@code generationOff}: its schema generation keeps spring-di's default, off.
      */
     record Database(List<String> urls, boolean bootDataSources, boolean bootJpa, boolean generationOff) {
         /** Whether every data source is Spring Boot's, created in memory when the application starts, so it starts empty. */
         boolean inMemory() {
             return bootDataSources && !urls.isEmpty() && urls.stream()
                 .allMatch(url -> url != null && Constants.IN_MEMORY_URLS.stream().anyMatch(url::startsWith));
+        }
+    }
+
+    /**
+     * The application context's JPA. {@code factories}: its entity manager factories; {@code bootDefined}: every one is
+     * Spring Boot's auto-configured one, which reads {@code spring.jpa.properties}; {@code bootstrapped}: every one had
+     * finished starting, and so generating the schema, before the context failed; {@code customized}: the application
+     * customizes Hibernate's settings, after Spring Boot assembles them.
+     */
+    record Jpa(int factories, boolean bootDefined, boolean bootstrapped, boolean customized) {
+        /**
+         * Whether setting the schema generation action would have Hibernate create the tables before the failure: Spring
+         * Boot's own JPA had started, and nothing of the application's could change the action or where it applies.
+         */
+        boolean generatesSchema() {
+            return factories > 0 && bootDefined && bootstrapped && !customized;
         }
     }
 

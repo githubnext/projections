@@ -92,6 +92,19 @@ test("a frame numbers each init, and drops a renderer's acknowledgement of an ea
   )
 })
 
+test("every init asks for the size each paint was made at, and the renderer's size passes on with its acknowledgement", () => {
+  const {frame, events, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  assert.equal(inits(sent).at(-1).paintSize, true)
+  frame.setInit(init(2))
+  assert.equal(inits(sent).at(-1).paintSize, true)
+  answer({type: 'rendered', progress: 1, generation: 1, size: {width: 800, height: 600}})
+  assert.deepEqual(
+    events.findLast(event => event.type === 'rendered'),
+    {type: 'rendered', progress: 1, size: {width: 800, height: 600}},
+  )
+})
+
 test('a renderer that echoes no generation is taken at its word, as before', () => {
   const {frame, answer, init} = setup()
   answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})

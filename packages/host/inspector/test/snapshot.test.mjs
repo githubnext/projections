@@ -93,6 +93,43 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
   assert.equal(snapshotReadiness(state(0.4999995)), 'painted')
 })
 
+test('a snapshot waits for a paint at the size its frame has now, not one from before the page grew it', async () => {
+  const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
+  const capabilities = {protocolVersion: 1, comparisonModes: ['diff']}
+  const state = renderedSize => {
+    const main = {
+      status: 'ready',
+      capabilities,
+      rendered: 1,
+      renderedSize,
+      frameSize: {width: 1280, height: 4000},
+      steps: [],
+      rendererErrors: [],
+      rejected: 0,
+      controls: [],
+    }
+    const projection = {
+      renderer: {title: 'Graph', url: '/graph'},
+      comparing: true,
+      mode: 'diff',
+      availableModes: ['diff'],
+      progress: 1,
+      panes: {main, before: main, after: main},
+    }
+    return {
+      projection,
+      settings: {theme: 'light', frame: 'card', withheld: false},
+      comparing: true,
+      requested: 'graph',
+      custom: false,
+      notice: undefined,
+      panes: [main],
+    }
+  }
+  assert.equal(snapshotReadiness(state({width: 1280, height: 200})), 'waiting')
+  assert.equal(snapshotReadiness(state({width: 1280, height: 4000})), 'painted')
+})
+
 test("a snapshot whose renderers couldn't load says so, not that the build lacks the renderer", async () => {
   const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
   const state = catalogFailure => ({

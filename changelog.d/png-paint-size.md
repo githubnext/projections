@@ -1,0 +1,5 @@
+---
+section: fixes
+---
+
+- **A `--png` image waits for its renderer to paint at the image's size** (#PR). On a busy machine, a no-change `compare --png` of a large graph could still draw the graph only in the top 200 px of a 4000x4095 image and leave the rest blank, after #608 opened the page again at the height it grows to. The renderer had acknowledged a paint made before the page grew its frame, and the page counted that acknowledgement as a paint at the new height. A renderer's `rendered` acknowledgement now carries the size its frame was painted at (`size`, sent to hosts whose `init` sets `paintSize`), the renderer acknowledges its paint again once it has painted after a resize, and the snapshot page is ready only once every renderer has painted at the size its frame has. The capture takes only a page marked ready at the viewport it set, however long a renderer takes, and fails naming that size when the `--timeout` passes rather than saving a partial image. Renderers built with an earlier SDK report no size, and are captured as before.

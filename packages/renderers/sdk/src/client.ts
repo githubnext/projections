@@ -24,6 +24,7 @@ import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
+import {paintAcknowledgements} from './client/painted-size.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -45,6 +46,12 @@ export interface ConnectOptions {
    * same contract.
    */
   rings?: false
+  /**
+   * Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the
+   * size each paint was made at (`paintSize`). On by default; `false` when the renderer acknowledges its own paints
+   * after a resize, such as one that lays out again (the kit holds its acknowledgement until then).
+   */
+  acknowledgeResizes?: false
 }
 
 /**
@@ -58,7 +65,8 @@ export interface RendererClient {
   /**
    * Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the
    * acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't
-   * taken for the new one; without it, the latest `init` is assumed.
+   * taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports
+   * the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`).
    */
   rendered: (progress: number, init?: InitPayload) => void
   /**
@@ -222,10 +230,16 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   const observers = new Set<ResizeObserver>()
   const round = (value: number) => Math.round(value * 100) / 100
   const clamp = (value: number) => Math.min(rendererLimits.maxHeight, Math.max(0, Math.ceil(value)))
+  const acknowledgements = paintAcknowledgements(view, {
+    post,
+    latestInit: () => messages.get('init'),
+    again: options.acknowledgeResizes !== false,
+    schedule: callback => afterPaint(callback, view),
+  })
   const client: RendererClient = {
     channel,
     rendered: (progress, init) =>
-      post({type: 'rendered', progress: Math.min(1, Math.max(0, progress)), ...echoedGeneration(messages.get('init'), init)}),
+      acknowledgements.acknowledge({progress: Math.min(1, Math.max(0, progress)), ...echoedGeneration(messages.get('init'), init)}),
     select(id, path) {
       if (path !== undefined && !isPropertyPath(path)) {
         throw new RendererConnectionError('A selection path must be an RFC 6901 JSON pointer')
@@ -323,6 +337,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     },
     dispose() {
       disposed = true
+      acknowledgements.dispose()
       documents.dispose()
       rings?.release()
       view.removeEventListener('message', listener)

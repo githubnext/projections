@@ -1,0 +1,94 @@
+// The size a renderer's frame was last painted at, which its `rendered` reports to a host that reads it (`paintSize`).
+import type {FrameSize, HostMessage, RendererMessage} from '../protocol.js'
+
+/** What `paintedSize` follows: the frame's current size, and whether a resize is still to be painted. */
+export interface PaintedSize {
+  /** The size the frame was last painted at, or undefined where the document can't say (no viewport). */
+  current: () => FrameSize | undefined
+  dispose: () => void
+}
+
+const round = (value: number) => Math.round(value * 100) / 100
+
+/** The document's viewport, or undefined where it has none to measure. */
+function viewport(view: Window): FrameSize | undefined {
+  const {innerWidth: width, innerHeight: height} = view
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 0 || height < 0) return undefined
+  return {width: round(width), height: round(height)}
+}
+
+/**
+ * Follows the size of a renderer's frame (its document's viewport) as the frame is painted. A resize is painted only
+ * in the frame's next rendering, so from the frame's `resize` until it has painted since (`afterPaint`, which
+ * `schedule` stands for) the size last painted is still the one before: an acknowledgement in between reports that
+ * one, and a host that waits for a paint at the frame's size waits for the next. Once the frame has painted at its new
+ * size, `repainted` is called, so the renderer can acknowledge that paint.
+ */
+export function paintedSize(view: Window, schedule: (callback: () => void) => () => void, repainted: () => void): PaintedSize {
+  let painted = viewport(view)
+  let pending: (() => void) | undefined
+  const resized = () => {
+    pending?.()
+    pending = schedule(() => {
+      pending = undefined
+      painted = viewport(view)
+      repainted()
+    })
+  }
+  // Captured, so it runs before a renderer's own `resize` listeners, and its paint callback before theirs: a renderer
+  // that acknowledges once a resize is painted (the kit) reports the new size.
+  view.addEventListener('resize', resized, {capture: true})
+  return {
+    current() {
+      if (!pending) painted = viewport(view)
+      return painted
+    },
+    dispose() {
+      pending?.()
+      pending = undefined
+      view.removeEventListener('resize', resized, {capture: true})
+    },
+  }
+}
+
+/** What `paintAcknowledgements` posts through and reads. */
+export interface AcknowledgementOptions {
+  post: (message: RendererMessage) => void
+  /** The latest `init` the host sent, if any. */
+  latestInit: () => HostMessage | undefined
+  /** Whether to acknowledge the last paint again once a resize is painted (`ConnectOptions.acknowledgeResizes`). */
+  again: boolean
+  /** Calls back once the frame has painted (`afterPaint`); returns a function that cancels it. */
+  schedule: (callback: () => void) => () => void
+}
+
+/** One paint acknowledgement, as `rendered` posts it without its size. */
+export interface Acknowledgement {
+  progress: number
+  generation?: number
+}
+
+/**
+ * Posts a renderer's paint acknowledgements (`rendered`) with the size its frame was painted at (`paintedSize`), to a
+ * host whose latest `init` sets `paintSize` (hosts before it refuse a `rendered` that carries a size), and, when
+ * `again`, acknowledges the last paint again once the frame has painted after a resize.
+ */
+export function paintAcknowledgements(
+  view: Window,
+  {post, latestInit, again, schedule}: AcknowledgementOptions,
+): {acknowledge: (paint: Acknowledgement) => void; dispose: () => void} {
+  const sizing = () => {
+    const latest = latestInit()
+    return latest?.type === 'init' && latest.paintSize === true
+  }
+  let acknowledged: Acknowledgement | undefined
+  const painted = paintedSize(view, schedule, () => {
+    if (again && acknowledged && sizing()) acknowledge(acknowledged)
+  })
+  function acknowledge(paint: Acknowledgement) {
+    acknowledged = paint
+    const size = sizing() ? painted.current() : undefined
+    post({type: 'rendered', ...paint, ...(size ? {size} : {})})
+  }
+  return {acknowledge, dispose: painted.dispose}
+}

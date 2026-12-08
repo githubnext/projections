@@ -39,6 +39,7 @@ function init(message: Fields): HostMessage | undefined {
   const kinds = parseKinds(rawKinds)
   const projection = {...rest, ...(kinds ? {kinds} : {})}
   if (message.generation !== undefined && !isGeneration(message.generation)) return undefined
+  if (message.paintSize !== undefined && message.paintSize !== true) return undefined
   const {projections: _projections, channel: _channel, ...fields} = message
   const payload = {...fields, projection}
   if (message.mode === 'extraction' && record(message.extraction)) {

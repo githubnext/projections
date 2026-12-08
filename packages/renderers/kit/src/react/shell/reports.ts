@@ -57,7 +57,9 @@ export function useDeclaredControls(
 /**
  * Acknowledges each committed progress value once painted, unless a component holds the acknowledgement (see
  * `usePaintGate`); returns the hold. Call it before the components that hold mount: children's effects run before this
- * component's, so a hold taken while mounting is seen by the acknowledgement.
+ * component's, so a hold taken while mounting is seen by the acknowledgement. The paint after each resize of the frame
+ * is acknowledged again, so a host that waits for a paint at the frame's size (`FrameSize`) sees one, held as well
+ * while what the resize lays out again (a fitted stage, `useFitScale`) is drawn.
  */
 export function usePaintAcknowledgement(
   client: RendererClient | undefined,
@@ -82,6 +84,24 @@ export function usePaintAcknowledgement(
       if (!holds.current) client.rendered(hostProgress.progress, init)
     })
   }, [client, init, hostProgress, released])
+  // After each resize, once painted: what the resize lays out again (a fitted stage measures in a resize observer, in
+  // the rendering the resize is painted in) holds the acknowledgement by then, and acknowledges as it releases.
+  useEffect(() => {
+    if (!client || !init || typeof window === 'undefined') return undefined
+    let pending: (() => void) | undefined
+    const resized = () => {
+      pending?.()
+      pending = afterPaint(() => {
+        pending = undefined
+        if (!holds.current) client.rendered(hostProgress.progress, init)
+      })
+    }
+    window.addEventListener('resize', resized)
+    return () => {
+      window.removeEventListener('resize', resized)
+      pending?.()
+    }
+  }, [client, init, hostProgress])
   return hold
 }
 

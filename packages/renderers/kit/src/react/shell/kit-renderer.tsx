@@ -64,6 +64,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     capabilities,
     ...(options.accepts ? {accepts: options.accepts} : {}),
     acknowledge: false,
+    // The kit acknowledges the paint after a resize itself, once what the resize lays out again has been drawn.
+    acknowledgeResizes: false,
     onAction: id => {
       for (const listener of listeners.current) listener(id)
     },

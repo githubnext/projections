@@ -43,7 +43,7 @@ export type {
   ScopeHidden,
   StageBinding,
 } from './projection.js'
-export {paintState} from './projection/paint.js'
+export {paintState, paintedAtFrameSize} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
 export {nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'

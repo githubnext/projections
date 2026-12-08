@@ -1,0 +1,7 @@
+// Host-wide constants.
+
+/**
+ * How far, CSS px, the size a renderer reports its frame was painted at may be from the size the host laid the frame
+ * out at and still be that size: the host lays frames out in fractions of a pixel, and a document's viewport is whole.
+ */
+export const frameSizeTolerance = 1

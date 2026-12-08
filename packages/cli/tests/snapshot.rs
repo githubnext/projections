@@ -1223,24 +1223,41 @@ fn a_back_edge_below_its_cards_is_not_content_cut_off() {
     }
 }
 
-/// A no-change comparison of a graph taller than the tallest snapshot, drawn by the built-in graph renderer stalled for
-/// a few seconds whenever its frame grows, as a renderer on a busy machine lays a grown frame out late. The page grows
-/// to the height the renderer asks for after it painted; captured then, the image showed the drawing it had at the
-/// height the page opened at, above a stage left blank. Opened again at its new height, the drawing fills the card.
-#[test]
-fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
-    let Some(browser) = prerequisites("snapshot of a slowly redrawn graph") else {
-        return;
-    };
+/// A script that stalls a renderer's frame for a few seconds whenever it grows by more than 200 px, as a renderer on a
+/// busy machine lays a grown frame out late: nothing in the frame runs, paints or acknowledges a paint meanwhile.
+const SLOW_REDRAW: &str = "(() => { let last = innerHeight; addEventListener('resize', () => { \
+     if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
+     last = innerHeight }) })();";
+
+/// A script that holds a renderer's height requests back until it has acknowledged its first paint, as a busy machine
+/// delivers a frame its new height only after the renderer has stopped waiting for it (the kit waits a second): the
+/// renderer acknowledges a paint at the frame's first height, which the page grows only then. It stands between the
+/// renderer and its host (the frame's `parent`, which a frame may replace), passing everything else on as it comes.
+const LATE_HEIGHT: &str = "(() => { const host = window.parent; let painted = false; const held = []; \
+     const parent = { postMessage(message, target) { \
+       if (!painted && message && message.type === 'height') { held.push([message, target]); return } \
+       host.postMessage(message, target); \
+       if (!painted && message && message.type === 'rendered') { painted = true; for (const [m, t] of held.splice(0)) host.postMessage(m, t) } } }; \
+     Object.defineProperty(window, 'parent', { value: parent, configurable: true }); \
+     const listen = window.addEventListener.bind(window); \
+     window.addEventListener = (type, listener, options) => listen(type, type === 'message' && typeof listener === 'function' \
+       ? event => listener(event.source === host ? { data: event.data, origin: event.origin, source: parent } : event) \
+       : listener, options) })();";
+
+/// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
+/// built-in graph renderer with `scripts` run before it: the image's width, height and pixels, and what the CLI noted.
+fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
+    let browser = prerequisites("snapshot of a slowly redrawn graph").expect("checked by the caller");
     let (repo, _, _) = repository();
     let path = repo.path();
-    let stall = "<script>(() => { let last = innerHeight; addEventListener('resize', () => { \
-                 if (innerHeight > last + 200) { const end = performance.now() + 3000; while (performance.now() < end); } \
-                 last = innerHeight }) })()</script>";
+    let injected = scripts
+        .iter()
+        .map(|script| format!("<script>{script}</script>"))
+        .collect::<String>();
     let html = fs::read_to_string(assets().join("renderers/graph/index.html")).unwrap();
     let bundle = path.join(".projections/chain/ui");
     fs::create_dir_all(&bundle).unwrap();
-    fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{stall}"), 1)).unwrap();
+    fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{injected}"), 1)).unwrap();
     fs::copy(assets().join("renderers/graph/renderer.json"), bundle.join("renderer.json")).unwrap();
     fs::write(
         path.join(".projections/chain.json"),
@@ -1285,19 +1302,56 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
         ],
     );
     succeeded(&drawn);
-    let notes = String::from_utf8_lossy(&drawn.stderr);
+    let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
+    if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
+        fs::copy(&png, kept).unwrap();
+    }
     let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
-    assert_eq!(height, 4096, "{notes}");
-    // The graph's canvas, its background showing in every row from the card's top to its foot: the legend and the
-    // summary bar below it take a few dozen pixels.
+    (width, height, channels, data, notes)
+}
+
+/// How far down the image the graph's canvas reaches: the last row showing its background, the colour near the
+/// card's top left. The legend and the summary bar below it take a few dozen pixels.
+fn canvas_reach(width: u32, height: u32, channels: usize, data: &[u8]) -> u32 {
     let pixel = |x: u32, y: u32| {
         let index = (y * width + x) as usize * channels;
         &data[index..index + 3]
     };
     let canvas = pixel(40, 10);
-    let reach = (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap();
+    (10..height).rev().find(|&y| (0..width).any(|x| pixel(x, y) == canvas)).unwrap()
+}
+
+/// A no-change comparison of a graph taller than the tallest snapshot, drawn by the built-in graph renderer stalled for
+/// a few seconds whenever its frame grows, as a renderer on a busy machine lays a grown frame out late. The page grows
+/// to the height the renderer asks for after it painted; captured then, the image showed the drawing it had at the
+/// height the page opened at, above a stage left blank. Opened again at its new height, the drawing fills the card.
+#[test]
+fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW]);
+    assert_eq!(height, 4096, "{notes}");
+    let reach = canvas_reach(width, height, channels, &data);
+    assert!(
+        reach > height - 80,
+        "the drawing ends {reach} px down a {width}x{height} image: {notes}"
+    );
+}
+
+/// As above, but the renderer has acknowledged a paint at its frame's first height before the page grows the frame,
+/// as on a busy machine, where the frame takes its new height only after the renderer stopped waiting for it. However
+/// often the page is opened again, each opening's renderer painted at the old height: the capture waits for a paint at
+/// the frame's new size (the capture readiness rule), not a quiet moment after the page grew it.
+#[test]
+fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_HEIGHT, SLOW_REDRAW]);
+    let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,
         "the drawing ends {reach} px down a {width}x{height} image: {notes}"

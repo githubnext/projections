@@ -2,6 +2,7 @@ import type {RendererDocumentOpener} from './documents.js'
 import type {
   AnchorRect,
   ControlValue,
+  FrameSize,
   InitPayload,
   ProgressPayload,
   RendererCapabilities,
@@ -22,7 +23,10 @@ export type RendererFrameStatus = 'loading' | 'ready' | 'failed' | 'disposed'
 /** Something the frame controller observed. Renderer messages are validated before they appear here. */
 export type RendererFrameEvent =
   | {type: 'ready'; capabilities: RendererCapabilities}
-  | {type: 'rendered'; progress: number}
+  /** The renderer painted `progress`, at its frame's `size` when it reports one (renderers before `FrameSize` don't). */
+  | {type: 'rendered'; progress: number; size?: FrameSize}
+  /** The frame's size, CSS px, as the host lays it out: once it is mounted, and whenever it changes. */
+  | {type: 'resized'; size: FrameSize}
   /** The frame became visible: after the renderer's first `rendered` or `error`, or when it never acknowledges painting. */
   | {type: 'revealed'}
   /** `path` is a property of the item, when the renderer draws properties. */

@@ -35,6 +35,7 @@ use crate::service::InspectorOptions;
 mod height;
 mod hugging;
 mod page;
+mod readiness;
 mod recording;
 mod settings;
 mod subjects;
@@ -383,20 +384,25 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot state: `ready`, `failed` (with its message) or empty, which it also is while the page can't say
-/// yet (see `page::probe`).
-fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(String, String)> {
+/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport it was ready at), `failed` (with its
+/// message) or empty, which it also is while the page can't say yet (see `page::probe`).
+fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
     let text = page::probe(
         browser,
         session,
-        "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
+        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport}) => JSON.stringify([projectionsSnapshot ?? '', \
+         projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '']))(document.documentElement.dataset)",
         deadline,
     )?;
-    let value: Value = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(json!(["", ""]));
-    Ok((
-        value[0].as_str().unwrap_or_default().to_owned(),
-        value[1].as_str().unwrap_or_default().to_owned(),
-    ))
+    let value: Value = text
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(json!(["", "", ""]));
+    let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
+    Ok(readiness::Mark {
+        state: field(0),
+        error: field(1),
+        viewport: field(2),
+    })
 }
 
 /// Takes a browser from `browsers` and opens a page set up for capture: its size, density, theme and the served host.
@@ -517,31 +523,27 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
     Ok(result["result"]["value"].as_str().unwrap_or_default().to_owned())
 }
 
-/// Waits until the page reports it painted, failing when it reports a
-/// failure or the deadline passes.
+/// Waits until the page reports it painted at the viewport `options` sets (the capture readiness rule,
+/// `readiness::readiness`), failing when it reports a failure or the deadline passes, which saves nothing.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
+    let mut last = readiness::Mark::default();
     loop {
-        let now = Instant::now();
         ensure!(
-            now < deadline,
-            "The renderer did not finish painting within {} s (--timeout)",
-            options.timeout.as_secs()
+            Instant::now() < deadline,
+            "{}",
+            readiness::unready(&last, options.width, options.height, options.timeout)
         );
-        match page_state(browser, session, deadline)? {
-            (state, _) if state == "ready" => break,
-            (state, message) if state == "failed" => bail!(
-                "{}",
-                if message.is_empty() {
-                    "The snapshot page failed".to_owned()
-                } else {
-                    message
-                }
-            ),
-            _ => pause(&options.cancel, Duration::from_millis(100))?,
+        last = page_state(browser, session, deadline)?;
+        match readiness::readiness(&last, options.width, options.height) {
+            readiness::Readiness::Ready => return Ok(()),
+            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
         }
     }
-    Ok(())
 }
+
+/// How long `wait_ready` waits between readings of the page's marker.
+const READING_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Same input, same image: waits for fonts and two frames, then takes
 /// captures until two consecutive ones match. Returns the PNG and whether
@@ -560,8 +562,9 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             Some(session),
             deadline,
         )?;
-        let (state, message) = page_state(browser, session, deadline)?;
-        if state == "failed" {
+        if let readiness::Readiness::Failed(message) =
+            readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height)
+        {
             bail!("{message}");
         }
         let parameters = hugging::capture_parameters(browser, session, options, deadline)?;

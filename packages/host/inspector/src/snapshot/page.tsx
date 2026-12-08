@@ -26,6 +26,7 @@ import {SnapshotFrame} from './frames.js'
 import {frames, markSnapshot, quiet} from './marker.js'
 import {snapshotReadiness} from './readiness.js'
 import {snapshotScope, type SnapshotSettings} from './settings.js'
+import {usePageViewport} from './viewport.js'
 import {sleep} from '../sleep.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
@@ -105,6 +106,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
   const renderer = projection.renderer
   const keys: PaneKey[] = twoPaneMode(projection.mode) && comparing ? ['before', 'after'] : ['main']
   const panes = keys.map(key => projection.panes[key])
+  const viewport = usePageViewport()
   // Everything that decides whether the frames show what was asked.
   const signature = JSON.stringify([
     projection.mode,
@@ -121,6 +123,9 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     // And the step ends and pace that time playback.
     projection.stepEnds,
     projection.baseDurationMs,
+    // A frame is painted at a size, and the page marks the viewport it is ready at: a resize of either starts over.
+    panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null]),
+    viewport,
   ])
   const readiness = snapshotReadiness({
     projection,
@@ -156,7 +161,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn)
+        markSnapshot('ready', undefined, turn, viewport)
       })
     return () => {
       abort.abort()

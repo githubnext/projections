@@ -3,3 +3,4 @@ section: renderer-authors
 ---
 
 - **A comparison without changes keeps the Changes scope** (#658). A renderer that declares the `changesScope` capability now receives an unchanged comparison's Changes scope as `changesOnly: true` with an empty `scope`, where hosts used to send All. Kit renderers draw `NoChanges` in its place (`showsNoChanges`), titled from `MountOptions.subjectNoun`; a renderer built without the kit should draw its own no-change state.
+- **`MountOptions.nouns` can be computed from the document** (#658). Pass a function of the document (`SummaryNounsOf`, given the same context as `facts`) instead of a fixed `SummaryNouns`, and the shell words the summary bar from the whole document whether the renderer's picture or `NoChanges` is drawn. Words declared from the picture with `useSummaryNouns` aren't declared while it isn't drawn.

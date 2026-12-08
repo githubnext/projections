@@ -10,6 +10,14 @@ way it shows your modules' APIs; descriptions are the sources' doc comments. Sta
 
 ## Constants
 
+### `Absent`
+
+```go
+const Absent Presence = "absent"
+```
+
+Absent: the subject doesn't exist, so the extraction has no items and MissingInputs names what is missing.
+
 ### `Authoritative`
 
 ```go
@@ -57,6 +65,14 @@ const MaxBasisParts = 16
 ```
 
 MaxBasisParts is the most named parts one basis may have.
+
+### `Present`
+
+```go
+const Present Presence = "present"
+```
+
+Present: the subject exists, though it may be empty.
 
 ### `ProtocolVersion`
 
@@ -121,9 +137,9 @@ unreadable snapshot is empty, and a damaged line is skipped, so its value is gen
 func Main(extract func(*Request) (Extraction, error))
 ```
 
-Main runs an extractor: it reads the request on stdin, calls extract and writes its extraction to stdout. When
-either fails it writes "error: " and the message to stderr, with nothing on stdout, and exits with status 1. Call
-it from your main function:
+Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found
+(`Request.WithSubject`) and writes the extraction to stdout. When any of it fails it writes "error: " and the
+message to stderr, with nothing on stdout, and exits with status 1. Call it from your main function:
 
 ```go
 func main() { extractor.Main(extract) }
@@ -292,11 +308,24 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `MarshalJSON` | `func (Extraction) MarshalJSON() ([]byte, error)` | MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and relationships as lists even when there are none. It neither checks nor sorts them; `Normalize` does. |
 | `Metadata` | `Metadata map[string]any` | Metadata is data about the extraction as a whole. |
 | `MissingInputs` | `MissingInputs []string` | MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have. |
+| `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.WithSubject` fills it in from the subject checks. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
+
+### `FileList`
+
+```go
+type FileList struct
+```
+
+FileList names a list of the examined revision's own files.
+
+| Member | Signature | Description |
+|---|---|---|
+| `File` | `File string` | File is a read-only JSON file holding an array of repository-relative, /-separated paths in byte order. |
 
 ### `Generations`
 
@@ -349,6 +378,15 @@ Location is a place in a source: a 1-based line and, optionally, column.
 | `Column` | `Column int` | Column is the 1-based column, or 0 for none. |
 | `Line` | `Line int` | Line is the 1-based line. |
 
+### `Presence`
+
+```go
+type Presence string
+```
+
+Presence is whether what the projection describes, its subject (a workflow, a manifest, a schema file), exists
+at the examined revision. Empty is unknown: not reported.
+
 ### `Projection`
 
 ```go
@@ -392,7 +430,9 @@ Repository says where the examined revision is and what it is.
 
 | Member | Signature | Description |
 |---|---|---|
+| `BuildOutputs` | `BuildOutputs []string` | BuildOutputs are the files the definition's execution.buildOutputs matched, repository-relative: build output the revision doesn't track, which `Request.Files` lists with the revision's own files. |
 | `Checkout` | `Checkout string` | Checkout is where the repository's dependencies are installed for this run, if anywhere. |
+| `Files` | `Files *FileList` | Files names the runner's list of the revision's own files, taken before any prepare step ran; see `Request.Files`. Nil in git-objects mode and from runners that don't list them. |
 | `Git` | `Git *GitObjects` | Git is the Git directory and examined tree, in git-objects mode. |
 | `Mode` | `Mode string` | Mode is how the revision is given: in-place, workspace, materialized or git-objects. |
 | `Project` | `Project string` | Project is the definition's project, relative to Root and /-separated; empty for the repository's root. |
@@ -415,7 +455,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
-| `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. In a checkout (the working tree in place, or a workspace) they are what Git lists, tracked files and untracked ones it doesn't ignore, so installed dependencies and build output are left out; in a copy (materialized, which has no .git) they are every file under the root. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
+| `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is the generation store's snapshot, when it holds values to reuse; see `LoadGenerations`. |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
 | `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. |
@@ -425,9 +465,12 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `Repository` | `Repository Repository` | Repository is where the examined revision is and what it is. |
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
+| `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.WithSubject` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
+| `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Upstream` | `Upstream map[string]Extraction` | Upstream holds the upstream built-in extractions the definition names, by name. |
 | `UpstreamExtractions` | `func (*Request) UpstreamExtractions() map[string]Extraction` | UpstreamExtractions is the upstream built-in extractions the definition names, by name, never nil. |
+| `WithSubject` | `func (*Request) WithSubject(e Extraction) (Extraction, error)` | WithSubject is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it; call it yourself before `Result` when you don't use Main. |
 
 ### `Revision`
 

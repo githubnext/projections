@@ -5,9 +5,9 @@ import (
 	"os"
 )
 
-// Main runs an extractor: it reads the request on stdin, calls extract and writes its extraction to stdout. When
-// either fails it writes "error: " and the message to stderr, with nothing on stdout, and exits with status 1. Call
-// it from your main function:
+// Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found
+// ([Request.WithSubject]) and writes the extraction to stdout. When any of it fails it writes "error: " and the
+// message to stderr, with nothing on stdout, and exits with status 1. Call it from your main function:
 //
 //	func main() { extractor.Main(extract) }
 func Main(extract func(*Request) (Extraction, error)) {
@@ -24,6 +24,9 @@ func run(extract func(*Request) (Extraction, error)) error {
 	}
 	extraction, err := extract(request)
 	if err != nil {
+		return err
+	}
+	if extraction, err = request.WithSubject(extraction); err != nil {
 		return err
 	}
 	_, err = Result(extraction)

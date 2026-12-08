@@ -246,10 +246,19 @@ func TestFilesListsACheckoutTheWayGitDoesAndACopyWhole(t *testing.T) {
 	delete(tracked, "gone.txt")
 	tracked["c.txt"] = "untracked"
 	write(copied, tracked)
+	list := filepath.Join(base, "files.json")
+	if err := os.WriteFile(list, []byte(`["a.txt","src/b.go"]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, listing := range []struct {
 		repository Repository
 		want       []string
 	}{
+		// The runner's list of the revision's own files, taken before any prepare step, is what Files lists in every
+		// mode, with the declared build outputs.
+		{Repository{Mode: "in-place", Root: checkout, Files: &FileList{File: list}}, []string{"a.txt", "src/b.go"}},
+		{Repository{Mode: "materialized", Root: copied, Files: &FileList{File: list}, BuildOutputs: []string{"dist/out.js"}},
+			[]string{"a.txt", "dist/out.js", "src/b.go"}},
 		{Repository{Mode: "in-place", Root: checkout}, []string{".gitignore", "a.txt", "c.txt", "packages/app/package.json", "src/b.go"}},
 		{Repository{Mode: "workspace", Root: checkout, Project: "packages/app"}, []string{"package.json"}},
 		// A revision from before the project existed has none of its files.

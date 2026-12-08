@@ -22,6 +22,10 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
+	// The projection describes the flags files: a revision without any extracts as absent, not as empty.
+	if present, err := request.SubjectMatches("**/flags.txt"); err != nil || !present {
+		return extractor.Extraction{}, err
+	}
 	files, err := request.Files()
 	if err != nil {
 		return extractor.Extraction{}, err

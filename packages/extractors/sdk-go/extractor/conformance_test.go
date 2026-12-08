@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -32,7 +33,9 @@ type helperCase struct {
 	ID              string          `json:"id"`
 	Stdin           json.RawMessage `json:"stdin"`
 	StdinText       *string         `json:"stdinText"`
+	Files           []string        `json:"files"`
 	Accessors       []string        `json:"accessors"`
+	Checks          [][2]string     `json:"checks"`
 	Result          json.RawMessage `json:"result"`
 	Expected        json.RawMessage `json:"expected"`
 	Error           *string         `json:"error"`
@@ -60,7 +63,7 @@ func TestSharedHelperCases(t *testing.T) {
 				t.Skip(reason)
 			}
 			ran++
-			value, err := runCase(c)
+			value, err := runCase(t, c)
 			switch {
 			case c.Error != nil:
 				if err == nil || err.Error() != *c.Error {
@@ -94,8 +97,9 @@ func TestSharedHelperCases(t *testing.T) {
 	}
 }
 
-// runCase is what this package does with a case: the accessors' values or the extraction, as JSON.
-func runCase(c helperCase) ([]byte, error) {
+// runCase is what this package does with a case: the accessors' values, the checks' answers or the extraction, as
+// JSON. A case's files are written to a fresh directory that becomes its request's repository.root.
+func runCase(t *testing.T, c helperCase) ([]byte, error) {
 	input := []byte(c.Stdin)
 	if c.StdinText != nil {
 		input = []byte(*c.StdinText)
@@ -103,6 +107,18 @@ func runCase(c helperCase) ([]byte, error) {
 	request, err := ReadRequest(bytes.NewReader(input))
 	if err != nil {
 		return nil, err
+	}
+	if c.Files != nil {
+		request.Repository.Root = t.TempDir()
+		for _, name := range c.Files {
+			path := filepath.Join(request.Repository.Root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	if c.Accessors != nil {
 		values := map[string]any{}
@@ -113,8 +129,30 @@ func runCase(c helperCase) ([]byte, error) {
 		}
 		return json.Marshal(values)
 	}
+	checked := []bool{}
+	for _, check := range c.Checks {
+		var answer bool
+		switch check[0] {
+		case "subjectExists":
+			answer, err = request.SubjectExists(check[1])
+		case "subjectMatches":
+			answer, err = request.SubjectMatches(check[1])
+		default:
+			t.Fatalf("no check %s", check[0])
+		}
+		if err != nil {
+			return nil, err
+		}
+		checked = append(checked, answer)
+	}
+	if c.Result == nil {
+		return json.Marshal(checked)
+	}
 	extraction, err := fromFixture(c.Result)
 	if err != nil {
+		return nil, err
+	}
+	if extraction, err = request.WithSubject(extraction); err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer

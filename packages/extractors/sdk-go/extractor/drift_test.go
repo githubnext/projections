@@ -124,6 +124,7 @@ func TestTypesHaveTheSchemasFields(t *testing.T) {
 		{"projection", Projection{}, request.property(t, "projection")},
 		{"repository", Repository{}, repository},
 		{"git", GitObjects{}, repository.property(t, "git")},
+		{"file list", FileList{}, repository.property(t, "files")},
 		{"revision", Revision{}, revision},
 		{"capabilities", Capabilities{}, request.property(t, "capabilities")},
 		{"generations", GenerationSnapshot{}, request.property(t, "generations")},

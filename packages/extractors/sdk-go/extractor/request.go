@@ -25,6 +25,9 @@ type Request struct {
 	Upstream map[string]Extraction `json:"upstream,omitempty"`
 	// Generations is the generation store's snapshot, when it holds values to reuse; see [LoadGenerations].
 	Generations *GenerationSnapshot `json:"generations,omitempty"`
+
+	files   []string
+	subject subject
 }
 
 // Projection is the request's projection: its ID and its definition, as the definition file holds it.
@@ -51,6 +54,18 @@ type Repository struct {
 	Checkout string `json:"checkout,omitempty"`
 	// Scope is the scope the runner enforces, repository-relative; nil when there is none.
 	Scope []string `json:"scope,omitempty"`
+	// BuildOutputs are the files the definition's execution.buildOutputs matched, repository-relative: build output
+	// the revision doesn't track, which [Request.Files] lists with the revision's own files.
+	BuildOutputs []string `json:"buildOutputs,omitempty"`
+	// Files names the runner's list of the revision's own files, taken before any prepare step ran; see
+	// [Request.Files]. Nil in git-objects mode and from runners that don't list them.
+	Files *FileList `json:"files,omitempty"`
+}
+
+// FileList names a list of the examined revision's own files.
+type FileList struct {
+	// File is a read-only JSON file holding an array of repository-relative, /-separated paths in byte order.
+	File string `json:"file"`
 }
 
 // GitObjects is the Git directory and examined tree of a revision given as Git objects.

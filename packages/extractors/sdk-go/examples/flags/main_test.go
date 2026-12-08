@@ -63,7 +63,15 @@ func TestTheExtractorWritesItsExtraction(t *testing.T) {
 		`{"id":"flag:alpha","kind":"flag","label":"alpha","evidence":[{"kind":"file","source":"app/flags.txt","location":{"line":3}}]},` +
 		`{"id":"flag:beta","kind":"flag","label":"beta","evidence":[{"kind":"file","source":"app/flags.txt","location":{"line":1}}]}],` +
 		`"relationships":[{"id":"declares:app/flags.txt>alpha","kind":"declares","from":"file:app/flags.txt","to":"flag:alpha"},` +
-		`{"id":"declares:app/flags.txt>beta","kind":"declares","from":"file:app/flags.txt","to":"flag:beta"}]}`
+		`{"id":"declares:app/flags.txt>beta","kind":"declares","from":"file:app/flags.txt","to":"flag:beta"}],"presence":"present"}`
+	if code != 0 || stdout != want || stderr != "" {
+		t.Fatalf("exit %d\nstdout %s\nstderr %s\nwant %s", code, stdout, stderr, want)
+	}
+}
+
+func TestARevisionWithoutFlagsIsAbsent(t *testing.T) {
+	stdout, stderr, code := run(t, request(t.TempDir()))
+	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[],"missingInputs":["**/flags.txt"],"presence":"absent"}`
 	if code != 0 || stdout != want || stderr != "" {
 		t.Fatalf("exit %d\nstdout %s\nstderr %s\nwant %s", code, stdout, stderr, want)
 	}

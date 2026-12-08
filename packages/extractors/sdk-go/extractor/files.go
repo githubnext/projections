@@ -2,6 +2,8 @@ package extractor
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -11,10 +13,13 @@ import (
 )
 
 // Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only
-// those in Repository.Scope when it declares one. In a checkout (the working tree in place, or a workspace) they are
-// what Git lists, tracked files and untracked ones it doesn't ignore, so installed dependencies and build output are
-// left out; in a copy (materialized, which has no .git) they are every file under the root. List the revision's
-// files with this rather than walking the root or running git ls-files yourself, which fails in a copy.
+// those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a
+// commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the
+// definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare
+// step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and
+// generated files are never among them, though they stay on disk to read by path. Without the runner's list, a
+// checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files
+// with this rather than walking the root or running git ls-files yourself, which fails in a copy.
 func (r *Request) Files() ([]string, error) {
 	// Listed from the repository's root, so a revision from before a nested project existed has no files in it.
 	root, err := r.RepositoryRoot()
@@ -22,14 +27,18 @@ func (r *Request) Files() ([]string, error) {
 		return nil, err
 	}
 	var names []string
-	if r.Repository.Mode == "materialized" {
+	switch {
+	case r.Repository.Files != nil && r.Repository.Files.File != "":
+		names, err = listedBefore(r.Repository.Files.File)
+	case r.Repository.Mode == "materialized":
 		names, err = walk(root)
-	} else {
+	default:
 		names, err = listed(root)
 	}
 	if err != nil {
 		return nil, err
 	}
+	names = append(names, r.Repository.BuildOutputs...)
 	prefix := ""
 	if project := r.Project(); project != "" {
 		prefix = project + "/"
@@ -54,6 +63,19 @@ func (r *Request) Files() ([]string, error) {
 	}
 	slices.Sort(files)
 	return slices.Compact(files), nil
+}
+
+// listedBefore is the revision's own files the runner listed in file: a JSON array of paths.
+func listedBefore(file string) ([]string, error) {
+	text, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	if err := json.Unmarshal(text, &names); err != nil {
+		return nil, fmt.Errorf("The revision's file list %s is not an array of paths", file)
+	}
+	return names, nil
 }
 
 // walk is the files and symlinks under directory, /-separated and relative to it, without following symlinked

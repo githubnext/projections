@@ -87,11 +87,17 @@ declares, with evidence.
   - `Root()`: the project's directory in the examined revision, where its files
     are read and to which evidence is relative; `RepositoryRoot()` and
     `Project()`, what it is made of;
-  - `Files()`: the project's files in the revision, in byte order, as Git lists
-    them in a checkout (tracked files and untracked ones it doesn't ignore) and
-    every file in a copy, within the enforced scope. List files with it rather
-    than walking `Root()`, which in place also holds installed dependencies and
-    build output;
+  - `Files()`: the project's files in the revision, in byte order: the
+    revision's own files (as the runner listed them before any prepare step, or
+    as Git lists them) and the build output the definition declares, within the
+    enforced scope. List files with it rather than walking `Root()`, which in
+    place also holds installed dependencies and build output;
+  - `SubjectExists(path)` and `SubjectMatches(glob)`: whether an anchor of what
+    the projection describes (a workflow, a manifest, a schema file) is in the
+    revision. `Main` then reports the extraction's `presence` (`absent` when no
+    anchor checked exists, which must leave it without items) and adds the
+    missing anchors to `missingInputs`, so a revision from before the subject
+    existed extracts as absent rather than failing;
   - `Inputs()` and `DecodeInputs(&v)`: the definition's inputs, as a map or
     decoded into your own type; `Definition()` and `ID()`;
   - `Checkout()`: where the project's dependencies are installed, if anywhere;
@@ -107,7 +113,8 @@ declares, with evidence.
   unique across entities and relationships; each entity's kind; each
   relationship's kind, from and to; a domain schema) and its items sorted by ID
   in the Engine's order. A value JSON can't hold, such as an infinite number, is
-  an error naming its item.
+  an error naming its item. Without `Main`, call `request.WithSubject` before
+  `Result` to report what the subject checks found.
 - For [generated values](../../../docs/design/generated-values.md), such as
   summaries a language model writes: `NewBasis` records what a value was
   generated from (each part hashed, the model kept verbatim), `BasisDigest`

@@ -28,6 +28,9 @@ type Extraction struct {
 	Volatile []Volatile
 	// MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have.
 	MissingInputs []string
+	// Presence is whether the projection's subject exists at the revision; empty is unknown. [Request.WithSubject]
+	// fills it in from the subject checks.
+	Presence Presence
 	// Metadata is data about the extraction as a whole.
 	Metadata map[string]any
 }
@@ -140,6 +143,7 @@ type document struct {
 	Vocabularies    []string       `json:"vocabularies,omitempty"`
 	Volatile        []Volatile     `json:"volatile,omitempty"`
 	MissingInputs   []string       `json:"missingInputs,omitempty"`
+	Presence        Presence       `json:"presence,omitempty"`
 	Metadata        map[string]any `json:"metadata,omitempty"`
 }
 
@@ -155,7 +159,7 @@ func (e Extraction) document() document {
 	if relationships == nil {
 		relationships = []Relationship{}
 	}
-	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.MissingInputs, e.Metadata}
+	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.MissingInputs, e.Presence, e.Metadata}
 }
 
 // MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and
@@ -170,7 +174,7 @@ func (e *Extraction) UnmarshalJSON(text []byte) error {
 	if err := json.Unmarshal(text, &d); err != nil {
 		return err
 	}
-	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Metadata}
+	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Presence, d.Metadata}
 	return nil
 }
 

@@ -169,14 +169,16 @@ Left out:
   reported, even one named in place (`const gap = 12` in a component), which
   ESLint's `no-magic-numbers` allows: the point is one documented definition in
   a known place. Allowed everywhere are 0, 1, -1 and 2 (empty, one, not found,
-  halving and doubling), an integer array or tuple index, and numbers in types.
-  Tests (with their Playwright helpers and `fixtures.ts` files), stories,
-  `*.config.ts` files and the sample projects under `docs/` are exempt: a test
-  states its numbers where it checks them. The most common numbers it reports
-  (0.5, 0.01, 100, 1000, 1024) aren't allowed on purpose: each means different
-  things in different places (a comparison's midpoint, an emphasis that is
-  visible, a percentage, milliseconds, a size in bytes), which is what a name
-  says. Numbers inside strings (`'12px'`) aren't literals and aren't reported.
+  halving and doubling), a whole, non-negative index into something with a
+  length (an array, tuple, string or typed array; a numeric-keyed object's key
+  is a value), and numbers in types, numeric member keys included. Tests (with
+  their Playwright helpers and `fixtures.ts` files), stories, `*.config.ts`
+  files and the sample projects under `docs/` are exempt: a test states its
+  numbers where it checks them. The most common numbers it reports (0.5, 0.01,
+  100, 1000, 1024) aren't allowed on purpose: each means different things in
+  different places (a comparison's midpoint, an emphasis that is visible, a
+  percentage, milliseconds, a size in bytes), which is what a name says. Numbers
+  inside strings (`'12px'`) aren't literals and aren't reported.
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick
   in a regular expression literal is written `\x60`. Considered's scc provider
   reads a bare one as the start of a template string and stops counting the

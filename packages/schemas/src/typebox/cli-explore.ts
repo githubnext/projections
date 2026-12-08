@@ -235,9 +235,25 @@ export const SweepCellSchema = define(
       before: Type.String(),
       after: Type.String(),
       status: SweepCellStatusSchema,
-      changes: Type.Optional(Count),
+      changes: Type.Optional(
+        annotated(Count, {
+          description:
+            'Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own.',
+        }),
+      ),
       steps: Type.Optional(Count),
-      counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+      counts: Type.Optional(
+        Closed(
+          {
+            entities: Dictionary(Count, {description: 'Entity changes by status (`added`, `removed`, `modified`, `unchanged`).'}),
+            relationships: Dictionary(Count, {
+              description:
+                'Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved).',
+            }),
+          },
+          {description: 'Its `changes` by collection and status; a status with none is left out.'},
+        ),
+      ),
       items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
       versionOnly: Type.Optional(
         Type.Literal(true, {

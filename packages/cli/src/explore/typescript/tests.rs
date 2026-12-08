@@ -523,6 +523,173 @@ fn a_tsconfig_whose_paths_map_the_package_importing_itself_is_chosen() {
         found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
         "{found:?}"
     );
+    // Listed as explore lists them, detection leaves the vendor directory out; the import still reaches the file there.
+    let found = detected(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
+        "{found:?}"
+    );
+    // However many files of the package sort before its sources, the program its entry points start is read first.
+    let mut files = files;
+    for index in 0..imports::MOST_READ {
+        let file = format!("packages/server/fixtures/case-{index:04}.ts");
+        std::fs::create_dir_all(root.path().join("packages/server/fixtures")).unwrap();
+        std::fs::write(root.path().join(&file), "export {};\n").unwrap();
+        files.push(file);
+    }
+    files.sort();
+    let found = detected(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["tsconfig"], "packages/server/tsconfig.json",
+        "{found:?}"
+    );
+}
+
+/// Each package's own proposal, its files listed as explore lists them: detection leaves out the files in directories it
+/// ignores by name (`vendor`, `test`), which every file Git lists, `tracked`, still has.
+fn detected(root: &Path, tracked: &[String]) -> Vec<Value> {
+    let files: Vec<String> = tracked.iter().filter(|file| !crate::explore::ignored(file)).cloned().collect();
+    let (proposed, _) = packages(root, &descriptor(), &files, tracked, &Committed::working_tree(root), &[]);
+    proposed.into_iter().map(|item| item.proposal).collect()
+}
+
+#[test]
+fn a_tsconfig_whose_paths_map_a_workspace_dependency_to_its_sources_outranks_one_that_needs_it_built() {
+    // A sibling of the server package: its tsconfig.json extends the root one, whose paths map the server to its
+    // sources; its build tsconfig excludes the tests but reads the server's types from build output that isn't
+    // committed.
+    let (root, files) = repository(&[
+        (
+            "tsconfig.json",
+            r#"{"extends": "./tsconfig.build.json", "exclude": [],
+                "compilerOptions": {"paths": {"@acme/server": ["./packages/server/src"], "@acme/server/*": ["./packages/server/src/*"]}}}"#,
+        ),
+        (
+            "tsconfig.build.json",
+            r#"{"compilerOptions": {"outDir": "./dist"}, "exclude": ["**/*.test.ts"]}"#,
+        ),
+        (
+            "packages/server/package.json",
+            r#"{"name": "@acme/server", "exports": {".": {"types": "./dist/index.d.mts", "default": "./dist/index.mjs"}}}"#,
+        ),
+        (
+            "packages/server/tsconfig.json",
+            r#"{"extends": "../../tsconfig.json", "include": ["src"]}"#,
+        ),
+        ("packages/server/src/index.ts", "export const server = 1;\n"),
+        (
+            "packages/client/package.json",
+            r#"{"name": "@acme/client", "exports": {".": {"types": "./dist/index.d.mts", "default": "./dist/index.mjs"}},
+                "peerDependencies": {"@acme/server": "workspace:*"}}"#,
+        ),
+        (
+            "packages/client/tsconfig.json",
+            r#"{"extends": "../../tsconfig.json", "include": ["src"]}"#,
+        ),
+        (
+            "packages/client/tsconfig.build.json",
+            r#"{"extends": "../../tsconfig.build.json", "include": ["src"]}"#,
+        ),
+        (
+            "packages/client/src/index.ts",
+            "import { server } from '@acme/server';\nexport const client = server;\n",
+        ),
+        ("packages/client/src/index.test.ts", "import { client } from './index';\n"),
+    ]);
+    let client = |found: Vec<Value>| {
+        found
+            .into_iter()
+            .find(|proposal| proposal["id"] == "typescript-public-api-client")
+            .unwrap()
+    };
+    let found = client(detected(root.path(), &files));
+    assert_eq!(
+        found["definition"]["inputs"]["tsconfig"], "packages/client/tsconfig.json",
+        "{found}"
+    );
+    assert_eq!(found["needs"], json!([]), "{found}");
+    // An unbuilt package only a test imports is no part of the program its entry points start, which is all the
+    // extractor needs to compile; one a vendored source they import imports is, though detection leaves it out.
+    let mut files = files;
+    for (file, text) in [
+        (
+            "packages/other/package.json",
+            r#"{"name": "@acme/other", "types": "./dist/index.d.ts"}"#,
+        ),
+        ("packages/client/src/index.test.ts", "import { other } from '@acme/other';\n"),
+    ] {
+        std::fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.path().join(file), text).unwrap();
+        files.push(file.to_owned());
+    }
+    let manifest = root.path().join("packages/client/package.json");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(
+        &manifest,
+        text.replace(r#""peerDependencies": {"#, r#""peerDependencies": {"@acme/other": "1", "#),
+    )
+    .unwrap();
+    let found = client(detected(root.path(), &files));
+    assert_eq!(
+        found["definition"]["inputs"]["tsconfig"], "packages/client/tsconfig.json",
+        "{found}"
+    );
+    assert_eq!(found["needs"], json!([]), "{found}");
+    std::fs::create_dir_all(root.path().join("packages/client/src/vendor")).unwrap();
+    std::fs::write(
+        root.path().join("packages/client/src/vendor/shim.ts"),
+        "export { other } from '@acme/other';\n",
+    )
+    .unwrap();
+    files.push("packages/client/src/vendor/shim.ts".to_owned());
+    std::fs::write(
+        root.path().join("packages/client/src/index.ts"),
+        "import { server } from '@acme/server';\nexport { other } from './vendor/shim';\nexport const client = server;\n",
+    )
+    .unwrap();
+    let found = client(detected(root.path(), &files));
+    let needs = found["needs"].as_array().unwrap();
+    assert_eq!(needs.len(), 1, "{found}");
+    assert!(
+        needs[0]["message"].as_str().unwrap().starts_with("its sources import @acme/other,"),
+        "{found}"
+    );
+    std::fs::write(
+        root.path().join("packages/client/src/index.ts"),
+        "import { server } from '@acme/server';\nexport const client = server;\n",
+    )
+    .unwrap();
+    // A mapping whose targets aren't committed (the server's build output) leaves the server to be built, so it is no
+    // reason to read the tests.
+    let root_config = root.path().join("tsconfig.json");
+    let text = std::fs::read_to_string(&root_config).unwrap();
+    std::fs::write(&root_config, text.replace("./packages/server/src", "./packages/server/dist")).unwrap();
+    let found = client(detected(root.path(), &files));
+    assert_eq!(
+        found["definition"]["inputs"]["tsconfig"], "packages/client/tsconfig.build.json",
+        "{found}"
+    );
+    assert!(
+        found["needs"][0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("its sources import @acme/server,"),
+        "{found}"
+    );
+    std::fs::write(&root_config, text).unwrap();
+    // A declared prepare step that builds the server meets the build tsconfig's need, which then excludes the tests.
+    std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
+    std::fs::write(
+        root.path().join(".github/projections/environment.json"),
+        r#"{"format": "projections.environment", "version": 0, "prepare": [{"id": "build", "run": ["npm", "run", "build"], "key": ["package-lock.json"]}]}"#,
+    )
+    .unwrap();
+    let found = client(detected(root.path(), &files));
+    assert_eq!(
+        found["definition"]["inputs"]["tsconfig"], "packages/client/tsconfig.build.json",
+        "{found}"
+    );
+    assert_eq!(found["needs"], json!([]), "{found}");
 }
 
 #[test]

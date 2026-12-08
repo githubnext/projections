@@ -214,22 +214,13 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-                let span = adopting.span(id);
-                if found.found.is_empty() && !found.skipped.is_empty() {
-                    notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
-                } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
-                    notes.push(format!(
-                        "{id} has no bookmarks: it failed on every one of {span}: {}",
-                        sweep::failure_reason(mine[0])
-                    ));
-                } else if found.found.is_empty() && mine.iter().any(|cell| cell["versionOnly"] == true) {
-                    notes.push(format!(
-                        "{id} only moved versions in the last {} changes (a dependency or action bump), so nothing was bookmarked",
-                        changes.len()
-                    ));
-                } else if found.found.is_empty() {
-                    notes.push(format!("{id} showed no change in {span}, so nothing was bookmarked"));
-                }
+                notes.extend(onboard::bookmarks::unbookmarked(
+                    id,
+                    &adopting.span(id),
+                    changes.len(),
+                    &mine,
+                    &found,
+                ));
                 highlights.extend(found.found);
                 skipped.extend(found.skipped);
             }

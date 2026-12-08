@@ -2180,3 +2180,13 @@ fn a_sweep_for_one_command_holds_a_change_s_extractions_not_every_change_s() {
     assert_eq!(sweep_api(&runner, changes, &shared), (CHANGES, CHANGES + 1));
     assert_eq!(shared.len(), CHANGES + 1);
 }
+
+#[test]
+fn a_cells_counts_read_entities_then_relationships() {
+    let counts = json!({"entities": {"added": 12, "modified": 1}, "relationships": {"added": 1, "removed": 2}});
+    assert_eq!(
+        super::counts::text(&counts),
+        "12 added, 1 modified, 1 relationship added, 2 relationships removed"
+    );
+    assert_eq!(super::counts::text(&json!({"entities": {}, "relationships": {}})), "no changes");
+}

@@ -2,8 +2,10 @@
 //! packages whose types aren't committed, so every revision needs them built, and entry points that export nothing.
 
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::rc::Rc;
 
 use super::entries::{self, Export};
 use super::tsconfig;
@@ -92,61 +94,99 @@ fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
     ))
 }
 
-/// What one of a package's sources imports: the files its relative imports reach, and its imports of the package
-/// itself by name (`@acme/core/feature` in `@acme/core`) that reach no committed file, since the manifest leads them to
-/// build output: they resolve only where a tsconfig's `compilerOptions.paths` maps them back to sources.
+/// What one of a package's sources imports: the files its relative imports reach, its imports of the package itself
+/// by name (`@acme/core/feature` in `@acme/core`), and its other bare specifiers (`@acme/server`, `@models/value`,
+/// `react`), among them the repository's other packages ([`needed`]) and a tsconfig's local `paths` aliases.
 #[derive(Debug, Default)]
 pub(super) struct Imports {
     pub relative: Vec<String>,
-    pub unbuilt: Vec<String>,
+    pub own: Vec<Own>,
+    pub bare: Vec<String>,
 }
 
-/// What each TypeScript source (among `files`) of the package in `directory` imports, at most [`MOST_READ`] of them;
-/// `listed` are the committed files.
-pub(super) fn package_imports(
-    project: &Path,
-    files: &[String],
-    listed: &std::collections::BTreeSet<&str>,
-    directory: &str,
-) -> BTreeMap<String, Imports> {
-    let own = tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest));
-    files
-        .iter()
-        .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
-        .filter(|file| tsconfig::source(file))
-        .take(MOST_READ)
-        .filter_map(|file| {
-            let text = std::fs::read_to_string(project.join(file)).ok()?;
-            let mut imports = Imports::default();
-            for specifier in specifiers(&text) {
-                if specifier.starts_with('.') {
-                    imports
-                        .relative
-                        .extend(tsconfig::join(tsconfig::parent(file), &specifier).and_then(|path| {
-                            tsconfig::module_files(&path)
-                                .into_iter()
-                                .find(|file| listed.contains(file.as_str()))
-                        }));
-                    continue;
-                }
-                let Some((name, package)) = &own else { continue };
-                let (imported, subpath) = split(&specifier);
-                let built = package
-                    .targets(&subpath)
-                    .iter()
-                    .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-                    .any(|file| listed.contains(file.as_str()));
-                if imported == name && !built {
-                    imports.unbuilt.push(specifier);
-                }
+/// An import of the package by its own name, and the committed file its manifest leads it to, if any: usually none,
+/// since that is build output, so it resolves only where a tsconfig's `compilerOptions.paths` maps it to sources.
+#[derive(Debug, Default)]
+pub(super) struct Own {
+    pub specifier: String,
+    pub committed: Option<String>,
+}
+
+/// The imports of a package's TypeScript sources, each read when first asked for: a proposal's program is what its
+/// entry points reach ([`super::choice::program`]), so a source is read only when it is in one, however many other
+/// files the package has. Files outside the package, an installed package's (under [`INSTALLED`]) and those that
+/// aren't TypeScript sources import nothing.
+pub(super) struct Graph<'a> {
+    project: &'a Path,
+    /// The committed files, every one Git lists: those in directories detection skips by name (`src/vendor`) are the
+    /// compiler's as much as any.
+    listed: &'a BTreeSet<&'a str>,
+    directory: &'a str,
+    own: Option<(String, Workspace)>,
+    read: RefCell<BTreeMap<String, Rc<Imports>>>,
+}
+
+impl<'a> Graph<'a> {
+    pub(super) fn new(project: &'a Path, listed: &'a BTreeSet<&'a str>, directory: &'a str) -> Self {
+        Self {
+            project,
+            listed,
+            directory,
+            own: tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest)),
+            read: RefCell::default(),
+        }
+    }
+
+    /// What `file` imports.
+    pub(super) fn imports(&self, file: &str) -> Rc<Imports> {
+        if let Some(imports) = self.read.borrow().get(file) {
+            return Rc::clone(imports);
+        }
+        let imports = Rc::new(self.read_imports(file).unwrap_or_default());
+        self.read.borrow_mut().insert(file.to_owned(), Rc::clone(&imports));
+        imports
+    }
+
+    fn read_imports(&self, file: &str) -> Option<Imports> {
+        let own = self.directory.is_empty() || file.starts_with(&format!("{}/", self.directory));
+        if !own || !tsconfig::source(file) || file.split('/').any(|part| part == INSTALLED) {
+            return None;
+        }
+        let text = std::fs::read_to_string(self.project.join(file)).ok()?;
+        let mut imports = Imports::default();
+        for specifier in specifiers(&text) {
+            if specifier.starts_with('.') {
+                imports
+                    .relative
+                    .extend(tsconfig::join(tsconfig::parent(file), &specifier).and_then(|path| {
+                        tsconfig::module_files(&path)
+                            .into_iter()
+                            .find(|file| self.listed.contains(file.as_str()))
+                    }));
+                continue;
             }
-            Some((file.clone(), imports))
-        })
-        .collect()
+            let (imported, subpath) = split(&specifier);
+            match &self.own {
+                Some((name, package)) if imported == name => {
+                    let committed = package
+                        .targets(&subpath)
+                        .iter()
+                        .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
+                        .find(|file| self.listed.contains(file.as_str()));
+                    imports.own.push(Own { specifier, committed });
+                }
+                _ => imports.bare.push(specifier),
+            }
+        }
+        Some(imports)
+    }
 }
 
-/// Source files read for their imports at most.
-const MOST_READ: usize = 2_000;
+/// Source files of a program read for their imports at most ([`super::choice::program`]).
+pub(super) const MOST_READ: usize = 2_000;
+
+/// The directory installed packages are in, whose sources are none of the package's own.
+const INSTALLED: &str = "node_modules";
 
 /// A module specifier a file imports, exports from or requires.
 static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
@@ -248,34 +288,47 @@ fn split(specifier: &str) -> (&str, String) {
     (&specifier[..end], if rest.is_empty() { ".".to_owned() } else { format!(".{rest}") })
 }
 
-/// Whether a `compilerOptions.paths` pattern (`@acme/core`, `@acme/*`) matches `specifier`.
-fn matches(pattern: &str, specifier: &str) -> bool {
-    match pattern.split_once('*') {
-        Some((before, after)) => {
-            specifier.len() >= before.len() + after.len() && specifier.starts_with(before) && specifier.ends_with(after)
-        }
-        None => pattern == specifier,
-    }
+/// Each of the packages a package read with `tsconfig` [`needed`] built first, as a need.
+pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
+    needed
+        .into_iter()
+        .map(|need| {
+            let built = if need.local { ", built only in this working tree" } else { "" };
+            let Need { name, directory, target, .. } = need;
+            json!({"kind": "build", "message": format!(
+                "its sources import {name}, a package of this repository whose types aren't committed ({target} is build output{built}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
+                if directory.is_empty() { "it" } else { directory.as_str() },
+                environment_file(),
+                tsconfig.unwrap_or("its tsconfig"))})
+        })
+        .collect()
 }
 
-/// What the package in `directory` (its manifest `manifest`), read with `tsconfig`, needs built first: each package of
-/// the repository (`workspace`) it depends on whose types, for a specifier its sources (among `files`) import, aren't
-/// there to read at every revision because none of the files that import reaches is `tracked` (build output that
-/// isn't committed, though it may be built in the working tree). An import that `compilerOptions.paths` maps, or of a
-/// package whose project the tsconfig references (which the extractor reads from its sources), needs nothing.
-pub(super) fn unbuilt(
+/// A package of the repository a package needs built first: its name and directory, the first file an import of it
+/// reaches, and whether the working tree has that built.
+#[derive(Debug)]
+pub(super) struct Need {
+    name: String,
+    directory: String,
+    target: String,
+    local: bool,
+}
+
+/// The rule for which of the repository's packages (`workspace`) a package (its manifest `manifest`), read with
+/// `config`, needs built before the `imported` specifiers of its program ([`super::choice::program`]) resolve: each it depends on whose types, for one of them,
+/// aren't there to read at every revision because none of the files that import reaches is committed (among `listed`:
+/// build output, though it may be built in the working tree). None is needed for an import that `config`'s
+/// `compilerOptions.paths` map to a committed file (its sources), nor for a package whose project `config` references
+/// (which the extractor reads from its sources), nor for one a declared prepare step builds in each revision's
+/// workspace.
+pub(super) fn needed(
     project: &Path,
-    files: &[String],
-    tracked: &[String],
+    listed: &BTreeSet<&str>,
     workspace: &BTreeMap<String, Workspace>,
-    directory: &str,
     manifest: &Value,
-    tsconfig: Option<&str>,
-) -> Vec<Value> {
-    let listed: std::collections::BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
-    let config = tsconfig
-        .and_then(|path| tsconfig::Tsconfig::read(project, path))
-        .unwrap_or_default();
+    config: &tsconfig::Tsconfig,
+    imported: &[String],
+) -> Vec<Need> {
     let referenced = |package: &Workspace| {
         config
             .references
@@ -295,49 +348,46 @@ pub(super) fn unbuilt(
     }
     // Each import's first target, and whether the working tree has it built.
     let mut needed: BTreeMap<&str, (String, bool)> = BTreeMap::new();
-    for text in files
-        .iter()
-        .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
-        .filter(|file| tsconfig::source(file))
-        .take(MOST_READ)
-        .filter_map(|file| std::fs::read_to_string(project.join(file)).ok())
-    {
-        for specifier in specifiers(&text) {
-            let (name, subpath) = split(&specifier);
-            let Some((name, package)) = dependencies.get_key_value(name) else {
-                continue;
-            };
-            if needed.contains_key(name) || config.paths.iter().any(|pattern| matches(pattern, &specifier)) {
-                continue;
-            }
-            let targets = package.targets(&subpath);
-            let reached: Vec<String> = targets
-                .iter()
-                .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-                .collect();
-            // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
-            if let Some(first) = targets
-                .first()
-                .filter(|_| !reached.iter().any(|file| listed.contains(file.as_str())))
-            {
-                let local = reached.iter().any(|file| project.join(file).is_file());
-                needed.insert(name, (first.clone(), local));
-            }
+    for specifier in imported {
+        let (name, subpath) = split(specifier);
+        let Some((name, package)) = dependencies.get_key_value(name) else {
+            continue;
+        };
+        let mapped = || config.mapped(specifier).iter().any(|file| listed.contains(file.as_str()));
+        if needed.contains_key(name) || mapped() {
+            continue;
         }
+        let targets = package.targets(&subpath);
+        let reached: Vec<String> = targets
+            .iter()
+            .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
+            .collect();
+        // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
+        if let Some(first) = targets
+            .first()
+            .filter(|_| !reached.iter().any(|file| listed.contains(file.as_str())))
+        {
+            let local = reached.iter().any(|file| project.join(file).is_file());
+            needed.insert(name, (first.clone(), local));
+        }
+    }
+    if needed.is_empty() {
+        return Vec::new();
     }
     let steps = super::prepare::steps(project);
     needed
         .into_iter()
         // A declared prepare step that builds the package builds it in each revision's workspace.
-        .filter(|(name, _)| !steps.iter().any(|step| super::prepare::builds(step, name, &dependencies[name].directory)))
-        .map(|(name, (target, local))| {
-            let package = dependencies[name];
-            let built = if local { ", built only in this working tree" } else { "" };
-            json!({"kind": "build", "message": format!(
-                "its sources import {name}, a package of this repository whose types aren't committed ({target} is build output{built}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
-                if package.directory.is_empty() { "it" } else { package.directory.as_str() },
-                environment_file(),
-                tsconfig.unwrap_or("its tsconfig"))})
+        .filter(|(name, _)| {
+            !steps
+                .iter()
+                .any(|step| super::prepare::builds(step, name, &dependencies[name].directory))
+        })
+        .map(|(name, (target, local))| Need {
+            name: name.to_owned(),
+            directory: dependencies[name].directory.clone(),
+            target,
+            local,
         })
         .collect()
 }

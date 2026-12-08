@@ -31,7 +31,7 @@ mod versions;
 use group::{Proposed, group};
 use imports::{placeholder_module, unbuilt, workspace_packages};
 pub(super) use install::{install_command, installed};
-use plan::{Package, plan, timeout};
+use plan::{Package, Program, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -84,6 +84,7 @@ fn packages(
 ) -> (Vec<Proposed>, usize) {
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let tracked_listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
     let manifests: Vec<&String> = files
         .iter()
@@ -137,7 +138,14 @@ fn packages(
                     std::borrow::Cow::Owned(listed.iter().copied().chain(named.iter().map(String::as_str)).collect()),
                 )
             };
-            let plan = plan(&project, &planned, &planned_listed, &package)?;
+            let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
+                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported)
+            };
+            let program = Program {
+                listed: &tracked_listed,
+                builds: &builds,
+            };
+            let plan = plan(&project, &planned, &planned_listed, &package, &program)?;
             // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
             // the extractor nothing to read, however long it takes.
             if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
@@ -163,15 +171,7 @@ fn packages(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory, committed));
-            needs.extend(unbuilt(
-                &project,
-                &planned,
-                tracked,
-                &workspace,
-                directory,
-                &value,
-                tsconfig.as_str(),
-            ));
+            needs.extend(unbuilt(plan.builds, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {

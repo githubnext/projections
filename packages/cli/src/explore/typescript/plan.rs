@@ -8,6 +8,7 @@ use std::path::Path;
 
 use super::choice::{self, Rank};
 use super::entries::{self, Export};
+use super::imports::Need;
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
 
@@ -22,6 +23,8 @@ pub(super) struct Plan {
     pub entries: Vec<String>,
     /// Each subpath and its source, when it needs nothing.
     pub subpaths: Vec<(String, String)>,
+    /// The repository's other packages its tsconfig's program needs built first.
+    pub builds: Vec<Need>,
 }
 
 /// The package a plan is for.
@@ -34,6 +37,16 @@ pub(super) struct Package<'a> {
     /// Its `typesVersions` tables in order, and the compiler version their ranges are read against.
     pub tables: versions::Tables,
     pub version: [u32; 3],
+}
+
+/// What choosing a package's tsconfig reads beyond the files detection lists.
+pub(super) struct Program<'a> {
+    /// Every file Git lists, those in directories detection skips by name (`vendor`, `test`) too: the compiler
+    /// resolves the package's imports to them as to any other.
+    pub listed: &'a BTreeSet<&'a str>,
+    /// The repository's other packages the package, read with a tsconfig, needs built first for the bare specifiers
+    /// its program imports ([`super::imports::needed`]).
+    pub builds: &'a dyn Fn(&Tsconfig, &[String]) -> Vec<Need>,
 }
 
 /// Where an export's source was found.
@@ -218,15 +231,16 @@ fn need(message: String) -> Value {
 }
 
 /// The tsconfig a package's proposal reads, as [`choice`] chooses it, and its entry points when the extractor wouldn't
-/// find them in its program by itself.
-pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
+/// find them in its program by itself; `program` is what the compiler resolves its imports among.
+pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package, program: &Program) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
         .exports
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let imports = super::imports::package_imports(project, files, listed, package.directory);
+    let graph = super::imports::Graph::new(project, program.listed, package.directory);
+    let imports = |file: &str| graph.imports(file);
     let evaluate = |config: Tsconfig| {
         let covered = config.covers(files);
         let found: Vec<Sources> = fixed
@@ -250,15 +264,21 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
         );
-        let unresolved = choice::unresolved(&config, &imports, listed, entry_sources);
-        (Rank::of(&config, &covered, reached, unresolved), config, (found, expanded, covered))
+        let checked = choice::program(&config, &imports, program.listed, entry_sources);
+        let unresolved = checked.unresolved.len();
+        let builds = (program.builds)(&config, &checked.bare);
+        (
+            Rank::of(&config, &covered, reached, unresolved, builds.len()),
+            config,
+            (found, expanded, covered, builds),
+        )
     };
     let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
         .into_iter()
         .map(evaluate)
         .collect();
     let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
-    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _))| {
+    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _, _))| {
         found.iter().flat_map(|sources| &sources.files).chain(
             expanded
                 .iter()
@@ -267,7 +287,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     });
     let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
     ranked.extend(nearest.into_iter().map(evaluate));
-    let (config, (found, mut expanded, covered)) = choice::best(ranked)?;
+    let (config, (found, mut expanded, covered, builds)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
@@ -439,6 +459,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         sources: config.program_size(files),
         entries,
         subpaths,
+        builds,
     })
 }
 

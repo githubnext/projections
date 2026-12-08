@@ -241,10 +241,11 @@ fn a_sweep_is_summarized_per_projection() {
     for (index, change) in changes.iter().enumerate() {
         cells.push(
             json!({"projection": "map", "before": change["before"], "after": change["after"], "status": "changed",
-            "changes": index + 1, "steps": 1, "counts": {"added": index + 1}}),
+            "changes": index + 1, "steps": 1, "counts": {"entities": {"added": index + 1}, "relationships": {}}}),
         );
         cells.push(json!({"projection": "deps", "before": change["before"], "after": change["after"],
-            "status": if index == 3 { "changed" } else { "unchanged" }, "changes": if index == 3 { 2 } else { 0 }, "steps": 1, "counts": {"modified": 2}}));
+            "status": if index == 3 { "changed" } else { "unchanged" }, "changes": if index == 3 { 2 } else { 0 }, "steps": 1,
+            "counts": {"entities": {"modified": 1}, "relationships": {"modified": 1}}}));
         cells.push(json!({"projection": "routes", "before": change["before"], "after": change["after"],
             "status": if index < 3 { "failed" } else { "unchanged" }, "error": "Extractor routes exited with exit status: 1"}));
         cells.push(json!({"projection": "schema", "before": change["before"], "after": change["after"],
@@ -269,12 +270,12 @@ fn a_sweep_is_summarized_per_projection() {
         "{text}"
     );
     assert!(
-        text.contains("- map: changed in 4 of 4 (median 3 changes); most on #4 Change 4 (4: 4 added), #3 Change 3"),
+        text.contains("- map: changed in 4 of 4 (median 3 changes); most on #4 Change 4 (4 added), #3 Change 3"),
         "{text}"
     );
     assert!(text.contains("likely noise"), "{text}");
     assert!(
-        text.contains("- deps: changed in 1 of 4 (median 2 changes); most on #4 Change 4 (2: 2 modified)"),
+        text.contains("- deps: changed in 1 of 4 (median 2 changes); most on #4 Change 4 (1 modified, 1 relationship modified)"),
         "{text}"
     );
     assert!(text.contains("- flags: skipped. It runs repository code"), "{text}");

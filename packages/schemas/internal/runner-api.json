@@ -266,7 +266,12 @@
                       "before": {"type": "string"},
                       "after": {"type": "string"},
                       "status": {"enum": ["changed", "unchanged", "failed"]},
-                      "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                      "changes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Its changes as its picture counts them: `counts` totalled, containment counted with the item it holds."
+                      },
                       "steps": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
                       "items": {
                         "type": "integer",
@@ -276,8 +281,20 @@
                       },
                       "counts": {
                         "type": "object",
-                        "description": "Changes by status (`added`, `removed`, `modified`, …).",
-                        "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                        "required": ["entities", "relationships"],
+                        "properties": {
+                          "entities": {
+                            "type": "object",
+                            "description": "Entity changes by status (`added`, `removed`, `modified`, `unchanged`).",
+                            "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                          },
+                          "relationships": {
+                            "type": "object",
+                            "description": "Relationship changes by status, apart from those that only place an entity inside another, counted with it.",
+                            "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                          }
+                        },
+                        "description": "Its `changes` by collection and status; a status with none is left out."
                       },
                       "error": {"type": "string"},
                       "stderr": {"type": "string", "description": "The end of a failed extractor's stderr."},

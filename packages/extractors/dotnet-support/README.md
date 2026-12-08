@@ -27,6 +27,28 @@ uses already belongs to the examined project:
   `Microsoft.AspNetCore.App`). The helper reads them by reflection, so it pins
   no version and works with the application's own.
 
+The application loads into its own `AssemblyLoadContext`, which chooses between
+the copies of an assembly that the application (its `.deps.json` and output
+directory), its shared frameworks and the runtime the helper runs on offer by
+one rule, **higher version wins**, as the .NET host does when the application
+runs: the copy with the highest assembly version loads, and equal versions keep
+the runtime's copy, then the application's. An application whose packages are
+newer than the runtime's own assemblies, such as OpenTelemetry 1.21 bringing
+System.Diagnostics.DiagnosticSource 11 to an application on .NET 8 to 10, so
+runs with its own copies. A runtime copy that wins is shared with the helper,
+unless it depends, directly or through other runtime assemblies, on an assembly
+the application overrides (**shared unless overridden**): the runtime's
+System.Net.Http.Json then loads into the application's context too, so it binds
+the application's System.Text.Json 11 rather than the runtime's.
+
+When the helper fails, the error leads with its summary: the type and message of
+each exception in the failure's chain and, for an assembly that couldn't be
+loaded, the assembly and version requested and the copies the runtime, the
+application and its shared frameworks offer. As much of the stack trace as fits
+follows, and the count of lines left out, including what the application wrote
+before it failed. The helper writes the summary last, after the stack trace, so
+it survives however long the trace is: only the end of a long stderr is kept.
+
 This crate runs the helper for those three extractors as
 `dotnet Projections.Dotnet.dll` with the repository's own `dotnet`; extraction
 never restores, builds or downloads anything for the helper. The helper consumes

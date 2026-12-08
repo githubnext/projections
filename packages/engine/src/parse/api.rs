@@ -5,9 +5,11 @@
 use super::comparison::check;
 use super::encode::to_value;
 use super::extraction::read;
-use crate::model::Extraction;
+use super::fields::{array, choice, text};
+use crate::change_counts::{ChangeCounts, CountedChange, change_counts};
+use crate::model::{Collection, Extraction, Status};
 use crate::volatility::{Variation, generated, rerun};
-use crate::{COLLECTIONS, Failure, fail};
+use crate::{COLLECTIONS, Failure, fail, pointer};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -143,4 +145,49 @@ pub fn vary(before: &Value, after: &Value) -> Result<Variation, Failure> {
     let after = read(after, "/after")?;
     let equal = canonicalize(&before.to_json())?.0 == canonicalize(&after.to_json())?.0;
     Ok(rerun(&before, &after, equal))
+}
+
+/// A comparison's changes counted as a person reading its picture counts them
+/// ([`crate::change_counts`]): it reads each change's `collection`, `status`,
+/// `before` and `after`, and fails when one is missing or mistyped.
+pub fn count_changes(before: &Extraction, after: &Extraction, comparison: &Value) -> Result<ChangeCounts, Failure> {
+    let changes_path = "/comparison/changes";
+    let changes = array(&comparison["changes"], changes_path)?
+        .iter()
+        .enumerate()
+        .map(|(position, change)| counted_change(change, &pointer(changes_path, &position.to_string())))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(change_counts(before, after, &changes))
+}
+
+/// What counting reads of one change's JSON.
+fn counted_change(change: &Value, path: &str) -> Result<CountedChange, Failure> {
+    let collection = choice(
+        &change["collection"],
+        &Collection::ALL,
+        Collection::name,
+        &pointer(path, "collection"),
+        "Expected entities or relationships",
+    )?;
+    let status = choice(
+        &change["status"],
+        &Status::ALL,
+        Status::name,
+        &pointer(path, "status"),
+        "Expected added, removed, modified or unchanged",
+    )?;
+    let ids = |side: &str| -> Result<Vec<String>, Failure> {
+        let side_path = pointer(path, side);
+        array(&change[side], &side_path)?
+            .iter()
+            .enumerate()
+            .map(|(position, id)| text(id, &pointer(&side_path, &position.to_string()), true).map(str::to_owned))
+            .collect()
+    };
+    Ok(CountedChange {
+        collection,
+        status,
+        before: ids("before")?,
+        after: ids("after")?,
+    })
 }

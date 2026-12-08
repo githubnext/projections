@@ -87,9 +87,11 @@ One projection on one change: its comparison counts, or why it failed.
 | `before` | string | Yes |  |
 | `after` | string | Yes |  |
 | `status` | [`cellStatus`](#cellstatus) | Yes |  |
-| `changes` | integer |  | At least 0. At most 9007199254740991. |
+| `changes` | integer |  | Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own. At least 0. At most 9007199254740991. |
 | `steps` | integer |  | At least 0. At most 9007199254740991. |
-| `counts` | map of integer |  | Changes by status (`added`, `removed`, `modified`, …). |
+| `counts` | object |  | Its `changes` by collection and status; a status with none is left out. |
+| `counts.entities` | map of integer | Yes | Entity changes by status (`added`, `removed`, `modified`, `unchanged`). |
+| `counts.relationships` | map of integer | Yes | Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved). |
 | `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages). |
 | `bot` | `true` |  | A bot made the change, so it counts a quarter as much when ranking. |

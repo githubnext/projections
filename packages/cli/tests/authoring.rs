@@ -1657,7 +1657,16 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     };
     assert_eq!(cell(0)["status"], "unchanged");
     assert_eq!(cell(1)["status"], "changed");
-    assert_eq!(cell(1)["counts"]["added"].as_u64().map(|count| count > 0), Some(true));
+    assert_eq!(cell(1)["counts"]["entities"]["added"].as_u64().map(|count| count > 0), Some(true));
+    // The new table, its column and its primary key, and the key constraining the column; the two `contains`
+    // relationships placing the column and the key in the table are counted with them, never on their own.
+    assert_eq!(
+        cell(1)["counts"],
+        json!({"entities": {"added": 3}, "relationships": {"added": 1}}),
+        "{}",
+        cell(1)
+    );
+    assert_eq!(cell(1)["changes"], 4, "{}", cell(1));
     assert!(cell(1)["steps"].as_u64().unwrap() >= 1);
     let text = succeed(cli(root, &["explore", "--sweep", "-p", "prisma-schema"]));
     // #8 only touched the README: outside its relevance hints, it checks them rather than counting toward its signal.
@@ -1811,6 +1820,47 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+}
+
+#[test]
+fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    fs::write(root.join("Cargo.toml"), manifest).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Cargo can't read the manifest #7 leaves, so #7 and #8 fail; #9 changes no dependency.
+    merge(root, "break", 7, "Break the manifest", || {
+        fs::write(root.join("Cargo.toml"), "[package\n").unwrap()
+    });
+    merge(root, "fix", 8, "Fix the manifest", || {
+        fs::write(root.join("Cargo.toml"), manifest).unwrap()
+    });
+    merge(root, "comment", 9, "Comment the manifest", || {
+        fs::write(root.join("Cargo.toml"), format!("# The probe crate\n{manifest}")).unwrap()
+    });
+    let cargo = std::path::PathBuf::from(std::env::var("CARGO").unwrap());
+    let path = std::env::join_paths(
+        std::iter::once(cargo.parent().unwrap().to_path_buf()).chain(std::env::split_paths(&std::env::var("PATH").unwrap())),
+    )
+    .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("cargo-dependencies has no bookmarks: it failed on 2 of "), "{notes}");
+    assert!(notes.contains("), and showed no change on the other 1"), "{notes}");
+    assert!(!notes.contains("showed no change in"), "{notes}");
 }
 
 #[test]

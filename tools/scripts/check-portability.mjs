@@ -80,7 +80,7 @@ export const rules = [
     files: path => /^packages\/extractors\/[^/]+\/src\/.*\.rs$/u.test(path),
     pattern: /\.replace\(\s*(?:'\\\\'|"\\\\"|\[[^\]]*'\\\\'[^\]]*\])\s*,\s*"\/"\s*\)/u,
     advice:
-      "Outside Windows, '\\' is a file-name character, so replacing it with '/' turns a\\b into a/b: use the extractor SDK's repository_path for repository paths, or slashed for native paths",
+      "Outside Windows, '\\' is a file-name character, so replacing it with '/' turns a\\b into a/b: use the extractor SDK's repository_path for repository paths, slashed for native paths, or exported_path for paths a tool recorded in a file it exported (where '\\' separates on every platform)",
   },
   {
     name: 'npm-script-posix',

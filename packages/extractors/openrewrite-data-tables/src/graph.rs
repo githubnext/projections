@@ -3,7 +3,7 @@
 //! dependencies.
 
 use crate::tables::{Read, Table};
-use projections_extractor_sdk::{key, relationship};
+use projections_extractor_sdk::{exported_path, key, project_path, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -127,10 +127,9 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
                 Table::MethodCalls => (&row[0], type_name(&row[1]), Some(row[2].as_str())),
                 Table::DependenciesInUse => continue,
             };
-            // OpenRewrite writes `Path.toString()`, so tables exported on Windows use `\`.
-            let source = source.replace('\\', "/");
+            // OpenRewrite writes `Path.toString()`, so a table exported on Windows separates with `\`.
             // Read from `root`, then made project-relative; a path leaving the repository names no source.
-            let Ok(source) = projections_extractor_sdk::project_path(&options.root, &source) else {
+            let Ok(source) = project_path(&options.root, &exported_path(source)) else {
                 continue;
             };
             let source = relative_to(&options.project, &source);

@@ -133,6 +133,19 @@ pub fn exported(value: Value, schema: &str) -> Result<Value>
 
 Checks only the exported transport envelope; the Engine validates every item.
 
+### `exported_path`
+
+```rust
+pub fn exported_path(recorded: &str) -> String
+```
+
+Returns `recorded`, a path a tool wrote into a file it exported (such as a
+report or data table the revision holds), with its separators as `/`.
+Unlike `slashed`, `\` separates on every platform: the tool may have run
+on Windows, whatever platform reads its file. Use it only for formats whose
+paths never hold `\` in a file's name, then check the result stays within
+the repository (`project_path` or `repository_path`).
+
 ### `extraction`
 
 ```rust

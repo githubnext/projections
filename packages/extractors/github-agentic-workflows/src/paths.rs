@@ -98,9 +98,10 @@ pub fn resolve_import(import: &str, base: &str, root: &str) -> Result<String, St
 }
 
 /// gh-aw's `runtimeImportHashCandidatePaths`: the files a
-/// `{{#runtime-import path}}` in a workflow in `base` may name, in order.
+/// `{{#runtime-import path}}` in a workflow in `base` may name, in order. Like
+/// gh-aw's `filepath.ToSlash`, it treats `\` as a separator only on Windows.
 pub fn runtime_candidates(path: &str, base: &str) -> Vec<String> {
-    let mut normalized = path.trim().replace('\\', "/");
+    let mut normalized = projections_extractor_sdk::slashed(std::path::Path::new(path.trim()));
     if normalized.starts_with('/') {
         normalized = normalized.trim_start_matches('/').to_owned();
         if !normalized.starts_with(GITHUB) && !normalized.starts_with(AGENTS) {
@@ -173,5 +174,8 @@ mod tests {
         assert_eq!(runtime_candidates("/.github/a.md", base), [".github/a.md"]);
         assert!(runtime_candidates("/etc/a", base).is_empty());
         assert!(runtime_candidates("../a", base).is_empty());
+        // `\` separates only on Windows; elsewhere it is part of the file's name, as gh-aw reads it.
+        let named = if cfg!(windows) { "prompts/x.md" } else { "prompts\\x.md" };
+        assert_eq!(runtime_candidates("prompts\\x.md", base)[0], format!(".github/{named}"));
     }
 }

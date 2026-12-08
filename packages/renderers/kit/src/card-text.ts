@@ -186,14 +186,16 @@ export function cardLabelWidth(label: string, style: 'mono' | 'label', room: num
 }
 
 /**
- * The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits`, when it
- * may wrap onto `lines` lines on lines of `room` characters (a line of the widest card). Wrapping onto more than one,
- * it breaks at the width of its own balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card
- * for), so where an unchanged card's label breaks depends on the label alone, never on the width its graph's cards
- * share; else, as before, at `fits`.
+ * The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
+ * counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
+ * widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
+ * the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
+ * alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
+ * line, which no narrower block holds) it uses all the card holds, `fits`.
  */
 export function cardLabelWrapRoom(label: string, room: number, fits: number, lines = 1): number {
-  return lines > 1 ? Math.min(fits, wrappedLabelRoom(label, room, lines)) : fits
+  const block = wrappedLabelRoom(label, room, lines)
+  return lines > 1 && block < room ? Math.min(fits, block) : fits
 }
 
 /**

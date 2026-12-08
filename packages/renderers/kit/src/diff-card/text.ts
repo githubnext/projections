@@ -70,9 +70,14 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
   )
 }
 
-/** The characters a line of a diff card's label holds on its widest card, `widest` units wide, in the label's style. */
-function labelRoomOn(input: DiffCardInput, widest: number, left: number): number {
-  return Math.floor((widest - diffCardMetrics.textInset - left) / cardTextWidth('x', input.prose ? 'label' : 'mono', input.textScale ?? 1))
+/**
+ * The characters a line of a diff card's label holds on a card `cardWidth` units wide, counted in the label's own style
+ * (semibold sans for a prose label, code otherwise), as `cardLabelWidth` sizes it.
+ */
+function labelRoomOn(input: DiffCardInput, cardWidth: number, left: number): number {
+  return Math.floor(
+    (cardWidth - diffCardMetrics.textInset - left) / cardTextWidth('x', input.prose ? 'label' : 'mono', input.textScale ?? 1),
+  )
 }
 
 /** Lays out a diff card's text (see `DiffCardText`). Deterministic: the same entities always give the same lines. */
@@ -130,7 +135,7 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   }
   labels.forEach((label, index) => {
     // Its line breaks depend on the label alone (the card label wrap rule), not on the width the graph's cards share.
-    const parts = wrapIn(card, label.text, cardLabelWrapRoom(label.text, labelRoom, card.room, input.labelLines))
+    const parts = wrapIn(card, label.text, cardLabelWrapRoom(label.text, labelRoom, labelRoomOn(input, cardWidth, left), input.labelLines))
     parts.forEach((part, line) => {
       card.lines.push({
         ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),

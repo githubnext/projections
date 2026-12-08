@@ -117,6 +117,8 @@ test('the card label wrap rule: a label that may wrap breaks at its own block, w
   assert.equal(cardLabelWrapRoom(label, room, 12, 3), 12)
   // On one line, the card's own room, as before.
   assert.equal(cardLabelWrapRoom(label, room, 18), 18)
+  // A word longer than a line has no narrower block: it takes all a wider card holds, rather than being cut at `room`.
+  assert.equal(cardLabelWrapRoom('x'.repeat(25), room, 26, 3), 26)
 })
 
 test('text cut short keeps its start, a kind line too', () => {

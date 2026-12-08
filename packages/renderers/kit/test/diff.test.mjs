@@ -514,6 +514,11 @@ test("a diff card with labelLines is as wide as its long label's wrapped block, 
   for (const width of [cardWidthRange.min + 40, cardWidthRange.max]) {
     assert.deepEqual(labels(diffCardText({...input, ...name, labelLines: 3, width})), ['@rspack/plugin-', 'react-refresh'], `${width}`)
   }
+  // A prose label wraps by the room its own sans holds, as the card is sized for it: both words whole.
+  const summary = {id: 't', kind: 'transitive', label: 'synchronization configuration'}
+  const prose = diffCardText({after: summary, kind: {text: 'Transitive'}, prose: true, labelLines: 3})
+  assert.ok(!labels(prose).join('').includes('…'), labels(prose).join('|'))
+  assert.equal(labels(prose).join('').replaceAll(' ', ''), 'synchronizationconfiguration')
 })
 
 test('a field change too long for a card shows the part that differs', () => {

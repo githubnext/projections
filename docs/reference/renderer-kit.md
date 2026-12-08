@@ -443,11 +443,12 @@ the others.
 cardLabelWrapRoom(label: string, room: number, fits: number, lines?: number): number
 ```
 
-The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits`, when it
-may wrap onto `lines` lines on lines of `room` characters (a line of the widest card). Wrapping onto more than one,
-it breaks at the width of its own balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card
-for), so where an unchanged card's label breaks depends on the label alone, never on the width its graph's cards
-share; else, as before, at `fits`.
+The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
+counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
+widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
+the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
+alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
+line, which no narrower block holds) it uses all the card holds, `fits`.
 
 ### `cardTextMetrics`
 

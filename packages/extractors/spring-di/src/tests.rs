@@ -268,6 +268,7 @@ fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibern
         .arg(&output)
         .arg(manifest.join("helper/projections/spring/Constants.java"))
         .arg(manifest.join("helper/projections/spring/MissingSchema.java"))
+        .arg(manifest.join("helper/projections/spring/DataSourceUrls.java"))
         .arg(manifest.join("tests/MissingSchemaCheck.java")));
     let printed = run(Command::new(jdk("java"))
         .arg("-cp")
@@ -280,12 +281,17 @@ fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibern
         "com.example.App's application context reads a table its in-memory database doesn't have: spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so the database starts empty. To let Hibernate create the tables of the application's entities, set inputs.properties {action} to create."
     );
     let lines: Vec<&str> = printed.lines().collect();
-    assert_eq!(lines.len(), 10, "{printed}");
-    // H2, with its URL and with Spring Boot's own embedded database, and Derby.
-    assert_eq!(lines[..3], [diagnosis.as_str(), diagnosis.as_str(), diagnosis.as_str()]);
-    // An application's own DataSource, a database that isn't in memory, no Hibernate, schema generation already on, an
-    // unknown database, HSQLDB's missing object or privilege, which share an error, and a failure that misses no table.
-    assert_eq!(lines[3..], ["null"; 7]);
+    assert_eq!(lines.len(), 19, "{printed}");
+    // H2, Spring Boot's embedded database and Derby.
+    assert_eq!(lines[..3], [diagnosis.as_str(); 3]);
+    // The application's own DataSource, a pool connecting to a file-backed database, an unknown URL, a second data
+    // source that isn't in memory, none, JPA that isn't Spring Boot's, schema generation already on, an unknown
+    // database, HSQLDB and a failure that misses no table.
+    assert_eq!(lines[3..13], ["null"; 10]);
+    // A class the application lacks (NoClassDefFoundError), or an unresolvable placeholder, while reading the database.
+    assert_eq!(lines[13..15], ["null"; 2]);
+    // Data sources' URLs, by the getter each has; unknown when it throws or has none.
+    assert_eq!(lines[15..], ["jdbc:h2:file:./trading", "jdbc:derby:memory:trading", "null", "null"]);
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's

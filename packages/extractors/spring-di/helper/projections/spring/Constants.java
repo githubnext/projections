@@ -28,11 +28,18 @@ final class Constants {
     /** The value of {@link #SCHEMA_GENERATION_ACTION} that has Hibernate create the tables of the application's entities. */
     static final String SCHEMA_GENERATION_CREATE = "create";
 
-    /** A class every Hibernate ORM version has, whose presence means the application uses Hibernate. */
-    static final String HIBERNATE_CLASS = "org.hibernate.SessionFactory";
+    /**
+     * The entity manager factory Spring Boot's JPA auto-configuration defines (with Hibernate, the only provider it
+     * configures), which is what reads {@link #SCHEMA_GENERATION_ACTION}. Named, as it is in spring-orm, an optional
+     * dependency of the application.
+     */
+    static final String ENTITY_MANAGER_FACTORY_BEAN = "org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean";
 
-    /** The Spring property naming the application's database. */
-    static final String DATASOURCE_URL = "spring.datasource.url";
+    /**
+     * The getters connection pools and data sources name their JDBC URL by: HikariCP's {@code getJdbcUrl}, the Tomcat
+     * and Commons DBCP pools' and Spring's own data sources' {@code getUrl}, and H2's and Derby's {@code getURL}.
+     */
+    static final List<String> DATA_SOURCE_URL_GETTERS = List.of("getJdbcUrl", "getUrl", "getURL");
 
     /** The package of Spring Boot's own classes, such as the auto-configuration that defines its {@code DataSource}. */
     static final String SPRING_BOOT_PACKAGE = "org.springframework.boot.";

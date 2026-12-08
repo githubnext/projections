@@ -118,9 +118,13 @@ extraction fails leading with the `inputs.properties` that lets Hibernate create
 the tables of the application's entities:
 `spring.jpa.properties.jakarta.persistence.schema-generation.database.action`,
 set to `create` (`helper/projections/spring/MissingSchema.java`). It says so
-only when Hibernate is on the classpath, its schema generation is still off and
-every `DataSource` is Spring Boot's own, so the database Hibernate would create
-the tables in is the in-memory one; otherwise the failure is Spring's own.
+only when the entity manager factory is Spring Boot's auto-configured one (which
+reads `spring.jpa.properties`), its schema generation is still off, and every
+`DataSource` is Spring Boot's own and connects to an in-memory database. The URL
+is the one each data source was built with (`DataSourceUrls.java`), whether it
+came from `spring.datasource.url`, a pool's own setting such as
+`spring.datasource.hikari.jdbc-url`, or Spring Boot's embedded database.
+Otherwise, or when any of this can't be read, the failure is Spring's own.
 
 The helper writes its diagnosis of any failure last, on the line after
 `Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after

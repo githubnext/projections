@@ -118,7 +118,6 @@ public final class Extractor {
         // properties are also system properties, which config data reads; the helper's JVM runs nothing else.
         properties.forEach((name, value) -> System.setProperty(name, String.valueOf(value)));
         AtomicReference<ConfigurableApplicationContext> captured = new AtomicReference<>();
-        AtomicReference<ConfigurableEnvironment> prepared = new AtomicReference<>();
         AtomicReference<RecordingBeanFactory> created = new AtomicReference<>();
         // A proxy implements the run listener, so the helper names no type whose package
         // differs between Spring Boot versions (the bootstrap context moved in Spring Boot 4).
@@ -133,7 +132,6 @@ public final class Extractor {
                     if (method.getName().equals("environmentPrepared")) {
                         ConfigurableEnvironment environment = (ConfigurableEnvironment) arguments[arguments.length - 1];
                         environment.getPropertySources().addFirst(new MapPropertySource("projections", properties));
-                        prepared.set(environment);
                     } else if (method.getName().equals("started")) {
                         ConfigurableApplicationContext context = (ConfigurableApplicationContext) arguments[0];
                         captured.set(context);
@@ -166,7 +164,7 @@ public final class Extractor {
                 Throwable cause = error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
                 String missing = MissingService.limitation(application.getName(), cause);
                 if (missing == null) {
-                    missing = MissingSchema.limitation(application.getName(), cause, database(prepared.get(), created.get(), application, options));
+                    missing = MissingSchema.limitation(application.getName(), cause, database(created.get(), application, options));
                 }
                 if (missing != null) throw new Failure(missing + " Spring's failure: " + describe(cause), cause);
                 throw new Failure("Spring could not build " + application.getName() + "'s application context: " + describe(cause), cause);
@@ -187,32 +185,39 @@ public final class Extractor {
     }
 
     /**
-     * The database {@code application} started with in {@code environment} and {@code factory}, for
-     * {@link MissingSchema}: {@code null} when either is missing, or reading them fails (a placeholder in the URL that
-     * doesn't resolve, say), so that the application's own failure is reported.
+     * The database {@code application} started with, as {@code factory} built it, for {@link MissingSchema}: null when
+     * the factory wasn't created, or reading it fails in any way ({@link MissingSchema#bestEffort}), so that the
+     * application's own failure is reported.
      */
-    private static MissingSchema.Database database(ConfigurableEnvironment environment, RecordingBeanFactory factory,
-            Class<?> application, Options options) {
-        if (environment == null || factory == null) return null;
-        try {
+    private static MissingSchema.Database database(RecordingBeanFactory factory, Class<?> application, Options options) {
+        if (factory == null) return null;
+        return MissingSchema.bestEffort(() -> {
             String[] dataSources = factory.getBeanNamesForType(DataSource.class, true, false);
-            boolean bootDataSource = dataSources.length > 0
+            List<String> urls = Arrays.stream(dataSources).map(factory.dataSourceUrls::get).toList();
+            boolean bootDataSources = dataSources.length > 0
                 && Arrays.stream(dataSources).allMatch(name -> definedBySpringBoot(factory, name));
-            boolean hibernate;
-            try {
-                Class.forName(Constants.HIBERNATE_CLASS, false, application.getClassLoader());
-                hibernate = true;
-            } catch (ClassNotFoundException absent) {
-                hibernate = false;
-            }
             // Off while the property keeps the value spring-di's defaults give it.
             String action = Constants.SCHEMA_GENERATION_ACTION;
             boolean generationOff = options.withoutServices().containsKey(action)
                 && Objects.equals(options.properties().get(action), options.withoutServices().get(action));
-            return new MissingSchema.Database(bootDataSource, environment.getProperty(Constants.DATASOURCE_URL), hibernate, generationOff);
-        } catch (RuntimeException unknown) {
-            return null;
+            return new MissingSchema.Database(urls, bootDataSources, bootJpa(factory, application), generationOff);
+        });
+    }
+
+    /**
+     * Whether {@code factory} has an entity manager factory and every one is Spring Boot's auto-configured one: an
+     * application that excludes Spring Boot's JPA auto-configuration, or defines its own, has none that reads
+     * {@code spring.jpa.properties}, whatever its classpath holds.
+     */
+    private static boolean bootJpa(RecordingBeanFactory factory, Class<?> application) {
+        Class<?> type;
+        try {
+            type = Class.forName(Constants.ENTITY_MANAGER_FACTORY_BEAN, false, application.getClassLoader());
+        } catch (ClassNotFoundException absent) {
+            return false;
         }
+        String[] factories = factory.getBeanNamesForType(type, true, false);
+        return factories.length > 0 && Arrays.stream(factories).allMatch(name -> definedBySpringBoot(factory, name));
     }
 
     /** Whether the bean {@code name} is defined by Spring Boot's own classes: its auto-configuration's, say. */

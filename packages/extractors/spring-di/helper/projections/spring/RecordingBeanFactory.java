@@ -6,8 +6,10 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.TreeSet;
+import javax.sql.DataSource;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.TypeConverter;
 import org.springframework.beans.factory.config.DependencyDescriptor;
@@ -39,8 +41,18 @@ final class RecordingBeanFactory extends DefaultListableBeanFactory {
     /** The beans whose database initialization did not run. */
     final Set<String> uninitialized = Collections.synchronizedSet(new TreeSet<>());
 
+    /**
+     * Each {@code DataSource} bean's JDBC URL as its properties were bound ({@link DataSourceUrls}), for
+     * {@link MissingSchema}: a failed context destroys its beans, so they can't be read after it.
+     */
+    final Map<String, String> dataSourceUrls = new ConcurrentHashMap<>();
+
     @Override
     protected void invokeInitMethods(String beanName, Object bean, RootBeanDefinition mbd) throws Throwable {
+        if (bean instanceof DataSource) {
+            String url = DataSourceUrls.of(bean);
+            if (url != null) dataSourceUrls.put(beanName, url);
+        }
         if (initializesDatabase(bean.getClass())) {
             uninitialized.add(beanName);
             return;

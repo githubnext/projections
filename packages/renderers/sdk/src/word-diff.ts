@@ -1,4 +1,5 @@
 // A word diff for the optional comparison of two generated passages (generated.ts; docs/design/generated-values.md).
+import {maxTokens} from './constants.js'
 
 /** One run of a word diff: text both passages share, or text only one has. */
 export interface WordRun {
@@ -7,9 +8,6 @@ export interface WordRun {
   /** `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. */
   op: 'same' | 'removed' | 'added'
 }
-
-/** The most tokens a passage may have to be word-diffed. */
-const maxTokens = 2000
 
 /**
  * A word diff of two passages, as runs in reading order (removed text before the text that replaced it), or

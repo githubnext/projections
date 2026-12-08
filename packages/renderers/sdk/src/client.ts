@@ -27,6 +27,7 @@ import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandle
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
 import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {bundledFontsTimeoutMs} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -376,8 +377,6 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
 
 /** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
 const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
-/** The longest a renderer waits for them before it connects anyway, in fallback faces. */
-const bundledFontsTimeoutMs = 3000
 
 /**
  * Loads the faces of the token set's own families the document declares (`fonts.css`), or `undefined` when it

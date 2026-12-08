@@ -5037,7 +5037,7 @@
   },
   "packages/renderers/sdk/src/client.ts": {
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/renderers/sdk/src/client/host-messages.ts": {
@@ -5071,7 +5071,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 15
+      "count": 13
     },
     "no-nested-ternary": {
       "count": 1
@@ -5079,7 +5079,7 @@
   },
   "packages/renderers/sdk/src/interactions/anchors.ts": {
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/renderers/sdk/src/interactions/badges.ts": {
@@ -5087,7 +5087,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 6
     },
     "no-nested-ternary": {
       "count": 1
@@ -5111,11 +5111,6 @@
       "count": 3
     }
   },
-  "packages/renderers/sdk/src/interactions/pulse.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/renderers/sdk/src/interactions/scroll.ts": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -5127,11 +5122,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 6
-    }
-  },
-  "packages/renderers/sdk/src/presentation.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/sdk/src/presentation/changes.ts": {
@@ -5165,7 +5155,7 @@
   },
   "packages/renderers/sdk/src/presentation/progress.ts": {
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 3
     }
   },
   "packages/renderers/sdk/src/presentation/structure.ts": {
@@ -5204,11 +5194,6 @@
   "packages/renderers/sdk/src/protocol/controls/message.ts": {
     "constants/no-bare-numbers": {
       "count": 1
-    }
-  },
-  "packages/renderers/sdk/src/protocol/frame.ts": {
-    "constants/no-bare-numbers": {
-      "count": 29
     }
   },
   "packages/renderers/sdk/src/protocol/host-messages.ts": {
@@ -5291,7 +5276,7 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 12
+      "count": 7
     },
     "no-nested-ternary": {
       "count": 2
@@ -5348,9 +5333,6 @@
   "packages/renderers/sdk/src/word-diff.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/testing/playwright/corners.ts": {

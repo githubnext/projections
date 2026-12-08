@@ -257,7 +257,8 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     assert_eq!(entity(&after, "implementation:paymentGateway")["label"], "AdyenGateway");
 
     // A context that connects to a database it can't reach fails with the helper's diagnosis, ahead of what the
-    // application and the build wrote; the build's compiler notes (the overlay uses a deprecated API) are quieted.
+    // application and the build wrote; the build's compiler warnings and notes (the overlay uses a deprecated API and
+    // its build enables deprecation lint) are quieted.
     let unreachable = scratch.0.join("unreachable");
     copy(&fixtures.join("app"), &unreachable, &[]);
     copy(&fixtures.join("unreachable"), &unreachable, &[]);
@@ -274,7 +275,9 @@ fn native_spring_boot_context_through_gradle_and_maven() {
         "{summary}\n{error:#}"
     );
     let written = format!("{error:#}");
-    assert!(!written.contains("Note: ") && !written.contains("deprecated API"), "{written}");
+    for quieted in ["warning:", "Note: "] {
+        assert!(!written.contains(quieted), "{written}");
+    }
 
     // Explicit failures: trust, an unknown main class and a missing build.
     let d = definition("spring-di", json!({}), json!({}));

@@ -15,7 +15,7 @@ public class DatabaseCheck {
         }
     }
 
-    /** A deprecated API, so javac writes its deprecation notes unless spring-di quiets them. */
+    /** A deprecated API, so javac warns about it (build.gradle enables deprecation lint) unless spring-di quiets it. */
     int year() {
         return new Date().getYear();
     }

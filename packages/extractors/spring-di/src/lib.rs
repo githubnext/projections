@@ -79,8 +79,10 @@ const JDK: &str = "spring-di requires the repository's JDK (17 or newer, with ja
 
 /// Reports the selected project's runtime classpath and class directories, moves
 /// every project's build output into the extraction's scratch directory, and
-/// quiets every Java compilation's warnings and notes ([`QUIET_JAVAC`], listed
-/// where [`QUIET_JAVAC_PLACEHOLDER`] is).
+/// quiets every Java compilation's warnings and notes: it drops the lint the
+/// build enables (`-Xlint…` arguments and `options.deprecation`), which javac
+/// reports whatever `-nowarn` says, and adds [`QUIET_JAVAC`], listed where
+/// [`QUIET_JAVAC_PLACEHOLDER`] is.
 const GRADLE_INIT: &str = r#"// Projections spring-di: reports the runtime classpath of the selected project.
 def options = gradle.startParameter.projectProperties
 def output = new File(options['projections.output'])
@@ -88,7 +90,13 @@ def buildRoot = new File(options['projections.buildRoot'])
 def selected = new File(options['projections.project']).canonicalFile
 gradle.allprojects { project ->
     project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace(':', '_')))
-    project.tasks.withType(JavaCompile).configureEach { task -> task.options.compilerArgs.addAll(PROJECTIONS_QUIET_JAVAC) }
+    // Every Java compilation is quiet: as it starts, after the build's own configuration, without the lint it enables.
+    project.tasks.withType(JavaCompile).configureEach { task ->
+        task.doFirst {
+            task.options.deprecation = false
+            task.options.compilerArgs = task.options.compilerArgs.findAll { !it.toString().startsWith('-Xlint') } + PROJECTIONS_QUIET_JAVAC
+        }
+    }
     if (project.projectDir.canonicalFile == selected) {
         project.plugins.withId('java') {
             project.tasks.register('projectionsClasspath') { task ->

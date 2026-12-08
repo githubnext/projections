@@ -66,12 +66,25 @@ globalThis.showRelationships = (emphasis, changes = false) => {
                     key: 'type',
                     layout,
                     font: 'code',
-                    before: 'RealmUser',
-                    after: "Annotated[RealmHumanUser | RealmBotUser, Field(discriminator='is_bot')]",
+                    before: 'AccountUser',
+                    after: "Annotated[HumanAccountUser | BotAccountUser, Field(discriminator='is_bot')]",
                   }),
                 ],
               }),
             )
+          : []),
+        // A transition in the code font: its kind as an identifier, then its target's label as plain text.
+        ...(changes
+          ? [
+              h(RelationshipItem, {
+                key: 'transition',
+                id: 'transition',
+                selected: false,
+                onSelect: () => undefined,
+                font: 'code',
+                children: [h(Identifier, {key: 'kind', children: 'leaves'}), ' → ', 'AccountSession#authenticate_user'],
+              }),
+            ]
           : []),
         // Flags named by long identifiers, in the code font, in the narrow card.
         ...(changes

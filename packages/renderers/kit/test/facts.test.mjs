@@ -74,7 +74,10 @@ test("each value's font is the caller's to choose: words by default, code with f
   // A relationship's label and a card's subtitle, too.
   const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))
   assert.doesNotMatch(item({}), identifier)
-  assert.match(item({font: 'code'}), /<span class="pk-label" data-projections-identifier="">auth:api<\/span>/u)
+  assert.match(
+    item({font: 'code'}),
+    /<span class="pk-label" data-projections-identifier=""><span class="pk-breakable">auth:<span class="pk-wbr"><\/span>api<\/span><\/span>/u,
+  )
   const card = props =>
     html(
       createElement(EntityCard, {

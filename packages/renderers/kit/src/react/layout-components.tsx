@@ -8,7 +8,7 @@ import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type IconName, type SpaceStep, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
-import {breakable} from './breakable.js'
+import {breakable, inFont} from './breakable.js'
 import {KindLine} from './kind-line.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
@@ -359,8 +359,9 @@ export function RelationshipList({children, label = 'Relationships'}: {children:
 /**
  * A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
  * grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
- * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
- * for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
+ * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression),
+ * its text breaking only between its words, as an `Identifier` does (`inFont`); for a label that mixes words
+ * and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
  */
 export function RelationshipItem({
   id,
@@ -399,7 +400,7 @@ export function RelationshipItem({
     >
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
         <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'} {...(font === 'code' ? identifierAttributes : {})}>
-          {children}
+          {inFont(children, font)}
         </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>

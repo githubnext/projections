@@ -1,5 +1,5 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Fragment, type ReactNode} from 'react'
+import {Children, Fragment, type ReactNode} from 'react'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -107,4 +107,14 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
 /** A value as data text: a string wraps only between its words (`BreakableText`); anything else is drawn as it is. */
 export function breakable(value: ReactNode, suffix?: ReactNode): ReactNode {
   return typeof value === 'string' ? <BreakableText text={value} {...(suffix !== undefined ? {suffix} : {})} /> : value
+}
+
+/**
+ * Content in a component's font (`font`): set as code, each string in it, at its top level, is data text that wraps
+ * only between its words (`breakable`), as an `Identifier` among it does, so the text around an identifier never breaks
+ * inside a word where its box allows breaking anywhere; in words, or anything other than a string, it is drawn as it is.
+ */
+export function inFont(children: ReactNode, font: 'text' | 'code'): ReactNode {
+  if (font !== 'code') return children
+  return typeof children === 'string' ? breakable(children) : Children.map(children, child => breakable(child))
 }

@@ -7,7 +7,9 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
  * A `RelationshipItem` whose content runs to several lines (a flag's name and type, its usage, its status) keeps room
  * between its lines and its tint's edge, measured by the region-insets check's own probe; one-line items keep their
  * height. One holding a value change (`ValueChange`) shows both values whole, on one line or stacked, and one named by
- * a long identifier shows all of it, measured by the clipping and label-centring checks' probe.
+ * a long identifier shows all of it, measured by the clipping and label-centring checks' probe. One whose label is
+ * code (`font="code"`) breaks its text only between words, as an `Identifier` does, measured by the text-breaks check's
+ * probe.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -161,5 +163,25 @@ for (const width of [1280, 390]) {
       for (const pill of pills) expect(pill.line).toBeGreaterThan(0)
       for (const pill of pills) expect(pill.height).toBeGreaterThanOrEqual(pill.line - 1)
     }
+  })
+}
+
+for (const width of [0, 200, 160]) {
+  test(`a relationship labelled as code breaks its text only between words (${width ? `${width}px card` : 'full width'})`, async ({
+    page: target,
+  }) => {
+    await target.setViewportSize({width: 1280, height: 1200})
+    await target.setContent(await relationshipPage())
+    await target.addScriptTag({path: probeScript})
+    await target.evaluate(() => globalThis.showRelationships(1, true))
+    if (width) {
+      await target.locator('.pk-entity-card').evaluate((card, shown) => {
+        if (card instanceof HTMLElement) card.style.width = `${shown}px`
+      }, width)
+    }
+    await target.evaluate(() => document.fonts.ready)
+    await expect(target.locator('[data-entity-id="transition"]')).toBeVisible()
+    expect(await probe(target, 'textBreaks')).toEqual([])
+    expect(await probe(target, 'clipping')).toEqual([])
   })
 }

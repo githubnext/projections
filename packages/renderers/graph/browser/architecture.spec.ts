@@ -131,7 +131,9 @@ test('in the diff a modified card lists its changed data fields and marks the ba
   const worker = renderer.frame.locator('[data-entity-id="unit:worker"]')
   // The badges mark their own change, so the list has the rest.
   await expect(worker.locator('.node-field-key')).toHaveText(['session scoped'])
-  await expect(worker.locator('.node-field-value').last()).toHaveText('null → true')
+  // A field only After has is added: its one value, marked new, never `null → true`.
+  await expect(worker.locator('.node-field-value').last()).toHaveText('true')
+  await expect(worker.locator('.node-field-value').last().locator('.pk-svg-now')).toHaveText('true')
   await expect(worker.locator('.node-badge.added .node-badge-text')).toHaveText(['network'])
   await expect(worker.locator('.node-badge:not(.added):not(.removed) .node-badge-text')).toHaveText(['process'])
   // An unchanged card lists nothing.

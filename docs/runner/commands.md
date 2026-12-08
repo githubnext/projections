@@ -107,25 +107,25 @@ projections validate /tmp/services.extraction.json
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
-  defaulting to the latest sweep's changes or the last 20, and writes the
-  sweep's progress to standard error as `explore --sweep` does. It reuses the
-  latest `explore --sweep` results for each pure projection (one whose
+  defaulting to each one's latest finished sweep's, or the last 20, and writes
+  the sweep's progress to standard error as `explore --sweep` does. It reuses
+  the latest `explore --sweep` results for each pure projection (one whose
   extractions depend only on the repository's files) whose definition digest,
   change (the commits before and after) and CLI version still match, sweeping
   only the rest (environmental and observed projections are always swept), and
   notes what it reused on standard error and in `--json` output's `notes`. Each
   `explore --sweep` keeps its results (each cell's status and counts, never the
   extractions; failed cells aren't kept, so they are retried) in the per-user
-  cache as `sweeps/<repository>.results.json`, replacing the last sweep's: at
-  most 100 changes per projection swept, and none over 16 MiB. Deleting it is
-  always safe. It skips a change too large to read and bookmarks the next most
-  changed instead: one that changed more than 200 items, or whose picture would
-  have more steps than a renderer may declare (`rendererLimits.steps`, 1,000) or
-  draw more items than a host can filter (`rendererLimits.filterIds`, 20,000).
-  Each skipped change is reported on standard error and, with `--json`, in
-  `skipped` as `{projection, change, changes, reason, message}`, where `reason`
-  is `changes`, `steps` or `items`. Pass `--dry-run` to preview the files
-  without writing them.
+  cache as `sweeps/<repository>.results.json`, replacing those of the
+  projections it swept: at most 100 changes each, and none over 16 MiB. Deleting
+  it is always safe. It skips a change too large to read and bookmarks the next
+  most changed instead: one that changed more than 200 items, or whose picture
+  would have more steps than a renderer may declare (`rendererLimits.steps`,
+  1,000) or draw more items than a host can filter (`rendererLimits.filterIds`,
+  20,000). Each skipped change is reported on standard error and, with `--json`,
+  in `skipped` as `{projection, change, changes, reason, message}`, where
+  `reason` is `changes`, `steps` or `items`. Pass `--dry-run` to preview the
+  files without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,

@@ -18,8 +18,8 @@
 //!
 //! The file is `sweeps/<repository>.results.json` under the per-user cache
 //! directory, beside the sweep's range ([`super::record`]). Each sweep
-//! replaces it, so it holds at most one sweep: [`super::MAX_LAST`] changes for
-//! each projection swept. One larger than [`MAX_BYTES`] isn't kept. Removing it
+//! replaces the results of the projections it swept, keeping the others', so
+//! it holds at most [`super::MAX_LAST`] changes for each projection swept. One larger than [`MAX_BYTES`] isn't kept. Removing it
 //! is always safe.
 
 use anyhow::{Context, Result};
@@ -54,6 +54,9 @@ pub struct Kept {
     pub digest: String,
     /// Cells by `<before>..<after>`.
     pub cells: BTreeMap<String, Value>,
+    /// The changes whose cell failed in the sweep these were just made from, which aren't kept: an earlier success on
+    /// one of them is out of date, so [`Results::with`] drops it. Never written to the file.
+    pub failed: std::collections::BTreeSet<String>,
 }
 
 /// Why a projection's results were or weren't reused.
@@ -98,17 +101,22 @@ impl Results {
                     id.clone(),
                     Kept {
                         digest: digest.clone(),
-                        cells: BTreeMap::new(),
+                        ..Kept::default()
                     },
                 )
             })
             .collect();
-        for cell in cells.iter().filter(|cell| cell["status"] != "failed") {
+        for cell in cells {
             let (Some(id), Some(before), Some(after)) = (cell["projection"].as_str(), cell["before"].as_str(), cell["after"].as_str())
             else {
                 continue;
             };
-            if let Some(kept) = projections.get_mut(id) {
+            let Some(kept) = projections.get_mut(id) else {
+                continue;
+            };
+            if cell["status"] == "failed" {
+                kept.failed.insert(change_key(before, after));
+            } else {
                 kept.cells.insert(change_key(before, after), cell.clone());
             }
         }
@@ -120,14 +128,15 @@ impl Results {
 
     /// These results with `newer`'s added: a projection `newer` swept with another definition, or any projection when
     /// another CLI version swept these, takes `newer`'s results alone; otherwise its cells come first and these fill
-    /// the rest, up to [`super::MAX_LAST`] changes, so results never outgrow what one sweep keeps.
+    /// the rest, up to [`super::MAX_LAST`] changes, so results never outgrow what one sweep keeps. A change whose cell
+    /// failed in `newer` keeps none of these, so it is tried again.
     pub fn with(mut self, newer: Self) -> Self {
         if self.cli_version != newer.cli_version {
             return newer;
         }
         for (id, mut kept) in newer.projections {
             if let Some(mine) = self.projections.remove(&id).filter(|mine| mine.digest == kept.digest) {
-                for (change, cell) in mine.cells {
+                for (change, cell) in mine.cells.into_iter().filter(|(change, _)| !kept.failed.contains(change)) {
                     if kept.cells.len() >= super::MAX_LAST {
                         break;
                     }
@@ -187,6 +196,7 @@ impl Results {
                 Kept {
                     digest: kept["digest"].as_str()?.to_owned(),
                     cells,
+                    ..Kept::default()
                 },
             );
         }

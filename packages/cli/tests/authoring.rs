@@ -1755,16 +1755,14 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
-    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
-    // only the changes it sweeps.
+    // A wider range: the second sweep kept its result for #8 beside the first's for #7, so adopt sweeps nothing.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    let progress: Vec<&str> = stderr.lines().filter(|line| line.starts_with("Swept ")).collect();
-    assert_eq!(progress, ["Swept 1 of 1 change"], "{stderr}");
-    let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
-    assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
-    assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
+    assert!(!stderr.contains("Swept "), "{stderr}");
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -3421,6 +3419,42 @@ fn an_interrupted_sweep_concludes_nothing() {
     assert!(interrupted.is_match(&stderr), "{stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(!stdout.contains("Swept 5 recent changes") && !stdout.contains("quiet"), "{stdout}");
+}
+
+/// A sweep stopped partway, or one of another projection, doesn't change the range adopt looks for a projection's
+/// bookmarks across: that of the latest sweep that concluded with it.
+#[test]
+#[cfg(unix)]
+fn adopt_looks_across_the_range_of_the_latest_sweep_that_concluded_with_its_projection() {
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("sleep 1; printf '%s' '{extraction}'");
+    let repo = scripted_repository(&[("slow", &script)], 0, None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut schema = "model User {\n  id Int @id\n}\n".to_owned();
+    for number in 1..=6 {
+        schema.push_str(&format!("model M{number} {{\n  id Int @id\n}}\n"));
+        fs::write(root.join("prisma/schema.prisma"), &schema).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add M{number} (#{number})")]);
+    }
+    succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]));
+    let adopt = || -> Value { serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap() };
+    let before = adopt();
+    // A sweep of another projection across 5 changes, stopped after the first.
+    let output = signalled_midway(
+        root,
+        &["explore", "--sweep", "--trust", "--concurrency", "1", "--last", "5", "-p", "slow"],
+        libc::SIGINT,
+    );
+    assert_eq!(output.status.code(), Some(130), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(adopt(), before);
+    // Concluded, it is the latest sweep of slow, not of prisma-schema.
+    succeed(cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "slow"]));
+    let after = adopt();
+    assert!(!after["notes"].to_string().contains("--last"), "{after}");
+    assert_eq!(after, before);
 }
 
 /// A workflow with `jobs`, each one step.

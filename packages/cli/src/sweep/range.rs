@@ -1,5 +1,7 @@
 //! The range a sweep covered, remembered for `adopt`: how many changes, the `--since` window as the sweep resolved it,
-//! and the very changes each projection sampled back from its `HEAD`.
+//! and the very changes each projection sampled back from its `HEAD`. A sweep is remembered once it concludes, beside
+//! the earlier sweeps' ranges for the projections it didn't sweep, so each projection keeps the range it was last swept
+//! across ([`Ranges`]).
 
 use super::{Change, MAX_LAST, Window, sample, window};
 use crate::runtime::Runner;
@@ -7,6 +9,8 @@ use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+
+pub use super::ranges::Ranges;
 
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
 pub(super) fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
@@ -49,7 +53,7 @@ impl Range {
         }
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         json!({"last": self.last, "since": self.since.as_ref().map(|window| &window.given),
             "start": self.since.as_ref().map(|window| window.start), "head": self.head, "commits": self.commits,
             "samples": self.samples, "project": self.project})
@@ -139,26 +143,35 @@ impl Range {
     }
 }
 
-/// Remembers the range this repository's latest sweep covered, so `adopt` looks for bookmarks across the same changes.
-/// A sweep goes on without it, but should say why: `adopt` would otherwise use an older range.
+/// Remembers the range a sweep that concluded covered, beside the earlier sweeps' ([`Ranges::with`]), so `adopt` looks
+/// for each projection's bookmarks across the changes it was last swept on. A sweep goes on without it, but should say
+/// why: `adopt` would otherwise use an older range.
 pub fn record(runner: &Runner, range: &Range) -> anyhow::Result<()> {
     recorded_path(runner).map_or(Ok(()), |path| record_at(&path, range))
 }
 
-/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
+/// Adds `range` to the record at `path`, creating its directories, the cache base among them, private whatever the
+/// umask.
 pub(super) fn record_at(path: &std::path::Path, range: &Range) -> anyhow::Result<()> {
     (|| {
         crate::cache::private_directory(path.parent().unwrap_or(path))?;
-        std::fs::write(path, range.json().to_string())?;
+        let ranges = recorded_at(path).with(range.clone());
+        std::fs::write(path, ranges.json().to_string())?;
         anyhow::Ok(())
     })()
     .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
 }
 
-/// The range this repository's latest sweep covered, if one was recorded.
-pub fn recorded(runner: &Runner) -> Option<Range> {
-    let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
-    Range::from_json(&serde_json::from_str::<Value>(&text).ok()?)
+/// The ranges of this repository's sweeps that concluded, if any were recorded.
+pub fn recorded(runner: &Runner) -> Ranges {
+    recorded_path(runner).map_or_else(Ranges::default, |path| recorded_at(&path))
+}
+
+pub(super) fn recorded_at(path: &Path) -> Ranges {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .map_or_else(Ranges::default, |value| Ranges::from_json(&value))
 }
 
 /// Whether `adopt`'s `--last` and `--since` ask for the range `range` covered: unset, they do, wherever `HEAD` is now;
@@ -214,7 +227,7 @@ impl Adopting {
 }
 
 /// The changes `adopt` looks for bookmarks in for `ids`, given its `--last` and `--since`: unset, or the same as the
-/// latest sweep's while `HEAD` hasn't moved, each projection's sample of that sweep's range ([`Range::describe`]),
+/// sweep's that [`Ranges::applying`] picks for them while `HEAD` hasn't moved, each projection's sample of that sweep's range ([`Range::describe`]),
 /// the one it swept when it was swept; else each one's sample of the last `last` (20 by default), or of `since`
 /// resolved now ([`sample::touching`]). `candidates` and `definitions` say what each projection reads.
 pub fn adopt_changes(
@@ -230,7 +243,10 @@ pub fn adopt_changes(
     let head = runner.resolve(root, "HEAD").ok();
     let chosen = last.is_some() || since.is_some();
     let resolve = |given: &str| Window::resolve(runner, root, given).ok().map(|window| window.start);
-    let recorded = recorded(runner).filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
+    let ranges = recorded(runner);
+    let recorded = ranges
+        .applying(crate::project::prefix(), ids)
+        .filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
     let (last, window, swept) = match &recorded {
         Some(range) => {
             let (which, exact, window) = range.describe(runner, root)?;

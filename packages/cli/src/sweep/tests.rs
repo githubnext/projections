@@ -1083,8 +1083,67 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::range::record_at(&record, &range(50)).unwrap();
-    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
+    assert_eq!(super::range::recorded_at(&record), super::range::Ranges(vec![range(50)]));
+}
+
+#[test]
+fn each_projection_keeps_the_range_it_was_last_swept_across() {
+    use super::range::Ranges;
+    let range = |last: usize| super::Range {
+        last,
+        ..Default::default()
+    };
+    let sampled = |last: usize, ids: &[&str]| super::Range {
+        last,
+        samples: ids.iter().map(|id| ((*id).to_owned(), vec!["a".repeat(40)])).collect(),
+        ..Default::default()
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    // A sweep of every candidate over 20 changes, then one of go-public-api alone over 5.
+    let ranges = Ranges::default()
+        .with(sampled(20, &["go-dependencies", "go-public-api"]))
+        .with(sampled(5, &["go-public-api"]));
+    assert_eq!(
+        ranges,
+        Ranges(vec![sampled(5, &["go-public-api"]), sampled(20, &["go-dependencies"])])
+    );
+    // Each projection is looked for across its own sweep's range.
+    assert_eq!(ranges.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(ranges.applying("", &ids(&["go-public-api"])).map(|range| range.last), Some(5));
+    // Several from different sweeps: the newest that swept any of them; none swept, no range.
+    assert_eq!(
+        ranges
+            .applying("", &ids(&["go-dependencies", "go-public-api"]))
+            .map(|range| range.last),
+        Some(5)
+    );
+    assert_eq!(ranges.applying("", &ids(&["prisma-schema"])), None);
+    // A range that sampled no projection in particular covers every one, and replaces every older range.
+    let everything = ranges.clone().with(range(10));
+    assert_eq!(everything, Ranges(vec![range(10)]));
+    assert_eq!(everything.applying("", &ids(&["prisma-schema"])).map(|range| range.last), Some(10));
+    assert_eq!(
+        everything
+            .with(sampled(3, &["prisma-schema"]))
+            .applying("", &ids(&["go-public-api"]))
+            .map(|range| range.last),
+        Some(10)
+    );
+    // Each project's ranges are its own: a nested project's sweep of the same ID leaves the root's range alone.
+    let nested = super::Range {
+        project: "tools".to_owned(),
+        ..sampled(1, &["go-dependencies"])
+    };
+    let both = ranges.clone().with(nested.clone()).with(super::Range {
+        project: "tools".to_owned(),
+        ..range(2)
+    });
+    assert_eq!(both.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(both.applying("tools", &ids(&["go-dependencies"])).map(|range| range.last), Some(2));
+    assert_eq!(both.0.len(), 3, "{both:?}");
+    // An older version's record, a single range, still reads.
+    let older = serde_json::json!({"last": 20, "samples": {}});
+    assert_eq!(Ranges::from_json(&older), Ranges(vec![range(20)]));
 }
 
 #[test]
@@ -1334,6 +1393,23 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
         (Some("a"), 2)
     );
+    // Merged into earlier results with the same definition, a change that failed now keeps no earlier success, so it
+    // is tried again; the others are kept.
+    let key = |cell: &serde_json::Value| format!("{}..{}", cell["before"].as_str().unwrap(), cell["after"].as_str().unwrap());
+    let index = cells
+        .iter()
+        .position(|cell| cell["projection"] == "a" && results.projections["a"].cells.contains_key(&key(cell)))
+        .unwrap();
+    let mut failed = cells.clone();
+    failed[index]["status"] = json!("failed");
+    let digests: Vec<(String, String)> = results
+        .projections
+        .iter()
+        .map(|(id, kept)| (id.clone(), kept.digest.clone()))
+        .collect();
+    let merged = results.clone().with(super::Results::new(&digests, &failed));
+    assert!(!merged.projections["a"].cells.contains_key(&key(&failed[index])));
+    assert_eq!(merged.projections["b"].cells.len(), 3);
 }
 
 #[test]

@@ -34,7 +34,8 @@ type Request struct {
 type Projection struct {
 	// ID is the projection's ID.
 	ID string `json:"id"`
-	// Definition is the projection's definition; see [Request.Inputs] and [Request.DecodeInputs].
+	// Definition is the projection's definition, its numbers json.Number; see [Request.Inputs] and
+	// [Request.DecodeInputs].
 	Definition map[string]any `json:"definition"`
 }
 
@@ -144,7 +145,7 @@ func ReadRequest(r io.Reader) (*Request, error) {
 			"that runs the extractor", described, ProtocolVersion)
 	}
 	var request Request
-	if err := json.Unmarshal(text, &request); err != nil {
+	if err := decodeNumbers(text, &request); err != nil {
 		return nil, fmt.Errorf("The extractor request on stdin doesn't match the protocol: %w", err)
 	}
 	return &request, nil
@@ -200,7 +201,8 @@ func (r *Request) Definition() map[string]any {
 	return r.Projection.Definition
 }
 
-// Inputs is the definition's inputs, never nil.
+// Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; [Request.DecodeInputs]
+// decodes them into your own types.
 func (r *Request) Inputs() map[string]any {
 	if inputs, ok := r.Projection.Definition["inputs"].(map[string]any); ok {
 		return inputs

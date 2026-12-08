@@ -31,6 +31,10 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 		return extractor.Extraction{}, err
 	}
 	var extraction extractor.Extraction
+	// A flag declared in several files, or several times, is one entity with evidence for each declaration, and one
+	// relationship per file that declares it.
+	flags := map[string]int{}
+	declared := map[string]bool{}
 	for _, file := range files {
 		if path.Base(file) != "flags.txt" {
 			continue
@@ -47,13 +51,22 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 				continue
 			}
 			id := "flag:" + flag
-			extraction.Entities = append(extraction.Entities, extractor.Entity{
-				ID: id, Kind: "flag", Label: flag,
-				Evidence: []extractor.Evidence{{Kind: "file", Source: file, Location: &extractor.Location{Line: number + 1}}},
-			})
-			extraction.Relationships = append(extraction.Relationships, extractor.Relationship{
-				ID: "declares:" + file + ">" + flag, Kind: "declares", From: owner, To: id,
-			})
+			evidence := extractor.Evidence{Kind: "file", Source: file, Location: &extractor.Location{Line: number + 1}}
+			if index, ok := flags[id]; ok {
+				extraction.Entities[index].Evidence = append(extraction.Entities[index].Evidence, evidence)
+			} else {
+				flags[id] = len(extraction.Entities)
+				extraction.Entities = append(extraction.Entities, extractor.Entity{
+					ID: id, Kind: "flag", Label: flag, Evidence: []extractor.Evidence{evidence},
+				})
+			}
+			relationship := "declares:" + file + ">" + flag
+			if !declared[relationship] {
+				declared[relationship] = true
+				extraction.Relationships = append(extraction.Relationships, extractor.Relationship{
+					ID: relationship, Kind: "declares", From: owner, To: id,
+				})
+			}
 		}
 	}
 	return extraction, nil

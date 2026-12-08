@@ -169,9 +169,10 @@ func (e Extraction) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion.
+// Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written.
 func (e *Extraction) UnmarshalJSON(text []byte) error {
 	var d document
-	if err := json.Unmarshal(text, &d); err != nil {
+	if err := decodeNumbers(text, &d); err != nil {
 		return err
 	}
 	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Presence, d.Metadata}
@@ -280,6 +281,13 @@ func Result(e Extraction) (Extraction, error) {
 		resultWritten = true
 	}
 	return normalized, err
+}
+
+// decodeNumbers decodes text into v as encoding/json does, but numbers in untyped values as json.Number.
+func decodeNumbers(text []byte, v any) error {
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	return decoder.Decode(v)
 }
 
 // marshal is v as JSON without encoding/json's HTML escaping, as JavaScript writes it.

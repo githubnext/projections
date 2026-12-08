@@ -35,11 +35,12 @@ func plain(v any) (any, error) {
 		return value, nil
 	case float64:
 		return finite(value)
-	case float32:
-		return finite(float64(value))
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
 		return json.Number(fmt.Sprint(value)), nil
 	case []any:
+		if value == nil {
+			return nil, nil
+		}
 		out := make([]any, len(value))
 		for i, item := range value {
 			converted, err := plain(item)
@@ -50,6 +51,9 @@ func plain(v any) (any, error) {
 		}
 		return out, nil
 	case map[string]any:
+		if value == nil {
+			return nil, nil
+		}
 		out := make(map[string]any, len(value))
 		for key, item := range value {
 			converted, err := plain(item)
@@ -60,6 +64,7 @@ func plain(v any) (any, error) {
 		}
 		return out, nil
 	}
+	// Everything else, float32 among them, is as encoding/json writes it.
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
@@ -92,7 +97,7 @@ func canonical(buffer *bytes.Buffer, value any) error {
 		buffer.WriteString(number(v))
 	case json.Number:
 		f, err := strconv.ParseFloat(string(v), 64)
-		if err != nil || math.IsInf(f, 0) {
+		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
 			return fmt.Errorf("JSON numbers are finite, not %s", v)
 		}
 		buffer.WriteString(number(f))

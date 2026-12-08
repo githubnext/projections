@@ -77,6 +77,32 @@ func TestARevisionWithoutFlagsIsAbsent(t *testing.T) {
 	}
 }
 
+func TestAFlagDeclaredTwiceIsOneFlag(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"a/flags.txt": "beta\nbeta\n", "b/flags.txt": "beta\n"} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stdout, stderr, code := run(t, request(root))
+	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[` +
+		`{"id":"file:a/flags.txt","kind":"file","label":"a/flags.txt"},` +
+		`{"id":"file:b/flags.txt","kind":"file","label":"b/flags.txt"},` +
+		`{"id":"flag:beta","kind":"flag","label":"beta","evidence":[` +
+		`{"kind":"file","source":"a/flags.txt","location":{"line":1}},` +
+		`{"kind":"file","source":"a/flags.txt","location":{"line":2}},` +
+		`{"kind":"file","source":"b/flags.txt","location":{"line":1}}]}],` +
+		`"relationships":[{"id":"declares:a/flags.txt>beta","kind":"declares","from":"file:a/flags.txt","to":"flag:beta"},` +
+		`{"id":"declares:b/flags.txt>beta","kind":"declares","from":"file:b/flags.txt","to":"flag:beta"}],"presence":"present"}`
+	if code != 0 || stdout != want || stderr != "" {
+		t.Fatalf("exit %d\nstdout %s\nstderr %s\nwant %s", code, stdout, stderr, want)
+	}
+}
+
 func TestAFailureIsAMessageOnStderrAndNothingOnStdout(t *testing.T) {
 	stdout, stderr, code := run(t, `{"protocolVersion":1}`)
 	want := "error: The extractor request has protocolVersion 1; this module speaks 0. Use the module of the Projections that runs the extractor\n"

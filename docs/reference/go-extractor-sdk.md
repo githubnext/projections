@@ -311,7 +311,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.WithSubject` fills it in from the subject checks. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
-| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. |
+| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 
@@ -397,7 +397,7 @@ Projection is the request's projection: its ID and its definition, as the defini
 
 | Member | Signature | Description |
 |---|---|---|
-| `Definition` | `Definition map[string]any` | Definition is the projection's definition; see `Request.Inputs` and `Request.DecodeInputs`. |
+| `Definition` | `Definition map[string]any` | Definition is the projection's definition, its numbers json.Number; see `Request.Inputs` and `Request.DecodeInputs`. |
 | `ID` | `ID string` | ID is the projection's ID. |
 
 ### `Relationship`
@@ -458,7 +458,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is the generation store's snapshot, when it holds values to reuse; see `LoadGenerations`. |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
-| `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. |
+| `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; `Request.DecodeInputs` decodes them into your own types. |
 | `Project` | `func (*Request) Project() string` | Project is the definition's project, relative to the repository's root and /-separated; "" for the root. |
 | `Projection` | `Projection Projection` | Projection is the projection's ID and definition. |
 | `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version: always `ProtocolVersion` in a request ReadRequest returns. |

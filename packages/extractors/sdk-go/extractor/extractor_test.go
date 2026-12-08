@@ -273,3 +273,56 @@ func TestFilesListsACheckoutTheWayGitDoesAndACopyWhole(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalJSONIsWhatEncodingJSONWrites(t *testing.T) {
+	for _, check := range []struct {
+		value any
+		want  string
+	}{
+		{float32(0.1), "0.1"},
+		{struct{ F float32 }{0.1}, `{"F":0.1}`},
+		{[]any(nil), "null"},
+		{map[string]any(nil), "null"},
+		{map[string]any{"a": []any(nil), "b": []any{}}, `{"a":null,"b":[]}`},
+	} {
+		if got, err := CanonicalJSON(check.value); err != nil || string(got) != check.want {
+			t.Errorf("%#v: got %s (%v), want %s", check.value, got, err, check.want)
+		}
+	}
+	for _, number := range []json.Number{"NaN", "Infinity", "-Inf"} {
+		if got, err := CanonicalJSON(number); err == nil {
+			t.Errorf("%s is no JSON number, but gave %s", number, got)
+		}
+	}
+	empty, _ := NewBasis(map[string]any{"input": []any{}})
+	none, _ := NewBasis(map[string]any{"input": []any(nil)})
+	if BasisDigest(empty) == BasisDigest(none) {
+		t.Fatal("an empty list and null are different inputs")
+	}
+}
+
+func TestNumbersKeepTheirPrecision(t *testing.T) {
+	request, err := ReadRequest(strings.NewReader(`{"protocolVersion":0,"projection":{"id":"p","definition":` +
+		`{"id":"p","inputs":{"big":9007199254740993}}},"repository":{"mode":"in-place","root":"/repo",` +
+		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":false,"network":false},` +
+		`"upstream":{"u":{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",` +
+		`"data":{"n":9007199254740993}}],"relationships":[],"metadata":{"n":9007199254740993}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inputs struct {
+		Big int64 `json:"big"`
+	}
+	if err := request.DecodeInputs(&inputs); err != nil || inputs.Big != 9007199254740993 {
+		t.Fatalf("inputs: %d (%v)", inputs.Big, err)
+	}
+	var out bytes.Buffer
+	if _, err := Write(&out, request.UpstreamExtractions()["u"]); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{"n":9007199254740993}}],` +
+		`"relationships":[],"metadata":{"n":9007199254740993}}`
+	if out.String() != want {
+		t.Fatalf("got %s, want %s", out.String(), want)
+	}
+}

@@ -212,7 +212,7 @@
             "kind": "function",
             "label": "make_model",
             "data": {
-              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, qualname: str | None = None, namespace: dict[str, Any] | None = None, options: dict[str, Any] | None = None, base: None = None, module: str = __name__, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, qualname: str | None = None, namespace: dict[str, Any] | None = None, options: dict[str, Any] | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, **fields: Any) -> type[T]"
+              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: None = None, module: str = __name__, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, **fields: Any) -> type[T]"
             }
           },
           {
@@ -246,7 +246,7 @@
             "kind": "function",
             "label": "make_model",
             "data": {
-              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, qualname: str | None = None, namespace: dict[str, Any] | None = None, options: dict[str, Any] | None = None, base: None = None, module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, qualname: str | None = None, namespace: dict[str, Any] | None = None, options: dict[str, Any] | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[T]"
+              "signature": "def make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: None = None, module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[Model]\ndef make_model(name: str, /, *, config: Config | None = None, doc: str | None = None, base: type[T] | tuple[type[T], ...], module: str = __name__, validators: dict[str, Callable[..., Any]] | None = None, **fields: Any) -> type[T]"
             }
           },
           {

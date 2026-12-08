@@ -49,10 +49,13 @@ renderers, and draws every scenario of both revisions with `scripts/visual.mjs`:
 the diff, the animation at progress 0, 0.5 and 1 and both held panes (for the
 modes each renderer declares), at 1280 and 390 px, in light and dark. It then
 compares the PNGs byte for byte. Each frame that differs gets a diff image in
-`.data/visual-diff/diffs`, its changed pixels in magenta. Both sides are drawn
-by this checkout's CLI, Inspector and stage, with the revision's own bundles
-served as the built-in renderers (so the gallery's nested examples are the
-revision's too): only the renderers, the kit and the scenarios can differ. A
+the run's `diffs` directory under `.data/visual-diff`, its changed pixels in
+magenta. A scenario that draws anything differently, or fails to draw, is drawn
+again on both sides, and only what differs again is reported: `rechecked` lists
+those scenarios, so a flaky frame is visible without failing the run. Both sides
+are drawn by this checkout's CLI, Inspector and stage, with the revision's own
+bundles served as the built-in renderers (so the gallery's nested examples are
+the revision's too): only the renderers, the kit and the scenarios can differ. A
 bundle without its page or manifest stops the run rather than being drawn by a
 stand-in, and a filter that matches nothing is an error. Frames whose bytes
 differ by no more than two levels in any channel (Chromium's raster varies that

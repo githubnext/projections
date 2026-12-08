@@ -3,8 +3,8 @@
 // captures a base revision's renderers and this checkout's with this checkout's CLI and Inspector, then compares them, so
 // a change meant to draw nothing differently can show that it doesn't.
 //
-// node scripts/visual.mjs capture --out DIR [--renderers DIR] [--filter TEXT] [--widths 1280,390] [--themes light,dark]
-//   [--workers 4] [--stress]
+// node scripts/visual.mjs capture --out DIR [--renderers DIR] [--filter TEXT] [--keys KEY,KEY] [--widths 1280,390] [--themes light,dark]
+//   [--workers 2] [--stress]
 // node scripts/visual.mjs compare BASE HEAD --out DIR
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -78,11 +78,12 @@ function inspectorAssets(bundles, directory) {
 }
 
 /** Every scenario key served from `root` (a `packages/renderers` directory), but `stress` ones unless asked. */
-function scenariosIn(root, {filter, includeStress}) {
+function scenariosIn(root, {filter, only, includeStress}) {
   return inspectorArguments(root)
     .fixtures.flatMap(path => scenarioKeys(path))
-    .filter(key => includeStress || !stressScenarios.has(key))
+    .filter(key => includeStress || !stressScenarios.has(key) || only?.includes(key))
     .filter(key => !filter || key.includes(filter))
+    .filter(key => !only || only.includes(key))
 }
 
 /** Takes screenshots of `target` until two in a row match, so nothing is mid-paint. */
@@ -96,30 +97,64 @@ async function stableShot(target) {
   return {shot: previous, stable: false}
 }
 
-async function captureScenario(page, inspector, key, {widths, themes, out}) {
+/**
+ * A page to draw in, started over when its renderer process dies: a scenario that crashes it fails its frames rather
+ * than the run, and the next frame draws in a new page.
+ */
+function pageSession(context) {
+  let page
+  return {
+    async page() {
+      if (!page || page.isClosed()) page = await context.newPage()
+      return page
+    },
+    async renew() {
+      await page?.close().catch(() => undefined)
+      page = undefined
+    },
+  }
+}
+
+/** Runs `draw` in the session's page; when the page's renderer process dies doing it, once more in a new page. */
+async function inPage(session, draw) {
+  try {
+    return await draw(await session.page())
+  } catch (error) {
+    if (!/Target crashed|Target closed|has been closed/u.test(message(error))) throw error
+    await session.renew()
+    return draw(await session.page())
+  }
+}
+
+async function captureScenario(session, inspector, key, {widths, themes, out}) {
   const written = []
   const problems = []
   for (const width of widths) {
     for (const theme of themes) {
-      await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})
       const common = {scenario: key, width, colorMode: theme}
-      let first, state
+      let opened
       try {
-        first = await openStage(page, inspector, {...common, progress: 1})
-        state = await first.state()
+        opened = await inPage(session, async page => {
+          await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})
+          const first = await openStage(page, inspector, {...common, progress: 1})
+          return {subject: first.subject.mode, state: await first.state()}
+        })
       } catch (error) {
         problems.push(`${key} at ${width}-${theme}: ${message(error)}`)
         continue
       }
-      const declared = state.capabilities?.comparisonModes
+      const declared = opened.state.capabilities?.comparisonModes
       const modes = declared && declared.length > 0 ? declared : ['animated', 'side-by-side', 'swipe']
-      for (const frame of visualFrames(first.subject.mode, modes)) {
+      for (const frame of visualFrames(opened.subject, modes)) {
         const file = join(key, `${width}-${theme}-${frame.name}.png`)
         try {
-          const stage = await openStage(page, inspector, {...common, ...frame.load})
-          if (frame.seek !== undefined) await stage.seek(frame.seek)
-          await stage.measure('settle')
-          const {shot, stable} = await stableShot(stage.iframe)
+          const {shot, stable} = await inPage(session, async page => {
+            await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})
+            const stage = await openStage(page, inspector, {...common, ...frame.load})
+            if (frame.seek !== undefined) await stage.seek(frame.seek)
+            await stage.measure('settle')
+            return stableShot(stage.iframe)
+          })
           if (!stable) problems.push(`${file}: still changing after ${stableAttempts} screenshots`)
           mkdirSync(dirname(join(out, file)), {recursive: true})
           writeFileSync(join(out, file), shot)
@@ -138,12 +173,21 @@ async function captureScenario(page, inspector, key, {widths, themes, out}) {
  * PNG per scenario, width, theme and frame (`<renderer>/<scenario>/<width>-<theme>-<frame>.png`), with
  * `manifest.json` listing what it drew and what failed. The renderers must be built: their bundles are what is drawn.
  */
-export async function capture({out, renderers, filter, widths = visualWidths, themes = visualThemes, workers = 4, includeStress = false}) {
+export async function capture({
+  out,
+  renderers,
+  filter,
+  only,
+  widths = visualWidths,
+  themes = visualThemes,
+  workers = 2,
+  includeStress = false,
+}) {
   if (!existsSync(cli)) throw new Error(`Build the native CLI first (npm run tools -- build packages/cli): ${cli}`)
   const root = renderers ?? resolve(harness, '..')
   const {fixtures, bundles, unbuilt} = inspectorArguments(root)
   if (unbuilt.length) throw new Error(`Build these renderers first, or the Inspector draws its own copies: ${unbuilt.join(', ')}`)
-  const keys = scenariosIn(root, {filter, includeStress})
+  const keys = scenariosIn(root, {filter, only, includeStress})
   rmSync(out, {recursive: true, force: true})
   mkdirSync(out, {recursive: true})
   const assets = mkdtempSync(join(tmpdir(), 'projections-visual-'))
@@ -166,10 +210,10 @@ async function drawAll({keys, out, widths, themes, workers, root, fixtures, bund
     const queue = [...keys]
     const worker = async () => {
       const context = await browser.newContext({deviceScaleFactor: 1, reducedMotion: 'no-preference'})
-      const page = await context.newPage()
+      const session = pageSession(context)
       try {
         for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
-          const result = await captureScenario(page, inspector, key, {widths, themes, out})
+          const result = await captureScenario(session, inspector, key, {widths, themes, out})
           frames.push(...result.written)
           problems.push(...result.problems)
           process.stderr.write(
@@ -253,8 +297,14 @@ export async function compare({base, head, out}) {
       ? JSON.parse(readFileSync(path, 'utf8')).problems.map(problem => `${side}: ${problem}`)
       : [`${side}: no manifest.json`]
   }
+  const perScenario = {}
+  for (const path of both) {
+    const key = path.split('/').slice(0, 2).join('/')
+    perScenario[key] = (perScenario[key] ?? 0) + 1
+  }
   return {
     frames: both.length,
+    perScenario,
     unchanged: both.length - differing.length + noisy.length,
     changed,
     noisy,
@@ -324,6 +374,7 @@ if (import.meta.main) {
       out: {type: 'string'},
       renderers: {type: 'string'},
       filter: {type: 'string'},
+      keys: {type: 'string'},
       widths: {type: 'string'},
       themes: {type: 'string'},
       workers: {type: 'string'},
@@ -336,6 +387,7 @@ if (import.meta.main) {
       out: resolve(values.out),
       ...(values.renderers ? {renderers: resolve(values.renderers)} : {}),
       ...(values.filter ? {filter: values.filter} : {}),
+      ...(values.keys ? {only: list(values.keys)} : {}),
       ...(values.widths ? {widths: list(values.widths).map(Number)} : {}),
       ...(values.themes ? {themes: list(values.themes)} : {}),
       ...(values.workers ? {workers: Number(values.workers)} : {}),
@@ -347,7 +399,7 @@ if (import.meta.main) {
     console.log(JSON.stringify({...report, diffs: report.diffs ? relative(process.cwd(), report.diffs) : undefined}))
   } else {
     console.error(
-      'Usage: visual.mjs capture --out DIR [--renderers DIR] [--filter TEXT] [--widths 1280,390] [--themes light,dark] [--workers 4] [--stress]',
+      'Usage: visual.mjs capture --out DIR [--renderers DIR] [--filter TEXT] [--keys KEY,KEY] [--widths 1280,390] [--themes light,dark] [--workers 2] [--stress]',
     )
     console.error('       visual.mjs compare BASE HEAD --out DIR')
     process.exitCode = 2

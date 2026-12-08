@@ -35,6 +35,8 @@ export interface ChangedFrame {
 
 interface Comparison {
   frames: number
+  /** Frames both sides drew, by scenario. */
+  perScenario: Record<string, number>
   unchanged: number
   changed: ChangedFrame[]
   /** Frames whose bytes differ only by the raster's noise, a level or two in a channel: counted as unchanged. */
@@ -72,7 +74,41 @@ export function lastJson(output: string): unknown {
 const isComparison = (value: unknown): value is Comparison =>
   typeof value === 'object' &&
   value !== null &&
+  'perScenario' in value &&
   ['changed', 'noisy', 'added', 'removed', 'problems'].every(key => key in value && Array.isArray(Reflect.get(value, key)))
+
+/** The scenario (`<renderer>/<scenario>`) a frame path or problem names. */
+export function scenarioOf(text: string): string | undefined {
+  return /^(?:(?:base|head): )?([^/\s]+\/[^/\s]+)/u.exec(text)?.[1]
+}
+
+/** The scenarios with a frame that changed, came or went, or failed to draw. */
+export function flaggedScenarios(result: Comparison): string[] {
+  const texts = [...result.changed.map(frame => frame.path), ...result.added, ...result.removed, ...result.problems]
+  return [...new Set(texts.flatMap(text => scenarioOf(text) ?? []))].toSorted()
+}
+
+/** The first pass's result with every rechecked scenario's frames as the second pass drew them. */
+export function mergeRecheck(first: Comparison, again: Comparison, keys: readonly string[]): Comparison {
+  const outside = (text: string) => !keys.includes(scenarioOf(text) ?? '')
+  const changed = [...first.changed.filter(frame => outside(frame.path)), ...again.changed]
+  const perScenario = {
+    ...Object.fromEntries(Object.entries(first.perScenario).filter(([key]) => !keys.includes(key))),
+    ...again.perScenario,
+  }
+  const frames = Object.values(perScenario).reduce((sum, count) => sum + count, 0)
+  return {
+    frames,
+    perScenario,
+    unchanged: frames - changed.length,
+    changed,
+    noisy: [...first.noisy.filter(outside), ...again.noisy],
+    added: [...first.added.filter(outside), ...again.added],
+    removed: [...first.removed.filter(outside), ...again.removed],
+    problems: [...first.problems.filter(outside), ...again.problems],
+    ...(again.diffs ? {diffs: again.diffs} : {}),
+  }
+}
 
 async function step(root: string, command: Command, what: string, progress?: (line: string) => void) {
   progress?.(`▸ ${what}`)
@@ -130,7 +166,7 @@ async function captureFrames(
   root: string,
   out: string,
   renderers: string,
-  options: VisualDiffOptions,
+  options: VisualDiffOptions & {keys?: readonly string[]},
   what: string,
   progress?: (line: string) => void,
 ) {
@@ -142,7 +178,7 @@ async function captureFrames(
     out,
     '--renderers',
     renderers,
-    ...(options.filter ? ['--filter', options.filter] : []),
+    ...(options.keys ? ['--keys', options.keys.join(',')] : options.filter ? ['--filter', options.filter] : []),
     ...(options.workers !== undefined ? ['--workers', String(options.workers)] : []),
     ...(options.stress ? ['--stress'] : []),
   ]
@@ -156,15 +192,27 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
   const build = options.build ?? true
   if (build) await buildHere(root, progress)
   const worktree = await baseWorktree(root, base.commit, build, progress)
-  const frames = {base: join(root, directory, 'frames/base'), head: join(root, directory, 'frames/head')}
-  const diffs = join(root, directory, 'diffs')
   // Both sides are drawn by this checkout's CLI, Inspector and script, each serving its own bundles as the built-in
   // renderers: only the renderers and their scenarios differ.
-  await captureFrames(root, frames.base, join(worktree, 'packages/renderers'), options, `draw the base (${base.ref})`, progress)
-  await captureFrames(root, frames.head, join(root, 'packages/renderers'), options, 'draw this checkout', progress)
-  const compared = await step(root, {argv: ['node', script, 'compare', frames.base, frames.head, '--out', diffs]}, 'compare', progress)
-  const result = lastJson(compared.output)
-  if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, 20).join('\n')}`)
+  const draw = async (pass: string, keys?: readonly string[]) => {
+    const frames = {base: join(root, directory, pass, 'base'), head: join(root, directory, pass, 'head')}
+    const diffs = join(root, directory, pass, 'diffs')
+    const scope = {...options, ...(keys ? {keys} : {})}
+    await captureFrames(root, frames.base, join(worktree, 'packages/renderers'), scope, `draw the base (${base.ref})`, progress)
+    await captureFrames(root, frames.head, join(root, 'packages/renderers'), scope, 'draw this checkout', progress)
+    const compared = await step(root, {argv: ['node', script, 'compare', frames.base, frames.head, '--out', diffs]}, 'compare', progress)
+    const result = lastJson(compared.output)
+    if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, 20).join('\n')}`)
+    return result
+  }
+  const first = await draw('frames')
+  // A scenario that drew anything differently, or failed to draw, is drawn again on both sides: a frame that came out
+  // differently once (a stage that settled a few pixels taller, a page that timed out) isn't reported unless it does so
+  // again.
+  const keys = flaggedScenarios(first)
+  const again = keys.length ? await draw('recheck', keys) : undefined
+  const result = again ? mergeRecheck(first, again, keys) : first
+  const diffs = join(root, directory, again ? 'recheck' : 'frames', 'diffs')
   if (result.frames + result.added.length + result.removed.length === 0) {
     throw new UsageError(
       `Nothing was drawn${options.filter ? `: no scenario key contains ${options.filter}` : ''}`,
@@ -184,6 +232,7 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
     removed: result.removed,
     problems: result.problems,
     ...(result.diffs ? {diffs: result.diffs} : {}),
+    rechecked: keys,
     framesDirectory: relative(root, join(root, directory, 'frames')),
     next: differs ? [`Open ${relative(root, diffs)}: each changed frame, its changed pixels in magenta`] : [`${TOOLS} check --affected`],
   }
@@ -193,11 +242,11 @@ export function visualDiffCommand(root: string) {
   return Cli.command({
     description:
       'Draw every built-in renderer scenario at a base revision and at this checkout (each comparison mode, 1280 and 390 px, light and dark) and compare the PNGs byte for byte: a change meant to look the same shows that it does',
-    hint: "Both sides are drawn by this checkout's CLI and Inspector, so only the renderers, the kit and the scenarios differ. The base is checked out and built in .data/visual-diff/base; frames and diff images (changed pixels in magenta) are kept in .data/visual-diff. Heavy: a browser draws thousands of frames. Exits 1 when any frame differs.",
+    hint: "Both sides are drawn by this checkout's CLI and Inspector, so only the renderers, the kit and the scenarios differ. The base is checked out and built in .data/visual-diff/base; frames and diff images (changed pixels in magenta) are kept in .data/visual-diff. A scenario that draws anything differently, or fails to draw, is drawn again on both sides, and only what differs again is reported (rechecked lists them). Heavy: a browser draws thousands of frames. Exits 1 when any frame differs.",
     options: z.object({
       base: z.string().optional().describe('Compare with this ref instead of the merge base with the upstream or default branch'),
       filter: z.string().optional().describe('Only scenarios whose key (<renderer>/<scenario>) contains this'),
-      workers: z.number().default(4).describe('Pages drawing at once'),
+      workers: z.number().default(2).describe('Pages drawing at once'),
       build: z.boolean().default(true).describe('Build what is out of date first, here and in the base (--no-build draws what is built)'),
       stress: z.boolean().default(false).describe('Also draw the scenarios too large for every frame (graph/large-workspace)'),
     }),
@@ -213,6 +262,7 @@ export function visualDiffCommand(root: string) {
       unchanged: z.number(),
       changed: z.array(z.object({path: z.string(), pixels: z.number(), size: z.string().optional()})),
       noisy: z.array(z.string()).describe('Frames that differ only by a level or two of raster noise; counted as unchanged'),
+      rechecked: z.array(z.string()).describe('Scenarios drawn again after drawing differently or failing the first time'),
       added: z.array(z.string()).describe('Frames only this checkout drew'),
       removed: z.array(z.string()).describe('Frames only the base drew'),
       problems: z.array(z.string()).describe('Frames that failed to draw or never held still'),

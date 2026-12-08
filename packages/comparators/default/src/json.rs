@@ -3,7 +3,7 @@
 
 use crate::options::{Options, OrderBy};
 use crate::{MAX_INPUT_BYTES, plan};
-use projections_engine::{Extraction, Failure, check_comparison, fail, pointer};
+use projections_engine::{DeferredJson, Extraction, Failure, check_comparison, fail, pointer};
 use serde_json::{Value, json};
 
 /// Compares two extractions. Both are validated and normalized first, and the
@@ -64,6 +64,11 @@ fn describe(failure: &Failure) -> String {
     failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
 }
 
+/// The comparator input's fields.
+const INPUT_FIELDS: [&str; 5] = ["protocolVersion", "before", "after", "baseline", "options"];
+/// The input's fields that hold an extraction, each parsed only when it is read.
+const EXTRACTIONS: [&str; 2] = ["before", "after"];
+
 fn module_call(input: &[u8]) -> Result<Value, Failure> {
     if input.len() > MAX_INPUT_BYTES {
         return Err(fail(
@@ -73,26 +78,27 @@ fn module_call(input: &[u8]) -> Result<Value, Failure> {
         ));
     }
     let raw = std::str::from_utf8(input).map_err(|_| fail("invalid-unicode", "", "Input must be valid UTF-8"))?;
-    let mut request = projections_engine::parse_json(raw)?;
-    let fields = request.as_object().ok_or_else(|| fail("invalid-type", "", "Expected an object"))?;
-    for key in fields.keys() {
-        if !["protocolVersion", "before", "after", "baseline", "options"].contains(&key.as_str()) {
-            return Err(fail("unknown-field", &pointer("", key), "Unknown comparator input field"));
-        }
+    // Each extraction's JSON is parsed only when it is read, and released
+    // once it is, which keeps limit-sized extractions within the module's
+    // memory bound. The host validates the module's output against both.
+    let mut request = DeferredJson::parse(raw, &EXTRACTIONS)?;
+    if !request.value.is_object() {
+        return Err(fail("invalid-type", "", "Expected an object"));
     }
-    if request["protocolVersion"].as_f64() != Some(0.0) {
+    if let Some(key) = request.keys().find(|key| !INPUT_FIELDS.contains(key)) {
+        return Err(fail("unknown-field", &pointer("", key), "Unknown comparator input field"));
+    }
+    let fields = &request.value;
+    if fields["protocolVersion"].as_f64() != Some(0.0) {
         return Err(fail("unsupported-version", "/protocolVersion", "Expected protocolVersion 0"));
     }
     // The default comparator produces the baseline, so a supplied one is unused.
-    if request.get("baseline").is_some_and(|baseline| !baseline.is_object()) {
+    if fields.get("baseline").is_some_and(|baseline| !baseline.is_object()) {
         return Err(fail("invalid-type", "/baseline", "Expected an object"));
     }
-    let options = Options::from_json(request.get("options").unwrap_or(&json!({})), "/options")?;
-    // Inputs are released as soon as they are no longer needed, which keeps
-    // limit-sized extractions within the module's memory bound. The host
-    // validates the module's output against both extractions.
-    let before = Extraction::from_json(&request["before"].take(), "/before")?;
-    let after = Extraction::from_json(&request["after"].take(), "/after")?;
+    let options = Options::from_json(fields.get("options").unwrap_or(&json!({})), "/options")?;
+    let before = Extraction::from_json(&request.take("before")?, "/before")?;
+    let after = Extraction::from_json(&request.take("after")?, "/after")?;
     drop(request);
     let comparison = plan(&before, &after, &options)?;
     drop((before, after));

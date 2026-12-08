@@ -1,7 +1,7 @@
 //! Strict JSON: unique keys, valid Unicode, finite safe numbers and a nesting
 //! bound, with diagnostics that point at the offending value.
 
-use projections_engine::parse_json;
+use projections_engine::{DeferredJson, parse_json};
 use serde_json::{Value, json};
 
 fn rejects(raw: &str, code: &str, path: &str) {
@@ -85,4 +85,67 @@ fn duplicate_keys_are_detected_after_escapes_are_decoded() {
     rejects(r#"{"a":1,"\u0061":2}"#, "duplicate-key", "/a");
     let value: Value = parse_json(r#"{"a":1,"A":2}"#).unwrap();
     assert_eq!(value.as_object().unwrap().len(), 2);
+}
+
+fn deferred_rejects(raw: &str, code: &str, path: &str) {
+    let failure = DeferredJson::parse(raw, &["big"]).err().expect(raw);
+    assert_eq!(
+        (failure[0].code.as_str(), failure[0].path.as_str()),
+        (code, path),
+        "{raw}: {failure:?}"
+    );
+}
+
+#[test]
+fn deferred_fields_are_parsed_one_at_a_time_by_the_same_rules() {
+    let raw = r#"{"big":{"a":[1,{"b":null}]},"small":{"big":2},"other":[3]}"#;
+    let mut document = DeferredJson::parse(raw, &["big", "other"]).unwrap();
+    // Only the root's deferred fields wait; the rest is parsed, a nested `big` included.
+    assert_eq!(document.value, json!({"small": {"big": 2}}));
+    let mut keys: Vec<&str> = document.keys().collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["big", "other", "small"]);
+    assert_eq!(document.take("big").unwrap(), json!({"a": [1, {"b": null}]}));
+    // Taken once: released from the document.
+    assert_eq!(document.take("big").unwrap(), Value::Null);
+    assert_eq!(document.take("other").unwrap(), json!([3]));
+    assert_eq!(document.take("absent").unwrap(), Value::Null);
+    // A document that isn't an object has no fields.
+    let scalar = DeferredJson::parse("[1]", &["big"]).unwrap();
+    assert_eq!(scalar.value, json!([1]));
+    assert_eq!(scalar.keys().count(), 0);
+}
+
+#[test]
+fn deferred_fields_keep_the_documents_diagnostics() {
+    // Syntax and duplicates are checked up front, at the field.
+    deferred_rejects(r#"{"big":nul}"#, "invalid-json", "/big");
+    deferred_rejects(r#"{"big":1,"big":2}"#, "duplicate-key", "/big");
+    deferred_rejects(r#"{"big":1,"\u0062ig":2}"#, "duplicate-key", "/big");
+    deferred_rejects(r#"{"small":[1,{"x":1,"x":2}],"big":1}"#, "duplicate-key", "/small/1/x");
+    deferred_rejects(r#"{"big":1} 2"#, "invalid-json", "");
+    // The rest of the rules when the field is taken, at its paths in the whole document.
+    let take = |raw: &str| DeferredJson::parse(raw, &["big"]).unwrap().take("big").unwrap_err();
+    let failure = take(r#"{"big":{"a":[0,9007199254740993]}}"#);
+    assert_eq!((failure[0].code.as_str(), failure[0].path.as_str()), ("unsafe-integer", "/big/a/1"));
+    let failure = take(r#"{"big":{"b":1,"b":2}}"#);
+    assert_eq!((failure[0].code.as_str(), failure[0].path.as_str()), ("duplicate-key", "/big/b"));
+    let failure = take(r#"{"big":[0,"\udc00"]}"#);
+    assert_eq!((failure[0].code.as_str(), failure[0].path.as_str()), ("invalid-json", "/big/1"));
+    // Its depth counts from the document's root.
+    let within = format!(r#"{{"big":{}}}"#, nested(63));
+    assert!(DeferredJson::parse(&within, &["big"]).unwrap().take("big").is_ok());
+    let failure = take(&format!(r#"{{"big":{}}}"#, nested(64)));
+    assert_eq!(
+        (failure[0].code.as_str(), failure[0].path.clone()),
+        ("depth-limit", format!("/big{}", "/0".repeat(64)))
+    );
+}
+
+#[test]
+fn an_unreadable_value_is_located_at_the_innermost_value_that_failed() {
+    // A bad key belongs to its object, even after a sibling value was read.
+    rejects(r#"{"a":{"b":[1]},"\udc00":2}"#, "invalid-json", "");
+    rejects(r#"{"a":{"b":[1],"\udc00":2}}"#, "invalid-json", "/a");
+    rejects(r#"[1,[2,tru]]"#, "invalid-json", "/1/1");
 }

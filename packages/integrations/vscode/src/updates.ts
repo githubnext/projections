@@ -4,7 +4,7 @@
  * its counts at once (`PairSummaries`); and a tab's switches are numbered, so a report about an earlier one is
  * recognized as stale (`Switches`). Nothing here imports VS Code.
  */
-import type {Pair} from './projections/pairs.js'
+import type {RevisionPair} from './projections/pairs.js'
 import type {TabSummary} from './projections/rows.js'
 
 interface Timers {
@@ -70,7 +70,7 @@ export class PairSummaries {
   }
 
   /** A projection's summary for `pair`, if one is kept. */
-  get(id: string, pair: Pair | undefined): TabSummary | undefined {
+  get(id: string, pair: RevisionPair | undefined): TabSummary | undefined {
     return pair ? this.byProjection.get(id)?.get(pairKey(pair)) : undefined
   }
 
@@ -88,7 +88,7 @@ export class PairSummaries {
   /**
    * A tab switched to `pair`: unless a summary for it is kept, it is extracting. Returns whether that changed anything.
    */
-  switching(id: string, pair: Pair): boolean {
+  switching(id: string, pair: RevisionPair): boolean {
     const kept = this.get(id, pair)
     if (kept) {
       // Shown again: the most recent.
@@ -107,7 +107,7 @@ export class PairSummaries {
   }
 
   /** Keeps only the summaries for `pair` (what changed in the repository may change the others' counts). */
-  keepOnly(pair: Pair | undefined) {
+  keepOnly(pair: RevisionPair | undefined) {
     for (const pairs of this.byProjection.values()) {
       for (const key of pairs.keys()) if (!pair || key !== pairKey(pair)) pairs.delete(key)
     }

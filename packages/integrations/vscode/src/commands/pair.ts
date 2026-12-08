@@ -5,7 +5,7 @@ import {refreshPickLabel} from '../choices/status.js'
 import {projectionScheme} from '../decorations.js'
 import {ProjectionTab} from '../panels/projection-tab.js'
 import {chooseRevision, folderFrom} from '../pickers.js'
-import {refLabel, swapped, type Pair} from '../projections/pairs.js'
+import {refLabel, swapped, type RevisionPair} from '../projections/pairs.js'
 import type {Services} from '../services.js'
 import type {ViewingView} from '../viewing.js'
 
@@ -13,7 +13,7 @@ import type {ViewingView} from '../viewing.js'
 export function pairCommands(services: Services, viewingView: ViewingView): vscode.Disposable[] {
   const {sidebar, picks} = services
   return [
-    vscode.commands.registerCommand('projections.setPair', async (folderUri: vscode.Uri | string, pair: Pair | undefined) => {
+    vscode.commands.registerCommand('projections.setPair', async (folderUri: vscode.Uri | string, pair: RevisionPair | undefined) => {
       const folder = vscode.workspace.getWorkspaceFolder(typeof folderUri === 'string' ? vscode.Uri.parse(folderUri) : folderUri)
       if (!folder || typeof pair?.after !== 'string') return
       const model = sidebar.model(folder)

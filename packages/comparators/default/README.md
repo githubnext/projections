@@ -78,9 +78,10 @@ last.
 node packages/comparators/default/scripts/build.mjs
 ```
 
-builds `dist/default-comparator.wasm` (ignored build output) with a 256 MiB
-memory maximum and verifies it has zero imports and the three ABI exports.
-`npm run build` runs it through the Engine package, which ships the module as
+builds `dist/default-comparator.wasm` (ignored build output) with a 4 GiB memory
+maximum, which hosts bound by the input's size, and verifies it has zero imports
+and the three ABI exports. `npm run build` runs it through the Engine package,
+which ships the module as
 `@githubnext/projections-engine/default-comparator.wasm`; the Inspector serves
 it as `engine/default-comparator.wasm`, and the CLI embeds it, runs it and
 records its `sha256:` digest in saved comparisons. The module ignores a supplied

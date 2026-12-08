@@ -12,7 +12,8 @@ import {defineConfig} from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import {consideredPlugin} from './tools/scripts/considered-rule.mjs'
 import {constantsPlugin} from './tools/scripts/constants-rule.mjs'
-import {engineContractsRule} from './tools/scripts/engine-contracts.mjs'
+import {engineContracts, engineContractsRule} from './tools/scripts/engine-contracts.mjs'
+import {schemaContracts} from './tools/scripts/schema-contracts.mjs'
 import {lifecycleFiles, machinesPlugin} from './tools/scripts/check-machines/lifecycle-rule.mjs'
 
 // Vendored shadcn/ui components: each with a pristine base in upstream/, which test/shadcn.test.mjs reproduces it from.
@@ -240,6 +241,13 @@ export default defineConfig(
     // gives them (`init.review`).
     ignores: ['packages/engine/**', 'tools/scripts/engine-contracts.test.mjs'],
     rules: {'no-restricted-syntax': engineContractsRule},
+  },
+  {
+    // Shapes the schemas own (tools/scripts/schema-contracts.mjs): the VS Code extension takes their types and decoders
+    // from `@githubnext/projections-schemas` rather than declaring its own. Beside the engine's contracts, which this
+    // entry replaces for these files.
+    files: ['packages/integrations/vscode/src/**/*.ts'],
+    rules: {'no-restricted-syntax': ['error', ...engineContracts, ...schemaContracts()]},
   },
   {
     // Hosts should use host core's `rendererCatalog` so callers share in-flight requests and failed loads report their

@@ -1,9 +1,9 @@
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import {sameChoice, type Choice, type RepositoryFacts} from './model.ts'
 import {resolveChoice} from './resolve.ts'
 
 /** A pair as it compares commits: `HEAD` read as its commit, so equivalent choices compare equal. */
-function resolvedKey(pair: Pair, facts: RepositoryFacts): string {
+function resolvedKey(pair: RevisionPair, facts: RepositoryFacts): string {
   const at = (ref: string | undefined) => (ref === 'HEAD' && facts.head ? facts.head : (ref ?? ''))
   return `${at(pair.before)}..${at(pair.after)}`
 }

@@ -12,7 +12,7 @@
  * tested on its own: `staleness/changes.ts` and `staleness/identity.ts` are the two rules, and `staleness/notices.ts`
  * words the result (badges, notices and titles).
  */
-import type {Pair} from './projections/pairs.js'
+import type {RevisionPair} from './projections/pairs.js'
 import {staleByChanges} from './staleness/changes.ts'
 import {readsEdits, workingTree} from './staleness/edits.ts'
 import {staleByIdentity} from './staleness/identity.ts'
@@ -55,7 +55,7 @@ export interface SideResult {
 /** A result as the extension stamped it when it arrived. */
 export interface ResultStamp {
   projection: string
-  pair: Pair
+  pair: RevisionPair
   /** The `changes` generation when its extraction started. */
   generation: number
   /** `HEAD`'s commit then, for symbolic refs (`HEAD`, `HEAD~1`, a branch). */

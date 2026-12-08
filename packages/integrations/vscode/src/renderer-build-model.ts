@@ -4,7 +4,7 @@
  * Definition view's Renderer row says the build's state. The backend runs the build and reads its output
  * (packages/cli/src/renderer_builds/). Nothing here imports VS Code (or anything at run time).
  */
-import type {ProjectionDefinition} from './projections/definitions.js'
+import type {Definition} from './projections/definitions.js'
 
 const relative = (path: unknown): string | undefined =>
   typeof path === 'string' && path && !path.startsWith('/') && !path.split(/[\\/]/u).includes('..')
@@ -16,7 +16,7 @@ const relative = (path: unknown): string | undefined =>
  * `dist` directory (as `projections init --renderer custom` scaffolds it, and as the CLI finds a renderer's development
  * server), repository-relative. The caller checks it has a `package.json`.
  */
-export function rendererPackage(definition: ProjectionDefinition): string | undefined {
+export function rendererPackage(definition: Definition): string | undefined {
   const renderer = definition.renderer as unknown
   if (typeof renderer !== 'object' || renderer === null) return undefined
   const bundle = relative((renderer as {bundle?: unknown}).bundle)
@@ -27,7 +27,7 @@ export function rendererPackage(definition: ProjectionDefinition): string | unde
 }
 
 /** The renderer's sources, repository-relative: its declared `sources`, else its package's `src`. */
-export function rendererSources(definition: ProjectionDefinition): string[] {
+export function rendererSources(definition: Definition): string[] {
   const renderer = definition.renderer as unknown
   if (typeof renderer !== 'object' || renderer === null) return []
   const declared = (renderer as {sources?: unknown}).sources
@@ -41,7 +41,7 @@ export function rendererSources(definition: ProjectionDefinition): string[] {
  * Whether a saved file (repository-relative) is one of the renderer's sources: a declared source or under one, never
  * its bundle, dependencies or build output.
  */
-export function isRendererSource(definition: ProjectionDefinition, path: string): boolean {
+export function isRendererSource(definition: Definition, path: string): boolean {
   const file = relative(path)
   if (!file) return false
   const pkg = rendererPackage(definition)

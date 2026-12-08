@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import type {DefinitionNode} from '../configuration-model.js'
-import type {ProjectionDefinition} from '../projections/definitions.js'
+import type {Definition} from '../projections/definitions.js'
 import {buildRow, type BuildState} from '../renderer-build-model.js'
 
 /**
@@ -26,7 +26,7 @@ function partFact(node: DefinitionNode): string {
 export interface ItemContext {
   folder: vscode.WorkspaceFolder
   projection: string
-  definition: ProjectionDefinition | undefined
+  definition: Definition | undefined
   build: BuildState | undefined
 }
 

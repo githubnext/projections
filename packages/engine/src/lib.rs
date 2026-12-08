@@ -24,8 +24,8 @@ pub use model::{
 };
 pub use pairing::{Pairing, extraction_definition, pairing};
 pub use parse::{
-    canonical, canonicalize, check_comparison, content, content_value, diagnostic_response, handle, normalize, parse_json, semantic,
-    validate_comparison,
+    DeferredJson, canonical, canonicalize, check_comparison, content, content_value, diagnostic_response, handle, normalize, parse_json,
+    semantic, validate_comparison,
 };
 pub use presence::{Presence, PresenceChange, SidePresence, Transition, presence_change};
 /// The Engine's formally verified decisions (see `VERIFICATION.md`).

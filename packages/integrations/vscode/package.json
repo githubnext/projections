@@ -1593,7 +1593,8 @@
   "dependencies": {
     "@githubnext/projections-host-vscode": "0.3.6",
     "@githubnext/projections-inspector": "0.3.6",
-    "@githubnext/projections-machine": "0.3.6"
+    "@githubnext/projections-machine": "0.3.6",
+    "@githubnext/projections-schemas": "0.3.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

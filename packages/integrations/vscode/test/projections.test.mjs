@@ -24,34 +24,28 @@ const legacy = {
 }
 
 test('definitions keep the valid ones beside the invalid ones, with where each is wrong', () => {
-  const list = parseDefinitions({
-    definitions: [{id: 'packages', title: 'Packages', extractor: 'workspace-dependencies', renderer: 'dependencies'}, {title: 'no id'}],
+  const response = {
+    definitions: [{id: 'packages', title: 'Packages', extractor: 'workspace-dependencies', renderer: 'dependencies'}],
     policies: [{id: 'packages', requiresTrust: false, rendererRequiresTrust: false}],
-    invalid: [legacy, {diagnostics: []}],
+    rules: [],
+    invalid: [legacy],
     executionAuthorized: false,
     ref: 'working-tree',
-  })
+  }
+  const list = parseDefinitions(response)
   assert.deepEqual(
     list.definitions.map(item => item.id),
     ['packages'],
   )
   assert.equal(list.setup, false)
-  assert.deepEqual(list.invalid, [
-    {
-      id: 'legacy',
-      path: '.github/projections/legacy.json',
-      diagnostics: [
-        {
-          code: 'INVALID_DEFINITION',
-          message: 'Module comparators were removed; name a comparator file instead.',
-          pointer: '/comparator/module',
-          location: {path: '.github/projections/legacy.json', line: 7, column: 5},
-        },
-      ],
-    },
-  ])
-  assert.equal(parseDefinitions({definitions: [], setup: {command: 'projections init <id>'}}).setup, true)
-  assert.throws(() => parseDefinitions({}), /unexpected shape/u)
+  assert.deepEqual(list.invalid, [legacy])
+  assert.equal(parseDefinitions({...response, setup: {command: 'projections init <id>', prompt: 'Make one'}}).setup, true)
+  // A response its schema doesn't accept is refused whole, saying where, rather than read in part.
+  assert.throws(
+    () => parseDefinitions({...response, definitions: [{title: 'no id'}]}),
+    /GET \/api\/definitions is invalid at \/definitions\/0/u,
+  )
+  assert.throws(() => parseDefinitions({...response, invalid: [{diagnostics: []}]}), /invalid at \/invalid\/0/u)
   assert.deepEqual(failureFor(list.invalid[0]), {
     title: "legacy can't load: its definition is invalid",
     diagnostics: [
@@ -97,35 +91,40 @@ test('kind icons, parts and candidate reasons', () => {
     parts({id: 'b', extractor: 'repository-map', renderer: 'graph'}).map(part => part.label),
     ['repository-map', 'default', 'graph'],
   )
-  const [candidate] = parseCandidates({
+  const proposed = (id, extractor, more = {}) => ({
+    id,
+    title: id,
+    description: `Proposes ${id}`,
+    extractor,
+    schema: 'database/v0',
+    renderer: 'database',
+    requiresTrust: false,
+    adopted: null,
+    definition: {id, extractor, renderer: 'database'},
+    basis: {pattern: '**/*.prisma', count: 2, examples: ['a.prisma']},
+    ...more,
+  })
+  const [candidate, workflow] = parseCandidates({
     session: false,
     candidates: [
-      {
-        id: 'prisma-schema',
-        title: 'Prisma schema',
-        renderer: 'database',
-        requiresTrust: false,
-        basis: {pattern: '**/*.prisma', count: 2, examples: ['a.prisma']},
-      },
-      {title: 'no id'},
+      proposed('prisma-schema', 'prisma-schema'),
+      proposed('github-actions-jobs-release', 'github-actions-jobs', {
+        definition: {id: 'github-actions-jobs-release', inputs: {workflowPath: '.github/workflows/release.yml'}},
+        basis: {pattern: '.github/workflows/*.yml', count: 1, examples: ['.github/workflows/release.yml']},
+        adopted: 'release-jobs',
+      }),
     ],
   })
   assert.equal(candidateReason(candidate), '2 files match **/*.prisma')
   assert.equal(candidate.extractor, undefined)
-  const [workflow] = parseCandidates({
-    candidates: [
-      {
-        id: 'github-actions-jobs-release',
-        extractor: 'github-actions-jobs',
-        title: 'GitHub Actions jobs: release.yml',
-        definition: {inputs: {workflowPath: '.github/workflows/release.yml'}},
-        basis: {pattern: '.github/workflows/*.yml', count: 1, examples: ['.github/workflows/release.yml']},
-      },
-    ],
-  })
+  assert.equal(candidate.adopted, undefined)
   assert.equal(workflow.extractor, 'github-actions-jobs')
   assert.deepEqual(workflow.inputs, {workflowPath: '.github/workflows/release.yml'})
-  assert.deepEqual(parseCandidates({}), [])
+  assert.equal(workflow.adopted, 'release-jobs')
+  assert.throws(
+    () => parseCandidates({session: false, candidates: [{title: 'no id'}]}),
+    /GET \/api\/explore is invalid at \/candidates\/0/u,
+  )
 })
 
 test('projection resources name the tab by the title and carry the folder and ID', () => {
@@ -139,6 +138,9 @@ test('projection resources name the tab by the title and carry the folder and ID
 
 test("pairs: the runner's suggestions and bookmarks, labels, swapping and comparing them", () => {
   const pairs = parsePairs({
+    head: {branch: 'feature/auth', commit: 'c', dirty: false},
+    defaultBranch: 'main',
+    mergeBase: 'f38ab050e19700ff2538444201bc9679dbd81c3d',
     default: {
       before: 'f38ab050e19700ff2538444201bc9679dbd81c3d',
       after: 'working-tree',
@@ -156,14 +158,12 @@ test("pairs: the runner's suggestions and bookmarks, labels, swapping and compar
       {before: 'HEAD~1', after: 'HEAD', label: 'HEAD~1 → HEAD', source: 'parent', identical: false},
       {before: 'v9', after: 'HEAD', label: 'broken', source: 'tag', error: 'unknown revision'},
     ],
-    bookmarks: [{id: 'auth', title: 'Auth arrives', projectionId: 'packages', before: 'v1', after: 'v2'}, {title: 'no after'}],
+    bookmarks: [{id: 'auth', title: 'Auth arrives', projectionId: 'packages', before: 'v1', after: 'v2'}],
     branches: [
-      {name: 'main', commit: 'a'},
-      {name: 'feature/auth', commit: 'b', current: true},
+      {name: 'main', commit: 'a', date: '2026-01-01T00:00:00Z', current: false},
+      {name: 'feature/auth', commit: 'b', date: '2026-01-02T00:00:00Z', current: true},
     ],
-    tags: [{name: 'v1'}],
-    head: {branch: 'feature/auth', commit: 'c', dirty: false},
-    defaultBranch: 'main',
+    tags: [{name: 'v1', commit: 'd', date: '2026-01-01T00:00:00Z'}],
   })
   assert.deepEqual(pairs.default, {before: 'f38ab050e19700ff2538444201bc9679dbd81c3d', after: 'working-tree'})
   assert.deepEqual(
@@ -183,12 +183,10 @@ test("pairs: the runner's suggestions and bookmarks, labels, swapping and compar
   assert.equal(samePair({before: 'main', after: 'HEAD'}, {before: 'main', after: 'HEAD'}), true)
   assert.equal(samePair({after: 'HEAD'}, {before: 'main', after: 'HEAD'}), false)
   assert.equal(samePair(undefined, {after: 'HEAD'}), false)
-  assert.deepEqual(parsePairs({}).suggestions, [])
-  // Malformed entries are skipped, not thrown on.
-  assert.deepEqual(
-    parsePairs({suggestions: [null, 7, ['HEAD'], {before: 'v1', after: 'v2'}]}).suggestions.map(pair => pair.after),
-    ['v2'],
-  )
+  assert.deepEqual(pairs.refs.head, {branch: 'feature/auth', commit: 'c'})
+  assert.equal(pairs.refs.mergeBase, 'f38ab050e19700ff2538444201bc9679dbd81c3d')
+  // A response its schema doesn't accept is refused whole, saying where.
+  assert.throws(() => parsePairs({}), /GET \/api\/pairs is invalid at its root/u)
 })
 
 test('a comparison job counts its changes; the mode toggle moves through the offered modes', () => {

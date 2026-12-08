@@ -2,19 +2,15 @@
 // row and the badge say how much changed.
 import type * as vscode from 'vscode'
 import type {Lease} from '../backends.js'
-import type {DefinitionList, ProjectionDefinition} from '../projections/definitions.js'
-import type {Pair} from '../projections/pairs.js'
+import type {DefinitionList, Definition} from '../projections/definitions.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import type {Counted} from './changes.js'
 import {countChanges} from './requests.js'
 
 type Runner = Awaited<ReturnType<Lease['current']>>
 
 /** The projections that can run here (built-in extractors, and repository code in a trusted workspace), or just `only`. */
-export function runnable(
-  definitions: DefinitionList | undefined,
-  projections: ProjectionDefinition[],
-  only?: string,
-): ProjectionDefinition[] {
+export function runnable(definitions: DefinitionList | undefined, projections: Definition[], only?: string): Definition[] {
   return projections.filter(definition => {
     if (only && definition.id !== only) return false
     const policy = definitions?.policies.find(item => item.id === definition.id)
@@ -33,8 +29,8 @@ export async function countAll({
   counted,
 }: {
   runner: Runner
-  pair: Pair
-  projections: ProjectionDefinition[]
+  pair: RevisionPair
+  projections: Definition[]
   signal: AbortSignal
   progress: vscode.Progress<{message?: string; increment?: number}> | undefined
   /** The `changes` generation and `HEAD` a count starts at. */

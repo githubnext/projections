@@ -2,7 +2,7 @@
 //! and the check of a rules file, each JSON out.
 
 use crate::{Comparator, DEFAULT_BUDGET, MAX_INPUT_BYTES};
-use projections_engine::{Diagnostic, Extraction, Failure, fail};
+use projections_engine::{DeferredJson, Diagnostic, Extraction, Failure, fail};
 use serde_json::{Value, json};
 
 fn describe(failure: &Failure) -> String {
@@ -18,6 +18,9 @@ fn diagnostics(failure: &Failure) -> Value {
     )
 }
 
+/// The input's fields that hold an extraction, each parsed only when it is read.
+const EXTRACTIONS: [&str; 2] = ["before", "after"];
+
 /// Runs a module call's comparison; with `coverage`, the comparator is read
 /// for coverage and `covered` receives its report, even when the comparison
 /// fails.
@@ -30,11 +33,14 @@ fn module_call(input: &[u8], covered: Option<&mut Option<Value>>) -> Result<Valu
         ));
     }
     let raw = std::str::from_utf8(input).map_err(|_| fail("invalid-unicode", "", "Input must be valid UTF-8"))?;
-    let mut request = projections_engine::parse_json(raw)?;
-    if request["protocolVersion"].as_f64() != Some(0.0) {
+    // Each extraction's JSON is parsed only when it is read, and released
+    // once it is, which keeps limit-sized extractions within the module's
+    // memory bound. The host validates the module's output against both.
+    let mut request = DeferredJson::parse(raw, &EXTRACTIONS)?;
+    if request.value["protocolVersion"].as_f64() != Some(0.0) {
         return Err(fail("unsupported-version", "/protocolVersion", "Expected protocolVersion 0"));
     }
-    let options = request["options"].take();
+    let options = request.value["options"].take();
     let Some(text) = options["rules"].as_str() else {
         return Err(fail("invalid-options", "/options/rules", "Expected the rules file's text"));
     };
@@ -52,11 +58,8 @@ fn module_call(input: &[u8], covered: Option<&mut Option<Value>>) -> Result<Valu
         None => Comparator::from_yaml(text)?,
     };
     let options = options.get("options").cloned().unwrap_or_else(|| json!({}));
-    // Inputs are released as soon as they are no longer needed, which keeps
-    // limit-sized extractions within the module's memory bound. The host
-    // validates the module's output against both extractions.
-    let before = Extraction::from_json(&request["before"].take(), "/before")?;
-    let after = Extraction::from_json(&request["after"].take(), "/after")?;
+    let before = Extraction::from_json(&request.take("before")?, "/before")?;
+    let after = Extraction::from_json(&request.take("after")?, "/after")?;
     drop(request);
     let result = comparator
         .compare_normalized(&before, &after, &options, DEFAULT_BUDGET)

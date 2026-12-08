@@ -47,12 +47,20 @@ function explain(failures: Failure[]): {pointer: string; reason: string} {
 }
 
 /**
+ * Whether `value` is a well-formed `name` response, for a value whose absence is expected (a notification a newer
+ * runner shaped differently, say) rather than a failure to report; otherwise decode it with `decodeRunnerResponse`.
+ */
+export function isRunnerResponse<N extends RunnerResponseName>(name: N, value: unknown): value is RunnerResponse<N> {
+  return Value.Check(runnerResponses[name].schema, value)
+}
+
+/**
  * The runner's response `value` as `name`'s type, once its schema accepts it; otherwise a `RunnerResponseError`.
  * Uses TypeBox's interpreting checker, which needs no `eval`, so it runs under the Inspector's content security policy.
  */
 export function decodeRunnerResponse<N extends RunnerResponseName>(name: N, value: unknown): RunnerResponse<N> {
   const {request, schema} = runnerResponses[name]
-  if (Value.Check(schema, value)) return value as RunnerResponse<N>
+  if (isRunnerResponse(name, value)) return value
   const failures = [...Value.Errors(schema, value)] as Failure[]
   const {pointer, reason} = failures.length ? explain(failures) : {pointer: '', reason: 'does not match its schema'}
   throw new RunnerResponseError(request, pointer, reason)

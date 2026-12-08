@@ -1,11 +1,11 @@
-import {samePair, type Pair} from '../projections/pairs.js'
+import {samePair, type RevisionPair} from '../projections/pairs.js'
 import {statusText, type TabSummary} from '../projections/rows.js'
 import type {DefinitionPolicy} from '../projections/definitions.js'
 import type {Counted} from './changes.js'
 
 /** What a projection's row is told for the folder's choice's pair. */
 export interface RowFacts {
-  pair: Pair | undefined
+  pair: RevisionPair | undefined
   /** An open tab's report on the pair. */
   summary: TabSummary | undefined
   /** Compare All's count, on whichever pair it was counted. */

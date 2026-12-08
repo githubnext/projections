@@ -476,10 +476,12 @@ const edges = wires.map((w, i) => boxEdge(w.from, w.to, obstacles, {ports: w.por
 
 An arrow that drops down a gap onto a card below it should end on the gap's line
 too, or it jogs once it leaves the gap. Ports are the renderer's to choose, so
-`boxEdge` never moves one. `gapAlignedPort(edge.gaps, target)` gives the point
-on the target's facing side in line with the arrow's last run through a gap,
-where that line meets the side at least `portInset` from its corners. Re-route
-with it as `ports.end`, after the lanes:
+`boxEdge` never moves one, and keeps the legs they fix: an arrow between ports
+in line keeps its straight shaft through a gap, centred only by aligning its
+ports. `gapAlignedPort(edge.gaps, target)` gives the point on the target's
+facing side in line with the arrow's last run through a gap, where that line
+meets the side at least `portInset` from its corners. Re-route with it as
+`ports.end`, after the lanes:
 
 ```ts
 const ends = edges.map((edge, i) => gapAlignedPort(edge.gaps, wires[i].to))

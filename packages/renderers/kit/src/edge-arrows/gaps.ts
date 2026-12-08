@@ -137,7 +137,10 @@ export function gapRuns(points: readonly Point[], gaps: readonly BoundaryGap[]):
 /**
  * The gap centring rule, for a straight leg from `a` to `b` on the routing grid: 0 where it lies outside every gap
  * or on its gap's centre line (moved by its lane in `lanes`, by gap id, when routes share the gap), and Infinity
- * where it runs through a gap off that line.
+ * where it runs through a gap off that line. The legs an arrow's ports fix (leaving its source, arriving at its
+ * target) are the renderer's: where one lies in a gap off its line no centred course exists, and the arrow keeps to
+ * the boundaries uncentred, so an arrow between ports in line keeps its straight shaft. Centring that is the
+ * renderer's, by aligning its ports (see `gapAlignedPort`).
  */
 export function gapLegCost(a: Point, b: Point, gaps: readonly BoundaryGap[], lanes: ReadonlyMap<string, number>): number {
   for (const gap of gaps) {

@@ -305,3 +305,80 @@ test('an end port aligned with the gap the arrow drops down takes it straight in
   assert.equal(gapAlignedPort(across.gaps, right[0]), undefined)
   assert.equal(gapAlignedPort(first.gaps, {x: centre - 8, y: below.y, width: 200, height: 80}), undefined)
 })
+
+test('a curved route through a gap is drawn on its line, as the gaps it reports say', () => {
+  const [gap] = boundaryGaps(columns)
+  const centre = (gap.low + gap.high) / 2
+  const routed = routeBoxEdge(left, below, [...right], {
+    style: 'curved',
+    ports: {start: {x: 200, y: 160}, end: {x: 250, y: 420}},
+    outset: 0,
+    boundaries: columns,
+  })
+  assert.deepEqual(
+    routed.gaps?.map(run => run.at),
+    [centre],
+  )
+  const runs = straightRuns(samplePath(routed.d, 0.5), 'x').filter(run => run.low > gap.low && run.high < gap.high && run.to > gap.from)
+  assert.ok(
+    runs.some(run => run.low === centre && run.high === centre),
+    routed.d,
+  )
+})
+
+test('an arrow between ports in line keeps its straight shaft through a gap, for the renderer to align its ports', () => {
+  const top = {x: 0, y: 0, width: 100, height: 60}
+  const bottom = {x: 0, y: 300, width: 100, height: 60}
+  const sides = [boundaryAround([{x: -200, y: 0, width: 100, height: 360}]), boundaryAround([{x: 260, y: 0, width: 100, height: 360}])]
+  const [gap] = boundaryGaps(sides)
+  const x = 60
+  assert.ok(x > gap.low + boundaryGutter && x < gap.high - boundaryGutter && x !== (gap.low + gap.high) / 2)
+  for (const style of ['orthogonal', 'curved']) {
+    const routed = routeBoxEdge(top, bottom, [], {style, ports: {start: {x, y: 60}, end: {x, y: 300}}, outset: 0, boundaries: sides})
+    const points = samplePath(routed.d, 0.5)
+    assert.ok(
+      points.every(point => Math.abs(point.x - x) < 1e-6),
+      `${style}: ${routed.d}`,
+    )
+  }
+})
+
+test('gapAlignedPort aligns only a target ahead of the run in the direction it travels', () => {
+  const run = {
+    gap: 'x:0:1',
+    across: 'x',
+    at: 50,
+    from: 0,
+    to: 100,
+    ends: [
+      {along: 0, side: -1},
+      {along: 100, side: 0},
+    ],
+  }
+  assert.deepEqual(gapAlignedPort([run], {x: 0, y: 140, width: 100, height: 40}), {x: 50, y: 140})
+  assert.equal(gapAlignedPort([run], {x: 0, y: -60, width: 100, height: 40}), undefined)
+  const up = {...run, ends: [run.ends[1], run.ends[0]]}
+  assert.deepEqual(gapAlignedPort([up], {x: 0, y: -60, width: 100, height: 40}), {x: 50, y: -20})
+  assert.equal(gapAlignedPort([up], {x: 0, y: 140, width: 100, height: 40}), undefined)
+})
+
+test('gapLanes gives a route one lane in a gap however many of its runs share it with others', () => {
+  const gap = {id: 'x:0:1', across: 'x', low: 0, high: 100, from: 0, to: 1000}
+  const run = (from, to) => ({
+    gap: gap.id,
+    across: 'x',
+    at: 50,
+    from,
+    to,
+    ends: [
+      {along: from, side: 0},
+      {along: to, side: 0},
+    ],
+  })
+  const lanes = gapLanes([[run(100, 300)], [run(100, 300), run(600, 800)], [run(600, 800)]], [gap]).map(lane => lane.get(gap.id))
+  assert.equal(new Set(lanes).size, 3, `lanes ${lanes}`)
+  assert.deepEqual(
+    lanes.toSorted((a, b) => a - b),
+    [-10, 0, 10],
+  )
+})

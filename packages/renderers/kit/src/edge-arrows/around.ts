@@ -74,14 +74,15 @@ export function aroundCards(
         const route = routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centred)
         if (!route) continue
         const base = {x: target.point.x + target.direction.x * arrowHeadLength, y: target.point.y + target.direction.y * arrowHeadLength}
+        const course = [...route.slice(0, -1), base]
+        const gaps = kept.length ? gapRuns(course, centring.gaps) : []
+        // A course through a gap is drawn as it runs, its corners rounded: a flowing curve would leave the gap's line.
         const flowing =
-          style === 'curved'
+          style === 'curved' && !gaps.length
             ? flowingRoute(route, base, source.direction, target.direction, obstacles, samples => !kept.length || keeps(samples))
             : undefined
         // The whole course, its first and last legs too, keeps to the boundaries, or the next contacts are tried.
-        const course = [...route.slice(0, -1), base]
         if (!flowing && kept.length && !keeps(alongCourse(course))) continue
-        const gaps = kept.length ? gapRuns(course, centring.gaps) : []
         return {
           // Corners kept tight beside a boundary's outline, so a rounded corner never cuts across its gutter.
           d: flowing ?? roundedRoute(route, base, style === 'orthogonal' || kept.length ? tightCornerRadius : roundCornerRadius),

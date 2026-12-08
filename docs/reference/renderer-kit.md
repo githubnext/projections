@@ -2128,9 +2128,10 @@ gapAlignedPort(runs: Array<GapRun> | undefined, target: ArrowBox): Point | undef
 
 Port alignment, the gap centring rule at an arrow's end: where on `target` the arrow should end so its last run
 through a gap (the last of `runs`, its `BoxEdge.gaps`) carries on straight into it, without a jog after the gap. That
-is the point on the target's side facing the run, on the run's line, when the target lies straight ahead of the run
-and the line meets that side at least `portInset` from its corners; undefined otherwise, or for no runs. Ports are
-the renderer's to choose: route once, then again with this as `ports.end` where there is one.
+is the point on the target's side facing the run, on the run's line, when the target lies wholly ahead of the run in
+the direction it travels (from its first end to its second) and the line meets that side at least `portInset` from
+its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
+route once, then again with this as `ports.end` where there is one.
 
 ### `gapCentre`
 
@@ -2147,7 +2148,8 @@ gapLanes(routes: Array<Array<GapRun> | undefined>, gaps: Array<BoundaryGap>, spa
 ```
 
 Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
-runs that overlap along a gap are spread evenly about its centre line, `spacing` apart, or closer where the gap
+routes whose runs overlap along a gap (chained, and each route once however many runs it has there, since it takes
+one lane per gap) are spread evenly about its centre line, `spacing` apart, or closer where the gap
 between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
 runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
 (`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with

@@ -55,9 +55,10 @@ export function centredS(
 /**
  * Port alignment, the gap centring rule at an arrow's end: where on `target` the arrow should end so its last run
  * through a gap (the last of `runs`, its `BoxEdge.gaps`) carries on straight into it, without a jog after the gap. That
- * is the point on the target's side facing the run, on the run's line, when the target lies straight ahead of the run
- * and the line meets that side at least `portInset` from its corners; undefined otherwise, or for no runs. Ports are
- * the renderer's to choose: route once, then again with this as `ports.end` where there is one.
+ * is the point on the target's side facing the run, on the run's line, when the target lies wholly ahead of the run in
+ * the direction it travels (from its first end to its second) and the line meets that side at least `portInset` from
+ * its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
+ * route once, then again with this as `ports.end` where there is one.
  */
 export function gapAlignedPort(runs: readonly GapRun[] | undefined, target: ArrowBox): Point | undefined {
   const run = runs?.at(-1)
@@ -67,10 +68,10 @@ export function gapAlignedPort(runs: readonly GapRun[] | undefined, target: Arro
   const size = across === 'x' ? 'width' : 'height'
   const length = across === 'x' ? 'height' : 'width'
   if (run.at < target[across] + portInset || run.at > target[across] + target[size] - portInset) return undefined
-  const reach = Math.max(run.ends[0].along, run.ends[1].along),
-    back = Math.min(run.ends[0].along, run.ends[1].along)
-  const ahead = target[along] >= reach
-  if (!ahead && target[along] + target[length] > back) return undefined
-  const face = ahead ? target[along] : target[along] + target[length]
+  const [entry, exit] = run.ends
+  const forward = exit.along >= entry.along
+  const near = forward ? target[along] : target[along] + target[length]
+  if (forward ? near < exit.along : near > exit.along) return undefined
+  const face = near
   return across === 'x' ? {x: run.at, y: face} : {x: face, y: run.at}
 }

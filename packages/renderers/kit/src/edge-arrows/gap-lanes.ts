@@ -17,7 +17,8 @@ function crossings(low: GapRun, high: GapRun): number {
 
 /**
  * Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
- * runs that overlap along a gap are spread evenly about its centre line, `spacing` apart, or closer where the gap
+ * routes whose runs overlap along a gap (chained, and each route once however many runs it has there, since it takes
+ * one lane per gap) are spread evenly about its centre line, `spacing` apart, or closer where the gap
  * between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
  * runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
  * (`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
@@ -30,29 +31,38 @@ export function gapLanes(
 ): Map<string, number>[] {
   const lanes = routes.map(() => new Map<string, number>())
   for (const gap of gaps) {
-    const runs = routes.flatMap((route, index) => (route ?? []).filter(run => run.gap === gap.id).map(run => ({run, index})))
-    // Runs that overlap along the gap, chained: each such group is spread across the gap together.
-    const groups: (typeof runs)[] = []
-    for (const item of runs.toSorted((p, q) => p.run.from - q.run.from)) {
-      const group = groups.at(-1)
-      if (group && Math.max(...group.map(other => other.run.to)) > item.run.from) group.push(item)
-      else groups.push([item])
+    // Each route's runs through this gap; routes are joined when any of their runs overlap along it, so a route keeps
+    // one lane however many groups its runs fall in.
+    const through = routes.flatMap((route, index) => {
+      const runs = (route ?? []).filter(run => run.gap === gap.id)
+      return runs.length ? [{index, runs}] : []
+    })
+    const overlap = (p: GapRun, q: GapRun) => Math.min(p.to, q.to) > Math.max(p.from, q.from)
+    const up = through.map((_, at) => at)
+    const root = (at: number): number => (up[at] === at ? at : (up[at] = root(up[at] ?? at)))
+    for (const [at, p] of through.entries()) {
+      for (const [later, q] of through.entries()) {
+        if (later > at && p.runs.some(run => q.runs.some(other => overlap(run, other)))) up[root(later)] = root(at)
+      }
     }
+    const groups = new Map<number, typeof through>()
+    for (const [at, item] of through.entries()) groups.set(root(at), [...(groups.get(root(at)) ?? []), item])
     const room = gap.high - gap.low - 2 * boundaryGutter
-    for (const group of groups) {
-      // Each route once, by its first run in the group.
-      const members = [...new Map(group.toReversed().map(item => [item.index, item.run])).entries()].toSorted(([p], [q]) => p - q)
+    for (const members of groups.values()) {
       if (members.length < 2) continue
-      const order: (typeof members)[number][] = []
+      // Placed one by one, each where its runs' legs cross those already placed least.
+      const crossed = (low: (typeof members)[number], high: (typeof members)[number]) =>
+        low.runs.reduce((sum, run) => sum + high.runs.reduce((count, other) => count + crossings(run, other), 0), 0)
+      const order: typeof members = []
       for (const member of members) {
         const cost = (position: number) =>
-          order.reduce((sum, other, at) => sum + (at < position ? crossings(other[1], member[1]) : crossings(member[1], other[1])), 0)
+          order.reduce((sum, other, at) => sum + (at < position ? crossed(other, member) : crossed(member, other)), 0)
         let best = order.length
         for (let position = order.length - 1; position >= 0; position--) if (cost(position) < cost(best)) best = position
         order.splice(best, 0, member)
       }
       const step = Math.min(spacing, room / (order.length - 1))
-      for (const [position, [index]] of order.entries()) lanes[index]?.set(gap.id, (position - (order.length - 1) / 2) * step)
+      for (const [position, {index}] of order.entries()) lanes[index]?.set(gap.id, (position - (order.length - 1) / 2) * step)
     }
   }
   return lanes

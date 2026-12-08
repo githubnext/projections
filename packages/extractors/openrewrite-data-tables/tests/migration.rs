@@ -173,11 +173,12 @@ fn a_nested_project_reads_tables_outside_it() {
             .with_files(repository_files(&root).unwrap());
         collect(&cx).unwrap()
     };
-    // By default source paths are the project's own: `app/...` is the project's `app` directory.
-    let own = extract(json!({"tables": "../tables"}));
+    // Source paths are the repository's, as OpenRewrite writes them, so the project's own are rebased onto it.
+    let extraction = extract(json!({"tables": "../tables"}));
+    assert_eq!(extract(json!({"tables": "../tables", "root": ".."})), extraction);
+    // `root` reads paths that start elsewhere: here, `app/...` as the project's own `app` directory.
+    let own = extract(json!({"tables": "../tables", "root": "."}));
     assert!(ids(&own["entities"], "module").contains(&"module:app".to_owned()));
-    // With OpenRewrite run at the repository's root, `root` rebases them onto the project.
-    let extraction = extract(json!({"tables": "../tables", "root": ".."}));
     assert_eq!(
         extraction["metadata"]["tables"],
         json!([{"table": "org.openrewrite.java.table.TypeUses", "path": "../tables/TypeUses.csv"}])
@@ -244,5 +245,35 @@ fn found_tables_come_from_the_newest_of_several_runs() {
     table("../../../tables", "org.junit.Test");
     let error = extract_at(&root, json!({})).unwrap_err().to_string();
     assert!(error.contains("more than one directory"), "{error}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn runs_that_each_cover_other_modules_fail_naming_runpersubmodule() {
+    let root = scratch("per-module");
+    let runs = root.join("target/rewrite/datatables");
+    let table = |run: &str, source: &str| {
+        fs::create_dir_all(runs.join(run)).unwrap();
+        fs::write(
+            runs.join(run).join("org.openrewrite.java.table.TypeUses.csv"),
+            format!("sourceFile,code,concreteType\n{source},X,org.junit.Test\n"),
+        )
+        .unwrap();
+    };
+    // runPerSubmodule: one run per module, each in the directory Maven started in.
+    table("2026-12-04_10-00-00-001", "core/src/test/java/CoreTest.java");
+    table("2026-12-04_10-00-05-002", "app/src/test/java/AppTest.java");
+    let error = extract_at(&root, json!({})).unwrap_err().to_string();
+    assert!(error.contains("cover different build modules"), "{error}");
+    assert!(error.contains("2026-12-04_10-00-05-002, has no tables for core"), "{error}");
+    assert!(error.contains("without runPerSubmodule"), "{error}");
+    // A newest run of the whole build covers every module the older ones did, and is read alone.
+    fs::write(
+        runs.join("2026-12-04_10-00-05-002/org.openrewrite.java.table.TypeUses.csv"),
+        "sourceFile,code,concreteType\napp/src/test/java/AppTest.java,X,org.junit.Test\ncore/src/test/java/CoreTest.java,X,org.junit.jupiter.api.Test\n",
+    )
+    .unwrap();
+    let extraction = extract_at(&root, json!({})).unwrap();
+    assert_eq!(ids(&extraction["entities"], "module"), ["module:app", "module:core"]);
     fs::remove_dir_all(root).unwrap();
 }

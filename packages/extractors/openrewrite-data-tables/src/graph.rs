@@ -24,7 +24,7 @@ pub struct Options {
     /// The definition's project, repository-relative (empty for the root).
     pub project: String,
     /// The directory the tables' source paths are relative to, repository-relative
-    /// (empty for the root): `inputs.root`, the project by default.
+    /// (empty for the root): `inputs.root`, the repository's root by default.
     pub root: String,
 }
 
@@ -69,7 +69,7 @@ fn relative_to(project: &str, path: &str) -> String {
 }
 
 /// The build module a source file belongs to: the directory before its `src/`, `.` for the root.
-fn module_of(source: &str) -> &str {
+pub(crate) fn module_of(source: &str) -> &str {
     if source.starts_with("src/") {
         return ".";
     }

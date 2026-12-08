@@ -8,6 +8,7 @@
 
 mod csv;
 mod graph;
+mod runs;
 mod tables;
 
 use anyhow::{Result, bail, ensure};
@@ -37,7 +38,7 @@ pub fn descriptor() -> Descriptor {
             "detail": "Granularity: package (default, packages used per source file) or type (types drawn inside each package)",
             "packages": "Array of package prefixes to include; default every package in the tables",
             "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory",
-            "root": "Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory"
+            "root": "Project-relative directory the tables' sourceFile paths are relative to; default the repository's root, which OpenRewrite's plugins and Moderne write them relative to"
         }),
         template_inputs: None,
         template_execution: None,
@@ -70,38 +71,6 @@ fn table_file(path: &str) -> bool {
     path.ends_with(".csv")
 }
 
-/// The directory holding `file`, `""` for the project's own.
-fn parent(file: &str) -> &str {
-    file.rsplit_once('/').map_or("", |(directory, _)| directory)
-}
-
-/// The latest of several OpenRewrite runs' table directories, when they're
-/// siblings named after when each run started (`yyyy-MM-dd_HH-mm-ss-SSS`, as
-/// Maven and Gradle name them), so the greatest name is the newest run's.
-fn newest_run<'a>(directories: &BTreeSet<&'a str>) -> Option<&'a str> {
-    let siblings = parent(directories.first()?);
-    directories
-        .iter()
-        .all(|directory| parent(directory) == siblings && run_timestamp(basename(directory)))
-        .then(|| directories.last().copied())
-        .flatten()
-}
-
-/// Whether `name` is a run's timestamp: `yyyy-MM-dd_HH-mm-ss`, with or
-/// without `-SSS` milliseconds.
-fn run_timestamp(name: &str) -> bool {
-    const SHAPE: &[u8] = b"0000-00-00_00-00-00";
-    let (time, millis) = name.as_bytes().split_at(SHAPE.len().min(name.len()));
-    let shaped = |bytes: &[u8], shape: &[u8]| {
-        bytes.len() == shape.len()
-            && bytes
-                .iter()
-                .zip(shape)
-                .all(|(byte, shape)| if *shape == b'0' { byte.is_ascii_digit() } else { byte == shape })
-    };
-    shaped(time, SHAPE) && (millis.is_empty() || shaped(millis, b"-000"))
-}
-
 /// The CSV files to read: those `inputs.tables` names (directories' CSV files,
 /// not their subdirectories'), or those named after a table this extractor
 /// reads in the one directory that holds them. `None` when none of the declared
@@ -115,11 +84,11 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
             .iter()
             .filter(|file| basename(file).strip_suffix(".csv").is_some_and(|name| named.contains(name)))
             .collect();
-        let directories: BTreeSet<&str> = found.iter().copied().map(|file| parent(file)).collect();
+        let directories: BTreeSet<&str> = found.iter().copied().map(|file| runs::parent(file)).collect();
         if directories.len() > 1 {
             // Each recipe run adds a timestamped directory, and they pile up
             // until the build directory is cleaned: the newest is the latest run's.
-            let Some(newest) = newest_run(&directories) else {
+            let Some(newest) = runs::newest_run(&directories) else {
                 bail!(
                     "OpenRewrite data tables are in more than one directory ({}): set inputs.tables to the one to read",
                     directories
@@ -129,7 +98,8 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
                         .join(", ")
                 );
             };
-            found.retain(|file| parent(file) == newest);
+            runs::one_run_per_build(cx, &found, newest)?;
+            found.retain(|file| runs::parent(file) == newest);
         }
         if found.is_empty() {
             bail!(
@@ -212,17 +182,25 @@ fn options(inputs: &Value) -> Result<Options> {
     })
 }
 
+/// Where the tables' `sourceFile` paths start, repository-relative (empty for
+/// the repository's root): `inputs.root`, relative to the project, else the
+/// repository's root. OpenRewrite's Maven and Gradle plugins write each source
+/// file's path relative to the Git repository's root, wherever the build
+/// started, and Moderne's exports do too, so a definition in a subdirectory
+/// reads them as they are; `root` is for tables whose paths start elsewhere.
+fn source_root(cx: &Context, inputs: &Value) -> Result<String> {
+    let Some(root) = inputs.get("root") else {
+        return Ok(String::new());
+    };
+    cx.repository_path(text(root, "inputs.root")?)
+        .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let inputs = &cx.definition()["inputs"];
-    let root = match inputs.get("root") {
-        None => ".",
-        Some(value) => text(value, "inputs.root")?,
-    };
     let options = Options {
         project: cx.project().to_owned(),
-        root: cx
-            .repository_path(root)
-            .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))?,
+        root: source_root(cx, inputs)?,
         ..options(inputs)?
     };
     let Some(paths) = table_paths(cx, inputs)? else {

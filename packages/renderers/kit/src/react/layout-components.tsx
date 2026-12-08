@@ -212,7 +212,7 @@ export interface EntityCardProps {
   subtitle?: ReactNode
   /**
    * The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in
-   * monospace; `text` (the default) for secondary facts in words.
+   * monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words.
    */
   subtitleFont?: TextFont
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
@@ -321,7 +321,7 @@ export function EntityCard({
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
         {has(subtitle) && (
           <span className="pk-entity-card-subtitle pk-type-meta" {...(subtitleFont === 'code' ? identifierAttributes : {})}>
-            {subtitle}
+            {inFont(subtitle, subtitleFont)}
           </span>
         )}
       </button>

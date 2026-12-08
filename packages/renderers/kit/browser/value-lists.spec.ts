@@ -69,3 +69,20 @@ test('the text-breaks probe finds a separator set apart from its value on its li
   const found = await target.evaluate(() => globalThis.textBreaks())
   expect(found).toEqual([expect.objectContaining({text: 'References|,', apart: expect.any(Number)})])
 })
+
+test("a card's subtitle in the code font breaks only between words", async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => globalThis.showValueLists(1, true))
+  await target.evaluate(() => document.fonts.ready)
+  // It wraps: wider than its card.
+  const lines = await target.locator('.pk-entity-card-subtitle').evaluateAll(subtitles =>
+    subtitles.map(subtitle => {
+      const range = document.createRange()
+      range.selectNodeContents(subtitle)
+      return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size
+    }),
+  )
+  expect(lines).toHaveLength(3)
+  for (const count of lines) expect(count).toBeGreaterThan(1)
+  expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
+})

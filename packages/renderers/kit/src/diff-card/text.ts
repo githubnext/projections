@@ -1,6 +1,6 @@
 // A graph card's text in diff mode, laid out whole (see `DiffCardText`).
 
-import {cardLabelWidth, cardTextWidth, cardWidthRange, contextLength} from '../card-text.js'
+import {cardLabelWidth, cardLabelWrapRoom, cardTextWidth, cardWidthRange, contextLength} from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
 import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
@@ -36,17 +36,14 @@ function kindLine(input: DiffCardInput): KindLine {
 
 /**
  * The width a card's text needs on one line, its inset included: the kind line (with its note and detail), the
- * labels (with `labelLines`, a long one's widest wrapped line), the field changes and the status, whichever is widest.
- * `widest` is the widest the card may be.
+ * labels (with `labelLines`, a long one's widest wrapped line on lines of `room` characters, see `labelRoomOn`), the
+ * field changes and the status, whichever is widest.
  */
-function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: readonly Label[], left: number, widest: number): number {
+function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: readonly Label[], left: number, room: number): number {
   const m = diffCardMetrics
   const scale = input.textScale ?? 1
   const mono = m.charWidth * scale,
     prose = m.proseCharWidth * scale
-  // A long label that wraps onto at most `labelLines` lines on the widest card (the card label width rule).
-  const style = input.prose ? 'label' : 'mono'
-  const room = Math.floor((widest - m.textInset - left) / cardTextWidth('x', style, scale))
   const kindRow = kind
     ? kind.indent +
       kind.kind.length * (kind.identifier ? mono : prose) +
@@ -54,6 +51,8 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
       (kind.detail !== undefined ? 8 + kind.detail.length * mono : 0) +
       (input.reserve ?? 0)
     : 0
+  const style = input.prose ? 'label' : 'mono'
+  // A long label that wraps onto at most `labelLines` lines on the widest card (the card label width rule).
   const labelRow = Math.max(...labels.map(label => cardLabelWidth(label.text, style, room, input.labelLines, scale)))
   const fieldRow = Math.max(
     0,
@@ -69,6 +68,11 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
   return (
     Math.max(left + Math.max(kindRow, labelRow, fieldRow), m.textLeft + svgStatusWidth(input.status ?? [], undefined, scale)) + m.textInset
   )
+}
+
+/** The characters a line of a diff card's label holds on its widest card, `widest` units wide, in the label's style. */
+function labelRoomOn(input: DiffCardInput, widest: number, left: number): number {
+  return Math.floor((widest - diffCardMetrics.textInset - left) / cardTextWidth('x', input.prose ? 'label' : 'mono', input.textScale ?? 1))
 }
 
 /** Lays out a diff card's text (see `DiffCardText`). Deterministic: the same entities always give the same lines. */
@@ -91,7 +95,8 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const widest = cardWidthRange.max + Math.ceil(kind?.indent ?? 0) + (input.reserve ?? 0)
   // As wide as its longest line needs unwrapped, within the card range (and its expander's room past it); its text
   // then wraps to that width.
-  const natural = naturalWidth(input, kind, labels, left, widest)
+  const labelRoom = labelRoomOn(input, widest, left)
+  const natural = naturalWidth(input, kind, labels, left, labelRoom)
   const cardWidth = input.width ?? Math.min(widest, Math.max(cardWidthRange.min, Math.ceil(natural / 4) * 4))
   const width = cardWidth - m.textInset - left
   const mono = m.charWidth * scale
@@ -124,7 +129,8 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
     )
   }
   labels.forEach((label, index) => {
-    const parts = wrapIn(card, label.text, card.room)
+    // Its line breaks depend on the label alone (the card label wrap rule), not on the width the graph's cards share.
+    const parts = wrapIn(card, label.text, cardLabelWrapRoom(label.text, labelRoom, card.room, input.labelLines))
     parts.forEach((part, line) => {
       card.lines.push({
         ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),

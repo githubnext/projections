@@ -508,6 +508,12 @@ test("a diff card with labelLines is as wide as its long label's wrapped block, 
   // A name with nowhere to break keeps the widest card.
   const word = named('x'.repeat(60))
   assert.equal(diffCardText({...input, ...word, labelLines: 3}).width, diffCardText({...input, ...word}).width)
+  // Where a label breaks depends on the label alone, not on the width the graph's cards share, so an unchanged card
+  // reads the same in any graph.
+  const name = named('@rspack/plugin-react-refresh')
+  for (const width of [cardWidthRange.min + 40, cardWidthRange.max]) {
+    assert.deepEqual(labels(diffCardText({...input, ...name, labelLines: 3, width})), ['@rspack/plugin-', 'react-refresh'], `${width}`)
+  }
 })
 
 test('a field change too long for a card shows the part that differs', () => {

@@ -8,6 +8,7 @@ import {
   cardIconRoom,
   cardLabelLines,
   cardLabelWidth,
+  cardLabelWrapRoom,
   cardTextMetrics,
   cardTextWidth,
   cardWidthRange,
@@ -104,6 +105,18 @@ test("the card label width rule: a long label's wrapped block, else its whole le
   assert.equal(cardLabelWidth('x'.repeat(60), 'mono', room, 3), cardTextWidth('x'.repeat(60), 'mono'))
   // A label that fits needs its own length, in its own style and type size.
   assert.equal(cardLabelWidth('Polly.Core', 'label', room, 3, 11 / 12), cardTextWidth('Polly.Core', 'label', 11 / 12))
+})
+
+test('the card label wrap rule: a label that may wrap breaks at its own block, whatever its card holds', () => {
+  const label = '@rspack/plugin-react-refresh'
+  const room = labelRoom(cardWidthRange.max, false)
+  // On cards whose lines hold 18 or 21 characters, it breaks the same way: at its balanced block's 15.
+  assert.equal(cardLabelWrapRoom(label, room, 21, 3), 15)
+  assert.equal(cardLabelWrapRoom(label, room, 18, 3), 15)
+  // A card narrower than the block still keeps its text within it.
+  assert.equal(cardLabelWrapRoom(label, room, 12, 3), 12)
+  // On one line, the card's own room, as before.
+  assert.equal(cardLabelWrapRoom(label, room, 18), 18)
 })
 
 test('text cut short keeps its start, a kind line too', () => {

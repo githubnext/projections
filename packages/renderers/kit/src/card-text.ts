@@ -186,6 +186,17 @@ export function cardLabelWidth(label: string, style: 'mono' | 'label', room: num
 }
 
 /**
+ * The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits`, when it
+ * may wrap onto `lines` lines on lines of `room` characters (a line of the widest card). Wrapping onto more than one,
+ * it breaks at the width of its own balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card
+ * for), so where an unchanged card's label breaks depends on the label alone, never on the width its graph's cards
+ * share; else, as before, at `fits`.
+ */
+export function cardLabelWrapRoom(label: string, room: number, fits: number, lines = 1): number {
+  return lines > 1 ? Math.min(fits, wrappedLabelRoom(label, room, lines)) : fits
+}
+
+/**
  * A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
  * read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
  */

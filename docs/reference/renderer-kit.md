@@ -437,6 +437,18 @@ whole length. Every graph card sizes its label by it, a revision's (`graphCardWi
 (`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
 the others.
 
+### `cardLabelWrapRoom`
+
+```ts
+cardLabelWrapRoom(label: string, room: number, fits: number, lines?: number): number
+```
+
+The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits`, when it
+may wrap onto `lines` lines on lines of `room` characters (a line of the widest card). Wrapping onto more than one,
+it breaks at the width of its own balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card
+for), so where an unchanged card's label breaks depends on the label alone, never on the width its graph's cards
+share; else, as before, at `fits`.
+
 ### `cardTextMetrics`
 
 ```ts

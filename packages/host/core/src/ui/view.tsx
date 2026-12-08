@@ -22,6 +22,12 @@ import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
 import {Notices} from './view/notices.js'
 
+/**
+ * The host's banner (`banner`), under the toolbar. Host chrome never shows without content: a banner that renders
+ * nothing (a component returning `null`) leaves this band empty, and an empty band takes no room (`:empty`), so its
+ * padding never shows as a strip of chrome between the toolbar and the stage.
+ */
+const bannerBand = 'ph-banner pj:shrink-0 pj:p-2 pj:empty:hidden'
 /** A notice under the toolbar: a band of the raised surface, edge to edge, ruled off below by a hairline. */
 const band = 'pj:shrink-0 pj:rounded-none pj:border-0 pj:border-b pj:border-divider pj:bg-surface-raised pj:py-2'
 /**
@@ -105,7 +111,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
         afterLabel={afterLabel}
         space={space}
       />
-      {Boolean(props.banner) && <div className="ph-banner pj:shrink-0 pj:p-2">{props.banner}</div>}
+      {Boolean(props.banner) && <div className={bannerBand}>{props.banner}</div>}
       {/* About this projection shows these visibly; they stay mounted for assistive technology and embedders. */}
       <p className="ph-active pj:sr-only" aria-live="polite">
         Showing: <strong data-active-view={view}>{active}</strong>

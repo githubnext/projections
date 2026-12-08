@@ -85,10 +85,18 @@ export function presenceWords(presence: SubjectPresence | undefined): {title: st
     : {title, text: `${described} at this revision, so there is nothing to show.`}
 }
 
-/** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */
-export function PresenceBanner({presence}: {presence: SubjectPresence | undefined}) {
+/**
+ * The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or `undefined`
+ * when there is nothing to say. Never an element that renders nothing: the view reserves room for any banner it is
+ * given, so an empty one would show as a band of chrome with nothing in it.
+ */
+export function presenceBanner(presence: SubjectPresence | undefined): ReactNode {
   const words = presenceWords(presence)
-  if (!words) return null
+  return words ? <PresenceBanner presence={presence} words={words} /> : undefined
+}
+
+/** The viewer's line itself, for the words `presenceWords` found. */
+function PresenceBanner({presence, words}: {presence: SubjectPresence | undefined; words: {title: string; text: string}}) {
   return (
     <Alert role="status" className="pi-presence pj:py-2" data-presence={presence?.change}>
       <Info className="pj:h-4 pj:w-4" />

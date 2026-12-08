@@ -2,7 +2,7 @@ import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'reac
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
 import {FailureCard, InvalidDefinitions} from './cards.js'
-import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresenceBanner, PresentedView} from './page.js'
+import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, presenceBanner, PresentedView} from './page.js'
 import {shownPresence} from './projection-status.js'
 import {refName, type RowState} from './revisions.js'
 
@@ -93,7 +93,7 @@ export function InspectorBody(props: InspectorBodyProps) {
   const failureCards = !viewer && failures.failedSides.length ? <FailureCards {...failures} /> : undefined
   // The viewer says when the change adds or removes what the projection describes, for the pair the view shows: its
   // notices name the files, so the viewer doesn't show them.
-  const banner = viewer ? <PresenceBanner presence={shownPresence(pair.subject)} /> : failureCards
+  const banner = viewer ? presenceBanner(shownPresence(pair.subject)) : failureCards
   return (
     <>
       <Problems {...props} />

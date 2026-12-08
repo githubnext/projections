@@ -23,6 +23,13 @@ import type {RendererDocuments, RendererEntry} from './registry.js'
 import {loadingLifecycle, paneLifecycle, paneStateOf} from './pane-lifecycle.js'
 
 /**
+ * What the frame host paints: the stage, the surface its frame and a kit renderer's document paint (components.css
+ * `.ph-frame`, the kit's `body`), so the host's edges, the gap above its status and its loading state are the surface
+ * the frame sits on, never a strip of another (the page's `color-bg`) where the frame doesn't cover it.
+ */
+export const frameHostSurface = 'var(--projections-color-surface-canvas, var(--projections-color-bg, transparent))'
+
+/**
  * What a `RendererPane` reports through `onState`: its frame's status (with the failure `message`), the renderer's
  * capabilities, steps and controls once it is ready, its last five reported errors and how many of its messages were
  * `rejected`.
@@ -300,7 +307,7 @@ export function RendererPane(props: RendererPaneProps) {
         display: 'grid',
         gap: 8,
         minWidth: 0,
-        background: 'var(--projections-color-bg, transparent)',
+        background: frameHostSurface,
         ...(fill ? {display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0} : {}),
         ...(props.bleed ? {marginInlineStart: -props.bleed.start, marginInlineEnd: -props.bleed.end} : {}),
       }}

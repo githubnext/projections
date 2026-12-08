@@ -19,6 +19,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::LazyLock;
 
+use super::Listing;
+
 const EXTRACTOR: &str = "django-schema";
 const MIGRATIONS: &str = "django-migrations";
 
@@ -42,15 +44,6 @@ fn uses_django(root: &Path, files: &[String]) -> bool {
         }
         manifest(file, name) && read(&project.join(file)).is_some_and(|text| word.is_match(&text))
     })
-}
-
-/// The project's files, as explore lists them: outside ignored directories and those `.gitattributes` marks
-/// (`files`); outside ignored directories and vendored ones, generated ones included (`subjects`); and every one
-/// (`every`). Each is sorted.
-pub(super) struct Listing<'a> {
-    pub(super) files: &'a [String],
-    pub(super) subjects: &'a [String],
-    pub(super) every: &'a [String],
 }
 
 /// Prepares a proposal for the project in the repository at `root`, whose files `listing` lists: a `django-schema`

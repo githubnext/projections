@@ -42,7 +42,7 @@ pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: 
 }
 
 /// Prepares the `nestjs-di` `definition` (the extractor `id`) for the project in the repository at `root`, whose
-/// `files` hold the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
+/// files `listing` lists, among them the detected modules `matched` (pattern, file): sets `inputs.entry` to the one file outside
 /// `src/main.ts` that calls `NestFactory`, and returns what the proposal needs. The `adopted` definition's own
 /// `inputs.module` or `inputs.entry`, when it has one, names the application instead, and its `inputs.snapshot` needs
 /// nothing installed. `None` for another extractor.
@@ -50,7 +50,7 @@ pub(super) fn prepare(
     definition: &mut Value,
     id: &str,
     root: &Path,
-    files: &[String],
+    listing: &super::Listing,
     matched: &[(&str, &String)],
     committed: &Committed,
     adopted: Option<&Value>,
@@ -58,6 +58,7 @@ pub(super) fn prepare(
     if id != EXTRACTOR {
         return None;
     }
+    let files = listing.files;
     let inputs = adopted.map(|adopted| &adopted["inputs"]);
     if inputs.is_some_and(|inputs| inputs.get("snapshot").is_some()) {
         return Some(Vec::new());
@@ -237,6 +238,15 @@ fn core_here(project: &Path, directory: &str, older: impl Fn((u32, u32)) -> bool
 mod tests {
     use super::*;
 
+    /// A listing of `files`, as explore lists them.
+    fn listing(files: &[String]) -> crate::explore::Listing<'_> {
+        crate::explore::Listing {
+            files,
+            subjects: files,
+            every: files,
+        }
+    }
+
     #[test]
     fn only_a_project_that_uses_nest_is_proposed() {
         let root = tempfile::tempdir().unwrap();
@@ -301,7 +311,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(root.path()),
             None,
@@ -331,7 +341,7 @@ mod tests {
                 &mut definition,
                 EXTRACTOR,
                 root.path(),
-                &files,
+                &listing(&files),
                 &matched,
                 &Committed::working_tree(root.path()),
                 None
@@ -352,7 +362,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(commit.path()),
             None,
@@ -374,7 +384,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(commit.path()),
             None,
@@ -396,7 +406,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(root.path()),
             None,
@@ -412,7 +422,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(root.path()),
             None,
@@ -432,7 +442,7 @@ mod tests {
                 &mut definition,
                 "spring-di",
                 root.path(),
-                &files,
+                &listing(&files),
                 &matched,
                 &Committed::working_tree(root.path()),
                 None
@@ -448,7 +458,7 @@ mod tests {
             &mut definition,
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &Committed::working_tree(root.path()),
             None,
@@ -496,7 +506,16 @@ mod tests {
         let template = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         let committed = Committed::working_tree(root.path());
         let mut definition = template.clone();
-        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched, &committed, None).unwrap();
+        let needs = prepare(
+            &mut definition,
+            EXTRACTOR,
+            root.path(),
+            &listing(&files),
+            &matched,
+            &committed,
+            None,
+        )
+        .unwrap();
         // Only the configuration: no TypeScript install at the root, which none would put there, and nothing about ES
         // modules, which load as they run.
         assert_eq!(
@@ -510,7 +529,7 @@ mod tests {
             &mut template.clone(),
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &committed,
             Some(&adopted),
@@ -518,7 +537,16 @@ mod tests {
         assert_eq!(needs.unwrap(), Vec::<Value>::new());
         // What its package lacks is a need, wherever the configuration points.
         std::fs::remove_dir_all(root.path().join("server/node_modules/typescript")).unwrap();
-        let needs = prepare(&mut template.clone(), EXTRACTOR, root.path(), &files, &matched, &committed, None).unwrap();
+        let needs = prepare(
+            &mut template.clone(),
+            EXTRACTOR,
+            root.path(),
+            &listing(&files),
+            &matched,
+            &committed,
+            None,
+        )
+        .unwrap();
         assert_eq!(needs.len(), 2, "{needs:?}");
         assert_eq!(
             needs[1]["message"],
@@ -529,7 +557,7 @@ mod tests {
             &mut template.clone(),
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &committed,
             Some(&module),
@@ -542,7 +570,7 @@ mod tests {
             &mut template.clone(),
             EXTRACTOR,
             root.path(),
-            &files,
+            &listing(&files),
             &matched,
             &committed,
             Some(&snapshot),

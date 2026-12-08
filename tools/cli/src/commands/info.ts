@@ -141,6 +141,7 @@ export function explainReport(root: string, target: string) {
   if (kind(/\.[cm]?[jt]sx?$/u)) checks.push(`${TOOLS} check --only format,lint,typecheck --affected`)
   if (kind(/\.(?:json|ya?ml|css|html)$/u)) checks.push(`${TOOLS} check --only format --affected`)
   if (kind(/\.rs$|Cargo\.toml$/u)) checks.push(`${TOOLS} check --only cargo-fmt,clippy --affected`)
+  if (kind(/\.go$|(?:^|\/)go\.mod$/u)) checks.push(`${TOOLS} check --only go --affected`)
   if (kind(/\.comparator(?:\.test)?\.ya?ml$/u) || kind(/\.md$/u)) checks.push(`${TOOLS} check --only comparators`)
   if (kind(/(?:^|\/)README\.md$/u)) checks.push(`${TOOLS} check --only readmes`)
   if (kind(/\.md$/u)) checks.push(`${TOOLS} check --only links`)
@@ -148,6 +149,7 @@ export function explainReport(root: string, target: string) {
   if (unit) {
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.kinds.includes('crate')) tests.push(`${TOOLS} test ${unit.path} --rust`)
+    if (unit.kinds.includes('go')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.scripts.includes('test:browser')) tests.push(`${TOOLS} test ${unit.path} --browser chromium-desktop`)
   }
   return {

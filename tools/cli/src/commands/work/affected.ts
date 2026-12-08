@@ -9,9 +9,10 @@ export function affectedReport(root: string, since?: string) {
     const unit = byPath.get(path)!
     return {path, kind: unit.kinds.join('+'), name: unit.names.join(', ')}
   }
-  const tests = [...change.changed, ...change.dependants].filter(
-    path => byPath.get(path)?.scripts.includes('test') === true || byPath.get(path)?.kinds.includes('crate') === true,
-  )
+  const tests = [...change.changed, ...change.dependants].filter(path => {
+    const unit = byPath.get(path)
+    return unit?.scripts.includes('test') === true || unit?.kinds.includes('crate') === true || unit?.kinds.includes('go') === true
+  })
   return {
     base: base
       ? {ref: base.ref, commit: base.commit.slice(0, 12), reason: base.reason}

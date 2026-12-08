@@ -46,6 +46,7 @@ export const generators: Generator[] = [
       'packages/cli/templates/SKILL.md',
       'packages/extractors/catalog/**',
       'packages/extractors/sdk/src/**',
+      'packages/extractors/sdk-go/extractor/**',
       'docs/setup/**',
       'tools/scripts/reference-docs.mjs',
       'tools/scripts/reference-docs/**',

@@ -79,7 +79,10 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-jobs'), '["./release-approval"]')
   // dist skips a publish job for a prerelease without it, and would announce the prerelease unapproved.
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
-  assert.equal(setting(toml, 'post-announce-jobs'), '["./schemas-pages", "./publish-schemas", "./publish-npm", "./move-major-tag"]')
+  assert.equal(
+    setting(toml, 'post-announce-jobs'),
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./tag-go-module", "./move-major-tag"]',
+  )
 })
 
 test('the generated workflow pins every action and announces only after every proof passes', async () => {
@@ -88,7 +91,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|tag-go-module|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -128,6 +131,27 @@ test('the generated workflow pins every action and announces only after every pr
   // The major version tag moves after the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-move-major-tag'].needs, ['plan', 'announce'])
   assert.deepEqual(release.jobs['custom-move-major-tag'].permissions, {contents: 'read'})
+  // The Go module's tag is created once the release is announced, with the workflow's token, which starts no workflow.
+  assert.deepEqual(release.jobs['custom-tag-go-module'].needs, ['plan', 'announce'])
+  assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write'})
+})
+
+test("a release tags the Go module with its version, under the module's directory, through the API", async () => {
+  const go = await workflow('tag-go-module.yml')
+  assert.deepEqual(go.permissions, {})
+  assert.equal(go.env.MODULE_DIRECTORY, 'packages/extractors/sdk-go')
+  assert.match(await read(`${go.env.MODULE_DIRECTORY}/go.mod`), new RegExp(`^module ${go.env.MODULE.replaceAll('.', '\\.')}$`, 'mu'))
+  const job = go.jobs.tag
+  assert.deepEqual(job.permissions, {contents: 'write'})
+  for (const step of job.steps) {
+    if (step.uses) assertLocked('tag-go-module.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const tag = job.steps.find(step => step.name === "Tag the module at the release's commit").run
+  // A pushed tag would start release.yml, whose trigger matches it; one the workflow's token creates starts nothing.
+  assert.match(tag, /gh api "repos\/\$REPOSITORY\/git\/refs" -f "ref=refs\/tags\/\$name" -f "sha=\$commit"/u)
+  assert.match(tag, /name="\$MODULE_DIRECTORY\/\$TAG"/u)
+  assert.doesNotMatch(tag, /git push|--force|PATCH/u, 'a version never moves')
 })
 
 test('custom release jobs pin actions, use least privilege and name each executable for gh', async () => {

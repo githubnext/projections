@@ -2266,6 +2266,86 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
 }
 
+/// A spring-di sweep of a Spring Boot application whose context can't reach its database (#676): every extraction
+/// fails with the helper's diagnosis, not with what the application logged before it, cut to its end, or the compiler
+/// warnings and notes the build wrote, which come after it (a synthetic JDK and Gradle wrapper write what the real
+/// ones do).
+#[test]
+#[cfg(unix)]
+fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = |path: &Path, script: &str| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let diagnosis = "com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). spring-di starts the application without its services: no Docker Compose, migrations or SQL scripts. Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.";
+    let jdk = tempfile::tempdir().unwrap();
+    executable(&jdk.path().join("bin/javac"), "#!/bin/sh\nexit 0\n");
+    executable(
+        &jdk.path().join("bin/java"),
+        &format!(
+            "#!/bin/sh\ncat >&2 <<'EOF'\n\
+             2026-12-08T10:00:00.000Z ERROR 1 --- [main] o.s.boot.SpringApplication : Application run failed\n\
+             org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'client'\nEOF\n\
+             i=0; while [ $i -lt 100 ]; do printf '\\tat com.example.Client.connect(Client.java:%s)\\n' $i >&2; i=$((i+1)); done\n\
+             cat >&2 <<'EOF'\nCaused by: java.net.ConnectException: Connection refused\n\n\
+             Projections.Spring failure:\n{diagnosis}\nEOF\nexit 1\n"
+        ),
+    );
+    let repo = repository(None);
+    let root = repo.path();
+    executable(
+        &root.join("gradlew"),
+        concat!(
+            "#!/bin/sh\n",
+            "for argument in \"$@\"; do\n",
+            "  case \"$argument\" in -Pprojections.output=*) printf '/deps/spring-boot.jar\\n/build/classes\\n' > \"${argument#*=}\" ;; esac\n",
+            "done\n",
+            "echo 'src/main/java/com/example/Client.java:31: warning: Not generating getKey(): A method with that name already exists' >&2\n",
+            "echo 'Note: Recompile with -Xlint:deprecation for details.' >&2\n",
+            "echo '2 warnings' >&2\n",
+        ),
+    );
+    fs::write(root.join("build.gradle"), "plugins { id 'java' }\n").unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/beans.json"),
+        serde_json::to_vec(&json!({"id": "beans", "extractor": "spring-di", "renderer": "dependency-injection",
+            "execution": {"environment": ["JAVA_HOME"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let source = root.join("src/main/java/com/example/App.java");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    for (number, message) in ["Start", "Change (#1)", "Change (#2)"].iter().enumerate() {
+        fs::write(&source, format!("package com.example;\n// {number}\nclass App {{}}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", message]);
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["explore", "--sweep", "--json", "--trust", "-p", "beans"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("JAVA_HOME", jdk.path())
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let reported = format!("Extractor spring-di: {diagnosis}");
+    assert_eq!(swept["cells"][0]["error"], reported, "{swept}");
+    assert_eq!(swept["cells"][0]["reason"], reported, "{swept}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!(
+            "Every extraction failed (2 of 2), so this sweep shows nothing. The first, beans: {reported}\n"
+        )),
+        "{stderr}"
+    );
+}
+
 /// A linear history of seven revisions, and two projections: `slow`, whose
 /// extractor outlives its timeout on the revisions `slow` marks (the oldest
 /// first), and `fast`, which never does. The second directory lists the slow

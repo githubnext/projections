@@ -98,7 +98,7 @@ adopted instead.
   `unknown`, `partial` or `failed` when it isn't judged) comes from how many
   swept changes it changed on, and two kinds of change count for less. A change
   a bot made (`[bot]` accounts, Renovate, Dependabot, release-notes and
-  changeset bots, listed in `packages/cli/src/sweep/bots.rs`) counts a quarter
+  changeset bots, listed in `packages/cli/src/sweep/bots/authors.rs`) counts a quarter
   as much. Its author decides: a commit's author or committer, or for a merge
   commit the merged pull request's author. A bump says little about the work a
   repository's people do, but it can still reshape a dependency graph, so it

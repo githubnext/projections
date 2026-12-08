@@ -1,13 +1,6 @@
-//! Which changes bots made. A sweep still extracts and compares them, but a
-//! bot change counts for less when a projection is ranked (see
-//! [`super::signal`]): dependency bumps, translation syncs and release-notes
-//! commits rarely show what a long-time maintainer would recognize as their
-//! codebase's own work.
-//!
-//! A change is a bot change when its author is a bot: for a squash or rebase
-//! merge (a commit), its author or its committer; for a merge commit, the
-//! author of the pull request it merged (the merged branch's head commit), not
-//! whoever merged it.
+//! The author rule: a bot is known by its name or email. GitHub Apps carry the
+//! `[bot]` suffix (`renovate[bot]`, `dependabot[bot]`, `github-actions[bot]`);
+//! [`BOT_AUTHORS`] lists the bots that commit under plain names.
 
 use crate::runtime::Runner;
 use std::{collections::HashMap, path::Path};
@@ -38,6 +31,20 @@ pub const BOT_AUTHORS: &[&str] = &[
     "bot@goreleaser.com",
 ];
 
+/// A commit's author or committer, as Git records them.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sweep) struct Person<'a> {
+    pub name: &'a str,
+    pub email: &'a str,
+}
+
+impl Person<'_> {
+    /// Whether this person is a bot ([`is_bot`]).
+    pub fn is_bot(self) -> bool {
+        is_bot(self.name, self.email)
+    }
+}
+
 /// Whether an author (or committer), by name and email, is a bot.
 pub fn is_bot(name: &str, email: &str) -> bool {
     let (name, email) = (name.trim().to_ascii_lowercase(), email.trim().to_ascii_lowercase());
@@ -49,20 +56,14 @@ pub fn is_bot(name: &str, email: &str) -> bool {
         .any(|bot| *bot == name || *bot == email || email.split_once('@').is_some_and(|(local, _)| local == *bot))
 }
 
-/// Who made a change, and whether a bot did: the author of the pull request a merge merged when Git knows it
-/// (`merged`, from [`authors`]), else the commit's author, or for a commit that isn't a merge (a squash or rebase
-/// merge) its author or its committer; a merge's committer is whoever merged it. `people` is the commit's author name
-/// and email, then its committer's.
-pub(super) fn author(merged: Option<&(String, String)>, merge: bool, people: &[&str]) -> (String, bool) {
-    if let Some((name, email)) = merged {
-        return (name.clone(), is_bot(name, email));
-    }
-    let committer = !merge && is_bot(people[2], people[3]);
-    (people[0].to_owned(), is_bot(people[0], people[1]) || committer)
+/// The author rule: whether the change's maker is a bot ([`Evidence::maker`]), or, for a squash or rebase merge (a
+/// commit), its committer is.
+pub(super) fn made_by_bot(evidence: &super::Evidence) -> bool {
+    evidence.maker().is_bot() || (!evidence.merge && evidence.committer.is_bot())
 }
 
 /// Each commit's author name and email; none when Git can't say.
-pub(super) fn authors(runner: &Runner, root: &Path, commits: &[&str]) -> HashMap<String, (String, String)> {
+pub(in crate::sweep) fn authors(runner: &Runner, root: &Path, commits: &[&str]) -> HashMap<String, (String, String)> {
     if commits.is_empty() {
         return HashMap::new();
     }
@@ -80,15 +81,24 @@ pub(super) fn authors(runner: &Runner, root: &Path, commits: &[&str]) -> HashMap
         .collect()
 }
 
-/// How many of a sweep's changes bots made, when any did: `7 of 20 changes were bot updates`, and what that means
-/// for the ranking.
-pub fn note(bots: usize, changes: usize) -> Option<String> {
-    (bots > 0).then(|| {
-        format!(
-            "{bots} of {changes} change{} {} bot update{} (Renovate, Dependabot, release bots), which count a quarter as much as other changes when ranking",
-            if changes == 1 { "" } else { "s" },
-            if bots == 1 { "was a" } else { "were" },
-            if bots == 1 { "" } else { "s" },
-        )
-    })
+#[cfg(test)]
+mod tests {
+    use super::is_bot;
+
+    #[test]
+    fn bots_are_told_by_name_or_email() {
+        assert!(is_bot("renovate[bot]", "29139614+renovate[bot]@users.noreply.github.com"));
+        assert!(is_bot("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"));
+        assert!(is_bot(
+            "github-actions[bot]",
+            "41898282+github-actions[bot]@users.noreply.github.com"
+        ));
+        assert!(is_bot("Renovate Bot", "bot@renovateapp.com"));
+        assert!(is_bot("semantic-release-bot", "semantic-release-bot@martynus.net"));
+        assert!(is_bot("Release", "release-please@example.com"));
+        // GitHub committing a squash merge, and people, aren't.
+        assert!(!is_bot("GitHub", "noreply@github.com"));
+        assert!(!is_bot("Claire", "claire@example.com"));
+        assert!(!is_bot("Robert", "bot.robert@example.com"));
+    }
 }

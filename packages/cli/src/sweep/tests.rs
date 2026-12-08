@@ -923,24 +923,6 @@ fn a_projection_that_changed_only_versions_is_quiet() {
 }
 
 #[test]
-fn bots_are_told_by_name_or_email() {
-    use super::bots::is_bot;
-    assert!(is_bot("renovate[bot]", "29139614+renovate[bot]@users.noreply.github.com"));
-    assert!(is_bot("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"));
-    assert!(is_bot(
-        "github-actions[bot]",
-        "41898282+github-actions[bot]@users.noreply.github.com"
-    ));
-    assert!(is_bot("Renovate Bot", "bot@renovateapp.com"));
-    assert!(is_bot("semantic-release-bot", "semantic-release-bot@martynus.net"));
-    assert!(is_bot("Release", "release-please@example.com"));
-    // GitHub committing a squash merge, and people, aren't.
-    assert!(!is_bot("GitHub", "noreply@github.com"));
-    assert!(!is_bot("Claire", "claire@example.com"));
-    assert!(!is_bot("Robert", "bot.robert@example.com"));
-}
-
-#[test]
 fn bot_changes_count_a_quarter_in_a_ranking() {
     use super::signal::{Signal, tally};
     // `human` and `bot` changes, the first `human_changed` and `bot_changed` of each changed.

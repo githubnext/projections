@@ -76,6 +76,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "GenericHost/GenericHost.csproj",
         "WebHost/WebHost.csproj",
         "MinimalHost/MinimalHost.csproj",
+        "TelemetryHost/TelemetryHost.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -92,9 +93,13 @@ fn native_dotnet_host_and_design_time_conventions() {
             values.insert(name.to_owned(), value);
         }
     }
-    let host = runner.clone().with_variables(values);
+    let host = runner.clone().with_variables(values.clone());
+    // Telemetry runs the helper on the oldest installed runtime it supports (CI's .NET 8), so the packages that
+    // TelemetryHost carries are newer than the runtime's copies whichever later runtimes are installed.
+    values.insert("DOTNET_ROLL_FORWARD".to_owned(), "Major".to_owned());
+    let oldest = runner.clone().with_variables(values);
     // Only the project: no assembly, factory or adapter.
-    let collect = |id: &str, project: &str, options: Value| {
+    let collect_with = |runner: &Runner, id: &str, project: &str, options: Value| {
         let mut inputs = json!({"project":project,"dotnet":dotnet});
         for (key, value) in options.as_object().unwrap() {
             inputs[key] = value.clone();
@@ -104,8 +109,9 @@ fn native_dotnet_host_and_design_time_conventions() {
             inputs,
             json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
         );
-        extractors::collect(root, &d, &host)
+        extractors::collect(root, &d, runner)
     };
+    let collect = |id: &str, project: &str, options: Value| collect_with(&host, id, project, options);
     let services = |state: &Value| {
         items(state, "entities")
             .iter()
@@ -209,6 +215,42 @@ fn native_dotnet_host_and_design_time_conventions() {
         assert_eq!(column["data"]["databaseType"], column["data"]["type"], "{column}");
     }
     never_started("MinimalHost");
+
+    // OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, newer than the runtime's: the application's
+    // own copy loads, as it does when the application runs, and its host events still stop it.
+    let telemetry = |id: &str, options: Value| collect_with(&oldest, id, "TelemetryHost/TelemetryHost.csproj", options);
+    let traced = services(&telemetry("dotnet-di", json!({})).unwrap());
+    for service in ["TelemetryHost.IGreeter", "OpenTelemetry.Trace.TracerProvider"] {
+        assert!(traced.contains(service), "{service} in {traced:?}");
+    }
+    assert_eq!(tables(&telemetry("efcore-schema", json!({})).unwrap()), ["spans"]);
+    never_started("TelemetryHost");
+    // An explicit adapter's JsonElement is the application's System.Text.Json 11: the request reaches it.
+    let adapted = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Adapter","factoryMethod":"Services","greeter":"registered"}),
+    )
+    .unwrap();
+    assert_eq!(services(&adapted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The runtime's System.Net.Http.Json binds the application's System.Text.Json 11, which it depends on, so the
+    // adapter's JsonSerializerOptions reach its JsonContent.Create.
+    let posted = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Adapter","factoryMethod":"Posted","greeter":"registered"}),
+    )
+    .unwrap();
+    assert_eq!(services(&posted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The helper writes its failure's summary after the stack trace, so the summary survives a long trace, and the
+    // error leads with it.
+    let failed = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Missing","factoryMethod":"Services"}),
+    )
+    .unwrap_err();
+    let failed = format!("{failed:#}");
+    let summary = failed.find("System.TypeLoadException").unwrap_or_else(|| panic!("{failed}"));
+    let trace = failed.find("   at ").unwrap_or_else(|| panic!("{failed}"));
+    assert!(summary < trace, "{failed}");
 
     // An explicit factory still overrides the conventions.
     let error = collect(

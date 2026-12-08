@@ -5,7 +5,7 @@ import type {PageView} from '../current-view/types.js'
 import type {FolderModel} from '../folder-model.js'
 import {InspectorPanel} from '../panels/inspector-panel.js'
 import {ProjectionTab} from '../panels/projection-tab.js'
-import {pairLabel, type Pair} from '../projections/pairs.js'
+import {pairLabel, type RevisionPair} from '../projections/pairs.js'
 import type {Sidebar} from '../sidebar.js'
 import {sleep, toolFolder} from './folders.js'
 import type {ToolInput} from './types.js'
@@ -13,7 +13,7 @@ import type {ToolInput} from './types.js'
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
 /** The choice or pair `open_projection` asks for, checked against the folder: a choice that doesn't apply is refused. */
-function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}; pair?: Pair} {
+function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}; pair?: RevisionPair} {
   const before = text(input.before)
   const after = text(input.after) ?? (before ? 'working-tree' : undefined)
   const chosen = typeof input.choice === 'string' ? {id: input.choice} : undefined
@@ -25,7 +25,11 @@ function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}
     const reason = unavailableReason(chosen, model.facts())
     if (reason) throw new Error(`${model.describe(chosen, undefined).name} doesn't apply here: ${reason}`)
   }
-  const pair: Pair | undefined = after ? {...(before ? {before} : {}), after} : chosen ? resolveChoice(chosen, model.facts()) : undefined
+  const pair: RevisionPair | undefined = after
+    ? {...(before ? {before} : {}), after}
+    : chosen
+      ? resolveChoice(chosen, model.facts())
+      : undefined
   return {...(chosen ? {chosen} : {}), ...(pair ? {pair} : {})}
 }
 

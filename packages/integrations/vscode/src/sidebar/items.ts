@@ -1,16 +1,16 @@
 import * as vscode from 'vscode'
 import {rowUri} from '../decorations.js'
 import type {FolderModel} from '../folder-model.js'
-import {candidateReason, type Candidate, type InvalidDefinition, type ProjectionDefinition} from '../projections/definitions.js'
+import {candidateReason, type Proposal, type InvalidDefinition, type Definition} from '../projections/definitions.js'
 import {rendererIcon} from '../projections/rows.js'
 import {rowDescription, rowStatus} from '../row-status.js'
 
 export type Node =
   | {kind: 'folder'; model: FolderModel}
-  | {kind: 'projection'; model: FolderModel; definition: ProjectionDefinition}
+  | {kind: 'projection'; model: FolderModel; definition: Definition}
   | {kind: 'invalid'; model: FolderModel; invalid: InvalidDefinition}
   | {kind: 'problem'; model: FolderModel; invalid: InvalidDefinition; index: number}
-  | {kind: 'candidate'; model: FolderModel; candidate: Candidate}
+  | {kind: 'candidate'; model: FolderModel; candidate: Proposal}
   | {kind: 'message'; label: string; icon: string}
 
 type Of<Kind extends Node['kind']> = Extract<Node, {kind: Kind}>
@@ -87,7 +87,7 @@ function invalidItem(node: Of<'invalid'>): vscode.TreeItem {
 function problemItem(node: Of<'problem'>): vscode.TreeItem {
   const diagnostic = node.invalid.diagnostics[node.index]!
   const item = new vscode.TreeItem(diagnostic.message, vscode.TreeItemCollapsibleState.None)
-  item.description = diagnostic.location ? `${diagnostic.location.path}:${diagnostic.location.line}` : node.invalid.path
+  item.description = `${diagnostic.location.path}:${diagnostic.location.line}`
   item.iconPath = new vscode.ThemeIcon('error', new vscode.ThemeColor('problemsErrorIcon.foreground'))
   item.tooltip = diagnostic.message
   item.command = {

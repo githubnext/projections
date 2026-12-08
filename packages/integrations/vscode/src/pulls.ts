@@ -2,7 +2,7 @@
  * Pull requests for the Pull request… choice: listed with the GitHub CLI (`gh`), and compared locally from the pull
  * request's merge base with its base branch to its head commit (fetched from `origin` when it isn't here yet).
  */
-import type {Pair} from './projections/pairs.js'
+import type {RevisionPair} from './projections/pairs.js'
 import {execFileOutput as run} from './exec.ts'
 
 export interface PullRequest {
@@ -104,7 +104,7 @@ async function hasCommit(cwd: string, commit: string): Promise<boolean> {
  * its head commit → that commit. The head is fetched from `origin` (`refs/pull/<n>/head`, into no local ref) when it
  * isn't here.
  */
-export async function pullRequestPair(cwd: string, pull: PullRequest): Promise<Pair> {
+export async function pullRequestPair(cwd: string, pull: PullRequest): Promise<RevisionPair> {
   const env = {...process.env, GIT_TERMINAL_PROMPT: '0'}
   if (!(await hasCommit(cwd, pull.headRefOid))) {
     await run('git', ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `refs/pull/${pull.number}/head`], {

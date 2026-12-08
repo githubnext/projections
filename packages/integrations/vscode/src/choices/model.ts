@@ -7,7 +7,7 @@
  * specifiers, which Node loads from source.
  */
 
-import {type Pair, type SuggestedPair, samePair} from '../projections/pairs.ts'
+import {type RevisionPair, type SuggestedPair, samePair} from '../projections/pairs.ts'
 
 /**
  * A choice: its identity (`now`, `uncommitted`, `branch`, `pr:<n>`, `last-commit`, `release`, `bookmark:<id>`,
@@ -17,7 +17,7 @@ import {type Pair, type SuggestedPair, samePair} from '../projections/pairs.ts'
  */
 export interface Choice {
   id: string
-  pair?: Pair
+  pair?: RevisionPair
   /** A pull request's `#12 Fix the login`, or a found pair's commit subject. */
   title?: string
 }
@@ -42,12 +42,12 @@ export interface RepositoryFacts {
 }
 
 /** A pair choice's identity, `pair:<before>..<after>`, for a recent commit chosen in the Viewing view. */
-export function pairChoiceId(pair: Pair): string {
+export function pairChoiceId(pair: RevisionPair): string {
   return `pair:${pair.before ?? ''}..${pair.after}`
 }
 
 /** The pair a `pair:<before>..<after>` identity names. */
-export const pairOf = (id: string): Pair | undefined => {
+export const pairOf = (id: string): RevisionPair | undefined => {
   if (!id.startsWith('pair:') || /[\n\r\u2028\u2029]/u.test(id)) return undefined
   const names = id.slice('pair:'.length)
   // The last `..` that leaves a nonempty after.
@@ -72,7 +72,7 @@ export function isChoice(value: unknown): value is Choice {
     /^pr:\d+$/u.test(choice.id) ||
     /^bookmark:.+$/u.test(choice.id) ||
     pairOf(choice.id) !== undefined
-  const pair = choice.pair as Partial<Pair> | undefined
+  const pair = choice.pair as Partial<RevisionPair> | undefined
   const pairOk = pair === undefined || (typeof pair.after === 'string' && (pair.before === undefined || typeof pair.before === 'string'))
   return known && pairOk && (choice.id === 'custom' || choice.id.startsWith('pr:') ? Boolean(pair) : true)
 }

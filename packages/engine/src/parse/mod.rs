@@ -20,4 +20,5 @@ pub use api::{
     semantic, validate_comparison, vary,
 };
 pub(crate) use fields::{choice, object};
+pub use json::DeferredJson;
 pub use request::{diagnostic_response, handle};

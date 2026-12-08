@@ -23,7 +23,7 @@ abi = []
 [dependencies]
 projections-engine-verified = { path = "verified" }
 serde = "1.0"
-serde_json = { version = "1.0", features = ["float_roundtrip"] }
+serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
 serde_jcs = "0.2"
 sha2 = "0.10"
 

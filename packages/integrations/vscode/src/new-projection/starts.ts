@@ -8,7 +8,7 @@ import {
   type DefinitionDirectory,
   type Plan,
 } from '../new-projection-model.js'
-import {type Candidate, byTitle} from '../projections/definitions.js'
+import {type Proposal, byTitle} from '../projections/definitions.js'
 import {askAgent, builtins, create, name, pickExtractor, pickLanguage} from './steps.js'
 import {title, type Wizard} from './wizard.js'
 
@@ -19,12 +19,12 @@ export interface Target {
 }
 
 /** From a suggestion: a built-in projection that applies here. */
-export async function fromSuggestion(wizard: Wizard, {folder, directory}: Target, suggestions: readonly Candidate[]) {
+export async function fromSuggestion(wizard: Wizard, {folder, directory}: Target, suggestions: readonly Proposal[]) {
   const chosen = await wizard.host.pick(
     suggestions.map(candidate => ({
       label: candidate.title,
       description: candidate.id,
-      detail: `${candidate.description ?? ''}${candidate.requiresTrust ? ' · Runs repository code' : ''}`.replace(/^ · /u, ''),
+      detail: `${candidate.description}${candidate.requiresTrust ? ' · Runs repository code' : ''}`.replace(/^ · /u, ''),
       candidate,
     })),
     {title: `${title}: suggestion`, placeHolder: 'A built-in projection that applies here', matchOnDescription: true},

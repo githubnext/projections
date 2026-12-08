@@ -1,6 +1,6 @@
+import type {Sweep} from '@githubnext/projections-schemas/runner'
 import type * as vscode from 'vscode'
 import type {ViewingRow} from '../choices/viewing-rows.js'
-import type {DevelopCell, DevelopChange} from '../develop-model.js'
 import type {FolderModel} from '../folder-model.js'
 
 export interface ViewingHost {
@@ -11,14 +11,6 @@ export interface ViewingHost {
   resolveCommits: (cwd: string, refs: string[]) => Promise<(string | undefined)[]>
   /** The open pull request of the folder's current branch, if `gh` says there is one. */
   pullRequest: (folder: vscode.WorkspaceFolder, branch: string) => Promise<number | undefined>
-}
-
-export interface Sweep {
-  id: string
-  status: string
-  changes: DevelopChange[]
-  cells: DevelopCell[]
-  projections?: {status?: string}[]
 }
 
 /** A folder's run over the recent commits, its thumbnails and the rows removed from view. */

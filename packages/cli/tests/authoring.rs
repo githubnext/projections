@@ -1755,16 +1755,14 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
-    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
-    // only the changes it sweeps.
+    // A wider range: the second sweep kept its result for #8 beside the first's for #7, so adopt sweeps nothing.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    let progress: Vec<&str> = stderr.lines().filter(|line| line.starts_with("Swept ")).collect();
-    assert_eq!(progress, ["Swept 1 of 1 change"], "{stderr}");
-    let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
-    assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
-    assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
+    assert!(!stderr.contains("Swept "), "{stderr}");
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -1813,6 +1811,121 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+}
+
+#[test]
+fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    fs::write(root.join("Cargo.toml"), manifest).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Cargo can't read the manifest #7 leaves, so #7 and #8 fail; #9 changes no dependency.
+    merge(root, "break", 7, "Break the manifest", || {
+        fs::write(root.join("Cargo.toml"), "[package\n").unwrap()
+    });
+    merge(root, "fix", 8, "Fix the manifest", || {
+        fs::write(root.join("Cargo.toml"), manifest).unwrap()
+    });
+    merge(root, "comment", 9, "Comment the manifest", || {
+        fs::write(root.join("Cargo.toml"), format!("# The probe crate\n{manifest}")).unwrap()
+    });
+    let cargo = std::path::PathBuf::from(std::env::var("CARGO").unwrap());
+    let path = std::env::join_paths(
+        std::iter::once(cargo.parent().unwrap().to_path_buf()).chain(std::env::split_paths(&std::env::var("PATH").unwrap())),
+    )
+    .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("cargo-dependencies has no bookmarks: it failed on 2 of "), "{notes}");
+    assert!(notes.contains("), and showed no change on the other 1"), "{notes}");
+    assert!(!notes.contains("showed no change in"), "{notes}");
+}
+
+#[test]
+#[cfg(unix)]
+fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    // Each change adds a local crate as a dependency, so Cargo needs no network.
+    let manifest = |dependencies: &[&str]| {
+        let mut text = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n".to_owned();
+        for name in dependencies {
+            text.push_str(&format!("{name} = {{ path = \"{name}\" }}\n"));
+        }
+        text
+    };
+    let add = |dependencies: &[&str]| {
+        let name = dependencies.last().unwrap();
+        fs::create_dir_all(root.join(name).join("src")).unwrap();
+        fs::write(root.join(name).join("src/lib.rs"), "").unwrap();
+        fs::write(
+            root.join(name).join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"),
+        )
+        .unwrap();
+        fs::write(root.join("Cargo.toml"), manifest(dependencies)).unwrap();
+    };
+    fs::write(root.join("Cargo.toml"), manifest(&[])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 7, "Add one", || add(&["one"]));
+    merge(root, "two", 8, "Add two", || add(&["one", "two"]));
+    // cargo-dependencies runs Cargo, so it is environmental: a `cargo` first on PATH counts its runs.
+    let cache = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("runs.log");
+    let cargo = bin.path().join("cargo");
+    fs::write(
+        &cargo,
+        format!(
+            "#!/bin/sh\necho run >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            std::env::var("CARGO").unwrap()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .env("PATH", &path)
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "--trust", "-p", "cargo-dependencies"]));
+    let swept = runs();
+    assert!(swept > 0, "the sweep ran Cargo");
+    // Its kept results aren't reused, but the sweep's extractions are: adopt extracts nothing again.
+    let output = run(&["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(runs(), swept, "{stderr}");
+    assert!(
+        stderr.contains("extracting only what wasn't cached in this same environment"),
+        "{stderr}"
+    );
+    assert!(adopted["bookmarked"].to_string().contains("cargo-dependencies-pr-"), "{adopted}");
 }
 
 #[test]
@@ -3347,6 +3460,42 @@ fn an_interrupted_sweep_concludes_nothing() {
     assert!(interrupted.is_match(&stderr), "{stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(!stdout.contains("Swept 5 recent changes") && !stdout.contains("quiet"), "{stdout}");
+}
+
+/// A sweep stopped partway, or one of another projection, doesn't change the range adopt looks for a projection's
+/// bookmarks across: that of the latest sweep that concluded with it.
+#[test]
+#[cfg(unix)]
+fn adopt_looks_across_the_range_of_the_latest_sweep_that_concluded_with_its_projection() {
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("sleep 1; printf '%s' '{extraction}'");
+    let repo = scripted_repository(&[("slow", &script)], 0, None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut schema = "model User {\n  id Int @id\n}\n".to_owned();
+    for number in 1..=6 {
+        schema.push_str(&format!("model M{number} {{\n  id Int @id\n}}\n"));
+        fs::write(root.join("prisma/schema.prisma"), &schema).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add M{number} (#{number})")]);
+    }
+    succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]));
+    let adopt = || -> Value { serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap() };
+    let before = adopt();
+    // A sweep of another projection across 5 changes, stopped after the first.
+    let output = signalled_midway(
+        root,
+        &["explore", "--sweep", "--trust", "--concurrency", "1", "--last", "5", "-p", "slow"],
+        libc::SIGINT,
+    );
+    assert_eq!(output.status.code(), Some(130), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(adopt(), before);
+    // Concluded, it is the latest sweep of slow, not of prisma-schema.
+    succeed(cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "slow"]));
+    let after = adopt();
+    assert!(!after["notes"].to_string().contains("--last"), "{after}");
+    assert_eq!(after, before);
 }
 
 /// A workflow with `jobs`, each one step.

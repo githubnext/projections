@@ -44,7 +44,9 @@ internal static class Program
         }
         catch (Exception error)
         {
-            await Console.Error.WriteLineAsync(error.ToString());
+            // The summary comes last: the extractor keeps only the end of a long stderr, so the failure's type and
+            // message survive however long its stack trace is, and it shows them first.
+            await Console.Error.WriteLineAsync($"{Constants.TraceMarker}\n{error}\n{Constants.FailureMarker}\n{Failure.Describe(error)}");
             return 1;
         }
     }

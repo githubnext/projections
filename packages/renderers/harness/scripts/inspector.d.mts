@@ -1,2 +1,3 @@
 export declare const cli: string
-export declare function inspectorArguments(): {fixtures: string[]; bundles: string[]; unbuilt: string[]}
+export declare const stressScenarios: ReadonlySet<string>
+export declare function inspectorArguments(root?: string): {fixtures: string[]; bundles: string[]; unbuilt: string[]}

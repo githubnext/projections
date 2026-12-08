@@ -202,6 +202,39 @@ pub(super) fn bookmark_change(root: &Path, highlights: &[Highlight]) -> Result<(
     Ok((change, bookmarked))
 }
 
+/// Why `id` got no bookmarks from `found`, its highlights from `cells` (its own cells, on `span`, the changes it was
+/// swept on, in words), when it got none: the note adopt prints. A failed cell is never counted as no change: a sweep
+/// whose cells all failed says so with the first failure's reason, one where some failed says how many and why, and only
+/// one with none failed says it moved only versions or showed no change. It counts every cell, those outside the
+/// projection's relevance hints too, so it names no signal, which leaves those out. `changes` is how many changes adopt
+/// looked in.
+pub fn unbookmarked(id: &str, span: &str, changes: usize, cells: &[&Value], found: &Highlights) -> Option<String> {
+    if !found.found.is_empty() {
+        return None;
+    }
+    if !found.skipped.is_empty() {
+        return Some(format!("{id} has no bookmarks: every change it showed was too large to read"));
+    }
+    let failed: Vec<&&Value> = cells.iter().filter(|cell| cell["status"] == "failed").collect();
+    if let Some(first) = failed.first() {
+        let reason = sweep::failure_reason(first);
+        if failed.len() == cells.len() {
+            return Some(format!("{id} has no bookmarks: it failed on every one of {span}: {reason}"));
+        }
+        return Some(format!(
+            "{id} has no bookmarks: it failed on {} of {span} ({reason}), and showed no change on the other {}",
+            failed.len(),
+            cells.len() - failed.len()
+        ));
+    }
+    if cells.iter().any(|cell| cell["versionOnly"] == true) {
+        return Some(format!(
+            "{id} only moved versions in the last {changes} changes (a dependency or action bump), so nothing was bookmarked"
+        ));
+    }
+    Some(format!("{id} showed no change in {span}, so nothing was bookmarked"))
+}
+
 /// Why Git ignores the bookmarks file, when it does (an untracked file a `.gitignore` rule matches, such as `.*`): the
 /// rule, what that means and how to fix it. Then the file isn't committed, and `bookmark list`, `bookmark run` and
 /// `view show`, which read the working tree through Git, don't find its bookmarks.

@@ -37,6 +37,8 @@ struct Fake {
     /// Whether the project is Windows-only: its build without EnableWindowsTargeting fails with NETSDK1100, and with
     /// it writes this failure, if any.
     windows: Option<Option<String>>,
+    /// What the helper writes to stderr when it fails.
+    failed_helper: Option<String>,
 }
 
 impl Fake {
@@ -51,6 +53,7 @@ impl Fake {
             msbuild: "17.11.48.46605",
             failed_build: None,
             windows: None,
+            failed_helper: None,
         }
     }
 
@@ -71,6 +74,7 @@ impl Fake {
         let repository_packages = self.repository_packages.clone();
         let failed_build = self.failed_build.clone();
         let windows = self.windows.clone();
+        let failed_helper = self.failed_helper.clone();
         testing::trusted(root, definition)
             .with_environment(self.user.clone())
             .with_helpers(move || Ok(assets.clone()))
@@ -134,6 +138,14 @@ impl Fake {
                             }
                             None => results.into(),
                         }
+                    }
+                    _ if failed_helper.is_some() => {
+                        return Err(Failure {
+                            message: format!("{} exited with exit status: 1", argv[0]),
+                            stdout: Vec::new(),
+                            stderr: failed_helper.clone().unwrap().into_bytes(),
+                        }
+                        .into());
                     }
                     _ => r#"{"protocolVersion":0,"schema":"api/v0","entities":[],"relationships":[],"metadata":{}}"#.into(),
                 };
@@ -263,6 +275,53 @@ fn composition_needs_only_the_project_and_pairs_factory_inputs() {
         collect(json!({"factoryType":"App.Adapter","factoryMethod":"Services"})).unwrap_err()
     );
     assert!(error.contains("inputs.assembly"), "{error}");
+}
+
+#[test]
+fn a_failed_helper_leads_with_its_exception_whatever_came_before_and_after_it() {
+    let fixture = installed("helper-failure");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let requested = "System.Diagnostics.DiagnosticSource, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51";
+    let summary = format!(
+        "System.TypeInitializationException: The type initializer for 'OpenTelemetry.Sdk' threw an exception.\n\
+         Caused by System.IO.FileLoadException: Could not load file or assembly '{requested}'.\n\
+         Requested assembly: {requested}"
+    );
+    let trace = "   at Projections.Dotnet.Hosting.RunEntryPoint(Assembly application, String[] args)\n".repeat(80);
+    let logs = "info: Microsoft.Hosting.Lifetime[0] The application wrote this while starting.\n".repeat(60);
+    fake.failed_helper = Some(format!(
+        "{logs}Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n"
+    ));
+    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    assert!(error.contains(&summary), "{error}");
+    assert!(
+        error.contains("Hosting.RunEntryPoint"),
+        "as much of the trace as fits follows: {error}"
+    );
+    assert!(!error.contains("The application wrote this"), "{error}");
+    assert!(error.contains("more lines of output omitted"), "{error}");
+}
+
+#[test]
+fn a_failed_helpers_summary_survives_a_trace_longer_than_the_stderr_kept() {
+    let fixture = installed("helper-failure");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let summary = "System.AggregateException: One or more errors occurred.\n\
+                   Caused by System.InvalidOperationException: The application's factory failed.";
+    let frame = "   at Projections.Dotnet.Composition.Collect(String extractor, String root)\n";
+    let trace = frame.repeat(2 * projections_extractor_sdk::MAX_STDERR / frame.len());
+    let written = format!("Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n");
+    // What the extractor SDK keeps of the helper's stderr: its end.
+    let kept = &written[written.len() - projections_extractor_sdk::MAX_STDERR..];
+    assert!(!kept.contains("Projections.Dotnet trace:"), "the trace cuts its own marker");
+    fake.failed_helper = Some(kept.to_owned());
+    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let shown = error.find(summary).unwrap_or_else(|| panic!("the summary leads: {error}"));
+    assert!(
+        error[shown..].contains("Composition.Collect"),
+        "as much of the trace as fits follows: {error}"
+    );
+    assert!(error.contains("more lines of output omitted"), "{error}");
 }
 
 /// The build's NUGET_PACKAGES, if any, and whether NuGet was asked about the repository.

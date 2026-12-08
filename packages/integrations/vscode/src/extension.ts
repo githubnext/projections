@@ -202,8 +202,8 @@ export function activate(context: vscode.ExtensionContext) {
       const relative = relativePath(path)
       if (!folder || !relative) return
       const diagnostic = sidebar.model(folder).invalid.find(item => item.path === path)?.diagnostics[index ?? 0]
-      const line = Math.max(0, (diagnostic?.location?.line ?? 1) - 1)
-      const column = Math.max(0, (diagnostic?.location?.column ?? 1) - 1)
+      const line = Math.max(0, (diagnostic?.location.line ?? 1) - 1)
+      const column = Math.max(0, (diagnostic?.location.column ?? 1) - 1)
       await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, ...relative.split('/')), {
         selection: new vscode.Range(line, column, line, column),
       })

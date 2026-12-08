@@ -5,7 +5,7 @@ use std::fs;
 use projections_cli::artifact;
 use serde_json::json;
 
-use crate::common::Fixture;
+use crate::{common::Fixture, conformance::conforms};
 
 #[tokio::test]
 async fn the_service_lists_definitions_and_revisions_and_serves_no_page() {
@@ -31,6 +31,7 @@ async fn the_service_lists_definitions_and_revisions_and_serves_no_page() {
     assert_eq!(fixture.get("/inspector/engine/engine.wasm").await.status, 200);
     let definitions = fixture.request("GET", "/api/definitions", fixture.auth(), b"").await;
     assert_eq!(definitions.status, 200, "{}", definitions.text());
+    conforms("definitions", &definitions.json());
     assert_eq!(definitions.json()["executionAuthorized"], false);
     assert!(
         definitions.json()["definitions"]
@@ -91,6 +92,7 @@ async fn offline_review_cannot_execute_or_touch_missing_repository() {
     let document = fixture.request("GET", "/api/document", fixture.auth(), b"").await.json();
     assert_eq!(document["document"]["format"], "offline-fixture");
     let definitions = fixture.request("GET", "/api/definitions", fixture.auth(), b"").await.json();
+    conforms("definitions", &definitions);
     assert_eq!(definitions["definitions"], json!([]));
     assert_eq!(definitions["executionAuthorized"], false);
     assert_eq!(
@@ -150,6 +152,7 @@ async fn comparators_revisions_renderers_and_definition_selection() {
         assert_eq!(own["rules"], artifact::base64(rules.as_bytes()));
         assert!(own["digest"].as_str().unwrap().starts_with("sha256:"));
         let listed = fixture.get("/api/definitions").await.json();
+        conforms("definitions", &listed);
         assert_eq!(listed["rules"], json!(["tools/order.comparator.yaml"]));
         let by_path = fixture.get("/api/comparator?rules=tools/order.comparator.yaml").await.json();
         assert_eq!(by_path, own);

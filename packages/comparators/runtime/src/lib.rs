@@ -63,6 +63,18 @@ pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_INPUT_BYTES: usize = 320 * 1024 * 1024;
 /// The most linear memory [`Limits::for_input`] grants: a 32-bit module's 4 GiB.
 pub const MAX_MEMORY_BYTES: usize = 4 * 1024 * 1024 * 1024;
+/// Linear memory [`Limits::memory_for_input`] grants per byte of input.
+///
+/// A comparator holds an extraction's parsed JSON and its typed model, both
+/// trees of small allocations, so its memory follows the number of items as
+/// well as the bytes. The default comparator peaks at about 8 times the input
+/// for a large Go module's public API (about 20,000 declarations and as many
+/// relationships a side, 31 MB) and at most about 15 times for minimal items
+/// in the numbers the Engine allows (up to 250,000 entities and 500,000
+/// relationships a side). This rate leaves room over both. The item counts
+/// are capped, so a larger input has larger items and needs less per byte,
+/// and the 4 GiB cap covers the largest input.
+pub const MEMORY_PER_INPUT_BYTE: usize = 24;
 /// The largest output [`Limits::for_input`] admits.
 pub const MAX_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 /// Maximum elements per table. Tables are host-allocated, so they are bounded too.
@@ -133,22 +145,33 @@ impl Limits {
         }
     }
 
-    /// These limits for an input of `bytes`: unchanged when it fits them;
-    /// otherwise, up to [`MAX_INPUT_BYTES`], fuel and output grow in proportion
-    /// to how many times over the input limit it is, and memory to twelve times
-    /// the input, so a large extraction's comparison runs, with memory capped at
-    /// [`MAX_MEMORY_BYTES`] and output at [`MAX_OUTPUT_BYTES`].
+    /// These limits for an input of `bytes`, so a large extraction's
+    /// comparison runs. Memory follows the input at every size
+    /// ([`Limits::memory_for_input`]). An input over the input limit, up to
+    /// [`MAX_INPUT_BYTES`], also grows fuel and output in proportion to how
+    /// many times over it is, with output capped at [`MAX_OUTPUT_BYTES`]; an
+    /// input within it keeps them, which is never less per byte.
     pub fn for_input(self, bytes: usize) -> Self {
+        let max_memory_bytes = self.memory_for_input(bytes);
         if bytes <= self.max_input_bytes || self.max_input_bytes == 0 {
-            return self;
+            return Self { max_memory_bytes, ..self };
         }
         let scale = bytes.div_ceil(self.max_input_bytes);
         Self {
             fuel: self.fuel.saturating_mul(scale as u64),
-            max_memory_bytes: self.max_memory_bytes.max(bytes.saturating_mul(12)).min(MAX_MEMORY_BYTES),
+            max_memory_bytes,
             max_input_bytes: MAX_INPUT_BYTES,
             max_output_bytes: self.max_output_bytes.saturating_mul(scale).min(MAX_OUTPUT_BYTES),
         }
+    }
+
+    /// The memory limit for an input of `bytes`: [`MEMORY_PER_INPUT_BYTE`] for
+    /// every byte, up to [`MAX_MEMORY_BYTES`], and never less than these
+    /// limits' own. It grows continuously with the input, so no input size
+    /// gets less memory per byte than a slightly larger one.
+    pub fn memory_for_input(self, bytes: usize) -> usize {
+        let needed = bytes.saturating_mul(MEMORY_PER_INPUT_BYTE).min(MAX_MEMORY_BYTES);
+        self.max_memory_bytes.max(needed)
     }
 }
 

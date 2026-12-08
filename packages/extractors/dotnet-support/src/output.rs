@@ -14,6 +14,61 @@ const BUDGET: usize = 2800;
 const ERRORS: usize = 2000;
 /// Bytes kept of one very long line.
 const LINE: usize = 600;
+/// The stderr line that precedes the helper's stack trace (`Constants.TraceMarker` in `helper/`).
+const TRACE_MARKER: &str = "Projections.Dotnet trace:";
+/// The stderr line that precedes the helper's failure summary, the last thing
+/// it writes (`Constants.FailureMarker` in `helper/`).
+const FAILURE_MARKER: &str = "Projections.Dotnet failure:";
+
+/// Leads the output of the failed helper in `error`'s chain with the summary it
+/// wrote of its exception ([`summary_first`]), when it wrote one.
+pub(crate) fn helper_summary_first(mut error: anyhow::Error) -> anyhow::Error {
+    if let Some(failure) = error.downcast_mut::<Failure>()
+        && let Some(shown) = summary_first(&String::from_utf8_lossy(&failure.stderr))
+    {
+        failure.stderr = shown.into_bytes();
+    }
+    error
+}
+
+/// The helper's failure summary (each exception's type and message, and the
+/// assembly and version a failed load requested), then as much of the stack
+/// trace before it as fits, then how many lines were left out, including what
+/// the application wrote before the trace; `None` when `stderr` has no summary.
+/// The helper writes the summary last, so it survives a failure keeping only
+/// the end of a long output; a trace long enough to cut its own marker from
+/// that end leaves only trace before the summary.
+pub(crate) fn summary_first(stderr: &str) -> Option<String> {
+    let stderr = stderr.replace("\r\n", "\n");
+    let (before, summary) = stderr.rsplit_once(FAILURE_MARKER)?;
+    let (application, trace) = before.rsplit_once(TRACE_MARKER).unwrap_or(("", before));
+    let mut text = String::new();
+    let mut shown = 0;
+    let lines = written(summary).chain(written(trace)).collect::<Vec<_>>();
+    let summarized = written(summary).count();
+    for (index, line) in lines.iter().enumerate() {
+        let line = cut(without_credentials(line.trim_end()));
+        // The summary is kept whole within the budget; the trace only while room is left for the count.
+        let room = if index < summarized { BUDGET } else { BUDGET - 100 };
+        if shown > 0 && text.len() + line.len() + 1 > room {
+            break;
+        }
+        text.push_str(&line);
+        text.push('\n');
+        shown += 1;
+    }
+    let omitted = lines.len() - shown + written(application).count();
+    if omitted > 0 {
+        let plural = if omitted == 1 { "line" } else { "lines" };
+        text.push_str(&format!("[{omitted} more {plural} of output omitted]\n"));
+    }
+    Some(text)
+}
+
+/// The lines of `text` that aren't blank.
+fn written(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter(|line| !line.trim().is_empty())
+}
 
 /// Everything a failed `dotnet` command in `error`'s chain said, rather than the
 /// end of it its message keeps: for telling why it failed.
@@ -192,7 +247,15 @@ pub fn without_credentials(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, errors_first, kind};
+    use super::{Kind, errors_first, kind, summary_first};
+
+    #[test]
+    fn output_without_the_helpers_summary_is_left_as_it_is() {
+        assert_eq!(
+            summary_first("Unhandled exception. System.Exception: crashed before Main caught it"),
+            None
+        );
+    }
 
     #[test]
     fn lines_are_errors_warnings_or_neither() {

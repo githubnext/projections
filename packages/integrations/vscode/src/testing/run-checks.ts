@@ -1,12 +1,12 @@
 import * as vscode from 'vscode'
-import {checkItem, checkOutcomes, defaultChecks, type CheckStep} from '../test-items.js'
+import {checkItem, checkOutcomes, checkStatus, defaultChecks, type CheckStepSummary} from '../test-items.js'
 import type {Checks, TestState, Watched} from './state.js'
 
 /** `projections check` for one projection, through the tools layer: its steps. */
-async function checkSteps(watched: Watched, projection: string, signal: AbortSignal): Promise<CheckStep[]> {
+async function checkSteps(watched: Watched, projection: string, signal: AbortSignal): Promise<CheckStepSummary[]> {
   const runner = await watched.lease.current()
   const result = await runner.callTool('check', {projections: [projection]}, signal)
-  const report = result.structuredContent as {projections?: {steps?: Partial<CheckStep>[]}[]} | undefined
+  const report = result.structuredContent as {projections?: {steps?: Partial<CheckStepSummary>[]}[]} | undefined
   const listed = report?.projections?.[0]?.steps
   if (!listed) throw new Error(result.content.map(part => part.text ?? '').join('\n') || 'The check reported nothing')
   return listed.map(step => {
@@ -14,7 +14,7 @@ async function checkSteps(watched: Watched, projection: string, signal: AbortSig
     return {
       id: step.id ?? '',
       title: step.title ?? step.id ?? '',
-      status: step.status ?? '',
+      status: checkStatus(step.status),
       ...(said ? {message: String(step.message)} : {}),
     }
   })
@@ -44,7 +44,7 @@ export async function runChecks(
 ) {
   const watched = state.watched.get(entry.folder.uri.toString())
   if (!watched) return
-  let steps: CheckStep[]
+  let steps: CheckStepSummary[]
   try {
     steps = await checkSteps(watched, entry.projection, signal)
   } catch (error) {

@@ -36,9 +36,11 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
     if (!element || !context) return undefined
     const read = () => {
       const fonts = new Map<TextRole, string>()
+      let smallestText = Infinity
       for (const role of roles) {
         const style = getComputedStyle(element.querySelector(`[data-measure="${role}"]`)!)
         fonts.set(role, `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`)
+        smallestText = Math.min(smallestText, Number.parseFloat(style.fontSize) || Infinity)
       }
       const width = (selector: string) => element.querySelector<HTMLElement>(selector)!.getBoundingClientRect().width
       const px = (selector: string, property: string) =>
@@ -62,6 +64,7 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
         rowGap: px('.database-measure-row.column', 'column-gap'),
         marker: width('.database-measure-row.column .database-key'),
         glyph: width('.database-measure-row.column .database-measure-glyph'),
+        smallestText: Number.isFinite(smallestText) ? smallestText : defaultChrome.smallestText,
       }
       const measure: MeasureText = (role, text) => {
         context.font = fonts.get(role)!

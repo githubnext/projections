@@ -7,5 +7,8 @@
  */
 export const wrappedAspect = 16 / 10
 
+/** How finely `wrapRanks` settles a wrapped grid's height, CSS px: far finer than a card, so the grid it settles on is the nearest one. */
+export const heightPrecision = 1
+
 /** Where a crossing link runs in its slot of a rank's crossing band, as a share of the slot's height: its middle. */
 export const slotMiddle = 0.5

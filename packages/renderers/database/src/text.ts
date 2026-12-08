@@ -39,6 +39,11 @@ export interface TextChrome {
   /** A value pill's padding and border, across; the gap around a value change's arrow, and the arrow (diff mode). */
   pillPad: number
   valueGap: number
+  /**
+   * The size of the smallest text a card draws, CSS px (styles.css's `--projections-font-size-xs`): what sets the scale a
+   * view opens at when fitting would draw it below the kit's opening floor (`openingFloorPx`, `useOpeningFloor`).
+   */
+  smallestText: number
 }
 
 export const defaultChrome: TextChrome = {
@@ -55,6 +60,7 @@ export const defaultChrome: TextChrome = {
   glyph: 16,
   pillPad: 16,
   valueGap: 4,
+  smallestText: 12,
 }
 
 /** Line heights and paddings that size rows and headers (styles.css). */

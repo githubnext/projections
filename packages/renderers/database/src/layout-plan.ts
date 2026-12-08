@@ -7,8 +7,8 @@ export type LayoutPlan =
   | {mode: 'columns'; cardWidth: number}
   /** One column of cards, its links in lanes along a left gutter `gutter` wide. */
   | {mode: 'stack'; cardWidth: number; gutter: number}
-  /** Ranked columns whose tall ranks wrap into more columns, a grid near `wrappedAspect` (`wrapRanks`). */
-  | {mode: 'wrapped'; cardWidth: number}
+  /** Ranked columns whose tall ranks wrap into more columns, a grid near `wrappedAspect` no wider than `room` (`wrapRanks`). */
+  | {mode: 'wrapped'; cardWidth: number; room: number}
 
 /** What a schema asks of the frame's width, as `layoutPlan` reads it. */
 export interface LayoutDemand {
@@ -18,6 +18,11 @@ export interface LayoutDemand {
   need: number
   /** How many lanes its links take when stacked (`laneAssignments`); read only when a stack is considered. */
   lanes: () => number
+  /**
+   * The scale at which its smallest text reaches the kit's opening floor (`openingFloorPx` over `TextChrome.smallestText`):
+   * the view opens no smaller, however much fitting would shrink it (`useOpeningFloor`).
+   */
+  floor: number
 }
 
 /**
@@ -71,13 +76,24 @@ export function wrappedCardWidth(need: number): number {
 }
 
 /**
+ * The widest a wrapped grid may be: as wide as the frame shows at the opening floor (`LayoutDemand.floor`). A wrapped
+ * schema is too large to fit any stage with its text readable, so it opens at that floor; no wider than this, it opens
+ * across the frame and scrolls only down, never sideways, however narrow the frame. The frame's whole width when the
+ * floor is no scale at all.
+ */
+export function wrappedRoom(available: number, floor: number): number {
+  return floor > 0 ? Math.floor(available / floor) : available
+}
+
+/**
  * The layout's mode policy, its rules in order:
  *
  * 1. **Ranked columns** when every rank fits the frame's width (`ranksFit`), cards `columnCardWidth` wide.
  * 2. **Stack** while its links leave it about its cards (`stackServes`): one column of cards, `stackCardWidth` wide,
  *    beside a gutter of link lanes (`stackGutter`), read by scrolling down.
  * 3. **Wrapped ranks** otherwise: a stack would be mostly lines, so the schema takes the proportions of a stage instead,
- *    ranked columns whose tall ranks wrap (`wrapRanks`), cards `wrappedCardWidth` wide.
+ *    ranked columns whose tall ranks wrap (`wrapRanks`), cards `wrappedCardWidth` wide, the grid no wider than
+ *    `wrappedRoom`.
  *
  * Every stage of a comparison takes the same plan, so they share a frame of reference.
  */
@@ -86,5 +102,5 @@ export function layoutPlan(available: number, demand: LayoutDemand): LayoutPlan 
   const gutter = stackGutter(demand.lanes())
   const cardWidth = stackCardWidth(available, gutter, demand.need)
   if (stackServes(gutter, cardWidth)) return {mode: 'stack', cardWidth, gutter}
-  return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need)}
+  return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need), room: wrappedRoom(available, demand.floor)}
 }

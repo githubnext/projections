@@ -1,4 +1,5 @@
-import {createTextSizer, type CardText, type MeasureText, type RowText, type TextChrome, type TextSizer} from './text.js'
+import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
+import {createTextSizer, defaultChrome, type CardText, type MeasureText, type RowText, type TextChrome, type TextSizer} from './text.js'
 import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
@@ -95,6 +96,7 @@ export function layoutStates(
   const plan = layoutPlan(available, {
     ranks,
     need,
+    floor: openingFloorPx / (chrome ?? defaultChrome).smallestText,
     lanes: () =>
       !links
         ? 0
@@ -102,7 +104,7 @@ export function layoutStates(
   })
   if (plan.mode === 'columns') return backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
   if (plan.mode === 'stack') return backwards(models, (model, later) => stackLayout(model, plan.cardWidth, plan.gutter, sizer, later))
-  const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, sizer))
+  const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))
   return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
 }
 

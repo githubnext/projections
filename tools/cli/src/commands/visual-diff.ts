@@ -207,6 +207,16 @@ async function captureFrames(
   await step(root, {argv}, what, progress)
 }
 
+/** What to look at next: changed frames' diff images, else frames only one side drew, else a scenario that failed, else the gates. */
+function nextSteps(root: string, result: Comparison, diffs: string, frames: string): string[] {
+  if (result.changed.length) return [`Open ${relative(root, diffs)}: each changed frame, its changed pixels in magenta`]
+  if (result.added.length + result.removed.length) {
+    return [`Open ${relative(root, frames)}: base/ and head/ hold the frames only one side drew (added, removed)`]
+  }
+  if (result.problems.length) return [`${TOOLS} visual-diff --filter <renderer>/<scenario>: draw a scenario a problem names on its own`]
+  return [`${TOOLS} check --affected`]
+}
+
 export async function visualDiffReport(root: string, options: VisualDiffOptions, progress?: (line: string) => void) {
   const base = resolveBase(root, options.base)
   if (!base) throw new UsageError(`No revision ${options.base ?? 'to compare with'}`, 'Pass --base <ref>, such as origin/main')
@@ -256,7 +266,7 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
     ...(result.diffs ? {diffs: result.diffs} : {}),
     rechecked: keys,
     framesDirectory: relative(root, join(root, directory, 'frames')),
-    next: differs ? [`Open ${relative(root, diffs)}: each changed frame, its changed pixels in magenta`] : [`${TOOLS} check --affected`],
+    next: nextSteps(root, result, diffs, join(root, directory, again ? 'recheck' : 'frames')),
   }
 }
 

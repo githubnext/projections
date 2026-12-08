@@ -241,10 +241,15 @@ fn found_tables_come_from_the_newest_of_several_runs() {
         "target/rewrite/datatables/2026-12-04_10-00-00-001/org.openrewrite.java.table.TypeUses.csv"
     );
     assert_eq!(ids(&extraction["entities"], "package"), ["package:org.junit.jupiter.api"]);
-    // Directories that aren't sibling runs are still ambiguous.
+    // Directories under different parents are ambiguous, and fail naming them.
     table("../../../tables", "org.junit.Test");
     let error = extract_at(&root, json!({})).unwrap_err().to_string();
-    assert!(error.contains("more than one directory"), "{error}");
+    assert!(
+        error.contains("more than one directory (")
+            && error.contains("tables, target/rewrite/datatables/2026-12-04_09-59-59-999")
+            && error.contains("aren't timestamped runs in the same directory: set inputs.tables"),
+        "{error}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

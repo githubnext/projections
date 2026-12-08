@@ -106,10 +106,11 @@ tables as [build output](../../runner/execution.md#build-outputs):
 
 For Gradle, declare `build/reports/rewrite/datatables/**/*.csv`. Leave `tables`
 unset: the extractor finds the timestamped directory the run wrote. Each run
-adds another until the build directory is cleaned, so when there are several the
-extractor reads the newest. Set `tables` to read a different one. A build with
-several modules needs one run that covers them all (see
-[Multi-module builds](#multi-module-builds)).
+adds another until the build directory is cleaned, so when there are several
+timestamped runs in the same directory the extractor reads the newest; tables in
+directories under different parents fail, naming them. Set `tables` to read a
+different one. A build with several modules needs one run that covers them all
+(see [Multi-module builds](#multi-module-builds)).
 
 Projections reads declared build output wherever it extracts a commit in place:
 the commit a CI job checked out and built, or your working tree. Each file and
@@ -211,7 +212,7 @@ Unresolved types with no package are skipped and listed in
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
 | `root` | Project-relative directory the tables' sourceFile paths are relative to; default the repository's root, which OpenRewrite's plugins and Moderne write them relative to. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs in the same directory; directories elsewhere fail. |
 
 <!-- end generated: inputs -->
 

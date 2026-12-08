@@ -909,7 +909,7 @@ A definition to start from:
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
 | `root` | Project-relative directory the tables' sourceFile paths are relative to; default the repository's root, which OpenRewrite's plugins and Moderne write them relative to. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs in the same directory; directories elsewhere fail. |
 
 A definition to start from:
 

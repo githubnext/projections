@@ -34,7 +34,7 @@ pub fn descriptor() -> Descriptor {
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs",
+            "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs in the same directory; directories elsewhere fail",
             "detail": "Granularity: package (default, packages used per source file) or type (types drawn inside each package)",
             "packages": "Array of package prefixes to include; default every package in the tables",
             "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory",
@@ -90,7 +90,7 @@ fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Option
             // until the build directory is cleaned: the newest is the latest run's.
             let Some(newest) = runs::newest_run(&directories) else {
                 bail!(
-                    "OpenRewrite data tables are in more than one directory ({}): set inputs.tables to the one to read",
+                    "OpenRewrite data tables are in more than one directory ({}), and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
                     directories
                         .iter()
                         .map(|dir| if dir.is_empty() { "." } else { dir })

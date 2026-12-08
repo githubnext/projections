@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {existsSync, readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
+import path from 'node:path'
 import {test} from 'node:test'
 
 // The helper's sources import each other as `.js`, as its bundle builds them; run from source, each is its `.ts`.
@@ -123,5 +124,10 @@ for (const {name, subpath, pattern, files, exposed: expected} of corpus.patterns
 }
 
 for (const {name, target, alternatives: expected} of corpus.alternatives.cases) {
-  test(`alternatives: ${name}`, () => assert.deepEqual(alternatives(target), expected))
+  // The helper joins native paths; the cases are `/`-separated, as on every platform but Windows.
+  test(`alternatives: ${name}`, () =>
+    assert.deepEqual(
+      alternatives(target).map(file => file.replaceAll(path.sep, '/')),
+      expected,
+    ))
 }

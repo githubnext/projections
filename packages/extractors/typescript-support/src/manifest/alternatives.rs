@@ -17,14 +17,21 @@ pub fn alternatives(target: &str) -> Vec<String> {
     let modules = extension(target)
         .is_none()
         .then(|| {
-            table.extensionless.iter().flat_map(|added| {
-                [
-                    format!("{target}{added}"),
-                    format!("{}/{}{added}", target.trim_end_matches('/'), table.index),
-                ]
-            })
+            table
+                .extensionless
+                .iter()
+                .flat_map(|added| [format!("{target}{added}"), within(target, &format!("{}{added}", table.index))])
         })
         .into_iter()
         .flatten();
     std::iter::once(target.to_owned()).chain(rewritten).chain(modules).collect()
+}
+
+/// `name` in the directory `directory`, `/`-separated, as Node's `path.join` writes it: just `name` for the empty
+/// directory (the project's root), never a leading `/`.
+fn within(directory: &str, name: &str) -> String {
+    match directory.trim_end_matches('/') {
+        "" => name.to_owned(),
+        directory => format!("{directory}/{name}"),
+    }
 }

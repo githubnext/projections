@@ -87,6 +87,34 @@
         "a/.internal.d.ts",
         "a/.internal/index.d.ts"
       ]
+    },
+    {
+      "name": "the project's root as a target tries its files and index without a leading slash",
+      "target": "",
+      "alternatives": [
+        "",
+        "",
+        "",
+        "",
+        ".ts",
+        "index.ts",
+        ".tsx",
+        "index.tsx",
+        ".mts",
+        "index.mts",
+        ".cts",
+        "index.cts",
+        ".js",
+        "index.js",
+        ".jsx",
+        "index.jsx",
+        ".mjs",
+        "index.mjs",
+        ".cjs",
+        "index.cjs",
+        ".d.ts",
+        "index.d.ts"
+      ]
     }
   ]
 }

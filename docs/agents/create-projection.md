@@ -223,7 +223,9 @@ adopt.
    (never, or only on bot changes), `unknown` (fewer than four judged
    changes, such as when what it describes is absent from most of them:
    sweep more with `--last N`; one swept on every change that touches its
-   files, in a window of at least four, is judged however few), `partial`
+   files, in a window of at least four, is judged however few, as long as
+   one of them could be: one whose only change added what it describes is
+   `unknown`, never `quiet`), `partial`
    (failed on some changes, so not judged) or `failed` (failed on every
    change); any failure is counted (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that

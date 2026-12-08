@@ -3,8 +3,12 @@
 The core Rust Engine (`projections-engine`, this directory) and the default
 comparator (`projections-comparator-default`, `packages/comparators/default`)
 hold every rule that decides whether an extraction or a comparison is valid, so
-they are held to very high unit test coverage and to mutation testing. Commands
-below run from the repository root.
+they are held to very high unit test coverage and to mutation testing. The same
+gates, with thresholds of their own, hold the rules comparator
+(`projections-comparator-rules`; see
+[its testing notes](../comparators/rules/TESTING.md)) and the CLI's structural
+verification ([below](#the-clis-structural-verification)). Commands below run
+from the repository root.
 
 ## Tests
 
@@ -38,29 +42,50 @@ not enough, which is what mutation testing checks.
 ```sh
 rustup component add llvm-tools
 cargo install cargo-llvm-cov@0.9.1 --locked
-npm run test:rust:coverage
+npm run test:rust:coverage                # every gate
+npm run test:rust:coverage -- engine      # one gate
 ```
 
-This measures both crates with
-[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), prints uncovered
-lines and fails below 98% line or region coverage. Add `--html` after
-`npm run test:rust:coverage --` for a browsable report. Branch coverage needs a
-nightly toolchain (`cargo +nightly llvm-cov --branch ...`) and is informational
-only.
+`.cargo/coverage.json` holds every coverage gate and its thresholds, in one
+place, and `tools/scripts/rust-coverage.mjs` enforces them with
+[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). Each gate runs its
+own packages' tests on their own, so code another crate's tests happen to run
+doesn't count, prints the lines its files leave uncovered and holds each
+threshold's files, summed, to a line and a region percentage:
+
+| Gate                      | Files                                                     | Lines | Regions |
+| ------------------------- | --------------------------------------------------------- | ----- | ------- |
+| `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%   | 98%     |
+| `rules`                   | `packages/comparators/rules/src`                          | 98.5% | 97.5%   |
+| `structural-verification` | `packages/cli/src/verification.rs`                        | 100%  | 100%    |
+
+Each threshold sits at or just below what the code meets, so a change that
+removes tests or adds untested code fails. Raise a threshold when tests raise
+coverage; lower one only with a reason in the pull request. Add `--html` for a
+browsable report of each gate in `target/llvm-cov/<gate>`. Branch coverage needs
+a nightly toolchain (`cargo +nightly llvm-cov --branch ...`) and is
+informational only.
 
 ## Mutation testing
 
 ```sh
 cargo install cargo-mutants@27.1.0 --locked
-npm run test:rust:mutants -- --jobs 3                                # every mutant
+npm run test:rust:mutants -- --jobs 3 --file packages/engine/src/lib.rs   # one file
 git diff --relative origin/main... > /tmp/changes.diff
-npm run test:rust:mutants -- --jobs 3 --in-diff /tmp/changes.diff   # changed code only
+npm run test:rust:mutants -- --jobs 3 --in-diff /tmp/changes.diff         # changed code only
+npm run test:rust:mutants -- --config .cargo/mutants-cli.toml --jobs 3    # the CLI's
 ```
 
 [cargo-mutants](https://mutants.rs) changes the code under test one mutation at
-a time and expects a test to fail. Its configuration, `.cargo/mutants.toml`,
-limits it to the two crates and skips the Wasm module build test. Results are in
-`mutants.out/`. A full run with three jobs takes about 45 minutes locally.
+a time and expects a test to fail. `.cargo/mutants.toml` configures it for the
+Engine, the default comparator and the rules comparator; it turns on every
+feature (the rules comparator's `editing`) and skips the tests that build a Wasm
+module. `.cargo/mutants-cli.toml` configures it for the CLI's structural
+verification, running only the CLI library's `verification::` tests. Results are
+in `mutants.out/`; delete it once read. Every mutant of the first takes hours on
+one machine (the rules comparator's ~1,800 each rebuild an optimized crate and
+run suites of about two minutes), so run the files you change and leave full
+runs to CI.
 
 ## Proofs
 
@@ -74,20 +99,31 @@ in the `verus` job, alongside the main check. Proofs are not part of
 
 ## CI
 
-The Projections workflow enforces the coverage thresholds (`coverage`) on every
-push to `main`, nightly and on each pull request that reaches the Engine or the
-default comparator, and mutation tests the changed code of each pull request
-that changes a file `.cargo/mutants.toml` examines (`mutants-diff`), alongside
-the main check ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). The
-`Engine quality` workflow runs every mutant in four shards weekly and on manual
-dispatch.
+The Projections workflow enforces the coverage gates (`coverage`) on every push
+to `main`, nightly and on each pull request that reaches a crate a gate measures
+or changes a file a gate watches, and mutation tests the changed code of each
+pull request that changes a file a cargo-mutants configuration examines
+(`mutants-diff`, both configurations in each of six shards), alongside the main
+check ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). The `Engine quality`
+workflow runs every mutant weekly and on manual dispatch: `.cargo/mutants.toml`
+in 20 shards and `.cargo/mutants-cli.toml` in one.
+
+## The CLI's structural verification
+
+`packages/cli/src/verification.rs` writes verification and enforcement documents
+as text, and its unit tests (`verification/tests.rs`) assert the exact text.
+Recording (`projections enforce --record`) is the rules comparator's
+(`src/structural/recording`), under its gates. The rest of `enforce`
+(`commands/enforce.rs`, `runtime/verify.rs`) needs a repository and the embedded
+rules module, so `packages/cli/tests/enforce.rs` tests it through the
+executable, outside these gates.
 
 ## Exclusions
 
-There are no coverage exclusions. The few uncovered regions are unreachable
-error arms, such as canonicalizing a `serde_json::Value`, which cannot fail; do
-not add a test that only pretends to reach them. If code must be excluded, say
-why in a comment next to it.
+There are no coverage exclusions. The Engine's few uncovered regions are
+unreachable error arms, such as canonicalizing a `serde_json::Value`, which
+cannot fail; do not add a test that only pretends to reach them. If code must be
+excluded, say why in a comment next to it.
 
 Every viable mutant must be killed by a test. A mutant may be excluded in
 `.cargo/mutants.toml` only when
@@ -95,12 +131,13 @@ Every viable mutant must be killed by a test. A mutant may be excluded in
 - it is equivalent: no input can observe the difference;
 - it only hangs, so the suite could detect it only by timing out; or
 - native tests cannot run it (`wasm.rs`, compiled only for `wasm32`; the Engine
-  ABI is exercised by the `packages/engine/js` tests and the comparator ABI by
-  the comparator runtime's tests).
+  ABI is exercised by the `packages/engine/js` tests and the comparator ABIs by
+  the comparator runtime's and the rules module's tests), or the run doesn't
+  compile it (code only for a build without a feature the run turns on).
 
 Each exclusion carries a comment with its reason and is anchored to one mutant
-name from `cargo mutants --list`. It names the file, function and mutation; it
-also names the line and column only when the function has several identical
-mutations. A stale line anchor stops matching, so the mutant is tested again
-rather than silently skipped. Unviable mutants (those that do not compile) need
-no action.
+name from `cargo mutants --list` (with `--config .cargo/mutants-cli.toml` for
+the CLI's). It names the file, function and mutation; it also names the line and
+column only when the function has several identical mutations. A stale line
+anchor stops matching, so the mutant is tested again rather than silently
+skipped. Unviable mutants (those that do not compile) need no action.

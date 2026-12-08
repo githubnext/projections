@@ -26,6 +26,7 @@ use std::{
 };
 
 pub mod bots;
+mod constants;
 pub mod footprint;
 mod lines;
 mod log;

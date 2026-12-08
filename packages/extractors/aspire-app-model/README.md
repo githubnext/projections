@@ -45,7 +45,8 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
 2. **`parse`** groups tokens into statements and blocks (a block keeps its head:
    `if (…)`, a method's signature, `class C`), recognizes method declarations
    (block- and expression-bodied, extension or not), and reads expressions as
-   fluent call chains (`a.B<T>(args).C()`), constant concatenations, `nameof`,
+   fluent call chains (`a.B<T>(args).C()`, with `?.` read as `.` is, written
+   together or apart: `parse/access.rs`), constant concatenations, `nameof`,
    conditionals and coalescing, indexers, tuples, lambdas (their parameters and
    body) and `switch` expressions (each arm's constant pattern, `_`, or one a
    guard or type decides). Expression-bodied properties in an extension block
@@ -94,8 +95,11 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    as conditional, and so does what follows a `return` under a condition in a
    helper. A value a condition chooses (a variable assigned in a branch,
    `a ? b : c`, a helper's different returns) is every alternative, and a
-   reference to it is a conditional relationship to each. A `Main` method runs
-   as the entry point, and so does any other method that calls
+   reference to it is a conditional relationship to each. `null` is an
+   alternative that is no resource: a call on it (`connector?.WaitFor(cache)`
+   when a helper may return `null`) is made on the other alternatives only, so
+   it is neither drawn nor unresolved. A `Main` method runs as the entry point,
+   and so does any other method that calls
    `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
    test fixture's instance method); other methods run only when called. A
    project named by its directory (`AddProject("api", "../Api")`) is the one

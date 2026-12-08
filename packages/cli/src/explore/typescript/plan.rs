@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use super::choice::{self, Rank};
 use super::entries::{self, Export};
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
@@ -50,34 +51,6 @@ struct Expansion {
     subpaths: Vec<(String, String)>,
     alone: bool,
     pattern: String,
-}
-
-/// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
-/// within the package.
-fn tsconfigs(project: &Path, files: &[String], directory: &str) -> Vec<Tsconfig> {
-    let beside: Vec<Tsconfig> = files
-        .iter()
-        .filter(|file| tsconfig::parent(file) == directory)
-        .filter(|file| {
-            let name = file.rsplit('/').next().unwrap_or(file);
-            name.starts_with("tsconfig") && name.ends_with(".json")
-        })
-        .filter_map(|file| Tsconfig::read(project, file))
-        .collect();
-    let within = |path: &String| directory.is_empty() || path.starts_with(&format!("{directory}/"));
-    let referenced: BTreeSet<&String> = beside
-        .iter()
-        .flat_map(|config| &config.references)
-        .filter(|path| within(path) && !beside.iter().any(|config| &config.path == *path))
-        .collect();
-    let referenced: Vec<Tsconfig> = referenced.into_iter().filter_map(|path| Tsconfig::read(project, path)).collect();
-    beside.into_iter().chain(referenced).collect()
-}
-
-/// Whether a file is a test, which a tsconfig for the package's API needn't include.
-fn test(file: &str) -> bool {
-    let name = file.rsplit('/').next().unwrap_or(file);
-    name.contains(".test.") || name.contains(".spec.")
 }
 
 /// A target's source, with whether the extractor finds it by itself: a committed file the tsconfig includes that the
@@ -236,7 +209,7 @@ fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: 
     }
     let shared = tsconfig::common_directory(&sources);
     let within = |file: &str| shared.is_empty() || file.starts_with(&format!("{shared}/"));
-    covered.iter().any(|file| test(file) || !within(file)) || config.includes_directory(&entries::TOOLING)
+    covered.iter().any(|file| choice::test(file) || !within(file)) || config.includes_directory(&entries::TOOLING)
 }
 
 /// A configuration need, in words.
@@ -244,8 +217,8 @@ fn need(message: String) -> Value {
     json!({"kind": "configuration", "message": message})
 }
 
-/// The tsconfig a package's proposal reads (the one covering the most entry points, then including the fewest
-/// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
+/// The tsconfig a package's proposal reads, as [`choice`] chooses it, and its entry points when the extractor wouldn't
+/// find them in its program by itself.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
@@ -253,32 +226,48 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let (_, config, found, mut expanded, covered) = tsconfigs(project, files, package.directory)
+    let imports = super::imports::package_imports(project, files, listed, package.directory);
+    let evaluate = |config: Tsconfig| {
+        let covered = config.covers(files);
+        let found: Vec<Sources> = fixed
+            .iter()
+            .map(|export| sources(&config, &covered, listed, package, export))
+            .collect();
+        let expanded: Vec<Expansion> = patterns
+            .iter()
+            .map(|export| expansion(project, &config, &covered, listed, export))
+            .collect();
+        let reached = found
+            .iter()
+            .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
+            .count()
+            + expanded
+                .iter()
+                .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
+                .count();
+        let entry_sources = found.iter().flat_map(|sources| &sources.files).chain(
+            expanded
+                .iter()
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        );
+        let unresolved = choice::unresolved(&config, &imports, listed, entry_sources);
+        (Rank::of(&config, &covered, reached, unresolved), config, (found, expanded, covered))
+    };
+    let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
         .into_iter()
-        .filter(|config| !config.solution())
-        .map(|config| {
-            let covered = config.covers(files);
-            let found: Vec<Sources> = fixed
+        .map(evaluate)
+        .collect();
+    let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
+    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _))| {
+        found.iter().flat_map(|sources| &sources.files).chain(
+            expanded
                 .iter()
-                .map(|export| sources(&config, &covered, listed, package, export))
-                .collect();
-            let expanded: Vec<Expansion> = patterns
-                .iter()
-                .map(|export| expansion(project, &config, &covered, listed, export))
-                .collect();
-            let reached = found
-                .iter()
-                .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
-                .count()
-                + expanded
-                    .iter()
-                    .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
-                    .count();
-            let tests = covered.iter().filter(|file| test(file)).count();
-            let named = config.path.rsplit('/').next() == Some("tsconfig.json");
-            ((reached, std::cmp::Reverse(tests), named), config, found, expanded, covered)
-        })
-        .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.path.cmp(&a.1.path)))?;
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        )
+    });
+    let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
+    ranked.extend(nearest.into_iter().map(evaluate));
+    let (config, (found, mut expanded, covered)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig

@@ -111,8 +111,10 @@ Each projection gets one of these signals, listed best first:
 - `unknown`: not judged, because fewer than 4 of its changes could be: what it
   describes was added, removed or absent on most of them, or it was swept on
   fewer than 4. A projection swept on every change that touches its files is
-  judged however few there were, as long as the window holds at least 4 changes:
-  one that changed on both of the 2 changes to its files among 20 is `rare`.
+  judged however few there were, as long as the window holds at least 4 changes
+  and at least one of them could be judged: one that changed on both of the 2
+  changes to its files among 20 is `rare`, but one whose only change to its
+  files added what it describes is `unknown`, never `quiet`.
 - `partial`: failed on some changes, so not judged.
 - `noisy`: changed on four in five changes or more, likely noise.
 - `quiet`: never changed apart from versions, changed only on bot changes (once

@@ -77,7 +77,7 @@
       "include": ["packages/engine", "packages/engine/verified"]
     },
     "coverage": {
-      "description": "The crates whose coverage thresholds `npm run test:rust:coverage` enforces",
+      "description": "The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them",
       "include": [
         {
           "facts": "coverage"
@@ -288,13 +288,22 @@
       }
     },
     "coverage": {
-      "description": "The Engine's and default comparator's coverage thresholds",
+      "description": "The coverage gates (.cargo/coverage.json): the Engine's, the default and rules comparators' and the CLI's structural verification",
       "when": {
-        "reaches": "coverage"
+        "any": [
+          {
+            "reaches": "coverage"
+          },
+          {
+            "changes": {
+              "facts": "coverage"
+            }
+          }
+        ]
       }
     },
     "mutants-diff": {
-      "description": "Mutation testing of the changed files .cargo/mutants.toml examines, on pull requests (it diffs against the base branch), in 6 shards",
+      "description": "Mutation testing of the changed files the cargo-mutants configurations (.cargo/mutants*.toml) examine, on pull requests (it diffs against the base branch), in 6 shards",
       "when": {
         "changes": {
           "facts": "mutants"

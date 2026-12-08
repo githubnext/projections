@@ -455,7 +455,37 @@
       }
     },
     {
-      "name": "Mutation testing leaves out the files .cargo/mutants.toml excludes",
+      "name": "The CLI's structural verification runs its coverage gate and mutation testing; the rest of the CLI runs neither",
+      "files": ["packages/cli/src/verification.rs"],
+      "expect": {
+        "jobs": {
+          "coverage": true,
+          "mutants-diff": true
+        }
+      }
+    },
+    {
+      "name": "Another CLI file runs neither the coverage gates nor mutation testing",
+      "files": ["packages/cli/src/doctor.rs"],
+      "expect": {
+        "jobs": {
+          "coverage": false,
+          "mutants-diff": false
+        }
+      }
+    },
+    {
+      "name": "A rules comparator change runs the coverage gates and mutation testing",
+      "files": ["packages/comparators/rules/src/value.rs"],
+      "expect": {
+        "jobs": {
+          "coverage": true,
+          "mutants-diff": true
+        }
+      }
+    },
+    {
+      "name": "Mutation testing leaves out the files the cargo-mutants configurations exclude",
       "files": ["packages/engine/src/wasm.rs"],
       "expect": {
         "jobs": {

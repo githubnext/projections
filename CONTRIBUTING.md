@@ -108,9 +108,9 @@ building block (see [the Storybook README](tools/storybook/README.md)).
 Optional native extractor tests require their documented toolchains and must
 fail—never silently pass with empty results—when explicitly enabled without
 those tools present. See [runner coverage](docs/maintainers/runner-coverage.md)
-for the native and container commands. Changes to the Engine or the default
-comparator also need to maintain their coverage and mutation testing bars; see
-[testing the Engine](packages/engine/TESTING.md).
+for the native and container commands. Changes to the Engine, the comparators or
+structural verification also need to keep their coverage and mutation testing
+bars; see [testing the Engine](packages/engine/TESTING.md).
 
 If you have GitHub CLI installed, `npm run test:gh` extends `test:installed`
 with an isolated local extension install and real CLI execution without touching
@@ -241,11 +241,11 @@ The planner evaluates in this order:
 
 A `when` is `"always"`, `"never"` (full runs only), `"docsOnly"`,
 `{"if": condition}`, `{"changes": globs}` (or
-`{"changes": {"facts": "mutants"}}`, the files `.cargo/mutants.toml` examines),
-`{"touches": group}`, `{"reaches": group}`, `{"any": [...]}` or `{"not": ...}`.
-`groups` name sets of workspaces and crates by glob, `@group`,
-`{"kind": "crate"}` or a fact the repository states elsewhere
-(`{"facts": "coverage"}`, the crates `test:rust:coverage` measures).
+`{"changes": {"facts": "mutants" | "coverage"}}`, files a mutants or coverage
+config in `.cargo` names), `{"touches": group}`, `{"reaches": group}`,
+`{"any": [...]}` or `{"not": ...}`. `groups` name sets of workspaces and crates
+by glob, `@group`, `{"kind": "crate"}` or a fact the repository states elsewhere
+(`{"facts": "coverage"}`, the crates `.cargo/coverage.json` measures).
 `conditions` name the predicates jobs share, such as `rust` and `platform`.
 
 The graph comes from code: `ci-facts.ts` reads the graph `tools affected` does,

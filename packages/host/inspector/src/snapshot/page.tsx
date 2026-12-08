@@ -25,7 +25,7 @@ import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
 import {frames, markSnapshot, quiet} from './marker.js'
 import {snapshotReadiness} from './readiness.js'
-import type {SnapshotSettings} from './settings.js'
+import {snapshotScope, type SnapshotSettings} from './settings.js'
 import {sleep} from '../sleep.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
@@ -92,6 +92,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     rendererNotice: resolution.notice,
     presentation,
     ...(settings.focus ? {focus: settings.focus} : {}),
+    ...snapshotScope(settings),
     colorMode: settings.theme,
     // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
     ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),

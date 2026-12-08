@@ -59,6 +59,10 @@ pub fn note(tally: &Tally) -> Option<String> {
             "changes only on a few changes{}, likely the structural ones: worth a look",
             touched_text(tally)
         )),
+        Signal::Unknown if tally.nothing_judged() && tally.outside() > 0 => Some(format!(
+            "what it describes isn't on both sides of any of these changes ({}), so it isn't judged: --last N or --since sweeps more",
+            tally.presence_text().unwrap_or_default()
+        )),
         Signal::Unknown if tally.outside() > 0 => Some(format!(
             "what it describes isn't on both sides of most of these changes ({}), so it isn't judged: --last N sweeps more",
             tally.presence_text().unwrap_or_default()

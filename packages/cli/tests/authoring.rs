@@ -3554,7 +3554,60 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     assert!(!stderr.contains("Swept "), "{stderr}");
 }
 
-/// A projection sampling changes that aren't next to each other stops on three timeouts running among its own
+/// A workflow added by one of four changes, the only one touching it: swept on every change that touches it, but on
+/// none it could judge, so its signal is unknown, never quiet.
+#[test]
+fn a_projection_whose_only_change_added_it_is_not_judged() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflows = root.join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("a.yml"), workflow(&["build"])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=4 {
+        if number == 2 {
+            fs::write(workflows.join("d.yml"), workflow(&["check", "lint"])).unwrap();
+        } else {
+            fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        }
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change {number} (#{number})")]);
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    let sweep = |format: Option<&str>| {
+        let mut args = vec!["explore", "--sweep", "--since", "1d", "-p", "github-actions-jobs-d"];
+        args.extend(format);
+        run(&args)
+    };
+    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == "github-actions-jobs-d")
+        .unwrap();
+    assert_eq!(
+        (&row["sampled"], &row["touching"], &row["presence"]["added"], &row["signal"]),
+        (&json!(1), &json!(1), &json!(1), &json!("unknown")),
+        "{row}"
+    );
+    let text = succeed(sweep(None));
+    assert!(
+        text.contains("what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged"),
+        "{text}"
+    );
+    assert!(!text.contains("Never changed") && !text.contains("never changed"), "{text}");
+}
 /// revisions, however many another projection's lie between them; and `execution.scope` is what it reads.
 #[test]
 #[cfg(unix)]

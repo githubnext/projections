@@ -81,6 +81,7 @@ export interface Context {
   docsOnly: boolean
   paths: readonly string[]
   mutants: RepoFacts['mutants']
+  coverageWatch: RepoFacts['coverageWatch']
   /** Workspaces and crates containing, building in or reading a changed file. */
   touched: ReadonlySet<string>
   /** Those, and everything depending on one that contains or builds in a changed file: each with its witness. */
@@ -91,6 +92,13 @@ function group(context: Context, name: string): Set<string> {
   const members = context.groups.get(name)
   if (!members) throw new Error(`${RULES}: no group ${name}`)
   return members
+}
+
+/** Whether a changed path is one a `changes` predicate names. */
+export function changes(what: Extract<When, {changes: unknown}>['changes'], context: Context, path: string): boolean {
+  if (Array.isArray(what)) return matches(path, what)
+  if (what.facts === 'coverage') return matches(path, context.coverageWatch)
+  return matches(path, context.mutants.examine) && !matches(path, context.mutants.exclude)
 }
 
 export function holds(when: When, context: Context): boolean {
@@ -105,9 +113,7 @@ export function holds(when: When, context: Context): boolean {
     return holds(condition.when, context)
   }
   if ('changes' in when) {
-    if (Array.isArray(when.changes)) return context.paths.some(path => matches(path, when.changes as string[]))
-    const {examine, exclude} = context.mutants
-    return context.paths.some(path => matches(path, examine) && !matches(path, exclude))
+    return context.paths.some(path => changes(when.changes, context, path))
   }
   if ('touches' in when) return [...group(context, when.touches)].some(unit => context.touched.has(unit))
   return [...group(context, when.reaches)].some(unit => context.reached.has(unit))

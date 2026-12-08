@@ -530,3 +530,25 @@ fn names_from_catalogs_lambdas_and_custom_resources() {
         assert!(status != "added" && status != "removed", "{name} {status}");
     }
 }
+
+/// `null-conditional` chains calls with `?.`, written together and split across lines, on what an integration adds, on a
+/// helper that returns `null` when its feature is off and on a variable a condition sets to `null`: each is resolved as
+/// `.` is, its edges drawn and none of it unresolved.
+#[test]
+fn null_conditional_calls_resolve_as_member_calls() {
+    let extraction = extract("null-conditional");
+    let id = |name: &str| format!("AppHost:{name}");
+    let edge = |kind: &str, from: &str, to: &str| relationship(&extraction, kind, &id(from), &id(to));
+    for child in ["api", "connector", "worker"] {
+        assert!(edge("parent", child, "services").is_some(), "{child}'s parent is services");
+    }
+    assert!(edge("references", "worker", "cache").is_some());
+    // The helper's project, and the variable's container, exist only on one path: so does what is called on them.
+    assert_eq!(entity(&extraction, &id("connector"))["data"]["conditional"], true);
+    assert_eq!(edge("parent", "connector", "services").unwrap()["data"]["conditional"], true);
+    assert_eq!(edge("waits-for", "reports", "cache").unwrap()["data"]["conditional"], true);
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["AppHost/AppHost.cs:21: WaitFor: `gateway` isn't a resource this file declares"])
+    );
+}

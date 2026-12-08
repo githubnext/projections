@@ -27,6 +27,7 @@ use std::{
 
 pub mod bots;
 mod constants;
+pub mod counts;
 pub mod footprint;
 mod lines;
 mod log;
@@ -298,10 +299,9 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
             (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
-                    "{} ({} change{}, {} step{}{})",
+                    "{} ({}; {} step{}{})",
                     change.label(),
-                    cell["changes"],
-                    if cell["changes"] == 1 { "" } else { "s" },
+                    counts::text(&cell["counts"]),
                     cell["steps"],
                     if cell["steps"] == 1 { "" } else { "s" },
                     if change.bot { ", bot update" } else { "" }

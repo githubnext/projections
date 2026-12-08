@@ -20,17 +20,6 @@ fn change_label(change: &Value) -> String {
     }
 }
 
-/// Counts by status in words: `3 added, 1 removed`.
-fn counts_text(counts: &Value) -> String {
-    counts
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(status, count)| format!("{count} {status}"))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 pub(in crate::tools) async fn sweep(service: &Service, input: &Value) -> Answer {
     let started = if input["latest"] == true {
         None
@@ -183,7 +172,7 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
     if !top.is_empty() {
         let most: Vec<String> = top
             .iter()
-            .map(|item| format!("{} ({}: {})", text(&item["label"]), item["changes"], counts_text(&item["counts"])))
+            .map(|item| format!("{} ({})", text(&item["label"]), sweep::counts::text(&item["counts"])))
             .collect();
         let _ = write!(line, "; most on {}", most.join(", "));
     }

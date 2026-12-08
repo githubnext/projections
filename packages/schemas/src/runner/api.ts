@@ -46,12 +46,28 @@ export const SweepCellSchema = Type.Object({
   before: Type.String(),
   after: Type.String(),
   status: Type.Enum(['changed', 'unchanged', 'failed']),
-  changes: Type.Optional(Count),
+  changes: Type.Optional(
+    Type.Integer({
+      minimum: 0,
+      maximum: Number.MAX_SAFE_INTEGER,
+      description: 'Its changes as its picture counts them: `counts` totalled, containment counted with the item it holds.',
+    }),
+  ),
   steps: Type.Optional(Count),
   items: Type.Optional(
     Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Items its picture draws: those of either side, each once.'}),
   ),
-  counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+  counts: Type.Optional(
+    Type.Object(
+      {
+        entities: Dictionary(Count, {description: 'Entity changes by status (`added`, `removed`, `modified`, `unchanged`).'}),
+        relationships: Dictionary(Count, {
+          description: 'Relationship changes by status, apart from those that only place an entity inside another, counted with it.',
+        }),
+      },
+      {description: 'Its `changes` by collection and status; a status with none is left out.'},
+    ),
+  ),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
   versionOnly: Type.Optional(

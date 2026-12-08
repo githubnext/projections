@@ -51,12 +51,30 @@
         "before": {"type": "string"},
         "after": {"type": "string"},
         "status": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/cellStatus"},
-        "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "changes": {
+          "description": "Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "steps": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
         "counts": {
-          "description": "Changes by status (`added`, `removed`, `modified`, …).",
+          "description": "Its `changes` by collection and status; a status with none is left out.",
           "type": "object",
-          "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          "additionalProperties": false,
+          "required": ["entities", "relationships"],
+          "properties": {
+            "entities": {
+              "description": "Entity changes by status (`added`, `removed`, `modified`, `unchanged`).",
+              "type": "object",
+              "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+            },
+            "relationships": {
+              "description": "Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved).",
+              "type": "object",
+              "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+            }
+          }
         },
         "items": {
           "description": "The items the comparison's picture draws: those of either side, each once.",

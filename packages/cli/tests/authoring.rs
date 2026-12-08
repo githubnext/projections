@@ -1657,7 +1657,16 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     };
     assert_eq!(cell(0)["status"], "unchanged");
     assert_eq!(cell(1)["status"], "changed");
-    assert_eq!(cell(1)["counts"]["added"].as_u64().map(|count| count > 0), Some(true));
+    assert_eq!(cell(1)["counts"]["entities"]["added"].as_u64().map(|count| count > 0), Some(true));
+    // The new table, its column and its primary key, and the key constraining the column; the two `contains`
+    // relationships placing the column and the key in the table are counted with them, never on their own.
+    assert_eq!(
+        cell(1)["counts"],
+        json!({"entities": {"added": 3}, "relationships": {"added": 1}}),
+        "{}",
+        cell(1)
+    );
+    assert_eq!(cell(1)["changes"], 4, "{}", cell(1));
     assert!(cell(1)["steps"].as_u64().unwrap() >= 1);
     let text = succeed(cli(root, &["explore", "--sweep", "-p", "prisma-schema"]));
     // #8 only touched the README: outside its relevance hints, it checks them rather than counting toward its signal.

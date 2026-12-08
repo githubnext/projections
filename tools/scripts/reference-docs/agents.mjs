@@ -118,7 +118,7 @@ ${await agentBody('docs/setup/install.md')}`,
           '`cell` (one projection on one change, as it finishes), ' +
           '`projection` (a candidate once it has finished, with its `signal`, `sampled` and `touching`) and last `summary` (the whole result, as `--json` prints it). ' +
           'If the sweep is stopped, the lines it already wrote still hold what it finished; ignore a last line that doesn’t end in a newline, which a sweep killed mid-write can leave.',
-        'Report, per projection, the pull requests it changed on and how (for example `#12: 3 added, 1 removed`), ' +
+        'Report, per projection, the pull requests it changed on and how (for example `#12: 3 added, 1 removed`: a cell’s `counts` has its `entities` and its `relationships` by status, a relationship that only places an item inside another counted with that item, as its picture draws them), ' +
           "why it failed when it did (the sweep gives the extractor's own words), which ones timed out (say so, and that raising `execution.timeoutMs` would let them finish; never call them quiet), and its `signal`, which ranks the sweep: `rare` (only on structural work: worth a look), `steady` (on some changes, between rare and noisy: also worth a look), `noisy` (on nearly every change: likely noise, so don’t recommend it), " +
           '`quiet` (never changed here, or only on version updates marked `versionOnly`, such as a dependency or action bump, or only on bot updates), ' +
           '`unknown` (not judged, because fewer than 4 of its sampled changes could be: most of them added, removed or lacked what it describes, such as a workflow present on only 2 of 20 changes (its `presence` counts them), ' +

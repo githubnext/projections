@@ -241,7 +241,8 @@ adopt.
    count (`touched`); `--all` sweeps them all. A candidate with
    `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
-   changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
+   changed and how (`#12: 3 added, 1 removed`, from the cell's `counts` of
+   `entities` and `relationships`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)
    and changed on pull requests that mattered (`rare` and `steady`), not just
    the ones that change least. Note that `noisy` projections are likely noise

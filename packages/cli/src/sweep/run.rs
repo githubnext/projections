@@ -15,6 +15,7 @@ use crate::{
     runtime::{Prepared, Runner, TrustRequired},
 };
 use anyhow::{Context, Result};
+use projections_engine::ChangeCounts;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -28,7 +29,8 @@ use std::{
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?, prepares?}`, `prepares` naming the prepare
 /// steps an untrusted sweep skipped it for;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
-/// error?, reason?, stderr?, skipped?, versionOnly?, bot?, outsideHints?}`, `presence` saying whether the change added or removed what
+/// error?, reason?, stderr?, skipped?, versionOnly?, bot?, outsideHints?}`, `changes` and `counts` being its changes as a
+/// person counts them ([`super::counts`]), `presence` saying whether the change added or removed what
 /// the projection describes, or it is absent on both sides ([`super::presence::of`]), `stderr` being the end of a failed
 /// extractor's stderr, `reason` why it failed, chosen from all of it, `versionOnly` marking a change that only moved
 /// versions ([`super::versions`]), `bot` one a bot made ([`super::bots`]) and `outsideHints` one its projection sampled
@@ -332,10 +334,13 @@ impl Sweep<'_> {
         if let Some(error) = absent(&self.project, &before, &after) {
             return failed(base, json!({"error": error}));
         }
-        match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
-            Ok(comparison) => {
+        match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()).and_then(|comparison| {
+            let counted = super::counts::counted(&comparison)?;
+            Ok((comparison, counted))
+        }) {
+            Ok((comparison, counted)) => {
                 let versions = version_only(&attributes(&definition.definition), &comparison, &before, &after);
-                let mut cell = compared(base, comparison);
+                let mut cell = compared(base, comparison, &counted);
                 super::presence::mark(&mut cell.value, &before, &after);
                 // A change that adds or removes what it describes isn't judged at all, so it is never only versions.
                 if versions && !super::presence::outside(&cell.value) {
@@ -373,17 +378,21 @@ pub(super) fn absent(project: &std::path::Path, before: &Value, after: &Value) -
     })
 }
 
-fn compared(mut value: Value, comparison: Value) -> Cell {
-    let changes = comparison["comparison"]["changes"].as_array().map_or(0, Vec::len);
+/// A compared cell. Its `changes` and `counts` are the comparison's changes as a person counts them (`counted`):
+/// entities and relationships apart, a containment relationship counted with the entity it holds
+/// ([`projections_engine::change_counts`]), so a change that adds 13 declarations says 13, not 13 and the 12
+/// relationships placing them.
+fn compared(mut value: Value, comparison: Value, counted: &ChangeCounts) -> Cell {
+    let listed = comparison["comparison"]["changes"].as_array().map_or(0, Vec::len);
     let steps = comparison["comparison"]["steps"].as_array().map_or(0, Vec::len);
     value["status"] = json!(crate::runtime::changed(&comparison));
-    value["changes"] = json!(changes);
+    value["changes"] = json!(counted.total());
     value["steps"] = json!(steps);
     value["items"] = json!(drawn(&comparison));
-    value["counts"] = counts(&comparison);
+    value["counts"] = super::counts::json(counted);
     Cell {
         value,
-        comparison: (changes > 0).then(|| Arc::new(comparison)),
+        comparison: (listed > 0).then(|| Arc::new(comparison)),
         reused: false,
     }
 }
@@ -463,14 +472,4 @@ pub(super) fn tail(text: &str, limit: usize) -> String {
         start += 1;
     }
     format!("…{}", &text[start..])
-}
-
-fn counts(comparison: &Value) -> Value {
-    let mut counts = serde_json::Map::new();
-    for change in comparison["comparison"]["changes"].as_array().into_iter().flatten() {
-        let status = change["status"].as_str().unwrap_or("modified").to_owned();
-        let entry = counts.entry(status).or_insert(json!(0));
-        *entry = json!(entry.as_u64().unwrap_or(0) + 1);
-    }
-    Value::Object(counts)
 }

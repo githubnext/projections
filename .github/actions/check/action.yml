@@ -81,11 +81,12 @@ runs:
       uses: actions/setup-python@v7.0.0
       with:
         python-version: '3.12'
-    - if: inputs.native == 'true'
+    # The Go SDK's checks (checks: gofmt and go vet) and tests (node) and the native Go suite use the pinned Go.
+    - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node')
       uses: actions/setup-go@v7.0.0
       with:
         go-version: 1.25.7
-        # The Go helper uses only the standard library and the native Go suite runs offline.
+        # The Go helper and the Go SDK use only the standard library, and the native Go suite runs offline.
         cache: false
     - if: inputs.native == 'true'
       uses: actions/setup-java@v6.2.0
@@ -141,6 +142,7 @@ runs:
           # The Node suites. packages/cli's test script also runs the CLI's Rust suites, which run with the rest.
           npm test -- --except packages/cli
           (cd packages/cli && node --test test/*.test.mjs)
+          npm run test:go
         fi
         # The opt-in native tool suites (packages/cli/tests/native_tools/) run once, with the Rust tests.
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then

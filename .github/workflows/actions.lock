@@ -68,6 +68,8 @@ workflows:
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/setup-node@v6.5.0'
         - 'actions/upload-pages-artifact@v5.0.0'
+    '.github/workflows/tag-go-module.yml':
+        - 'actions/setup-go@v7.0.0'
 dependencies:
     'actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6':
         ref: 'v4.2.2'

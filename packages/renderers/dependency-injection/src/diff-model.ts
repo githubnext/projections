@@ -45,7 +45,12 @@ export interface DiDiffUnit {
 }
 
 export interface DiDiff {
+  /** The units drawn (`diCap`). */
   units: DiDiffUnit[]
+  /** How many units both revisions have, drawn or not. */
+  total: number
+  /** How many changed units are left out (`diCap`). */
+  changesLeftOut: number
   links: DiLinkFrame[]
   runtimeResolution: boolean
   aliases: boolean
@@ -64,7 +69,10 @@ export interface DiDiff {
  * one added.
  */
 export function createDiDiff(model: ComparisonModel<DependencyInjectionExtraction>): DiDiff {
-  const {before, after, ids, positions, statuses, links, entityRows} = diUnion(model)
+  const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = diUnion(model)
+  // The links one revision alone has, by the unit they leave: what each card lists it gained or lost.
+  const rewired = new Map<string, typeof oneSided>()
+  for (const item of oneSided) rewired.set(item.link.from, [...(rewired.get(item.link.from) ?? []), item])
   const shownName = (id: string) => {
     const unit = (after.get(id) ?? before.get(id))!
     return unit.contract ?? unit.implementation
@@ -76,8 +84,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     const facets = a && b ? unitFacets(a, b) : []
     const dependencies =
       a && b
-        ? links
-            .filter(item => item.side !== 'both' && item.link.from === id)
+        ? (rewired.get(id) ?? [])
             .map((item): DiDependencyChange => ({
               key: item.key,
               id: item.link.id,
@@ -120,9 +127,9 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     extra[depth] = Math.max(extra[depth] ?? 0, unit.height - diMetrics.height)
   }
   const offsets: number[] = []
-  for (let depth = 0, total = 0; depth < extra.length; depth++) {
-    offsets[depth] = total
-    total += extra[depth] ?? 0
+  for (let depth = 0, below = 0; depth < extra.length; depth++) {
+    offsets[depth] = below
+    below += extra[depth] ?? 0
   }
   const placed = units.map((unit): DiDiffUnit => {
     const position = positions.get(unit.id)!
@@ -153,6 +160,8 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
   })
   return {
     units: placed,
+    total,
+    changesLeftOut,
     links: frames,
     runtimeResolution: frames.some(link => link.resolution),
     aliases: frames.some(link => link.alias),

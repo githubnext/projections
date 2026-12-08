@@ -217,7 +217,9 @@ leaving every other import untouched. Because ES modules don't search
 such as `npx tsx` import it. Run `projections __node-require` to print the
 preload script's path when running an extractor by hand. Both the Python and
 Node modules share the same behavior and error messages, enforced by
-`packages/schemas/fixtures/extractor-helpers.json`.
+`packages/schemas/fixtures/extractor-helpers.json`. The
+[Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
+extractor depends on rather than one the runner injects, runs the same cases.
 
 When a command starts with the bare program name `python3` or `python`, the
 runner resolves this machine's Python 3 regardless of how the launcher is named:
@@ -265,14 +267,70 @@ compares an absent base with a present head and shows it as added.
 The helpers do this for you. Check each anchor of the subject, meaning a path or
 glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
 `request.subjectExists()`/`request.subjectMatches()` in Node, or
-`request.subject_exists()`/`request.subject_matches()` in Python. Each one
-records a missing anchor in `missingInputs`. At the end, the extraction is
-`absent` when no anchor checked exists and `present` otherwise. An extractor
-that finds none of its subject but still returns items fails with a message
-naming the anchors. Check auxiliary inputs, whose absence leaves the subject in
-place, with Rust's `input_exists` instead; they never affect `presence`. An
-extractor that checks no anchor reports no `presence` unless it sets it itself,
-and hosts read an unreported presence as unknown.
+`request.subject_exists()`/`request.subject_matches()` in Python, or
+`request.SubjectExists`/`request.SubjectMatches` in Go. Each one records a
+missing anchor in `missingInputs`. At the end, the extraction is `absent` when
+no anchor checked exists and `present` otherwise. An extractor that finds none
+of its subject but still returns items fails with a message naming the anchors.
+Check auxiliary inputs, whose absence leaves the subject in place, with Rust's
+`input_exists` instead; they never affect `presence`. An extractor that checks
+no anchor reports no `presence` unless it sets it itself, and hosts read an
+unreported presence as unknown.
+
+## SDK consistency
+
+Projections has an extractor SDK per language: TypeScript
+(`@githubnext/projections-sdk/extractor`), Python (the `projections` module the
+runner provides), Rust (`projections-extractor-sdk`) and Go
+(`packages/extractors/sdk-go`), and expects more. They differ only where a
+language's idioms require it, so an extractor reads the same in each. Names
+follow TypeScript's, in each language's case: Python and Rust use snake_case,
+and Go's exported names are capitalized. Messages use the same words. The
+TypeScript, Python and Go SDKs all run the same cases,
+[`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json).
+
+Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
+says why. This table is also the checklist for a new SDK, and
+`packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
+name the table gives it, a cell is empty, or an SDK column has no sources to
+check:
+
+<!-- prettier-ignore -->
+| Concept | TypeScript | Python | Rust | Go |
+|---|---|---|---|---|
+| Read the request | `readRequest()`, `request` | `read_request()`, `request` | `Context::read` | `ReadRequest` |
+| The project's directory | `Request.root` | `Request.root` | `Context::root` | `Request.Root` |
+| The repository's root | `Request.repositoryRoot` | `Request.repository_root` | `Context::repository_root` | `Request.RepositoryRoot` |
+| The project | `Request.project` | `Request.project` | `Context::project` | `Request.Project` |
+| The revision's files | `Request.files()` | `Request.files()` | `Context::files` | `Request.Files` |
+| The definition | `Request.definition` | `Request.definition` | `Context::definition` | `Request.Definition` |
+| Its inputs | `Request.inputs` | `Request.inputs` | `input` | `Request.Inputs`, `Request.DecodeInputs` |
+| Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` |
+| Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` |
+| Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` |
+| A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` |
+| A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` |
+| Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` |
+| The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` |
+| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` |
+| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` |
+| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | — `extraction` writes it | `ProtocolVersion` |
+| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | — `extraction` takes the schema | `DefaultSchema` |
+| A generated value's basis | `basis()` | — not yet: the module has no generated-value helpers | `Basis` | `NewBasis` |
+| Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` |
+| The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` |
+| Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` |
+| Canonical JSON | `canonicalJson()` | — not yet | `stable` | `CanonicalJSON` |
+| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` |
+
+Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
+`LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
+`Request.Generations` field and the `Extraction` type (`Normalize` is Rust's
+`normalize_extraction`). `Generate` is a function because Go methods can't take
+type parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
+because Go keeps the subject checks on the request rather than in package state;
+`Main` applies it. A new SDK adds a column, its sources in the test, and a case
+runner for `extractor-helpers.json`.
 
 ## Built-in extractors
 

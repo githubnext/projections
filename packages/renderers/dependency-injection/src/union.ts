@@ -1,6 +1,8 @@
 import type {ChangeStatus, DependencyInjectionExtraction, Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ComparisonModel, type ScheduledStep} from '@githubnext/projections-renderer-kit'
+import {diCap} from './cap.js'
+import {diUnitLimit} from './constants.js'
 import {layoutDiModel, type DiPosition} from './layout.js'
 import {buildDiModel, type DiLink, type DiModel, type DiUnit} from './model.js'
 
@@ -30,24 +32,50 @@ interface UnionLink {
 }
 
 /**
- * Both revisions in one composition, keyed by the comparison's presented
- * rows: every unit and link either revision shows, laid out once so nothing
- * overlaps or moves, and each unit's status. The transition and diff mode
- * both draw from it.
+ * Both revisions in one composition, keyed by the comparison's presented rows: every unit and link either revision
+ * has, and each unit's status, before anything is capped or laid out. The summary's facts count from it, so they cover
+ * the whole document whatever is drawn.
+ */
+export interface DiComposition {
+  before: Map<string, DiUnit>
+  after: Map<string, DiUnit>
+  /** Every unit either revision has, by ID. */
+  ids: string[]
+  statuses: Map<string, {status: ChangeStatus; renamed: boolean}>
+  /** Every link either revision has, one per relationship row and side. */
+  links: UnionLink[]
+  relationshipStatus: Map<string, ChangeStatus>
+  entityRows: Map<string, EntityChange<Entity>>
+  /** Both revisions' links as composed, for the layout's layers. */
+  composed: DiLink[]
+}
+
+/**
+ * Both revisions in one composition (`diComposition`), up to the cap (`diCap`),
+ * laid out once so nothing overlaps or moves, and each unit's status. The
+ * transition and diff mode both draw from it.
  */
 export interface DiUnion {
   before: Map<string, DiUnit>
   after: Map<string, DiUnit>
+  /** The units drawn (`diCap`): every unit either revision has, up to the limit. */
   ids: string[]
+  /** How many units both revisions have, drawn or not. */
+  total: number
+  /** How many changed units are left out: none unless the changes alone are more than the limit (`diCap`). */
+  changesLeftOut: number
   positions: Map<string, DiPosition>
   statuses: Map<string, {status: ChangeStatus; renamed: boolean}>
+  /** The links drawn: those between the units drawn. */
   links: UnionLink[]
+  /** Every link one revision alone has, drawn or not: what each card lists it gained or lost. */
+  oneSided: UnionLink[]
   relationshipStatus: Map<string, ChangeStatus>
   entityRows: Map<string, EntityChange<Entity>>
 }
 
-/** Both revisions' units and links, laid out once for cards `height` tall. */
-export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, height?: number): DiUnion {
+/** Both revisions' units and links, every one of them, with each unit's status (see `DiComposition`). */
+export function diComposition(model: ComparisonModel<DependencyInjectionExtraction>): DiComposition {
   const entityRows = new Map(model.entities.map(row => [row.id, row]))
   const relationshipRow = {before: new Map<string, string>(), after: new Map<string, string>()}
   for (const row of model.relationships) {
@@ -81,7 +109,7 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
   const afterModel = canonical('after', buildDiModel(model.after))
   const beforeUnits = new Map(beforeModel.units.map(unit => [unit.id, unit]))
   const afterUnits = new Map(afterModel.units.map(unit => [unit.id, unit]))
-  const ids = [...new Set([...beforeUnits.keys(), ...afterUnits.keys()])].toSorted(compareIds)
+  const every = [...new Set([...beforeUnits.keys(), ...afterUnits.keys()])].toSorted(compareIds)
 
   function unitStatus(id: string, a: DiUnit | undefined, b: DiUnit | undefined): {status: ChangeStatus; renamed: boolean} {
     if (!a) return {status: 'added', renamed: false}
@@ -91,7 +119,7 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
     const renamed = parts.some(row => row.renamed === true)
     return {status: changed || signature(a) !== signature(b) ? 'modified' : 'unchanged', renamed}
   }
-  const statuses = new Map(ids.map(id => [id, unitStatus(id, beforeUnits.get(id), afterUnits.get(id))]))
+  const statuses = new Map(every.map(id => [id, unitStatus(id, beforeUnits.get(id), afterUnits.get(id))]))
 
   // Duplicates a revision draws over each other (two folded implementations injecting the same
   // parameter) show once, as the row that sorts first.
@@ -115,14 +143,71 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
       ...(b ? [{key: a ? `${row}:after` : row, link: b, side: 'after', status: 'added'} satisfies UnionLink] : []),
     ]
   })
+  return {
+    before: beforeUnits,
+    after: afterUnits,
+    ids: every,
+    statuses,
+    links,
+    relationshipStatus,
+    entityRows,
+    composed: [...beforeModel.links, ...afterModel.links],
+  }
+}
+
+/**
+ * The cards the cap counts as changes (`diCap`): a unit whose parts changed; one that gained or lost a dependency (the
+ * source of an arrow one revision alone has); and both ends of an arrow both revisions have whose relationship changed
+ * (a dependency that became optional or a collection), which changes neither card, so its arrow is drawn whenever no
+ * change is left out.
+ */
+export function changedCards(
+  ids: readonly string[],
+  statuses: ReadonlyMap<string, {status: ChangeStatus}>,
+  links: readonly UnionLink[],
+): Set<string> {
+  const changed = new Set(ids.filter(id => statuses.get(id)?.status !== 'unchanged'))
+  for (const {side, status, link} of links) {
+    if (side !== 'both') changed.add(link.from)
+    else if (status !== 'unchanged') changed.add(link.from).add(link.to)
+  }
+  return changed
+}
+
+/** Both revisions' units and links, at most `limit` units of them (`diCap`), laid out once for cards `height` tall. */
+export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, height?: number, limit: number = diUnitLimit): DiUnion {
+  const composition = diComposition(model)
+  const {before: beforeUnits, after: afterUnits, ids: every, statuses, links: everyLink, relationshipStatus, entityRows} = composition
+  const oneSided = everyLink.filter(item => item.side !== 'both')
+  const changed = changedCards(every, statuses, everyLink)
+  const {ids, total, changesLeftOut} = diCap(
+    every,
+    changed,
+    everyLink.map(({link}) => link),
+    limit,
+  )
+  const drawn = new Set(ids)
+  const links = everyLink.filter(({link}) => drawn.has(link.from) && drawn.has(link.to))
   // Laid out with room for the arrows drawn, each with its change, which decides the ports it leaves from.
   const positions = layoutDiModel(
     {
       units: ids.map(id => (afterUnits.get(id) ?? beforeUnits.get(id))!),
-      links: [...beforeModel.links, ...afterModel.links],
+      links: composition.composed,
     },
     height,
     links.map(({key, link, status}) => ({key, from: link.from, to: link.to, status})),
   )
-  return {before: beforeUnits, after: afterUnits, ids, positions, statuses, links, relationshipStatus, entityRows}
+  return {
+    before: beforeUnits,
+    after: afterUnits,
+    ids,
+    total,
+    changesLeftOut,
+    positions,
+    statuses,
+    links,
+    oneSided,
+    relationshipStatus,
+    entityRows,
+  }
 }

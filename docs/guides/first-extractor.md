@@ -111,7 +111,11 @@ debugging, preload the module the same way Projections does:
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
 ([the extractor contract](../contracts/extractors.md)), so you can write an
-extractor in any language.
+extractor in any language. In Go, the
+[Go extractor SDK](../../packages/extractors/sdk-go/README.md) gives you the
+same helpers as a Go module (`go get` it, since Projections doesn't inject it):
+`extractor.Main` reads the request and writes what your function returns, with
+`request.Root()`, `request.Files()` and `request.Inputs()` to read the revision.
 
 ## 2. Define the projection
 

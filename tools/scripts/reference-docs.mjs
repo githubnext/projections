@@ -2,8 +2,8 @@
 // Generates the reference pages in docs/reference, and the agent prompt files in docs/agents, from the sources they
 // describe, so they can't drift:
 // action.yml, the JSON Schemas, the renderer SDK's theme tokens, the built renderers' manifests, the CLI's extractor
-// catalog, and the SDKs' public APIs, which our own public-API extractors read (typescript-public-api, and
-// rust-public-api from rustdoc JSON made with a pinned nightly).
+// catalog, and the SDKs' public APIs, which our own public-API extractors read (typescript-public-api,
+// rust-public-api from rustdoc JSON made with a pinned nightly, and go-public-api with Go on PATH).
 //
 //   node tools/scripts/reference-docs.mjs      regenerate every page (npm run docs:generate)
 //   node tools/scripts/reference-docs.mjs --check  fail when a page is stale (npm run docs:check)
@@ -21,6 +21,7 @@ import {agents, agentsDir} from './reference-docs/agents.mjs'
 import {builtins, missingPages} from './reference-docs/builtins.mjs'
 import {cli} from './reference-docs/cli.mjs'
 import {extractors} from './reference-docs/extractors.mjs'
+import {goApi} from './reference-docs/go-sdk.mjs'
 import {rendererSdk} from './reference-docs/renderer-sdk.mjs'
 import {renderers} from './reference-docs/renderers.mjs'
 import {rustApi} from './reference-docs/rust-sdk.mjs'
@@ -29,7 +30,19 @@ import {GenerationError, fail, generator, nightly, outDir, root} from './referen
 import {tokens} from './reference-docs/tokens.mjs'
 import {publicApiDocs} from './reference-docs/tsdoc.mjs'
 
-const generators = {agents, cli, action, schemas, tokens, renderers, extractors, 'renderer-sdk': rendererSdk, 'rust-sdk': rustApi, builtins}
+const generators = {
+  agents,
+  cli,
+  action,
+  schemas,
+  tokens,
+  renderers,
+  extractors,
+  'renderer-sdk': rendererSdk,
+  'rust-sdk': rustApi,
+  'go-sdk': goApi,
+  builtins,
+}
 
 async function generated() {
   const committed = new Map()

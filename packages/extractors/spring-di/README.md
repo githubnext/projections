@@ -111,6 +111,17 @@ connection failed and what to set: a profile that uses an embedded database, the
 dialect (`spring.jpa.database-platform`), or properties that reach a running
 service.
 
+The helper writes its diagnosis of any failure last, on the line after
+`Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after
+whatever the application logged, so it survives a long stderr cut to its end.
+The extractor reports that line as its own error (`src/failure.rs`), which leads
+what it writes and is what a failure summary shows. The build's compiler
+warnings and notes can't stand in for it: they come after the error, and every
+Java compilation, the helper's and the Gradle build's, runs with `-nowarn` and
+`-XDsuppressNotes` (`QUIET_JAVAC`) so that they say nothing when it succeeds,
+and the Gradle build's compilations without the lint the build enables (`-Xlint`
+arguments and `options.deprecation`), which javac would report anyway.
+
 Running `main` and refreshing the context run application code (constructors,
 `@PostConstruct`, `@Bean` methods, auto-configuration), so the extractor
 requires `--trust`. The working directory is the project directory, and
@@ -174,8 +185,12 @@ package by default).
 Boot 4 and a Maven build on Spring Boot 3; the `after` overlay adds a service,
 makes a prototype bean a singleton and swaps the implementation a `@Bean` method
 returns. Its embedded H2 database has a `schema.sql` that fails if it runs, so
-the suite fails unless the script initializer is skipped. The opt-in native
-suite builds and runs both:
+the suite fails unless the script initializer is skipped. The `unreachable`
+overlay adds a bean that connects to the database while it is created, uses a
+deprecated API and enables deprecation lint, so javac would write warnings; the
+suite points it at a database that isn't running and checks that the failure is
+the helper's diagnosis, without them. The opt-in native suite builds and runs
+both:
 
 ```sh
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring

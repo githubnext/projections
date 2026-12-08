@@ -111,6 +111,15 @@ connection failed and what to set: a profile that uses an embedded database, the
 dialect (`spring.jpa.database-platform`), or properties that reach a running
 service.
 
+An in-memory database (H2, HSQLDB or Derby, through a profile or Spring Boot's
+own) starts empty, because no migrations, SQL scripts or schema generation run.
+When the context then reads a table that doesn't exist and Hibernate is on the
+classpath with its schema generation still off, extraction fails naming the
+`inputs.properties` that let Hibernate create the tables of the application's
+entities: `spring.jpa.properties.hibernate.hbm2ddl.auto` and
+`spring.jpa.properties.jakarta.persistence.schema-generation.database.action`,
+set to `create` (`helper/projections/spring/MissingSchema.java`).
+
 The helper writes its diagnosis of any failure last, on the line after
 `Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after
 whatever the application logged, so it survives a long stderr cut to its end.

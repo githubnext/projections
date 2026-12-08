@@ -241,6 +241,67 @@ fn a_context_that_needs_a_missing_service_fails_with_the_limitation() {
     assert_eq!(lines[3], "null");
 }
 
+/// The helper's MissingSchema, compiled and run with the user's JDK: a context that reads a table its in-memory
+/// database doesn't have, while Hibernate could create it, fails naming the `inputs.properties` that let Hibernate
+/// create the schema, which are spring-di's own defaults turned the other way; any other failure is Spring's own.
+#[test]
+fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibernates_schema_generation() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-schema-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/Constants.java"))
+        .arg(manifest.join("helper/projections/spring/MissingSchema.java"))
+        .arg(manifest.join("tests/MissingSchemaCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.MissingSchemaCheck"));
+    let _ = fs::remove_dir_all(&output);
+    let schema = [
+        "spring.jpa.properties.hibernate.hbm2ddl.auto",
+        "spring.jpa.properties.jakarta.persistence.schema-generation.database.action",
+    ];
+    for name in schema {
+        assert!(WITHOUT_SERVICES.contains(&(name, "none")), "spring-di turns {name} off");
+    }
+    let remedy = format!(
+        "To let Hibernate create the tables of the application's entities, set inputs.properties {} and {} to create.",
+        schema[0], schema[1]
+    );
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(lines.len(), 8, "{printed}");
+    assert_eq!(
+        lines[0],
+        format!(
+            "com.example.App's application context reads a table its embedded database doesn't have (Table \"USERS\" not found (this database is empty); SQL statement: select count(*) from users). spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so an in-memory database starts empty. {remedy}"
+        )
+    );
+    // Spring Boot's own embedded database, when the application names none.
+    assert!(lines[1].ends_with(&remedy), "{}", lines[1]);
+    // A database that isn't in memory, an application without Hibernate, or schema generation already on.
+    assert_eq!(lines[2..5], ["null", "null", "null"]);
+    // HSQLDB's missing object, but not its missing privilege, which shares the SQLSTATE.
+    assert!(
+        lines[5].contains("(user lacks privilege or object not found: USERS)"),
+        "{}",
+        lines[5]
+    );
+    assert_eq!(lines[6..], ["null", "null"]);
+}
+
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's
 /// own URLs for a jar and a directory whose paths contain spaces and characters URLs encode, given through a symbolic
 /// link where there is one, name neither where it is.

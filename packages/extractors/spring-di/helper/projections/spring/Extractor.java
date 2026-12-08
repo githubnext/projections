@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationHook;
@@ -114,6 +115,7 @@ public final class Extractor {
         // properties are also system properties, which config data reads; the helper's JVM runs nothing else.
         properties.forEach((name, value) -> System.setProperty(name, String.valueOf(value)));
         AtomicReference<ConfigurableApplicationContext> captured = new AtomicReference<>();
+        AtomicReference<ConfigurableEnvironment> prepared = new AtomicReference<>();
         // A proxy implements the run listener, so the helper names no type whose package
         // differs between Spring Boot versions (the bootstrap context moved in Spring Boot 4).
         SpringApplicationHook hook = springApplication -> {
@@ -123,6 +125,7 @@ public final class Extractor {
                     if (method.getName().equals("environmentPrepared")) {
                         ConfigurableEnvironment environment = (ConfigurableEnvironment) arguments[arguments.length - 1];
                         environment.getPropertySources().addFirst(new MapPropertySource("projections", properties));
+                        prepared.set(environment);
                     } else if (method.getName().equals("started")) {
                         ConfigurableApplicationContext context = (ConfigurableApplicationContext) arguments[0];
                         captured.set(context);
@@ -154,6 +157,9 @@ public final class Extractor {
             if (captured.get() == null) {
                 Throwable cause = error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
                 String missing = MissingService.limitation(application.getName(), cause);
+                if (missing == null && prepared.get() != null) {
+                    missing = MissingSchema.limitation(application.getName(), cause, database(prepared.get(), application, options));
+                }
                 if (missing != null) throw new Failure(missing + " Spring's failure: " + describe(cause), cause);
                 throw new Failure("Spring could not build " + application.getName() + "'s application context: " + describe(cause), cause);
             }
@@ -170,6 +176,21 @@ public final class Extractor {
         } finally {
             try { context.close(); } catch (RuntimeException ignored) { /* Shutdown failures do not change the composition. */ }
         }
+    }
+
+    /** The database {@code application} started with in {@code environment}, for {@link MissingSchema}. */
+    private static MissingSchema.Database database(ConfigurableEnvironment environment, Class<?> application, Options options) {
+        boolean hibernate;
+        try {
+            Class.forName(Constants.HIBERNATE_CLASS, false, application.getClassLoader());
+            hibernate = true;
+        } catch (ClassNotFoundException absent) {
+            hibernate = false;
+        }
+        // Off while every schema generation property keeps the value spring-di's defaults give it.
+        boolean generationOff = Constants.SCHEMA_GENERATION.stream().allMatch(name -> options.withoutServices().containsKey(name)
+            && Objects.equals(options.properties().get(name), options.withoutServices().get(name)));
+        return new MissingSchema.Database(environment.getProperty(Constants.DATASOURCE_URL), hibernate, generationOff);
     }
 
     private static String describe(Throwable error) {

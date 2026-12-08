@@ -60,7 +60,8 @@ export function raisedLinks(links: readonly FrameLink[], props: Pick<RendererPro
 /**
  * A link's line drawn again over the others (`raisedLinks`): artwork only, no target of its own, but its relationship's
  * element as the original is (`data-entity-id`), so the host's hover, selection and filter mark it as they mark the
- * original, and a filtered link recedes here too. Its own class (`database-raised-link`): it is a link's copy, not a link.
+ * original, and a filtered link recedes here too; and ringing with it (`data-projections-ring-with`), so keyboard focus,
+ * which the SDK gives only ring pieces, colours it as it colours the arrowhead. Its own class (`database-raised-link`): it is a link's copy, not a link.
  */
 export function RaisedLink({link, props}: {link: FrameLink; props: RendererProps}) {
   const {selected, emphasis, paint} = linkPaint(link, props)
@@ -72,6 +73,7 @@ export function RaisedLink({link, props}: {link: FrameLink; props: RendererProps
         d={linkPath(link)}
         style={paint}
         strokeDasharray={linkDash(link, emphasis)}
+        data-projections-ring-with={link.relationship}
       />
     </g>
   )

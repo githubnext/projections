@@ -226,7 +226,7 @@ export function ValueList({
         const change = paneChange(item.change ?? 'unchanged', pane)
         const id = item.entityId
         const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
-        const inline = separatorInside(change, own(item), Boolean(id !== undefined && onSelect && selectable))
+        const inline = separatorInside(change, own(item))
         const value =
           change === 'modified' && item.was !== undefined && !pane ? (
             // Said in words, as a marked item is: the status, then what it was and is.
@@ -241,10 +241,11 @@ export function ValueList({
               {text(own(item))}
             </ValueMark>
           )
+        const button = id !== undefined && onSelect && selectable
         return (
           <li key={item.key} className="pk-value-item">
-            <span className="pk-value-body" data-select={id !== undefined && onSelect && selectable ? '' : undefined}>
-              {id !== undefined && onSelect && selectable ? (
+            <span className="pk-value-body" data-select={button ? '' : undefined}>
+              {button ? (
                 <button
                   type="button"
                   className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
@@ -257,6 +258,8 @@ export function ValueList({
                   }}
                 >
                   {value}
+                  {/* In the button, after the value's last line: outside it, it would follow the button's edge. */}
+                  {!inline && separated}
                 </button>
               ) : id !== undefined && onSelect ? (
                 // Not selectable here, still the item the host's filter and annotations find.
@@ -266,7 +269,7 @@ export function ValueList({
               ) : (
                 <span className="pk-value-text">{value}</span>
               )}
-              {!inline && separated}
+              {!inline && !button && separated}
             </span>
           </li>
         )

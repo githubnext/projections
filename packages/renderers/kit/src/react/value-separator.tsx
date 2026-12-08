@@ -25,8 +25,10 @@ export function ValueSeparator({
 
 /**
  * Whether an item draws its separator inside its text (`BreakableText`'s `suffix`), so a last word set whole keeps it on
- * its line: an unchanged item whose value is text, and not a button, which would take the separator into its target.
+ * its line: an unchanged item whose value is text. Any other item draws it straight after its value, in the same box:
+ * in its button when it is selectable, so the separator follows the value's last line, never the button's edge (a
+ * button that wraps is as wide as its line).
  */
-export function separatorInside(change: string, value: ReactNode, button: boolean): boolean {
-  return change === 'unchanged' && typeof value === 'string' && !button
+export function separatorInside(change: string, value: ReactNode): boolean {
+  return change === 'unchanged' && typeof value === 'string'
 }

@@ -1,0 +1,71 @@
+import {expect, test} from '@playwright/test'
+import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
+import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
+
+/**
+ * An inline `ValueList` in the code font, in a card narrow enough that a long camelCase name wraps, keeps each
+ * separator straight after its value's last character, whether the item is plain text, a selectable button or a
+ * changed value in one: measured by the text-breaks check's own probe, which reports a separator set apart from its
+ * value as well as one alone on a line.
+ */
+const kit = fileURLToPath(new URL('../', import.meta.url))
+
+let page: Promise<string> | undefined
+/** The value list page: the kit's styles and the default light theme's tokens, and `value-list-page.ts` bundled. */
+function valueListPage() {
+  page ??= (async () => {
+    const built = await build({
+      root: kit,
+      configFile: false,
+      logLevel: 'warn',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        write: false,
+        minify: true,
+        cssCodeSplit: false,
+        lib: {entry: 'browser/value-list-page.ts', formats: ['iife'], name: 'valueListPage', fileName: () => 'value-lists.js'},
+      },
+    })
+    const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
+    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+    const css = chunks
+      .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
+      .join('\n')
+    const variables = Object.entries(defaultThemeTokens('light'))
+      .map(([name, value]) => `--projections-${name}: ${value};`)
+      .join('\n')
+    return `<!doctype html><html><head><style>:root{${variables}} ${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+  })()
+  return page
+}
+
+test("a list's separator stays straight after a value that wraps, selectable or not", async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  for (const emphasis of [1, 0]) {
+    await target.evaluate(shown => globalThis.showValueLists(shown), emphasis)
+    await target.evaluate(() => document.fonts.ready)
+    // The long name wraps in every card, so its separator follows a value's second line.
+    const lines = await target
+      .locator('.pk-value-item')
+      .evaluateAll(items =>
+        items.filter(item => item.textContent.includes('closedByPullRequestsReferences')).map(item => item.getClientRects().length),
+      )
+    expect(lines).toHaveLength(3)
+    expect(await target.evaluate(() => globalThis.textBreaks()), `emphasis ${emphasis}`).toEqual([])
+  }
+})
+
+test('the text-breaks probe finds a separator set apart from its value on its line', async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => globalThis.showValueLists(1))
+  // A separator after a box as wide as the line, as one after a button that wraps was.
+  await target.locator('.pk').evaluate(root => {
+    const fixture = document.createElement('div')
+    fixture.style.width = '200px'
+    fixture.innerHTML = `<ul class="pk-value-list" data-separator="comma"><li class="pk-value-item" style="display:flex"><span style="flex:1">References</span><span class="pk-value-separator">,</span></li><li class="pk-value-item">x</li></ul>`
+    root.prepend(fixture)
+  })
+  const found = await target.evaluate(() => globalThis.textBreaks())
+  expect(found).toEqual([expect.objectContaining({text: 'References|,', apart: expect.any(Number)})])
+})

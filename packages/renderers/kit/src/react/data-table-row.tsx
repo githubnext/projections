@@ -115,7 +115,7 @@ export function Row<T>({
           content = pill(item, side)
         } else {
           content = (
-            <span className={join('pk-table-text', struck && 'pk-diff-text')} {...identifier}>
+            <span className={join('pk-table-text', 'pk-label', struck && 'pk-diff-text')} {...identifier}>
               {toned(item, true)}
             </span>
           )

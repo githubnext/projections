@@ -65,17 +65,15 @@
 }
 /*
  * A selectable item's button is a box of its own (a button always is), whose baseline on a line would be its last
- * line's. Its body sets it and its separator in a row instead: the row's baseline is the button's first line, and the
- * separator sits on its last.
+ * line's. Its body sets it in a row instead, so the row's baseline is the button's first line. Its separator is in the
+ * button, after the value (`separatorInside`): a button that wraps is as wide as its line, so a separator after the
+ * button would sit at the line's end, away from the value.
  */
 .pk .pk-value-body[data-select] {
   display: flex;
 }
 .pk .pk-value-body[data-select] > .pk-value-select {
   min-width: 0;
-}
-.pk .pk-value-body[data-select] > .pk-value-separator {
-  align-self: flex-end;
 }
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);

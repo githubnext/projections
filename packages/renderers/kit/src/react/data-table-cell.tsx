@@ -55,7 +55,7 @@ export function CellReserve({
   return (
     <span className="pk-table-reserve">
       {shown}
-      <span className="pk-table-reserve-other" aria-hidden="true" {...(otherCode ? identifierAttributes : {})}>
+      <span className="pk-table-reserve-other pk-label" aria-hidden="true" {...(otherCode ? identifierAttributes : {})}>
         {other}
       </span>
       {pills && (

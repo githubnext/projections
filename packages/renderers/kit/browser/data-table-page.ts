@@ -28,6 +28,8 @@ export interface TableMode {
   long?: boolean
   /** Under the Changes scope: the unchanged rows fold, and a group of cards follows, between folds. */
   folded?: boolean
+  /** Every column fits its content (`width: 'fit'`), the first included, so none takes the spare width. */
+  fit?: boolean
 }
 
 declare global {
@@ -148,10 +150,10 @@ const models = (emphasis: number) =>
       ],
     }),
   })
-globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false}) => {
+globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false, fit = false}) => {
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns: long ? longColumns : columns,
+    columns: (long ? longColumns : columns).map(column => (fit ? {...column, width: 'fit' as const} : column)),
     rows: long ? longRows : folded ? foldedRows : rows,
     comparing: true,
     diff,

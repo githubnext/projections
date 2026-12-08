@@ -1,6 +1,10 @@
 //! Drawing changes' pictures to measure them for adopt's legibility policy ([`super::legibility`]): a change's
 //! comparison drawn by its projection's renderer in a headless browser, as `--png` draws it, and read back from the
-//! renderer's report of what the picture draws ([`snapshot::measure_with`]). It is drawn in diff mode when the renderer
+//! renderer's report of what the picture draws ([`snapshot::measure_with`]).
+//!
+//! A sweep keeps no comparisons for it: each holds both sides' full extractions, hundreds of megabytes for a large
+//! API, so keeping one per change would grow with the sweep. A change the policy draws is compared again when its turn
+//! comes ([`on_demand`]), drawn, and dropped before the next, so adopt holds one comparison at a time. It is drawn in diff mode when the renderer
 //! has one, as a bookmark opens, else in its default mode, in the Changes scope for a renderer that honors it. Without a
 //! browser or the Inspector's assets nothing is drawn, and the policy falls back to the comparison's changed items, with
 //! a note saying why.
@@ -206,34 +210,40 @@ impl Drawing {
         }
     }
 
-    /// What the picture of a swept `cell` of `projection` draws: drawn from its sweep's `comparison` when the sweep
-    /// kept it, else from one `runner` extracts again (a cell reused from kept results has none). Unmeasured when the
-    /// change isn't among `changes` or can't be compared again.
-    pub fn measure_cell(
-        &self,
-        runner: &Runner,
-        projection: &str,
-        cell: &Value,
-        changes: &[sweep::Change],
-        comparison: Option<Arc<Value>>,
-    ) -> Measure {
-        // Nothing to draw with: the change isn't compared again for nothing.
+    /// What the picture of a swept `cell` of `projection` draws, its change compared again by `runner` ([`on_demand`]).
+    /// Unmeasured, without comparing it, when nothing can draw it.
+    pub fn measure_cell(&self, runner: &Runner, projection: &str, cell: &Value, changes: &[sweep::Change]) -> Measure {
         if self.ready().is_none() {
             return Measure::Unmeasured;
         }
-        let comparison = comparison.or_else(|| {
-            let change = changes
-                .iter()
-                .find(|change| cell["before"] == change.before.as_str() && cell["after"] == change.after.as_str())?;
-            sweep::comparison(runner, projection, change).ok().flatten()
-        });
-        comparison.map_or(Measure::Unmeasured, |comparison| self.measure(projection, &comparison))
+        on_demand(
+            cell,
+            changes,
+            |change| sweep::comparison(runner, projection, change).ok().flatten(),
+            |comparison| self.measure(projection, comparison),
+        )
     }
 
     /// Why pictures weren't drawn, each once.
     pub fn notes(&self) -> Vec<String> {
         self.notes.lock().unwrap_or_else(|error| error.into_inner()).clone()
     }
+}
+
+/// What a swept `cell`'s picture draws, from its comparison obtained only now: `compare` makes it from the cell's change
+/// (found among `changes`), `draw` measures it, and it is dropped before this returns, so measuring change after change
+/// holds one comparison at a time. Unmeasured when the change isn't among `changes` or can't be compared.
+pub fn on_demand(
+    cell: &Value,
+    changes: &[sweep::Change],
+    compare: impl FnOnce(&sweep::Change) -> Option<Arc<Value>>,
+    draw: impl FnOnce(&Value) -> Measure,
+) -> Measure {
+    changes
+        .iter()
+        .find(|change| cell["before"] == change.before.as_str() && cell["after"] == change.after.as_str())
+        .and_then(compare)
+        .map_or(Measure::Unmeasured, |comparison| draw(&comparison))
 }
 
 /// Whether a picture couldn't be drawn in diff mode because its renderer has none, as the snapshot page says

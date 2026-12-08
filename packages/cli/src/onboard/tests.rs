@@ -367,6 +367,54 @@ fn at_most_a_few_changes_are_drawn_per_projection() {
 }
 
 #[test]
+fn adopt_holds_one_comparison_at_a_time_however_many_changes_it_draws() {
+    use super::drawing::on_demand;
+    use std::sync::{Arc, Weak};
+    // Twenty changes each too large by its changed items, as a lockfile-heavy history has them.
+    let changes: Vec<_> = (0..20).map(|index| change(&format!("c{index}"), None)).collect();
+    let cells: Vec<Value> = changes
+        .iter()
+        .map(|change| {
+            json!({"projection": "deps", "before": change.before, "after": change.after, "status": "changed",
+                "changes": MAX_READABLE_CHANGES * 3})
+        })
+        .collect();
+    let compared = std::cell::RefCell::new(Vec::<Weak<Value>>::new());
+    let alive = || compared.borrow().iter().filter(|comparison| comparison.strong_count() > 0).count();
+    let mut most = 0;
+    let found = highlights("deps", &changes, &cells, 20, &mut |cell| {
+        on_demand(
+            cell,
+            &changes,
+            |change| {
+                // Each comparison is made only now, from the change.
+                let comparison = Arc::new(json!({"comparison": {"changes": [change.after]}}));
+                compared.borrow_mut().push(Arc::downgrade(&comparison));
+                Some(comparison)
+            },
+            |_| {
+                most = most.max(alive());
+                Measure::Drawn(Drawn { items: 900, changes: 450 })
+            },
+        )
+    });
+    // Every change drawn was compared once, each dropped before the next was made, and none outlives adopting.
+    assert_eq!(compared.borrow().len(), MAX_DRAWN_PER_PROJECTION);
+    assert_eq!(most, 1);
+    assert_eq!(alive(), 0);
+    assert_eq!(found.skipped.len(), 20);
+    // A change not among those swept isn't compared at all.
+    let stray = json!({"projection": "deps", "before": "x0", "after": "x"});
+    let measure = on_demand(
+        &stray,
+        &changes,
+        |_| panic!("compared a change that wasn't swept"),
+        |_| unreachable!(),
+    );
+    assert_eq!(measure, Measure::Unmeasured);
+}
+
+#[test]
 fn skipped_changes_read_as_the_command_reports_them() {
     let changes = vec![change("a", Some(4)), change("b", None)];
     let cells = vec![

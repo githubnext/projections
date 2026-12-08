@@ -153,8 +153,6 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
-            // The comparisons of the changes worth drawing to measure what their pictures draw, by cell.
-            let drawable = std::sync::Mutex::new(std::collections::HashMap::new());
             let cache = sweep::Cache::for_one_sweep();
             let results = sweep::results::latest(&runner);
             let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
@@ -177,9 +175,6 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     }
                     let mut cells = cells.lock().unwrap();
                     progress.report(&rows.lock().unwrap(), &cell);
-                    if let Some(comparison) = cell.comparison.filter(|_| onboard::legibility::worth_drawing(&cell.value)) {
-                        drawable.lock().unwrap().insert(sweep::cell_key(&cell.value), comparison);
-                    }
                     cells.push(cell.value);
                 },
             );
@@ -208,7 +203,6 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     notes.push(note);
                 }
             }
-            let drawable = drawable.into_inner().unwrap();
             let drawing = onboard::drawing::Drawing::new(&root, args.trust, trial.cancel.clone());
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
@@ -219,10 +213,8 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     notes.push(format!("{id} has no bookmarks: {}", row["error"].as_str().unwrap_or_default()));
                     continue;
                 }
-                let mut draw = |cell: &Value| {
-                    let comparison = drawable.get(&sweep::cell_key(cell)).cloned();
-                    drawing.measure_cell(&trial, id, cell, &changes, comparison)
-                };
+                // A change the policy draws is compared again now: the sweep kept no comparisons.
+                let mut draw = |cell: &Value| drawing.measure_cell(&trial, id, cell, &changes);
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks), &mut draw);
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
                 notes.extend(onboard::bookmarks::unbookmarked(

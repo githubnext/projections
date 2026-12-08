@@ -1,7 +1,6 @@
 //! `POST /api/adopt`: adopting explore candidates.
 
 use std::{
-    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -74,8 +73,7 @@ fn adopt(
             .filter(|count| *count <= 20)
             .ok_or_else(|| invalid("bookmarks must be 0-20"))? as usize,
     };
-    // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read, and the
-    // comparisons of those worth drawing to measure what their pictures draw.
+    // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read.
     let swept = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
         sweep.as_ref().filter(|_| count > 0).map(|sweep| {
@@ -85,15 +83,7 @@ fn adopt(
                 .filter(|cell| ids.iter().any(|id| cell["projection"] == id.as_str()))
                 .cloned()
                 .collect();
-            let comparisons: HashMap<String, Arc<Value>> = cells
-                .iter()
-                .filter(|cell| crate::onboard::legibility::worth_drawing(cell))
-                .filter_map(|cell| {
-                    let key = crate::sweep::cell_key(cell);
-                    Some((key.clone(), sweep.comparisons.get(&key)?.clone()))
-                })
-                .collect();
-            (sweep.swept.clone(), cells, comparisons)
+            (sweep.id.clone(), sweep.swept.clone(), cells)
         })
     };
     // The request is answered `408` at its deadline; drawing stops in time to write before it, and nothing is written
@@ -107,19 +97,22 @@ fn adopt(
         state.rendering_cancel.clone(),
     )
     .within(state.rendering.clone(), deadline - DRAWING_MARGIN);
+    let sweeps = state.clone();
     Ok(tokio::task::spawn_blocking(move || {
         let found: Vec<crate::onboard::bookmarks::Highlights> = match &swept {
-            Some((changes, cells, comparisons)) => ids
+            Some((sweep_id, changes, cells)) => ids
                 .iter()
                 .map(|id| {
-                    // The Inspector's sweeps keep every changed cell's comparison; one without is judged by its changed
-                    // items rather than extracted again within the request.
+                    // The Inspector's sweep keeps every changed cell's comparison for its thumbnails; one is looked up
+                    // only when its turn to be drawn comes, so the request holds one at a time. A cell without one, or
+                    // whose sweep another has replaced, is judged by its changed items rather than extracted again.
                     let mut draw = |cell: &Value| {
-                        comparisons
-                            .get(&crate::sweep::cell_key(cell))
-                            .map_or(crate::onboard::legibility::Measure::Unmeasured, |comparison| {
-                                drawing.measure(id, comparison)
-                            })
+                        let comparison = |_: &crate::sweep::Change| {
+                            let sweep = sweeps.sweep.lock().unwrap_or_else(|error| error.into_inner());
+                            let sweep = sweep.as_ref().filter(|sweep| &sweep.id == sweep_id)?;
+                            sweep.comparisons.get(&crate::sweep::cell_key(cell)).cloned()
+                        };
+                        crate::onboard::drawing::on_demand(cell, changes, comparison, |comparison| drawing.measure(id, comparison))
                     };
                     crate::onboard::bookmarks::highlights(id, changes, cells, count, &mut draw)
                 })

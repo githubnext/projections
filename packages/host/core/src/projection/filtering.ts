@@ -159,7 +159,9 @@ export function createRowFilter(): Selector<
       const {variedOnly, regeneratedOnly, summaryFilter, search} = state
       const query = search.trim().toLocaleLowerCase()
       const unchanged = unchangedOf(rows)
-      const scope = state.scope === 'changes' && unchanged ? 'all' : state.scope
+      // A comparison without changes stays in the Changes scope, which shows nothing: the view says so and offers All, and
+      // a kit renderer draws its no-change state (`showsNoChanges`) rather than every item as if they were context.
+      const scope = state.scope
       const drawn = changesScope !== false ? drawnContext : undefined
       const scopedRows = scopedOf(rows, subject, scope, variedOnly, regeneratedOnly)
       const kept = keptOf(summaryFilter, query)

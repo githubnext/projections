@@ -92,6 +92,10 @@ the gap, and fades in at its new place rather than sliding through them. Links
 never outlast their cards or rows. A column's label and type switch halfway
 through its own step.
 
+In the Changes scope, a comparison with no changes draws a short "No schema
+changes" state, as every kit renderer does in that case, rather than the whole
+schema; All draws the whole schema.
+
 Change status is text in reserved space, never color alone, reserved at all
 times so nothing moves when it appears: each table header ends in a status cell
 with the word (`+ Added`, `− Removed`, `~ Modified`, `→ Renamed`); each column,

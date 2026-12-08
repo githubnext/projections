@@ -51,6 +51,21 @@ test('the row filter keeps its result while its inputs are the same, and recompu
   assert.equal(changes.counts.changes, 1)
 })
 
+test("an unchanged comparison's Changes scope shows nothing, rather than every item, and hides nothing", () => {
+  const same = {mode: 'comparison', before, after: before, comparison: {protocolVersion: 0, changes: [], steps: []}}
+  const sameRows = subjectRows(same)
+  const select = createRowFilter()
+  const changes = select(sameRows, same, filters({scope: 'changes', changesOnly: true}), summary)
+  assert.equal(changes.filter.changesOnly, true)
+  assert.deepEqual(changes.filter.scope, [])
+  assert.equal(changes.visibleRows.length, 0)
+  assert.deepEqual(changes.hidden, [])
+  // All still shows every item.
+  const all = select(sameRows, same, filters(), summary)
+  assert.equal(all.filter.changesOnly, false)
+  assert.equal(all.visibleRows.length, 3)
+})
+
 const options = (change = {}) => ({subject, projection: {id: 'p', title: 'P'}, ...change})
 const input = (change = {}) => ({
   options: options(),

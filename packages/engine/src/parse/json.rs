@@ -4,6 +4,9 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Number, Value};
 use std::{cell::RefCell, fmt};
 
+/// A root object's deferred fields: each name and its JSON text.
+type Deferred<'de> = Vec<(String, &'de RawValue)>;
+
 pub(super) const SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 #[derive(Default)]
@@ -13,7 +16,7 @@ struct Context<'de> {
     /// failed, when no rule's diagnostic says more.
     unreadable: Option<String>,
     /// The root object's deferred fields, as their JSON text.
-    deferred: Vec<(String, &'de RawValue)>,
+    deferred: Deferred<'de>,
 }
 
 /// Where a value sits. A path is built only for a diagnostic: a value's own
@@ -175,7 +178,7 @@ pub(crate) fn parse(input: &str) -> Result<Value, Failure> {
 /// Strict JSON of the document at `path`, `depth` levels below the root of
 /// the document it came from, with the root object's `defer` fields kept as
 /// JSON text.
-fn parse_at<'de>(input: &'de str, path: &str, depth: usize, defer: &[&str]) -> Result<(Value, Vec<(String, &'de RawValue)>), Failure> {
+fn parse_at<'de>(input: &'de str, path: &str, depth: usize, defer: &[&str]) -> Result<(Value, Deferred<'de>), Failure> {
     let context = RefCell::new(Context::default());
     let mut deserializer = serde_json::Deserializer::from_str(input);
     let value = Seed {
@@ -204,7 +207,7 @@ fn parse_at<'de>(input: &'de str, path: &str, depth: usize, defer: &[&str]) -> R
 pub struct DeferredJson<'de> {
     /// The document without its deferred fields.
     pub value: Value,
-    deferred: Vec<(String, &'de RawValue)>,
+    deferred: Deferred<'de>,
 }
 
 impl<'de> DeferredJson<'de> {

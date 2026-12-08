@@ -1312,6 +1312,7 @@ fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String)
     let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
+    // Keeps the image for a person to look at, as a pull request showing the fix does.
     if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
         fs::copy(&png, kept).unwrap();
     }

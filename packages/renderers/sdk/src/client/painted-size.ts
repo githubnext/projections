@@ -1,5 +1,6 @@
 // The size a renderer's frame was last painted at, which its `rendered` reports to a host that reads it (`paintSize`).
 import type {FrameSize, HostMessage, RendererMessage} from '../protocol.js'
+import {pixelSteps} from '../constants.js'
 
 /** What `paintedSize` follows: the frame's current size, and whether a resize is still to be painted. */
 export interface PaintedSize {
@@ -15,7 +16,7 @@ export interface PaintedSize {
   dispose: () => void
 }
 
-const round = (value: number) => Math.round(value * 100) / 100
+const round = (value: number) => Math.round(value * pixelSteps) / pixelSteps
 
 /** The document's viewport, or undefined where it has none to measure. */
 function viewport(view: Window): FrameSize | undefined {

@@ -9,21 +9,32 @@ export interface Sample {
   along: number
 }
 
-/** A route's samples, its length in drawing units, the screen pixels per drawing unit, and the step between samples. */
-export interface Sampled {
-  points: Sample[]
+/** A route's length in drawing units, the screen pixels per drawing unit, and the step between its samples. */
+export interface Measured {
   total: number
   scale: number
   step: number
 }
 
-/** Points along a path every 0.5 to 2 drawing units, in screen pixels. */
-export function samplesOf(path: SVGGeometryElement): Sampled | undefined {
+/** A route's samples, with its measure (`Measured`). */
+export interface Sampled extends Measured {
+  points: Sample[]
+}
+
+/** A path's length, scale and sample step, without sampling it; undefined when it isn't drawn on screen. */
+export function measureOf(path: SVGGeometryElement): Measured | undefined {
   const matrix = path.getScreenCTM()
   if (!matrix) return undefined
   const total = path.getTotalLength()
   const scale = Math.hypot(matrix.a, matrix.b) || 1
-  const step = Math.max(finestSample, Math.min(coarsestSample, total / sampleCount))
+  return {total, scale, step: Math.max(finestSample, Math.min(coarsestSample, total / sampleCount))}
+}
+
+/** Points along a path every `finestSample` to `coarsestSample` drawing units, in screen pixels. */
+export function samplesOf(path: SVGGeometryElement, measured = measureOf(path)): Sampled | undefined {
+  const matrix = path.getScreenCTM()
+  if (!matrix || !measured) return undefined
+  const {total, step} = measured
   const points: Sample[] = []
   for (let along = 0; ; along = Math.min(total, along + step)) {
     const local = path.getPointAtLength(along)
@@ -31,7 +42,7 @@ export function samplesOf(path: SVGGeometryElement): Sampled | undefined {
     points.push({x: point.x, y: point.y, along})
     if (along >= total) break
   }
-  return {points, total, scale, step}
+  return {points, ...measured}
 }
 
 /** Each pair of neighbouring samples, in order. */
@@ -49,9 +60,10 @@ export function steps(points: readonly Sample[]): [Sample, Sample][] {
  * reversal or bend shorter than the samples' spacing still sets it. A bend, a shallow arc into the line or a reversal
  * along it ends the run; where it ends between two samples is found by halving the interval between them on the path
  * itself (`path`), so the run is as long as drawn, not a sample's spacing longer. A route that ends where it was a
- * step before (doubling back on itself within it) has no straight run.
+ * step before (doubling back on itself within it) has no straight run. It steps back from the end by the route's
+ * sample step, so it reads only the run it measures, not the whole route.
  */
-export function straightRun({points, total, scale}: Sampled, path: SVGGeometryElement): number {
+export function straightRun({total, scale, step: spacing}: Measured, path: SVGGeometryElement): number {
   if (total <= straightStep) return total
   const matrix = path.getScreenCTM()
   const at = (along: number) => {
@@ -75,14 +87,16 @@ export function straightRun({points, total, scale}: Sampled, path: SVGGeometryEl
     return off <= straightTolerance * scale && heading >= Math.cos(straightAngle)
   }
   let inside = total
-  for (const point of points.toReversed()) {
-    if (point.along >= total - straightStep) continue
-    if (straightAt(point.along)) {
-      inside = point.along
+  for (let along = total - spacing; along > -spacing; along -= spacing) {
+    const at = Math.max(0, along)
+    if (at >= total - straightStep) continue
+    if (straightAt(at)) {
+      inside = at
+      if (at === 0) break
       continue
     }
-    // The run ends between `point` and the last straight sample: found to within `straightPrecision`.
-    let [low, high] = [point.along, inside]
+    // The run ends between `at` and the last straight step back: found to within `straightPrecision`.
+    let [low, high] = [at, inside]
     while (high - low > straightPrecision) {
       const middle = (low + high) / 2
       if (straightAt(middle)) high = middle

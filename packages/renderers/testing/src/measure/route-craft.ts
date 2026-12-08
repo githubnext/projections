@@ -3,7 +3,7 @@ import type {RouteCraft} from '../types.js'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {boundaryOf, crossesHeading, crossings, longestAlong, passesThrough, type Boundary} from './route-craft/boundaries.js'
 import {approachLeeway, approachPrecision, routeCraftLimits, shortestRoute, shownOpacity} from './route-craft/constants.js'
-import {samplesOf, straightRun} from './route-craft/samples.js'
+import {measureOf, samplesOf, straightRun} from './route-craft/samples.js'
 
 export {routeCraftLimits}
 
@@ -42,25 +42,29 @@ function strokeOf(element: Element, cache: OpacityCache): SVGGeometryElement | u
 
 /** What one link falls short on against the boundaries, or undefined when nothing. */
 function linkCraft(id: string, path: SVGGeometryElement, boundaries: readonly Boundary[]): RouteCraft | undefined {
-  const sampled = samplesOf(path)
-  if (!sampled || sampled.total * sampled.scale < shortestRoute) return undefined
+  const measured = measureOf(path)
+  if (!measured || measured.total * measured.scale < shortestRoute) return undefined
   const report: RouteCraft = {id}
-  const straight = straightRun(sampled, path)
+  const straight = straightRun(measured, path)
   if (straight < routeCraftLimits.approach - approachLeeway) {
     report.approach = Math.round(straight * approachPrecision) / approachPrecision
   }
   const add = (key: 'crowded' | 'corners' | 'headings' | 'through', name: string) => {
     report[key] = [...(report[key] ?? []), name]
   }
-  for (const boundary of boundaries) {
-    const {outline, name} = boundary
-    const {crowded, corner} = crossings(sampled, outline)
-    if (crowded) add('crowded', name)
-    if (corner) add('corners', name)
-    const along = longestAlong(sampled, outline)
-    if (along > routeCraftLimits.along) report.along = [...(report.along ?? []), {boundary: name, length: Math.round(along)}]
-    if (crossesHeading(sampled, boundary)) add('headings', name)
-    if (passesThrough(sampled, outline)) add('through', name)
+  // The whole route is sampled only where there are boundaries to measure it against.
+  const sampled = boundaries.length ? samplesOf(path, measured) : undefined
+  if (sampled) {
+    for (const boundary of boundaries) {
+      const {outline, name} = boundary
+      const {crowded, corner} = crossings(sampled, outline)
+      if (crowded) add('crowded', name)
+      if (corner) add('corners', name)
+      const along = longestAlong(sampled, outline)
+      if (along > routeCraftLimits.along) report.along = [...(report.along ?? []), {boundary: name, length: Math.round(along)}]
+      if (crossesHeading(sampled, boundary)) add('headings', name)
+      if (passesThrough(sampled, outline)) add('through', name)
+    }
   }
   return Object.keys(report).length > 1 ? report : undefined
 }

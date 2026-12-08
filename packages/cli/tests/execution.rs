@@ -1873,6 +1873,12 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     for revision in ["working-tree", "HEAD"] {
         assert!(stale(revision).contains("(checkout: moving from feature to "));
     }
+    // Within one second: built, then checked out, they're another revision's; checked out, then built, its own.
+    fs::write(&report, "built at the detached commit").unwrap();
+    git(root, &["checkout", "--quiet", "feature"]);
+    stale("working-tree");
+    fs::write(&report, "built at feature").unwrap();
+    current();
 }
 
 fn sha256(text: &str) -> String {

@@ -4,6 +4,7 @@
 //! produced from other files than the ones checked out now.
 
 use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Result, bail};
 
@@ -52,30 +53,52 @@ fn moves(reflog: &str) -> Vec<Move<'_>> {
         .collect()
 }
 
-/// The newest of `files` under `root` and when it was last written, in
-/// seconds since the epoch; `None` for none.
-fn newest_written<'a>(root: &Path, files: &'a [String]) -> Result<Option<(&'a str, u64)>> {
+/// When `path` was last modified, since the epoch, to the file system's
+/// precision; `None` when it can't be read.
+fn modified(path: &Path) -> Option<Duration> {
+    std::fs::symlink_metadata(path)
+        .ok()?
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()
+}
+
+/// The newest of `files` under `root` and when it was last written, since the
+/// epoch; `None` for none.
+fn newest_written<'a>(root: &Path, files: &'a [String]) -> Result<Option<(&'a str, Duration)>> {
     let mut newest = None;
     for file in files {
+        // A time before the epoch is no time at all: such a file is older than any move.
         let written = std::fs::metadata(root.join(file))?
             .modified()?
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
-        if newest.is_none_or(|(_, seconds)| written > seconds) {
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or(Duration::ZERO);
+        if newest.is_none_or(|(_, newest)| written > newest) {
             newest = Some((file.as_str(), written));
         }
     }
     Ok(newest)
 }
 
+/// Whether `moved` may have changed a file at `changed`, since the epoch: the
+/// reflog records a move in whole seconds, so one recorded at second `S`
+/// happened during `[S, S + 1)`, and Git changes the files before it records
+/// it, at most [`MOVE_WRITE_SECONDS`] earlier.
+fn written_by(moved: &Move<'_>, changed: Duration) -> bool {
+    let recorded = Duration::from_secs(moved.seconds);
+    let earliest = recorded.saturating_sub(Duration::from_secs(MOVE_WRITE_SECONDS));
+    (earliest..recorded + Duration::from_secs(1)).contains(&changed)
+}
+
 impl Runner {
     /// When each tracked file in the checkout `root`, and each directory on
-    /// the way to one (the root included), was last modified, in seconds since
-    /// the epoch; none when Git can't list them. A directory is modified when
+    /// the way to one (the root included), was last modified, since the epoch;
+    /// none when Git can't list them. A directory is modified when
     /// an entry in it is created or removed, so a move that only deletes files
     /// (checking out a commit without a class its successor added, say) shows
     /// in its directory.
-    fn tracked_written(&self, root: &Path) -> Vec<u64> {
+    fn tracked_written(&self, root: &Path) -> Vec<Duration> {
         let Ok(tracked) = self.git(root, &["ls-files", "-z"], None, usize::MAX) else {
             return Vec::new();
         };
@@ -86,19 +109,14 @@ impl Runner {
                 path = path.rsplit_once('/').map_or("", |(directory, _)| directory);
             }
         }
-        paths
-            .iter()
-            .filter_map(|path| std::fs::symlink_metadata(root.join(path)).ok()?.modified().ok())
-            .filter_map(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|modified| modified.as_secs())
-            .collect()
+        paths.iter().filter_map(|path| modified(&root.join(path))).collect()
     }
 
     /// Fails when the build outputs `files` in the checkout `root`, extracted
     /// in place, are older than its files: when a move of HEAD ([`moves`])
     /// since the newest of them was written replaced tracked files, by writing
-    /// or removing one ([`Runner::tracked_written`]) after them and at most
-    /// [`MOVE_WRITE_SECONDS`] before the move was recorded. Git leaves ignored build output alone when it checks out
+    /// or removing one ([`Runner::tracked_written`]) after them, as the move
+    /// ran ([`written_by`]). Git leaves ignored build output alone when it checks out
     /// another commit, so output a build wrote before then was produced from
     /// other files (a pull request's head's, say, read after checking out its
     /// base, or changes a hard reset discarded), and reading it as this
@@ -115,19 +133,21 @@ impl Runner {
         ) else {
             return Ok(());
         };
-        let since: Vec<Move<'_>> = moves(&reflog).into_iter().take_while(|moved| moved.seconds > written).collect();
+        // A move recorded in the second the outputs were written may have come after them.
+        let since: Vec<Move<'_>> = moves(&reflog)
+            .into_iter()
+            .take_while(|moved| moved.seconds >= written.as_secs())
+            .collect();
         if since.is_empty() {
             return Ok(());
         }
-        let rewritten: Vec<u64> = self
+        // Compared to the file system's precision, so a change in the same second is ordered too.
+        let changed: Vec<Duration> = self
             .tracked_written(root)
             .into_iter()
-            .filter(|seconds| *seconds > written)
+            .filter(|changed| *changed > written)
             .collect();
-        let replacing = since.iter().find(|moved| {
-            let window = moved.seconds.saturating_sub(MOVE_WRITE_SECONDS)..=moved.seconds;
-            rewritten.iter().any(|seconds| window.contains(seconds))
-        });
+        let replacing = since.iter().find(|moved| changed.iter().any(|changed| written_by(moved, *changed)));
         if let Some(moved) = replacing {
             bail!(
                 "Build outputs at {revision} may be another revision's: the newest, {newest}, was written before HEAD moved to other files ({}), so they were produced from other files than the ones checked out now. Run the step that produces them again before extracting",
@@ -141,6 +161,19 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_move_wrote_what_changed_in_its_second_or_the_seconds_before() {
+        let moved = Move {
+            seconds: 100,
+            message: "checkout: moving from feature to main",
+        };
+        let at = |seconds: f64| Duration::from_secs_f64(seconds);
+        assert!(written_by(&moved, at(100.9)));
+        assert!(written_by(&moved, at(98.0)));
+        assert!(!written_by(&moved, at(97.9)));
+        assert!(!written_by(&moved, at(101.0)));
+    }
 
     #[test]
     fn moves_skip_commits_which_record_the_working_tree() {

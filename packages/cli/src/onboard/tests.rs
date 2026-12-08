@@ -161,7 +161,7 @@ fn a_projection_without_bookmarks_says_why_and_never_calls_a_failure_no_change()
     };
     let span = "the 4 changes sampled";
     let note = |cells: &[Value]| {
-        let found = highlights("p", &changes, cells, 3);
+        let found = highlights("p", &changes, cells, 3, &mut bookmarks::unmeasured);
         bookmarks::unbookmarked("p", span, changes.len(), &cells.iter().collect::<Vec<_>>(), &found)
     };
     // Some failed, the rest unchanged: the failures are counted, with their reason, not called no change.

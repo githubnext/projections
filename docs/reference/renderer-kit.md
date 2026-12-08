@@ -4861,7 +4861,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. |
+| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 
 ### `DataTableProps`
 
@@ -5479,8 +5479,9 @@ RelationshipItem({ id, selected, onSelect, font, presence, mark, emphasis, chang
 
 A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
 grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
-change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
-for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
+change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression),
+its text breaking only between its words, as an `Identifier` does (`inFont`); for a label that mixes words
+and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
 
 ### `RelationshipList`
 

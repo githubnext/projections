@@ -1,5 +1,6 @@
 // The kit's `ValueList` separators alone on a line (part of the probe call `textBreaks`).
 import type {WordBreak} from '../types.js'
+import {overflowSlack, separatorContext} from '../constants.js'
 import {describe, visible} from './paint.js'
 
 /**
@@ -26,12 +27,12 @@ export function loneSeparators(root: Element, textNodes: (element: Element) => T
     const before = range.getBoundingClientRect()
     const own = mark.getBoundingClientRect()
     const text = shown.map(node => node.data).join('')
-    const at = {element: describe(item), text: `${text.trimEnd().slice(-12)}|${mark.textContent}`}
+    const at = {element: describe(item), text: `${text.trimEnd().slice(-separatorContext)}|${mark.textContent}`}
     if (own.top > before.top + before.height / 2) return [at]
     // A value cut short (an ellipsis) ends where the box that cuts it does: its hidden characters have no place.
     let valueEnd = before.right
     for (let box = last.parentElement; box && box !== item; box = box.parentElement) {
-      if (getComputedStyle(box).overflowX !== 'visible' && box.scrollWidth > box.clientWidth + 0.5) {
+      if (getComputedStyle(box).overflowX !== 'visible' && box.scrollWidth > box.clientWidth + overflowSlack) {
         valueEnd = box.getBoundingClientRect().right
         break
       }

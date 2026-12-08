@@ -5871,11 +5871,6 @@
       "count": 3
     }
   },
-  "packages/renderers/testing/src/measure/separators.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/renderers/testing/src/measure/stage-insets.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2

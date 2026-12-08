@@ -289,7 +289,9 @@ fn a_failed_helper_leads_with_its_exception_whatever_came_before_and_after_it() 
     );
     let trace = "   at Projections.Dotnet.Hosting.RunEntryPoint(Assembly application, String[] args)\n".repeat(80);
     let logs = "info: Microsoft.Hosting.Lifetime[0] The application wrote this while starting.\n".repeat(60);
-    fake.failed_helper = Some(format!("{logs}Projections.Dotnet failure:\n{summary}\n\n{summary}\n{trace}"));
+    fake.failed_helper = Some(format!(
+        "{logs}Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n"
+    ));
     let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
     assert!(error.contains(&summary), "{error}");
     assert!(
@@ -297,6 +299,28 @@ fn a_failed_helper_leads_with_its_exception_whatever_came_before_and_after_it() 
         "as much of the trace as fits follows: {error}"
     );
     assert!(!error.contains("The application wrote this"), "{error}");
+    assert!(error.contains("more lines of output omitted"), "{error}");
+}
+
+#[test]
+fn a_failed_helpers_summary_survives_a_trace_longer_than_the_stderr_kept() {
+    let fixture = installed("helper-failure");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let summary = "System.AggregateException: One or more errors occurred.\n\
+                   Caused by System.InvalidOperationException: The application's factory failed.";
+    let frame = "   at Projections.Dotnet.Composition.Collect(String extractor, String root)\n";
+    let trace = frame.repeat(2 * projections_extractor_sdk::MAX_STDERR / frame.len());
+    let written = format!("Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n");
+    // What the extractor SDK keeps of the helper's stderr: its end.
+    let kept = &written[written.len() - projections_extractor_sdk::MAX_STDERR..];
+    assert!(!kept.contains("Projections.Dotnet trace:"), "the trace cuts its own marker");
+    fake.failed_helper = Some(kept.to_owned());
+    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let shown = error.find(summary).unwrap_or_else(|| panic!("the summary leads: {error}"));
+    assert!(
+        error[shown..].contains("Composition.Collect"),
+        "as much of the trace as fits follows: {error}"
+    );
     assert!(error.contains("more lines of output omitted"), "{error}");
 }
 

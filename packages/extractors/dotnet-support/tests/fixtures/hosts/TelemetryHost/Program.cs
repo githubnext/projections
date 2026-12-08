@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Trace;
@@ -28,6 +29,20 @@ namespace TelemetryHost
         {
             var services = new ServiceCollection();
             if (input.GetProperty("projection").GetProperty("definition").GetProperty("inputs").GetProperty("greeter").GetString() == "registered")
+                services.AddSingleton<IGreeter, Greeter>();
+            return services;
+        }
+
+        /// <summary>
+        /// An explicit adapter passing the application's System.Text.Json options to the runtime's System.Net.Http.Json,
+        /// whose methods must bind the application's System.Text.Json too.
+        /// </summary>
+        public static IServiceCollection Posted(JsonElement input)
+        {
+            var services = new ServiceCollection();
+            var greeter = input.GetProperty("projection").GetProperty("definition").GetProperty("inputs").GetProperty("greeter").GetString();
+            using var content = JsonContent.Create(new { greeter }, options: new JsonSerializerOptions());
+            if (content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("registered"))
                 services.AddSingleton<IGreeter, Greeter>();
             return services;
         }

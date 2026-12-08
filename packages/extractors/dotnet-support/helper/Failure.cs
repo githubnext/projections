@@ -5,7 +5,7 @@ namespace Projections.Dotnet;
 /// <summary>
 /// What the helper reports when it fails: each exception of the failure's chain by its type and message and, for an
 /// assembly that could not be loaded, the assembly and version requested and the copies the application's load
-/// context was offered. The extractor shows it before the stack trace and the application's own output.
+/// context was offered. The helper writes it last, after the stack trace, and the extractor shows it first.
 /// </summary>
 internal static class Failure
 {
@@ -19,7 +19,16 @@ internal static class Failure
             lines.Add($"{prefix}{exception.GetType().FullName}: {Block(exception.Message)}");
             if (FileOf(exception) is { } file && requested.Add(file)) lines.AddRange(Requested(file));
         }
-        return string.Join('\n', lines);
+        return Bounded(string.Join('\n', lines));
+    }
+
+    /// <summary>The summary's first <see cref="Constants.FailureSummaryLength"/> characters, so it fits the stderr the extractor keeps.</summary>
+    private static string Bounded(string summary)
+    {
+        if (summary.Length <= Constants.FailureSummaryLength) return summary;
+        var end = Constants.FailureSummaryLength;
+        if (char.IsHighSurrogate(summary[end - 1])) end--;
+        return summary[..end] + "…";
     }
 
     /// <summary>Text without blank lines, which end the summary.</summary>

@@ -232,6 +232,25 @@ fn native_dotnet_host_and_design_time_conventions() {
     )
     .unwrap();
     assert_eq!(services(&adapted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The runtime's System.Net.Http.Json binds the application's System.Text.Json 11, which it depends on, so the
+    // adapter's JsonSerializerOptions reach its JsonContent.Create.
+    let posted = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Adapter","factoryMethod":"Posted","greeter":"registered"}),
+    )
+    .unwrap();
+    assert_eq!(services(&posted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The helper writes its failure's summary after the stack trace, so the summary survives a long trace, and the
+    // error leads with it.
+    let failed = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Missing","factoryMethod":"Services"}),
+    )
+    .unwrap_err();
+    let failed = format!("{failed:#}");
+    let summary = failed.find("System.TypeLoadException").unwrap_or_else(|| panic!("{failed}"));
+    let trace = failed.find("   at ").unwrap_or_else(|| panic!("{failed}"));
+    assert!(summary < trace, "{failed}");
 
     // An explicit factory still overrides the conventions.
     let error = collect(

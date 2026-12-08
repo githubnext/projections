@@ -314,12 +314,13 @@ core module with **zero imports** that exports `memory`,
 `{"protocolVersion": 0, "before", "after", "baseline", "options"}` and returns a
 pointer/length packed as `(ptr << 32) | len` pointing to either a comparison or
 `{"error": "message"}`. Hosts create a fresh instance per run, enforce memory
-limits (256 MiB by default) and execution limits (wasmi fuel: 10¹¹ units for the
-default comparator and 10¹² for rules; a wall-clock deadline in browsers), and
-treat any trap, exceeded limit, malformed JSON, or validation failure as an
-explicit error. The default comparator ignores `baseline` (hosts pass an empty
-object since it computes the baseline itself), declares a 256 MiB memory
-ceiling, and ships as `default-comparator.wasm`.
+limits (256 MiB by default, or 24 bytes per input byte when that is more, up to
+4 GiB) and execution limits (wasmi fuel: 10¹¹ units for the default comparator
+and 10¹² for rules; a wall-clock deadline in browsers), and treat any trap,
+exceeded limit, malformed JSON, or validation failure as an explicit error. The
+default comparator ignores `baseline` (hosts pass an empty object since it
+computes the baseline itself), declares a 4 GiB memory maximum, which the host's
+limit bounds, and ships as `default-comparator.wasm`.
 
 The rules interpreter exposes two additional exports:
 

@@ -64,12 +64,18 @@ Tables rank from referenced (principal) tables on the left to dependent tables
 on the right, and each foreign key links its dependent row to the principal row,
 routed around any card it would cross. When the ranks don't fit the frame's
 width, cards stack in one column and links run in lanes along the left gutter.
-The schema, with its keys and indexes, opens fitted to the frame (scaled down to
-fit both dimensions) and centred, unless that draws its text below the kit's 8
-px opening floor: then it opens at the floor on its top row of tables (the kit's
-`contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
-on its first change, an item the host focuses (`--entity`) centred, and scrolls.
-Zoom in enlarges it and Fit to view returns to all of it.
+When the lanes would be wider than the cards (a large schema's lanes, one for
+each foreign key whose span overlaps another's, can outgrow any frame), the
+ranks wrap instead: each rank's cards fill columns of one shared height, a tall
+rank continuing in the next column, so the schema becomes a grid of about a
+desktop stage's proportions (16:10) rather than one tall column. The layout's
+rules are `layoutPlan` in `src/layout-plan.ts`. The schema, with its keys and
+indexes, opens fitted to the frame (scaled down to fit both dimensions) and
+centred, unless that draws its text below the kit's 8 px opening floor: then it
+opens at the floor on its top row of tables (the kit's `contentStart`, so a
+stack's gutter of link lanes can't fill the view), a diff on its first change,
+an item the host focuses (`--entity`) centred, and scrolls. Zoom in enlarges it
+and Fit to view returns to all of it.
 
 ## Comparisons
 

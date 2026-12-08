@@ -7,6 +7,8 @@ export type LayoutPlan =
   | {mode: 'columns'; cardWidth: number}
   /** One column of cards, its links in lanes along a left gutter `gutter` wide. */
   | {mode: 'stack'; cardWidth: number; gutter: number}
+  /** Ranked columns whose tall ranks wrap into more columns, a grid near `wrappedAspect` (`wrapRanks`). */
+  | {mode: 'wrapped'; cardWidth: number}
 
 /** What a schema asks of the frame's width, as `layoutPlan` reads it. */
 export interface LayoutDemand {
@@ -50,15 +52,39 @@ export function ranksFit(available: number, ranks: number): boolean {
 }
 
 /**
+ * Whether a stack's links leave it about its cards: its gutter of link lanes is no wider than the cards beside it. A
+ * large schema's lanes (one for each foreign key whose span overlaps another's) can outgrow any frame, leaving the cards
+ * a sliver at the right of a drawing that is mostly lines; a gutter a little wider than a phone leaves a stack worth
+ * scrolling, so this compares the gutter with the cards, not with the frame.
+ */
+export function stackServes(gutter: number, cardWidth: number): boolean {
+  return gutter <= cardWidth
+}
+
+/**
+ * A card's width in wrapped ranks: what its widest text needs on one line, never narrower than the usual card
+ * (`maxCard`) nor wider than `maxContentCard`. The grid is wider than the frame whatever the card, so it takes no share.
+ */
+export function wrappedCardWidth(need: number): number {
+  const {maxCard, maxContentCard} = schemaMetrics
+  return Math.max(maxCard, Math.min(need, maxContentCard))
+}
+
+/**
  * The layout's mode policy, its rules in order:
  *
  * 1. **Ranked columns** when every rank fits the frame's width (`ranksFit`), cards `columnCardWidth` wide.
- * 2. **Stack** otherwise: one column of cards, `stackCardWidth` wide, beside a gutter of link lanes (`stackGutter`).
+ * 2. **Stack** while its links leave it about its cards (`stackServes`): one column of cards, `stackCardWidth` wide,
+ *    beside a gutter of link lanes (`stackGutter`), read by scrolling down.
+ * 3. **Wrapped ranks** otherwise: a stack would be mostly lines, so the schema takes the proportions of a stage instead,
+ *    ranked columns whose tall ranks wrap (`wrapRanks`), cards `wrappedCardWidth` wide.
  *
  * Every stage of a comparison takes the same plan, so they share a frame of reference.
  */
 export function layoutPlan(available: number, demand: LayoutDemand): LayoutPlan {
   if (ranksFit(available, demand.ranks)) return {mode: 'columns', cardWidth: columnCardWidth(available, demand.ranks, demand.need)}
   const gutter = stackGutter(demand.lanes())
-  return {mode: 'stack', cardWidth: stackCardWidth(available, gutter, demand.need), gutter}
+  const cardWidth = stackCardWidth(available, gutter, demand.need)
+  if (stackServes(gutter, cardWidth)) return {mode: 'stack', cardWidth, gutter}
+  return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need)}
 }

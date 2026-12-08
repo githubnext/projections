@@ -1006,6 +1006,12 @@
           }
         ]
       }
+    },
+    {
+      "id": "large-schema",
+      "title": "A hundred-table schema",
+      "description": "One revision of a synthetic 104-table schema with 223 foreign keys, most to four hub tables (make-large-schema.mjs). Its seven ranks are too wide for a desktop frame and its links need more lanes than a stack can give them beside a card, so the ranks wrap into a grid of about a desktop stage's proportions instead of one tall column.",
+      "extraction": "fixtures/large-schema.json"
     }
   ]
 }

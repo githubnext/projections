@@ -62,7 +62,7 @@ export function keepOrder(list: string[], later: ReadonlyMap<string, number> | u
 }
 
 /** Orders each rank by the mean position of its neighbours, sweeping both ways to reduce crossings. */
-export function orderRanks(model: SchemaModel, later?: ReadonlyMap<string, number>): string[][] {
+export function orderRanks(model: Pick<SchemaModel, 'tables' | 'rank' | 'links'>, later?: ReadonlyMap<string, number>): string[][] {
   const maxRank = Math.max(0, ...model.rank.values())
   const ranks: string[][] = Array.from({length: maxRank + 1}, () => [])
   for (const table of model.tables) ranks[model.rank.get(table)!]!.push(table)

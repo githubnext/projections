@@ -51,7 +51,11 @@ public final class Extractor {
             output.flush();
             System.exit(0);
         } catch (Failure failure) {
-            System.err.println(failure.getMessage());
+            // Last, after everything the application wrote, so it survives a stderr cut to its end.
+            System.err.println();
+            System.err.println(Constants.FAILURE_MARKER);
+            System.err.println(failure.diagnosis());
+            System.err.flush();
             System.exit(1);
         }
     }
@@ -59,6 +63,11 @@ public final class Extractor {
     static final class Failure extends Exception {
         Failure(String message, Throwable cause) { super(message, cause); }
         Failure(String message) { super(message); }
+
+        /** The failure's message on one line: the diagnosis the extractor reports. */
+        String diagnosis() {
+            return Constants.LINE_BREAK.matcher(String.valueOf(getMessage()).strip()).replaceAll(" ");
+        }
     }
 
     static Options options(String[] args) throws IOException {

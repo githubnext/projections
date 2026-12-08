@@ -52,13 +52,14 @@ extractor uses:
 
 - **Your project's build tool.** For Gradle (using `gradlew` if present, else
   `gradle`), it runs `classes` with build outputs redirected to a scratch
-  directory. For Maven (`mvnw` or `mvn`), it runs `process-classes` and queries
-  the runtime classpath (test dependencies are left out), writing to `target/`
-  as usual. When both exist, Gradle wins unless `build` is set to `maven`.
-  Dependencies come from your local Gradle or Maven caches; if a first run needs
-  to download artifacts, enable `execution.network`. A build plus a JVM start
-  take longer than most extractors, so `spring-di` defaults to a 180-second
-  timeout; set `execution.timeoutMs` (up to 3600000) to change it.
+  directory, with the Java compiler's warnings and notes turned off. For Maven
+  (`mvnw` or `mvn`), it runs `process-classes` and queries the runtime classpath
+  (test dependencies are left out), writing to `target/` as usual. When both
+  exist, Gradle wins unless `build` is set to `maven`. Dependencies come from
+  your local Gradle or Maven caches; if a first run needs to download artifacts,
+  enable `execution.network`. A build plus a JVM start take longer than most
+  extractors, so `spring-di` defaults to a 180-second timeout; set
+  `execution.timeoutMs` (up to 3600000) to change it.
 - **Your JDK** (17 or newer, including `javac` via `JAVA_HOME` or `java` and
   `javac` on `PATH`) and Spring Boot 3.0+. Because extractors only see
   environment variables explicitly allowed by the definition, the starter
@@ -179,7 +180,9 @@ and zoom controls.
   once, naming the connection and what to set instead: a profile with an
   embedded database, `spring.jpa.database-platform`, or properties that reach a
   running service. So does one that reads its database while starting, since
-  migrations and SQL scripts don't run.
+  migrations and SQL scripts don't run. That diagnosis is the extraction's
+  error, which `explore --sweep` and other failure summaries show, whatever the
+  application logged before it.
 - Turning services off doesn't make extraction read-only: every bean is still
   initialized, so one that reaches a configured database or broker can write to
   it (Quartz with a JDBC job store stores its jobs, for example). Extract

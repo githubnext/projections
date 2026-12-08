@@ -341,3 +341,67 @@ fn a_failed_build_says_what_the_build_tool_said() {
         "{error}"
     );
 }
+
+/// The error of a run whose build and helper compilation succeed, writing their warnings and notes, and whose helper
+/// then fails, writing `helper` to stderr.
+fn failed_helper(helper: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/spring-di-unit-tests")
+        .join(format!("{}-failed-helper", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let helper = helper.to_owned();
+    let definition = json!({"id":"beans","extractor":ID,"inputs":{"build":"gradle"}});
+    let cx = testing::trusted(&root, definition).with_tools(move |call| {
+        let argv = call.argv;
+        let tool = Path::new(&argv[0]).file_stem().unwrap().to_string_lossy().into_owned();
+        if let Some(file) = argv.iter().find_map(|arg| arg.strip_prefix("-Pprojections.output=")) {
+            fs::write(file, "/deps/spring-core.jar\n/build/classes\n")?;
+        }
+        if tool == "java" {
+            return Err(projections_extractor_sdk::Failure {
+                message: format!("{} exited with exit status: 1", argv[0]),
+                stdout: Vec::new(),
+                stderr: helper.clone().into_bytes(),
+            }
+            .into());
+        }
+        Ok(Output {
+            stdout: String::new(),
+            stderr: "/app/src/main/java/com/example/Client.java:31: warning: Not generating getKey(): A method with that name already exists\nNote: Recompile with -Xlint:deprecation for details.\n2 warnings\n".into(),
+        })
+    });
+    let error = format!("{:#}", collect(&cx).unwrap_err());
+    let _ = fs::remove_dir_all(&root);
+    error
+}
+
+#[test]
+fn a_failed_helpers_diagnosis_is_the_extractors_own_error() {
+    let diagnosis = "com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.";
+    // The application's logging and stack trace come before the diagnosis, and its shutdown can log after it.
+    let stderr = format!(
+        "2026-12-08T10:00:00.000Z ERROR 1 --- [main] o.s.boot.SpringApplication : Application run failed\n\
+         org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'client'\n\
+         \tat org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:1)\n\
+         Caused by: java.net.ConnectException: Connection refused\n\n{}\n{diagnosis}\n\
+         2026-12-08T10:00:00.100Z INFO 1 --- [ionShutdownHook] o.s.b.SpringApplicationShutdownHook : closed\n",
+        constants::FAILURE_MARKER
+    );
+    assert_eq!(failed_helper(&stderr), diagnosis);
+    // A helper that failed before it could diagnose anything (its JVM didn't start it) is reported as the tool's failure.
+    let error = failed_helper("Error: Could not find or load main class projections.spring.Extractor\n");
+    assert!(
+        error.contains("Extractor tool") && error.contains("Could not find or load main class projections.spring.Extractor"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_helper_writes_its_diagnosis_after_the_marker_the_extractor_reads() {
+    let helper = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("helper/projections/spring/Constants.java")).unwrap();
+    assert!(
+        helper.contains(&format!("FAILURE_MARKER = \"{}\";", constants::FAILURE_MARKER)),
+        "{helper}"
+    );
+}

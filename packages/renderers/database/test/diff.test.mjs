@@ -544,5 +544,10 @@ test("an index's columns change reads as its column list, the gained column mark
       ['sign', '+'],
       ['item', 'id'],
     ],
+  ) // Cut short by the layout, the last line keeps its ellipsis after the part it shows.
+  const cutLines = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_…'])
+  assert.deepEqual(
+    cutLines[1].map(part => part.text),
+    ['(', 'sort_', '…'],
   )
 })

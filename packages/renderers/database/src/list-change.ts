@@ -1,5 +1,6 @@
 // An index's columns change drawn as the list it is (the kit's `listChange`): `(sort_path) → (sort_path, +id)`.
 import {listChange, listSigns, type ListChange} from '@githubnext/projections-renderer-kit'
+import {wrapCut} from './wrap.js'
 
 /** What a part of a drawn list change is: punctuation, an item's sign, or an item (marked when the list gained or lost it). */
 export interface ListFragment {
@@ -42,16 +43,19 @@ export function listChangeText(change: ListChange): {text: string; fragments: Li
 }
 
 /**
- * The fragments each line draws, for the lines the layout broke the text into (their concatenation is the text): a
- * fragment a break falls inside is split, each part keeping its item and mark.
+ * The fragments each line draws, for the lines the layout broke the text into: a fragment a break falls inside is
+ * split, each part keeping its item and mark. Where the layout cut the text short (`wrapCut`: an item wider than a whole
+ * line), the last line ends in the layout's ellipsis, after the part of the text it shows.
  */
 export function listChangeLines(fragments: readonly ListFragment[], lines: readonly string[]): ListFragment[][] {
   const result: ListFragment[][] = []
   let index = 0,
     offset = 0
-  for (const line of lines) {
+  const cut = wrapCut(fragments.map(fragment => fragment.text).join(''), lines)
+  for (const [at, line] of lines.entries()) {
     const drawn: ListFragment[] = []
-    let left = line.length
+    const ellipsis = cut && at === lines.length - 1
+    let left = ellipsis ? line.length - 1 : line.length
     for (let fragment = fragments[index]; left > 0 && fragment; fragment = fragments[index]) {
       const take = Math.min(left, fragment.text.length - offset)
       drawn.push({...fragment, text: fragment.text.slice(offset, offset + take)})
@@ -62,6 +66,7 @@ export function listChangeLines(fragments: readonly ListFragment[], lines: reado
         offset = 0
       }
     }
+    if (ellipsis) drawn.push({text: '…', role: 'punctuation'})
     result.push(drawn)
   }
   return result

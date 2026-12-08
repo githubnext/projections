@@ -4,6 +4,7 @@ import {ChangeGlyph, ListChangeMark, ValueChange} from '@githubnext/projections-
 import {changedValue, identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ReactNode} from 'react'
 import {Breakable} from './measure.js'
+import {wrapCut} from './wrap.js'
 import {textMetrics} from './text.js'
 import {rowShows, type ChangeLine} from './change-lines.js'
 import {typeChange} from './types.js'
@@ -89,9 +90,11 @@ export function ChangeLines({
  */
 function ListChangeText({list, fits, wrap}: {list: ListChange; fits: boolean; wrap: Wrap}) {
   const {text, fragments} = listChangeText(list)
-  const lines = listChangeLines(fragments, wrap('type', text, fits, 'value'))
+  const wrapped = wrap('type', text, fits, 'value')
+  const lines = listChangeLines(fragments, wrapped)
+  // Cut short (an item wider than a whole line), the list is whole in its tooltip, as `Breakable` text is.
   return (
-    <code className="database-list-change" {...changedValue} {...identifier}>
+    <code className="database-list-change" title={wrapCut(text, wrapped) ? text : undefined} {...changedValue} {...identifier}>
       {keyed(lines, line => line.map(fragment => fragment.text).join('')).map(([key, line]) => (
         <span key={key} className="database-line">
           {line.map((fragment, at) => fragmentNode(fragment, line[at - 1]))}

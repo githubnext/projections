@@ -170,8 +170,8 @@ static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| 
     .expect("a valid pattern")
 });
 
-/// A PEP 440 local version label (`+cpu`, `+cu121`), which may follow a bare integer version.
-const LOCAL_SUFFIX: &str = r"(?:\+[0-9A-Za-z.]+)?";
+/// A PEP 440 local version label (`+cpu`, `+cu121`, `+ubuntu-1`), which may follow a bare integer version.
+const LOCAL_SUFFIX: &str = r"(?:\+[0-9A-Za-z._-]+)?";
 
 /// A bare integer version, with any [`RELEASE_SUFFIX`] and [`LOCAL_SUFFIX`] (`2`, `2a0`, `2rc1`, `2dev0`, `2+cpu`): a
 /// version only within a [`requirement`], where nothing but versions has digits.

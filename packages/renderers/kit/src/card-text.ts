@@ -173,6 +173,19 @@ export function wrappedLabelRoom(label: string, room: number, max = 1): number {
 export const kindLineLength = 25
 
 /**
+ * The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than
+ * `room` characters (a line of the widest card) that wraps onto at most `lines` lines needs only the widest line of the
+ * balanced block it wraps onto (see `wrappedLabelRoom`); otherwise, including a label cut short at the widest card, its
+ * whole length. Every graph card sizes its label by it, a revision's (`graphCardWidth`) and a diff's
+ * (`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
+ * the others.
+ */
+export function cardLabelWidth(label: string, style: 'mono' | 'label', room: number, lines = 1, textScale = 1): number {
+  const wrapped = wrappedLabelRoom(label, room, lines)
+  return wrapped < room ? wrapped * cardTextWidth('x', style, textScale) : cardTextWidth(label, style, textScale)
+}
+
+/**
  * A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
  * read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
  */
@@ -245,10 +258,9 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   let need = 0
   for (const entity of sides) {
     const style = text.prose?.(entity) ? 'label' : 'mono'
-    // A label that wraps needs only its widest line; one cut short, the widest card.
+    // A label that wraps needs only its widest line; one cut short, the widest card (the card label width rule).
     const room = labelRoom(cardWidthRange.max, style === 'label', scale)
-    const wrapped = entity.kind === 'file' ? room : wrappedLabelRoom(entity.label, room, text.labelLines)
-    const label = wrapped < room ? wrapped * cardTextWidth('x', style, scale) : cardTextWidth(entity.label, style, scale)
+    const label = cardLabelWidth(entity.label, style, room, entity.kind === 'file' ? 1 : text.labelLines, scale)
     if (entity.kind === 'file') {
       need = Math.max(need, m.fileInset + label + m.inset)
       continue

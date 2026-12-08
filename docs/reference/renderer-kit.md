@@ -424,6 +424,19 @@ other separators, or before a capital inside a camelCase name or an opening brac
 ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
 label is cut to one line.
 
+### `cardLabelWidth`
+
+```ts
+cardLabelWidth(label: string, style: "label" | "mono", room: number, lines?: number, textScale?: number): number
+```
+
+The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than
+`room` characters (a line of the widest card) that wraps onto at most `lines` lines needs only the widest line of the
+balanced block it wraps onto (see `wrappedLabelRoom`); otherwise, including a label cut short at the widest card, its
+whole length. Every graph card sizes its label by it, a revision's (`graphCardWidth`) and a diff's
+(`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
+the others.
+
 ### `cardTextMetrics`
 
 ```ts

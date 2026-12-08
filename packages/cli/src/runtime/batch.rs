@@ -1,6 +1,6 @@
 //! Extracting and comparing every projection, and bookmarks, at once.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -38,10 +38,18 @@ impl Runner {
         Ok(ids.into_iter().collect())
     }
 
-    /// Extracts every selected projection at one revision, retaining failures.
+    /// Extracts every selected projection at one revision, retaining failures,
+    /// and enforces each one's rules: the batch document.
     pub fn show_all(&self, reference: &str, selected: &[String]) -> Result<Value> {
+        Ok(self.show_all_with_rules(reference, selected)?.0)
+    }
+
+    /// [`Runner::show_all`], and the rules file each projection that has one
+    /// read, by ID (for its SARIF).
+    pub fn show_all_with_rules(&self, reference: &str, selected: &[String]) -> Result<(Value, BTreeMap<String, super::RulesSource>)> {
         let revision = self.capture(reference)?;
         let mut results = Vec::new();
+        let mut rules = BTreeMap::new();
         for id in self.batch_ids(&[&revision], selected)? {
             self.check_cancelled()?;
             let definition = self.definition(&revision, &id).ok();
@@ -50,20 +58,31 @@ impl Runner {
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
                 // The projection step enforces the rules read from the same revision.
-                match self.rules_source_in(&revision, &id).and_then(|source| {
-                    source
-                        .map(|source| super::verify(&id, &source, &item["extraction"], super::Verify::default()))
-                        .transpose()
-                }) {
-                    Ok(Some(verification)) => item["verification"] = verification,
+                let verified = self.rules_source_in(&revision, &id).and_then(|source| {
+                    let Some(source) = source else { return Ok(None) };
+                    let verification = super::verify(&id, &source, &item["extraction"], super::Verify::default());
+                    rules.insert(id.clone(), source);
+                    verification.map(Some)
+                });
+                match verified {
+                    Ok(Some(mut verification)) => {
+                        self.locate_in(&revision, &item["extraction"], &mut verification);
+                        item["verification"] = verification;
+                    }
                     Ok(None) => {}
                     Err(error) => item["verificationDiagnostics"] = json!([diagnostic(&error)]),
                 }
                 Ok(item)
             })();
+            // A projection that wasn't extracted still has rules that weren't enforced.
+            if result.is_err()
+                && let Ok(Some(source)) = self.rules_source_in(&revision, &id)
+            {
+                rules.insert(id.clone(), source);
+            }
             results.push(self.batch_result(&id, definition.as_ref(), result)?);
         }
-        Ok(batch_document("show", results))
+        Ok((batch_document("show", results), rules))
     }
 
     /// Compares every projection either revision defines, retaining failures.

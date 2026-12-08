@@ -212,3 +212,94 @@ fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification
         "{text}"
     );
 }
+
+/// An extraction whose `ui -> db` relationship cites `source` at `line`.
+fn cited(source: &str, line: u64) -> Value {
+    let mut extraction = extraction(&[("ui", "db")]);
+    extraction["relationships"][0]["evidence"] = json!([
+        {"kind": "model", "source": "app.Reports"},
+        {"kind": "import", "source": source, "location": {"line": line}},
+    ]);
+    extraction
+}
+
+fn sarif(root: &Path, args: &[&str], name: &str) -> (Value, Output) {
+    let mut all = args.to_vec();
+    all.extend(["--trust", "--sarif", name]);
+    let output = cli(root, &all);
+    let log = fs::read_to_string(root.join(name)).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
+    (serde_json::from_str(&log).unwrap(), output)
+}
+
+fn location(result: &Value) -> (&str, Option<u64>) {
+    let location = &result["locations"][0]["physicalLocation"];
+    (
+        location["artifactLocation"]["uri"].as_str().unwrap(),
+        location["region"]["startLine"].as_u64(),
+    )
+}
+
+#[test]
+fn sarif_puts_each_violation_on_the_code_its_evidence_cites_and_keeps_its_fingerprint_when_the_code_moves() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("ui/src")).unwrap();
+    fs::write(root.join("ui/src/reports.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("extraction.json"), cited("ui/src/reports.ts", 1).to_string()).unwrap();
+
+    let (log, output) = sarif(root, &["enforce"], "first.sarif");
+    assert_eq!(output.status.code(), Some(1));
+    let run = &log["runs"][0];
+    assert_eq!(log["version"], "2.1.0");
+    assert_eq!(run["tool"]["driver"]["rules"][0]["id"], "deps/ui-never-uses-db");
+    assert_eq!(run["tool"]["driver"]["rules"][0]["defaultConfiguration"]["level"], "error");
+    let results = run["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1, "{log:#}");
+    assert_eq!(results[0]["ruleId"], "deps/ui-never-uses-db");
+    // The model label isn't a file, so the import is where it is.
+    assert_eq!(location(&results[0]), ("ui/src/reports.ts", Some(1)));
+    let fingerprint = results[0]["partialFingerprints"].clone();
+    // The text says where, too.
+    let text = String::from_utf8(cli(root, &["enforce", "--trust"]).stdout).unwrap();
+    assert!(text.contains("        at ui/src/reports.ts:1\n"), "{text}");
+
+    // Committed, and the code moved to another file and line: the same alert, as the projection step reports it.
+    fs::create_dir_all(root.join("ui/lib")).unwrap();
+    fs::rename(root.join("ui/src/reports.ts"), root.join("ui/lib/reporting.ts")).unwrap();
+    fs::write(root.join("extraction.json"), cited("./ui/lib/reporting.ts", 7).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Move"]);
+    let (log, output) = sarif(root, &["show", "--all", "HEAD"], "moved.sarif");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let result = &log["runs"][0]["results"][0];
+    assert_eq!(location(result), ("ui/lib/reporting.ts", Some(7)));
+    assert_eq!(result["partialFingerprints"], fingerprint);
+
+    // Excepted, it is no result, and the alert closes.
+    let excepted = format!("{RULES}    exceptions:\n      - {{from: ui, to: db, reason: Reports read the database until they move.}}\n");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), excepted).unwrap();
+    let (log, output) = sarif(root, &["enforce"], "excepted.sarif");
+    assert!(output.status.success());
+    assert_eq!(log["runs"][0]["results"], json!([]));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_violation_cited_through_a_symlink_is_at_the_file_it_links_to_in_the_working_tree_and_in_a_commit() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("ui/src")).unwrap();
+    fs::write(root.join("ui/src/reports.ts"), "import {query} from 'db'\n").unwrap();
+    std::os::unix::fs::symlink("src", root.join("ui/current")).unwrap();
+    fs::write(root.join("extraction.json"), cited("ui/current/reports.ts", 1).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Link"]);
+    for (revision, name) in [("working-tree", "tree.sarif"), ("HEAD", "commit.sarif")] {
+        let (log, _) = sarif(root, &["enforce", revision], name);
+        assert_eq!(
+            location(&log["runs"][0]["results"][0]),
+            ("ui/src/reports.ts", Some(1)),
+            "{revision}"
+        );
+    }
+}

@@ -207,6 +207,12 @@ fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notice
     }
 }
 
+/// Writes structural verification as a SARIF 2.1.0 log to a new file (`--sarif`).
+fn write_sarif(path: &Path, projections: &[crate::verification::sarif::Projection<'_>]) -> Result<()> {
+    let log = crate::verification::sarif::log(projections, crate::VERSION);
+    crate::create_file(path, crate::json_text::pretty(&log)?.as_bytes())
+}
+
 /// A failure the command's own output already describes (a batch's failed
 /// items, failed checks), so `--json` prints no second, error document.
 #[derive(Debug)]

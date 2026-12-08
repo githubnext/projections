@@ -12,6 +12,7 @@ mod diagnostics;
 mod document;
 mod entries;
 mod environment;
+mod evidence_files;
 mod extract;
 mod files_access;
 mod freshness;

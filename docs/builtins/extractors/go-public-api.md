@@ -49,6 +49,17 @@ path included. A module of only commands and internal packages, as an
 application's often is, would always show an empty API. Like the Go tool,
 `explore` skips `testdata/`, `vendor/` and directories starting with `_` or `.`.
 
+A module that is an application (its own package is `main`) mostly holds its own
+machinery, shared between its commands rather than published, so `explore`
+proposes it for its client packages alone, naming them in `patterns` (`./api`).
+A package is a client package when its directory is named `api`, `client` or
+`sdk`, when its package doc comment calls it a client
+(`Package api implements the client-side API`), or when another module of the
+repository imports it. An application with none isn't proposed. To read the
+whole module instead, set `patterns` to `["./..."]`. The relevance hints follow
+`patterns`: `./api` hints `api/*.go` and `go.mod`, so a sweep samples the
+changes to the client package rather than every change.
+
 A root module that is a server or a CLI often keeps the API people import in a
 nested module, such as `api/` or `sdk/`. So beside the root module, `explore`
 also proposes each nested module that looks published: one the root `go.mod`

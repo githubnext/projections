@@ -15,11 +15,14 @@ pub(super) enum Kind {
     Importable,
 }
 
-/// One package: its directory, relative to the project (`""` for the project's own), and what it is.
+/// One package: its directory, relative to the project (`""` for the project's own), its import path (its directory
+/// within the module when the module's path can't be read), what it is, and its doc comment, the first of its sources'.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Package {
     pub directory: String,
+    pub import: String,
     pub kind: Kind,
+    pub doc: Option<String>,
 }
 
 /// A module's packages ([`Packages::read`]).
@@ -40,18 +43,27 @@ impl Packages {
         let path = std::fs::read_to_string(manifest)
             .ok()
             .and_then(|text| super::modfile::module_path(&text));
-        // Each directory, with its import path and the package names its sources declare.
-        let mut directories: Vec<(&str, String, Vec<String>)> = Vec::new();
+        // Each directory, with its import path, the package names its sources declare and its doc comment.
+        let mut directories: Vec<(&str, String, Vec<String>, Option<String>)> = Vec::new();
         for (file, relative) in files
             .iter()
             .filter_map(|file| source(file, module, modules).map(|relative| (file, relative)))
         {
-            let Some(name) = std::fs::read_to_string(project.join(file)).ok().and_then(|text| package(&text)) else {
+            let Ok(text) = std::fs::read_to_string(project.join(file)) else {
                 continue;
             };
+            let Some(name) = package(&text) else {
+                continue;
+            };
+            let doc = super::doc::doc_comment(&text);
             let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
-            match directories.iter_mut().find(|(known, _, _)| *known == directory) {
-                Some((_, _, names)) => names.push(name),
+            match directories.iter_mut().find(|(known, ..)| *known == directory) {
+                Some((_, _, names, documented)) => {
+                    names.push(name);
+                    if documented.is_none() {
+                        *documented = doc;
+                    }
+                }
                 None => {
                     let within = relative.rsplit_once('/').map_or("", |(directory, _)| directory);
                     let import = [path.as_deref().unwrap_or_default(), within]
@@ -59,16 +71,18 @@ impl Packages {
                         .filter(|part| !part.is_empty())
                         .collect::<Vec<_>>()
                         .join("/");
-                    directories.push((directory, import, vec![name]));
+                    directories.push((directory, import, vec![name], doc));
                 }
             }
         }
         Self(
             directories
                 .into_iter()
-                .map(|(directory, import, names)| Package {
+                .map(|(directory, import, names, doc)| Package {
                     directory: directory.to_owned(),
                     kind: kind(&import, &names),
+                    import,
+                    doc,
                 })
                 .collect(),
         )
@@ -87,6 +101,17 @@ impl Packages {
     pub fn importable(&self) -> bool {
         self.0.iter().any(|package| package.kind == Kind::Importable)
     }
+
+    /// The packages other modules can import.
+    pub fn importable_packages(&self) -> impl Iterator<Item = &Package> {
+        self.0.iter().filter(|package| package.kind == Kind::Importable)
+    }
+}
+
+/// Whether `file` is a Go source of none of the module in `module` and the `modules` below it: one another module
+/// of the repository holds, or none does.
+pub(super) fn elsewhere(file: &str, module: &str, modules: &[&str]) -> bool {
+    file.ends_with(".go") && !file.ends_with("_test.go") && source(file, module, modules).is_none()
 }
 
 /// The path within `module` of `file`, when it is one of that module's Go sources the build reads: a `.go` file, not

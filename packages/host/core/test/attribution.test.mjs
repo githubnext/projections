@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {attributionNotices, viewAttributionLead, viewNotices} from '../dist/index.js'
+import {attributionNotices, reversedAttribution, viewAttributionLead, viewNotices} from '../dist/index.js'
 import {AttributionLead} from '../dist/ui/index.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/attribution-notices.json', import.meta.url), 'utf8')).cases
@@ -61,4 +61,14 @@ test('the lead draws as a note with a caution sign, its file names as code', () 
   assert.match(markup, /lucide-triangle-alert/u)
   assert.match(markup, /<code class="ph-code[^"]*">rewrite\.yml<\/code>/u)
   assert.match(markup, /these 52 changes may come from it rather than from the code\./u)
+})
+
+test("a saved comparison's lead is shown once, whatever count it was worded with, and swapped", () => {
+  const {attribution, lead} = byId('recipe-changed')
+  const unreviewed = {...comparison(attribution, 0), review: undefined}
+  assert.deepEqual(viewNotices({subject: unreviewed, notices: [lead, 'A notice.']}, false), ['A notice.'])
+  const added = byId('recipe-added')
+  const swapped = comparison(reversedAttribution(added.attribution), 4)
+  assert.match(viewAttributionLead(swapped.attribution ? {subject: swapped} : {}), /\x60rewrite\.yml\x60 removed/u)
+  assert.deepEqual(viewNotices({subject: swapped, notices: [added.lead, 'A notice.']}, false), ['A notice.'])
 })

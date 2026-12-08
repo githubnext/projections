@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::attribution::{attribution, ordered_notices};
+use super::attribution::{attribution, check_saved_attribution, ordered_notices};
 use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
@@ -426,6 +426,9 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
         "Unsupported comparison format/version"
     );
     fields(&value["comparator"], &["id", "digest"], "comparator")?;
+    if let Some(attribution) = value.get("attribution") {
+        check_saved_attribution(attribution)?;
+    }
     let notices = comparison_notices(value)?;
     let custom = custom_comparator(&value["before"]["provenance"]["definition"]);
     if let (Some(path), None) = (custom, rules) {

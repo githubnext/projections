@@ -5,7 +5,7 @@ import type {ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {comparisonModes, type ComparisonMode} from './modes.js'
 import type {ProjectionController} from './projection/types.js'
-import {subjectAttribution, withoutAttribution} from './attribution.js'
+import {isAttributionNotice, subjectAttribution} from './attribution.js'
 import {nothingHiddenTitle} from './scope.js'
 import {zoomControlGroup} from './settings.js'
 
@@ -160,7 +160,7 @@ export function viewControls(
  */
 export function viewNotices(projection: Pick<ProjectionController, 'notices' | 'subject'>, rendererNoticeApart: boolean): string[] {
   const attribution = subjectAttribution(projection.subject)
-  const others = withoutAttribution(projection.notices.slice(rendererNoticeApart ? 1 : 0), attribution)
+  const others = projection.notices.slice(rendererNoticeApart ? 1 : 0).filter(notice => !isAttributionNotice(projection.subject, notice))
   return attribution.note ? [...others, attribution.note] : others
 }
 

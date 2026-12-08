@@ -117,13 +117,14 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
           <ComparatorLine comparator={props.comparator} />
         </div>
       )}
+      {/* What produced the extractions changed besides the code: it qualifies every change, so it leads. */}
+      <AttributionLead lead={attributionLead} className={band} />
       {props.rendererNotice && (
         <Alert role="status" className={cn('ph-notice', band)}>
           <Info className="pj:h-4 pj:w-4" />
           <AlertDescription>{props.rendererNotice}</AlertDescription>
         </Alert>
       )}
-      <AttributionLead lead={attributionLead} className={band} />
       {notices.length > 0 && (
         <Alert role={undefined} className={band}>
           <Info className="pj:h-4 pj:w-4" />

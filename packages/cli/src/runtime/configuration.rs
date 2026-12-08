@@ -17,10 +17,35 @@ use super::{Runner, revision::Revision};
 
 /// The most files a configuration record names, as `provenance.configuration.files` allows.
 const MAX_FILES: usize = 1_000;
+/// The longest declared glob or file path a record keeps, as the schema's repository paths are, in characters.
+const MAX_GLOB_LENGTH: usize = 1_024;
+/// How many configuration files are read at once: their digests are taken batch by batch, so a record never holds
+/// every matched file's bytes at once.
+const READ_BATCH: usize = 32;
+/// Git's mode for a symbolic link.
+const SYMLINK_MODE: &str = "120000";
+/// The characters a glob gives meaning to, which a literal directory name in one must escape.
+const GLOB_SYNTAX: [char; 5] = ['*', '?', '[', '{', '}'];
+
+/// `literal`, a path, as a glob that matches exactly it: each glob character as a one-character class (`[*]`).
+pub(super) fn glob_literal(literal: &str) -> String {
+    literal
+        .chars()
+        .map(|character| {
+            if GLOB_SYNTAX.contains(&character) {
+                format!("[{character}]")
+            } else {
+                character.to_string()
+            }
+        })
+        .collect()
+}
 
 /// The configuration globs that apply to `definition`, repository-relative,
 /// sorted and each once: its own `configuration` and its built-in extractor's.
-/// A glob that leaves the repository names nothing in it.
+/// The project's directory is literal in them, whatever characters it holds
+/// (`apps/[ab]`); the declared globs keep their syntax. A glob that leaves the
+/// repository names nothing in it.
 pub(super) fn declared(definition: &Value) -> Vec<String> {
     let own = definition["configuration"]
         .as_array()
@@ -28,13 +53,27 @@ pub(super) fn declared(definition: &Value) -> Vec<String> {
         .flatten()
         .filter_map(Value::as_str);
     let builtin = crate::extractors::configuration(definition);
+    let project = glob_literal(crate::project::prefix());
     own.map(str::to_owned)
         .chain(builtin)
-        .filter_map(|glob| crate::project::resolve(&glob).ok())
-        .filter(|glob| !glob.is_empty())
+        .filter_map(|glob| projections_extractor_sdk::project_path(&project, &glob).ok())
+        .filter(|glob| !glob.is_empty() && glob.chars().count() <= MAX_GLOB_LENGTH)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+
+/// Whether a revision's `file` can be a configuration file: a regular file, not a symbolic link (whose recorded bytes
+/// would be its target's name, and which Windows checkouts leave out, so one side would lack it), and, for a revision
+/// on disk, there (a sparse checkout lists files it left out, which Git doesn't report as deleted).
+fn readable(revision: &Revision, file: &str) -> bool {
+    // A path longer than a saved record's paths may be can't be recorded.
+    if file.chars().count() > MAX_GLOB_LENGTH || revision.entries.get(file).is_some_and(|(mode, _)| mode == SYMLINK_MODE) {
+        return false;
+    }
+    revision
+        .directory()
+        .is_none_or(|root| std::fs::symlink_metadata(root.join(file)).is_ok_and(|stat| stat.is_file()))
 }
 
 /// A configuration file's digest: the SHA-256 of its bytes with each CRLF line
@@ -68,26 +107,25 @@ impl Runner {
         let files: Vec<String> = examined
             .files
             .iter()
-            .filter(|file| globs.is_match(file.as_str()))
+            .filter(|file| globs.is_match(file.as_str()) && readable(examined, file))
             .cloned()
             .collect();
         if files.len() > MAX_FILES {
             bail!("The definition's configuration matches more than {MAX_FILES} files; narrow its globs");
         }
-        let contents = self.read_entries(examined, &files)?;
-        let files: Vec<Value> = files
-            .iter()
-            .zip(contents)
-            .map(|(path, bytes)| json!({"path": path, "sha256": digest(&bytes)}))
-            .collect();
-        Ok(json!({"declared": declared, "files": files}))
+        let mut recorded = Vec::with_capacity(files.len());
+        for batch in files.chunks(READ_BATCH) {
+            for (path, bytes) in batch.iter().zip(self.read_entries(examined, batch)?) {
+                recorded.push(json!({"path": path, "sha256": digest(&bytes)}));
+            }
+        }
+        Ok(json!({"declared": declared, "files": recorded}))
     }
 
-    /// Takes a cached extraction's configuration record again for `examined`:
-    /// the cache's key covers what the extractor reads, which need not include
-    /// its configuration files (a scope can leave them out), nor the
-    /// definition's `configuration`. A document saved before Projections
-    /// recorded it stays unrecorded.
+    /// Takes a CI extraction's configuration record again for `examined`, with
+    /// the definition it is restamped with, whose `configuration` may differ
+    /// from the one CI applied. An extraction saved before Projections recorded
+    /// it stays unrecorded: its release is CI's to say.
     pub(super) fn rerecord_configuration(&self, document: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
         if document["provenance"].get("configuration").is_some() {
             document["provenance"]["configuration"] = self.configuration_record(examined, definition)?;
@@ -104,6 +142,20 @@ mod tests {
     fn line_endings_never_change_a_digest() {
         assert_eq!(digest(b"type: a\r\nname: b\r\n"), digest(b"type: a\nname: b\n"));
         assert_eq!(digest(b"a\r\n"), digest(b"a\n"));
+    }
+
+    #[test]
+    fn a_literal_path_escapes_its_glob_characters() {
+        use super::glob_literal;
+        assert_eq!(glob_literal("apps/[ab]"), "apps/[[]ab]");
+        assert_eq!(glob_literal("a*b?{c}"), "a[*]b[?][{]c[}]");
+        let glob = globset::GlobBuilder::new(&format!("{}/rewrite.yml", glob_literal("apps/[ab]")))
+            .literal_separator(true)
+            .build()
+            .unwrap()
+            .compile_matcher();
+        assert!(glob.is_match("apps/[ab]/rewrite.yml"));
+        assert!(!glob.is_match("apps/a/rewrite.yml"));
     }
 
     #[test]

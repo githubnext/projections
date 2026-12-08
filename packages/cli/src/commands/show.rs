@@ -371,6 +371,8 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     let mut notices = artifact::notices(&value);
     notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
     artifact::set_notices(&mut value, &notices);
+    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files.
+    let said = artifact::ordered_notices(&value, &[], artifact::MAX_NOTICES);
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     present_and_draw(
@@ -378,7 +380,7 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         &args.format,
         &args.png,
         |value| render::comparison_of(value, &[], Some((&was, &now))),
-        &[],
+        &said,
         async |value| draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await,
     )
     .await

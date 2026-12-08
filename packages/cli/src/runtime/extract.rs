@@ -89,6 +89,8 @@ impl Runner {
             )? {
                 crate::ci_artifacts::Lookup::Found(mut document) => {
                     Self::restamp(&mut document, examined, definition);
+                    // Restamped with this definition, whose configuration may differ from the one CI recorded.
+                    self.rerecord_configuration(&mut document, examined, definition)?;
                     let document = artifact::validate_extraction(&document)?;
                     // Not cached: whether CI's extraction is official depends on the
                     // artifact policy, which is checked again on every run.
@@ -124,7 +126,8 @@ impl Runner {
         if let Some(key) = &key
             && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
-            self.rerecord_configuration(&mut document, examined, definition)?;
+            self.record_producer(&mut document["provenance"], examined, definition)?;
+            let document = artifact::validate_extraction(&document)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }

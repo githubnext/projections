@@ -106,7 +106,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
     if let Some(release) = provenance["extractor"].get("release") {
         let release = text(release, "extractor.release")?;
         ensure!(
-            release.len() <= MAX_RELEASE_LENGTH,
+            release.chars().count() <= MAX_RELEASE_LENGTH,
             "extractor.release is at most {MAX_RELEASE_LENGTH} characters"
         );
         normalized_provenance["extractor"]["release"] = json!(release);
@@ -156,6 +156,8 @@ const MAX_RELEASE_LENGTH: usize = 100;
 const MAX_DECLARED_CONFIGURATION: usize = 64;
 /// The most files `provenance.configuration.files` lists.
 const MAX_CONFIGURATION_FILES: usize = 1_000;
+/// The longest configuration file path, as the schema's repository paths are.
+const MAX_CONFIGURATION_PATH: usize = 1_024;
 
 /// `provenance.configuration`: the configuration globs that applied, each
 /// once, and the files they matched, each once with its lowercase SHA-256, in
@@ -179,6 +181,10 @@ fn validate_configuration(value: &Value) -> Result<Value> {
     for file in files {
         fields(file, &["path", "sha256"], "provenance.configuration.files[]")?;
         let path = text(&file["path"], "provenance.configuration.files[].path")?;
+        ensure!(
+            path.chars().count() <= MAX_CONFIGURATION_PATH,
+            "provenance.configuration.files[].path is at most {MAX_CONFIGURATION_PATH} characters"
+        );
         let digest = text(&file["sha256"], "provenance.configuration.files[].sha256")?;
         ensure!(
             hex(digest, &[64]),

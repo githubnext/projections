@@ -45,13 +45,21 @@ differs between its sides:
   and its built-in extractor's) and every file they matched at the revision
   (`files`, in byte order), each with the SHA-256 of its bytes, CRLF line
   endings read as LF so a checkout's line-ending conversion never reads as a
-  change. A glob that matches nothing records nothing.
+  change. A glob that matches nothing records nothing. Only regular files the
+  revision tracks are recorded: not symbolic links (whose bytes would be their
+  target's name, and which Windows checkouts leave out), not files a sparse
+  checkout left out, and not build outputs, whose digests `execution` records. A
+  cached extraction is recorded again when it's reused, and a CI extraction's
+  record is taken again for the definition it's compared with.
 
 Extractions saved before Projections recorded these have neither, and an
 extraction supplied as extractor output (`--from`, `--before-extraction` with
 `-p`) has neither either: what produced it is unknown, never taken for a
-difference. When the runner executes an extractor, it also records `execution`
-to describe how that run happened:
+difference. Like every field added to a saved extraction within v0, these make
+its documents unreadable to CLIs and viewers released before them, which reject
+fields they don't know: read new CI artifacts with a CLI at least as new as the
+Action that produced them. When the runner executes an extractor, it also
+records `execution` to describe how that run happened:
 
 - `source` records where the extraction came from (`local-in-place`,
   `local-git-objects`, `local-workspace`, `local-materialized`, or `ci` when

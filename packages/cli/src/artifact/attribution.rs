@@ -14,16 +14,58 @@
 //! `--ci`), extracting it with the head's configuration as well would separate
 //! the configuration's changes from the code's rather than only naming them.
 
+use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 /// At most this many configuration files are named in a notice.
 const MAX_NAMED_FILES: usize = 5;
+/// A configuration file is named in a notice only when its path is at most this many UTF-8 bytes; longer ones are
+/// counted. With [`MAX_NAMED_FILES`], a lead stays well within a comparison notice's 4,096 characters.
+const MAX_NAMED_PATH_BYTES: usize = 256;
+/// Versions are named in a notice only when each is at most this many UTF-8 bytes.
+const MAX_NAMED_VERSION_BYTES: usize = 64;
 
 /// The comparison's `attribution`, which the engine derives from both sides'
 /// provenance. `None` when a side's record is malformed, which validation of
 /// the extractions has already refused.
 pub fn attribution(before: &Value, after: &Value) -> Option<Value> {
     projections_engine::attribution_of(before, after).ok()
+}
+
+/// A saved comparison's `attribution`, checked for its shape only: whatever it
+/// says, the comparison's own is derived again from its extractions
+/// ([`attribution`]), but a document that doesn't fit its schema isn't valid.
+pub fn check_saved_attribution(value: &Value) -> Result<()> {
+    super::fields(value, &["status", "differences", "unrecorded"], "attribution")?;
+    ensure!(
+        value["status"]
+            .as_str()
+            .is_some_and(|status| ["same", "differs", "unknown"].contains(&status)),
+        "attribution.status is same, differs or unknown"
+    );
+    for difference in value["differences"]
+        .as_array()
+        .context("attribution.differences must be an array")?
+    {
+        let part = difference["part"].as_str().unwrap_or_default();
+        let fields: &[&str] = match part {
+            "configuration" => &["part", "changed", "added", "removed"],
+            "identity" | "release" => &["part", "before", "after"],
+            _ => anyhow::bail!("attribution.differences[].part is configuration, identity or release"),
+        };
+        super::fields(difference, fields, "attribution.differences[]")?;
+        ensure!(
+            fields[1..].iter().all(|field| difference.get(*field).is_some()),
+            "attribution.differences[] lists its {part} difference's {}",
+            fields[1..].join(", ")
+        );
+    }
+    let sides = value["unrecorded"].as_array().context("attribution.unrecorded must be an array")?;
+    ensure!(
+        sides.len() <= 2 && sides.iter().all(|side| side == "before" || side == "after") && (sides.len() < 2 || sides[0] != sides[1]),
+        "attribution.unrecorded lists before or after, each once"
+    );
+    Ok(())
 }
 
 /// A comparison's attribution notices: the lead, when what produced the
@@ -76,44 +118,59 @@ pub fn ordered_notices(document: &Value, notices: &[String], limit: usize) -> Ve
 
 /// What one difference says, lowercase, to join with the others.
 fn clause(difference: &Value) -> Option<String> {
-    let code = |value: &Value| crate::runtime::code(value.as_str().unwrap_or_default());
     match difference["part"].as_str()? {
         "configuration" => Some(format!("the extractor's configuration changed ({})", files(difference))),
         "identity" => Some(format!(
-            "the extractor writes IDs differently (identity version {} → {})",
-            code(&difference["before"]),
-            code(&difference["after"])
+            "the extractor writes IDs differently{}",
+            versions("identity version ", difference)
         )),
         "release" => Some(format!(
-            "a different Projections release extracted each side ({} → {})",
-            code(&difference["before"]),
-            code(&difference["after"])
+            "a different Projections release extracted each side{}",
+            versions("", difference)
         )),
         _ => None,
     }
 }
 
-/// The configuration files a difference names, as code, each with how it
-/// differs when it isn't simply changed, at most [`MAX_NAMED_FILES`].
-fn files(difference: &Value) -> String {
-    let paths = |key: &str| {
-        difference[key]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-    };
-    let named: Vec<String> = paths("changed")
-        .map(|path| crate::runtime::code(&path))
-        .chain(paths("added").map(|path| format!("{} added", crate::runtime::code(&path))))
-        .chain(paths("removed").map(|path| format!("{} removed", crate::runtime::code(&path))))
-        .collect();
-    let mut shown = named.iter().take(MAX_NAMED_FILES).cloned().collect::<Vec<_>>().join(", ");
-    if named.len() > MAX_NAMED_FILES {
-        shown.push_str(&format!(" and {} more", named.len() - MAX_NAMED_FILES));
+/// ` (<label>`before` → `after`)`, when both versions are short enough to name
+/// ([`MAX_NAMED_VERSION_BYTES`]); nothing otherwise, so a notice stays within a
+/// comparison's notice length.
+fn versions(label: &str, difference: &Value) -> String {
+    let (before, after) = (
+        difference["before"].as_str().unwrap_or_default(),
+        difference["after"].as_str().unwrap_or_default(),
+    );
+    if before.len() > MAX_NAMED_VERSION_BYTES || after.len() > MAX_NAMED_VERSION_BYTES {
+        return String::new();
     }
-    shown
+    format!(" ({label}{} → {})", crate::runtime::code(before), crate::runtime::code(after))
+}
+
+/// The configuration files a difference names, as code, each with how it
+/// differs when it isn't simply changed: at most [`MAX_NAMED_FILES`], and only
+/// paths of at most [`MAX_NAMED_PATH_BYTES`], so a notice stays within a
+/// comparison's notice length; the rest are counted. With none short enough,
+/// only how many: `2 files`.
+fn files(difference: &Value) -> String {
+    let paths = |key: &str| difference[key].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let entries: Vec<(&str, &str)> = paths("changed")
+        .map(|path| (path, ""))
+        .chain(paths("added").map(|path| (path, " added")))
+        .chain(paths("removed").map(|path| (path, " removed")))
+        .collect();
+    let named: Vec<String> = entries
+        .iter()
+        .filter(|(path, _)| path.len() <= MAX_NAMED_PATH_BYTES)
+        .take(MAX_NAMED_FILES)
+        .map(|(path, how)| format!("{}{how}", crate::runtime::code(path)))
+        .collect();
+    let more = entries.len() - named.len();
+    match (named.is_empty(), more) {
+        (true, 1) => "1 file".to_owned(),
+        (true, count) => format!("{count} files"),
+        (false, 0) => named.join(", "),
+        (false, count) => format!("{} and {count} more", named.join(", ")),
+    }
 }
 
 /// The lead notice: the clauses, then what they may account for.

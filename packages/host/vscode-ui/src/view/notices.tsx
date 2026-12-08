@@ -32,18 +32,18 @@ export function ViewNotices({
           <ComparatorLine comparator={props.comparator} />
         </div>
       )}
-      {props.rendererNotice && (
-        <div role="status" className="phv-notice-region">
-          <Notice title="Renderer notice" hideTitle>
-            {props.rendererNotice}
-          </Notice>
-        </div>
-      )}
       {attributionLead && (
         // What produced the extractions changed besides the code: it qualifies every change, so it leads, as a warning.
         <div role="note" className="phv-notice-region phv-attribution">
           <Notice severity="warning" title="Not only the code changed">
             <Prose>{attributionLead}</Prose>
+          </Notice>
+        </div>
+      )}
+      {props.rendererNotice && (
+        <div role="status" className="phv-notice-region">
+          <Notice title="Renderer notice" hideTitle>
+            {props.rendererNotice}
           </Notice>
         </div>
       )}

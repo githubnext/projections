@@ -109,8 +109,11 @@ impl Runner {
     /// release that ran a built-in extractor (`extractor.release`) and the
     /// configuration files at the examined revision (`configuration`). An
     /// extraction supplied from a file records neither, since nothing here ran
-    /// it: its producer is unknown.
-    fn record_producer(&self, provenance: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
+    /// it: its producer is unknown. A cached extraction is recorded again on
+    /// reuse: the cache's key pins the package version (so the release), but
+    /// not the configuration files, which a scope can leave out of what it
+    /// covers, nor the definition's `configuration`.
+    pub(super) fn record_producer(&self, provenance: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
         if definition["extractor"].is_string() {
             provenance["extractor"]["release"] = json!(RELEASE);
         }

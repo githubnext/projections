@@ -45,6 +45,7 @@ export {extractionPresence, presenceChange} from './presence.js'
 export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
   comparisonModes,
+  comparisonSides,
   domainSchemas,
   kindColors,
   kindHues,

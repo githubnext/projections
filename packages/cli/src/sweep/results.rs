@@ -15,8 +15,8 @@
 //!
 //! The file is `sweeps/<repository>.results.json` under the per-user cache
 //! directory, beside the sweep's range ([`super::record`]). Each sweep
-//! replaces it, so it holds at most one sweep: [`super::MAX_LAST`] changes for
-//! each projection swept. One larger than [`MAX_BYTES`] isn't kept. Removing it
+//! replaces the results of the projections it swept, keeping the others', so
+//! it holds at most [`super::MAX_LAST`] changes for each projection swept. One larger than [`MAX_BYTES`] isn't kept. Removing it
 //! is always safe.
 
 use anyhow::{Context, Result};

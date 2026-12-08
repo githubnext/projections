@@ -320,10 +320,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    let head = runner.resolve(root, "HEAD").ok();
-    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes, Some(&sampling))) {
-        eprintln!("projections: warning: {error:#}");
-    }
+    // Recorded once the sweep concludes, so `adopt` never looks across the range of one that was stopped or failed.
+    let range = sweep::Range::new(last, window.clone(), runner.resolve(root, "HEAD").ok(), &changes, Some(&sampling));
     let cache = sweep::Cache::default();
     let progress = SweepProgress::new(&changes, Some(&sampling));
     let bot_changes = changes.iter().filter(|change| change.bot).count();
@@ -375,14 +373,20 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
     }
     let swept = swept?;
+    if let Err(error) = sweep::record(&runner, &range) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     sweep::warn_timed_out(&rows);
     for note in &swept.notes {
         eprintln!("projections: note: {note}");
     }
     notes.extend(swept.notes.iter().cloned());
-    // For `adopt`, which reuses the cells that still match rather than sweeping them again.
-    if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
+    // For `adopt`, which reuses the cells that still match rather than sweeping them again: beside the earlier sweeps'
+    // results for the projections this one didn't sweep.
+    let kept = sweep::Results::new(&swept.digests, &cells);
+    let kept = sweep::results::latest(&runner).map_or(kept.clone(), |results| results.with(kept));
+    if let Err(error) = sweep::results::keep(&runner, &kept) {
         eprintln!("projections: warning: {error:#}");
     }
     let json_output = args.json || args.json_lines;

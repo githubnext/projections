@@ -1083,8 +1083,49 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::range::record_at(&record, &range(50)).unwrap();
-    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
+    assert_eq!(super::range::recorded_at(&record), super::range::Ranges(vec![range(50)]));
+}
+
+#[test]
+fn each_projection_keeps_the_range_it_was_last_swept_across() {
+    use super::range::Ranges;
+    let sampled = |last: usize, ids: &[&str]| super::Range {
+        last,
+        samples: ids.iter().map(|id| ((*id).to_owned(), vec!["a".repeat(40)])).collect(),
+        ..Default::default()
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    // A sweep of every candidate over 20 changes, then one of go-public-api alone over 5.
+    let ranges = Ranges::default()
+        .with(sampled(20, &["go-dependencies", "go-public-api"]))
+        .with(sampled(5, &["go-public-api"]));
+    assert_eq!(
+        ranges,
+        Ranges(vec![sampled(5, &["go-public-api"]), sampled(20, &["go-dependencies"])])
+    );
+    // Each projection is looked for across its own sweep's range.
+    assert_eq!(ranges.applying(&ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(ranges.applying(&ids(&["go-public-api"])).map(|range| range.last), Some(5));
+    // Several from different sweeps: the newest that swept any of them; none swept, no range.
+    assert_eq!(
+        ranges.applying(&ids(&["go-dependencies", "go-public-api"])).map(|range| range.last),
+        Some(5)
+    );
+    assert_eq!(ranges.applying(&ids(&["prisma-schema"])), None);
+    // A range that sampled no projection in particular covers every one, and replaces every older range.
+    let everything = ranges.clone().with(range(10));
+    assert_eq!(everything, Ranges(vec![range(10)]));
+    assert_eq!(everything.applying(&ids(&["prisma-schema"])).map(|range| range.last), Some(10));
+    assert_eq!(
+        everything
+            .with(sampled(3, &["prisma-schema"]))
+            .applying(&ids(&["go-public-api"]))
+            .map(|range| range.last),
+        Some(10)
+    );
+    // An older version's record, a single range, still reads.
+    let older = serde_json::json!({"last": 20, "samples": {}});
+    assert_eq!(Ranges::from_json(&older), Ranges(vec![range(20)]));
 }
 
 #[test]

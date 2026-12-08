@@ -12,6 +12,9 @@
 //! projections' results are kept: an environmental or observed one's
 //! extractions also depend on its toolchain, variables and borrowed
 //! dependencies, which the kept results don't record, so it is always swept.
+//! An environmental one's extractions still come from the persistent
+//! extraction cache, which does key them by that environment, so sweeping it
+//! again extracts only what changed.
 //!
 //! The file is `sweeps/<repository>.results.json` under the per-user cache
 //! directory, beside the sweep's range ([`super::record`]). Each sweep
@@ -66,6 +69,8 @@ pub enum Why {
     Version,
     /// Its extractions depend on the environment it runs in, which kept results don't record.
     Environment,
+    /// Its extractions are observations, never reused.
+    Observed,
 }
 
 /// What a sweep reused for one projection.
@@ -279,8 +284,9 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
             Why::NotSwept => format!("The latest `explore --sweep` didn't try {id}, so it was swept"),
             Why::Definition => format!("{id}'s definition changed since the latest `explore --sweep`, so it was swept again"),
             Why::Environment => format!(
-                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again"
+                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment"
             ),
+            Why::Observed => format!("{id}'s extractions are observations, which are never reused, so it was swept again"),
             Why::Version => continue,
         });
     }

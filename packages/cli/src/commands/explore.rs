@@ -145,7 +145,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
         }
         if !changes.is_empty() {
-            let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
+            // The persistent extraction cache supplies what the latest sweep extracted in this same environment, so an
+            // environmental projection, whose kept results aren't reused, is compared again without extracting again.
+            let trial = Runner::new(root.clone(), args.trust)
+                .with_trials(explore::trials(&candidates))?
+                .with_cache_if_possible();
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
@@ -270,7 +274,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
 /// `explore --sweep`: each projection across recent changes, in the terminal.
 fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<()> {
     use crate::sweep;
-    let runner = Runner::new(root.to_path_buf(), args.trust).with_trials(crate::explore::trials(&candidates))?;
+    // Its extractions go to the persistent cache, as other commands' do, for `adopt` and the next sweep.
+    let runner = Runner::new(root.to_path_buf(), args.trust)
+        .with_trials(crate::explore::trials(&candidates))?
+        .with_cache_if_possible();
     install_cancellation(&runner)?;
     let requested = !args.projections.is_empty();
     let mut projections = if requested {

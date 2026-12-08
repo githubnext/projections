@@ -252,15 +252,21 @@ impl Runner {
             .with_workspace(policy.workspace)
             .with_ci_artifacts(policy.artifacts.clone(), download, workflows);
         if policy.cache {
-            runner = match runner.clone().with_cache() {
-                Ok(cached) => cached,
-                Err(error) => {
-                    eprintln!("projections: note: extractions are not cached: {error:#}");
-                    runner
-                }
-            };
+            runner = runner.with_cache_if_possible();
         }
         runner
+    }
+
+    /// Uses the persistent extraction cache, as [`Runner::with_cache`] does, or,
+    /// when it can't be opened, says so and runs without it.
+    pub fn with_cache_if_possible(self) -> Self {
+        match self.clone().with_cache() {
+            Ok(cached) => cached,
+            Err(error) => {
+                eprintln!("projections: note: extractions are not cached: {error:#}");
+                self
+            }
+        }
     }
 
     /// Uses the persistent extraction cache ([`crate::extraction_cache`]) for

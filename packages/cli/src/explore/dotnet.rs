@@ -1,7 +1,8 @@
 //! .NET proposals name a real project: `dotnet-public-api` once per `.csproj`; `dotnet-di` once per application
-//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that builds a host outside the
-//! browser; and `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`contexts`]). Each
-//! sets `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
+//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that the extractor can run (see
+//! [`dotnet_di_can_run`]); and `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see
+//! [`contexts`]). Each sets `inputs.project` to it, rather than proposing the template's placeholder project, which no
+//! repository has.
 
 use serde_json::Value;
 use std::io::Read as _;
@@ -71,7 +72,7 @@ pub(super) fn candidates(
         "dotnet-di" => matched
             .iter()
             .filter_map(|(pattern, file)| Some((*pattern, file, project_beside(file, files)?)))
-            .filter(|(_, file, project)| !harness(project) && builds_host(root, file, project) && !browser_only(root, file, project))
+            .filter(|(_, file, project)| dotnet_di_can_run(root, file, project))
             .map(|(pattern, _, project)| (pattern, project))
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
@@ -149,6 +150,13 @@ fn words(name: &str) -> Vec<&str> {
     }
     words.push(&name[start..]);
     words
+}
+
+/// The rule for proposing `dotnet-di` for the entry point `file` of `project`: whether it is an application the
+/// extractor can run on the host to capture its services. It composes one (`builds_host`), it isn't a harness that
+/// exercises other code (`harness`), and it doesn't run only in the browser (`browser_only`), where its host can't start.
+fn dotnet_di_can_run(root: &Path, file: &str, project: &str) -> bool {
+    !harness(project) && builds_host(root, file, project) && !browser_only(root, file, project)
 }
 
 /// Whether the entry point `file` builds a host or service collection, or its `project` references what one needs
@@ -242,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn dotnet_di_is_proposed_only_for_programs_that_build_a_host() {
+    fn dotnet_di_is_proposed_only_for_applications_it_can_run() {
         let (root, files) = repository(&[
             // A worker whose project references hosting, though its Program.cs only calls into it.
             (

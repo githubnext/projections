@@ -184,12 +184,12 @@ fn mask(value: &Value) -> Value {
 /// around them, as `~> 0.1, >= 0.1.14`, `>=1.2.0 <3.0.0 || ^4.0.0` or `1.0.0..<2.0.0` are. A bump moves a
 /// requirement's bounds and may add or drop one, as a gem's requirement on another gains `>= 0.1.14` in a lockfile
 /// when the gem moves, so a requirement masks whole, as a single version does: masking only its versions would leave
-/// the bounds it has, and count one gained or dropped as a change. A value with no version (`*`), or with anything else
-/// in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps all but its versions.
+/// the bounds it has, and count one gained or dropped as a change. Within a requirement a bare integer is a version too
+/// (`>= 1.6, < 2`, `^1`, Cargo's `1`), though the version pattern alone, which also reads text, doesn't take one. A
+/// value with no version (`*`), or with anything else in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps
+/// all but its versions.
 fn requirement(masked: &str) -> bool {
-    masked.contains(VERSION_MASK)
-        && masked
-            .split(VERSION_MASK)
-            .flat_map(str::chars)
-            .all(|character| character.is_whitespace() || REQUIREMENT_SYNTAX.contains(&character))
+    let rest = || masked.split(VERSION_MASK).flat_map(str::chars);
+    (masked.contains(VERSION_MASK) || rest().any(|character| character.is_ascii_digit()))
+        && rest().all(|character| character.is_whitespace() || character.is_ascii_digit() || REQUIREMENT_SYNTAX.contains(&character))
 }

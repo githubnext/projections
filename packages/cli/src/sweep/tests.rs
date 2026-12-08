@@ -864,6 +864,11 @@ fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
     assert!(versions(">=1.0, <2.0", "~=1.4"));
     assert!(versions("==1.2.*", "1.0.0..<2.0.0"));
     assert!(versions("[1.0,2.0)", "1.0.0"));
+    // An integer bound is a version too, gained or dropped, and so is a bare integer.
+    assert!(versions(">= 1.6", ">= 1.6, < 2"));
+    assert!(versions(">= 1.6, < 2", ">= 1.6"));
+    assert!(versions("^1", "^2"));
+    assert!(versions("1", "2"));
     // A requirement that names something other than versions, or no version at all, is a real change.
     assert!(!versions("~> 0.1", "*"));
     assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));

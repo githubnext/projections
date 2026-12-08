@@ -10,14 +10,21 @@ const renderers = fileURLToPath(new URL('../../', import.meta.url))
 /** The native CLI of this workspace. */
 export const cli = resolve(renderers, `../cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
 
-export function inspectorArguments() {
+/**
+ * Scenarios too large for the specs that lay out every scenario many times over: a graph past the renderer's entity
+ * cap (the kit's `graphEntityLimit`), whose every layout takes seconds.
+ */
+export const stressScenarios = new Set(['graph/large-workspace'])
+
+/** The scenarios files and built bundles of the renderer packages under `root` (this `packages/renderers` by default). */
+export function inspectorArguments(root = renderers) {
   const fixtures = [],
     bundles = [],
     unbuilt = []
-  for (const entry of readdirSync(renderers, {withFileTypes: true})
+  for (const entry of readdirSync(root, {withFileTypes: true})
     .filter(item => item.isDirectory())
     .toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
-    const directory = join(renderers, entry.name)
+    const directory = join(root, entry.name)
     if (existsSync(join(directory, 'scenarios.json'))) fixtures.push(join(directory, 'scenarios.json'))
     if (!existsSync(join(directory, 'package.json'))) continue
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))

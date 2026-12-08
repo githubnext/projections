@@ -1,0 +1,214 @@
+// `visual-diff`: the built-in renderers drawn at a base revision and at this checkout, then compared byte for byte, so a
+// change meant to look the same (a refactor, a moved constant) can show that nothing it draws changed.
+import {existsSync, readFileSync, writeFileSync} from 'node:fs'
+import {join, relative} from 'node:path'
+import {Cli, z} from 'incur'
+import {TOOLS} from '../lib/gates.ts'
+import {resolveBase} from '../lib/git.ts'
+import {loadUnits} from '../lib/packages.ts'
+import {git, run, type Command} from '../lib/repo.ts'
+import {tail} from '../lib/problems.ts'
+import {buildReport} from './work/build.ts'
+import {UsageError} from './work/change-set.ts'
+import {guard, next, progress as reporter, settle} from '../outcome.ts'
+
+export interface VisualDiffOptions {
+  /** The revision to compare with: a ref, or the merge base with the upstream or default branch. */
+  base?: string | undefined
+  /** Only scenarios whose key (`<renderer>/<scenario>`) contains this. */
+  filter?: string | undefined
+  /** Pages drawing at once. */
+  workers?: number | undefined
+  /** Build what is out of date first, here and in the base's worktree (`false` draws what is built). */
+  build?: boolean | undefined
+  /** Draw the scenarios too large for every frame (`graph/large-workspace`). */
+  stress?: boolean | undefined
+}
+
+export interface ChangedFrame {
+  path: string
+  /** Pixels that differ, on the larger of each side when the sizes differ. */
+  pixels: number
+  /** `base → head` sizes, when they differ. */
+  size?: string
+}
+
+interface Comparison {
+  frames: number
+  unchanged: number
+  changed: ChangedFrame[]
+  added: string[]
+  removed: string[]
+  problems: string[]
+  diffs?: string
+}
+
+/** Where everything is kept between runs, under the ignored `.data/`. */
+const directory = '.data/visual-diff'
+const script = 'packages/renderers/harness/scripts/visual.mjs'
+/** What drawing a scenario needs built, besides each renderer: the CLI (which serves the Inspector) and the stage helpers. */
+const drawing = ['packages/cli', 'packages/renderers/testing']
+
+/** The renderer packages a scenarios file presents: each `packages/renderers/*` workspace with a `scenarios.json`. */
+export function rendererWorkspaces(root: string): string[] {
+  return loadUnits(root)
+    .filter(unit => unit.kinds.includes('npm') && unit.path.startsWith('packages/renderers/'))
+    .filter(unit => existsSync(join(root, unit.path, 'scenarios.json')))
+    .map(unit => unit.path)
+    .toSorted()
+}
+
+/** The last line of a command's output that is a JSON object: the visual script's result. */
+export function lastJson(output: string): unknown {
+  const line = output
+    .split('\n')
+    .map(text => text.trim())
+    .findLast(text => text.startsWith('{') && text.endsWith('}'))
+  return line ? JSON.parse(line) : undefined
+}
+
+const isComparison = (value: unknown): value is Comparison =>
+  typeof value === 'object' &&
+  value !== null &&
+  ['changed', 'added', 'removed', 'problems'].every(key => key in value && Array.isArray(Reflect.get(value, key)))
+
+async function step(root: string, command: Command, what: string, progress?: (line: string) => void) {
+  progress?.(`▸ ${what}`)
+  const ran = await run(root, command, {echo: progress !== undefined})
+  if (ran.exitCode !== 0) throw new Error(`${what} failed (${ran.command}):\n${tail(ran.output, 20).join('\n')}`)
+  return ran
+}
+
+/**
+ * A worktree of `commit` under `.data/visual-diff/base`, its dependencies installed when its lockfile changed since the
+ * last run, and its renderers built: what the base draws.
+ */
+async function baseWorktree(root: string, commit: string, build: boolean, progress?: (line: string) => void): Promise<string> {
+  const worktree = join(root, directory, 'base')
+  if (existsSync(join(worktree, '.git'))) {
+    await step(
+      root,
+      {argv: ['git', '-C', worktree, 'checkout', '--quiet', '--force', '--detach', commit]},
+      `base worktree at ${commit.slice(0, 12)}`,
+      progress,
+    )
+  } else {
+    await step(
+      root,
+      {argv: ['git', 'worktree', 'add', '--force', '--detach', worktree, commit]},
+      `base worktree at ${commit.slice(0, 12)}`,
+      progress,
+    )
+  }
+  const lock = readFileSync(join(worktree, 'package-lock.json'), 'utf8')
+  const installed = join(root, directory, 'base-installed.json')
+  if (!existsSync(join(worktree, 'node_modules')) || !existsSync(installed) || readFileSync(installed, 'utf8') !== lock) {
+    await step(root, {argv: ['npm', 'ci', '--no-audit', '--no-fund'], cwd: worktree}, 'npm ci in the base worktree', progress)
+    writeFileSync(installed, lock)
+  }
+  if (build) {
+    for (const target of rendererWorkspaces(worktree)) {
+      await step(root, {argv: ['npm', 'run', '--silent', 'tools', '--', 'build', target], cwd: worktree}, `base: build ${target}`, progress)
+    }
+  }
+  return worktree
+}
+
+async function buildHere(root: string, progress?: (line: string) => void) {
+  for (const target of [...drawing, ...rendererWorkspaces(root)]) {
+    const report = await buildReport(root, {target}, progress)
+    if (report.status === 'fail') {
+      const failed = report.steps.find(item => item.status === 'failed')
+      throw new Error(`Building ${target} failed at ${failed?.workspace ?? target}; ${TOOLS} build ${target} says why`)
+    }
+  }
+}
+
+async function captureFrames(
+  root: string,
+  out: string,
+  renderers: string,
+  options: VisualDiffOptions,
+  what: string,
+  progress?: (line: string) => void,
+) {
+  const argv = [
+    'node',
+    script,
+    'capture',
+    '--out',
+    out,
+    '--renderers',
+    renderers,
+    ...(options.filter ? ['--filter', options.filter] : []),
+    ...(options.workers !== undefined ? ['--workers', String(options.workers)] : []),
+    ...(options.stress ? ['--stress'] : []),
+  ]
+  await step(root, {argv}, what, progress)
+}
+
+export async function visualDiffReport(root: string, options: VisualDiffOptions, progress?: (line: string) => void) {
+  const base = resolveBase(root, options.base)
+  if (!base) throw new UsageError(`No revision ${options.base ?? 'to compare with'}`, 'Pass --base <ref>, such as origin/main')
+  const head = git(root, ['rev-parse', 'HEAD']) ?? 'HEAD'
+  const build = options.build ?? true
+  if (build) await buildHere(root, progress)
+  const worktree = await baseWorktree(root, base.commit, build, progress)
+  const frames = {base: join(root, directory, 'frames/base'), head: join(root, directory, 'frames/head')}
+  const diffs = join(root, directory, 'diffs')
+  // Both sides are drawn by this checkout's CLI, Inspector and script: only the renderers and their scenarios differ.
+  await captureFrames(root, frames.base, join(worktree, 'packages/renderers'), options, `draw the base (${base.ref})`, progress)
+  await captureFrames(root, frames.head, join(root, 'packages/renderers'), options, 'draw this checkout', progress)
+  const compared = await step(root, {argv: ['node', script, 'compare', frames.base, frames.head, '--out', diffs]}, 'compare', progress)
+  const result = lastJson(compared.output)
+  if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, 20).join('\n')}`)
+  const differs = result.changed.length + result.added.length + result.removed.length > 0
+  return {
+    status: differs || result.problems.length ? ('fail' as const) : ('pass' as const),
+    base: {ref: base.ref, commit: base.commit, reason: options.base ? '--base' : base.reason},
+    head,
+    frames: result.frames,
+    unchanged: result.unchanged,
+    changed: result.changed,
+    added: result.added,
+    removed: result.removed,
+    problems: result.problems,
+    ...(result.diffs ? {diffs: result.diffs} : {}),
+    framesDirectory: relative(root, join(root, directory, 'frames')),
+    next: differs ? [`Open ${relative(root, diffs)}: each changed frame, its changed pixels in magenta`] : [`${TOOLS} check --affected`],
+  }
+}
+
+export function visualDiffCommand(root: string) {
+  return Cli.command({
+    description:
+      'Draw every built-in renderer scenario at a base revision and at this checkout (each comparison mode, 1280 and 390 px, light and dark) and compare the PNGs byte for byte: a change meant to look the same shows that it does',
+    hint: "Both sides are drawn by this checkout's CLI and Inspector, so only the renderers, the kit and the scenarios differ. The base is checked out and built in .data/visual-diff/base; frames and diff images (changed pixels in magenta) are kept in .data/visual-diff. Heavy: a browser draws thousands of frames. Exits 1 when any frame differs.",
+    options: z.object({
+      base: z.string().optional().describe('Compare with this ref instead of the merge base with the upstream or default branch'),
+      filter: z.string().optional().describe('Only scenarios whose key (<renderer>/<scenario>) contains this'),
+      workers: z.number().default(4).describe('Pages drawing at once'),
+      build: z.boolean().default(true).describe('Build what is out of date first, here and in the base (--no-build draws what is built)'),
+      stress: z.boolean().default(false).describe('Also draw the scenarios too large for every frame (graph/large-workspace)'),
+    }),
+    examples: [
+      {options: {}, description: 'This change against its merge base'},
+      {options: {base: 'origin/main', filter: 'database/'}, description: "One renderer's scenarios against main"},
+    ],
+    output: z.object({
+      status: z.enum(['pass', 'fail']),
+      base: z.object({ref: z.string(), commit: z.string(), reason: z.string()}),
+      head: z.string(),
+      frames: z.number().describe('Frames both sides drew'),
+      unchanged: z.number(),
+      changed: z.array(z.object({path: z.string(), pixels: z.number(), size: z.string().optional()})),
+      added: z.array(z.string()).describe('Frames only this checkout drew'),
+      removed: z.array(z.string()).describe('Frames only the base drew'),
+      problems: z.array(z.string()).describe('Frames that failed to draw or never held still'),
+      diffs: z.string().optional().describe('Directory of diff images'),
+      framesDirectory: z.string(),
+      next,
+    }),
+    run: c => guard(async () => settle(await visualDiffReport(root, c.options, reporter(c.agent)))),
+  })
+}

@@ -77,6 +77,17 @@ const longRows: TableRow<Package>[] = [
     after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
     status: 'modified',
   },
+  // An added row whose summary wraps onto a second line, so its height comes from the text, not the cell's minimum.
+  {
+    id: 'formatter',
+    after: {
+      name: 'Formatter',
+      version: '0.2.0',
+      files: 4,
+      summary: 'Formats every workflow file it reads in the repository style and reports each line it changed',
+    },
+    status: 'added',
+  },
   // An identifier with no spaces, longer than its column, unchanged.
   {
     id: 'factory',

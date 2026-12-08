@@ -155,7 +155,8 @@ export function Row<T>({
       })}
       {comparing && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          <ChangeStatus change={row} emphasis={emphasis} />
+          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
+          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
         </div>
       )}
     </div>

@@ -79,9 +79,10 @@
  * than its line height, so a label that wraps is no longer whole pixels. An inline box with no line height of its own
  * keeps within its line; its glyphs and background are drawn where they were. A truncated one is an inline block, whose
  * own line it keeps. One laid out as a block of its own instead, an item of the kit's `Inline` or `Stack`, sets its own
- * lines: with no line height they would all be drawn over the first, so it keeps the theme's.
+ * lines: with no line height they would all be drawn over the first, so it keeps the theme's. So does a label in a
+ * label, such as a value change's pill in a relationship's label (`ValueChange` in `RelationshipItem`).
  */
-.pk :is(.pk-label, .pk-fold-label, .graph-notice) :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
+.pk :is(.pk-label, .pk-fold-label, .graph-notice) :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate, .pk-label) {
   line-height: 0;
 }
 .pk
@@ -89,6 +90,29 @@
   :is(.pk-inline, .pk-stack)
   > :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
   line-height: var(--projections-line-height);
+}
+/*
+ * A label holding a value change (`ValueChange`) holds its pills, each a label centring its own text: it keeps its
+ * lines' own boxes rather than trimming them, so pills on lines of their own, stacked or wrapped, are inside it and
+ * nothing around it clips them. It applies to the labels that hold their content on lines of their own: a chip's
+ * (`Chip`, `ValueList display="chips"`) and a relationship's (`RelationshipItem`). A group's meta sets its change on
+ * the band's one line instead (layout.css).
+ */
+.pk :is(.pk-chip-label, .pk-relationship > button > .pk-label).pk-label:has(> .pk-value-change) {
+  text-box: none;
+  padding-block: 0;
+}
+/*
+ * Centred on whole pixels (`pk-pixel-centred`): a box its container centres down (`align-items: center`), whose
+ * container's height needn't be whole or even, such as a table row as tall as its wrapped lines, moves up to the whole
+ * pixel at or above its centre, as a table cell centres an odd leftover, so the icon in it is drawn on whole pixels (the
+ * centred-pixels check). Its own height is `--pk-pixel-centred-height`, a change status's line by default; its
+ * container has no block padding, and a definite height (a grid or flex item stretched to its row).
+ */
+.pk .pk-pixel-centred {
+  --pk-pixel-centred-offset: calc(50% - var(--pk-pixel-centred-height, var(--pk-footer-height)) / 2);
+  position: relative;
+  top: calc(round(down, var(--pk-pixel-centred-offset), 1px) - var(--pk-pixel-centred-offset));
 }
 .pk-truncate {
   display: inline-block;

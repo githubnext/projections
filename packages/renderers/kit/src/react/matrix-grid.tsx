@@ -133,7 +133,7 @@ export function MatrixGrid({
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >
-          {content && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
+          {content && <span className="pk-matrix-content pk-label pk-diff-text">{found.content}</span>}
           <span className="sr-only">
             {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
             {found.title ?? (content ? '' : present)}

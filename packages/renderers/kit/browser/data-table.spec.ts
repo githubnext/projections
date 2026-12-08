@@ -7,7 +7,8 @@ import type {TableMode} from './data-table-page.js'
 /**
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
  * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
- * changed value or a rename shows are centred on their capitals, and the group's edge is drawn as the check allows, in
+ * changed value or a rename shows are centred on their capitals, a row's status is on whole pixels however tall the
+ * row, and the group's edge is drawn as the check allows, in
  * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
@@ -50,6 +51,9 @@ const modes: TableMode[] = [
   // Folds: a fold's band in the table draws the frame's edge as its rows do, and cards between folds in a group are
   // set in from its edge.
   {diff: true, progress: 1, emphasis: 1, folded: true},
+  // Rows that wrap, as tall as their lines, whose height needn't be whole or even: the status still lands on whole pixels.
+  {diff: true, progress: 1, emphasis: 1, long: true},
+  {diff: false, progress: 1, emphasis: 1, long: true},
 ]
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
@@ -82,6 +86,21 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
       )
     expect(await probe('labels'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
+    expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
+    // Each row's status (`pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
+    // its centre: the gap below it is as large, and less than two pixels larger.
+    const statuses = await target.locator('.pk-pixel-centred').evaluateAll(each =>
+      each.map(status => {
+        const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
+        return {above: box.top - cell.top, below: cell.bottom - box.bottom}
+      }),
+    )
+    expect(statuses.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    for (const {above, below} of statuses) {
+      expect(Math.abs(above - Math.round(above)), JSON.stringify(mode)).toBeLessThan(0.02)
+      expect(below - above, JSON.stringify(mode)).toBeGreaterThanOrEqual(-0.02)
+      expect(below - above, JSON.stringify(mode)).toBeLessThan(2)
+    }
   }
 })
 

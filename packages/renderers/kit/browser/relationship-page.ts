@@ -4,19 +4,20 @@
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
-import {ChangeStatus} from '../src/react/components.js'
+import {ChangeStatus, Identifier} from '../src/react/components.js'
+import {ValueChange} from '../src/react/diff-components.js'
 import {CardGrid, ContentView, EntityCard, Group, RelationshipItem, RelationshipList, Stack} from '../src/react/layout-components.js'
 import {Code, Text} from '../src/react/type.js'
 import '../react.css'
 
 declare global {
-  var showRelationships: (emphasis: number) => void
+  var showRelationships: (emphasis: number, changes?: boolean) => void
 }
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showRelationships = emphasis => {
+globalThis.showRelationships = (emphasis, changes = false) => {
   const flag = (id: string, status: 'added' | 'removed', usage: string, as: 'div' | 'span' = 'div') =>
     h(RelationshipItem, {
       key: id,
@@ -49,6 +50,45 @@ globalThis.showRelationships = emphasis => {
         flag('--attach', 'added', 'Attach an image or video file, in <file>#<image alt text> format'),
         // The same, its lines stacked in a span.
         flag('--label', 'added', 'Add a label to the pull request when it is created', 'span'),
+        // A field whose type changed, its change on one line and stacked: its name, then the old and new types.
+        ...(changes
+          ? (['inline', 'stacked'] as const).map(layout =>
+              h(RelationshipItem, {
+                key: layout,
+                id: `person-${layout}`,
+                selected: false,
+                onSelect: () => undefined,
+                mark: {status: 'modified'},
+                emphasis,
+                children: [
+                  'person: ',
+                  h(ValueChange, {
+                    key: 'type',
+                    layout,
+                    font: 'code',
+                    before: 'RealmUser',
+                    after: "Annotated[RealmHumanUser | RealmBotUser, Field(discriminator='is_bot')]",
+                  }),
+                ],
+              }),
+            )
+          : []),
+        // Flags named by long identifiers, in the code font, in the narrow card.
+        ...(changes
+          ? ['--subscription', '--accept-cascading-deletion-of-private-forks'].map(name =>
+              h(RelationshipItem, {
+                key: name,
+                id: name,
+                selected: false,
+                onSelect: () => undefined,
+                children: [
+                  h(Identifier, {key: 'name', children: name}),
+                  ' ',
+                  h(Text, {key: 'type', variant: 'meta', as: 'span', children: 'string'}),
+                ],
+              }),
+            )
+          : []),
         h(RelationshipItem, {
           key: 'web',
           id: '--web',

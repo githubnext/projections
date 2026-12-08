@@ -15,6 +15,6 @@ limits) is skipped for the next most changed, and reported on standard error and
 in --json's skipped. What a picture draws is what its renderer says it draws
 after its folds and the Changes scope, measured by drawing the change in a
 headless browser when it changed more than 200 items; without a browser, or for
-a renderer that doesn't say, adopt judges the items the change changed. Preview
-with --dry-run. Then add them to CI with your coding agent: projections help
-agents ci.
+an old renderer bundle that breaks the renderer contract by not saying, adopt
+judges the items the change changed. Preview with --dry-run. Then add them to CI
+with your coding agent: projections help agents ci.

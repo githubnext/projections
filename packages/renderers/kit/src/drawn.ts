@@ -4,7 +4,7 @@
 // draws too many changes), not by how many items the comparison holds.
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import type {DrawnSize} from '@githubnext/projections-renderer-sdk/protocol'
-import {isChanged} from './emphasis.js'
+import {isChanged, type ChangeClassification} from './emphasis.js'
 
 /** One thing a picture lays out to be read on its own: a card, row, group or band, with its change. */
 export interface DrawnRow {
@@ -34,6 +34,27 @@ export function drawnSize(rows: Iterable<DrawnRow>, holdsChanges?: (id: string) 
   return {items: items.size, changes: changes.size}
 }
 
+/** A drawn relationship between two drawn items, by their IDs, with its change. */
+export interface DrawnLink extends DrawnRow {
+  fromId: string
+  toId: string
+}
+
+/**
+ * The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
+ * read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
+ * requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
+ */
+export function changedEnds(links: Iterable<DrawnLink>): ReadonlySet<string> {
+  const ends = new Set<string>()
+  for (const link of links) {
+    if (!isChanged(link)) continue
+    ends.add(link.fromId)
+    ends.add(link.toId)
+  }
+  return ends
+}
+
 /** One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane. */
 export function totalDrawn(parts: Iterable<DrawnSize>): DrawnSize {
   let total = nothingDrawn
@@ -44,4 +65,17 @@ export function totalDrawn(parts: Iterable<DrawnSize>): DrawnSize {
     }
   }
   return total
+}
+
+/** A change as a kit primitive is given it: a row's change, or a classification (`changeMark`'s). */
+export type DrawnChange = {status: ChangeStatus; renamed?: boolean | undefined} | ChangeClassification
+
+/**
+ * Whether a kit primitive (a card, row, group or fold) is drawn as a change, for what the picture draws (`drawnSize`):
+ * when its change or its diff mark is anything but unchanged, or it presents changes drawn inside it (`holdsChanges`).
+ */
+export function drawsChange(change: DrawnChange | undefined, mark?: DrawnChange, holdsChanges = false): boolean {
+  const changed = (value: DrawnChange | undefined) =>
+    value !== undefined && (typeof value === 'string' ? value !== 'unchanged' : isChanged(value))
+  return holdsChanges || changed(change) || changed(mark)
 }

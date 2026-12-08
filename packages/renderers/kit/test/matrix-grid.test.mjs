@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {MatrixGrid} from '../dist/react.js'
+import {MatrixGrid, matrixDrawn} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const grid = props =>
@@ -88,4 +88,16 @@ test("a cell holding one of the renderer's labels lays it out alone; content mix
   const mixed = grid({cell: () => ({content: createElement('span', null, label('Node'), ' ', label('20'))})})
   assert.doesNotMatch(mixed, /data-label-only/u)
   assert.doesNotMatch(grid({cell: () => ({content: 'node 22'})}), /data-label-only/u)
+})
+
+test('a grid draws each value along its axes once, a row a change when it or any of its cells is', () => {
+  const rows = {name: 'os', values: [{key: 'windows'}, {key: 'linux'}, {key: 'macos', change: 'added'}]}
+  const columns = {name: 'compiler', values: [{key: 'gcc'}, {key: 'clang', change: 'removed'}]}
+  const change = (row, column) => (row === 'linux' && column === 'gcc' ? 'modified' : 'unchanged')
+  assert.deepEqual(matrixDrawn(rows, columns, change), {items: 5, changes: 3})
+  // One axis: each value with its one cell.
+  assert.deepEqual(
+    matrixDrawn(rows, undefined, () => undefined),
+    {items: 3, changes: 1},
+  )
 })

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {
   comparisonModel,
   createGraphTransition,
+  changedEnds,
   drawnSize,
+  drawsChange,
   extractionModel,
   foldMassChanges,
   foldMassSteps,
@@ -326,4 +328,29 @@ test("a picture's drawn size counts the fold that stands for many items once, no
     {items: 7, changes: 3},
   )
   assert.deepEqual(totalDrawn([]), {items: 0, changes: 0})
+})
+
+test('a kit primitive is drawn as a change when its change or its diff mark is one, or it holds changes', () => {
+  assert.equal(drawsChange(undefined), false)
+  assert.equal(drawsChange({status: 'unchanged'}), false)
+  assert.equal(drawsChange({status: 'unchanged', renamed: true}), true)
+  assert.equal(drawsChange({status: 'added'}), true)
+  assert.equal(drawsChange(undefined, 'removed'), true)
+  assert.equal(drawsChange(undefined, 'unchanged'), false)
+  assert.equal(drawsChange({status: 'unchanged'}, undefined, true), true)
+})
+
+test('the items a changed relationship joins carry its change, so a picture that only rewires its items draws changes', () => {
+  const links = [
+    {id: 'a>b', status: 'added', fromId: 'a', toId: 'b'},
+    {id: 'b>c', status: 'unchanged', fromId: 'b', toId: 'c'},
+    {id: 'c>d', status: 'unchanged', renamed: true, fromId: 'c', toId: 'd'},
+  ]
+  assert.deepEqual([...changedEnds(links)].toSorted(), ['a', 'b', 'c', 'd'])
+  const ends = changedEnds(links.slice(0, 2))
+  const cards = ['a', 'b', 'c'].map(id => ({id, status: 'unchanged'}))
+  assert.deepEqual(
+    drawnSize(cards, id => ends.has(id)),
+    {items: 3, changes: 2},
+  )
 })

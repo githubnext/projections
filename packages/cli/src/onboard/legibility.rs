@@ -11,8 +11,9 @@
 //! them in. So a change whose comparison changed more than
 //! [`MAX_READABLE_CHANGES`] items is drawn ([`super::drawing`]) and judged by
 //! the changes its renderer says the picture draws (the renderer message
-//! `drawn`). The fallback, for a renderer that doesn't say and when nothing
-//! could draw it (no browser, say), is the comparison's changed items.
+//! `drawn`), which every renderer must send with every paint. The fallback,
+//! when nothing could draw it (no browser, say) and for a renderer that breaks
+//! that contract (a bundle built before it), is the comparison's changed items.
 
 use serde_json::Value;
 
@@ -59,7 +60,8 @@ impl Bound {
 pub enum Measure {
     /// Its renderer drew it and said what it draws.
     Drawn(Drawn),
-    /// Its renderer drew it without saying what it draws.
+    /// Its renderer drew it without saying what it draws, which breaks the renderer contract: only a renderer bundle built
+    /// before `drawn` was required does, and the change is judged by its changed items.
     Unreported,
     /// It wasn't drawn: it didn't need to be ([`worth_drawing`]), past [`MAX_DRAWN_PER_PROJECTION`], or nothing could
     /// draw it.
@@ -129,7 +131,7 @@ pub fn judge(cell: &Value, measure: Measure) -> Option<Illegible> {
         Measure::Drawn(_) => return None,
         _ if changed <= MAX_READABLE_CHANGES => return None,
         Measure::Unreported => format!(
-            "it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows, and its renderer doesn't say how many its picture draws"
+            "it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows, and its renderer breaks the renderer contract: it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged; rebuild it with a current SDK"
         ),
         Measure::Unmeasured => {
             format!("it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows")
@@ -207,7 +209,7 @@ mod tests {
             judge(&large, Measure::Unreported)
                 .unwrap()
                 .message
-                .ends_with("and its renderer doesn't say how many its picture draws")
+                .ends_with("it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged; rebuild it with a current SDK")
         );
         let small = cell(MAX_READABLE_CHANGES, 2, 400);
         assert!(!worth_drawing(&small));

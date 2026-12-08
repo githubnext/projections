@@ -348,8 +348,9 @@ export interface DrawnSize {
    */
   items: number
   /**
-   * Of `items`, those drawn as a change: in an added, removed or modified style, or presenting changes folded into
-   * them (a fold of removed tables, a card that says `3 changes below`). At most `items`.
+   * Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them
+   * (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture
+   * draws, which is read at the items it joins. At most `items`.
    */
   changes: number
 }
@@ -428,9 +429,10 @@ export type RendererMessage =
    * How much the renderer draws now (`DrawnSize`), for whatever judges whether its picture can be read, such as
    * `projections adopt` choosing the changes to bookmark. It is sent before the paint acknowledgement (`rendered`) of
    * what it measures, so a host reading it once a paint is acknowledged reads that paint's. Replaces any earlier one;
-   * a new document clears it. Optional: kit renderers drawn on the graph canvas send it, and without one a host
-   * judges the comparison by its own counts (its changed items). Hosts before it (Projections 0.3.6 and earlier) drop
-   * it as an unknown message.
+   * a new document clears it. Required: a renderer sends it for every document before that document's first
+   * `rendered`, and one that doesn't breaks the contract, which hosts show as a renderer diagnostic and tools answer by
+   * falling back to the comparison's own counts. Kit renderers send it for the kit's components. Hosts before it
+   * (Projections 0.3.6 and earlier) drop it as an unknown message.
    */
   | ({type: 'drawn'} & DrawnSize)
   /**

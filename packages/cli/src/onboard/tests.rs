@@ -336,7 +336,7 @@ fn a_picture_drawing_too_many_changes_or_a_renderer_that_doesn_t_say_is_judged_a
         skipped[1]["message"]
             .as_str()
             .unwrap()
-            .ends_with("its renderer doesn't say how many its picture draws"),
+            .contains("its renderer breaks the renderer contract: it painted without saying what it draws"),
         "{}",
         skipped[1]["message"]
     );

@@ -73,6 +73,7 @@ export const checkTitles: Record<CheckId, string> = {
   rings: "Rings on the item's own edge",
   legend: 'Legend drawn by the host',
   summary: 'Summary counts and facts match the documents',
+  'drawn-reported': 'Says what it draws with every paint',
   'phone-overflow': 'No horizontal overflow at phone width',
   'stage-overflow': 'No horizontal overflow at desktop and gallery widths',
   selection: 'Selection round trip',
@@ -131,6 +132,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Hover, selection and keyboard focus ring each unit as styling on its own element (an outline inside an HTML unit, the stroke of an SVG unit's data-projections-edge shape), and the unit owns the item's visible edge: no wrapper around it, no edge outside its box, no positioned descendant over its ring, no second edge, no ring of the renderer's own. Each failure names the fix. Checked in the default mode and the diff.",
   legend:
     'The renderer draws no legend in its frame; the legend it sends the host describes the whole document, so it is the same at every progress.',
+  'drawn-reported':
+    "Before it acknowledges painting a document, the renderer says what it draws (the renderer message `drawn`): the cards, rows, groups and bands it lays out after its folds and the Changes scope, and how many of them it draws as changes. Hosts and tools judge whether a picture can be read by it, never by counting what is on the page. A comparison with changes that draws anything draws at least one of them (an item a changed relationship joins counts). Kit renderers report the kit's cards, tables, groups and folds; a renderer reports what it lays out otherwise with the kit's `useDrawnPart`, or the SDK's `client.drawn`.",
   summary:
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',

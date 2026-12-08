@@ -1,6 +1,8 @@
 // The state of a revision that doesn't have what the projection describes, in place of an empty state.
 import {Fragment} from 'react'
 import {identifier, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {useDrawnPart} from './drawn-report.js'
+import {nothingDrawn} from '../drawn.js'
 
 /** At most this many missing inputs are named in an absent state. */
 const absentNamed = 3
@@ -34,6 +36,8 @@ export function AbsentDomain({
   side: 'before' | 'after' | undefined
   noun?: string | undefined
 }) {
+  // It says what is absent in place of a picture: it draws nothing.
+  useDrawnPart(nothingDrawn)
   const Noun = noun ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)}` : undefined
   const transition =
     side === 'before' && presence.change === 'added' ? 'adds' : side === 'after' && presence.change === 'removed' ? 'removes' : undefined

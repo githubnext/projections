@@ -104,8 +104,9 @@ export interface RendererClient {
   scope: (context: readonly string[]) => void
   /**
    * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
-   * scope, and how much of that is drawn as a change. Call it whenever that changes, before acknowledging the paint
-   * that draws it. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
+   * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
    */
   drawn: (size: DrawnSize) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */

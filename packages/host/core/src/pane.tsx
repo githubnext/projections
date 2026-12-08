@@ -69,6 +69,11 @@ export interface PaneState {
    * of that is drawn as a change. Absent until it reports one for the document it has now, and for renderers that don't.
    */
   drawn?: DrawnSize
+  /**
+   * The renderer acknowledged painting the document it has now without saying what it draws first (`paintsUndrawn`):
+   * it broke the renderer contract, which a host shows as a diagnostic (`paneDiagnostics`).
+   */
+  undrawn?: true
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**

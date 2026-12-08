@@ -2,6 +2,7 @@ import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext
 import type {
   ColorMode,
   ComparisonMode,
+  DrawnSize,
   FilterPayload,
   RendererCapabilities,
   RendererControl,
@@ -115,6 +116,8 @@ export interface StageState {
   legend?: RendererLegend
   /** The words the renderer sent for the host's summary bar, if any (an empty summary clears them). */
   summary?: SummaryItem[]
+  /** What the renderer said it draws (its `drawn`) for the documents it was last sent, if it said. */
+  drawn?: DrawnSize
   /** The controls the renderer declares (in `ready`, then any `controls` message), which a host would draw. */
   controls: RendererControl[]
   height?: number
@@ -670,6 +673,7 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'drawn-reported'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

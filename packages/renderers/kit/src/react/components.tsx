@@ -20,6 +20,8 @@ import {surfaceMark} from '../surfaces.js'
 import {statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
 import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
+import {useDrawnPart} from './drawn-report.js'
+import {nothingDrawn} from '../drawn.js'
 
 /**
  * Change badges, faded by emphasis. At zero emphasis they render nothing, so
@@ -400,6 +402,8 @@ export function NameLine({children, badges, className}: {children: ReactNode; ba
  * and `children` explaining why, for example that a search matched nothing.
  */
 export function EmptyDomain({title = 'No visible entities', children}: {title?: string; children: ReactNode}) {
+  // It says so in place of a picture: it draws nothing.
+  useDrawnPart(nothingDrawn)
   return (
     <div className="empty-state" role="status">
       <h3>{title}</h3>

@@ -4,6 +4,7 @@ import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
+import {useDrawnItem} from './drawn-report.js'
 import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
@@ -50,6 +51,7 @@ export function Row<T>({
   locale: string | undefined
 }) {
   const changed = isChanged(row)
+  useDrawnItem(changed)
   // The diff marks every change, its hue following emphasis; the progress modes mark one only while it is emphasized.
   const marked = changed && (diff || emphasis > 0)
   const side =

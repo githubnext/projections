@@ -9,6 +9,7 @@ import {
   useSelectControl,
   ValueChange,
   ValueList,
+  useDrawnItem,
   type ValueItem,
 } from '@githubnext/projections-renderer-kit/react'
 import {changeMark, classifyChange, isChanged, plainProse} from '@githubnext/projections-renderer-kit'
@@ -94,6 +95,8 @@ function Row({item, view, frame, group}: {item: WorkflowItem; view: AgenticModel
   const cellChanges = view.categories.some(category =>
     category.columns.some(column => ['added', 'removed'].includes(cell(item, category, column, frame))),
   )
+  // A workflow's row is one thing the matrix draws, a change when the workflow or its capabilities changed.
+  useDrawnItem(isChanged(item.row) || cellChanges)
   return (
     <tr
       className={`aw-matrix-workflow${selected ? ' selected' : ''}`}

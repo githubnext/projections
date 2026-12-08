@@ -6,6 +6,7 @@ import {
   Notice,
   useContentAspect,
   useFrameFill,
+  useDrawnPart,
   useFrameSizing,
   useOpeningFloor,
   useStageHeightCap,
@@ -23,6 +24,7 @@ import {changesStart, focusStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead, linkCrossings} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
+import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
@@ -129,7 +131,10 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).
   const provisional = useMemo(() => ({provisional: model}), [model])
   const document = shownDocument ?? provisional
-  const [frame, moving] = useFrameMorph(union ? union.frame : transition!(progress), model, document, props.reducedMotion)
+  const target = union ? union.frame : transition!(progress)
+  const [frame, moving] = useFrameMorph(target, model, document, props.reducedMotion)
+  // What it draws is the frame it settles on, not one it passes through on the way.
+  useDrawnPart(useMemo(() => schemaDrawn(target), [target]))
   const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tagSource = union ?? transition!
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size

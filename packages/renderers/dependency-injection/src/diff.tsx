@@ -23,6 +23,7 @@ import {
   useCoveredPadding,
   useScrolledPadding,
   useFitScale,
+  useDrawnPart,
   useLegend,
   useOpeningFloor,
   useStageZoom,
@@ -53,6 +54,7 @@ import {
 } from './card.js'
 import {DependencyLine, DiLine, partsShown} from './diff-lines.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
+import {diffDrawn} from './drawn.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
 const linkNouns: Record<DiDependencyChange['kind'], [string, string]> = {
@@ -420,6 +422,7 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const routes = useMemo(() => routeLinks(boxes, diff.links, outset), [boxes, diff, outset])
   // At most `diUnitLimit` units, chosen before the layout (`diCap`).
   const units = diff.units
+  useDrawnPart(diffDrawn(units, unit => Boolean(unitTone(unit))))
   const shown = new Set(units.map(unit => unit.id))
   const links = diff.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.

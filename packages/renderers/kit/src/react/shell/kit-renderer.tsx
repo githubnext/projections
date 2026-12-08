@@ -233,49 +233,47 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <PaintGate value={hold}>
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
-                          <DrawnContext value={reportDrawn}>
-                            <KindNouns value={nouns}>
-                              <TouchedRows value={touched}>
-                                <Renderer
-                                  init={init}
-                                  model={document!.model as ComparisonModel}
-                                  comparing={comparing}
-                                  diff={diff}
-                                  comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                  pane={pane}
-                                  focusRequest={focus}
-                                  scope={scope}
-                                  filtered={filter !== undefined}
-                                  presence={presence}
-                                  progress={position.progress}
-                                  highlighting={highlighting}
-                                  emphasis={emphasis}
-                                  sign={sign}
-                                  direction={position.direction}
-                                  schedule={schedule}
-                                  rendererName={init.projection.renderer}
-                                  selectedId={selected}
-                                  hoveredId={renderer.hovered}
-                                  onSelect={onSelect}
-                                  onOpen={onOpen}
-                                  reportSteps={reportSteps}
-                                  controls={controls}
-                                  declareControls={declareControls}
-                                  setControl={setControl}
-                                  onAction={onAction}
-                                  reportLegend={reportLegend}
-                                  declareNouns={declareNouns}
-                                  options={renderer.options}
-                                  viewport={renderer.viewport}
-                                  reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                  locale={renderer.environment?.locale ?? init.locale}
-                                  colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                  environment={environment!}
-                                  requestDocument={requestDocument}
-                                />
-                              </TouchedRows>
-                            </KindNouns>
-                          </DrawnContext>
+                          <KindNouns value={nouns}>
+                            <TouchedRows value={touched}>
+                              <Renderer
+                                init={init}
+                                model={document!.model as ComparisonModel}
+                                comparing={comparing}
+                                diff={diff}
+                                comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                pane={pane}
+                                focusRequest={focus}
+                                scope={scope}
+                                filtered={filter !== undefined}
+                                presence={presence}
+                                progress={position.progress}
+                                highlighting={highlighting}
+                                emphasis={emphasis}
+                                sign={sign}
+                                direction={position.direction}
+                                schedule={schedule}
+                                rendererName={init.projection.renderer}
+                                selectedId={selected}
+                                hoveredId={renderer.hovered}
+                                onSelect={onSelect}
+                                onOpen={onOpen}
+                                reportSteps={reportSteps}
+                                controls={controls}
+                                declareControls={declareControls}
+                                setControl={setControl}
+                                onAction={onAction}
+                                reportLegend={reportLegend}
+                                declareNouns={declareNouns}
+                                options={renderer.options}
+                                viewport={renderer.viewport}
+                                reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                locale={renderer.environment?.locale ?? init.locale}
+                                colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                environment={environment!}
+                                requestDocument={requestDocument}
+                              />
+                            </TouchedRows>
+                          </KindNouns>
                         </LegendContext>
                       </RendererBoundary>
                     </PaintGate>
@@ -310,7 +308,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
             <HeldPane value={held}>
-              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                <DrawnContext value={reportDrawn}>{content()}</DrawnContext>
+              </DiffEmphasis>
             </HeldPane>
           </Selectable>
         </StageInsetBottom>

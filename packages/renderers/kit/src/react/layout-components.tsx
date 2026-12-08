@@ -20,6 +20,7 @@ import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
+import {useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import type {TextFont} from './type.js'
 
 interface StatusChange {
@@ -132,6 +133,7 @@ export function Group({
   const Heading: ElementType = `h${level}`
   const code = titleFont === 'code' ? identifierAttributes : {}
   const marks = mark !== undefined ? changeMark(mark) : {}
+  useDrawnGroup({id, change, mark, holdsChanges})
   // A text title shows whole as the tooltip of a title that truncates.
   const text = typeof title === 'string' ? title : undefined
   const label = join('pk-group-label', 'pk-label', 'pk-truncate', marks['data-change'] !== undefined && 'pk-diff-text')
@@ -289,6 +291,7 @@ export function EntityCard({
   // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
   // the place of its first card.
   const folded = fold !== undefined && !fold.open
+  useDrawnCard({change, mark, holdsChanges, folded, presence})
   const card = (
     <li
       className={join(

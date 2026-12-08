@@ -3,6 +3,7 @@ import {useCallback, useState, createElement, type ElementType} from 'react'
 import {ChevronsDownUp, ChevronsUpDown} from 'lucide'
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {surfaceMark} from '../surfaces.js'
+import {useDrawnItem} from './drawn-report.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
@@ -70,6 +71,8 @@ export function Fold({
   /** The IDs of the items it folds, presented while it is closed (with `id`). */
   presents?: readonly string[] | undefined
 }) {
+  // Closed, it is one thing drawn in the place of the run it folds; open, its items are, and it is their control.
+  useDrawnItem(false, !open)
   warnUnchangedNoun(noun)
   const label = `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${noun}`
   const button = (

@@ -11,6 +11,7 @@ import type {
   SummaryItem,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {PaneState} from './pane.js'
+import {paintsUndrawn} from './drawn-contract.js'
 
 /** What a pane knows of its renderer, in every state. */
 export type PaneReports = Omit<PaneState, 'status' | 'message'>
@@ -91,6 +92,7 @@ const reports = {
       rendered: event.progress,
       renderedInit: event.init,
       ...(event.size ? {renderedSize: event.size} : {}),
+      ...(paintsUndrawn(state.reports) ? {undrawn: true as const} : {}),
     })
   },
   resized: (state: Reporting, event: {size: FrameSize}) => {
@@ -135,7 +137,7 @@ const reports = {
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
 }
 
-/** A new document: the painted progress, the steps and what was drawn belong to the old one. */
+/** A new document: the painted progress, the steps, what was drawn and whether it was said belong to the old one. */
 const reinit = <S extends PaneLifecycleState>(state: S): S => {
   const {
     rendered: _rendered,
@@ -144,6 +146,7 @@ const reinit = <S extends PaneLifecycleState>(state: S): S => {
     resizedSincePaint: _resized,
     stepSlots: _slots,
     drawn: _drawn,
+    undrawn: _undrawn,
     ...rest
   } = state.reports
   return {...state, reports: {...rest, steps: []}}

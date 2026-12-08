@@ -8,7 +8,8 @@ import {describeExport, typesOnlyNamespace} from './declaration.js'
 import {apiEntries, type Entry} from './entries.js'
 import {entryModule, entrySource} from './modules.js'
 import {MemberNodes} from './members.js'
-import {analysisFailure, toleratedErrors} from './programs.js'
+import {analysisFailure, toleratedErrors, toleratedWarning} from './programs.js'
+import type {Diagnostic, Warned} from '../report.js'
 import {resolve} from './symbols.js'
 import type {Unresolved} from './unresolved.js'
 import {untypedModules} from './untyped.js'
@@ -74,7 +75,7 @@ function packages(project: Project): (file: string) => string {
  * entry point, a configuration or global error, or an unresolved type in it, fails the extraction, since its types may
  * be wrong; any other error is recorded as a limitation, as it doesn't reach them.
  */
-export function publicApi(project: Project): Extraction {
+export function publicApi(project: Project): Warned<Extraction> {
   // Entry points limit the program to what they import; without them, the advice is to set them.
   const scoped = inputs(project.context).entrypoints !== undefined
   let built: ReturnType<typeof collect>
@@ -108,16 +109,19 @@ export function publicApi(project: Project): Extraction {
       'A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it.',
     )
   }
+  const warnings: Diagnostic[] = []
   if (project.errors.length) {
     const limitation = toleratedErrors(project.root, project.errors)
     process.stderr.write(`Warning: ${limitation}\n`)
     limitations.push(limitation)
+    warnings.push(toleratedWarning(project.root, project.errors))
   }
-  return extraction('api/v0', entities, relationships, {
+  const result = extraction('api/v0', entities, relationships, {
     ecosystem: 'typescript',
     analysis: 'TypeScript checker public exports; implementation bodies and private members excluded',
     limitations,
   })
+  return warnings.length ? {...result, warnings} : result
 }
 
 /**

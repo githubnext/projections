@@ -26,7 +26,11 @@ pub const VARIABLE: &str = "PYTHONPATH";
 /// Where the module's directory is mounted in a container.
 pub const CONTAINER_DIRECTORY: &str = "/projections/python";
 
-const FILES: &[crate::cache::Entry] = &[("projections/__init__.py", include_bytes!("../python/projections/__init__.py"))];
+const FILES: &[crate::cache::Entry] = &[
+    ("projections/__init__.py", include_bytes!("../python/projections/__init__.py")),
+    ("projections/_messages.py", include_bytes!("../python/projections/_messages.py")),
+    ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
+];
 
 /// The directory holding the `projections` module, unpacked and verified under the cache base `base`.
 pub fn directory_in(base: &Path) -> Result<PathBuf> {

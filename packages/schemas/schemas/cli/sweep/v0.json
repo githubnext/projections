@@ -52,7 +52,7 @@
         }
       }
     },
-    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
+    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut", "blocked"]},
     "projection": {
       "description": "One projection of the sweep, and its tally over the changes it sampled.",
       "type": "object",
@@ -65,7 +65,10 @@
         },
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {"type": "boolean"},
-        "error": {"description": "Why it was skipped or failed.", "type": "string"},
+        "error": {
+          "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions.",
+          "type": "string"
+        },
         "prepares": {
           "description": "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
           "type": "array",

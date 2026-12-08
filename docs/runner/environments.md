@@ -105,7 +105,7 @@ packages install a commit's own instead, when you pass `--trust` (see
 | `worktree` | Maintains a persistent linked Git worktree under the per-user cache (`workspaces/<repository>/`). Switching commits rewrites only changed files, preserves ignored files (installed dependencies, build caches), and removes untracked ones |
 | `clone` | Creates a worktree seeded with a copy-on-write clone of your checkout (APFS `clonefile`, or btrfs/XFS reflink) so installed dependencies come along nearly for free; falls back to a regular worktree with a note if the filesystem doesn't support cloning |
 | `sparse` | Creates a worktree containing only the definition's `execution.scope` (using Git's sparse checkout, which sets `extensions.worktreeConfig` in the repository); falls back to a regular worktree with a note if no scope is declared |
-| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or choosing another strategy |
+| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
 
 Projections picks the workspace strategy in this precedence order:
 

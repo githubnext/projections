@@ -150,16 +150,24 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
         })
         .collect();
     let mut line = format!("- {id}: ");
+    // A candidate whose every extraction failed can't run here: blocked, with its first error, never a signal.
+    if tally.signal == signal::Signal::Blocked {
+        let error = sweep::blocked::first_error(id, cells.iter().copied()).unwrap_or_default();
+        let _ = write!(line, "{}: {error}", sweep::blocked::STATUS);
+        if let Some(note) = signal::note(tally) {
+            let _ = write!(line, "; {note}");
+        }
+        let projection = json!({"projection": id, "status": sweep::blocked::STATUS, "changed": 0, "of": total,
+            "failed": failed.len(), "error": error});
+        return (line, projection);
+    }
     // Failures first, with their count, so a projection that failed is never read as one that showed nothing.
     if let Some(first) = failed.first() {
         if tally.signal != signal::Signal::Failed {
             line.push_str("partial, ");
         }
-        let _ = write!(line, "{} (first: {}", tally.failed_text(), text(&first["error"]));
-        if let Some(last) = first["stderr"].as_str().and_then(|stderr| stderr.lines().next_back()) {
-            let _ = write!(line, "; stderr ends: {last}");
-        }
-        line.push(')');
+        // Why, as the sweep words it: the extractor's own report, else the line of stderr that names the error.
+        let _ = write!(line, "{} (first: {})", tally.failed_text(), sweep::failure_reason(first));
         if tally.signal != signal::Signal::Failed {
             let _ = write!(line, "; changed in {} of the {} it ran on", changed.len(), tally.judged);
         }

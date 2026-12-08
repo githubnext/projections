@@ -122,10 +122,16 @@ export const SweepChangeSchema = define(
 )
 
 /**
- * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
- * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
+ * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, `timedOut`: its
+ * extraction timed out on 3 consecutive revisions, so the sweep skipped the rest, or `blocked`: every extraction the
+ * sweep made of it failed, those of changes outside its relevance hints included, so it can't run here as defined; its
+ * `error` is the first, and it has no `signal`.
  */
-export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
+export const SweepProjectionStatusSchema = define(
+  'cli/sweep',
+  'projectionStatus',
+  Type.Enum(['ready', 'trust', 'failed', 'timedOut', 'blocked']),
+)
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
@@ -139,7 +145,9 @@ export const SweepProjectionSchema = define(
       projection: Type.String({description: 'The projection, as given: a failed row keeps an ID that names no definition.'}),
       status: SweepProjectionStatusSchema,
       requiresTrust: Type.Optional(Type.Boolean()),
-      error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
+      error: Type.Optional(
+        Type.String({description: 'Why it was skipped or failed; for a `blocked` projection, the first error of its extractions.'}),
+      ),
       prepares: Type.Optional(
         Type.Array(Type.String(), {
           description:

@@ -266,7 +266,7 @@ fn a_sweep_is_summarized_per_projection() {
         "{text}"
     );
     assert!(
-        text.contains("- schema: failed 4/4 (first: Extractor schema exited with exit status: 1); failed on every one"),
+        text.contains("- schema: blocked: Extractor schema exited with exit status: 1; every one of its 4 extractions failed"),
         "{text}"
     );
     assert!(
@@ -287,7 +287,7 @@ fn a_sweep_is_summarized_per_projection() {
         text.contains("Worth a look: deps.\nLikely noise (changed on nearly every change): map."),
         "{text}"
     );
-    // The structural one first, then the partly failed, noisy and failed ones, then the skipped one.
+    // The structural one first, then the partly failed, noisy and blocked ones, then the skipped one.
     let projections = &outcome.structured["projections"];
     assert_eq!(projections[0]["projection"], "deps");
     assert_eq!(projections[0]["signal"], "rare");
@@ -301,9 +301,10 @@ fn a_sweep_is_summarized_per_projection() {
     assert_eq!(projections[2]["signal"], "noisy");
     assert_eq!(projections[2]["changed"], 4);
     assert_eq!(
-        (&projections[3]["projection"], &projections[3]["signal"]),
-        (&json!("schema"), &json!("failed"))
+        (&projections[3]["projection"], &projections[3]["status"]),
+        (&json!("schema"), &json!("blocked"))
     );
+    assert!(projections[3].get("signal").is_none());
     assert_eq!(projections[4]["projection"], "flags");
 }
 

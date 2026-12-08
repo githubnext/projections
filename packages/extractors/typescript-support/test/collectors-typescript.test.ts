@@ -4,7 +4,15 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
-import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions, modifiedLabels} from './support.ts'
+import {
+  type HelperFailure,
+  collectTypeScript,
+  installToolchain,
+  type HelperContext,
+  canonicalize,
+  compareExtractions,
+  modifiedLabels,
+} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
 import type {Entity, Extraction, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
@@ -1760,6 +1768,47 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
     ),
     /src\/index\.ts:1: TS2322/u,
   )
+})
+test('an analysis failure reports its first error located, by its headline rather than its nested reasons', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}, include: ['src']}),
+    'src/index.ts': 'export {plugin} from "./plugin.js"',
+    // Nested: the property's type, then why each member of its union doesn't fit, `null` last.
+    'src/plugin.ts': [
+      'interface Options { paths: {sources: string[]} }',
+      'const sources: (string | null)[] = []',
+      'export const plugin: Options = {paths: {sources}}',
+    ].join('\n'),
+  }
+  await assert.rejects(collectTypeScript(await fixture(t, files, 'typescript-public-api')), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, 'TypeScript reported 1 error in the sources the public API reads')
+    assert.ok(first, 'its first error')
+    assert.deepEqual([first.path, first.line, first.code], ['src/plugin.ts', 3, 'TS2322'])
+    assert.match(first.message, /^Type '\(string \| null\)\[\]' is not assignable to type 'string\[\]'\.$/u)
+    // The whole explanation stays on stderr.
+    assert.match(error.message, /TypeScript analysis failed[\s\S]*Type 'null' is not assignable to type 'string'/u)
+    return true
+  })
+  // Errors outside the API's declarations are a warning beside the extraction, located at the first.
+  const tolerated = await collectTypeScript(
+    await fixture(
+      t,
+      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: number = "one"'},
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(tolerated.warnings, [
+    {
+      message:
+        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. First: Type 'string' is not assignable to type 'number'.",
+      path: 'src/plugin.test.ts',
+      line: 1,
+      code: 'TS2322',
+    },
+  ])
 })
 test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
   // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.

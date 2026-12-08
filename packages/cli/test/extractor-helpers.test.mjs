@@ -57,6 +57,8 @@ function attempt(helper, testCase) {
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
   const outcome = spawnSync(program, argv, {input, encoding: 'utf8', env: {...environment, ...variables}})
   if (outcome.status === 0) return {value: JSON.parse(outcome.stdout)}
+  // fail() writes its report on stdout and exits with status 1.
+  if (testCase.fail && outcome.status === 1 && outcome.stdout) return {report: JSON.parse(outcome.stdout)}
   const error = /^error: (.*)$/mu.exec(outcome.stderr)
   assert.ok(error, `${helper} failed without a message: ${outcome.stderr}`)
   assert.equal(outcome.stdout, '', `${helper} wrote output and failed`)
@@ -71,6 +73,7 @@ for (const testCase of cases) {
     const outcomes = Object.fromEntries(Object.keys(helpers).map(helper => [helper, run(helper, testCase)]))
     for (const [helper, outcome] of Object.entries(outcomes)) {
       if ('expected' in testCase) assert.deepEqual(portable(outcome), {value: testCase.expected}, helper)
+      else if ('report' in testCase) assert.deepEqual(outcome, {report: testCase.report}, helper)
       else if ('error' in testCase) assert.deepEqual(outcome, {error: testCase.error}, helper)
       else assert.ok(outcome.error?.startsWith(testCase.errorStartsWith), `${helper}: ${JSON.stringify(outcome)}`)
     }

@@ -21,6 +21,7 @@ use anyhow::Result;
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
 
+pub mod blocked;
 pub mod bots;
 mod cache;
 mod constants;
@@ -246,6 +247,10 @@ pub fn every_cell_failed(cells: &[Value]) -> bool {
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.
 fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
     let id = row["projection"].as_str().unwrap_or_default();
+    if tally.signal == signal::Signal::Blocked {
+        text.push_str(&blocked::text(id, tally, cells));
+        return;
+    }
     // Said when changes touching what it reads were fewer than the window's; else the window's note says it all.
     let sampled = sample::sampled_text(row)
         .filter(|_| tally.touch.is_some_and(|touch| touch.touching < touch.window))

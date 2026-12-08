@@ -37,6 +37,9 @@ pub enum Signal {
     Quiet,
     /// Failed on every change it was swept on.
     Failed,
+    /// Every extraction the sweep made of it failed, its changes outside its relevance hints included: it can't run
+    /// here, whatever explore predicted, so its row's status is `blocked` rather than a signal.
+    Blocked,
 }
 
 impl Signal {
@@ -49,6 +52,7 @@ impl Signal {
             Self::Noisy => "noisy",
             Self::Quiet => "quiet",
             Self::Failed => "failed",
+            Self::Blocked => "blocked",
         }
     }
 }
@@ -131,6 +135,12 @@ impl Tally {
         self.touch.is_some_and(|touch| touch.touching == 0)
     }
 
+    /// Every extraction the sweep made of it failed: it failed on at least one change, counting those outside its
+    /// relevance hints, and on none of them did it run.
+    pub fn every_extraction_failed(&self) -> bool {
+        self.failed + self.failed_beyond_hints > 0 && self.judged + self.outside() + self.beyond_hints == 0
+    }
+
     /// It failed on every change it was swept on.
     pub fn failed_on_every_change(&self) -> bool {
         self.failed > 0 && self.judged + self.outside() == 0
@@ -204,18 +214,25 @@ pub struct Rule {
 /// How a tally's signal is decided, in order: the first rule that holds gives it, and a tally none holds for is
 /// [`Signal::Steady`].
 ///
-/// 1. `quiet` when no change of the window touched it ([`Tally::untouched`]): sampled by the files it reads, it
+/// 1. `blocked` when every extraction it made failed ([`Tally::every_extraction_failed`]): it can't run here, which no
+///    signal describes, so it is never `ready` and `quiet`, even when no change touched its files and only changes
+///    outside its relevance hints were tried.
+/// 2. `quiet` when no change of the window touched it ([`Tally::untouched`]): sampled by the files it reads, it
 ///    provably didn't change on any of them.
-/// 2. `failed` when it failed on every change it was swept on ([`Tally::failed_on_every_change`]), and 3. `partial`
+/// 3. `failed` when it failed on every change it was swept on ([`Tally::failed_on_every_change`]), and 4. `partial`
 ///    when it failed on some ([`Tally::failed_on_some_change`]): any failure is said, never read as a projection that
 ///    showed nothing.
-/// 4. `unknown` when none of its changes could be judged ([`Tally::nothing_judged`]), such as one whose only change
-///    added what it describes, even having swept every change that touches it: not judged is never quiet. 5. `unknown`
+/// 5. `unknown` when none of its changes could be judged ([`Tally::nothing_judged`]), such as one whose only change
+///    added what it describes, even having swept every change that touches it: not judged is never quiet. 6. `unknown`
 ///    too when too few of them could be ([`Tally::too_few_judged`]).
-/// 6. `quiet` when it never changed on them, or only on bot changes ([`Tally::never_changed`]).
-/// 7. `noisy` when it changes on [`NOISY_FROM`] of changes or more ([`Tally::changes_often`]), and 8. `rare` when on
+/// 7. `quiet` when it never changed on them, or only on bot changes ([`Tally::never_changed`]).
+/// 8. `noisy` when it changes on [`NOISY_FROM`] of changes or more ([`Tally::changes_often`]), and 9. `rare` when on
 ///    [`RARE_UP_TO`] or fewer ([`Tally::changes_seldom`]).
-pub const RULES: [Rule; 8] = [
+pub const RULES: [Rule; 9] = [
+    Rule {
+        signal: Signal::Blocked,
+        holds: Tally::every_extraction_failed,
+    },
     Rule {
         signal: Signal::Quiet,
         holds: Tally::untouched,
@@ -328,7 +345,7 @@ pub fn of_row(row: &Value, tally: Option<&Tally>) -> Option<Signal> {
     }
 }
 
-/// Ready rows in signal order (rare, steady, unknown, partial, noisy, quiet, failed), then by
+/// Ready rows in signal order (rare, steady, unknown, partial, noisy, quiet, failed, blocked), then by
 /// how often they changed and by ID; rows that didn't run come last, as they came. A row with `touching` sampled its
 /// changes from the `window`'s.
 pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value], window: Option<usize>) -> Vec<(&'a Value, Option<Tally>)> {

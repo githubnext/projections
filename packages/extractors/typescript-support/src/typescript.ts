@@ -1,3 +1,4 @@
+import type {Warned} from './report.js'
 import path from 'node:path'
 import type {Extraction, Json} from './types.js'
 import type {ExtractorContext} from './shared.js'
@@ -8,7 +9,7 @@ import {projectFor} from './typescript/project.js'
 import {publicApi} from './typescript/api.js'
 
 /** Collect static TypeScript semantics without importing or executing repository code. */
-export async function collectTypeScript(context: ExtractorContext): Promise<Extraction> {
+export async function collectTypeScript(context: ExtractorContext): Promise<Warned<Extraction>> {
   const collector = context.extractor
   if (collector !== 'typescript-public-api') {
     throw new Error(`Unsupported TypeScript extractor: ${code(collector)}`)

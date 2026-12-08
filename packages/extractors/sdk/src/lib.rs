@@ -9,6 +9,7 @@ mod generation;
 mod paths;
 mod process;
 pub mod relevance;
+mod report;
 mod source;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -24,6 +25,7 @@ pub use paths::{
     repository_files, repository_path, slashed, windows_reason, without_bom,
 };
 pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
+pub use report::{Diagnostic, Failed, MAX_WARNINGS, fail, failure_report, read_failure_report, take_warnings};
 pub use source::{FileEntry, within};
 pub use values::{
     array, database_extraction, exported, extraction, input, key, normalize_extraction, object, parse_json, percent, pre_exported_schema,

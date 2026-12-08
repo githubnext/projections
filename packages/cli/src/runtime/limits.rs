@@ -126,6 +126,28 @@ pub(super) fn output_advice(definition: &Value, error: anyhow::Error) -> anyhow:
     }
 }
 
+/// What an extractor wrote to stdout without the `warnings` it reported beside its extraction, and those warnings
+/// (see docs/contracts/extractors.md#failures-and-warnings), which the Engine, reading only the extraction, would reject.
+/// Output that holds none, or that the Engine's strict parser rejects (the Engine then says why), is left as it is.
+pub(super) fn without_warnings(stdout: String) -> (String, Vec<projections_extractor_sdk::Diagnostic>) {
+    // Parsing twice costs a large extraction's time, so only output that may hold them is parsed here.
+    if !stdout.contains("\"warnings\"") || stdout.len() > MAX_OUTPUT_BYTES as usize {
+        return (stdout, Vec::new());
+    }
+    let Ok(mut value) = projections_engine::parse_json(&stdout) else {
+        return (stdout, Vec::new());
+    };
+    let Some(object) = value.as_object_mut().filter(|object| object.contains_key("warnings")) else {
+        return (stdout, Vec::new());
+    };
+    let warnings = projections_extractor_sdk::take_warnings(object);
+    // The strict parser has checked its keys and numbers, so the text written again says the same.
+    match serde_json::to_string(&value) {
+        Ok(text) => (text, warnings),
+        Err(_) => (stdout, Vec::new()),
+    }
+}
+
 /// The extraction the extractor wrote, decoded by the Engine, within the
 /// definition's entity limit; an extraction over it says which setting to raise.
 pub(super) fn decode(definition: &Value, stdout: String) -> Result<Value> {

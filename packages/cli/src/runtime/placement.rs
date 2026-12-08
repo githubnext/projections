@@ -49,6 +49,9 @@ pub(super) struct Placement {
     /// Whether installing the commit's Node packages failed, so its
     /// dependencies were borrowed instead: not cached, so a later run installs again.
     pub(super) install_failed: bool,
+    /// What the run borrowed, when the examined commit's own dependencies weren't installed: said with its failure, which
+    /// a dependency newer or older than the commit's may explain ([`super::Circumstance`]).
+    pub(super) borrowed: Option<String>,
     /// The environment's prepare steps that didn't run because they need `--trust`: what they prepare (a build, an
     /// install) is missing, so the run is approximate, isn't cached, and a failure says so.
     pub(super) unprepared: Option<String>,
@@ -108,6 +111,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files,
                 install_failed: false,
+                borrowed: None,
                 unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -138,6 +142,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files: None,
                 install_failed: false,
+                borrowed: None,
                 unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -194,6 +199,7 @@ impl Runner {
                 build_outputs: Vec::new(),
                 files,
                 install_failed: false,
+                borrowed: None,
                 unprepared: None,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -225,9 +231,14 @@ impl Runner {
         let mut scratches = Vec::new();
         let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
             crate::workspaces::Strategy::None => bail!(
-                "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). Extract it in place (check it out), reuse CI's extraction (--ci or --artifact DIR), or choose a strategy with --workspace worktree",
+                "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). {}",
                 short(commit),
-                choice.reason
+                choice.reason,
+                without_workspace(&super::remedies::Remedies {
+                    scope: scope.as_deref(),
+                    declared: super::definition_scope(definition).is_some(),
+                    clones: crate::workspaces::clones(&self.repository_root()?),
+                })
             ),
             crate::workspaces::Strategy::Fresh => {
                 let holds_program = (examined.repository == program.repository).then_some(definition);
@@ -277,6 +288,7 @@ impl Runner {
         let unprepared = super::unprepared::steps(&selected, environment.as_ref(), self.trust);
         limitations.extend(unprepared.as_deref().map(super::unprepared::limitation));
         let mut fidelity = if unprepared.is_some() { "approximate" } else { "exact" };
+        let mut borrowed = None;
         let checkout = match &environment {
             Some(environment) if !selected.is_empty() && self.trust => {
                 let keys = self.prepare_keys(examined, environment)?;
@@ -339,6 +351,7 @@ impl Runner {
                     }
                 }
                 if checkout == repository {
+                    borrowed = borrowed_note(&differing, failure.as_deref(), install.is_some() && !self.trust);
                     if let Some(reason) = failure {
                         fidelity = "approximate";
                         install_failed = true;
@@ -386,6 +399,7 @@ impl Runner {
             build_outputs: Vec::new(),
             files,
             install_failed,
+            borrowed,
             unprepared,
             _lease: lease,
             _scratch: scratches,
@@ -502,4 +516,33 @@ impl Runner {
             .keep();
         Ok(directory)
     }
+}
+
+/// What a failed run says it borrowed (see [`Placement::borrowed`]): the working tree's installed packages, for a
+/// commit whose lockfiles (`differing`) differ from them, and why: its own failed to install (`failure`), or an
+/// untrusted run doesn't install them (`untrusted`, when it could), or nothing declares how. `None` when they match.
+fn borrowed_note(differing: &[String], failure: Option<&str>, untrusted: bool) -> Option<String> {
+    if differing.is_empty() {
+        return None;
+    }
+    let lockfiles = named_paths(differing);
+    Some(match (failure, untrusted) {
+        (Some(reason), _) => format!(
+            "This commit's lockfiles differ from the working tree's ({lockfiles}), and installing its own packages failed ({reason}), so it used the working tree's."
+        ),
+        (None, true) => format!(
+            "This commit's lockfiles differ from the working tree's ({lockfiles}), and it used the working tree's packages, as an untrusted run doesn't install its own: --trust installs them."
+        ),
+        (None, false) => format!(
+            "This commit's lockfiles differ from the working tree's ({lockfiles}), and it used the working tree's packages: declare prepare steps in .github/projections/environment.json so a workspace installs its own."
+        ),
+    })
+}
+
+/// Every way to extract a commit no workspace strategy may hold: see [`super::remedies`].
+fn without_workspace(remedies: &super::remedies::Remedies<'_>) -> String {
+    format!(
+        "Extract it in place (check it out), reuse CI's extraction (--ci or --artifact DIR), or choose a strategy: {}",
+        super::remedies::strategies(remedies)
+    )
 }

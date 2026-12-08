@@ -2,8 +2,8 @@
 // `@githubnext/projections-sdk/extractor` as one module, which the runner gives custom extractors run with `node`.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 // src/extractor/messages.ts
@@ -96,6 +96,85 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/constants.ts
+/** The most warnings one extraction reports; the rest are dropped. The Python module, Rust SDK and Go SDK keep as many. */
+const MAX_WARNINGS = 20
+// src/extractor/report.ts
+const reported = []
+/** A diagnostic's optional text field, `name`, checked. */
+function optionalText(label, name, field) {
+  if (field === void 0) return void 0
+  if (typeof field !== 'string') throw new TypeError(`${label}'s ${name} must be a string, not ${quoted(field)}`)
+  return field
+}
+/** A diagnostic's optional position field, `name` (a line or column, from 1), checked. */
+function optionalPosition(label, name, field) {
+  if (field === void 0) return void 0
+  if (typeof field !== 'number' || !Number.isInteger(field) || field < 1)
+    throw new TypeError(`${label}'s ${name} must be a whole number from 1, not ${quoted(field)}`)
+  return field
+}
+/** `given` checked and without its unset fields: a message (a string is one), and a location and code if it has them. */
+function diagnostic(given, label) {
+  const value = typeof given === 'string' ? {message: given} : given
+  if (!isObject(value)) throw new TypeError(`${label} must be a string or an object with a message, not ${described(value)}`)
+  const {message} = value
+  if (typeof message !== 'string' || !message.trim())
+    throw new TypeError(`${label} needs a message, a nonempty string, not ${quoted(message ?? null)}`)
+  const path = optionalText(label, 'path', value.path)
+  const line = optionalPosition(label, 'line', value.line)
+  const column = optionalPosition(label, 'column', value.column)
+  const code = optionalText(label, 'code', value.code)
+  return {
+    message,
+    ...(path === void 0 ? {} : {path}),
+    ...(line === void 0 ? {} : {line}),
+    ...(column === void 0 ? {} : {column}),
+    ...(code === void 0 ? {} : {code}),
+  }
+}
+/** `src/app.ts:924 TS2353: Object literal …`: its location, its code and its message, as much of them as it has. */
+function diagnosticText({message, path, line, column, code}) {
+  const location = path === void 0 ? void 0 : [path, line, line === void 0 ? void 0 : column].filter(part => part !== void 0).join(':')
+  if (location !== void 0 && code !== void 0) return `${location} ${code}: ${message}`
+  if (location !== void 0) return `${location}: ${message}`
+  if (code !== void 0) return `${code}: ${message}`
+  return message
+}
+/**
+ * Reports `warning` about the examined revision without failing: `result()` writes it beside the extraction, among
+ * its `warnings`, which the runner records with the saved extraction's limitations; it is also written to stderr. A
+ * string is a message without a location. At most {@link MAX_WARNINGS} are kept.
+ */
+function warn(warning) {
+  const checked = diagnostic(warning, 'A warning')
+  process.stderr.write(`warning: ${diagnosticText(checked)}\n`)
+  if (reported.length < 20) reported.push(checked)
+}
+/** The warnings reported so far, for `result()`. */
+const warnings = () => reported
+/**
+ * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
+ * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
+ * exits with status 1. The runner then names that error as the reason, rather than a line of stderr.
+ */
+function fail(summary, first) {
+  if (typeof summary !== 'string' || !summary.trim())
+    throw new TypeError(`fail() needs a summary, a nonempty string, not ${quoted(summary)}`)
+  const located = first === void 0 ? void 0 : diagnostic(first, 'The first error')
+  const report = {
+    protocolVersion: 0,
+    failure: {
+      summary,
+      ...(located ? {first: located} : {}),
+    },
+    ...(reported.length ? {warnings: reported} : {}),
+  }
+  writeSync(1, JSON.stringify(report))
+  const stop = /[.!?:]$/u.test(summary) ? '' : '.'
+  writeSync(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  process.exit(1)
+}
 // src/extractor/result.ts
 /** The extractor protocol's version, of requests and extractions. */
 const PROTOCOL_VERSION = 0
@@ -175,16 +254,24 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON. Call it once, with everything. A value
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
   if (written) throw new Error("result() already wrote this extractor's extraction; call it once, with everything")
   const document = extraction(fields)
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
+  const warned = warnings()
+  const output = warned.length
+    ? {
+        ...document,
+        warnings: warned,
+      }
+    : document
   let item
-  const text = JSON.stringify(document, function (_key, value) {
-    if (this === document) item = void 0
+  const text = JSON.stringify(output, function (_key, value) {
+    if (this === output) item = void 0
     else if (lists.has(this)) item = value.id
     if ((typeof value === 'number' && !Number.isFinite(value)) || typeof value === 'bigint' || typeof value === 'function')
       throw new TypeError(
@@ -488,15 +575,18 @@ export {
   DEFAULT_SCHEMA,
   MAX_BASIS_PARTS,
   MAX_BASIS_PART_BYTES,
+  MAX_WARNINGS,
   PROTOCOL_VERSION,
   Request,
   basis,
   basisDigest,
   canonicalJson,
   extraction,
+  fail,
   generations,
   readRequest,
   request,
   result,
   sha256,
+  warn,
 }

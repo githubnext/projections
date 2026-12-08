@@ -258,6 +258,7 @@ impl Runner {
             build_outputs,
             files,
             install_failed: false,
+            borrowed: None,
             unprepared: None,
             _lease: None,
             _scratch: Vec::new(),

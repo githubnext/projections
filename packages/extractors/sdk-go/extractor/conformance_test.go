@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -30,16 +31,19 @@ var notApplicable = map[string]string{
 }
 
 type helperCase struct {
-	ID              string          `json:"id"`
-	Stdin           json.RawMessage `json:"stdin"`
-	StdinText       *string         `json:"stdinText"`
-	Files           []string        `json:"files"`
-	Accessors       []string        `json:"accessors"`
-	Checks          [][2]string     `json:"checks"`
-	Result          json.RawMessage `json:"result"`
-	Expected        json.RawMessage `json:"expected"`
-	Error           *string         `json:"error"`
-	ErrorStartsWith *string         `json:"errorStartsWith"`
+	ID              string            `json:"id"`
+	Stdin           json.RawMessage   `json:"stdin"`
+	StdinText       *string           `json:"stdinText"`
+	Files           []string          `json:"files"`
+	Accessors       []string          `json:"accessors"`
+	Checks          [][2]string       `json:"checks"`
+	Result          json.RawMessage   `json:"result"`
+	Warnings        []json.RawMessage `json:"warnings"`
+	Fail            []json.RawMessage `json:"fail"`
+	Report          json.RawMessage   `json:"report"`
+	Expected        json.RawMessage   `json:"expected"`
+	Error           *string           `json:"error"`
+	ErrorStartsWith *string           `json:"errorStartsWith"`
 }
 
 func TestSharedHelperCases(t *testing.T) {
@@ -77,8 +81,12 @@ func TestSharedHelperCases(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got, want := decoded(t, portable(value)), decoded(t, c.Expected); !reflect.DeepEqual(got, want) {
-					t.Fatalf("got %s, want %s", value, c.Expected)
+				want := c.Expected
+				if c.Report != nil {
+					want = c.Report
+				}
+				if got, want := decoded(t, portable(value)), decoded(t, want); !reflect.DeepEqual(got, want) {
+					t.Fatalf("got %s, want %s", value, want)
 				}
 			}
 		})
@@ -145,6 +153,27 @@ func runCase(t *testing.T, c helperCase) ([]byte, error) {
 		}
 		checked = append(checked, answer)
 	}
+	for _, warning := range c.Warnings {
+		if err := request.Warn(diagnostic(t, warning)); err != nil {
+			return nil, err
+		}
+	}
+	if c.Fail != nil {
+		var summary string
+		if err := json.Unmarshal(c.Fail[0], &summary); err != nil {
+			t.Fatal(err)
+		}
+		var first *Diagnostic
+		if len(c.Fail) > 1 {
+			located := diagnostic(t, c.Fail[1])
+			first = &located
+		}
+		var failed *Failed
+		if err := Fail(summary, first); !errors.As(err, &failed) {
+			return nil, err
+		}
+		return FailureReport(failed, request), nil
+	}
 	if c.Result == nil {
 		return json.Marshal(checked)
 	}
@@ -160,6 +189,19 @@ func runCase(t *testing.T, c helperCase) ([]byte, error) {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// diagnostic is a case's warning or first error: a message, or a diagnostic's fields.
+func diagnostic(t *testing.T, given json.RawMessage) Diagnostic {
+	var message string
+	if json.Unmarshal(given, &message) == nil {
+		return Diagnostic{Message: message}
+	}
+	var located Diagnostic
+	if err := json.Unmarshal(given, &located); err != nil {
+		t.Fatal(err)
+	}
+	return located
 }
 
 // accessor answers the fixture's accessor, by its TypeScript name.

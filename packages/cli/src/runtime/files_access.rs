@@ -39,6 +39,7 @@ pub(super) fn placement(
         build_outputs: Vec::new(),
         files: Some(files),
         install_failed: false,
+        borrowed: None,
         unprepared: None,
         _lease: None,
         _scratch: Vec::new(),

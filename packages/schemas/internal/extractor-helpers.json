@@ -42,6 +42,11 @@
               {"type": "object", "required": ["result"], "properties": {"result": {}}},
               {
                 "type": "object",
+                "required": ["fail"],
+                "properties": {"fail": {"type": "array", "items": {}, "minItems": 1, "maxItems": 2}}
+              },
+              {
+                "type": "object",
                 "required": ["checks"],
                 "properties": {
                   "checks": {
@@ -62,9 +67,11 @@
             "type": "object",
             "properties": {"files": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}}
           },
+          {"type": "object", "properties": {"warnings": {"type": "array", "items": {}, "minItems": 1}}},
           {
             "anyOf": [
               {"type": "object", "required": ["expected"], "properties": {"expected": {}}},
+              {"type": "object", "required": ["report"], "properties": {"report": {}}},
               {
                 "type": "object",
                 "required": ["error"],

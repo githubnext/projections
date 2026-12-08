@@ -7,6 +7,7 @@ import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
+import {ExtractorFailure} from './report.js'
 
 /**
  * The examined files. A materialized revision has no ignored files; run on a
@@ -132,6 +133,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
+  // A failure it understood is reported on stdout too, where the extractor reads it (an SDK's `fail`).
+  if (error instanceof ExtractorFailure) process.stdout.write(error.report())
   // Loaded application code may hold the process open; the failure is final once reported.
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`, () => process.exit(1))
 })

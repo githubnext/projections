@@ -28,7 +28,7 @@ const sdks = {
     ],
   },
   Python: {
-    sources: ['packages/cli/python/projections/__init__.py'],
+    sources: files('packages/cli/python/projections', name => name.endsWith('.py')),
     declares: name => [
       new RegExp(`^\\s*(?:def|class)\\s+${name}\\b`, 'mu'),
       new RegExp(`^${name}\\s*=`, 'mu'),

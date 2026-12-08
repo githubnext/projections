@@ -147,9 +147,14 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self
-            .run_request(definition, &argv, request, &placement)
+        let (extraction, warnings) = self
+            .run_request_warned(definition, &argv, request, &placement)
+            .map_err(|error| super::reasons::with_circumstance(placement.borrowed.as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
+        // What the extractor warned about without failing, among the extraction's limitations.
+        placement
+            .limitations
+            .extend(warnings.iter().map(|warning| format!("The extractor warned: {warning}")));
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -262,16 +267,34 @@ impl Runner {
     /// Built-in and custom extractors share this path.
     pub fn run_extractor(&self, definition: &Value, argv: &[String], root: &Path, program: &Path) -> Result<Value> {
         let request = self.extractor_request(definition, root);
-        self.run_request_in(definition, argv, request, root, program)
+        Ok(self.run_request_in(definition, argv, request, root, program)?.0)
     }
 
     /// Runs an extractor placed by [`Runner::place`] with its request.
     pub(super) fn run_request(&self, definition: &Value, argv: &[String], request: Value, placement: &Placement) -> Result<Value> {
+        Ok(self.run_request_warned(definition, argv, request, placement)?.0)
+    }
+
+    /// [`Runner::run_request`], with the warnings the extractor reported.
+    fn run_request_warned(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        placement: &Placement,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let root = placement.root.clone().unwrap_or_else(|| placement.cwd.clone());
         self.run_request_in(definition, argv, request, &root, &placement.cwd)
     }
 
-    fn run_request_in(&self, definition: &Value, argv: &[String], request: Value, root: &Path, program: &Path) -> Result<Value> {
+    fn run_request_in(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        root: &Path,
+        program: &Path,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
             .map(|items| {
@@ -361,10 +384,11 @@ impl Runner {
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let extraction = super::limits::decode(definition, output.stdout)?;
+        let (stdout, warnings) = super::limits::without_warnings(output.stdout);
+        let extraction = super::limits::decode(definition, stdout)?;
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
-        Ok(extraction)
+        Ok((extraction, warnings))
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's

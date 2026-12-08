@@ -73,9 +73,14 @@ pub fn report(error: &anyhow::Error) -> Value {
             "The extractor failed; its stderr says why. Run it yourself with a request on stdin to debug (projections help authoring)."
                 .to_owned()
         };
+        // Why, when the extractor reported it; what the runner knows about the run either way.
+        let message = match crate::runtime::reported_failure(error) {
+            Some(reported) => format!("{}: {reported}", failure.message()),
+            None => crate::runtime::with_circumstances(error, failure.message().to_owned()),
+        };
         let mut report = json!({
             "code": "EXTRACTOR_FAILED",
-            "message": failure.message(),
+            "message": message,
             "hint": hint,
             "diagnostics": [],
         });

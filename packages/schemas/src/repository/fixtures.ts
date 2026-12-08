@@ -118,9 +118,10 @@ export const MissingInputNoticesSchema = Closed({
 /**
  * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on.
  * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh
- * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`) and
- * calls result() with `result`, and expects `expected` (the checks' values without a `result`), an `error` or a
- * message starting with `errorStartsWith`.
+ * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
+ * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects
+ * `expected` (the checks' values without a `result`), the failure report on stdout (`report`), an `error` or a message
+ * starting with `errorStartsWith`.
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -136,6 +137,7 @@ export const ExtractorHelpersSchema = Closed({
         Type.Union([
           Type.Object({accessors: Type.Array(Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), {minItems: 1})}),
           Type.Object({result: Type.Unknown()}, {required: ['result']}),
+          Type.Object({fail: Type.Array(Type.Unknown(), {minItems: 1, maxItems: 2})}, {required: ['fail']}),
           Type.Object(
             {
               checks: Type.Array(
@@ -153,8 +155,10 @@ export const ExtractorHelpersSchema = Closed({
           ),
         ]),
         Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
+        Type.Object({warnings: Type.Optional(Type.Array(Type.Unknown(), {minItems: 1}))}),
         Type.Union([
           Type.Object({expected: Type.Unknown()}, {required: ['expected']}),
+          Type.Object({report: Type.Unknown()}, {required: ['report']}),
           Type.Object({error: Text}),
           Type.Object({errorStartsWith: Text}),
         ]),

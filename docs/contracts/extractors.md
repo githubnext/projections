@@ -255,6 +255,45 @@ tools, invalid output, or partial extraction, fail explicitly with a nonzero
 exit status and a clear message on stderr—never recover by emitting a
 valid-looking empty extraction.
 
+## Failures and warnings
+
+An extractor knows which of its tool's diagnostics is the failure; TypeScript,
+Roslyn and Go each nest or repeat theirs differently. So rather than leave the
+runner to pick a line of stderr, an extractor that understood why it failed
+reports it: it writes one failure report to stdout, where nothing else is
+written when it fails, and exits nonzero.
+
+```json
+{"protocolVersion": 0,
+ "failure": {"summary": "TypeScript reported 3 errors in the sources the public API reads",
+             "first": {"message": "Object literal may only specify known properties …",
+                       "path": "src/plugins/build.ts", "line": 924, "code": "TS2353"}},
+ "warnings": [{"message": "Slow to read"}]}
+```
+
+`summary` says what went wrong in one line, and `first` is the first error it
+found: a `message` and, where known, its `path` (relative to the project,
+`/`-separated), `line` and `column` (from 1) and the tool's `code`. The runner
+names them as the reason (`… First: src/plugins/build.ts:924 TS2353: …`) and
+adds what only it knows: what the run borrowed, such as the working tree's
+installed packages for a commit whose lockfiles differ, and, where it applies,
+every workspace strategy that can hold the commit. Write the whole explanation
+to stderr as before; the runner keeps it in the run's log.
+
+An extractor that doesn't report one is read from stderr: its first error line,
+else the first line naming a file and line with a message (`src/a.ts:3: …`,
+`App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
+one names a file.
+
+A warning is something about the revision that doesn't fail the extraction, such
+as errors in files outside what it reads. It is a diagnostic like `first`,
+written beside the extraction as one of its `warnings` (at most 20). The runner
+takes them off before it reads the extraction and records each among the saved
+extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
+`warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
+exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
+(returned as the error, which `main`/`Main` writes as the report).
+
 ## An absent subject
 
 If what the projection describes doesn't exist at the revision, emit an absent
@@ -322,12 +361,19 @@ check:
 | Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` |
 | Canonical JSON | `canonicalJson()` | — not yet | `stable` | `CanonicalJSON` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` |
+| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` |
+| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` |
+| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` |
+| Report a failure | `fail()` | `fail()` | `fail` | `Fail` |
+| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` |
 
 Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
 `Request.Generations` field and the `Extraction` type (`Normalize` is Rust's
-`normalize_extraction`). `Generate` is a function because Go methods can't take
-type parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
+`normalize_extraction`). Rust's and Go's failure is `Failed` because Rust's
+`Failure` is a tool that failed; both return it as an error, where a script's
+`fail()` exits. `Generate` is a function because Go methods can't take type
+parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
 `Main` applies it. A new SDK adds a column, its sources in the test, and a case
 runner for `extractor-helpers.json`.

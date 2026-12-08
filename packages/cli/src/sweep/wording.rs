@@ -10,6 +10,18 @@ use serde_json::Value;
 /// that failed isn't judged.
 pub fn note(tally: &Tally) -> Option<String> {
     match tally.signal {
+        Signal::Blocked => Some(format!(
+            "{}{}, so it can't run here as defined, whatever explore predicted: meet what the error says, then sweep it again with -p",
+            match tally.failed + tally.failed_beyond_hints {
+                1 => "its only extraction failed".to_owned(),
+                count => format!("every one of its {count} extractions failed"),
+            },
+            match tally.failed_beyond_hints {
+                0 => String::new(),
+                1 if tally.failed == 0 => " (on a change outside its relevance hints)".to_owned(),
+                outside => format!(" ({outside} on changes outside its relevance hints)"),
+            }
+        )),
         Signal::Failed => Some(format!(
             "failed on every one of these {} changes, so it shows nothing yet: fix the failure and sweep again",
             tally.swept()
@@ -157,6 +169,13 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let failed = failed(Signal::Failed);
     if !failed.is_empty() {
         lines.push(format!("Failed on every change: {}.", failed.join(", ")));
+    }
+    let blocked = names(&[Signal::Blocked]);
+    if !blocked.is_empty() {
+        lines.push(format!(
+            "Blocked (every extraction failed, so they can't run here as defined; adopt skips them): {}.",
+            blocked.join(", ")
+        ));
     }
     let unswept: Vec<&str> = ranked
         .iter()

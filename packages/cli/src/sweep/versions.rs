@@ -154,19 +154,29 @@ fn mask_attributes(attributes: &[&str], value: &mut Value) {
     }
 }
 
-/// A version attribute's value with every version-like string in it masked, and a [`requirement`] masked whole.
+/// What may follow a version's release number: Ruby's patchlevel (`p34`), and PEP 440's pre-release, post-release and
+/// development release (`b0`, `rc1`, `.post1`, `.dev2`).
+const RELEASE_SUFFIX: &str = r"(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)\d+)?(?:[_.]?post\d+)?(?:[_.]?dev\d+)?";
+
+/// A version anywhere in a version attribute's value. A commit or digest only as a whole value or after `@` (a pinned
+/// action or image), not any hash in text. A version may name Go's toolchain, a prerelease's too (`go1.24.2`,
+/// `go1.24rc1`), carry a Python epoch (`1!2.0`) or a [`RELEASE_SUFFIX`] (`3.4.4p34`, `0.65b0`), and like SemVer a
+/// local or build suffix (`+cu121`). Anything after a `-` is SemVer's whole pre-release (`-beta1.1`), not PEP 440's. It
+/// needs a `.` or `v`, since a bare integer in text needn't be a version.
+static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(&format!(
+        r"^[0-9a-f]{{40}}$|^[0-9a-f]{{64}}$|@(?:sha256:)?[0-9a-f]{{40,64}}\b|\b(?:go)?v?(?:\d+!)?\d+(?:\.\d+)+{RELEASE_SUFFIX}(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b"
+    ))
+    .expect("a valid pattern")
+});
+
+/// A bare integer version, with any [`RELEASE_SUFFIX`] (`2`, `2a0`, `2rc1`, `2dev0`): a version only within a
+/// [`requirement`], where nothing but versions has digits.
+static INTEGER_VERSION: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(&format!(r"\b\d+{RELEASE_SUFFIX}")).expect("a valid pattern"));
+
+/// A version attribute's value with every [`VERSION`] in it masked, and a [`requirement`] masked whole.
 fn mask(value: &Value) -> Value {
-    static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text. A
-        // version may carry Ruby's patchlevel (`3.4.4p34`) or name Go's toolchain, a prerelease's too (`go1.24.2`,
-        // `go1.24rc1`); a Python one (PEP 440) its epoch, pre-release, post-release and development release
-        // (`1!2.0`, `0.65b0`, `2.0.post1`, `3.1.dev2`), and like SemVer a local or build suffix (`+cu121`). Anything
-        // after a `-` is SemVer's whole pre-release (`-beta1.1`), not PEP 440's.
-        regex::Regex::new(
-            r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\b(?:go)?v?(?:\d+!)?\d+(?:\.\d+)+(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)\d+)?(?:[_.]?post\d+)?(?:[_.]?dev\d+)?(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b",
-        )
-        .expect("a valid pattern")
-    });
     match value {
         Value::String(text) => {
             let masked = VERSION.replace_all(text, VERSION_MASK);
@@ -186,13 +196,14 @@ fn mask(value: &Value) -> Value {
 /// around them, as `~> 0.1, >= 0.1.14`, `>=1.2.0 <3.0.0 || ^4.0.0` or `1.0.0..<2.0.0` are. A bump moves a
 /// requirement's bounds and may add or drop one, as a gem's requirement on another gains `>= 0.1.14` in a lockfile
 /// when the gem moves, so a requirement masks whole, as a single version does: masking only its versions would leave
-/// the bounds it has, and count one gained or dropped as a change. Within a requirement a bare integer is a version too
-/// (`>= 1.6, < 2`, `^1`, Cargo's `1`), though the version pattern alone, which also reads text, doesn't take one, and so
-/// is a version with a wildcard component (`<2.x`, see [`COMPONENT_WILDCARDS`]). A value with no version (`*`), or with
-/// anything else in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps all but its versions.
+/// the bounds it has, and count one gained or dropped as a change. Within a requirement an [`INTEGER_VERSION`] is a
+/// version too (`>= 1.6, < 2`, `^1`, `<2a0`, Cargo's `1`), and so is a version with a wildcard component (`<2.x`, see
+/// [`COMPONENT_WILDCARDS`]). A value with no version (`*`), or with anything else in it (`workspace:^1.0`,
+/// `node:20.1.0`), isn't one, and keeps all but its versions.
 fn requirement(masked: &str) -> bool {
+    let masked = INTEGER_VERSION.replace_all(masked, VERSION_MASK);
     let mut around = masked.split(VERSION_MASK);
-    (masked.contains(VERSION_MASK) || masked.chars().any(|character| character.is_ascii_digit()))
+    masked.contains(VERSION_MASK)
         && around.all(|text| {
             let previous = std::iter::once(None).chain(text.chars().map(Some));
             previous.zip(text.chars()).all(|(previous, character)| syntax(previous, character))
@@ -200,11 +211,10 @@ fn requirement(masked: &str) -> bool {
 }
 
 /// Whether `character`, after `previous` (none at the start of the text between two versions), is what a
-/// [`requirement`] writes around its versions: a space, a bare integer's digit, [`REQUIREMENT_SYNTAX`], or one of the
-/// [`COMPONENT_WILDCARDS`] right after a component's `.`.
+/// [`requirement`] writes around its versions: a space, [`REQUIREMENT_SYNTAX`], or one of the [`COMPONENT_WILDCARDS`]
+/// right after a component's `.`.
 fn syntax(previous: Option<char>, character: char) -> bool {
     character.is_whitespace()
-        || character.is_ascii_digit()
         || REQUIREMENT_SYNTAX.contains(&character)
         || (previous == Some('.') && COMPONENT_WILDCARDS.contains(&character))
 }

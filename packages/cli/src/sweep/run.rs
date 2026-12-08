@@ -6,6 +6,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
+    cache::Uses,
     reuse::{Plan, Swept, digest, pure},
     timeouts::{Timeouts, either},
     versions::{attributes, version_only},
@@ -82,6 +83,17 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
         .collect::<Result<_>>()?;
+    // Each side of each cell to sweep reads its extraction once.
+    let uses = Uses::new(prepared.iter().enumerate().flat_map(|(projection, (_, definition))| {
+        request
+            .changes
+            .iter()
+            .enumerate()
+            .filter(|(position, _)| plan.cell(projection, *position))
+            .flat_map(|(_, change)| [&change.before, &change.after])
+            .map(|commit| key(definition, &trees[commit]))
+            .collect::<Vec<_>>()
+    }));
     let sweep = Sweep {
         runner,
         project: crate::project::directory(&root),
@@ -92,6 +104,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         commits,
         ordinals,
         trees,
+        uses,
         failures: Mutex::new(HashMap::new()),
         timeouts: Timeouts::new(request.stop_on_timeouts),
         done: Mutex::new(BTreeSet::new()),
@@ -177,6 +190,9 @@ struct Sweep<'a> {
     ordinals: Vec<HashMap<String, usize>>,
     /// Each revision's Git tree.
     trees: HashMap<String, String>,
+    /// The cells still to report that read each extraction, which the cache drops after the last when it keeps
+    /// extractions only for this sweep.
+    uses: Uses,
     /// Failures by (projection, commit), for this sweep only: `{error, stderr?, skipped?}`.
     failures: Mutex<HashMap<(String, String), Value>>,
     /// Each projection's timeouts, skipping the rest of one that keeps timing out.
@@ -190,9 +206,14 @@ struct Sweep<'a> {
     on_cell: &'a (dyn Fn(Cell) + Sync),
 }
 
+/// A revision's extraction's key in the cache: the definition's digest and the revision's Git tree.
+fn key(prepared: &Prepared, tree: &str) -> String {
+    format!("{}|{tree}", prepared.digest)
+}
+
 impl Sweep<'_> {
     fn key(&self, prepared: &Prepared, commit: &str) -> String {
-        format!("{}|{}", prepared.digest, self.trees[commit])
+        key(prepared, &self.trees[commit])
     }
 
     fn cancelled(&self) -> bool {
@@ -313,6 +334,12 @@ impl Sweep<'_> {
         let (id, definition) = &self.prepared[index];
         for change in complete {
             (self.on_cell)(self.cell(id, definition, change));
+            for commit in [&change.before, &change.after] {
+                let key = self.key(definition, commit);
+                if self.uses.done(&key) {
+                    self.cache.release(&key);
+                }
+            }
         }
     }
 

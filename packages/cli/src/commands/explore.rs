@@ -149,7 +149,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
-            let cache = sweep::Cache::default();
+            let cache = sweep::Cache::for_one_sweep();
             let results = sweep::results::latest(&runner);
             let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
             let swept = sweep::run(
@@ -324,7 +324,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes, Some(&sampling))) {
         eprintln!("projections: warning: {error:#}");
     }
-    let cache = sweep::Cache::default();
+    let cache = sweep::Cache::for_one_sweep();
     let progress = SweepProgress::new(&changes, Some(&sampling));
     let bot_changes = changes.iter().filter(|change| change.bot).count();
     let lines = sweep::Lines::start(

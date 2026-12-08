@@ -19,13 +19,10 @@
 use crate::runtime::Runner;
 use anyhow::Result;
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::{Arc, Mutex},
-};
+use std::{path::Path, sync::Arc};
 
 pub mod bots;
+mod cache;
 mod constants;
 pub mod footprint;
 mod lines;
@@ -48,6 +45,7 @@ pub use lines::{Lines, signalled};
 use log::{LOG_FORMAT, parse_log};
 pub use titles::{history_note, merge_title};
 
+pub use cache::Cache;
 pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
@@ -63,8 +61,6 @@ pub const DEFAULT_LAST: usize = 20;
 pub const MAX_LAST: usize = 100;
 /// Extractor processes running at once, by default.
 pub const DEFAULT_CONCURRENCY: usize = 2;
-/// Cached extractions kept at most; the oldest are dropped first.
-const MAX_CACHED: usize = 2000;
 /// Consecutive revisions a projection's extraction may time out on before a
 /// sweep that stops on timeouts skips its remaining revisions.
 pub const CONSECUTIVE_TIMEOUTS: usize = 3;
@@ -145,46 +141,6 @@ pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>>
         .filter_map(|id| id.as_str().map(str::to_owned))
         .filter(|id| seen.insert(id.clone()))
         .collect())
-}
-
-/// Extractions by definition digest and Git tree, shared by sweeps.
-#[derive(Default)]
-pub struct Cache {
-    entries: Mutex<Entries>,
-}
-
-#[derive(Default)]
-struct Entries {
-    values: HashMap<String, Arc<Value>>,
-    /// Keys, oldest first.
-    order: std::collections::VecDeque<String>,
-}
-
-impl Cache {
-    fn get(&self, key: &str) -> Option<Arc<Value>> {
-        self.entries
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .values
-            .get(key)
-            .cloned()
-    }
-
-    fn insert(&self, key: String, value: Arc<Value>) {
-        self.insert_bounded(key, value, MAX_CACHED);
-    }
-
-    fn insert_bounded(&self, key: String, value: Arc<Value>, limit: usize) {
-        let mut entries = self.entries.lock().unwrap_or_else(|error| error.into_inner());
-        if entries.values.insert(key.clone(), value).is_none() {
-            entries.order.push_back(key);
-        }
-        while entries.order.len() > limit {
-            if let Some(oldest) = entries.order.pop_front() {
-                entries.values.remove(&oldest);
-            }
-        }
-    }
 }
 
 /// A sweep's request.

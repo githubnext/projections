@@ -2003,3 +2003,87 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     assert_eq!(touched["aspire-app-model"].hits, [false, true, false, true]);
     assert!(!touched["aspire-app-model"].hinted, "its scope is exact");
 }
+
+#[test]
+fn an_extraction_is_done_with_after_the_last_cell_reading_it() {
+    // A revision two changes share is read by both, and the second is the last.
+    let uses = super::cache::Uses::new(["shared", "shared", "once"].map(str::to_owned));
+    assert!(!uses.done("shared"));
+    assert!(uses.done("once"));
+    assert!(uses.done("shared"));
+    // A key no cell reads, or one already done with, is never done again.
+    assert!(!uses.done("shared"));
+    assert!(!uses.done("unknown"));
+}
+
+/// A repository whose `changes` commits each have their own tree, defining the pure projection `api`, whose extractor
+/// prints one small extraction; and a runner for it whose persistent cache is under `cache`.
+#[cfg(unix)]
+fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usize) -> crate::runtime::Runner {
+    let git = repository(root);
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(
+        root.join(".projections/api.json"),
+        json!({"id": "api", "renderer": "graph", "execution": {"determinism": "pure"},
+            "extractor": {"command": ["/bin/sh", "-c", format!("printf '%s' '{extraction}'")]}})
+        .to_string(),
+    )
+    .unwrap();
+    for number in 1..=changes {
+        std::fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", &format!("Change (#{number})")]);
+    }
+    crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache)
+}
+
+/// Sweeps `changes` with `api` into `cache`, one revision at a time: how many cells it reported, and the most
+/// extractions the cache held while it reported one.
+#[cfg(unix)]
+fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cache) -> (usize, usize) {
+    let cells = std::sync::Mutex::new(Vec::new());
+    let held = std::sync::atomic::AtomicUsize::new(0);
+    super::run(
+        runner,
+        super::Request {
+            projections: vec!["api".to_owned()],
+            changes,
+            cache,
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| {
+            held.fetch_max(cache.len(), std::sync::atomic::Ordering::SeqCst);
+            cells.lock().unwrap().push(cell.value);
+        },
+    )
+    .unwrap();
+    let cells = cells.into_inner().unwrap();
+    assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
+    (cells.len(), held.into_inner())
+}
+
+#[test]
+#[cfg(unix)]
+fn a_sweep_for_one_command_holds_a_change_s_extractions_not_every_change_s() {
+    const CHANGES: usize = 6;
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), CHANGES);
+    let changes = super::changes(&runner, repository.path(), CHANGES, None).unwrap();
+    assert_eq!(changes.len(), CHANGES);
+
+    // However many changes it sweeps, it holds only the two revisions of the change it reports, then nothing.
+    let cache = Cache::for_one_sweep();
+    assert_eq!(sweep_api(&runner, changes.clone(), &cache), (CHANGES, 2));
+    assert_eq!(cache.len(), 0);
+
+    // A shared cache keeps every revision for the sweeps after it.
+    let shared = Cache::default();
+    assert_eq!(sweep_api(&runner, changes, &shared), (CHANGES, CHANGES + 1));
+    assert_eq!(shared.len(), CHANGES + 1);
+}

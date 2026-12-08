@@ -20,7 +20,9 @@
       "comparator": {
         "file": "../../../examples/comparators/priority-order/priority-order.comparator.yaml",
         "options": {
-          "priority": ["service:Scoring:IScoreNormalizer:unkeyed"]
+          "priority": [
+            "service:Scoring:IScoreNormalizer:unkeyed"
+          ]
         }
       }
     },
@@ -40,7 +42,9 @@
       "comparator": {
         "file": "../../../examples/comparators/priority-order/priority-order.comparator.yaml",
         "options": {
-          "priority": ["service:Orders:IPriceCalculator:unkeyed"]
+          "priority": [
+            "service:Orders:IPriceCalculator:unkeyed"
+          ]
         }
       }
     },
@@ -64,6 +68,13 @@
       "description": "Extracted by spring-di from its sample application. The paymentGateway @Bean method now returns an AdyenGateway, the prototype audit log becomes a singleton, and a notification service arrives and is injected into the orders service. Shows a @Bean contract over its implementation, @Primary and @Qualifier clocks, a collection of validators and a request-scoped proxy.",
       "before": "test/fixtures/spring-orders-before.json",
       "after": "test/fixtures/spring-orders-after.json"
+    },
+    {
+      "id": "forwarded-headers",
+      "title": "Forwarded headers: registrations appended and inserted",
+      "description": "Modelled on bitwarden/server #8917. A second IConfigureOptions<ForwardedHeadersOptions> registration (ConfigureForwardedHeadersOptions, a singleton) is appended after ForwardedHeadersOptionsSetup, and ProxyHeadersStartupFilter is inserted between two IStartupFilter registrations. Every registration that was there is still there, in order.",
+      "before": "test/fixtures/forwarded-headers-before.json",
+      "after": "test/fixtures/forwarded-headers-after.json"
     },
     {
       "id": "orders-single",

@@ -11,7 +11,7 @@ import {readFileSync} from 'node:fs'
  * layer, which wraps into rows, as one handler arrives and another's lifetime
  * changes.
  */
-export const scenarios = ['orders', 'scoring', 'nestjs-orders', 'spring-orders', 'wide']
+export const scenarios = ['orders', 'scoring', 'nestjs-orders', 'spring-orders', 'wide', 'forwarded-headers']
 export const fixtureUrl = (scenario, side) => new URL(`./fixtures/${scenario}-${side}.json`, import.meta.url)
 export const loadPair = scenario => ({
   before: JSON.parse(readFileSync(fixtureUrl(scenario, 'before'), 'utf8')),

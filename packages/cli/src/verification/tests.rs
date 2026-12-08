@@ -15,7 +15,7 @@ fn failing() -> Value {
                 "rule": "layering", "level": "required", "enforcement": "fail", "outcome": "violation",
                 "unexcepted": 1, "excepted": 1, "selected": 3,
                 "violations": [
-                    {"message": "ui depends on db.", "rejectedBy": {"exception": "/rules/0/exceptions/1", "why": "its via differs"}},
+                    {"message": "ui depends on db.", "location": {"path": "ui/src/reports.ts", "line": 12}, "rejectedBy": {"exception": "/rules/0/exceptions/1", "why": "its via differs"}},
                     {"message": "api depends on db.", "exception": "/rules/0/exceptions/0"},
                 ],
                 "staleExceptions": ["/rules/0/exceptions/2", "/rules/0/exceptions/3"],
@@ -25,7 +25,7 @@ fn failing() -> Value {
             {
                 "rule": "size", "level": "advisory", "enforcement": "warn", "outcome": "violation",
                 "unexcepted": 1, "excepted": 0, "selected": 2,
-                "violations": [{"message": "x is big."}],
+                "violations": [{"message": "x is big."}, {"message": "y is big.", "location": {"path": "y/package.json"}}],
             },
             {"rule": "broken", "level": "required", "enforcement": "fail", "outcome": "error", "error": "No field data.size"},
             {"rule": "complete", "level": "required", "enforcement": "warn", "outcome": "inconclusive", "missing": ["kind package", "field data.path"]},
@@ -40,6 +40,7 @@ const FAILING: &str = "✗ layers (.github/projections/layers.rules.yaml): fail
   ! Selector `apps`: `data.path` apps/** matched nothing.
   ✗ layering [required] violation: 1 unexcepted, 1 excepted of 3 selected
       ✗ ui depends on db.
+        at ui/src/reports.ts:12
         The entry at /rules/0/exceptions/1 matches but doesn't accept it: its via differs.
       ✗ The exception at /rules/0/exceptions/2 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).
       ✗ The exception at /rules/0/exceptions/3 names items the extraction declares renamed (a → b, workspace:old → workspace:new); projections enforce --record moves it, keeping its reason.
@@ -47,6 +48,8 @@ const FAILING: &str = "✗ layers (.github/projections/layers.rules.yaml): fail
       · api depends on db. (excepted at /rules/0/exceptions/0)
   ! size [advisory] violation: 1 unexcepted, 0 excepted of 2 selected
       ! x is big.
+      ! y is big.
+        at y/package.json
   ✗ broken [required] error: No field data.size
   ! complete [required] inconclusive: kind package; field data.path
   ✓ clean [required] pass (4 selected)

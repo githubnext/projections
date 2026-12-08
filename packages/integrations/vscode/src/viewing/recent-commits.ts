@@ -1,9 +1,10 @@
+import {decodeRunnerResponse, type Sweep} from '@githubnext/projections-schemas/runner'
 import * as vscode from 'vscode'
 import {recentChanges} from '../choices/recent.js'
 import type {RecentState} from '../choices/viewing-rows.js'
 import {sweepProgress} from '../develop-model.js'
 import type {FolderModel} from '../folder-model.js'
-import type {Recent, Sweep, ViewingHost} from './types.js'
+import type {Recent, ViewingHost} from './types.js'
 import {noop} from '../noop.ts'
 
 const themeOf = (): 'light' | 'dark' => {
@@ -11,7 +12,8 @@ const themeOf = (): 'light' | 'dark' => {
   return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast ? 'dark' : 'light'
 }
 
-const idle = (status: string): Sweep => ({id: '', status, changes: [], cells: []})
+/** A run this extension hasn't heard of from the backend yet: none, or one it is starting. */
+const idle = (status: Sweep['status']): Sweep => ({id: '', status, error: null, changes: [], projections: [], cells: []})
 
 /** Each folder's run over the recent commits (`/api/sweep`), the thumbnails of what they change and those hidden. */
 export class RecentCommits {
@@ -45,7 +47,9 @@ export class RecentCommits {
   recentState(model: FolderModel): RecentState {
     const recent = this.state(model)
     const sweep = recent.sweep
-    const ready = sweep?.projections?.filter(row => row.status === 'ready').length ?? model.projections.length
+    // Until the backend reports the run's projections, all of the folder's are expected to run.
+    const reported = sweep?.projections ?? []
+    const ready = reported.length > 0 ? reported.filter(row => row.status === 'ready').length : model.projections.length
     return {
       status: !sweep
         ? 'none'
@@ -86,8 +90,8 @@ export class RecentCommits {
       throw new Error(`Checking recent commits didn't start (${started.status}): ${JSON.stringify(started.body).slice(0, 300)}`)
     }
     this.finds++
-    const id = String((started.body as {id?: unknown}).id)
-    recent.sweep = {id, status: 'running', changes: [], cells: []}
+    const {id} = decodeRunnerResponse('sweepStart', started.body)
+    recent.sweep = {...idle('running'), id}
     recent.thumbnails.clear()
     recent.hidden.clear()
     this.changed()
@@ -112,7 +116,8 @@ export class RecentCommits {
         try {
           for (;;) {
             const response = await this.host.request(model.folder, {method: 'GET', path: '/api/sweep'})
-            const sweep = (response.body as {sweep?: Sweep | null} | null)?.sweep
+            if (response.status !== 200) break
+            const {sweep} = decodeRunnerResponse('sweep', response.body)
             if (sweep?.id !== id) break
             recent.sweep = sweep
             this.changed()

@@ -3,15 +3,15 @@ import * as vscode from 'vscode'
 import {isChoice, type Choice} from '../../choices/model.js'
 import {resolveChoice} from '../../choices/resolve.js'
 import type {FolderModel} from '../../folder-model.js'
-import {samePair, type Pair} from '../../projections/pairs.js'
+import {samePair, type RevisionPair} from '../../projections/pairs.js'
 import type {TabSummary} from '../../projections/rows.js'
 import type {TabPair} from '../../protocol.js'
 
 /** A pair's sides, as the page's messages carry them: Before (unless one revision) and After. */
-export const pairFields = (pair: Pair): Pair => ({...(pair.before ? {before: pair.before} : {}), after: pair.after})
+export const pairFields = (pair: RevisionPair): RevisionPair => ({...(pair.before ? {before: pair.before} : {}), after: pair.after})
 
 /** A pinned choice as a tab keeps it with its page's state. */
-export function tabPair(pinned: Choice & {pair: Pair}, definitionRevision?: string): TabPair {
+export function tabPair(pinned: Choice & {pair: RevisionPair}, definitionRevision?: string): TabPair {
   return {
     ...pairFields(pinned.pair),
     ...(definitionRevision ? {definitionRevision} : {}),
@@ -21,7 +21,7 @@ export function tabPair(pinned: Choice & {pair: Pair}, definitionRevision?: stri
 }
 
 /** A tab's kept pin as a choice: the choice it names, else the one its pair is. */
-export function pinnedChoice(model: FolderModel, kept: TabPair): Choice & {pair: Pair} {
+export function pinnedChoice(model: FolderModel, kept: TabPair): Choice & {pair: RevisionPair} {
   const pair = pairFields(kept)
   const named = {id: kept.choice ?? '', pair, ...(kept.title ? {title: kept.title} : {})}
   const choice = isChoice(named) ? (named.id === 'custom' || named.id.startsWith('pr:') ? named : {id: named.id}) : model.identify(pair)
@@ -32,7 +32,10 @@ export function pinnedChoice(model: FolderModel, kept: TabPair): Choice & {pair:
  * A pinned tab keeps its own choice, resolved again as refs move (a custom pair or a pull request stays put): the
  * choice with the pair it moved to, or nothing when it didn't move.
  */
-export function movedPin(pinned: (Choice & {pair: Pair}) | undefined, model: FolderModel): (Choice & {pair: Pair}) | undefined {
+export function movedPin(
+  pinned: (Choice & {pair: RevisionPair}) | undefined,
+  model: FolderModel,
+): (Choice & {pair: RevisionPair}) | undefined {
   const moved = pinned && resolveChoice(pinned, model.facts())
   return pinned && moved && !samePair(moved, pinned.pair) ? {...pinned, pair: moved} : undefined
 }

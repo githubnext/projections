@@ -3,14 +3,14 @@ import {pairFact} from '../choices/tooltips.js'
 import type {RecentChange} from '../choices/recent.js'
 import {addBookmark, removeBookmark} from '../develop-model.js'
 import type {FolderModel} from '../folder-model.js'
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import type {Sidebar} from '../sidebar.js'
 import type {Node, ViewingHost} from './types.js'
 
 const bookmarksFile = (model: FolderModel) => vscode.Uri.joinPath(model.folder.uri, '.projections-bookmarks.json')
 
 /** The revisions a row bookmarks, its title and the projections it changes: a recent commit's, or the current choice's. */
-function bookmarked(node: Node): {pair: Pair | undefined; title: string; changes: RecentChange['projections']} {
+function bookmarked(node: Node): {pair: RevisionPair | undefined; title: string; changes: RecentChange['projections']} {
   const {model} = node
   if (node.kind === 'recent') {
     return {pair: {before: node.change.before, after: node.change.after}, title: node.change.title, changes: node.change.projections}

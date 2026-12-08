@@ -4,10 +4,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {committedDefinitions} from '../src/folder-model/requests.ts'
 
+const definitions = {definitions: [], policies: [], rules: [], invalid: [], ref: 'HEAD', executionAuthorized: false}
 const refused = {status: 422, body: {diagnostics: [{message: 'Definition path must be a regular directory'}]}}
 
 test("HEAD's definitions read, are absent without commits, or fail with why", () => {
-  const read = committedDefinitions({status: 200, body: {definitions: [], invalid: []}}, true)
+  const read = committedDefinitions({status: 200, body: definitions}, true)
   assert.equal(read.state, 'read')
   // No commits: there are no committed definitions, and nothing failed.
   assert.deepEqual(committedDefinitions(refused, false), {state: 'absent'})
@@ -16,6 +17,7 @@ test("HEAD's definitions read, are absent without commits, or fail with why", ()
   const unreachable = committedDefinitions({unreachable: 'The backend stopped'}, true)
   assert.equal(unreachable.state, 'failed')
   assert.match(unreachable.state === 'failed' ? unreachable.reason : '', /The backend stopped/u)
-  const garbled = committedDefinitions({status: 200, body: {definitions: 'not a list'}}, true)
+  const garbled = committedDefinitions({status: 200, body: {...definitions, definitions: 'not a list'}}, true)
   assert.equal(garbled.state, 'failed')
+  assert.match(garbled.state === 'failed' ? garbled.reason : '', /GET \/api\/definitions is invalid at \/definitions/u)
 })

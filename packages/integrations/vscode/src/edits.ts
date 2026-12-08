@@ -3,9 +3,10 @@
  * script, a comparator file, a renderer bundle, their `sources`), differs from `HEAD`. Its tabs then apply the working
  * tree's definition and say "Your edits", with Show committed, which holds a tab on the committed definition until the
  * edits change again (their `editKey`). A definition that isn't committed at all has no committed version: it is `new`,
- * and tabs use it as it is. Nothing here imports VS Code (or anything at run time but `project-paths.ts`).
+ * and tabs use it as it is. Nothing here imports VS Code (or anything at run time but `project-paths.ts` and the schemas' `customComparator`).
  */
-import type {ProjectionDefinition} from './projections/definitions.js'
+import {customComparator} from '@githubnext/projections-schemas'
+import type {Definition} from './projections/definitions.js'
 import {inRepository} from './project-paths.ts'
 
 export type EditState = 'edited' | 'new' | undefined
@@ -20,25 +21,17 @@ export interface StatusEntry {
  * The repository files a definition declares: its extractor script, comparator file, renderer bundle and `sources`,
  * repository-relative for a project at `prefix` (see `inRepository`).
  */
-export function declaredFiles(definition: ProjectionDefinition, prefix = ''): string[] {
-  const files: unknown[] = []
-  const extractor = definition.extractor as unknown
-  if (typeof extractor === 'object' && extractor !== null) {
-    const command = (extractor as {command?: unknown}).command
-    if (Array.isArray(command) && typeof command[1] === 'string' && !command[1].startsWith('-')) files.push(command[1])
-    files.push(...(((extractor as {sources?: unknown}).sources as unknown[] | undefined) ?? []))
-  }
-  const comparator = definition.comparator as unknown
-  if (typeof comparator === 'string') files.push(comparator)
-  else if (typeof comparator === 'object' && comparator !== null) {
-    files.push((comparator as {file?: unknown}).file)
-    files.push(...(((comparator as {sources?: unknown}).sources as unknown[] | undefined) ?? []))
-  }
-  const renderer = definition.renderer as unknown
-  if (typeof renderer === 'object' && renderer !== null) {
-    files.push((renderer as {bundle?: unknown}).bundle)
-    files.push(...(((renderer as {sources?: unknown}).sources as unknown[] | undefined) ?? []))
-  }
+export function declaredFiles(definition: Definition, prefix = ''): string[] {
+  const {extractor, renderer} = definition
+  const comparator = customComparator(definition.comparator)
+  const command = typeof extractor === 'string' ? undefined : extractor
+  const script = command?.command[1]
+  const files = [
+    ...(script && !script.startsWith('-') ? [script] : []),
+    ...(command?.sources ?? []),
+    ...(comparator ? [comparator.file, ...(comparator.sources ?? [])] : []),
+    ...(typeof renderer === 'string' ? [] : [renderer.bundle, ...(renderer.sources ?? [])]),
+  ]
   return [...new Set(files.map(path => inRepository(prefix, path)).filter((path): path is string => Boolean(path)))]
 }
 
@@ -48,21 +41,15 @@ export function declaredFiles(definition: ProjectionDefinition, prefix = ''): st
  * at `prefix`. Editing them reloads the renderer or compares again; they change the definition's digest but not what
  * an extraction reads.
  */
-export function presentationFiles(definition: ProjectionDefinition, prefix = ''): string[] {
-  const files: (string | undefined)[] = []
-  const add = (path: unknown) => files.push(inRepository(prefix, path))
-  const comparator = definition.comparator as unknown
-  if (typeof comparator === 'string') add(comparator)
-  else if (typeof comparator === 'object' && comparator !== null) {
-    add((comparator as {file?: unknown}).file)
-    for (const source of ((comparator as {sources?: unknown}).sources as unknown[] | undefined) ?? []) add(source)
-  }
-  const renderer = definition.renderer as unknown
-  if (typeof renderer === 'object' && renderer !== null) {
-    const bundle = inRepository(prefix, (renderer as {bundle?: unknown}).bundle)
+export function presentationFiles(definition: Definition, prefix = ''): string[] {
+  const {renderer} = definition
+  const comparator = customComparator(definition.comparator)
+  const files: (string | undefined)[] = [comparator?.file, ...(comparator?.sources ?? [])].map(path => inRepository(prefix, path))
+  if (typeof renderer !== 'string') {
+    const bundle = inRepository(prefix, renderer.bundle)
     files.push(bundle)
     if (bundle?.split('/').at(-1) === 'dist' && bundle.includes('/')) files.push(bundle.split('/').slice(0, -1).join('/'))
-    for (const source of ((renderer as {sources?: unknown}).sources as unknown[] | undefined) ?? []) add(source)
+    files.push(...(renderer.sources ?? []).map(source => inRepository(prefix, source)))
   }
   return [...new Set(files.filter((path): path is string => Boolean(path)))]
 }

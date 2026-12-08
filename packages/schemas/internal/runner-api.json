@@ -406,6 +406,108 @@
         "bookmarksError": {"type": "string"}
       }
     },
+    "definitions": {
+      "x-request": "GET /api/definitions",
+      "type": "object",
+      "required": ["definitions", "policies", "rules", "invalid", "ref", "executionAuthorized"],
+      "properties": {
+        "definitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id": {"type": "string"}},
+            "additionalProperties": true,
+            "description": "A definition, which the runner validated when it loaded it."
+          }
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "requiresTrust", "rendererRequiresTrust"],
+            "properties": {
+              "id": {"type": "string"},
+              "requiresTrust": {"type": "boolean", "description": "Whether its extractor runs repository code."},
+              "rendererRequiresTrust": {"type": "boolean", "description": "Whether its custom renderer needs explicit trust."},
+              "rendererDevServer": {
+                "type": "string",
+                "description": "The working tree's custom renderer's development server, offered only with `--trust`."
+              },
+              "scenarios": {
+                "type": "string",
+                "description": "Its renderer package's sample scenarios file, relative to the repository."
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {"type": "string", "description": "A comparator file, relative to the repository."}
+        },
+        "invalid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "path", "diagnostics"],
+            "properties": {
+              "id": {
+                "anyOf": [{"type": "string"}, {"type": "null"}],
+                "description": "The file's `id`, when it has a readable one."
+              },
+              "path": {"type": "string"},
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["code", "severity", "message", "path", "location"],
+                  "properties": {
+                    "code": {"type": "string"},
+                    "severity": {"enum": ["error", "warning"]},
+                    "message": {"type": "string"},
+                    "path": {
+                      "type": "string",
+                      "description": "The definition file, relative to the repository."
+                    },
+                    "location": {
+                      "type": "object",
+                      "required": ["path", "line", "column"],
+                      "properties": {
+                        "path": {"type": "string"},
+                        "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                        "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                      },
+                      "additionalProperties": false
+                    },
+                    "pointer": {
+                      "type": "string",
+                      "description": "A JSON pointer to the invalid value, when the error names one."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ref": {"type": "string"},
+        "commit": {
+          "type": "string",
+          "description": "The commit a symbolic revision (`HEAD`, a branch) names now."
+        },
+        "executionAuthorized": {
+          "type": "boolean",
+          "description": "Whether the runner may run the repository's extractor code (`--trust`)."
+        },
+        "setup": {
+          "type": "object",
+          "required": ["command", "prompt"],
+          "properties": {"command": {"type": "string"}, "prompt": {"type": "string"}},
+          "description": "How to make a projection: the command, and a prompt for a coding agent."
+        }
+      }
+    },
     "definitionSave": {
       "x-request": "POST /api/definition",
       "type": "object",

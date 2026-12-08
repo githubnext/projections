@@ -1,5 +1,7 @@
+import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
 import type {Lease} from '../backends.js'
-import {jobChangeCount, type Pair} from '../projections/pairs.ts'
+import {workspaceChanges} from '../bridge/responses.ts'
+import {jobChangeCount, type RevisionPair} from '../projections/pairs.ts'
 import {parseDefinitions, type DefinitionList} from '../projections/definitions.ts'
 import {noop} from '../noop.ts'
 
@@ -30,14 +32,7 @@ export async function fetchFolder(runner: Runner, known: number) {
     // The current generation, which `since=0` answers at once.
     known ? undefined : runner.request({method: 'GET', path: '/api/changes?since=0'}).catch(() => undefined),
   ])
-  const generation = (changes?.body as {generation?: unknown} | undefined)?.generation
-  return {
-    definitions,
-    committed,
-    explore,
-    pairs,
-    generation: typeof generation === 'number' && Number.isSafeInteger(generation) ? generation : undefined,
-  }
+  return {definitions, committed, explore, pairs, generation: workspaceChanges(changes?.body)?.generation}
 }
 
 /**
@@ -66,7 +61,7 @@ export function committedDefinitions(response: {status: number; body: unknown} |
 export async function countChanges(
   runner: Runner,
   projection: string,
-  pair: Pair,
+  pair: RevisionPair,
   signal: AbortSignal,
 ): Promise<{count: number} | {failed: string} | undefined> {
   try {
@@ -75,8 +70,8 @@ export async function countChanges(
       signal,
     )
     if (created.status !== 202) throw new Error(readable(created.status, created.body))
-    const id = (created.body as {id?: string}).id
-    let job = created.body as {status?: string; diagnostics?: {message?: string}[]}
+    let job = decodeRunnerResponse('job', created.body)
+    const {id} = job
     while (job.status === 'running') {
       if (signal.aborted) {
         await runner.request({method: 'POST', path: `/api/jobs/${id}/cancel`, body: {}}).catch(noop)
@@ -85,12 +80,12 @@ export async function countChanges(
       await new Promise(resolve => {
         setTimeout(resolve, 300)
       })
-      job = (await runner.request({method: 'GET', path: `/api/jobs/${id}`}, signal)).body as typeof job
+      const polled = await runner.request({method: 'GET', path: `/api/jobs/${id}`}, signal)
+      if (polled.status !== 200) throw new Error(readable(polled.status, polled.body))
+      job = decodeRunnerResponse('job', polled.body)
     }
     const count = jobChangeCount(job)
-    return count === undefined
-      ? {failed: (job.diagnostics?.map(item => item.message).join('; ') ?? '') || 'The comparison failed'}
-      : {count}
+    return count === undefined ? {failed: job.diagnostics.map(item => item.message).join('; ') || 'The comparison failed'} : {count}
   } catch (error) {
     if (signal.aborted) return undefined
     return {failed: error instanceof Error ? error.message : String(error)}

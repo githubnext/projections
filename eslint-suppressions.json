@@ -1152,7 +1152,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/integrations/vscode/src/choices/model.ts": {
@@ -1216,9 +1216,6 @@
   "packages/integrations/vscode/src/edits.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
     }
   },
   "packages/integrations/vscode/src/environment-model.ts": {
@@ -1259,7 +1256,7 @@
   },
   "packages/integrations/vscode/src/folder-model/requests.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/integrations/vscode/src/language-model-tools.ts": {
@@ -1293,11 +1290,6 @@
     }
   },
   "packages/integrations/vscode/src/new-projection/wizard.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/onboarding.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
@@ -1363,12 +1355,7 @@
   },
   "packages/integrations/vscode/src/projections/definitions.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/projections/pair-list.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 1
     }
   },
   "packages/integrations/vscode/src/pulls.ts": {
@@ -1460,7 +1447,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/integrations/vscode/src/webview/assets.ts": {
@@ -1508,7 +1495,7 @@
   },
   "packages/integrations/vscode/src/writes.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/machine/src/actor.ts": {
@@ -3086,7 +3073,7 @@
   },
   "packages/schemas/src/runner/decode.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/schemas/src/static-checks.ts": {

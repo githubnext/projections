@@ -1,5 +1,5 @@
 import type {SideLabel} from '../labels.js'
-import type {Pair} from '../projections/pairs.js'
+import type {RevisionPair} from '../projections/pairs.js'
 import {plural} from '../plural.ts'
 import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
 import {resolveChoice, tag} from './resolve.ts'
@@ -50,7 +50,7 @@ export function branchDetail(facts: RepositoryFacts): string {
 const yourFiles = 'your files'
 
 /** The revisions a pair compares, by name: `main → feature/auth`, from their labels once git named them. */
-export function pairNames(pair: Pair, labels?: {before?: SideLabel; after: SideLabel}): string {
+export function pairNames(pair: RevisionPair, labels?: {before?: SideLabel; after: SideLabel}): string {
   const before = labels?.before?.name ?? (pair.before ? shortRef(pair.before) : undefined)
   const after = labels?.after.name ?? shortRef(pair.after)
   return before ? `${before} → ${after}` : after
@@ -65,7 +65,7 @@ export function choiceDetail(
   choice: Choice,
   facts: RepositoryFacts,
   labels?: {before?: SideLabel; after: SideLabel},
-  pair: Pair | undefined = resolveChoice(choice, facts),
+  pair: RevisionPair | undefined = resolveChoice(choice, facts),
 ): string {
   const id = choice.id
   if (id === 'now') return `${yourFiles} as they are now`
@@ -83,7 +83,12 @@ export function choiceDetail(
 }
 
 /** `Branch changes · main → your files · 3 commits + 1 uncommitted`. */
-export function choiceText(choice: Choice, facts: RepositoryFacts, labels?: {before?: SideLabel; after: SideLabel}, pair?: Pair): string {
+export function choiceText(
+  choice: Choice,
+  facts: RepositoryFacts,
+  labels?: {before?: SideLabel; after: SideLabel},
+  pair?: RevisionPair,
+): string {
   const detail = choiceDetail(choice, facts, labels, pair)
   return detail ? `${choiceName(choice, facts)} · ${detail}` : choiceName(choice, facts)
 }

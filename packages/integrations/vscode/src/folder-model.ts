@@ -9,13 +9,13 @@ import {
   byTitle,
   parseCandidates,
   parseDefinitions,
-  type Candidate,
+  type Proposal,
   type DefinitionList,
   type InvalidDefinition,
-  type ProjectionDefinition,
+  type Definition,
 } from './projections/definitions.js'
 import {parsePairs} from './projections/pair-list.js'
-import {samePair, type Pair, type PairList} from './projections/pairs.js'
+import {samePair, type RevisionPair, type PairList} from './projections/pairs.js'
 import {choiceDetail, choiceIcon, choiceName, choiceText} from './choices/names.js'
 import {isChoice, sameChoice, type Choice, type RepositoryFacts} from './choices/model.js'
 import {effectiveChoice, identifyPair} from './choices/resolve.js'
@@ -28,12 +28,12 @@ import {noop} from './noop.ts'
 
 const refreshDelayMs = 300
 
-const pairKey = (pair: Pair) => `${pair.before ?? ''}..${pair.after}`
+const pairKey = (pair: RevisionPair) => `${pair.before ?? ''}..${pair.after}`
 
 /** One workspace folder's projections, read from its shared backend and refreshed on its `changes` notifications. */
 export class FolderModel implements vscode.Disposable {
   definitions: DefinitionList | undefined
-  candidates: Candidate[] = []
+  candidates: Proposal[] = []
   pairs: PairList | undefined
   /** The choice the person picked for this repository (kept per folder in the workspace's state); none until they pick. */
   remembered: Choice | undefined
@@ -42,7 +42,7 @@ export class FolderModel implements vscode.Disposable {
   /** Whether `choice` is the automatic one (nothing picked, or the pick doesn't apply here now). */
   automatic = true
   /** The choice's Before → After pair, which every unpinned projection tab follows. */
-  pair: Pair | undefined
+  pair: RevisionPair | undefined
   /** Uncommitted files and commits ahead of the merge base, from git, for the choices' labels. */
   private working: {changes?: number; ahead?: number} = {}
   /**
@@ -167,7 +167,7 @@ export class FolderModel implements vscode.Disposable {
   }
 
   /** A pair's sides named for people (a branch, tag or the working tree, with the subject and age), once git answers. */
-  labels(pair: Pair | undefined = this.pair): PairLabels | undefined {
+  labels(pair: RevisionPair | undefined = this.pair): PairLabels | undefined {
     if (!pair) return undefined
     const key = pairKey(pair)
     const cached = this.described.get(key)
@@ -217,7 +217,7 @@ export class FolderModel implements vscode.Disposable {
   }
 
   /** A choice named as the header line, a tab's control and the status bar show it: `My branch · 3 commits + uncommitted`. */
-  describe(choice: Choice = this.choice, pair: Pair | undefined = choice === this.choice ? this.pair : undefined) {
+  describe(choice: Choice = this.choice, pair: RevisionPair | undefined = choice === this.choice ? this.pair : undefined) {
     const facts = this.facts()
     const labels = pair ? this.labels(pair) : undefined
     return {
@@ -230,7 +230,7 @@ export class FolderModel implements vscode.Disposable {
   }
 
   /** The repository's own projections, as the backend lists them (by ID). */
-  private get defined(): ProjectionDefinition[] {
+  private get defined(): Definition[] {
     return this.definitions && !this.definitions.setup ? this.definitions.definitions : []
   }
 
@@ -238,7 +238,7 @@ export class FolderModel implements vscode.Disposable {
    * The repository's own projections, by the title each row and tab shows (`title`, so a row with uncommitted edits
    * sorts by the committed title it shows), then ID: none while it defines none (the built-in defaults then stand in).
    */
-  get projections(): ProjectionDefinition[] {
+  get projections(): Definition[] {
     return byTitle(
       this.defined,
       definition => this.title(definition.id),
@@ -264,7 +264,7 @@ export class FolderModel implements vscode.Disposable {
     return this.invalid.find(item => item.id === id)
   }
 
-  definition(id: string): ProjectionDefinition | undefined {
+  definition(id: string): Definition | undefined {
     return this.defined.find(item => item.id === id)
   }
 
@@ -298,12 +298,12 @@ export class FolderModel implements vscode.Disposable {
   }
 
   /** Sets the repository's choice to the one a pair is (from Swap or an agent tool), else two revisions. */
-  setPair(pair: Pair) {
+  setPair(pair: RevisionPair) {
     this.choose(identifyPair(pair, this.facts()))
   }
 
   /** The choice a pair is here. */
-  identify(pair: Pair): Choice {
+  identify(pair: RevisionPair): Choice {
     return identifyPair(pair, this.facts())
   }
 
@@ -400,7 +400,7 @@ export class FolderModel implements vscode.Disposable {
   }
 
   /** A tab following the choice was switched to its pair: its row says it is comparing until the tab reports it. */
-  switching(id: string, pair: Pair) {
+  switching(id: string, pair: RevisionPair) {
     if (this.summaries.switching(id, pair)) this.changed.fire()
   }
 

@@ -18,6 +18,7 @@ import {
   revisionRows,
 } from '../node_modules/.cache/test/model.js'
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
+import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
@@ -948,5 +949,35 @@ test("a changed signature's runs are in source order, each insert in place, and 
     assert.equal(tokens.map(token => token.text).join(''), now, where)
     const parts = partsAt(tokens, parameterBreaks(now)).map(part => part.map(run => run.text).join(''))
     assert.equal(parts.join(' '), now, where)
+  }
+})
+
+test('a line break ends a part, and is kept between parts, so each overload starts its own line', () => {
+  const was = 'def make(name: str, /, *, base: None = None) -> type[Model]\ndef make(name: str, /, *, base: type[T]) -> type[T]'
+  const now = was.replaceAll('base:', 'strict: bool, base:')
+  assert.deepEqual(
+    partsAt([{text: now}], parameterBreaks(now)).map(part => part.map(run => run.text).join('')),
+    [
+      'def make(name: str,',
+      '/,',
+      '*,',
+      'strict: bool,',
+      'base: None = None) -> type[Model]',
+      'def make(name: str,',
+      '/,',
+      '*,',
+      'strict: bool,',
+      'base: type[T]) -> type[T]',
+    ],
+  )
+  // Drawn, no part holds a line break, and the one between the overloads is kept, not turned into a space.
+  for (const markup of [
+    renderToStaticMarkup(createElement(Plain, {text: now})),
+    renderToStaticMarkup(createElement(Segments, {segments: signatureSegments(was, now)})),
+  ]) {
+    assert.equal(markup.match(/class="api-part"/gu)?.length, 10)
+    // Its one line break is between two parts.
+    assert.equal(markup.split('\n').length, 2)
+    assert.match(markup, /<\/span>\n<span class="api-part">/u)
   }
 })

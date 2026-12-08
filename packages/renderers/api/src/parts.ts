@@ -2,7 +2,9 @@
 
 /**
  * Where a signature may wrap: the spaces after a `,` in its parameter list (or at its top level), before and after `→`,
- * and around a top-level `|` or `&`, so a parameter, a response or a union member moves to the next line whole.
+ * and around a top-level `|` or `&`, so a parameter, a response or a union member moves to the next line whole. A line
+ * break (between overloads, one per line) always ends a part, so no part holds two lines: one would be drawn as a box
+ * two lines tall, and the parts after it would follow its first line, before the next overload's start.
  */
 export function parameterBreaks(text: string): number[] {
   const breaks: number[] = []
@@ -10,6 +12,10 @@ export function parameterBreaks(text: string): number[] {
     quoted = false,
     escaped = false
   for (const [index, character] of text.split('').entries()) {
+    if (character === '\n') {
+      breaks.push(index)
+      continue
+    }
     if (quoted) {
       if (escaped) escaped = false
       else if (character === '\\') escaped = true
@@ -38,8 +44,8 @@ export function parameterBreaks(text: string): number[] {
 }
 
 /**
- * Runs cut into the parts between `breaks` (indices of spaces in their joined text, which no part holds): each part
- * the pieces of the runs it covers, in order.
+ * Runs cut into the parts between `breaks` (indices of spaces or line breaks in their joined text, which no part holds):
+ * each part the pieces of the runs it covers, in order.
  */
 export function partsAt<T extends {text: string}>(runs: readonly T[], breaks: readonly number[]): T[][] {
   const parts: T[][] = []

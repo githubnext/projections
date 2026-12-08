@@ -530,15 +530,23 @@ test("a signature's long first token is never cut where its first line fits it",
  * A changed signature's runs read in source order, each insert in place: read off the screen line by line, left to
  * right, its text is the after signature (the diff, and the After pane), at a desktop's and a phone's width. A short last
  * part (`s, r` gaining `r`) leaves the first part less room than the hanging indent, which it still fills (the first
- * part fills its first line), so its last run never wraps under the inserted one.
+ * part fills its first line), so its last run never wraps under the inserted one. Each overload of a signature of
+ * several, one per line, starts its own line: no part spans a line break.
  */
 test("a changed signature's runs read in source order, with each insert in place", async ({page}) => {
   const parameter = (signature: string) =>
     extraction('api/v0', [{id: 'Get-Item.-Recurse', kind: 'parameter', label: '-Recurse', data: {signature}}])
+  const overloads = (gained: string) =>
+    [
+      `def make(name: str, /, *, config: Config | None = None, base: None = None, ${gained}**fields: Any) -> type[Model]`,
+      `def make(name: str, /, *, config: Config | None = None, base: type[T], ${gained}**fields: Any) -> type[T]`,
+    ].join('\n')
   const cases = [
     ['end', '-Recurse <switch> · alias s', '-Recurse <switch> · alias s, r'],
     ['start', '-Recurse <switch> · alias s', '-Recurse <switch> · alias r, s'],
     ['middle', '-Recurse <switch> · alias s, t', '-Recurse <switch> · alias s, r, t'],
+    // Two overloads, one per line, each gaining a parameter: the second starts its own line, `/, *,` and all.
+    ['overloads', overloads(''), overloads('validators: dict[str, Callable[..., Any]] | None = None, ')],
   ] as const
   for (const width of [1280, 390]) {
     for (const [where, was, now] of cases) {
@@ -573,7 +581,7 @@ test("a changed signature's runs read in source order, with each insert in place
             .map(character => character.text)
             .join('')
         })
-        expect(read, `${where}, ${view}, ${width}px`).toBe(now.replaceAll(' ', ''))
+        expect(read, `${where}, ${view}, ${width}px`).toBe(now.replaceAll(/\s/gu, ''))
       }
     }
   }

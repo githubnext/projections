@@ -313,7 +313,12 @@ test('a removed trigger’s filters are removed with it, and an added one’s ar
   const frame = {props, side: 'diff', comparing: true, strength: () => 1}
   const markup = renderToStaticMarkup(createElement(TriggerCard, {row: model.entities.find(item => item.id === 'trigger:on'), frame}))
   const marked = tag => [...markup.matchAll(new RegExp(`<${tag} class="pk-value-mark"[^>]*>(.*?)</${tag}>`, 'gu'))].map(match => match[1])
-  const text = html => html.replaceAll(/<span class="sr-only">[^<]*<\/span>/gu, '').replaceAll(/<[^>]+>/gu, '')
+  // A mark's visible text: the runs between its tags, less the words said only to assistive technology.
+  const text = html =>
+    [...`${html}<`.matchAll(/>([^<]+)</gu)]
+      .map(match => match[1])
+      .filter(run => !/^(?:Removed|Added): $/u.test(run))
+      .join('')
   assert.deepEqual(marked('del').map(text), ['−push', 'paths', 'crates/**', 'Cargo.toml', 'tags', 'v*'])
   assert.deepEqual(marked('ins').map(text), ['+release', 'types', 'published'])
   // Only the events carry a sign: their filters are drawn as their content, not as changes of their own.

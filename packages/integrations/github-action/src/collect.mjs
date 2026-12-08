@@ -9,7 +9,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {artifactManifest, cliArguments, eventSubject, splitBatch} from './lib.mjs'
+import {artifactManifest, cliArguments, eventSubject, repositoryRoot, splitBatch} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
 const environment = process.env
@@ -83,9 +83,11 @@ for (const projection of manifest.projections) {
     extractions.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.path), 'utf8')))
   }
 }
-// Evidence paths are repository-relative, and only one naming a file in the checkout is an annotation's target.
-const checkout = environment.GITHUB_WORKSPACE || repo
-const isFile = file => statSync(path.join(checkout, ...file.split('/')), {throwIfNoEntry: false})?.isFile() === true
+// Evidence paths are relative to the repository the job checked out (an annotation's path is too), so whether one
+// names a file is asked of that repository's root: the nearest directory holding `.git` at or above the working
+// directory, which may be a project inside it or a checkout outside the workspace's root.
+const repository = repositoryRoot(repo)
+const isFile = file => statSync(path.join(repository, ...file.split('/')), {throwIfNoEntry: false})?.isFile() === true
 for (const line of verificationAnnotations(manifest, verifications, {extractions, isFile})) console.log(line)
 output('directory', directory)
 output('verification-failed', failedVerifications(manifest))

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -1254,6 +1254,25 @@ test('a violation is annotated on the code its evidence cites, so it shows in th
   ])
   // Without the extraction, every violation stays on the rules file.
   assert.ok(verificationAnnotations(manifest, verifications).every(line => line.startsWith(`::error ${rules},`)))
+})
+
+test('evidence is looked up in the repository the working directory is in, wherever it was checked out', async () => {
+  const {repositoryRoot} = await import('../src/lib.mjs')
+  const workspace = mkdtempSync(path.join(tmpdir(), 'projections-root-'))
+  try {
+    const checkout = path.join(workspace, 'checkout')
+    mkdirSync(path.join(checkout, '.git'), {recursive: true})
+    mkdirSync(path.join(checkout, 'service'), {recursive: true})
+    assert.equal(repositoryRoot(path.join(checkout, 'service')), checkout)
+    assert.equal(repositoryRoot(checkout), checkout)
+    // A worktree or submodule has a `.git` file.
+    const linked = path.join(workspace, 'linked')
+    mkdirSync(linked)
+    writeFileSync(path.join(linked, '.git'), 'gitdir: elsewhere\n')
+    assert.equal(repositoryRoot(linked), linked)
+  } finally {
+    rmSync(workspace, {recursive: true, force: true})
+  }
 })
 
 test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {

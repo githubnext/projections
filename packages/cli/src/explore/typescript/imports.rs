@@ -380,7 +380,12 @@ pub(super) fn needed(
         let Some((name, package)) = dependencies.get_key_value(name) else {
             continue;
         };
-        let mapped = || config.mapped(specifier).iter().any(|file| listed.contains(file.as_str()));
+        let mapped = || {
+            config
+                .mapped(specifier)
+                .iter()
+                .any(|file| listed.contains(file.as_str()) && reader.accepts_mapped(file))
+        };
         if needed.contains_key(name) || mapped() {
             continue;
         }

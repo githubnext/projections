@@ -20,6 +20,9 @@ pub(in crate::explore) enum Reader {
     Node(Mode),
 }
 
+/// Declaration files, which the compiler reads and Node never loads.
+const DECLARATIONS: [&str; 3] = [".d.ts", ".d.mts", ".d.cts"];
+
 /// JavaScript sources the loader runs.
 const JAVASCRIPT: [&str; 4] = [".js", ".mjs", ".cjs", ".jsx"];
 
@@ -34,13 +37,20 @@ impl Reader {
         self == Reader::Compiler
     }
 
+    /// Whether a committed `file` that tsconfig `paths` map an import to stands in for the package: for the compiler any
+    /// source or declaration, for Node, whose loader falls back to the package when the compiler resolves only
+    /// declarations, a source it can load.
+    pub(super) fn accepts_mapped(self, file: &str) -> bool {
+        self == Reader::Compiler || !DECLARATIONS.iter().any(|extension| file.ends_with(extension))
+    }
+
     /// Whether it reads the source `file`: the compiler TypeScript, Node JavaScript too but never declarations.
     pub(in crate::explore) fn reads(self, file: &str) -> bool {
         match self {
             Reader::Compiler => tsconfig::source(file),
             Reader::Node(_) => {
                 (tsconfig::source(file) || JAVASCRIPT.iter().any(|extension| file.ends_with(extension)))
-                    && ![".d.ts", ".d.mts", ".d.cts"].iter().any(|extension| file.ends_with(extension))
+                    && !DECLARATIONS.iter().any(|extension| file.ends_with(extension))
             }
         }
     }
@@ -86,6 +96,9 @@ mod tests {
         assert!(!Reader::Node(Mode::Import).reads("src/types.d.ts"));
         assert!(Reader::Node(Mode::Import).reads("src/app.module.ts"));
         assert!(Reader::Node(Mode::Import).reads("src/legacy/service.mjs"));
+        assert!(Reader::Compiler.accepts_mapped("packages/sdk/index.d.ts"));
+        assert!(!Reader::Node(Mode::Require).accepts_mapped("packages/sdk/index.d.ts"));
+        assert!(Reader::Node(Mode::Require).accepts_mapped("packages/sdk/src/index.ts"));
         assert!(!Reader::Compiler.reads("src/legacy/service.mjs"));
         assert_eq!(Mode::Require.of_file("src/root.module.mts"), Mode::Import);
         assert_eq!(Mode::Import.of_file("src/legacy.cjs"), Mode::Require);

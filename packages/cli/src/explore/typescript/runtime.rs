@@ -56,6 +56,9 @@ const ALWAYS: [&str; 4] = ["node", "node-addons", "module-sync", "default"];
 /// directory's index.
 const PROBES: [&str; 6] = [".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
 
+/// The files Node falls back to at a package's root when `main` names none, or there is no `main`.
+const ROOT_INDEXES: [&str; 3] = ["index.js", "index.json", "index.node"];
+
 /// A package's run-time entry points: its `exports` subpaths (`.`, `./feature`, `./features/*`) with what each maps
 /// to, or, without `exports`, its directory and `main`.
 pub(super) enum Runtime {
@@ -78,7 +81,8 @@ impl Runtime {
             return Runtime::Legacy { directory, main: None };
         };
         match manifest.exports {
-            Ordered::Missing => Runtime::Legacy {
+            // Node treats `"exports": null` as no `exports` at all.
+            Ordered::Missing | Ordered::Null => Runtime::Legacy {
                 directory,
                 main: manifest.main,
             },
@@ -107,16 +111,21 @@ impl Runtime {
                     .collect()
             }
             Runtime::Legacy { directory, main } => {
-                let relative = match subpath {
-                    "." => main.as_deref().unwrap_or("index.js"),
-                    deeper => deeper,
+                let probed = |relative: &str| -> Vec<String> {
+                    join(directory, relative)
+                        .map(|path| {
+                            std::iter::once(path.clone())
+                                .chain(PROBES.iter().map(|probe| format!("{path}{probe}")))
+                                .collect()
+                        })
+                        .unwrap_or_default()
                 };
-                let Some(path) = join(directory, relative) else {
-                    return Vec::new();
-                };
-                std::iter::once(path.clone())
-                    .chain(PROBES.iter().map(|probe| format!("{path}{probe}")))
-                    .collect()
+                let indexes = ROOT_INDEXES.iter().filter_map(|index| join(directory, index));
+                match (subpath, main) {
+                    (".", Some(main)) => probed(main).into_iter().chain(indexes).collect(),
+                    (".", None) => indexes.collect(),
+                    (deeper, _) => probed(deeper),
+                }
             }
         }
     }
@@ -229,11 +238,14 @@ mod tests {
                 .collect()
         };
         let legacy = Runtime::read(br#"{"main": "dist", "types": "index.d.ts"}"#, "native");
-        assert_eq!(legacy.targets(".", Mode::Require), probed("native/dist"));
+        let indexes = ["native/index.js", "native/index.json", "native/index.node"].map(str::to_owned);
+        // A `main` that names no file falls back to the root's index.
+        let main: Vec<String> = probed("native/dist").into_iter().chain(indexes.clone()).collect();
+        assert_eq!(legacy.targets(".", Mode::Require), main);
         assert_eq!(legacy.targets("./dist/client.js", Mode::Require), probed("native/dist/client.js"));
-        assert_eq!(
-            Runtime::read(br#"{"name": "plain"}"#, "plain").targets(".", Mode::Import),
-            probed("plain/index.js")
-        );
+        assert_eq!(Runtime::read(br#"{"name": "plain"}"#, "native").targets(".", Mode::Import), indexes);
+        // `"exports": null` is no `exports`.
+        let null = Runtime::read(br#"{"main": "dist", "exports": null}"#, "native");
+        assert_eq!(null.targets(".", Mode::Require), main);
     }
 }

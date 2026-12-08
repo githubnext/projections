@@ -20,21 +20,25 @@ pub(super) fn unbuilt(
     matched: &[(&str, &String)],
     inputs: Option<&Value>,
 ) -> Vec<Value> {
+    let root = root_module(project, files, entry, matched, inputs);
     let tsconfig = inputs
         .and_then(|inputs| inputs["tsconfig"].as_str())
         .map(str::to_owned)
-        .or_else(|| nearest_tsconfig(files, &root_module_directory(project, files, entry, matched, inputs)));
+        .or_else(|| nearest_tsconfig(files, root.as_deref().map_or("", directory)));
     // A root module `inputs.module` names loads; only a bootstrap file doesn't.
     let bootstrap = entry.filter(|_| module(inputs).is_none());
     // What the loader loads, each source in its own module system.
     let package = mode(project, application);
     let mut imports: Vec<(Reader, Vec<String>)> = [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into();
-    for file in files
+    // Every committed source, vendored and generated ones too, the root module first so others never crowd it out.
+    let sources = root
         .iter()
+        .chain(tracked.iter().filter(|file| Some(*file) != root.as_ref()))
         .filter(|file| application.is_empty() || file.starts_with(&format!("{application}/")))
+        .filter(|file| !file.split('/').any(|segment| segment == INSTALLED))
         .filter(|file| loads(file, bootstrap) && Reader::Node(package).reads(file))
-        .take(MOST_READ)
-    {
+        .take(MOST_READ);
+    for file in sources {
         let Ok(text) = std::fs::read_to_string(project.join(file)) else {
             continue;
         };
@@ -48,6 +52,9 @@ pub(super) fn unbuilt(
 
 /// Sources read for their imports at most.
 const MOST_READ: usize = 2_000;
+
+/// The directory installed packages are in, whose sources are none of the application's.
+const INSTALLED: &str = "node_modules";
 
 /// The module system the application's package loads as, from its `package.json`; CommonJS when it can't be read.
 fn mode(project: &Path, application: &str) -> Mode {
@@ -89,26 +96,24 @@ static FACTORY: LazyLock<Option<regex::Regex>> = LazyLock::new(|| {
 static RELATIVE_IMPORT: LazyLock<Option<regex::Regex>> =
     LazyLock::new(|| regex::Regex::new(r#"import\s+([^;]*?)\s*from\s*['"](\.{1,2}/[^'"\n]+)['"]"#).ok());
 
-/// The directory of the application's root module, whose nearest tsconfig the loader reads by default: the file
-/// `inputs.module` names, else the detected module (among `matched`) the bootstrap file `entry` imports, by a relative
-/// path, the class it passes to `NestFactory` from (else the first it imports), else the bootstrap file's own
-/// directory. An import through a `paths` alias isn't followed.
-fn root_module_directory(
+/// The application's root module file, whose nearest tsconfig the loader reads by default: the file `inputs.module`
+/// names, else the detected module (among `matched`) the bootstrap file `entry` imports, by a relative path, the class
+/// it passes to `NestFactory` from (else the first it imports), else the bootstrap file itself. An import through a
+/// `paths` alias isn't followed.
+fn root_module(
     project: &Path,
     files: &[String],
     entry: Option<&str>,
     matched: &[(&str, &String)],
     inputs: Option<&Value>,
-) -> String {
+) -> Option<String> {
     if let Some(module) = module(inputs) {
-        return directory(module).to_owned();
+        return Some(module.to_owned());
     }
-    let Some(entry) = entry else {
-        return String::new();
-    };
-    // An unreadable bootstrap file names no root module: its own directory stands in.
+    let entry = entry?;
+    // An unreadable bootstrap file names no root module: it stands in.
     let Ok(text) = std::fs::read_to_string(project.join(entry)) else {
-        return directory(entry).to_owned();
+        return Some(entry.to_owned());
     };
     let class = FACTORY
         .as_ref()
@@ -146,7 +151,7 @@ fn root_module_directory(
                 .find_map(|(_, specifier)| module(specifier))
         })
         .or_else(|| imports.iter().find_map(|(_, specifier)| module(specifier)));
-    directory(root.unwrap_or(entry)).to_owned()
+    Some(root.unwrap_or(entry).to_owned())
 }
 
 /// The tsconfig the extractor reads when no `inputs.tsconfig` names one: the nearest `tsconfig.json` among `files` in
@@ -194,21 +199,20 @@ mod tests {
         .map(str::to_owned)
         .into();
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[3]), ("**/*.module.ts", &files[1])];
-        let found = root_module_directory(root.path(), &files, Some("server/src/main.ts"), &matched, None);
-        assert_eq!(found, "server/src/app");
-        assert_eq!(nearest_tsconfig(&files, &found).as_deref(), Some("server/src/app/tsconfig.json"));
-        // `inputs.module` names it, and without either the bootstrap file's directory stands in.
-        let inputs = json!({"module": "server/lib/root.module.ts#Root"});
+        let found = root_module(root.path(), &files, Some("server/src/main.ts"), &matched, None).unwrap();
+        assert_eq!(found, "server/src/app/app.module.ts");
         assert_eq!(
-            root_module_directory(root.path(), &files, None, &matched, Some(&inputs)),
-            "server/lib"
+            nearest_tsconfig(&files, directory(&found)).as_deref(),
+            Some("server/src/app/tsconfig.json")
         );
+        // `inputs.module` names it, and without either the bootstrap file stands in.
+        let inputs = json!({"module": "server/lib/root.module.ts#Root"});
+        let named = root_module(root.path(), &files, None, &matched, Some(&inputs));
+        assert_eq!(named.as_deref(), Some("server/lib/root.module.ts"));
         assert_eq!(nearest_tsconfig(&files, "server/lib").as_deref(), Some("server/tsconfig.json"));
         write("server/src/main.ts", "import {AppModule} from '@app/app.module'\n");
-        assert_eq!(
-            root_module_directory(root.path(), &files, Some("server/src/main.ts"), &matched, None),
-            "server/src"
-        );
+        let aliased = root_module(root.path(), &files, Some("server/src/main.ts"), &matched, None);
+        assert_eq!(aliased.as_deref(), Some("server/src/main.ts"));
     }
 
     #[test]
@@ -237,6 +241,67 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         // The same file as a bootstrap file is read for its root module, not loaded.
         assert!(unbuilt(root.path(), &files, &files, "server", entry, &[], None).is_empty());
+    }
+
+    #[test]
+    fn the_root_module_and_vendored_sources_are_scanned_first_and_too() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("packages/sdk/package.json", r#"{"name": "@acme/sdk", "main": "dist/index.js"}"#);
+        write("packages/shim/package.json", r#"{"name": "@acme/shim", "main": "dist/index.js"}"#);
+        write(
+            "server/package.json",
+            r#"{"name": "server", "dependencies": {"@acme/sdk": "workspace:*", "@acme/shim": "workspace:*"}}"#,
+        );
+        write(
+            "server/src/zapp.module.ts",
+            "import {sdk} from '@acme/sdk'\nexport class AppModule {}\n",
+        );
+        write("server/src/vendor/shim.js", "require('@acme/shim')\n");
+        // More sources sorting before the root module than are read.
+        let mut tracked: Vec<String> = (0..MOST_READ).map(|index| format!("server/src/a/{index:04}.ts")).collect();
+        tracked.extend(
+            [
+                "packages/sdk/package.json",
+                "packages/shim/package.json",
+                "server/package.json",
+                "server/src/vendor/shim.js",
+                "server/src/zapp.module.ts",
+            ]
+            .map(str::to_owned),
+        );
+        // Detection's listing leaves vendored files out; the loader doesn't.
+        let files: Vec<String> = tracked.iter().filter(|file| !file.contains("/vendor/")).cloned().collect();
+        let inputs = json!({"module": "server/src/zapp.module.ts#AppModule"});
+        let found = unbuilt(
+            root.path(),
+            &files,
+            &tracked,
+            "server",
+            Some("server/src/zapp.module.ts"),
+            &[],
+            Some(&inputs),
+        );
+        let messages: Vec<&str> = found.iter().map(|need| need["message"].as_str().unwrap()).collect();
+        assert!(
+            messages.iter().any(|message| message.starts_with("its sources import @acme/sdk")),
+            "{messages:?}"
+        );
+        tracked.retain(|file| !file.starts_with("server/src/a/"));
+        let found = unbuilt(
+            root.path(),
+            &files,
+            &tracked,
+            "server",
+            Some("server/src/zapp.module.ts"),
+            &[],
+            Some(&inputs),
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
     }
 
     #[test]

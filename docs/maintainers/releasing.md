@@ -36,7 +36,10 @@ they stay `private` (`publish = false` for Rust crates) at `0.0.0`, while
 depending on `packages/` at the release version. The repository root's
 `package.json` isn't a published package and stays at `0.0.0` too. The GitHub
 Action has no separate version — `uses: githubnext/projections@v0.1.0` (or
-`@v0`) _is_ its version, and it installs the matching CLI release.
+`@v0`) _is_ its version, and it installs the matching CLI release. Likewise the
+Go extractor SDK (`packages/extractors/sdk-go`): a Go module has no version in
+its `go.mod`, only the tag `packages/extractors/sdk-go/v0.1.0`, which the
+release creates (see [Cutting a release](#cutting-a-release)).
 
 Note that the release version is separate from the protocol and schema versions.
 Those are [contracts](../contracts.md#versioning-and-publishing) with their own
@@ -166,7 +169,11 @@ first release:
   `v*` excluding `v*.*` (for major-version tags like `v0`) that blocks creation,
   updates, and deletion except via a deploy key — GitHub doesn't allow the
   Actions app as a bypass actor here, so the workflow token can't move major
-  tags on its own.
+  tags on its own. A third ruleset, "Go SDK module tags are immutable"
+  (29030171), targets `refs/tags/packages/extractors/sdk-go/v*` and blocks
+  updates and deletion but not creation, which the release workflow's token
+  does, so a Go module version, once the checksum database records it, can't
+  change.
 - **Deploy key:** add a write-enabled deploy key (for instance, "Release: move
   major version tag") as the bypass for the major-tag ruleset. Store its private
   key as the `MAJOR_TAG_DEPLOY_KEY` secret in the **`major-tag` environment**,
@@ -227,16 +234,29 @@ first release:
 4. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
-   ([npm publishing](npm-publishing.md)), and — for stable releases — advance
-   the major-version tag (`v0`) that `uses: githubnext/projections@v0` tracks.
-   That last step runs in `move-major-tag.yml` inside the `major-tag`
-   environment, pushing over SSH with the deploy key. It never moves the tag
-   backward or onto a prerelease, and creates it if it doesn't exist yet. If you
-   ever need to re-run it for a release, invoke:
+   ([npm publishing](npm-publishing.md)), tag the Go extractor SDK, and — for
+   stable releases — advance the major-version tag (`v0`) that
+   `uses: githubnext/projections@v0` tracks.
+
+   Go versions a module in a subdirectory by tags prefixed with its directory,
+   so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the
+   release's commit, for prereleases too (Go orders them below the release, and
+   `@latest` skips them). It creates the tag through the API with the workflow
+   token, which starts no workflow, so the tag can't start a release of its own;
+   never push one by hand, which would. It then asks `proxy.golang.org` for the
+   version, recording it in the checksum database. It never moves an existing
+   tag; to run it again for a release, invoke:
+   `gh workflow run tag-go-module.yml --ref v0.2.0 -f tag=v0.2.0`.
+
+   Moving the major-version tag runs in `move-major-tag.yml` inside the
+   `major-tag` environment, pushing over SSH with the deploy key. It never moves
+   the tag backward or onto a prerelease, and creates it if it doesn't exist
+   yet. If you ever need to re-run it for a release, invoke:
    `gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0`.
 
 Prerelease tags like `v0.2.0-beta.1` publish as GitHub prereleases under npm's
-`next` tag and leave `v0` untouched.
+`next` tag, tag the Go module `packages/extractors/sdk-go/v0.2.0-beta.1`, and
+leave `v0` untouched.
 
 ## Recovering a failed release
 

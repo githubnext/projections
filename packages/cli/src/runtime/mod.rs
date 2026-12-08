@@ -28,6 +28,7 @@ mod portable;
 pub(crate) mod process;
 mod revision;
 pub mod sizes;
+mod stale_outputs;
 mod temporary;
 mod unprepared;
 mod upstream;

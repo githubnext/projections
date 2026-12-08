@@ -32,6 +32,7 @@ use crate::headless::{self, Host};
 use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod drawn;
 mod height;
 mod hugging;
 mod page;
@@ -41,6 +42,7 @@ mod settings;
 mod subjects;
 mod width;
 
+pub use drawn::{Drawn, measure_with};
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
@@ -242,6 +244,8 @@ const UNSETTLED: &str = "The renderer kept changing after it acknowledged painti
 
 struct Prepared {
     capture: Capture,
+    /// Whether the document's custom renderer was withheld, so the page draws with the built-in one for its schema.
+    withheld: bool,
     /// The service the capture's page reads, closed once it is captured.
     host: Arc<Host>,
     notices: Vec<String>,
@@ -251,6 +255,7 @@ struct Prepared {
 async fn prepare(request: Request) -> Result<Prepared> {
     validate(&request)?;
     let mut notices = Vec::new();
+    let mut withheld = false;
     let mut parameters = format!(
         "?view=snapshot{}{}",
         query("theme", request.theme.name()),
@@ -292,11 +297,10 @@ async fn prepare(request: Request) -> Result<Prepared> {
             .await?
             .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
         parameters += &query("definition", &found.revision);
-        if let Some(withheld) = found.withheld {
+        if let Some(reason) = found.withheld {
+            withheld = true;
             parameters += "&withheld=1";
-            notices.push(format!(
-                "{withheld}; the snapshot uses the built-in renderer for its schema instead"
-            ));
+            notices.push(format!("{reason}; the snapshot uses the built-in renderer for its schema instead"));
         }
     }
     let host = Arc::new(
@@ -339,6 +343,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     };
     Ok(Prepared {
         capture: options,
+        withheld,
         host,
         notices,
     })

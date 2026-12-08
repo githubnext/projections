@@ -1,5 +1,6 @@
 use super::{
-    bookmarks::{self, BOOKMARKS, MAX_CHANGED_ITEMS, RENDERER_FILTER_IDS, RENDERER_STEPS, bookmark_id, highlights},
+    bookmarks::{self, BOOKMARKS, bookmark_id, highlights},
+    legibility::{Drawn, MAX_DRAWN_PER_PROJECTION, MAX_READABLE_CHANGES, Measure, RENDERER_FILTER_IDS, RENDERER_STEPS},
     *,
 };
 use crate::sweep;
@@ -30,6 +31,7 @@ fn adopting_previews_writes_and_never_replaces() {
         projection: "files".to_owned(),
         change: change("abc", Some(4)),
         changes: 3,
+        drawn: None,
     }];
     let preview = adopt(root.path(), &candidates, &ids, &highlights, None, true).unwrap();
     assert_eq!(preview["written"], false);
@@ -92,6 +94,7 @@ fn bookmarking_keeps_an_existing_files_layout() {
         projection: "files".to_owned(),
         change: change("abc", None),
         changes: 1,
+        drawn: None,
     }];
     adopt(root.path(), &candidates, &["files".to_owned()], &highlights, None, false).unwrap();
     let text = std::fs::read_to_string(root.path().join(BOOKMARKS)).unwrap();
@@ -111,7 +114,7 @@ fn highlights_are_the_most_changed() {
         json!({"projection": "p", "before": "c0", "after": "c", "status": "unchanged", "changes": 0}),
         json!({"projection": "q", "before": "c0", "after": "c", "status": "changed", "changes": 9}),
     ];
-    let found = highlights("p", &changes, &cells, 3);
+    let found = highlights("p", &changes, &cells, 3, &mut bookmarks::unmeasured);
     assert!(found.skipped.is_empty());
     let found = found.found;
     assert_eq!(
@@ -125,7 +128,7 @@ fn highlights_are_the_most_changed() {
         .iter()
         .map(|after| json!({"projection": "p", "before": format!("{after}0"), "after": after, "status": "changed", "changes": 2}))
         .collect();
-    let found = highlights("p", &changes, &cells, 3).found;
+    let found = highlights("p", &changes, &cells, 3, &mut bookmarks::unmeasured).found;
     assert_eq!(
         found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
         ["d", "e", "f"]
@@ -140,7 +143,7 @@ fn a_change_that_added_or_removed_the_subject_is_highlighted_last() {
         json!({"projection": "p", "before": "b0", "after": "b", "status": "changed", "changes": 2}),
         json!({"projection": "p", "before": "c0", "after": "c", "status": "changed", "changes": 3}),
     ];
-    let found = highlights("p", &changes, &cells, 3).found;
+    let found = highlights("p", &changes, &cells, 3, &mut bookmarks::unmeasured).found;
     assert_eq!(
         found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
         ["c", "b", "a"]
@@ -158,7 +161,7 @@ fn a_projection_without_bookmarks_says_why_and_never_calls_a_failure_no_change()
     };
     let span = "the 4 changes sampled";
     let note = |cells: &[Value]| {
-        let found = highlights("p", &changes, cells, 3);
+        let found = highlights("p", &changes, cells, 3, &mut bookmarks::unmeasured);
         bookmarks::unbookmarked("p", span, changes.len(), &cells.iter().collect::<Vec<_>>(), &found)
     };
     // Some failed, the rest unchanged: the failures are counted, with their reason, not called no change.
@@ -201,12 +204,12 @@ fn highlights_pass_over_changes_too_large_to_read() {
     };
     let cells = vec![
         cell("a", 5, 2, 40),
-        cell("b", MAX_CHANGED_ITEMS + 1, 2, 400),
+        cell("b", MAX_READABLE_CHANGES + 1, 2, 400),
         cell("c", 150, RENDERER_STEPS + 1, 300),
         cell("d", 120, 3, RENDERER_FILTER_IDS + 1),
-        cell("e", MAX_CHANGED_ITEMS, 4, 900),
+        cell("e", MAX_READABLE_CHANGES, 4, 900),
     ];
-    let found = highlights("p", &changes, &cells, 2);
+    let found = highlights("p", &changes, &cells, 2, &mut bookmarks::unmeasured);
     // The most-changed readable changes, the oversized ones above them passed over.
     assert_eq!(
         found
@@ -225,12 +228,12 @@ fn highlights_pass_over_changes_too_large_to_read() {
         [("b", "changes"), ("c", "steps"), ("d", "items")]
     );
     assert_eq!(skipped[0]["projection"], "p");
-    assert_eq!(skipped[0]["changes"], MAX_CHANGED_ITEMS + 1);
+    assert_eq!(skipped[0]["changes"], MAX_READABLE_CHANGES + 1);
     assert_eq!(
         skipped[0]["message"],
         format!(
-            "it changed {} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows",
-            MAX_CHANGED_ITEMS + 1
+            "it changed {} items, more than the {MAX_READABLE_CHANGES} a readable picture shows",
+            MAX_READABLE_CHANGES + 1
         )
     );
     assert!(
@@ -240,44 +243,185 @@ fn highlights_pass_over_changes_too_large_to_read() {
     );
 
     // Only the changes ranked above the last bookmark are reported; one bookmark needs only the first readable change.
-    let found = highlights("p", &changes, &cells[..2], 1);
+    let found = highlights("p", &changes, &cells[..2], 1, &mut bookmarks::unmeasured);
     assert_eq!(found.found.len(), 1);
     assert_eq!(found.skipped.len(), 1);
     // A change with nothing readable reports what it skipped and bookmarks nothing.
-    let found = highlights("p", &changes, &cells[1..2], 3);
+    let found = highlights("p", &changes, &cells[1..2], 3, &mut bookmarks::unmeasured);
     assert!(found.found.is_empty());
     assert_eq!(found.skipped[0].reason, "changes");
 }
 
+/// A dependency projection's changes as a lockfile-heavy repository has them: every change moves hundreds of
+/// transitive packages, which its renderer folds into the cards of the few packages that pull them in.
+fn lockfile_changes() -> (Vec<sweep::Change>, Vec<Value>) {
+    let changes: Vec<_> = ["a", "b", "c", "d"].iter().map(|after| change(after, None)).collect();
+    let cells = [("a", 612), ("b", 480), ("c", 350), ("d", 9)]
+        .iter()
+        .map(|(after, changed)| {
+            json!({"projection": "deps", "before": format!("{after}0"), "after": after, "status": "changed",
+                "changes": changed, "steps": 4, "items": 2400})
+        })
+        .collect();
+    (changes, cells)
+}
+
 #[test]
-fn bookmark_limits_are_the_renderer_sdks() {
-    let frame = include_str!("../../../renderers/sdk/src/protocol/frame.ts");
-    let limit = |name: &str| {
-        let line = frame
-            .lines()
-            .find(|line| line.trim_start().starts_with(&format!("{name}: ")))
-            .unwrap_or_else(|| panic!("rendererLimits.{name} is in frame.ts"));
-        line.split(':')
-            .nth(1)
-            .unwrap()
-            .trim()
-            .trim_end_matches(',')
-            .replace('_', "")
-            .parse::<u64>()
-            .unwrap()
+fn changes_are_bookmarked_by_what_their_pictures_draw() {
+    let (changes, cells) = lockfile_changes();
+    // Without drawing them, only the small change is readable.
+    let found = highlights("deps", &changes, &cells, 3, &mut bookmarks::unmeasured);
+    assert_eq!(
+        found.found.iter().map(|found| found.change.after.as_str()).collect::<Vec<_>>(),
+        ["d"]
+    );
+    assert_eq!(found.skipped.len(), 3);
+
+    // Drawn, the renderer folds each into a few dozen cards: the most-changed are bookmarked, as they were ranked.
+    let mut drawn = Vec::new();
+    let mut draw = |cell: &Value| {
+        drawn.push(cell["after"].as_str().unwrap().to_owned());
+        let changed = cell["changes"].as_u64().unwrap();
+        Measure::Drawn(Drawn {
+            items: 40 + changed / 20,
+            changes: changed / 30,
+        })
     };
-    assert_eq!(limit("steps"), RENDERER_STEPS);
-    assert_eq!(limit("filterIds"), RENDERER_FILTER_IDS);
+    let found = highlights("deps", &changes, &cells, 3, &mut draw);
+    assert_eq!(
+        found.found.iter().map(|found| found.change.after.as_str()).collect::<Vec<_>>(),
+        ["a", "b", "c"]
+    );
+    assert!(found.skipped.is_empty());
+    assert_eq!(found.found[0].drawn, Some(Drawn { items: 70, changes: 20 }));
+    // Only the changes too large by their changed items are drawn, and none past the last bookmark.
+    assert_eq!(drawn, ["a", "b", "c"]);
+
+    // A bookmark says what its picture draws.
+    let root = tempfile::tempdir().unwrap();
+    let result = adopt(
+        root.path(),
+        &[candidate("deps", "workspace-dependencies")],
+        &["deps".to_owned()],
+        &found.found,
+        None,
+        true,
+    )
+    .unwrap();
+    assert_eq!(result["bookmarked"][0]["drawn"], json!({"items": 70, "changes": 20}));
+}
+
+#[test]
+fn a_picture_drawing_too_many_changes_or_a_renderer_that_doesn_t_say_is_judged_as_before() {
+    let (changes, cells) = lockfile_changes();
+    let mut draw = |cell: &Value| match cell["after"].as_str().unwrap() {
+        "a" => Measure::Drawn(Drawn { items: 900, changes: 450 }),
+        "b" => Measure::Unreported,
+        _ => Measure::Drawn(Drawn { items: 30, changes: 8 }),
+    };
+    let found = highlights("deps", &changes, &cells, 2, &mut draw);
+    assert_eq!(
+        found.found.iter().map(|found| found.change.after.as_str()).collect::<Vec<_>>(),
+        ["c", "d"]
+    );
+    let skipped: Vec<Value> = found.skipped.iter().map(bookmarks::Skipped::json).collect();
+    assert_eq!(skipped[0]["reason"], "changes");
+    assert_eq!(skipped[0]["drawn"], json!({"items": 900, "changes": 450}));
+    assert_eq!(
+        skipped[0]["message"],
+        "its picture draws 450 changes (of 612 changed items), more than the 200 a readable picture shows"
+    );
+    assert!(skipped[1].get("drawn").is_none());
+    assert!(
+        skipped[1]["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("its renderer doesn't say how many its picture draws"),
+        "{}",
+        skipped[1]["message"]
+    );
+}
+
+#[test]
+fn at_most_a_few_changes_are_drawn_per_projection() {
+    let changes: Vec<_> = (0..20).map(|index| change(&format!("c{index}"), None)).collect();
+    let cells: Vec<Value> = changes
+        .iter()
+        .map(|change| {
+            json!({"projection": "deps", "before": change.before, "after": change.after, "status": "changed",
+                "changes": MAX_READABLE_CHANGES + 1})
+        })
+        .collect();
+    let mut drawings = 0;
+    let found = highlights("deps", &changes, &cells, 20, &mut |_| {
+        drawings += 1;
+        Measure::Drawn(Drawn { items: 900, changes: 450 })
+    });
+    assert_eq!(drawings, MAX_DRAWN_PER_PROJECTION);
+    // The rest are judged by the items they changed.
+    assert_eq!(
+        found.skipped.iter().filter(|skipped| skipped.drawn.is_some()).count(),
+        MAX_DRAWN_PER_PROJECTION
+    );
+    assert_eq!(found.skipped.len(), 20);
+}
+
+#[test]
+fn adopt_holds_one_comparison_at_a_time_however_many_changes_it_draws() {
+    use super::drawing::on_demand;
+    use std::sync::{Arc, Weak};
+    // Twenty changes each too large by its changed items, as a lockfile-heavy history has them.
+    let changes: Vec<_> = (0..20).map(|index| change(&format!("c{index}"), None)).collect();
+    let cells: Vec<Value> = changes
+        .iter()
+        .map(|change| {
+            json!({"projection": "deps", "before": change.before, "after": change.after, "status": "changed",
+                "changes": MAX_READABLE_CHANGES * 3})
+        })
+        .collect();
+    let compared = std::cell::RefCell::new(Vec::<Weak<Value>>::new());
+    let alive = || compared.borrow().iter().filter(|comparison| comparison.strong_count() > 0).count();
+    let mut most = 0;
+    let found = highlights("deps", &changes, &cells, 20, &mut |cell| {
+        on_demand(
+            cell,
+            &changes,
+            |change| {
+                // Each comparison is made only now, from the change.
+                let comparison = Arc::new(json!({"comparison": {"changes": [change.after]}}));
+                compared.borrow_mut().push(Arc::downgrade(&comparison));
+                Some(comparison)
+            },
+            |_| {
+                most = most.max(alive());
+                Measure::Drawn(Drawn { items: 900, changes: 450 })
+            },
+        )
+    });
+    // Every change drawn was compared once, each dropped before the next was made, and none outlives adopting.
+    assert_eq!(compared.borrow().len(), MAX_DRAWN_PER_PROJECTION);
+    assert_eq!(most, 1);
+    assert_eq!(alive(), 0);
+    assert_eq!(found.skipped.len(), 20);
+    // A change not among those swept isn't compared at all.
+    let stray = json!({"projection": "deps", "before": "x0", "after": "x"});
+    let measure = on_demand(
+        &stray,
+        &changes,
+        |_| panic!("compared a change that wasn't swept"),
+        |_| unreachable!(),
+    );
+    assert_eq!(measure, Measure::Unmeasured);
 }
 
 #[test]
 fn skipped_changes_read_as_the_command_reports_them() {
     let changes = vec![change("a", Some(4)), change("b", None)];
     let cells = vec![
-        json!({"projection": "p", "before": "a0", "after": "a", "status": "changed", "changes": MAX_CHANGED_ITEMS + 1}),
+        json!({"projection": "p", "before": "a0", "after": "a", "status": "changed", "changes": MAX_READABLE_CHANGES + 1}),
         json!({"projection": "p", "before": "b0", "after": "b", "status": "changed", "changes": 1, "steps": RENDERER_STEPS + 1}),
     ];
-    let found = highlights("p", &changes, &cells, 1);
+    let found = highlights("p", &changes, &cells, 1, &mut bookmarks::unmeasured);
     let result = json!({"skipped": found.skipped.iter().map(bookmarks::Skipped::json).collect::<Vec<_>>()});
     let expected: String = found.skipped.iter().map(|skipped| format!("  {}\n", skipped.line())).collect();
     assert_eq!(skipped_text(&result), expected);

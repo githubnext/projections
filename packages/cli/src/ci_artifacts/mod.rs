@@ -2,16 +2,18 @@
 //! the same definition is reused, verified, instead of extracted again.
 //!
 //! Artifacts come from directories the user names (`--artifact DIR`) and,
-//! when downloading is enabled (`--ci`), from the repository's own successful
-//! GitHub Actions runs for the commit (for GitHub's merge commit of a pull
-//! request, its pull request's runs), fetched with `gh` into the per-user cache
+//! when downloading is enabled (`--ci`), from the repository's own completed
+//! GitHub Actions runs for the commit, whatever their conclusion (for GitHub's
+//! merge commit of a pull request, its pull request's runs), fetched with `gh`
+//! into the per-user cache
 //! (`artifacts/<repository>/<run>`). Every reused extraction is verified: its
 //! file's SHA-256 against the manifest, its own digest, a clean commit equal to
 //! the one asked for, the projection, and the definition digest.
 //!
 //! When CI has no extraction of a projection at a commit, [`Lookup::Missing`]
-//! says why (a run still in progress, one that failed, a projection the run
-//! didn't produce, another definition, or no run at all), so a consumer joining
+//! says why (a run still in progress, one that finished without publishing it,
+//! a projection the run didn't produce, another definition, or no run at all,
+//! as when a `paths` filter skipped it), so a consumer joining
 //! saved extractions can tell data that isn't produced yet from data that
 //! never will be.
 //!

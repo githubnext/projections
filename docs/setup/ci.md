@@ -174,6 +174,17 @@ steps ahead of the Projections step, or declare them as
 [prepare steps](../runner/environments.md) in
 `.github/projections/environment.json`.
 
+A `paths` filter on `pull_request` decides whether a pull request's merge commit
+has an extraction at all. GitHub starts no run when none of the pull request's
+changed files match (it looks at the whole pull request, not the latest push),
+so CI has nothing of that commit to compare, and
+[`projections compare --ci`](#when-ci-hasnt-projected-a-side) says no run of the
+workflow ran for it. A projection that reads only the commit's files is then
+extracted locally instead. A projection that reads [build output](#not-produced)
+can't be, so a pull request the filter skips has no comparison for it: leave
+`pull_request` unfiltered in the workflow that produces that output if every
+pull request should be comparable.
+
 ## What it projects
 
 The Action projects one commit: the one the job checked out. On a push that's
@@ -379,7 +390,10 @@ report.
 
 `projections compare --ci` reuses CI's extractions for both sides: it downloads
 each commit's `projections` artifact with `gh` from this repository's own
-successful Projections workflow runs and verifies it (see
+completed Projections workflow runs and verifies it. A run that failed after
+uploading it, because a
+[structural rule](../guides/structural-verification.md#enforce-it-in-ci) failed
+say, counts too: rules judge the extraction, they don't withhold it (see
 [CI artifacts as a source](../runner/caches.md#ci-artifacts-as-a-source)). For a
 push, compare the pushed commit with its parent:
 
@@ -418,10 +432,13 @@ in_progress, so it may not be produced yet. It was extracted here instead.",
 with one of these reasons:
 
 - A run for that commit is still queued or in progress.
-- The run finished without succeeding.
+- The run finished without publishing the artifact, by failing before the
+  Projections step, for example.
 - The run's artifact recorded the projection as not produced or failed, with its
   diagnostic.
 - The run projected it with another definition.
+- No run of the Projections workflow ran for that commit: its triggers, such as
+  a `paths` filter, skipped it.
 - No run of the Projections workflow has published an artifact for that commit.
 
 If the side can't be extracted locally either (its build output exists only in

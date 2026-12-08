@@ -422,6 +422,25 @@ export const AdoptNoteSchema = define(
   }),
 )
 
+/** What a change's picture draws, as its renderer reported it when adopt drew it (the renderer message `drawn`). */
+export const AdoptDrawnSchema = define(
+  'cli/adopt',
+  'drawn',
+  Closed(
+    {
+      items: annotated(Count, {
+        description:
+          'What the picture lays out to be read on its own (each card, row, group or band once, a fold counting as one), after its folds and the Changes scope.',
+      }),
+      changes: annotated(Count, {description: 'Of `items`, those drawn as a change.'}),
+    },
+    {
+      description:
+        'What the picture draws, as its renderer reported it when adopt drew the change to measure it. Absent when it was judged by its changed items instead: it changed few enough, its renderer does not say, or nothing could draw it.',
+    },
+  ),
+)
+
 /** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
 export const AdoptSkipSchema = define(
   'cli/adopt',
@@ -430,9 +449,10 @@ export const AdoptSkipSchema = define(
     projection: Identifier,
     change: SweepChangeSchema,
     changes: Count,
+    drawn: Type.Optional(AdoptDrawnSchema),
     reason: Type.Enum(['changes', 'steps', 'items'], {
       description:
-        'Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+        'Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.',
     }),
     message: Type.String(),
   }),
@@ -458,7 +478,9 @@ export const CliAdoptSchema = define(
       digest: annotated(Sha256Digest, {description: "The files' contents before, which a write must still find."}),
       written: Type.Boolean({description: '`false` for `--dry-run`.'}),
       adopted: Type.Array(Identifier),
-      bookmarked: Type.Array(Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema})),
+      bookmarked: Type.Array(
+        Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema, drawn: Type.Optional(AdoptDrawnSchema)}),
+      ),
       skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
       notes: Type.Array(AdoptNoteSchema),
     },

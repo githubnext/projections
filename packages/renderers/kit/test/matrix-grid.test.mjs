@@ -80,3 +80,12 @@ test('a single axis laid across is one row of cells under its values, its name b
   )
   assert.match(text, /Added: node 24/u)
 })
+
+test("a cell holding one of the renderer's labels lays it out alone; content mixing words and labels stays as it is", () => {
+  const label = text => createElement('span', {className: 'pk-label'}, text)
+  const only = grid({cell: () => ({content: label('x64')})})
+  assert.match(only, /<span class="pk-matrix-content pk-diff-text" data-label-only=""><span class="pk-label">x64<\/span>/u)
+  const mixed = grid({cell: () => ({content: createElement('span', null, label('Node'), ' ', label('20'))})})
+  assert.doesNotMatch(mixed, /data-label-only/u)
+  assert.doesNotMatch(grid({cell: () => ({content: 'node 22'})}), /data-label-only/u)
+})

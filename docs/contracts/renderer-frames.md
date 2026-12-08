@@ -116,6 +116,23 @@ handshake by sending `ready`.
   last, and an empty list says the renderer adds nothing. Kit renderers send it.
   A renderer that doesn't honor the Changes scope hides nothing, so it has no
   effect there.
+- `drawn` says how much the renderer draws now, for the document, `filter` and
+  options it was last sent: `items`, what it lays out to be read on its own
+  (each card, row, group or band once, a fold or summary that stands for many
+  items counting as one, and nothing folded away, outside the Changes scope or
+  past its own limits), and `changes`, how many of those it draws as a change
+  (in an added, removed or modified style, or presenting changes folded into
+  them), at most `items`. Both are non-negative integers. Relationships aren't
+  counted: they are read with what they join. Send it before the `rendered` that
+  acknowledges the paint it measures, so a host that reads it once a paint is
+  acknowledged reads that paint's; each report replaces the last, and a new
+  document clears it. It is how hosts and tools judge whether a picture can be
+  read: `projections adopt` bookmarks a change whose comparison changed hundreds
+  of items when its picture draws few enough changes. It is optional: kit
+  renderers drawn on the graph canvas send it (`useDrawnPart` reports another
+  kit component's part), and without it a host judges the comparison by its own
+  counts, its changed items. Hosts before it (Projections 0.3.6 and earlier)
+  drop it as an unknown message, so a renderer can send it to any host.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

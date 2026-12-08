@@ -118,11 +118,6 @@
   border-color: transparent;
   background: transparent;
 }
-/* A label holding a value change holds its two pills, each centring its own text. */
-.pk .pk-chip-label.pk-label:has(> .pk-value-change) {
-  text-box: none;
-  padding-block: 0;
-}
 /*
  * Removed: struck through and muted, painted or not, so removal never rests on color alone. Both fade with the
  * chip's emphasis, so a removed chip at an endpoint reads plain. A held pane (`data-pane`) shows only Before's chips

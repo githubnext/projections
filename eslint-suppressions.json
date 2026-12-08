@@ -3413,7 +3413,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 5
     },
     "no-nested-ternary": {
       "count": 5
@@ -5869,11 +5869,6 @@
   "packages/renderers/testing/src/measure/select-controls.ts": {
     "constants/no-bare-numbers": {
       "count": 3
-    }
-  },
-  "packages/renderers/testing/src/measure/separators.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/stage-insets.ts": {

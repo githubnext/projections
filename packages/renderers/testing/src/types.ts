@@ -474,6 +474,8 @@ export interface WordBreak {
   element: string
   /** The text either side of the break, the break marked `|`. */
   text: string
+  /** A separator on its value's last line but this many CSS pixels from its last character, rather than below it. */
+  apart?: number
 }
 
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */

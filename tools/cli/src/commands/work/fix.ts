@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {TOOLS} from '../../lib/gates.ts'
 import {generators} from '../../lib/generated.ts'
 import {unmet} from '../../lib/needs.ts'
+import {loadUnits} from '../../lib/packages.ts'
 import {tail} from '../../lib/problems.ts'
 import {git, run, type Command} from '../../lib/repo.ts'
 import {changeSet, split, UsageError} from './change-set.ts'
@@ -56,6 +57,15 @@ export function fixPlan(
       ? {name: 'cargo-fmt', commands: [], reason: 'no Rust changed'}
       : {name: 'cargo-fmt', commands: [{argv: ['cargo', 'fmt', '--all']}]},
   )
+  const goModules = loadUnits(root).filter(unit => unit.kinds.includes('go'))
+  const goTargets = scoped
+    ? goModules.filter(unit => files.some(path => path.startsWith(`${unit.path}/`) && path.endsWith('.go')))
+    : goModules
+  steps.push(
+    goTargets.length
+      ? {name: 'gofmt', commands: [{argv: ['gofmt', '-w', ...goTargets.map(unit => unit.path)]}]}
+      : {name: 'gofmt', commands: [], reason: scoped ? 'no Go module changed' : 'no Go module'},
+  )
   const regenerate = new Set(set?.affected.regenerate.map(generator => generator.name))
   for (const generator of generators) {
     const asked = only.includes(generator.name)
@@ -67,7 +77,7 @@ export function fixPlan(
         : {name: generator.name, commands: generator.generate},
     )
   }
-  const known = new Set(['format', 'cargo-fmt', ...generators.map(generator => generator.name)])
+  const known = new Set(['format', 'cargo-fmt', 'gofmt', ...generators.map(generator => generator.name)])
   const unknown = only.filter(name => !known.has(name))
   if (unknown.length) throw new UsageError(`Unknown fix ${unknown.join(', ')}`, `One of: ${[...known].join(', ')}`)
   return only.length ? steps.filter(step => only.includes(step.name)) : steps

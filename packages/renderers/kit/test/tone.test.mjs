@@ -33,11 +33,11 @@ test("a table row's cells carry each version's tone, so the reserved width holds
   assert.match(
     markup,
     // Each value as text that wraps between its words (`BreakableText`).
-    /<span class="pk-table-text"><span class="pk-breakable">write<\/span><\/span><span class="pk-table-reserve-other" aria-hidden="true"><span data-projections-tone="flag"><span class="pk-breakable">write<\/span><\/span>/u,
+    /<span class="pk-table-text pk-label"><span class="pk-breakable">write<\/span><\/span><span class="pk-table-reserve-other pk-label" aria-hidden="true"><span data-projections-tone="flag"><span class="pk-breakable">write<\/span><\/span>/u,
   )
   assert.match(
     markup,
-    /<span class="pk-table-text"><span data-projections-tone="quiet"><span class="pk-breakable">read<\/span><\/span><\/span>/u,
+    /<span class="pk-table-text pk-label"><span data-projections-tone="quiet"><span class="pk-breakable">read<\/span><\/span><\/span>/u,
   )
   assert.doesNotMatch(markup, /role="row"[^>]*data-projections-tone/u)
 })

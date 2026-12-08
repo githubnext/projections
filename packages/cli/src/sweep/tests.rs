@@ -2215,3 +2215,17 @@ fn a_cells_counts_read_entities_then_relationships() {
     );
     assert_eq!(super::counts::text(&json!({"entities": {}, "relationships": {}})), "no changes");
 }
+
+#[test]
+#[cfg(unix)]
+fn comparing_a_change_again_holds_only_its_comparison() {
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), 3);
+    let changes = super::changes(&runner, repository.path(), 3, None).unwrap();
+    // As adopt compares the changes it draws again, one after another: each time, none of their extractions stay.
+    let cache = Cache::for_one_sweep();
+    for change in &changes {
+        super::run::comparison_with(&runner, "api", change, &cache).unwrap();
+        assert_eq!(cache.len(), 0);
+    }
+}

@@ -82,6 +82,9 @@ export function Row<T>({
         // pill's label), so the capitals it centres are the ones drawn.
         const code = codeCell(column, item)
         const identifier = code ? identifierAttributes : {}
+        // A cell's own text is a label, centred on its capitals with whole line heights (table.css); a column's
+        // rendered content keeps its own lines, which a label would set with none.
+        const textLabel = column.render === undefined
         const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
         // Shown as plain text, a pill or a reserve, it wraps as a changed value does (`wrapping`); in the diff,
@@ -115,7 +118,7 @@ export function Row<T>({
           content = pill(item, side)
         } else {
           content = (
-            <span className={join('pk-table-text', struck && 'pk-diff-text')} {...identifier}>
+            <span className={join('pk-table-text', textLabel && 'pk-label', struck && 'pk-diff-text')} {...identifier}>
               {toned(item, true)}
             </span>
           )
@@ -131,6 +134,7 @@ export function Row<T>({
               shown={content}
               other={toned(other, true)}
               otherCode={codeCell(column, other)}
+              label={textLabel}
               pills={differs ? [pill(item, side, true), pill(other, side === 'before' ? 'after' : 'before', true)] : undefined}
             />
           )
@@ -155,7 +159,8 @@ export function Row<T>({
       })}
       {comparing && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          <ChangeStatus change={row} emphasis={emphasis} />
+          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
+          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
         </div>
       )}
     </div>

@@ -55,6 +55,15 @@
   box-shadow: inset 0 0 0 var(--stroke) var(--border);
   white-space: nowrap;
 }
+/*
+ * A cell's content is a label (status.css), centred on its capitals. Content that is one label of the renderer's own
+ * (`pk-label`, `data-label-only`) lays it out as a flex item, trimmed to its capitals and centred in the cell; other
+ * content holding labels stays as the renderer lays it out, its spaces kept.
+ */
+.pk .pk-matrix-content[data-label-only] {
+  display: flex;
+  align-items: center;
+}
 .pk .pk-matrix-cell[data-marked] {
   background-image: radial-gradient(circle, var(--subtle) 2.5px, transparent 3px);
   background-position: center;

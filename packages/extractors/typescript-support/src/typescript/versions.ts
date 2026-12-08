@@ -1,6 +1,9 @@
 import ts from 'typescript'
+import {rules} from './rules.js'
 
 // What `package.json` `typesVersions` maps a public subpath to, as the compiler reads it.
+// The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
+// (conformance/).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -69,17 +72,18 @@ export function inRange(range: string, version: string): boolean {
 }
 
 /**
- * What `typesVersions` maps a subpath to (`"*": ["src/*"]`), relative to the package, as the compiler maps it: the
- * first table whose range the compiler's version satisfies, an exact key before a pattern, and of patterns the one
- * with the longest prefix. The root subpath is the package's `types` (or `typings`) file.
+ * What `typesVersions` maps a subpath to (`"*": ["src/*"]`), relative to the package, as a compiler at `version` (the
+ * loaded one's by default) maps it: the first table whose range the version satisfies, an exact key before a pattern,
+ * and of patterns the one with the longest prefix. The root subpath is the package's `types` (or `typings`) file.
  */
-export function typesVersionTargets(manifest: Record<string, unknown>, subpath: string): string[] {
+export function typesVersionTargets(manifest: Record<string, unknown>, subpath: string, version: string = ts.version): string[] {
   const versions = manifest.typesVersions
   if (!isRecord(versions)) return []
-  const paths = Object.entries(versions).find(([range]) => inRange(range, ts.version))?.[1]
+  const paths = Object.entries(versions).find(([range]) => inRange(range, version))?.[1]
   if (!isRecord(paths)) return []
   const declared = manifest.types ?? manifest.typings
-  const request = subpath === '.' ? (typeof declared === 'string' ? declared : 'index.d.ts').replace(/^\.\//u, '') : subpath.slice(2)
+  const request =
+    subpath === '.' ? (typeof declared === 'string' ? declared : rules.typesVersions.defaultTypes).replace(/^\.\//u, '') : subpath.slice(2)
   let best: {targets: unknown[]; star: string; prefix: number} | undefined
   for (const [pattern, mapped] of Object.entries(paths)) {
     if (!Array.isArray(mapped)) continue

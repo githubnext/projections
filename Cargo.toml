@@ -11,6 +11,8 @@ members = [
   "packages/comparators/runtime",
   "examples/extractors/cargo-features",
 ]
+# The Go extractor SDK is a Go module, not a crate.
+exclude = ["packages/extractors/sdk-go"]
 resolver = "2"
 
 [workspace.package]

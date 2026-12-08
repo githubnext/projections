@@ -45,17 +45,24 @@ export function CellReserve({
   shown,
   other,
   otherCode,
+  label,
   pills,
 }: {
   shown: ReactNode
   other: ReactNode
   otherCode: boolean
+  /** Whether the versions are the cell's own text, set as a label as the shown one is. */
+  label: boolean
   pills?: readonly [ReactNode, ReactNode] | undefined
 }) {
   return (
     <span className="pk-table-reserve">
       {shown}
-      <span className="pk-table-reserve-other" aria-hidden="true" {...(otherCode ? identifierAttributes : {})}>
+      <span
+        className={label ? 'pk-table-reserve-other pk-label' : 'pk-table-reserve-other'}
+        aria-hidden="true"
+        {...(otherCode ? identifierAttributes : {})}
+      >
         {other}
       </span>
       {pills && (

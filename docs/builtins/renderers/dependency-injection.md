@@ -70,7 +70,9 @@ wrapped layer's upper rows run down the gaps between the columns, each on a lane
 of its own, and the gaps between rows and columns grow to hold every arrow's run
 apart from the others. The view opens fitted to the viewport unless that would
 shrink the smallest text below 8 px, in which case it opens at 8 px at the top
-center so you can scroll. At most 400 cards are drawn.
+center so you can scroll. At most 400 cards are drawn: in a larger comparison,
+the changed registrations come first, then the ones they link to, then the most
+connected of the rest, and only those cards are laid out.
 
 ## Options
 
@@ -151,8 +153,9 @@ at runtime" / "alias of").
 - It only shows registrations the extractor actually observes—conditional
   runtime registrations or code paths the extractor doesn't execute won't
   appear.
-- At most 400 cards are drawn; for larger containers, filter the extraction (for
-  example, with the NestJS and Spring extractors' `include` input).
+- At most 400 cards are drawn, changes first; for larger containers, filter the
+  extraction (for example, with the NestJS and Spring extractors' `include`
+  input) to see the rest.
 - Layout is automatic; cards can't be grouped by module or feature.
 - It flags that a lifetime changed, but doesn't judge whether that change is
   safe (such as a singleton capturing a scoped service)—use a comparator file

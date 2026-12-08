@@ -409,6 +409,17 @@ jobs:
       "contents": "read"
       "id-token": "write"
 
+  custom-tag-go-module:
+    needs:
+      - plan
+      - announce
+    uses: $/.github/workflows/tag-go-module.yml
+    with:
+      plan: ${{ needs.plan.outputs.val }}
+    secrets: inherit
+    permissions:
+      "contents": "write"
+
   custom-move-major-tag:
     needs:
       - plan

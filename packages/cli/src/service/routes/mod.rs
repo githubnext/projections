@@ -25,8 +25,11 @@ use super::{
     sweeps::start_sweep,
 };
 
+/// How long an `/api/` request may take before it is answered `408`.
+pub(in crate::service) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
 pub(super) async fn route(State(state): State<Arc<ServiceState>>, request: Request) -> Response {
-    match timeout(Duration::from_secs(30), dispatch(&state, request)).await {
+    match timeout(REQUEST_TIMEOUT, dispatch(&state, request)).await {
         Ok(Ok(response)) => response,
         Ok(Err(error)) => error.into_response(),
         Err(_) => HttpError::new(StatusCode::REQUEST_TIMEOUT, "Inspector request timed out").into_response(),

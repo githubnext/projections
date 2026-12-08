@@ -1,0 +1,80 @@
+{
+  "$schema": "./cases.schema.json#/$defs/patterns",
+  "$comment": "patterns.ts patternMatch and exposed, as entries.ts addWildcard applies them; Rust manifest::patterns::expand. Exposed lists each file the pattern exposes with its subpath, in the files' order.",
+  "cases": [
+    {
+      "name": "tests, test directories and declarations a source pattern caught aren't exposed",
+      "subpath": "./features/*",
+      "pattern": "a/src/features/*.ts",
+      "files": [
+        "a/src/features/one.ts",
+        "a/src/features/deep/two.ts",
+        "a/src/x.ts",
+        "a/src/features/one.test.ts",
+        "a/src/features/one.spec.ts",
+        "a/src/features/__tests__/three.ts",
+        "a/src/features/one.d.ts"
+      ],
+      "exposed": [
+        ["./features/one", "a/src/features/one.ts"],
+        ["./features/deep/two", "a/src/features/deep/two.ts"]
+      ]
+    },
+    {
+      "name": "a tests directory the star stands for is no more the API than one below it",
+      "subpath": "./*",
+      "pattern": "a/src/*/index.ts",
+      "files": ["a/src/one/index.ts", "a/src/__tests__/index.ts", "a/src/one/fixtures/index.ts"],
+      "exposed": [["./one", "a/src/one/index.ts"]]
+    },
+    {
+      "name": "a tooling directory the pattern's fixed start names is the package's own",
+      "subpath": "./*",
+      "pattern": "a/fixtures/*.ts",
+      "files": ["a/fixtures/one.ts"],
+      "exposed": [["./one", "a/fixtures/one.ts"]]
+    },
+    {
+      "name": "a declaration pattern exposes declarations",
+      "subpath": "./*",
+      "pattern": "types/*.d.ts",
+      "files": ["types/a.d.ts", "types/b.ts"],
+      "exposed": [["./a", "types/a.d.ts"]]
+    },
+    {
+      "name": "every star in a pattern stands for the same text",
+      "subpath": "./*",
+      "pattern": "src/*/*.ts",
+      "files": ["src/a/a.ts", "src/a/b.ts", "src/x/y/x/y.ts"],
+      "exposed": [
+        ["./a", "src/a/a.ts"],
+        ["./x/y", "src/x/y/x/y.ts"]
+      ]
+    },
+    {
+      "name": "each tooling directory name hides what is under it",
+      "subpath": "./*",
+      "pattern": "lib/*.js",
+      "files": [
+        "lib/tests/a.js",
+        "lib/spec/a.js",
+        "lib/specs/a.js",
+        "lib/e2e/a.js",
+        "lib/scripts/a.js",
+        "lib/script/a.js",
+        "lib/examples/a.js",
+        "lib/bench/a.js",
+        "lib/test/a.js",
+        "lib/ok/a.js"
+      ],
+      "exposed": [["./ok/a", "lib/ok/a.js"]]
+    },
+    {
+      "name": "the pattern's fixed text alone is no match",
+      "subpath": "./*",
+      "pattern": "src/*.ts",
+      "files": ["src/.ts", "src/a.ts"],
+      "exposed": [["./a", "src/a.ts"]]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 // when the host stops its renderer, until a new bundle loads. Each state keeps what the renderer has reported so far.
 import {defineMachine, ignore} from '@githubnext/projections-machine'
 import type {
+  DrawnSize,
   FrameSize,
   InitPayload,
   RendererCapabilities,
@@ -37,6 +38,7 @@ export type PaneLifecycleEvent =
   | ({readonly type: 'legend'} & RendererLegend)
   | {readonly type: 'summary'; readonly items: SummaryItem[]}
   | {readonly type: 'scope'; readonly context: string[]}
+  | ({readonly type: 'drawn'} & DrawnSize)
   | {readonly type: 'error'; readonly message: string}
   | {readonly type: 'rejected'}
   /** The host sent the frame a new document: what was painted and stepped belongs to the old one. */
@@ -127,12 +129,13 @@ const reports = {
     const {scopeContext: _context, ...rest} = state.reports
     return reporting(state, rest)
   },
+  drawn: (state: Reporting, event: DrawnSize) => reporting(state, {...state.reports, drawn: {items: event.items, changes: event.changes}}),
   error: (state: Reporting, event: {message: string}) =>
     reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-5)}),
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
 }
 
-/** A new document: the painted progress and the steps belong to the old one. */
+/** A new document: the painted progress, the steps and what was drawn belong to the old one. */
 const reinit = <S extends PaneLifecycleState>(state: S): S => {
   const {
     rendered: _rendered,
@@ -140,6 +143,7 @@ const reinit = <S extends PaneLifecycleState>(state: S): S => {
     renderedSize: _size,
     resizedSincePaint: _resized,
     stepSlots: _slots,
+    drawn: _drawn,
     ...rest
   } = state.reports
   return {...state, reports: {...rest, steps: []}}
@@ -186,6 +190,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         legend: ignore,
         summary: ignore,
         scope: ignore,
+        drawn: ignore,
         error: ignore,
         rejected: ignore,
         reinit,

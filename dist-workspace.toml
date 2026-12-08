@@ -51,9 +51,10 @@ publish-jobs = ["./release-approval"]
 # (schemas-pages.yml, which dispatches itself on the default branch, hence actions: write) and Azure can serve instead
 # (publish-schemas.yml; both in docs/maintainers/schema-publishing.md), @githubnext/projections-sdk to npm
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
-# itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), and a stable
-# release moves its major version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
-post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./move-major-tag"]
+# itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the Go extractor SDK is tagged
+# packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), and a stable release moves its major
+# version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
+post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./tag-go-module", "./move-major-tag"]
 
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
@@ -61,6 +62,7 @@ release-approval = { actions = "read", attestations = "write", contents = "write
 schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
+tag-go-module = { contents = "write" }
 move-major-tag = { contents = "read" }
 
 [dist.github-custom-runners]

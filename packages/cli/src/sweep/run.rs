@@ -128,6 +128,38 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     Ok(swept)
 }
 
+/// `projection`'s comparison on `change`, extracting both revisions as a sweep does, without reusing kept results,
+/// which hold no comparisons: `None` when it changed nothing there or failed. What adopt compares again to draw a
+/// change when its turn comes ([`crate::onboard::drawing::on_demand`]); the persistent extraction cache supplies a pure
+/// projection's revisions, and none of its extractions are held once it returns, only the comparison.
+pub fn comparison(runner: &Runner, projection: &str, change: &Change) -> Result<Option<Arc<Value>>> {
+    comparison_with(runner, projection, change, &Cache::for_one_sweep())
+}
+
+/// [`comparison`], extracting into `cache`.
+pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change, cache: &Cache) -> Result<Option<Arc<Value>>> {
+    let found = Mutex::new(None);
+    run(
+        runner,
+        Request {
+            projections: vec![projection.to_owned()],
+            changes: vec![change.clone()],
+            cache,
+            concurrency: super::DEFAULT_CONCURRENCY,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| {
+            if let Some(comparison) = cell.comparison {
+                *found.lock().unwrap() = Some(comparison);
+            }
+        },
+    )?;
+    Ok(found.into_inner().unwrap())
+}
+
 /// Each projection's working-tree definition, prepared once, reporting each
 /// projection's row.
 fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {

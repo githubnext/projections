@@ -1,14 +1,10 @@
 import path from 'node:path'
 import {slash, type Project} from './model.js'
+import {rules} from './rules.js'
 
 // Where a package's export targets come from when they are build output: the source a program's layout builds them
 // from.
 
-/** Whether an export target can be code: a script or declaration file, or a path or pattern without an extension. */
-export const codeTarget = (target: string): boolean => !path.extname(target) || /\.[cm]?[jt]sx?$/u.test(target)
-
-/** Extensions a source may have, for an extensionless path. */
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 /** What the compiler writes, from a declaration file to a script: the extension a source's own replaces. */
 const OUTPUT_EXTENSION = /(?:\.d)?\.[cm]?[jt]sx?$/u
 
@@ -81,27 +77,26 @@ export function patternSources(layout: Layout[], absolute: string): string[] {
   return [...sourceExtensions(absolute).map(extension => `${base}${extension}`), ...sourcesOf(layout, absolute)]
 }
 
-/** The files a target may be: itself, its same-stem source or declarations, or, without an extension, a module's. */
+/**
+ * The files a target may be, in the order they are tried: itself, then each of `rules.json`'s rewrites of its suffix
+ * (its same-stem source, a declaration's source, its declarations), then, without an extension, a module's files.
+ */
 export function alternatives(absolute: string): string[] {
-  return [
-    absolute,
-    absolute
-      .replace(/\.mjs$/u, '.mts')
-      .replace(/\.cjs$/u, '.cts')
-      .replace(/\.jsx?$/u, '.ts'),
-    absolute.replace(/\.d\.([cm]?)ts$/u, '.$1ts'),
-    absolute
-      .replace(/\.mjs$/u, '.d.mts')
-      .replace(/\.cjs$/u, '.d.cts')
-      .replace(/\.js$/u, '.d.ts'),
-    ...(path.extname(absolute)
-      ? []
-      : [...SOURCE_EXTENSIONS, '.d.ts'].flatMap(extension => [`${absolute}${extension}`, path.join(absolute, `index${extension}`)])),
-  ]
+  const {rewrites, extensionless, index} = rules.alternatives
+  const rewritten = rewrites.map(rewrite => {
+    for (const [suffix = '', replacement = ''] of rewrite) {
+      if (suffix && absolute.endsWith(suffix)) return `${absolute.slice(0, -suffix.length)}${replacement}`
+    }
+    return absolute
+  })
+  const modules = path.extname(absolute)
+    ? []
+    : extensionless.flatMap(extension => [`${absolute}${extension}`, path.join(absolute, `${index}${extension}`)])
+  return [absolute, ...rewritten, ...modules]
 }
 
 /** Directories that conventionally hold build output, which a revision doesn't include unless it is committed. */
-const BUILD_DIRECTORIES = new Set(['dist', 'build', 'out', 'lib'])
+const BUILD_DIRECTORIES = new Set(rules.buildDirectories)
 
 /** Whether a package's missing export target is build output: in a program's output directory, or a conventional one. */
 export function isBuildOutput(layout: Layout[], directory: string, absolute: string): boolean {

@@ -63,6 +63,15 @@
                     "description": "A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections."
                   }
                 }
+              },
+              "drawn": {
+                "type": "object",
+                "required": ["items", "changes"],
+                "properties": {
+                  "items": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                },
+                "description": "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."
               }
             }
           }
@@ -103,9 +112,18 @@
                 }
               },
               "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "drawn": {
+                "type": "object",
+                "required": ["items", "changes"],
+                "properties": {
+                  "items": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                },
+                "description": "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."
+              },
               "reason": {
                 "enum": ["changes", "steps", "items"],
-                "description": "Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`."
+                "description": "Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`."
               },
               "message": {"type": "string"}
             }

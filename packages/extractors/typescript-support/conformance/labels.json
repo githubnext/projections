@@ -1,0 +1,122 @@
+{
+  "$schema": "./cases.schema.json#/$defs/labels",
+  "$comment": "conditions.ts labelled; Rust manifest::labels. Surfaces are a subpath's branches with the sources they reach, fewest conditions first; entries are those that are entries of their own, in order.",
+  "cases": [
+    {
+      "name": "a condition reaching sources of its own is its own entry",
+      "subpath": ".",
+      "surfaces": [
+        {
+          "conditions": [],
+          "sources": ["index.ts"]
+        },
+        {
+          "conditions": ["react-server"],
+          "sources": ["server.ts"]
+        }
+      ],
+      "entries": [
+        {
+          "label": ".",
+          "sources": ["index.ts"]
+        },
+        {
+          "label": ". (react-server)",
+          "sources": ["server.ts"]
+        }
+      ]
+    },
+    {
+      "name": "a condition reaching the default's sources is not",
+      "subpath": ".",
+      "surfaces": [
+        {
+          "conditions": [],
+          "sources": ["index.ts"]
+        },
+        {
+          "conditions": ["react-server"],
+          "sources": ["index.ts"]
+        }
+      ],
+      "entries": [
+        {
+          "label": ".",
+          "sources": ["index.ts"]
+        }
+      ]
+    },
+    {
+      "name": "without a default, conditions that agree are the subpath's one entry",
+      "subpath": "./q",
+      "surfaces": [
+        {
+          "conditions": ["react-server"],
+          "sources": ["index.ts"]
+        },
+        {
+          "conditions": ["react-server", "node"],
+          "sources": ["index.ts"]
+        }
+      ],
+      "entries": [
+        {
+          "label": "./q",
+          "sources": ["index.ts"]
+        }
+      ]
+    },
+    {
+      "name": "a nested condition agreeing with the one enclosing it adds nothing",
+      "subpath": ".",
+      "surfaces": [
+        {
+          "conditions": [],
+          "sources": ["index.ts"]
+        },
+        {
+          "conditions": ["react-server"],
+          "sources": ["server.ts"]
+        },
+        {
+          "conditions": ["react-server", "node"],
+          "sources": ["server.ts"]
+        }
+      ],
+      "entries": [
+        {
+          "label": ".",
+          "sources": ["index.ts"]
+        },
+        {
+          "label": ". (react-server)",
+          "sources": ["server.ts"]
+        }
+      ]
+    },
+    {
+      "name": "several conditions label together",
+      "subpath": ".",
+      "surfaces": [
+        {
+          "conditions": [],
+          "sources": ["index.ts"]
+        },
+        {
+          "conditions": ["react-server", "node"],
+          "sources": ["node.ts"]
+        }
+      ],
+      "entries": [
+        {
+          "label": ".",
+          "sources": ["index.ts"]
+        },
+        {
+          "label": ". (react-server, node)",
+          "sources": ["node.ts"]
+        }
+      ]
+    }
+  ]
+}

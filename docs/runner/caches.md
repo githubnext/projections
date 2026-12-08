@@ -137,9 +137,9 @@ If CI has already extracted a commit, you don't need to extract it again
 locally: just like test results, CI's run serves as the commit's official
 extraction. Pass `--artifact DIR` to point at a downloaded `projections`
 artifact (a directory containing `projections.artifact.json`), or pass `--ci` to
-let the CLI download the artifact from this repository's newest successful
-GitHub Actions run for that commit using `gh` (targeting the `origin` remote;
-set `PROJECTIONS_GH` to use a different `gh` binary).
+let the CLI download the artifact from this repository's newest completed GitHub
+Actions run for that commit that published one, using `gh` (targeting the
+`origin` remote; set `PROJECTIONS_GH` to use a different `gh` binary).
 
 Downloaded artifacts are cached under `artifacts/<repository>/<run>/` in the
 per-user cache, alongside a `<run>.json` record of the run. Downloading
@@ -165,16 +165,18 @@ says so instead of silently extracting it locally. Each affected comparison gets
 a notice such as "CI hasn't projected `files` at `abc1234def567`: run 123 is
 in_progress, so it may not be produced yet. It was extracted here instead." The
 reason is one of: a run for that commit is still queued or in progress; the run
-finished without succeeding; its artifact recorded the projection as not
-produced or failed (with its diagnostic); it projected it with another
-definition; or no run of the Projections workflow has published an artifact for
-that commit. If the side can't be extracted locally either, for example because
-its build outputs exist only in CI, the error leads with that reason. Older
-artifacts whose pull request runs stored comparisons still work: both sides of
-each comparison document are reused.
+finished without publishing the artifact; its artifact recorded the projection
+as not produced or failed (with its diagnostic); it projected it with another
+definition; no run of the Projections workflow ran for that commit, because its
+triggers (a `paths` filter, say) skipped it; or no run of the Projections
+workflow has published an artifact for that commit. If the side can't be
+extracted locally either, for example because its build outputs exist only in
+CI, the error leads with that reason. Older artifacts whose pull request runs
+stored comparisons still work: both sides of each comparison document are
+reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI
-downloads only from runs that GitHub's API reports as succeeded in this
+downloads only from runs that GitHub's API reports as completed in this
 repository for a `push` or for a `pull_request` whose head repository is this
 same repository—never a fork's run, since a fork controls its own workflow files
 and could upload arbitrary content. The run must also come from the Projections
@@ -182,7 +184,10 @@ workflow: either one named by `--ci-workflow FILE` or `ciWorkflows` in your
 [configuration](environments.md) (a path, file name, or list), or otherwise a
 workflow whose file on the default branch uses `githubnext/projections`. Its
 provenance records
-`ci: {repository, run, workflow, authentication: "download"}`.
+`ci: {repository, run, workflow, authentication: "download"}`. A run's
+conclusion doesn't matter: the Action uploads the artifact before it fails the
+job for a structural rule or `fail-on-error`, so a run that failed still
+published its commit's extraction, which is verified like any other.
 
 An `--artifact` directory is authenticated only through its attestation: when
 combined with `--ci`, the CLI runs `gh attestation verify` on its manifest (the

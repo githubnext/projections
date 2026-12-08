@@ -86,3 +86,26 @@ test('a lone run that leaves beside where another arrives turns first, and the o
     [0, 0],
   )
 })
+
+test('anyInside finds a sample inside a box as a check of every box does, passing over boxes clear of the samples', async () => {
+  const {anyInside, contains} = await import('../dist/edge-arrows/boxes.js')
+  const samples = [
+    {x: 10, y: 10},
+    {x: 50, y: 60},
+    {x: 90, y: 110},
+  ]
+  const boxes = [
+    {x: 200, y: 0, width: 40, height: 40},
+    {x: 40, y: 50, width: 20, height: 20},
+    {x: 0, y: 200, width: 40, height: 40},
+  ]
+  const naive = (points, list, pad) => list.some(box => points.some(point => contains(box, point, pad)))
+  for (const list of [boxes, [boxes[0], boxes[2]], []]) {
+    for (const pad of [0, 1]) assert.equal(anyInside(samples, list, pad), naive(samples, list, pad))
+  }
+  // A box just outside the samples' bounds holds one only with its pad.
+  const edge = [{x: 91, y: 0, width: 10, height: 200}]
+  assert.equal(anyInside(samples, edge, 0), false)
+  assert.equal(anyInside(samples, edge, 1.5), true)
+  assert.equal(anyInside([], boxes, 1), false)
+})

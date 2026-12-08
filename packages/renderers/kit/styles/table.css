@@ -203,7 +203,10 @@
 /*
  * A cell longer than its column's widest (`--pk-table-fit-max`) wraps between its words. It keeps the cell's padding, so
  * a one-line cell is the row's height whatever it holds, and a row never grows when its change is marked; and a sliver
- * above and below, so the descenders of a wrapped value's last line stay inside its row.
+ * above and below. Its own text (not a column's rendered content, which keeps its own lines) is a label (`pk-label`,
+ * as a changed value's pills are): trimmed to its capitals and padded back to whole line heights, so a wrapped value
+ * keeps its lines' room between its first and last lines and the row's lines, and the row is a whole number of pixels
+ * tall.
  */
 .pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) {
   padding-block: calc(var(--projections-space-1) / 2);
@@ -349,6 +352,10 @@
 .pk .pk-table-status {
   justify-content: flex-start;
   min-width: var(--pk-status-width);
+}
+/* The Change column is the last track, after any spare one (`tableTracks`). */
+.pk .pk-table > .pk-table-row > .pk-table-status {
+  grid-column-end: -1;
 }
 .pk .pk-table-status > .pk-change-status {
   display: flex;

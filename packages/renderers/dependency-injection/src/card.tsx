@@ -21,6 +21,7 @@ import {
 } from '@githubnext/projections-renderer-kit'
 import {
   EdgeArrowMarker,
+  StatusNotice,
   type EdgeOrigin,
   useStageCover,
   useStageInsetBottom,
@@ -70,8 +71,22 @@ export function useDiPadding(): {x: number; y: number; top: number} {
   return useMemo(() => ({x: diPadding, y, top}), [y, top])
 }
 
-/** Units drawn at once; the host's table presents the complete model. */
-export const diUnitLimit = 400
+/**
+ * Says a composition draws only some of its units (`diCap`): how many of how many, and that changes come first, or how
+ * many of them are left out when they alone are more than the limit.
+ */
+export function CapNotice({drawn, total, changesLeftOut}: {drawn: number; total: number; changesLeftOut: number}) {
+  if (drawn >= total) return null
+  const changes = changesLeftOut
+    ? `${changesLeftOut.toLocaleString('en-US')} changed ${changesLeftOut === 1 ? 'registration' : 'registrations'} left out`
+    : 'changes first'
+  return (
+    <StatusNotice>
+      Showing {drawn.toLocaleString('en-US')} of {total.toLocaleString('en-US')} registrations, {changes}. Use the host's table for the
+      complete model.
+    </StatusNotice>
+  )
+}
 
 const lifetimeMeanings: Record<Lifetime, string> = {
   singleton: 'one instance for the lifetime of the application',

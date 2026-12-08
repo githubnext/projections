@@ -6,7 +6,7 @@ import {routeRadius, routeTail} from '../routes/s-bend.js'
 import {smoothRoute} from '../routes/smooth.js'
 import {trackSpacing} from '../routes/tracks.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
-import {clearance, contains} from './boxes.js'
+import {anyInside, clearance} from './boxes.js'
 
 /**
  * Where a downward arrow's S turns: in the gap right below its source (up to
@@ -107,7 +107,7 @@ export function corridorRoute(
     const course = [start, {x: start.x, y: first}, {x, y: first}, {x, y: last}, {x: end.x, y: last}, end]
     const route = smoothRoute(course, axis)
     if (!route) continue
-    if (obstacles.some(box => sampleSpline(route, 4).some(point => contains(box, point, 1)))) continue
+    if (anyInside(sampleSpline(route, 4), obstacles, 1)) continue
     const base = {x: end.x, y: end.y - headLength}
     const turns: EdgeTurn[] = [
       {start, end: {x, y: start.y + upperBand[1]}, axis, lead: false, band: upperBand},

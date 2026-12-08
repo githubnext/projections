@@ -10,7 +10,11 @@ dependency or action bump) isn't one. To find them, adopt reuses the results of
 each projection's latest `projections explore --sweep` that finished wherever
 its changes, the projection's definition and the CLI version still match, and
 sweeps only the rest; a sweep that was stopped is never used. A change too large
-to read (more than 200 changed items, or a picture past the renderers' limits)
-is skipped for the next most changed, and reported on standard error and in
---json's skipped. Preview with --dry-run. Then add them to CI with your coding
-agent: projections help agents ci.
+to read (a picture that draws more than 200 changes, or one past the renderers'
+limits) is skipped for the next most changed, and reported on standard error and
+in --json's skipped. What a picture draws is what its renderer says it draws
+after its folds and the Changes scope, measured by drawing the change in a
+headless browser when it changed more than 200 items; without a browser, or for
+a renderer that doesn't say, adopt judges the items the change changed. Preview
+with --dry-run. Then add them to CI with your coding agent: projections help
+agents ci.

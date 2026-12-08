@@ -1816,6 +1816,50 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
 }
 
 #[test]
+fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    fs::write(root.join("Cargo.toml"), manifest).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Cargo can't read the manifest #7 leaves, so #7 and #8 fail; #9 changes no dependency.
+    merge(root, "break", 7, "Break the manifest", || {
+        fs::write(root.join("Cargo.toml"), "[package\n").unwrap()
+    });
+    merge(root, "fix", 8, "Fix the manifest", || {
+        fs::write(root.join("Cargo.toml"), manifest).unwrap()
+    });
+    merge(root, "comment", 9, "Comment the manifest", || {
+        fs::write(root.join("Cargo.toml"), format!("# The probe crate\n{manifest}")).unwrap()
+    });
+    let cargo = std::path::PathBuf::from(std::env::var("CARGO").unwrap());
+    let path = std::env::join_paths(
+        std::iter::once(cargo.parent().unwrap().to_path_buf()).chain(std::env::split_paths(&std::env::var("PATH").unwrap())),
+    )
+    .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("cargo-dependencies has no bookmarks: it failed on 2 of "), "{notes}");
+    assert!(
+        notes.contains("so its signal is partial; it showed no change on the other 1"),
+        "{notes}"
+    );
+    assert!(!notes.contains("showed no change in"), "{notes}");
+}
+
+#[test]
 fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() {
     let repo = swept_repository();
     let root = repo.path();

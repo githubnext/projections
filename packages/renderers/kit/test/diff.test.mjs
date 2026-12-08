@@ -586,4 +586,9 @@ test("a list's change reads as the list: both whole, only what one side alone ha
   assert.deepEqual(listChange(['a', 'a'], ['a']).before, [{text: 'a'}, {text: 'a', change: 'removed'}])
   assert.deepEqual(listChange(['a', 'b'], ['b', 'a']), {before: [{text: 'a'}, {text: 'b'}], after: [{text: 'b'}, {text: 'a'}]})
   assert.equal(listChange('a', ['a']), undefined)
+  // Items that read alike though they differ are written as JSON, so a swap between them still shows.
+  assert.deepEqual(listChange([1, '1'], ['1', 1]), {
+    before: [{text: '1'}, {text: '"1"'}],
+    after: [{text: '"1"'}, {text: '1'}],
+  })
 })

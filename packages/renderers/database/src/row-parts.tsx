@@ -107,6 +107,7 @@ function ListChangeText({list, fits, wrap}: {list: ListChange; fits: boolean; wr
 /** One fragment of a drawn list change: plain, or a gained or lost item's mark, which draws its sign (so the sign's own fragment draws nothing). */
 function fragmentNode(fragment: ListFragment, previous: ListFragment | undefined): ReactNode {
   if (!fragment.change || fragment.role === 'punctuation') return fragment.text
+  // A sign is drawn by its item's mark, which always follows it on its line (wrap.ts keeps them together).
   if (fragment.role === 'sign') return null
   return (
     <ListChangeMark key={`${fragment.item}`} change={fragment.change} sign={previous?.role === 'sign'}>

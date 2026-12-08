@@ -38,6 +38,10 @@ test('wrapping breaks between words before inside them, in balanced lines, and c
   // Between words first: an identifier that fits a line is never broken inside.
   assert.deepEqual(wrapText('(sort_path)\u00a0→ (sort_path, +identifier)', 200, mono), ['(sort_path)\u00a0→ ', '(sort_path, +identifier)'])
   assert.deepEqual(wrapText('account_id, inbox_id', 100, mono), ['account_id, ', 'inbox_id'])
+  // A sign stays with the item it marks, a parenthesized expression too: never alone at a line's end.
+  for (const room of [80, 96, 120, 160]) {
+    for (const line of wrapText('(id)\u00a0→ (id, +(lower(email)))', room, mono)) assert.ok(!/[+\u2212]$/u.test(line), `${line} at ${room}`)
+  }
   assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Superca…'])
   // Never inside a word: a word wider than a line starts its own, cut, and the text ends there.
   const long = 'display_name_representation_id'

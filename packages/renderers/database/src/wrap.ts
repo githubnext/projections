@@ -18,11 +18,21 @@ function split(text: string, boundary: (previous: string, current: string) => bo
 }
 
 /**
+ * The signs that mark an item a list gained or lost (the kit's `listSigns`): a sign belongs to what follows it, so a line
+ * never breaks right after one.
+ */
+const sign = /[+\u2212]/u
+
+/**
  * `text` split where a line breaks first: after `_ . / - , :` or a space, and
- * before `(`. Joined, the pieces are `text`.
+ * before `(` (unless a space or a sign, `sign`, precedes it). Joined, the pieces are `text`.
  */
 export function segments(text: string): string[] {
-  return split(text, (previous, current) => (separator.test(previous) && !separator.test(current)) || (current === '(' && previous !== ' '))
+  return split(
+    text,
+    (previous, current) =>
+      (separator.test(previous) && !separator.test(current)) || (current === '(' && previous !== ' ' && !sign.test(previous)),
+  )
 }
 
 /** A piece split where a line breaks next, when the piece alone is too long: case changes (`Order|Status`) and letter–digit changes. */

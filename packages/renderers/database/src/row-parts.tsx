@@ -64,7 +64,7 @@ export function ChangeLines({
             before={value(line.before)}
             after={shown ? undefined : value(line.after)}
             members={line.members}
-            limit={false}
+            memberLabel={member => <Breakable lines={wrap('type', member, fits, 'pill')} text={member} />}
             className="database-change-values"
           />
         )}

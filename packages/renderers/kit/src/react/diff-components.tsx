@@ -54,6 +54,7 @@ export function ValueChange({
   variant = 'pills',
   limit = valueChangeLimit,
   members: given,
+  memberLabel,
   className,
 }: {
   /** The old value: text or any node, or a list of strings, numbers or booleans. */
@@ -74,13 +75,20 @@ export function ValueChange({
    * `before` and `after` outside a held pane, which shows its side's value.
    */
   members?: ListMembers | undefined
+  /**
+   * How each member's text is drawn, for a renderer that lays out its own lines (the database renderer's measured,
+   * wrapped text); by default it is cut to `limit`.
+   */
+  memberLabel?: ((member: string) => ReactNode) | undefined
   className?: string
 }) {
   const pane = useHeldPane()
   const isCode = (font ?? (code ? 'code' : 'text')) === 'code'
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
-  if (members) return <MemberChange members={members} variant={variant} code={isCode} limit={limit} className={className} />
+  if (members) {
+    return <MemberChange members={members} variant={variant} code={isCode} limit={limit} label={memberLabel} className={className} />
+  }
   // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
   const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)

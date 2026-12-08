@@ -175,13 +175,12 @@ export function signingKeys({added}) {
   return extraction(entities, relationships)
 }
 
-/** An index on `sort_path` that gains `id` as its second column (`widened`), as a migration recreating it does. */
-export function platformIndex({widened}) {
-  const columns = [
-    ['id', 'bigint'],
-    ['name', 'varchar(100)'],
-    ['sort_path', 'text'],
-  ]
+/**
+ * An index on `sort_path` that gains a second column (`widened`), `id` unless `column` names another, as a migration
+ * recreating it does.
+ */
+export function platformIndex({widened, column: added = 'id'}) {
+  const columns = [['id', 'bigint'], ['name', 'varchar(100)'], ['sort_path', 'text'], ...(added === 'id' ? [] : [[added, 'timestamp']])]
   return extraction(
     [
       {id: 'table:platforms', kind: 'table', label: 'platforms'},
@@ -195,7 +194,7 @@ export function platformIndex({widened}) {
         id: 'index:platforms_sort_path_idx',
         kind: 'index',
         label: 'platforms_sort_path_idx',
-        data: {columns: widened ? ['sort_path', 'id'] : ['sort_path']},
+        data: {columns: widened ? ['sort_path', added] : ['sort_path']},
       },
     ],
     [

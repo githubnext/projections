@@ -75,12 +75,15 @@ export function MemberChange({
   variant,
   code,
   limit,
+  label: draw,
   className,
 }: {
   members: ListMembers
   variant: 'pills' | 'text'
   code: boolean
   limit: number | false
+  /** How a member's text is drawn (`ValueChange`'s `memberLabel`), in place of its cut text. */
+  label?: ((member: string) => ReactNode) | undefined
   className?: string | undefined
 }) {
   const label = code ? identifierAttributes : {}
@@ -98,7 +101,7 @@ export function MemberChange({
           </span>
         )}
         <span className={pill ? 'pk-label' : undefined} {...label}>
-          {shown}
+          {draw ? draw(text) : shown}
         </span>
       </Tag>
     )

@@ -75,3 +75,20 @@ test("an index's columns change shows the column it gained, and none it kept as 
   await expect(line.locator('del[data-change="removed"]')).toHaveCount(0)
   await expect(line).not.toContainText('sort_path')
 })
+
+test("an index's long added column is drawn in the lines its change line counts, inside its slot", async ({page}) => {
+  const long = 'organization_membership_invitation_acceptance_timestamp_identifier'
+  const before: Extraction = platformIndex({widened: false})
+  const after: Extraction = platformIndex({widened: true, column: long})
+  const problems: string[] = []
+  for (const width of narrowWidths) {
+    await page.setViewportSize({width, height: 500})
+    const renderer = await openRenderer(page, {renderer: 'database', before, after, width, comparisonMode: 'diff', progress: 1})
+    await renderer.measure('settle')
+    const line = renderer.frame.locator('.database-change-line').filter({hasText: 'Columns changed'})
+    const [slot, pill] = await Promise.all([line.boundingBox(), line.locator('ins[data-change="added"]').boundingBox()])
+    if (slot && pill && pill.y + pill.height > slot.y + slot.height + 1) problems.push(`${width} px: the added column overflows its line`)
+    problems.push(...(await blankLines(renderer, width)))
+  }
+  expect(problems).toEqual([])
+})

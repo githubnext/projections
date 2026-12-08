@@ -3,7 +3,7 @@
 // hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card,
 // so it exercises the database renderer's wrapped ranks. `--tables 100` draws a mature application's hundred-odd
 // tables, as in a pull request's screenshots. `large-schema-after.json` is a later revision for an animated comparison
-// that stays wrapped: three more tables, and one of the first ones dropped with the foreign keys to it. Deterministic:
+// that stays wrapped: three more tables, and one of the first ones dropped with the foreign keys to it and their columns. Deterministic:
 // the same files every run.
 //
 //   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--drop <table>] [--out large-schema.json]
@@ -73,9 +73,24 @@ for (let index = 0; index < count; index++) {
   ;(ranks[rank] ??= []).push(name)
 }
 
-// A dropped table leaves with its columns and keys, and the foreign keys to it; the columns that held them stay.
+// A dropped table leaves with its columns and keys, and every foreign key to it with the column that held it, as a
+// migration that drops a table drops the columns referencing it.
 const dropped = values.drop
-const gone = new Set(dropped ? entities.filter(entity => entity.id === `table:${dropped}` || entity.id.startsWith(`column:${dropped}.`) || entity.id === `key:${dropped}_pkey`).map(entity => entity.id) : [])
+const referencing = dropped
+  ? relationships
+      .filter(relationship => relationship.kind === 'relation' && relationship.to === `table:${dropped}`)
+      .map(relationship => `column:${relationship.from.slice('table:'.length)}.${relationship.data.columns[0]}`)
+  : []
+const gone = new Set(
+  dropped
+    ? [
+        ...entities
+          .filter(entity => entity.id === `table:${dropped}` || entity.id.startsWith(`column:${dropped}.`) || entity.id === `key:${dropped}_pkey`)
+          .map(entity => entity.id),
+        ...referencing,
+      ]
+    : [],
+)
 const extraction = {
   protocolVersion: 0,
   schema: 'database/v0',

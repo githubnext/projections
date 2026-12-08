@@ -1016,7 +1016,7 @@
     {
       "id": "large-schema-change",
       "title": "A schema too large to stack, changing",
-      "description": "The large schema gains three tables and loses one with the foreign keys to it (make-large-schema.mjs --tables 33 --drop billing_entry). Every stage stays in wrapped ranks: an arriving table opens room in its column and a leaving one closes it, and every link still runs between columns.",
+      "description": "The large schema gains three tables and loses one with the foreign keys to it and their columns (make-large-schema.mjs --tables 33 --drop billing_entry). Every stage stays in wrapped ranks: an arriving table opens room in its column and a leaving one closes it, and every link still runs between columns.",
       "before": "fixtures/large-schema.json",
       "after": "fixtures/large-schema-after.json"
     },

@@ -456,15 +456,6 @@
       }
     },
     {
-      "id": "column:audit_entry.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
       "id": "table:analytics_entry",
       "kind": "table",
       "label": "analytics_entry"
@@ -510,15 +501,6 @@
       "id": "column:analytics_entry.channel_id",
       "kind": "column",
       "label": "channel_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
-      "id": "column:analytics_entry.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
       "data": {
         "type": "bigint",
         "nullable": true
@@ -681,15 +663,6 @@
       }
     },
     {
-      "id": "column:invites_entry.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
       "id": "table:reactions_entry",
       "kind": "table",
       "label": "reactions_entry"
@@ -764,15 +737,6 @@
       "label": "name",
       "data": {
         "type": "text",
-        "nullable": true
-      }
-    },
-    {
-      "id": "column:reactions_entry.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
         "nullable": true
       }
     },
@@ -909,15 +873,6 @@
       "id": "column:drafts_entry.message_id",
       "kind": "column",
       "label": "message_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
-      "id": "column:drafts_entry.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
       "data": {
         "type": "bigint",
         "nullable": true
@@ -1263,15 +1218,6 @@
       }
     },
     {
-      "id": "column:audit_event.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
       "id": "table:analytics_event",
       "kind": "table",
       "label": "analytics_event"
@@ -1328,15 +1274,6 @@
       "label": "value",
       "data": {
         "type": "smallint",
-        "nullable": true
-      }
-    },
-    {
-      "id": "column:analytics_event.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
         "nullable": true
       }
     },
@@ -1605,15 +1542,6 @@
       "data": {
         "type": "varchar(64)",
         "nullable": false
-      }
-    },
-    {
-      "id": "column:uploads_event.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
       }
     },
     {
@@ -2109,15 +2037,6 @@
       }
     },
     {
-      "id": "column:settings_record.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
       "id": "table:invites_record",
       "kind": "table",
       "label": "invites_record"
@@ -2595,15 +2514,6 @@
       }
     },
     {
-      "id": "column:exports_record.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
       "id": "table:billing_state",
       "kind": "table",
       "label": "billing_state"
@@ -2832,15 +2742,6 @@
       "id": "column:analytics_state.channel_id",
       "kind": "column",
       "label": "channel_id",
-      "data": {
-        "type": "bigint",
-        "nullable": true
-      }
-    },
-    {
-      "id": "column:analytics_state.billing_entry_id",
-      "kind": "column",
-      "label": "billing_entry_id",
       "data": {
         "type": "bigint",
         "nullable": true
@@ -3251,12 +3152,6 @@
       }
     },
     {
-      "id": "contains:audit_entry.billing_entry_id",
-      "kind": "contains",
-      "from": "table:audit_entry",
-      "to": "column:audit_entry.billing_entry_id"
-    },
-    {
       "id": "contains:analytics_entry.id",
       "kind": "contains",
       "from": "table:analytics_entry",
@@ -3300,12 +3195,6 @@
         ],
         "name": "analytics_entry_channel_id_fkey"
       }
-    },
-    {
-      "id": "contains:analytics_entry.billing_entry_id",
-      "kind": "contains",
-      "from": "table:analytics_entry",
-      "to": "column:analytics_entry.billing_entry_id"
     },
     {
       "id": "contains:settings_entry.id",
@@ -3464,12 +3353,6 @@
       }
     },
     {
-      "id": "contains:invites_entry.billing_entry_id",
-      "kind": "contains",
-      "from": "table:invites_entry",
-      "to": "column:invites_entry.billing_entry_id"
-    },
-    {
       "id": "contains:reactions_entry.id",
       "kind": "contains",
       "from": "table:reactions_entry",
@@ -3516,12 +3399,6 @@
       "kind": "contains",
       "from": "table:reactions_entry",
       "to": "column:reactions_entry.name"
-    },
-    {
-      "id": "contains:reactions_entry.billing_entry_id",
-      "kind": "contains",
-      "from": "table:reactions_entry",
-      "to": "column:reactions_entry.billing_entry_id"
     },
     {
       "id": "contains:uploads_entry.id",
@@ -3666,12 +3543,6 @@
         ],
         "name": "drafts_entry_message_id_fkey"
       }
-    },
-    {
-      "id": "contains:drafts_entry.billing_entry_id",
-      "kind": "contains",
-      "from": "table:drafts_entry",
-      "to": "column:drafts_entry.billing_entry_id"
     },
     {
       "id": "contains:alerts_entry.id",
@@ -3989,12 +3860,6 @@
       }
     },
     {
-      "id": "contains:audit_event.billing_entry_id",
-      "kind": "contains",
-      "from": "table:audit_event",
-      "to": "column:audit_event.billing_entry_id"
-    },
-    {
       "id": "contains:analytics_event.id",
       "kind": "contains",
       "from": "table:analytics_event",
@@ -4029,12 +3894,6 @@
       "kind": "contains",
       "from": "table:analytics_event",
       "to": "column:analytics_event.value"
-    },
-    {
-      "id": "contains:analytics_event.billing_entry_id",
-      "kind": "contains",
-      "from": "table:analytics_event",
-      "to": "column:analytics_event.billing_entry_id"
     },
     {
       "id": "contains:settings_event.id",
@@ -4272,12 +4131,6 @@
       "kind": "contains",
       "from": "table:uploads_event",
       "to": "column:uploads_event.description"
-    },
-    {
-      "id": "contains:uploads_event.billing_entry_id",
-      "kind": "contains",
-      "from": "table:uploads_event",
-      "to": "column:uploads_event.billing_entry_id"
     },
     {
       "id": "contains:drafts_event.id",
@@ -4728,12 +4581,6 @@
         ],
         "name": "settings_record_channel_id_fkey"
       }
-    },
-    {
-      "id": "contains:settings_record.billing_entry_id",
-      "kind": "contains",
-      "from": "table:settings_record",
-      "to": "column:settings_record.billing_entry_id"
     },
     {
       "id": "contains:invites_record.id",
@@ -5225,12 +5072,6 @@
       }
     },
     {
-      "id": "contains:exports_record.billing_entry_id",
-      "kind": "contains",
-      "from": "table:exports_record",
-      "to": "column:exports_record.billing_entry_id"
-    },
-    {
       "id": "contains:billing_state.id",
       "kind": "contains",
       "from": "table:billing_state",
@@ -5463,12 +5304,6 @@
         ],
         "name": "analytics_state_channel_id_fkey"
       }
-    },
-    {
-      "id": "contains:analytics_state.billing_entry_id",
-      "kind": "contains",
-      "from": "table:analytics_state",
-      "to": "column:analytics_state.billing_entry_id"
     }
   ]
 }

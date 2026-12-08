@@ -8,7 +8,7 @@ import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
-import {kindNoun, type SummaryNounsOf} from '../../summary.js'
+import {kindNoun} from '../../summary.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -48,9 +48,6 @@ import {useSummaryReport} from './summary.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 
 const ignoreSelect = () => undefined
-
-/** Whether a renderer's `nouns` are computed from the document (`SummaryNounsOf`) rather than given. */
-const isNounsOf = (nouns: MountOptions['nouns']): nouns is SummaryNounsOf => typeof nouns === 'function'
 
 /** Connects a kit renderer component to its host through the renderer frame protocol. */
 export function KitRenderer({component: Renderer, options}: {component: ComponentType<RendererProps>; options: MountOptions}) {
@@ -103,13 +100,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
-  // The renderer's words for its kinds: computed from the whole document when it gives a function, so the summary bar's
+  // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
-    const given = options.nouns
-    if (!isNounsOf(given)) return given
-    if (!init || !resolved) return undefined
-    return given({init, model: resolved, controls, rendererName: init.projection.renderer})
+    if (!options.nounsOf || !init || !resolved) return options.nouns
+    return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
   }, [options, init, resolved, controls])
   const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
   const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {

@@ -33,7 +33,7 @@ export interface SummaryFactContext {
 export type SummaryFacts = (context: SummaryFactContext) => readonly SummaryFactItem[]
 
 /**
- * A renderer's words for the host's summary bar computed from the document (`MountOptions.nouns`), as `SummaryFacts`
+ * A renderer's words for the host's summary bar computed from the document (`MountOptions.nounsOf`), as `SummaryFacts`
  * are: from the whole model and the control values, whatever the Changes scope shows and whether the renderer's own
  * picture is drawn (the Changes scope of a comparison without changes draws `NoChanges` instead).
  */

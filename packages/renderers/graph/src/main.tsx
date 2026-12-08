@@ -157,6 +157,7 @@ mountRenderer(GraphRenderer, {
   accepts,
   capabilities: {changeHighlighting: 'supported', pace: graphCanvasPace, comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   controls: graphCanvasControls,
-  nouns: graphNounsOf,
+  nouns: graphNouns,
+  nounsOf: graphNounsOf,
   facts: graphFacts,
 })

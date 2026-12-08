@@ -217,11 +217,16 @@ export interface MountOptions {
    */
   uncheckedSurfaces?: Readonly<Record<string, string>>
   /**
-   * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`): the same for every document,
-   * or computed from the document (`SummaryNounsOf`), which the shell does whether or not the renderer's picture is
-   * drawn. `declareNouns` replaces them from the picture instead.
+   * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see
+   * `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares.
    */
-  nouns?: SummaryNouns | SummaryNounsOf
+  nouns?: SummaryNouns
+  /**
+   * The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once
+   * the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is
+   * drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture.
+   */
+  nounsOf?: SummaryNounsOf
   /**
    * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
    * doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes

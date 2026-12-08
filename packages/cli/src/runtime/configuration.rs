@@ -82,6 +82,18 @@ impl Runner {
             .collect();
         Ok(json!({"declared": declared, "files": files}))
     }
+
+    /// Takes a cached extraction's configuration record again for `examined`:
+    /// the cache's key covers what the extractor reads, which need not include
+    /// its configuration files (a scope can leave them out), nor the
+    /// definition's `configuration`. A document saved before Projections
+    /// recorded it stays unrecorded.
+    pub(super) fn rerecord_configuration(&self, document: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
+        if document["provenance"].get("configuration").is_some() {
+            document["provenance"]["configuration"] = self.configuration_record(examined, definition)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

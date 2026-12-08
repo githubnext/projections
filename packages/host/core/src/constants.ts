@@ -5,3 +5,6 @@
  * out at and still be that size: the host lays frames out in fractions of a pixel, and a document's viewport is whole.
  */
 export const frameSizeTolerance = 1
+
+/** At most this many configuration files are named in an attribution notice (`attributionNotices`); the rest are counted. */
+export const attributionNamedFiles = 5

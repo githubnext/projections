@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::attribution::{AttributionNotices, attribution, document_attribution_notices};
+use super::attribution::{attribution, ordered_notices};
 use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
@@ -335,15 +335,11 @@ pub const MAX_NOTICES: usize = 20;
 /// Records how the compared revisions define the projection differently on a
 /// comparison document. Notices are informational; an empty list is omitted.
 /// Its attribution notices ([`document_attribution_notices`]) are always among
-/// them, wherever `notices` put them or whether it had them: the lead first,
-/// since it qualifies every change, and the note last. Past
-/// [`MAX_NOTICES`], the others are cut from the end.
+/// them, wherever `notices` put them or whether it had them
+/// ([`ordered_notices`]): the lead first, since it qualifies every change, and
+/// the note last. Past [`MAX_NOTICES`], the others are cut from the end.
 pub fn set_notices(document: &mut Value, notices: &[String]) {
-    let AttributionNotices { lead, note } = document_attribution_notices(document);
-    let own = |notice: &String| Some(notice) == lead.as_ref() || Some(notice) == note.as_ref();
-    let mut others: Vec<String> = notices.iter().filter(|notice| !own(notice)).cloned().collect();
-    others.truncate(MAX_NOTICES - usize::from(lead.is_some()) - usize::from(note.is_some()));
-    let notices: Vec<String> = lead.into_iter().chain(others).chain(note).collect();
+    let notices = ordered_notices(document, notices, MAX_NOTICES);
     if notices.is_empty() {
         if let Some(object) = document.as_object_mut() {
             object.remove("notices");

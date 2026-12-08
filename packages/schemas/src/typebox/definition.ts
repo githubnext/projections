@@ -1,5 +1,5 @@
 import Type from 'typebox'
-import {kindColors} from '../constants.js'
+import {kindColors, maxConfigurationGlobs, maxPathLength} from '../constants.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
@@ -233,12 +233,12 @@ export const ConfigurationGlobs = define(
   Type.Array(
     Type.String({
       minLength: 1,
-      maxLength: 1024,
+      maxLength: maxPathLength,
       pattern: '^(?:\\.\\./)*(?!/)(?!.*\\\\)(?!.*//)(?!.*/$)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$',
     }),
     {
       minItems: 1,
-      maxItems: 32,
+      maxItems: maxConfigurationGlobs,
       uniqueItems: true,
       description:
         "Globs, relative to the definition's project, naming the repository files that configure what the extractor produces rather than being what it describes, such as an OpenRewrite recipe (`rewrite.yml`) or a `tsconfig.json`: `*` within a path segment, `**` across them. " +

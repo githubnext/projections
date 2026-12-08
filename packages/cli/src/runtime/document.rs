@@ -19,6 +19,11 @@ use super::{
 };
 use crate::{artifact, engine};
 
+/// The release recorded as a built-in extractor's (`provenance.extractor.release`): the package version, which the
+/// extraction cache's key holds too, so a development build between releases records the release it was cut from and
+/// its cached extractions agree with its fresh ones.
+const RELEASE: &str = env!("CARGO_PKG_VERSION");
+
 /// Where an extraction document's extraction came from.
 pub(super) enum Origin<'a> {
     /// An extractor the runner ran.
@@ -107,7 +112,7 @@ impl Runner {
     /// it: its producer is unknown.
     fn record_producer(&self, provenance: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
         if definition["extractor"].is_string() {
-            provenance["extractor"]["release"] = json!(crate::VERSION);
+            provenance["extractor"]["release"] = json!(RELEASE);
         }
         provenance["configuration"] = self.configuration_record(examined, definition)?;
         Ok(())

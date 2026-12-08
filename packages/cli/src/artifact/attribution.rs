@@ -8,6 +8,11 @@
 //! quieter note, last: unknown, never a difference.
 //! `packages/schemas/fixtures/attribution-notices.json` holds these notices to
 //! the hosts' (`attributionNotices` in `@githubnext/projections-host`).
+//!
+//! It works from the two saved extractions alone, so CI's comparisons say it
+//! too. Not built yet: where the base can be extracted again (a local run, not
+//! `--ci`), extracting it with the head's configuration as well would separate
+//! the configuration's changes from the code's rather than only naming them.
 
 use serde_json::Value;
 
@@ -55,6 +60,18 @@ pub fn document_attribution_notices(document: &Value) -> AttributionNotices {
     };
     let reviewable = projections_engine::review(&document["comparison"]).map_or(0, |review| review.reviewable);
     attribution_notices(attribution, reviewable)
+}
+
+/// A comparison document's notices in the order it shows them: its
+/// attribution lead first, since it qualifies every change, then `notices`
+/// without its attribution notices, then its note. At most `limit`: past it,
+/// the others are cut from the end, never the lead or the note.
+pub fn ordered_notices(document: &Value, notices: &[String], limit: usize) -> Vec<String> {
+    let AttributionNotices { lead, note } = document_attribution_notices(document);
+    let own = |notice: &&String| Some(*notice) == lead.as_ref() || Some(*notice) == note.as_ref();
+    let room = limit.saturating_sub(usize::from(lead.is_some()) + usize::from(note.is_some()));
+    let others = notices.iter().filter(|notice| !own(notice)).take(room).cloned();
+    lead.clone().into_iter().chain(others).chain(note.clone()).collect()
 }
 
 /// What one difference says, lowercase, to join with the others.

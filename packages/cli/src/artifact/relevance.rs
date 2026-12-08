@@ -25,6 +25,20 @@ pub fn configuration_globs(value: &Value) -> Result<Value> {
     project_globs(value, "configuration", MAX_CONFIGURATION)
 }
 
+/// Copies a definition's project glob fields, `relevance` and `configuration`, into its normalized `result`, each
+/// checked.
+pub fn project_glob_fields(definition: &Value, result: &mut Value) -> Result<()> {
+    for (field, globs) in [
+        ("relevance", relevance_hints as fn(&Value) -> Result<Value>),
+        ("configuration", configuration_globs),
+    ] {
+        if let Some(value) = definition.get(field) {
+            result[field] = globs(value)?;
+        }
+    }
+    Ok(())
+}
+
 /// `field`: 1 to `max` distinct globs relative to the project.
 fn project_globs(value: &Value, field: &str, max: usize) -> Result<Value> {
     let globs = value.as_array().with_context(|| format!("{field} must be an array of globs"))?;

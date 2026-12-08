@@ -1,3 +1,4 @@
+import {attributionParts, comparisonSides, maxConfigurationFiles, maxRecordedConfigurationGlobs, maxReleaseLength} from '../constants.js'
 import Type from 'typebox'
 import {ComparisonSchema} from './comparison.js'
 import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, ReproducibilityLevel} from './definition.js'
@@ -116,7 +117,7 @@ export const ConfigurationRecordSchema = define(
   Closed(
     {
       declared: Type.Array(ScopePath(), {
-        maxItems: 64,
+        maxItems: maxRecordedConfigurationGlobs,
         uniqueItems: true,
         description:
           "The configuration globs that applied, repository-relative and sorted: the definition's `configuration` with its built-in extractor's own. Empty when none applied.",
@@ -129,7 +130,10 @@ export const ConfigurationRecordSchema = define(
               "Lowercase SHA-256 of its bytes with each CRLF line ending read as LF, so a checkout's line-ending conversion never reads as a change.",
           }),
         }),
-        {maxItems: 1_000, description: 'The files the globs matched at the examined revision, repository-relative, in byte order.'},
+        {
+          maxItems: maxConfigurationFiles,
+          description: 'The files the globs matched at the examined revision, repository-relative, in byte order.',
+        },
       ),
     },
     {
@@ -152,9 +156,9 @@ export const ProvenanceSchema = Closed({
     release: Type.Optional(
       Type.String({
         minLength: 1,
-        maxLength: 100,
+        maxLength: maxReleaseLength,
         description:
-          'The Projections release whose built-in extractor produced it, as `projections --version` prints it. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.',
+          'The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.',
       }),
     ),
   }),
@@ -202,7 +206,7 @@ export const ExtractionDocumentSchema = define(
 
 // Saved comparison -----------------------------------------------------------------------------------------------
 
-const Side = Type.Enum(['before', 'after'])
+const Side = Type.Enum([...comparisonSides])
 
 /**
  * The JSON Schema of one `AttributionDifference`, the saved comparison schema's `$defs/difference`: a part of what
@@ -252,11 +256,11 @@ export const AttributionSchema = define(
           '`differs` when `differences` lists something; else `unknown` when a side predates provenance records (`unrecorded`); else `same`.',
       }),
       differences: Type.Array(AttributionDifferenceSchema, {
-        maxItems: 3,
+        maxItems: attributionParts.length,
         description: 'What differs, at most one entry per part, in the order configuration, identity, release.',
       }),
       unrecorded: Type.Array(Side, {
-        maxItems: 2,
+        maxItems: comparisonSides.length,
         uniqueItems: true,
         description:
           'The sides saved before Projections recorded their configuration and extractor release: whether those differ is unknown, never taken for a difference.',

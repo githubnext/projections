@@ -122,8 +122,9 @@ impl Runner {
         files_only: bool,
     ) -> Result<Value> {
         if let Some(key) = &key
-            && let Some(document) = self.cached(key, examined, definition, &definition_digest)
+            && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
+            self.rerecord_configuration(&mut document, examined, definition)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }

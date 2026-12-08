@@ -1,4 +1,4 @@
-import type {ProjectionController} from '@githubnext/projections-host'
+import {viewAttributionLead, viewNotices, type ProjectionController} from '@githubnext/projections-host'
 import {Prose} from '../prose.js'
 import {Notice} from '../notice.js'
 import {ComparatorLine, rendererLabel, type ViewKind} from '../blocks.js'
@@ -19,7 +19,8 @@ export function ViewNotices({
   view: ViewKind
 }) {
   const active = view === 'renderer' && p.renderer ? rendererLabel(p) : view === 'table' ? 'Built-in table view' : 'Built-in text view'
-  const otherNotices = p.notices.slice(props.rendererNotice ? 1 : 0)
+  const otherNotices = viewNotices(p, Boolean(props.rendererNotice))
+  const attributionLead = viewAttributionLead(p)
   return (
     <>
       {Boolean(props.banner) && <div className="phv-banner">{props.banner}</div>}
@@ -35,6 +36,14 @@ export function ViewNotices({
         <div role="status" className="phv-notice-region">
           <Notice title="Renderer notice" hideTitle>
             {props.rendererNotice}
+          </Notice>
+        </div>
+      )}
+      {attributionLead && (
+        // What produced the extractions changed besides the code: it qualifies every change, so it leads, as a warning.
+        <div role="note" className="phv-notice-region phv-attribution">
+          <Notice severity="warning" title="Not only the code changed">
+            <Prose>{attributionLead}</Prose>
           </Notice>
         </div>
       )}

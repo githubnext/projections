@@ -9,7 +9,7 @@ import {HostViews} from './view/host-views.js'
 import {DetailCard} from './detail-card.js'
 import {ComparatorLine, featureOn, spaceTogglesPlayback, type ProjectionFeatures} from './blocks.js'
 import {useViewChoice} from '../view-choice.js'
-import {viewControls, viewLabel, viewNotices} from '../view-model.js'
+import {viewAttributionLead, viewControls, viewLabel, viewNotices} from '../view-model.js'
 import {Alert, AlertDescription} from './components/alert.js'
 import {Button} from './components/button.js'
 import {ScopedRoot} from './components/scoped-root.js'
@@ -21,6 +21,7 @@ import {RendererPaneStatus} from './view/pane-status.js'
 import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
 import {Notices} from './view/notices.js'
+import {AttributionLead} from './view/attribution-lead.js'
 
 /** A notice under the toolbar: a band of the raised surface, edge to edge, ruled off below by a hairline. */
 const band = 'pj:shrink-0 pj:rounded-none pj:border-0 pj:border-b pj:border-divider pj:bg-surface-raised pj:py-2'
@@ -54,6 +55,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
   const controls = viewControls(p, {features, view, ...(props.playbackInViews ? {playbackInViews: props.playbackInViews} : {})})
   const showPlayback = controls.playback
   const notices = viewNotices(p, Boolean(props.rendererNotice))
+  const attributionLead = viewAttributionLead(p)
   const workspace = useRef<HTMLDivElement>(null)
   const space = showPlayback ? spaceTogglesPlayback(p) : undefined
   // With a utility area, playback floats over the stage (or the table or text view) instead of taking a toolbar row.
@@ -121,6 +123,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
           <AlertDescription>{props.rendererNotice}</AlertDescription>
         </Alert>
       )}
+      <AttributionLead lead={attributionLead} className={band} />
       {notices.length > 0 && (
         <Alert role={undefined} className={band}>
           <Info className="pj:h-4 pj:w-4" />

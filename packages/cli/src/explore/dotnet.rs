@@ -1,7 +1,7 @@
 //! .NET proposals name a real project: `dotnet-public-api` once per `.csproj`; `dotnet-di` once per application
-//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that builds a host; and
-//! `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`contexts`]). Each sets
-//! `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
+//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that builds a host outside the
+//! browser; and `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`contexts`]). Each
+//! sets `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
 
 use serde_json::Value;
 use std::io::Read as _;
@@ -47,6 +47,15 @@ const HOST_PROJECT: [&str; 4] = [
     "Microsoft.AspNetCore",
 ];
 
+/// What a program that runs only in the browser's WebAssembly runtime says: its project's SDK or runtime identifier,
+/// or the host its `Program.cs` builds. Its host builder throws `PlatformNotSupportedException` outside the browser.
+const BROWSER_ONLY: [&str; 4] = [
+    "Microsoft.NET.Sdk.BlazorWebAssembly",
+    "Microsoft.NET.Sdk.WebAssembly",
+    "browser-wasm",
+    "WebAssemblyHostBuilder",
+];
+
 /// The candidates of the .NET extractor `descriptor`, from the detected files `matched` (pattern, file) among
 /// `files` in the project at `root`; `None` for any other extractor.
 pub(super) fn candidates(
@@ -62,7 +71,7 @@ pub(super) fn candidates(
         "dotnet-di" => matched
             .iter()
             .filter_map(|(pattern, file)| Some((*pattern, file, project_beside(file, files)?)))
-            .filter(|(_, file, project)| !harness(project) && builds_host(root, file, project))
+            .filter(|(_, file, project)| !harness(project) && builds_host(root, file, project) && !browser_only(root, file, project))
             .map(|(pattern, _, project)| (pattern, project))
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
@@ -145,9 +154,18 @@ fn words(name: &str) -> Vec<&str> {
 /// Whether the entry point `file` builds a host or service collection, or its `project` references what one needs
 /// (both relative to the project in the repository at `root`).
 fn builds_host(root: &Path, file: &str, project: &str) -> bool {
-    let project_root = crate::project::directory(root);
-    let says = |path: &str, words: &[&str]| read(&project_root.join(path)).is_some_and(|text| words.iter().any(|word| text.contains(word)));
-    says(file, &HOST_SOURCE) || says(project, &HOST_PROJECT)
+    says(root, file, &HOST_SOURCE) || says(root, project, &HOST_PROJECT)
+}
+
+/// Whether the entry point `file` or its `project` runs only in the browser (`BROWSER_ONLY`), as a Blazor WebAssembly
+/// app does: `dotnet-di` runs the program on the host, where it can't start.
+fn browser_only(root: &Path, file: &str, project: &str) -> bool {
+    says(root, project, &BROWSER_ONLY) || says(root, file, &BROWSER_ONLY)
+}
+
+/// Whether the file at `path` (relative to the project in the repository at `root`) holds any of `words`.
+fn says(root: &Path, path: &str, words: &[&str]) -> bool {
+    read(&crate::project::directory(root).join(path)).is_some_and(|text| words.iter().any(|word| text.contains(word)))
 }
 
 fn read(path: &Path) -> Option<String> {
@@ -253,6 +271,17 @@ mod tests {
             // A word that merely contains one isn't one.
             ("src/Contest/Contest.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
             ("src/Contest/Program.cs", "new ServiceCollection();"),
+            // A Blazor WebAssembly app builds a host that runs only in the browser, by its SDK or by its host builder.
+            (
+                "src/BlazorAdmin/BlazorAdmin.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk.BlazorWebAssembly\" />",
+            ),
+            (
+                "src/BlazorAdmin/Program.cs",
+                "var builder = WebAssemblyHostBuilder.CreateDefault(args); builder.Services.AddScoped<Api>();",
+            ),
+            ("src/Client/Client.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("src/Client/Program.cs", "var builder = WebAssemblyHostBuilder.CreateDefault(args);"),
         ]);
         let programs: Vec<_> = files
             .iter()

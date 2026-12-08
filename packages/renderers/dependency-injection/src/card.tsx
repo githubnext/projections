@@ -34,6 +34,8 @@ import type {DiLinkFrame} from './transition.js'
 import {advance, rightX, textGap, textX} from './geometry.js'
 import {lifetimeBlocks, lifetimeMark, type LifetimePattern} from './lifetime-mark.js'
 import {arrivalPorts, departurePorts} from './ports.js'
+import {diPadding} from './constants.js'
+export {diPadding} from './constants.js'
 
 export {
   advance,
@@ -52,8 +54,6 @@ export {
  * What the transition's cards and diff mode's cards share: card geometry,
  * text fitting, descriptions, link routing and drawing, and the legend.
  */
-/** Space between the frame and a fitted composition, CSS px. */
-export const diPadding = 16
 
 /**
  * The space around a fitted composition, CSS px: `diPadding`, and above it the host's `stage-inset-top` where it sends

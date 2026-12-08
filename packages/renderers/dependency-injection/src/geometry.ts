@@ -1,4 +1,5 @@
 import {cardFooterHeight, cardHeight, cardTextMetrics, diffCardMetrics, layerGap, trackSpacing} from '@githubnext/projections-renderer-kit'
+export {pillGap} from './constants.js'
 
 /*
  * Card geometry shared by the model's layouts and the cards that draw them,
@@ -59,8 +60,6 @@ export const lineRoom = rightX - textX
 /** Approximate advance of human and monospace text at `font-size-xs`, in card units. */
 export const sansAdvance = cardTextMetrics.proseAdvance
 export const monoAdvance = cardTextMetrics.monoAdvance
-/** Space between two dependencies on a change line. */
-export const pillGap = 10
 
 /**
  * The registration's part of a card: the top right, holding the lifetime label `width` card units wide (and the gap

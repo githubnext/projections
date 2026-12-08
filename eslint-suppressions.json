@@ -3413,7 +3413,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 4
     },
     "no-nested-ternary": {
       "count": 5
@@ -3483,7 +3483,7 @@
   },
   "packages/renderers/dependency-injection/src/geometry.ts": {
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/dependency-injection/src/layout.ts": {
@@ -3496,7 +3496,7 @@
   },
   "packages/renderers/dependency-injection/src/lifetime-mark.ts": {
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/renderers/dependency-injection/src/renderer.tsx": {

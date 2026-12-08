@@ -40,7 +40,7 @@ test('a matrix names its axes once and marks each cell without repeating its hea
 test('a cell with content of its own shows it, and the grid takes its own emphasis', () => {
   const markup = grid({emphasis: 0.5, cell: () => ({content: 'node 22'})})
   assert.match(markup, /^<figure class="pk-matrix" aria-label="build runs" style="--emphasis:0.5">/u)
-  assert.match(markup, /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-label pk-diff-text">node 22<\/span>/u)
+  assert.match(markup, /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">node 22<\/span>/u)
 })
 
 test('a cell with nothing to show is marked and said present, and a zero is content', () => {
@@ -58,7 +58,7 @@ test('a cell with nothing to show is marked and said present, and a zero is cont
   assert.equal(markup.match(/<span class="pk-matrix-cell" data-marked=""><span class="sr-only">On<\/span><\/span>/gu)?.length, 6)
   assert.match(
     markup,
-    /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-label pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,
+    /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,
   )
 })
 

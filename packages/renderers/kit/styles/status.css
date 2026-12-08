@@ -46,13 +46,16 @@
  * the fractions cancel. An engine whose trim can come out a layout unit more than `1cap` (Blink) is padded a layout
  * unit shorter still and has its box rounded up to a whole pixel with `calc-size()`.
  *
- * A fold's count (`.pk-fold-label`) and a graph notice (`.graph-notice`, its room around the line its inset) are labels
- * too, so they centre their capitals whatever the font's ascent and descent.
+ * A fold's count (`.pk-fold-label`), a graph notice (`.graph-notice`, its room around the line its inset) and a matrix
+ * cell's content (`.pk-matrix-content`, `MatrixGrid`) are labels too, so they centre their capitals whatever the font's
+ * ascent and descent. A cell's content that holds labels of its own (a renderer's `pk-label`) isn't: each of those
+ * centres its own text (matrix.css).
  */
 @supports (text-box: trim-both cap alphabetic) {
   .pk .pk-label.pk-label,
   .pk .pk-fold-label.pk-fold-label,
-  .pk .graph-notice.graph-notice {
+  .pk .graph-notice.graph-notice,
+  .pk .pk-matrix-content.pk-matrix-content:not(:has(.pk-label)) {
     --pk-label-line: round(up, 1lh, 1px);
     --pk-label-room: calc(var(--pk-label-line) - round(down, 1cap, 0.015625px) - 1px);
     --pk-label-above: round(down, calc(var(--pk-label-room) / 2), 0.015625px);
@@ -67,7 +70,8 @@
 @supports (text-box: trim-both cap alphabetic) and (min-height: calc-size(min-content, size)) {
   .pk .pk-label.pk-label,
   .pk .pk-fold-label.pk-fold-label,
-  .pk .graph-notice.graph-notice {
+  .pk .graph-notice.graph-notice,
+  .pk .pk-matrix-content.pk-matrix-content:not(:has(.pk-label)) {
     padding-block: calc((var(--pk-label-line) - 1cap - 1px) / 2 - 0.015625px + var(--pk-label-inset, 0px));
     min-height: calc-size(min-content, max(round(up, size, 1px), var(--pk-label-line) + 2 * var(--pk-label-inset, 0px)));
   }
@@ -82,11 +86,13 @@
  * lines: with no line height they would all be drawn over the first, so it keeps the theme's. So does a label in a
  * label, such as a value change's pill in a relationship's label (`ValueChange` in `RelationshipItem`).
  */
-.pk :is(.pk-label, .pk-fold-label, .graph-notice) :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate, .pk-label) {
+.pk
+  :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
+  :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate, .pk-label) {
   line-height: 0;
 }
 .pk
-  :is(.pk-label, .pk-fold-label, .graph-notice)
+  :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
   :is(.pk-inline, .pk-stack)
   > :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
   line-height: var(--projections-line-height);

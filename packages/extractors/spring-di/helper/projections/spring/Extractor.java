@@ -51,10 +51,10 @@ public final class Extractor {
             output.flush();
             System.exit(0);
         } catch (Failure failure) {
-            // Last, after everything the application wrote, so it survives a stderr cut to its end.
-            System.err.println();
-            System.err.println(Constants.FAILURE_MARKER);
-            System.err.println(failure.diagnosis());
+            // Last, after everything the application wrote, so it survives a stderr cut to its end. One println, so
+            // no other thread's output can come between the marker and the diagnosis.
+            String separator = System.lineSeparator();
+            System.err.println(separator + Constants.FAILURE_MARKER + separator + failure.diagnosis());
             System.err.flush();
             System.exit(1);
         }

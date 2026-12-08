@@ -5,9 +5,10 @@
  * natural break points (after `_`, `.`, `/`, `-`, `,` or a space, and at case
  * and digit boundaries) and its row or header grows. A word wider than a whole
  * line is cut with an ellipsis, never broken, and shown whole in its tooltip. The layout and the view share these break points: the layout counts
- * lines with `wrapText`, and the view renders `segments` joined by `<wbr>`, so
- * the browser breaks the same lines.
+ * lines with `wrapText`, and the view draws each of those lines as a line of
+ * its own (`Breakable`), so the browser's lines are the same.
  */
+import type {ListMembers} from '@githubnext/projections-renderer-kit'
 
 /**
  * What a text is: a card's name, its kind label (`enum`, `view`), a column's name or type, a key's text or name, an
@@ -165,7 +166,7 @@ export type RowText =
   | {kind: 'key'; text: string; name?: string | undefined}
   | {kind: 'value'; text: string}
   /** Diff mode: a change line under a row, its word (`Type changed`) and the old and new values it shows as pills. */
-  | {kind: 'change'; word: string; before?: string | undefined; after?: string | undefined}
+  | {kind: 'change'; word: string; before?: string | undefined; after?: string | undefined; members?: ListMembers | undefined}
 
 /** A card's name and kind label (`enum`, `view`), in each version it has, and the status words it can show (`Modified`). */
 export interface CardText {
@@ -223,21 +224,32 @@ export function createTextSizer(
   const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
   const pill = (text: string) => width('type', text) + chrome.pillPad
   const arrow = () => width('kind', '→') + 2 * chrome.valueGap
+  /** A list change's members (`ListMembers`) as `MemberChange` draws them: a pill each, side by side. */
+  const memberPills = (members: ListMembers) =>
+    [...members.removed, ...members.added].reduce((sum, member, index) => sum + (index ? chrome.valueGap : 0) + pill(member), 0)
   /** One line's width for a row's text (the columns and the name of a key, a column's name and type). */
-  const rowText = (row: RowText): number =>
-    row.kind === 'column'
-      ? width('column', row.name) + chrome.rowGap + width('type', row.type)
-      : row.kind === 'key'
-        ? width('key', row.text) + (row.name ? chrome.rowGap + width('key', row.name) : 0)
-        : row.kind === 'change'
-          ? width('kind', row.word) +
-            (row.before !== undefined || row.after !== undefined ? chrome.rowGap : 0) +
-            (row.before !== undefined ? pill(row.before) : 0) +
-            (row.before !== undefined && row.after !== undefined ? arrow() : 0) +
-            (row.after !== undefined ? pill(row.after) : 0) -
-            // A change line has no key marker or glyph cell.
-            (chrome.marker + 2 * chrome.rowGap + chrome.glyph)
-          : width('value', row.text)
+  const rowText = (row: RowText): number => {
+    if (row.kind === 'column') return width('column', row.name) + chrome.rowGap + width('type', row.type)
+    if (row.kind === 'key') return width('key', row.text) + (row.name ? chrome.rowGap + width('key', row.name) : 0)
+    if (row.kind === 'value') return width('value', row.text)
+    // A change line has no key marker or glyph cell.
+    const cells = chrome.marker + 2 * chrome.rowGap + chrome.glyph
+    if (row.members) return width('kind', row.word) + chrome.rowGap + memberPills(row.members) - cells
+    return (
+      width('kind', row.word) +
+      (row.before !== undefined || row.after !== undefined ? chrome.rowGap : 0) +
+      (row.before !== undefined ? pill(row.before) : 0) +
+      (row.before !== undefined && row.after !== undefined ? arrow() : 0) +
+      (row.after !== undefined ? pill(row.after) : 0) -
+      cells
+    )
+  }
+  /** A row's lines when its text wraps: each part's, under the one before. */
+  const rowLines = (row: Exclude<RowText, {kind: 'change'}>, room: number): number => {
+    if (row.kind === 'column') return lines('column', row.name, room) + lines('type', row.type, room)
+    if (row.kind === 'key') return lines('key', row.text, room) + (row.name ? lines('key', row.name, room) : 0)
+    return lines('value', row.text, room)
+  }
   const statusOf = (text: CardText) =>
     (text.status ?? []).reduce((sum, word, index) => sum + (index ? chrome.statusGap : 0) + chrome.statusIcon + width('status', word), 0)
   const status = (card: string) =>
@@ -293,23 +305,18 @@ export function createTextSizer(
           ...rows(id).map(row => {
             if (rowText(row) + slack <= room.row) return line + 2 * rowPad
             if (row.kind === 'change')
-            // The word, then each value pill under it: its lines, its border and a gap.
+            // The word, then each value pill under it (or each member's, for a list): its lines, its border and a gap.
             {
               return (
                 2 * rowPad +
                 line +
-                [row.before, row.after].reduce(
+                (row.members ? [...row.members.removed, ...row.members.added] : [row.before, row.after]).reduce(
                   (sum, value) => (value === undefined ? sum : sum + line * lines('type', value, room.pill) + 4),
                   0,
                 )
               )
             }
-            const count =
-              row.kind === 'column'
-                ? lines('column', row.name, room.row) + lines('type', row.type, room.row)
-                : row.kind === 'key'
-                  ? lines('key', row.text, room.row) + (row.name ? lines('key', row.name, room.row) : 0)
-                  : lines('value', row.text, room.row)
+            const count = rowLines(row, room.row)
             return line * count + 2 * rowPad
           }),
         )

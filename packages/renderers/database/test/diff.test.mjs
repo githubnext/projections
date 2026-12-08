@@ -22,6 +22,7 @@ import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
 import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
+import {platformIndex} from './fixtures.mjs'
 import {databaseContext} from '../node_modules/.cache/test/scope.js'
 
 const noop = () => undefined
@@ -517,4 +518,24 @@ test('a large schema at phone width wraps its ranks rather than stacking beside 
   assert.ok(first.x * view.scale >= start.left, 'the first table starts in view')
   assert.ok((first.x + first.width) * view.scale <= start.left + view.width, 'the first table is whole in view')
   assert.ok(first.y * view.scale >= start.top && first.y * view.scale < start.top + view.height)
+})
+
+test("an index's columns change as the members they gain and lose: the ones it keeps stay neutral", () => {
+  const index = widened => platformIndex({widened}).entities.find(entity => entity.kind === 'index')
+  const [line] = keyChanges(change(index(false), index(true)))
+  assert.deepEqual(line, {
+    key: 'columns',
+    word: 'Columns changed',
+    before: 'sort_path',
+    after: 'sort_path, id',
+    members: {added: ['id'], removed: []},
+  })
+  // The row shows the new list whole, but not what it gained: the line always draws its members.
+  assert.equal(
+    rowShows(line, value => value === 'sort_path, id'),
+    false,
+  )
+  // Columns that only moved read whole, as their order changed.
+  const moved = {...index(true), data: {columns: ['id', 'sort_path']}}
+  assert.equal(keyChanges(change(index(true), moved))[0].members, undefined)
 })

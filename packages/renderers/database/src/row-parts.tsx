@@ -34,7 +34,8 @@ export function describeColumn(change: EntityChange<Entity>): string {
  * A row's change lines in the diff, each in its own row slot under the row:
  * what changed in words (`Type changed`, `Made required`), then the old value
  * struck through, right under the new one the row shows. A new value the row
- * doesn't show follows the old one.
+ * doesn't show follows the old one. A list's change (`ChangeLine.members`) shows
+ * the members it gained and lost instead, as the kit draws a list's change.
  */
 export function ChangeLines({
   lines,
@@ -62,6 +63,8 @@ export function ChangeLines({
             layout={fits ? 'inline' : 'stacked'}
             before={value(line.before)}
             after={shown ? undefined : value(line.after)}
+            members={line.members}
+            limit={false}
             className="database-change-values"
           />
         )}

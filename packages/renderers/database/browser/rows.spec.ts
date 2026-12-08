@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {extraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
-import {signingKeys} from '../test/fixtures.mjs'
+import {platformIndex, signingKeys} from '../test/fixtures.mjs'
 
 /** The line height of a row's text, CSS px (styles.css `.database-rowtext > *`). */
 const lineHeight = 16
@@ -64,4 +64,14 @@ test('a wrapped column name keeps its short type on a line of its own, under it,
     }
   }
   expect(problems).toEqual([])
+})
+
+test("an index's columns change shows the column it gained, and none it kept as removed", async ({page}) => {
+  const before: Extraction = platformIndex({widened: false})
+  const after: Extraction = platformIndex({widened: true})
+  const renderer = await openRenderer(page, {renderer: 'database', before, after, comparisonMode: 'diff', progress: 1})
+  const line = renderer.frame.locator('.database-change-line').filter({hasText: 'Columns changed'})
+  await expect(line.locator('ins[data-change="added"]')).toHaveText(/id/u)
+  await expect(line.locator('del[data-change="removed"]')).toHaveCount(0)
+  await expect(line).not.toContainText('sort_path')
 })

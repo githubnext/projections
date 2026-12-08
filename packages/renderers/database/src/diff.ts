@@ -59,6 +59,7 @@ function addChangeSlots({rows, union, lines}: Analysis) {
             word: line.word,
             before: line.before,
             after: rowShows(line, value => shown.includes(value)) ? undefined : line.after,
+            ...(line.members ? {members: line.members} : {}),
           })
         })
         return [id, ...found.map((_, index) => lineSlot(id, index))]

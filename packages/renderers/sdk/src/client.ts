@@ -24,7 +24,7 @@ import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
-import {paintAcknowledgements} from './client/painted-size.js'
+import {afterFrames, paintAcknowledgements} from './client/painted-size.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -235,7 +235,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     post,
     latestInit: () => messages.get('init'),
     again: options.acknowledgeResizes !== false,
-    schedule: callback => afterPaint(callback, view),
+    schedule: callback => afterFrames(callback, view),
   })
   const client: RendererClient = {
     channel,

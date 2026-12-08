@@ -1296,6 +1296,13 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
   while (frames.length) frames.shift()()
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4200}})
+  // A paint is of the size the frame had at its resize, not one it took after without the renderer hearing of it yet.
+  view.innerHeight = 320
+  for (const listener of resizes) listener()
+  view.innerHeight = 4400
+  while (frames.length) frames.shift()()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
   manual.dispose()
 })
 

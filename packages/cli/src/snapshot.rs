@@ -333,6 +333,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         grow: request.grow,
         fit_width: request.fit_width,
         focusable: hugging::unfocused(&request.focus),
+        snapshot: true,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -370,6 +371,9 @@ struct Capture {
     fit_width: bool,
     /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
     focusable: bool,
+    /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
+    /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
+    snapshot: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -546,8 +550,9 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
 const READING_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Same input, same image: waits for fonts and two frames, then takes
-/// captures until two consecutive ones match. Returns the PNG and whether
-/// they matched.
+/// captures until two consecutive ones match, each taken while the page is still ready (`readiness`): a snapshot page
+/// that stops being ready (a renderer asked for a new height, or its frame resized) is waited for again, and its
+/// captures from before don't count. Returns the PNG and whether they matched.
 fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<(Vec<u8>, bool)> {
     let cancel = &options.cancel;
     let mut previous: Option<Vec<u8>> = None;
@@ -562,15 +567,19 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             Some(session),
             deadline,
         )?;
-        if let readiness::Readiness::Failed(message) =
-            readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height)
-        {
-            bail!("{message}");
-        }
         let parameters = hugging::capture_parameters(browser, session, options, deadline)?;
         let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
         ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
+        match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
+            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Waiting if options.snapshot => {
+                wait_ready(browser, session, options, deadline)?;
+                previous = None;
+                continue;
+            }
+            _ => {}
+        }
         if previous.as_ref() == Some(&png) {
             return Ok((png, true));
         }

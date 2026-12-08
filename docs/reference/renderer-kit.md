@@ -4653,7 +4653,8 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment. A line
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
+set whole and cut short where the line is too narrow for both. A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 

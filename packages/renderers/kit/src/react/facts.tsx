@@ -7,7 +7,7 @@ import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
-import {separatorInside, ValueSeparator} from './value-separator.js'
+import {drawsSeparator, separatorInside, ValueSeparator} from './value-separator.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
@@ -228,8 +228,8 @@ export function ValueList({
         const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
         const both = change === 'modified' && item.was !== undefined && !pane
         // The text it ends with: a modified item's new value, else its own.
-        const inline = separatorInside(change, both ? item.label : own(item))
-        const suffix = inline ? separated : undefined
+        const inline = separatorInside(both ? item.label : own(item))
+        const suffix = inline && drawsSeparator(layout, separator, index === items.length - 1) ? separated : undefined
         const value = both ? (
           // Said in words, as a marked item is: the status, then what it was and is.
           <>

@@ -2,6 +2,11 @@
 import type {ReactNode} from 'react'
 import {contextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 
+/** Whether an item has a separator after it: in an inline list that separates its items, every item but the last. */
+export function drawsSeparator(layout: 'inline' | 'stack', separator: 'comma' | 'dot' | 'none', last: boolean): boolean {
+  return layout === 'inline' && separator !== 'none' && !last
+}
+
 /**
  * What follows an inline `ValueList` item but the last: a comma, a middle dot or nothing (`separator`), drawn in the
  * item, after its value, and kept on the value's last line (`pk-value-item`'s `white-space`), so it never sits alone on
@@ -17,7 +22,7 @@ export function ValueSeparator({
   separator: 'comma' | 'dot' | 'none'
   last: boolean
 }) {
-  if (layout !== 'inline' || separator === 'none' || last) return null
+  if (!drawsSeparator(layout, separator, last)) return null
   return (
     <span className="pk-value-separator" aria-hidden="true" {...{[contextAttribute]: ''}}>
       {separator === 'comma' ? ',' : '\u00a0·'}
@@ -26,12 +31,12 @@ export function ValueSeparator({
 }
 
 /**
- * Whether an item draws its separator inside the text it ends with (`BreakableText`'s `suffix`), so a last word set
- * whole keeps it on its line, cut short to leave it room: an item that ends in text (`last`, a modified item's new
- * value) and doesn't leave. A removed item's text is struck through, and its separator isn't, so it follows the item's
- * mark; any other item's follows its value, in the same box (in its button when it is selectable), never the edge of a
- * box as wide as the line.
+ * Whether an item draws its separator inside the text it ends with (`BreakableText`'s `suffix`), in its last word, set
+ * whole, so the word is cut short where the line is too narrow for both rather than the separator running past the
+ * line's edge: an item that ends in text (`last`, a modified item's new value). A removed item's separator is struck
+ * through with it, as removing an item from a list removes its comma. Any other item's follows its value, in the same
+ * box (in its button when it is selectable), never the edge of a box as wide as the line.
  */
-export function separatorInside(change: string, last: ReactNode): boolean {
-  return change !== 'removed' && typeof last === 'string'
+export function separatorInside(last: ReactNode): boolean {
+  return typeof last === 'string'
 }

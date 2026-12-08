@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -7,9 +7,29 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
  * An inline `ValueList` in the code font, in a card narrow enough that a long camelCase name wraps, keeps each
  * separator straight after its value's last character, whether the item is plain text, a selectable button or a
  * changed value in one: measured by the text-breaks check's own probe, which reports a separator set apart from its
- * value as well as one alone on a line.
+ * value as well as one alone on a line. In a fact's narrow value column, a word and its separator just wider than the
+ * column keep the separator inside it (the clipping check's probe).
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
+const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
+
+/** What the checks' probe answers to `call` on a top-level page, its own parent. */
+const probe = (target: Page, call: string) =>
+  target.evaluate(
+    name =>
+      new Promise<unknown>((resolve, reject) => {
+        const channel = new MessageChannel()
+        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+          if (data.id !== 1) return
+          if (data.error) reject(new Error(data.error))
+          else resolve(data.result)
+        })
+        channel.port1.start()
+        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+        channel.port1.postMessage({id: 1, call: name})
+      }),
+    call,
+  )
 
 let page: Promise<string> | undefined
 /** The value list page: the kit's styles and the default light theme's tokens, and `value-list-page.ts` bundled. */
@@ -96,4 +116,19 @@ test("a card's subtitle in the code font breaks only between words", async ({pag
   expect(lines).toHaveLength(3)
   for (const count of lines) expect(count).toBeGreaterThan(1)
   expect(await target.evaluate(() => globalThis.textBreaks())).toEqual([])
+})
+
+test("a list in a fact's narrow value column keeps each separator inside its edge, cutting the word before it", async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.addScriptTag({path: probeScript})
+  await target.evaluate(() => globalThis.showValueLists(1, false, true))
+  await target.evaluate(() => document.fonts.ready)
+  // Widths where a word and its comma, or a removed item's, are just wider than the value's column.
+  for (let width = 170; width <= 330; width += 4) {
+    await target.locator('.pk').evaluate((root, shown) => {
+      if (root instanceof HTMLElement) root.style.width = `${shown}px`
+    }, width)
+    expect(await probe(target, 'clipping'), `${width}px`).toEqual([])
+    expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
+  }
 })

@@ -106,10 +106,10 @@ impl Packages {
     }
 }
 
-/// Whether `file` is a Go source the build reads of a module other than the one in `module`: the module that owns it
-/// (the nearest at or above it among the `modules` below the root, else the root module when `rooted`) is another,
-/// and it is one of that module's sources ([`source`]). A file the build of no module reads, an ignored one of the
-/// module itself (`_scripts/gen.go`) included, is none.
+/// Whether `file` is a Go source, its tests included, of a module other than the one in `module`: the module that
+/// owns it (the nearest at or above it among the `modules` below the root, else the root module when `rooted`) is
+/// another, and the Go tool reads it for that module ([`source`], with [`Tests::Included`]). A file no module's build
+/// or tests read, an ignored one of the module itself (`_scripts/gen.go`) included, is none.
 pub(super) fn elsewhere(file: &str, module: &str, modules: &[&str], rooted: bool) -> bool {
     let owner = modules
         .iter()
@@ -117,13 +117,27 @@ pub(super) fn elsewhere(file: &str, module: &str, modules: &[&str], rooted: bool
         .filter(|candidate| file.starts_with(&format!("{candidate}/")))
         .max_by_key(|candidate| candidate.len())
         .or(rooted.then_some(""));
-    owner.is_some_and(|owner| owner != module && source(file, owner, modules).is_some())
+    owner.is_some_and(|owner| owner != module && source_of(file, owner, modules, Tests::Included).is_some())
 }
 
-/// The path within `module` of `file`, when it is one of that module's Go sources the build reads: a `.go` file, not
-/// a test, in no directory the Go tool skips ([`skipped`]), with a name the Go tool doesn't ignore (one starting with
-/// `_` or `.`), and not in another of the `modules` below it.
+/// Whether a module's test files (`_test.go`) count among its sources: not for its packages, which are what its build
+/// compiles, but for what it imports, as its tests use a package as much as its code does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tests {
+    Excluded,
+    Included,
+}
+
+/// The path within `module` of `file`, when it is one of that module's Go sources the build reads ([`source_of`],
+/// without tests).
 fn source<'a>(file: &'a str, module: &str, modules: &[&str]) -> Option<&'a str> {
+    source_of(file, module, modules, Tests::Excluded)
+}
+
+/// The path within `module` of `file`, when it is one of that module's Go sources the Go tool reads: a `.go` file, a
+/// test only when `tests` includes them, in no directory the Go tool skips ([`skipped`]), with a name the Go tool
+/// doesn't ignore (one starting with `_` or `.`), and not in another of the `modules` below it.
+fn source_of<'a>(file: &'a str, module: &str, modules: &[&str], tests: Tests) -> Option<&'a str> {
     let relative = if module.is_empty() {
         file
     } else {
@@ -132,7 +146,7 @@ fn source<'a>(file: &'a str, module: &str, modules: &[&str]) -> Option<&'a str> 
     let (directory, name) = relative.rsplit_once('/').unwrap_or(("", relative));
     let below = |other: &&&str| **other != module && (module.is_empty() || other.starts_with(&format!("{module}/")));
     (name.ends_with(".go")
-        && !name.ends_with("_test.go")
+        && (tests == Tests::Included || !name.ends_with("_test.go"))
         && !name.starts_with(['_', '.'])
         && !skipped(directory)
         && !modules.iter().filter(below).any(|other| file.starts_with(&format!("{other}/"))))

@@ -10,8 +10,8 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::LazyLock;
 
+use super::header::imports;
 use super::packages::{Package, Packages, elsewhere};
 
 /// Directory names of a package that holds an application's client API.
@@ -96,90 +96,6 @@ fn imported_by_another_module(package: &Package, context: &Context) -> bool {
     context.imported.contains(&package.import)
 }
 
-/// One import path, as a Go import declaration names it (`"example.com/app/api"`, `api "example.com/app/api"`).
-static SPEC: LazyLock<Option<regex::Regex>> = LazyLock::new(|| regex::Regex::new(r#"^\s*(?:[\w.]+\s+)?"([^"\n]+)""#).ok());
-
-/// The import paths a Go source file's import declarations name: `import "x"` and each line of `import ( … )`, read
-/// as Go does, between the package clause and the first other declaration, with comments taken out. An import written
-/// in a comment, or in a string of a later declaration (an example, a code generator's template), is none.
-fn imports(text: &str) -> Vec<String> {
-    let Some(spec) = SPEC.as_ref() else {
-        return Vec::new();
-    };
-    let mut found = Vec::new();
-    let mut packaged = false;
-    let mut grouped = false;
-    for line in uncommented(text) {
-        let line = line.trim();
-        if !packaged {
-            packaged = line.starts_with("package ") || line == "package";
-        } else if grouped {
-            let (inside, closed) = line.split_once(')').map_or((line, false), |(inside, _)| (inside, true));
-            found.extend(spec.captures(inside).map(|captured| captured[1].to_owned()));
-            grouped = !closed;
-        } else if let Some(rest) = line.strip_prefix("import") {
-            let rest = rest.trim_start();
-            if let Some(group) = rest.strip_prefix('(') {
-                let (inside, closed) = group.split_once(')').map_or((group, false), |(inside, _)| (inside, true));
-                found.extend(spec.captures(inside).map(|captured| captured[1].to_owned()));
-                grouped = !closed;
-            } else {
-                found.extend(spec.captures(rest).map(|captured| captured[1].to_owned()));
-            }
-        } else if !line.is_empty() {
-            // The first declaration that isn't an import ends them.
-            break;
-        }
-    }
-    found
-}
-
-/// `text`'s lines with its comments taken out: `// …` to the end of a line, and `/* … */` across lines. Strings aren't
-/// told apart, which before the first declaration other than an import only the import paths are.
-fn uncommented(text: &str) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut block = false;
-    for line in text.lines() {
-        let mut kept = String::new();
-        let mut rest = line;
-        loop {
-            if block {
-                match rest.split_once("*/") {
-                    Some((_, after)) => {
-                        block = false;
-                        rest = after;
-                    }
-                    None => break,
-                }
-            } else {
-                let line_comment = rest.find("//");
-                let block_comment = rest.find("/*");
-                match (line_comment, block_comment) {
-                    (Some(at), Some(open)) if at < open => {
-                        kept.push_str(&rest[..at]);
-                        break;
-                    }
-                    (Some(at), None) => {
-                        kept.push_str(&rest[..at]);
-                        break;
-                    }
-                    (_, Some(open)) => {
-                        kept.push_str(&rest[..open]);
-                        block = true;
-                        rest = &rest[open + 2..];
-                    }
-                    (None, None) => {
-                        kept.push_str(rest);
-                        break;
-                    }
-                }
-            }
-        }
-        lines.push(kept);
-    }
-    lines
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,12 +108,6 @@ mod tests {
             std::fs::write(path, text).unwrap();
         }
         (root, files.iter().map(|(path, _)| (*path).to_owned()).collect())
-    }
-
-    #[test]
-    fn import_declarations_name_their_paths() {
-        let text = "/* import \"before/package\" */\npackage main\n\nimport \"fmt\"\nimport api \"example.com/app/api\"\n/*\nimport \"in/a/comment\"\n*/\nimport (\n\t\"os\" // the OS\n\t_ \"embed\"\n\tsdk \"example.com/app/sdk\"\n)\n\nvar template = `\nimport \"example.com/app/runner\"\n`\n";
-        assert_eq!(imports(text), ["fmt", "example.com/app/api", "os", "embed", "example.com/app/sdk"]);
     }
 
     #[test]
@@ -219,7 +129,9 @@ mod tests {
             ("format/format.go", "package format\n"),
             ("internal/sdk/sdk.go", "package sdk\n"),
             ("plugins/go.mod", "module example.com/app/plugins\n"),
-            ("plugins/main.go", "package main\n\nimport \"example.com/app/format\"\n"),
+            ("plugins/main.go", "package main\n"),
+            // Another module's test is a consumer too.
+            ("plugins/main_test.go", "package main\n\nimport \"example.com/app/format\"\n"),
             // The module's own ignored generator, and a package whose second file calls it a client.
             ("_scripts/gen.go", "package main\n\nimport \"example.com/app/llm\"\n"),
             ("remote/a.go", "// Package remote talks to peers.\npackage remote\n"),

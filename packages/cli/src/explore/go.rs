@@ -22,6 +22,7 @@ use packages::Packages;
 
 mod clients;
 mod doc;
+mod header;
 mod modfile;
 mod packages;
 

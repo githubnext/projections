@@ -9,11 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationHook;
 import org.springframework.boot.SpringApplicationRunListener;
@@ -116,10 +119,15 @@ public final class Extractor {
         properties.forEach((name, value) -> System.setProperty(name, String.valueOf(value)));
         AtomicReference<ConfigurableApplicationContext> captured = new AtomicReference<>();
         AtomicReference<ConfigurableEnvironment> prepared = new AtomicReference<>();
+        AtomicReference<RecordingBeanFactory> created = new AtomicReference<>();
         // A proxy implements the run listener, so the helper names no type whose package
         // differs between Spring Boot versions (the bootstrap context moved in Spring Boot 4).
         SpringApplicationHook hook = springApplication -> {
-            springApplication.setApplicationContextFactory(type -> new AnnotationConfigApplicationContext(new RecordingBeanFactory()));
+            springApplication.setApplicationContextFactory(type -> {
+                RecordingBeanFactory factory = new RecordingBeanFactory();
+                created.set(factory);
+                return new AnnotationConfigApplicationContext(factory);
+            });
             return (SpringApplicationRunListener) Proxy.newProxyInstance(Extractor.class.getClassLoader(),
                 new Class<?>[] {SpringApplicationRunListener.class}, (proxy, method, arguments) -> {
                     if (method.getName().equals("environmentPrepared")) {
@@ -157,8 +165,8 @@ public final class Extractor {
             if (captured.get() == null) {
                 Throwable cause = error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
                 String missing = MissingService.limitation(application.getName(), cause);
-                if (missing == null && prepared.get() != null) {
-                    missing = MissingSchema.limitation(application.getName(), cause, database(prepared.get(), application, options));
+                if (missing == null) {
+                    missing = MissingSchema.limitation(application.getName(), cause, database(prepared.get(), created.get(), application, options));
                 }
                 if (missing != null) throw new Failure(missing + " Spring's failure: " + describe(cause), cause);
                 throw new Failure("Spring could not build " + application.getName() + "'s application context: " + describe(cause), cause);
@@ -178,19 +186,44 @@ public final class Extractor {
         }
     }
 
-    /** The database {@code application} started with in {@code environment}, for {@link MissingSchema}. */
-    private static MissingSchema.Database database(ConfigurableEnvironment environment, Class<?> application, Options options) {
-        boolean hibernate;
+    /**
+     * The database {@code application} started with in {@code environment} and {@code factory}, for
+     * {@link MissingSchema}: {@code null} when either is missing, or reading them fails (a placeholder in the URL that
+     * doesn't resolve, say), so that the application's own failure is reported.
+     */
+    private static MissingSchema.Database database(ConfigurableEnvironment environment, RecordingBeanFactory factory,
+            Class<?> application, Options options) {
+        if (environment == null || factory == null) return null;
         try {
-            Class.forName(Constants.HIBERNATE_CLASS, false, application.getClassLoader());
-            hibernate = true;
-        } catch (ClassNotFoundException absent) {
-            hibernate = false;
+            String[] dataSources = factory.getBeanNamesForType(DataSource.class, true, false);
+            boolean bootDataSource = dataSources.length > 0
+                && Arrays.stream(dataSources).allMatch(name -> definedBySpringBoot(factory, name));
+            boolean hibernate;
+            try {
+                Class.forName(Constants.HIBERNATE_CLASS, false, application.getClassLoader());
+                hibernate = true;
+            } catch (ClassNotFoundException absent) {
+                hibernate = false;
+            }
+            // Off while the property keeps the value spring-di's defaults give it.
+            String action = Constants.SCHEMA_GENERATION_ACTION;
+            boolean generationOff = options.withoutServices().containsKey(action)
+                && Objects.equals(options.properties().get(action), options.withoutServices().get(action));
+            return new MissingSchema.Database(bootDataSource, environment.getProperty(Constants.DATASOURCE_URL), hibernate, generationOff);
+        } catch (RuntimeException unknown) {
+            return null;
         }
-        // Off while every schema generation property keeps the value spring-di's defaults give it.
-        boolean generationOff = Constants.SCHEMA_GENERATION.stream().allMatch(name -> options.withoutServices().containsKey(name)
-            && Objects.equals(options.properties().get(name), options.withoutServices().get(name)));
-        return new MissingSchema.Database(environment.getProperty(Constants.DATASOURCE_URL), hibernate, generationOff);
+    }
+
+    /** Whether the bean {@code name} is defined by Spring Boot's own classes: its auto-configuration's, say. */
+    private static boolean definedBySpringBoot(RecordingBeanFactory factory, String name) {
+        BeanDefinition definition = factory.getMergedBeanDefinition(name);
+        String defining = definition.getBeanClassName();
+        if (definition.getFactoryBeanName() != null) {
+            Class<?> owner = factory.getType(definition.getFactoryBeanName(), false);
+            defining = owner == null ? null : owner.getName();
+        }
+        return defining != null && defining.startsWith(Constants.SPRING_BOOT_PACKAGE);
     }
 
     private static String describe(Throwable error) {

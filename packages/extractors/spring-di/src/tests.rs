@@ -51,8 +51,11 @@ fn the_helper_is_first_party_java_source_using_only_the_jdk_and_the_applications
         let text = fs::read_to_string(helper.join(source)).unwrap();
         for line in text.lines().filter(|line| line.starts_with("import ")) {
             let name = line.trim_start_matches("import ").trim_start_matches("static ");
+            // The JDK's own packages (javax.sql is its java.sql module's) and the application's Spring.
             assert!(
-                name.starts_with("java.") || name.starts_with("org.springframework."),
+                ["java.", "javax.sql.", "org.springframework."]
+                    .iter()
+                    .any(|package| name.starts_with(package)),
                 "{source} imports {name}"
             );
         }
@@ -242,8 +245,9 @@ fn a_context_that_needs_a_missing_service_fails_with_the_limitation() {
 }
 
 /// The helper's MissingSchema, compiled and run with the user's JDK: a context that reads a table its in-memory
-/// database doesn't have, while Hibernate could create it, fails naming the `inputs.properties` that let Hibernate
-/// create the schema, which are spring-di's own defaults turned the other way; any other failure is Spring's own.
+/// database doesn't have, where Hibernate's schema generation would create it, fails leading with the
+/// `inputs.properties` that turns schema generation on, which spring-di's own defaults turn off; any other failure is
+/// Spring's own.
 #[test]
 fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibernates_schema_generation() {
     use std::process::Command;
@@ -270,36 +274,18 @@ fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibern
         .arg(&output)
         .arg("projections.spring.MissingSchemaCheck"));
     let _ = fs::remove_dir_all(&output);
-    let schema = [
-        "spring.jpa.properties.hibernate.hbm2ddl.auto",
-        "spring.jpa.properties.jakarta.persistence.schema-generation.database.action",
-    ];
-    for name in schema {
-        assert!(WITHOUT_SERVICES.contains(&(name, "none")), "spring-di turns {name} off");
-    }
-    let remedy = format!(
-        "To let Hibernate create the tables of the application's entities, set inputs.properties {} and {} to create.",
-        schema[0], schema[1]
+    let action = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
+    assert!(WITHOUT_SERVICES.contains(&(action, "none")), "spring-di turns {action} off");
+    let diagnosis = format!(
+        "com.example.App's application context reads a table its in-memory database doesn't have: spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so the database starts empty. To let Hibernate create the tables of the application's entities, set inputs.properties {action} to create."
     );
     let lines: Vec<&str> = printed.lines().collect();
-    assert_eq!(lines.len(), 8, "{printed}");
-    assert_eq!(
-        lines[0],
-        format!(
-            "com.example.App's application context reads a table its embedded database doesn't have (Table \"USERS\" not found (this database is empty); SQL statement: select count(*) from users). spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so an in-memory database starts empty. {remedy}"
-        )
-    );
-    // Spring Boot's own embedded database, when the application names none.
-    assert!(lines[1].ends_with(&remedy), "{}", lines[1]);
-    // A database that isn't in memory, an application without Hibernate, or schema generation already on.
-    assert_eq!(lines[2..5], ["null", "null", "null"]);
-    // HSQLDB's missing object, but not its missing privilege, which shares the SQLSTATE.
-    assert!(
-        lines[5].contains("(user lacks privilege or object not found: USERS)"),
-        "{}",
-        lines[5]
-    );
-    assert_eq!(lines[6..], ["null", "null"]);
+    assert_eq!(lines.len(), 10, "{printed}");
+    // H2, with its URL and with Spring Boot's own embedded database, and Derby.
+    assert_eq!(lines[..3], [diagnosis.as_str(), diagnosis.as_str(), diagnosis.as_str()]);
+    // An application's own DataSource, a database that isn't in memory, no Hibernate, schema generation already on, an
+    // unknown database, HSQLDB's missing object or privilege, which share an error, and a failure that misses no table.
+    assert_eq!(lines[3..], ["null"; 7]);
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's

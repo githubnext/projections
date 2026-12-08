@@ -19,14 +19,13 @@ final class Constants {
     static final Pattern LINE_BREAK = Pattern.compile("\\s*\\R\\s*");
 
     /**
-     * The properties that turn Hibernate's schema generation on or off. spring-di sets both to {@code none}
-     * ({@code WITHOUT_SERVICES} in {@code src/lib.rs}), and {@code inputs.properties} overrides them.
+     * The property that turns Hibernate's schema generation on or off, which Hibernate prefers to its legacy
+     * {@code hibernate.hbm2ddl.auto}. spring-di sets both to {@code none} ({@code WITHOUT_SERVICES} in
+     * {@code src/lib.rs}), and {@code inputs.properties} overrides them.
      */
-    static final List<String> SCHEMA_GENERATION = List.of(
-        "spring.jpa.properties.hibernate.hbm2ddl.auto",
-        "spring.jpa.properties.jakarta.persistence.schema-generation.database.action");
+    static final String SCHEMA_GENERATION_ACTION = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
 
-    /** The value of {@link #SCHEMA_GENERATION} that has Hibernate create the tables of the application's entities. */
+    /** The value of {@link #SCHEMA_GENERATION_ACTION} that has Hibernate create the tables of the application's entities. */
     static final String SCHEMA_GENERATION_CREATE = "create";
 
     /** A class every Hibernate ORM version has, whose presence means the application uses Hibernate. */
@@ -35,18 +34,15 @@ final class Constants {
     /** The Spring property naming the application's database. */
     static final String DATASOURCE_URL = "spring.datasource.url";
 
-    /** JDBC URLs of databases created in memory when the application starts: H2, HSQLDB and Derby. */
-    static final List<String> IN_MEMORY_URLS = List.of("jdbc:h2:mem:", "jdbc:hsqldb:mem:", "jdbc:derby:memory:");
+    /** The package of Spring Boot's own classes, such as the auto-configuration that defines its {@code DataSource}. */
+    static final String SPRING_BOOT_PACKAGE = "org.springframework.boot.";
+
+    /** JDBC URLs of databases created in memory when the application starts: H2 and Derby. */
+    static final List<String> IN_MEMORY_URLS = List.of("jdbc:h2:mem:", "jdbc:derby:memory:");
 
     /**
-     * SQLSTATEs an embedded database reports for a table that doesn't exist: the standard 42S02 (H2 and others), H2's
-     * 42S04 for a database that has no tables yet, and Derby's 42X05.
+     * SQLSTATEs an in-memory database reports for a table that doesn't exist, and for nothing else: the standard 42S02
+     * (H2), H2's 42S04 for a database that has no tables yet, and Derby's 42X05.
      */
     static final Set<String> MISSING_TABLE_STATES = Set.of("42S02", "42S04", "42X05");
-
-    /** HSQLDB's SQLSTATE for an object that doesn't exist, which it shares with a missing privilege. */
-    static final String HSQLDB_OBJECT_NOT_FOUND_STATE = "42501";
-
-    /** HSQLDB's error code for an object that doesn't exist, which tells it from a missing privilege. */
-    static final int HSQLDB_OBJECT_NOT_FOUND_CODE = -5501;
 }

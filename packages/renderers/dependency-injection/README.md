@@ -76,8 +76,9 @@ comes only from the comparison.
 
 At most `diUnitLimit` (400) cards are drawn, of both revisions together, and
 only those are laid out, routed and measured (`diCap`, before the layout): every
-changed card first (its parts changed, or it gained or lost a dependency), then
-the cards a change links to, then the most connected of the rest, by ID. So the
+changed card first (its parts changed, it gained or lost a dependency, or it is
+an end of a dependency that changed, such as one that became optional), then the
+cards a change links to, then the most connected of the rest, by ID. So the
 limit leaves out only unchanged cards unless the changes alone are more, and a
 container of thousands of registrations costs what 400 cards cost. A notice says
 how many of how many are drawn.

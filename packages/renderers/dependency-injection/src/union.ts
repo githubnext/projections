@@ -155,14 +155,31 @@ export function diComposition(model: ComparisonModel<DependencyInjectionExtracti
   }
 }
 
+/**
+ * The cards the cap counts as changes (`diCap`): a unit whose parts changed; one that gained or lost a dependency (the
+ * source of an arrow one revision alone has); and both ends of an arrow both revisions have whose relationship changed
+ * (a dependency that became optional or a collection), which changes neither card, so its arrow is drawn whenever no
+ * change is left out.
+ */
+export function changedCards(
+  ids: readonly string[],
+  statuses: ReadonlyMap<string, {status: ChangeStatus}>,
+  links: readonly UnionLink[],
+): Set<string> {
+  const changed = new Set(ids.filter(id => statuses.get(id)?.status !== 'unchanged'))
+  for (const {side, status, link} of links) {
+    if (side !== 'both') changed.add(link.from)
+    else if (status !== 'unchanged') changed.add(link.from).add(link.to)
+  }
+  return changed
+}
+
 /** Both revisions' units and links, at most `limit` units of them (`diCap`), laid out once for cards `height` tall. */
 export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, height?: number, limit: number = diUnitLimit): DiUnion {
   const composition = diComposition(model)
   const {before: beforeUnits, after: afterUnits, ids: every, statuses, links: everyLink, relationshipStatus, entityRows} = composition
-  // Changed: a unit whose parts changed, or that gained or lost a dependency (an arrow one revision alone draws from it).
   const oneSided = everyLink.filter(item => item.side !== 'both')
-  const changed = new Set(every.filter(id => statuses.get(id)?.status !== 'unchanged'))
-  for (const item of oneSided) changed.add(item.link.from)
+  const changed = changedCards(every, statuses, everyLink)
   const {ids, total, changesLeftOut} = diCap(
     every,
     changed,

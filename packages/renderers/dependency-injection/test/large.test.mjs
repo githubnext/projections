@@ -120,6 +120,34 @@ test('a container of thousands of registrations lays out, routes and draws only 
   assert.ok(elapsed < 60_000, `drawn in ${Math.round(elapsed)} ms`)
 })
 
+test('a dependency whose only change is its kind (optional, collection) is drawn, with both its cards, before unchanged ones', async () => {
+  const {before, after} = largePair({changes: 0})
+  const degree = new Map()
+  const dependencies = after.relationships.filter(row => row.kind === 'dependsOn')
+  const serviceOf = id => id.replace(/^implementation:/u, 'service:')
+  for (const row of dependencies) {
+    for (const end of [serviceOf(row.from), row.to]) degree.set(end, (degree.get(end) ?? 0) + 1)
+  }
+  // The least connected dependency: more connected unchanged cards would fill the cap without the rule.
+  const quiet = dependencies.toSorted(
+    (a, b) => degree.get(serviceOf(a.from)) + degree.get(a.to) - (degree.get(serviceOf(b.from)) + degree.get(b.to)),
+  )[0]
+  const changed = structuredClone(after)
+  changed.relationships.find(row => row.id === quiet.id).data.optional = true
+  const {model} = await compared(before, changed)
+  const union = diUnion(model)
+  assert.ok(diComposition(model).ids.length > diUnitLimit)
+  assert.ok(
+    [...union.statuses.values()].every(({status}) => status === 'unchanged'),
+    'no card changed',
+  )
+  const arrow = union.links.find(({link}) => link.id === quiet.id)
+  assert.ok(arrow, 'the changed arrow is drawn')
+  assert.equal(arrow.status, 'modified')
+  assert.ok(union.positions.has(arrow.link.from) && union.positions.has(arrow.link.to))
+  assert.equal(union.changesLeftOut, 0)
+})
+
 test("the summary's facts count every unit, not only the ones the cap draws", async () => {
   // More lifetimes change than the cap draws: the facts still count each one.
   const {before, after} = largePair({modules: 10, perModule: 50, changes: 0, hubs: 0})

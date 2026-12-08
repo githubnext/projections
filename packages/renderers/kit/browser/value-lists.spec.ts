@@ -158,5 +158,16 @@ test("a list's separator is prose punctuation, in the UI font at the size of the
     )
     expect(fonts.length, `facts ${facts}`).toBeGreaterThan(10)
     for (const font of fonts) expect(font, `facts ${facts}`).toEqual({family: true, size: true, code: true})
+    // The prose font moves nothing: every item is where it is with the separator in the code's own font.
+    const places = () => target.locator('.pk-value-item').evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+    const prose = await places()
+    await target.addStyleTag({
+      content: '.pk .pk-value-separator.pk-value-separator { font: inherit; line-height: inherit; align-self: auto }',
+    })
+    expect(await places(), `facts ${facts}`).toEqual(prose)
+    await target
+      .locator('style')
+      .last()
+      .evaluate(style => style.remove())
   }
 })

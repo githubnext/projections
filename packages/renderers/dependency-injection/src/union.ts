@@ -32,8 +32,26 @@ interface UnionLink {
 }
 
 /**
- * Both revisions in one composition, keyed by the comparison's presented
- * rows: every unit and link either revision shows, up to the cap (`diCap`),
+ * Both revisions in one composition, keyed by the comparison's presented rows: every unit and link either revision
+ * has, and each unit's status, before anything is capped or laid out. The summary's facts count from it, so they cover
+ * the whole document whatever is drawn.
+ */
+export interface DiComposition {
+  before: Map<string, DiUnit>
+  after: Map<string, DiUnit>
+  /** Every unit either revision has, by ID. */
+  ids: string[]
+  statuses: Map<string, {status: ChangeStatus; renamed: boolean}>
+  /** Every link either revision has, one per relationship row and side. */
+  links: UnionLink[]
+  relationshipStatus: Map<string, ChangeStatus>
+  entityRows: Map<string, EntityChange<Entity>>
+  /** Both revisions' links as composed, for the layout's layers. */
+  composed: DiLink[]
+}
+
+/**
+ * Both revisions in one composition (`diComposition`), up to the cap (`diCap`),
  * laid out once so nothing overlaps or moves, and each unit's status. The
  * transition and diff mode both draw from it.
  */
@@ -56,8 +74,8 @@ export interface DiUnion {
   entityRows: Map<string, EntityChange<Entity>>
 }
 
-/** Both revisions' units and links, at most `limit` units of them (`diCap`), laid out once for cards `height` tall. */
-export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, height?: number, limit: number = diUnitLimit): DiUnion {
+/** Both revisions' units and links, every one of them, with each unit's status (see `DiComposition`). */
+export function diComposition(model: ComparisonModel<DependencyInjectionExtraction>): DiComposition {
   const entityRows = new Map(model.entities.map(row => [row.id, row]))
   const relationshipRow = {before: new Map<string, string>(), after: new Map<string, string>()}
   for (const row of model.relationships) {
@@ -114,7 +132,7 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
   }
   const beforeLinks = sideLinks(beforeModel.links),
     afterLinks = sideLinks(afterModel.links)
-  const everyLink = [...new Set([...beforeLinks.keys(), ...afterLinks.keys()])].toSorted(compareIds).flatMap((row): UnionLink[] => {
+  const links = [...new Set([...beforeLinks.keys(), ...afterLinks.keys()])].toSorted(compareIds).flatMap((row): UnionLink[] => {
     const a = beforeLinks.get(row),
       b = afterLinks.get(row)
     if (a && a.from === b?.from && a.to === b.to) {
@@ -125,6 +143,22 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
       ...(b ? [{key: a ? `${row}:after` : row, link: b, side: 'after', status: 'added'} satisfies UnionLink] : []),
     ]
   })
+  return {
+    before: beforeUnits,
+    after: afterUnits,
+    ids: every,
+    statuses,
+    links,
+    relationshipStatus,
+    entityRows,
+    composed: [...beforeModel.links, ...afterModel.links],
+  }
+}
+
+/** Both revisions' units and links, at most `limit` units of them (`diCap`), laid out once for cards `height` tall. */
+export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, height?: number, limit: number = diUnitLimit): DiUnion {
+  const composition = diComposition(model)
+  const {before: beforeUnits, after: afterUnits, ids: every, statuses, links: everyLink, relationshipStatus, entityRows} = composition
   // Changed: a unit whose parts changed, or that gained or lost a dependency (an arrow one revision alone draws from it).
   const oneSided = everyLink.filter(item => item.side !== 'both')
   const changed = new Set(every.filter(id => statuses.get(id)?.status !== 'unchanged'))
@@ -141,7 +175,7 @@ export function diUnion(model: ComparisonModel<DependencyInjectionExtraction>, h
   const positions = layoutDiModel(
     {
       units: ids.map(id => (afterUnits.get(id) ?? beforeUnits.get(id))!),
-      links: [...beforeModel.links, ...afterModel.links],
+      links: composition.composed,
     },
     height,
     links.map(({key, link, status}) => ({key, from: link.from, to: link.to, status})),

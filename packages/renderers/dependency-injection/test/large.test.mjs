@@ -12,7 +12,8 @@ import {diCap} from '../node_modules/.cache/test/cap.js'
 import {diUnitLimit} from '../node_modules/.cache/test/constants.js'
 import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
-import {diUnion} from '../node_modules/.cache/test/union.js'
+import {diComposition, diUnion} from '../node_modules/.cache/test/union.js'
+import {diFacts} from '../node_modules/.cache/test/facts.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
 import {compared} from './engine.mjs'
 import {largePair} from './large.mjs'
@@ -117,6 +118,17 @@ test('a container of thousands of registrations lays out, routes and draws only 
   assert.equal(html.match(/data-unit-id="/gu)?.length, diUnitLimit)
   assert.match(html, new RegExp(`Showing ${diUnitLimit} of ${union.total.toLocaleString('en-US')} registrations, changes first`, 'u'))
   assert.ok(elapsed < 60_000, `drawn in ${Math.round(elapsed)} ms`)
+})
+
+test("the summary's facts count every unit, not only the ones the cap draws", async () => {
+  // More lifetimes change than the cap draws: the facts still count each one.
+  const {before, after} = largePair({modules: 10, perModule: 50, changes: 0, hubs: 0})
+  const changed = structuredClone(after)
+  for (const entity of changed.entities) if (entity.kind === 'registration') entity.data.lifetime = 'scoped'
+  const {model} = await compared(before, changed)
+  assert.ok(diUnion(model).ids.length < diComposition(model).ids.length)
+  const lifetimes = diFacts(model).find(fact => fact.id === 'lifetime-changed')
+  assert.equal(lifetimes?.count, diComposition(model).ids.length)
 })
 
 test("in the Changes scope, a large container's arrows are checked against the cards near them, not every card", async () => {

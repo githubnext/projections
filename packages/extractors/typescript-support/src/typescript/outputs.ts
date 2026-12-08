@@ -4,9 +4,6 @@ import {slash, type Project} from './model.js'
 // Where a package's export targets come from when they are build output: the source a program's layout builds them
 // from.
 
-/** Whether an export target can be code: a script or declaration file, or a path or pattern without an extension. */
-export const codeTarget = (target: string): boolean => !path.extname(target) || /\.[cm]?[jt]sx?$/u.test(target)
-
 /** Extensions a source may have, for an extensionless path. */
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 /** What the compiler writes, from a declaration file to a script: the extension a source's own replaces. */

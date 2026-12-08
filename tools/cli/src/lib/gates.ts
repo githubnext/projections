@@ -5,11 +5,13 @@ import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {inDependencyOrder, readmeProblems, type Unit} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
-import {display, run, type Command} from './repo.ts'
+import {display, onPath, posix, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {changelogProblems} from './changelog.ts'
+import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
+import {goToolOutputBytes} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -66,6 +68,46 @@ const affectedCrates = (context: GateContext, changedOnly = false) =>
         [...(context.affected?.changed ?? []), ...(changedOnly ? [] : (context.affected?.dependants ?? []))].includes(unit.path),
     )
     .map(unit => unit.names.at(-1)!)
+
+/** The Go modules to check: every one, or those the change touches. */
+const goModules = (context: GateContext) =>
+  context.units.filter(unit => unit.kinds.includes('go') && (!context.affected || context.affected.changed.includes(unit.path)))
+
+/** gofmt and go vet over each Go module, as problems; without Go, a problem in CI and a skip elsewhere. */
+function goPlan(context: GateContext): Plan {
+  const modules = goModules(context)
+  if (!modules.length) return {skip: context.affected ? 'no Go module changed' : 'no Go module'}
+  if (!onPath('go')) {
+    if (!process.env.CI) return {skip: 'needs Go (https://go.dev/dl/)'}
+    return {internal: () => [{file: undefined, line: undefined, message: 'Go is not installed, so the Go modules went unchecked'}]}
+  }
+  return {
+    internal: () =>
+      modules.flatMap(unit => {
+        const options = {cwd: join(context.root, unit.path), encoding: 'utf8', maxBuffer: goToolOutputBytes} as const
+        const unformatted = spawnSync('gofmt', ['-l', '.'], options)
+        const vet = spawnSync('go', ['vet', './...'], options)
+        const failed = (tool: string, ran: typeof vet): Problem[] => {
+          if (ran.status === 0) return []
+          const output = ran.error ? ran.error.message : ran.stderr
+          const problems = parseProblems(output, context.root, unit.path)
+          return problems.length ? problems : [{file: unit.path, line: undefined, message: `${tool} failed: ${output.trim()}`}]
+        }
+        return [
+          ...unformatted.stdout
+            .split('\n')
+            .filter(Boolean)
+            .map(file => ({
+              file: `${unit.path}/${posix(file)}`,
+              line: 1,
+              message: `not formatted as gofmt formats it (${TOOLS} fix --only gofmt)`,
+            })),
+          ...failed('gofmt', unformatted),
+          ...failed('go vet', vet),
+        ]
+      }),
+  }
+}
 
 export const gates: Gate[] = [
   {
@@ -205,6 +247,13 @@ export const gates: Gate[] = [
         ? {skip: 'no Rust changed'}
         : {commands: [{argv: ['cargo', 'fmt', '--all', '--', '--check']}]},
     fix: `${TOOLS} fix --only cargo-fmt`,
+  },
+  {
+    name: 'go',
+    fast: true,
+    description: 'Go modules are formatted as gofmt formats them and pass go vet (npm run check:go)',
+    plan: goPlan,
+    fix: `${TOOLS} fix --only gofmt`,
   },
   {
     name: 'build',

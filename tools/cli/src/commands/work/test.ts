@@ -73,6 +73,14 @@ export function nodeTestPattern(filter: string): string {
   return [process.env.NODE_OPTIONS, `--test-name-pattern="${filter.replaceAll(/[\\"]/gu, '\\$&')}"`].filter(Boolean).join(' ')
 }
 
+/** A Go module's tests: every package in it, uncached, the tests whose name matches `filter` when there is one. */
+function goTest(unit: Unit, filter: string | undefined): Run {
+  return {
+    target: unit.path,
+    command: {argv: ['go', 'test', '-count=1', ...(filter === undefined ? [] : ['-run', filter]), './...'], cwd: unit.path},
+  }
+}
+
 /** The test commands for the options: workspace suites, Rust crates and, only when asked, one browser project. */
 export function testPlan(root: string, options: TestOptions): {runs: Run[]; notes: string[]} {
   const units = loadUnits(root)
@@ -129,10 +137,12 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (!targets) {
     runs.push({target: 'all workspaces', command: {argv: ['npm', 'test']}})
     if (options.rust) runs.push({target: 'all crates', command: {argv: ['cargo', 'test', '--locked', '--workspace']}})
+    runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
   for (const unit of targets) {
+    if (unit.kinds.includes('go')) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,

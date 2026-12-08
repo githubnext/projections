@@ -9,6 +9,11 @@ use serde_json::{Value, json};
 
 pub const ID: &str = "typescript-public-api";
 
+/// How this extractor reads a package's public API from its `package.json`, for proposing definitions without running
+/// it (`projections explore`, through the catalog's `candidacy`): the rules its Node helper applies, pinned to it by
+/// shared cases.
+pub use projections_extractor_typescript_support::manifest;
+
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,

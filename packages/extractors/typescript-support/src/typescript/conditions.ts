@@ -1,4 +1,6 @@
 // How `package.json` `exports` conditions divide a subpath into entries, as TypeScript resolves them.
+// The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
+// (conformance/manifest.json).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 

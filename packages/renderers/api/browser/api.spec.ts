@@ -542,42 +542,38 @@ test("a changed signature's runs read in source order, with each insert in place
   ] as const
   for (const width of [1280, 390]) {
     for (const [where, was, now] of cases) {
-      for (const comparisonMode of ['diff', 'side-by-side'] as const) {
-        const renderer = await openRenderer(page, {
-          renderer: 'api',
-          before: parameter(was),
-          after: parameter(now),
-          comparisonMode,
-          progress: 1,
-          width,
-        })
-        const read = await renderer.frame
-          .locator('.api-signature')
-          .last()
-          .evaluate(pre => {
-            // Each drawn character and where it is, in the order a reader takes them: line by line, then left to right.
-            const characters: {text: string; top: number; left: number; height: number}[] = []
-            const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
-            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-              const text = node.textContent ?? ''
-              for (let index = 0; index < text.length; index++) {
-                const character = text.charAt(index)
-                if (!character.trim() || character === '\u200b') continue
-                const range = document.createRange()
-                range.setStart(node, index)
-                range.setEnd(node, index + 1)
-                const box = range.getBoundingClientRect()
-                characters.push({text: character, top: box.top, left: box.left, height: box.height})
-              }
+      // The diff's merged runs, and a held After pane's runs marked where Before lacks them (as a host presents it).
+      for (const [view, request, run] of [
+        ['diff', {comparisonMode: 'diff'}, 'ins'],
+        ['pane', {comparisonMode: 'side-by-side', progress: 1, pane: 'after', highlighting: 1}, 'mark'],
+      ] as const) {
+        const renderer = await openRenderer(page, {renderer: 'api', before: parameter(was), after: parameter(now), width, ...request})
+        const signature = renderer.frame.locator('.api-signature').last()
+        await expect(signature.locator(run), `${where}, ${view}, ${width}px: marks its inserted runs`).not.toHaveCount(0)
+        const read = await signature.evaluate(pre => {
+          // Each drawn character and where it is, in the order a reader takes them: line by line, then left to right.
+          const characters: {text: string; top: number; left: number; height: number}[] = []
+          const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent ?? ''
+            for (let index = 0; index < text.length; index++) {
+              const character = text.charAt(index)
+              if (!character.trim() || character === '\u200b') continue
+              const range = document.createRange()
+              range.setStart(node, index)
+              range.setEnd(node, index + 1)
+              const box = range.getBoundingClientRect()
+              characters.push({text: character, top: box.top, left: box.left, height: box.height})
             }
-            const sameLine = (a: (typeof characters)[number], b: (typeof characters)[number]) =>
-              Math.abs(a.top - b.top) < Math.min(a.height, b.height) / 2
-            return characters
-              .toSorted((a, b) => (sameLine(a, b) ? a.left - b.left : a.top - b.top))
-              .map(character => character.text)
-              .join('')
-          })
-        expect(read, `${where}, ${comparisonMode}, ${width}px`).toBe(now.replaceAll(' ', ''))
+          }
+          const sameLine = (a: (typeof characters)[number], b: (typeof characters)[number]) =>
+            Math.abs(a.top - b.top) < Math.min(a.height, b.height) / 2
+          return characters
+            .toSorted((a, b) => (sameLine(a, b) ? a.left - b.left : a.top - b.top))
+            .map(character => character.text)
+            .join('')
+        })
+        expect(read, `${where}, ${view}, ${width}px`).toBe(now.replaceAll(' ', ''))
       }
     }
   }

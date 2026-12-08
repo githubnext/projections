@@ -24,12 +24,17 @@ pub(super) fn attributes(definition: &Value) -> Vec<&str> {
 const ROOT_KINDS: &[&str] = &["project", "target-framework", "target", "product"];
 /// Relationship kinds that record membership rather than a dependency: NuGet's `resolved`.
 const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
+/// What each version in a version attribute's value masks to, and what a whole [`requirement`] does.
+const VERSION_MASK: &str = "<version>";
+/// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
+/// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
+const REQUIREMENT_SYNTAX: &[char] = &['<', '>', '=', '!', '~', '^', '*', ',', '|', '-', '.', '(', ')', '[', ']'];
 
 /// Whether every change a comparison found only moved versions, as a dependency or action bump does (`v4` to `v5`,
 /// `1.2.3` to `1.3.0`, one pinned commit to another), in a projection whose version `attributes` these are.
 ///
-/// Every modified item must be the same once the versions in those attributes are masked (and its label, where the
-/// label is one of their values, as a dependency's declared range is). In a dependency graph (one with roots: workspace
+/// Every modified item must be the same once the versions in those attributes are masked, a requirement's whole (see
+/// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is. In a dependency graph (one with roots: workspace
 /// members, projects, frameworks or targets), packages installed only transitively and the dependencies between them
 /// may also be added or removed, as a lockfile's churn adds and drops them; but a direct dependency (one a root
 /// declares, even one nothing uses) added or removed, or a root added, removed or changed other than in its versions,
@@ -147,7 +152,7 @@ fn mask_attributes(attributes: &[&str], value: &mut Value) {
     }
 }
 
-/// A version attribute's value with every version-like string in it masked.
+/// A version attribute's value with every version-like string in it masked, and a [`requirement`] masked whole.
 fn mask(value: &Value) -> Value {
     static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text. A
@@ -161,9 +166,30 @@ fn mask(value: &Value) -> Value {
         .expect("a valid pattern")
     });
     match value {
-        Value::String(text) => Value::String(VERSION.replace_all(text, "<version>").into_owned()),
+        Value::String(text) => {
+            let masked = VERSION.replace_all(text, VERSION_MASK);
+            if requirement(&masked) {
+                Value::String(VERSION_MASK.to_owned())
+            } else {
+                Value::String(masked.into_owned())
+            }
+        }
         Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
         Value::Object(fields) => Value::Object(fields.iter().map(|(key, value)| (key.clone(), mask(value))).collect()),
         other => other.clone(),
     }
+}
+
+/// Whether a value, its versions masked, is a requirement: versions and nothing else but the [`REQUIREMENT_SYNTAX`]
+/// around them, as `~> 0.1, >= 0.1.14`, `>=1.2.0 <3.0.0 || ^4.0.0` or `1.0.0..<2.0.0` are. A bump moves a
+/// requirement's bounds and may add or drop one, as a gem's requirement on another gains `>= 0.1.14` in a lockfile
+/// when the gem moves, so a requirement masks whole, as a single version does: masking only its versions would leave
+/// the bounds it has, and count one gained or dropped as a change. A value with no version (`*`), or with anything else
+/// in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps all but its versions.
+fn requirement(masked: &str) -> bool {
+    masked.contains(VERSION_MASK)
+        && masked
+            .split(VERSION_MASK)
+            .flat_map(str::chars)
+            .all(|character| character.is_whitespace() || REQUIREMENT_SYNTAX.contains(&character))
 }

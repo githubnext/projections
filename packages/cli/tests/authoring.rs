@@ -3335,6 +3335,37 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
     );
 }
 
+/// A Gemfile.lock locking widget-rails at `rails`, which requires widget by `requirement`, at `widget`.
+fn gem_bump_lock(rails: &str, requirement: &str, widget: &str) -> String {
+    format!(
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    widget ({widget})\n    widget-rails ({rails})\n      widget ({requirement})\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  widget-rails\n\nBUNDLED WITH\n   2.5.16\n"
+    )
+}
+
+/// A one-gem bump that only rewrites Gemfile.lock, where the bumped gem's requirement on another gains a lower bound,
+/// only moves versions: the sweep doesn't count it, and adopt doesn't bookmark it.
+#[test]
+fn a_gem_bump_that_tightens_a_lockfile_requirement_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\ngem \"widget-rails\"\n").unwrap();
+    fs::write(root.join("Gemfile.lock"), gem_bump_lock("0.2.9", "~> 0.1", "0.1.13")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("Gemfile.lock"), gem_bump_lock("0.2.10", "~> 0.1, >= 0.1.14", "0.1.14")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump widget-rails from 0.2.9 to 0.2.10 (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "bundler-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "bundler-dependencies", "--dry-run", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+}
+
 /// Runs `args` in `root`, sends `signal` once its stderr says it swept its first change, and returns its output.
 #[cfg(unix)]
 fn signalled_midway(root: &Path, args: &[&str], signal: i32) -> Output {

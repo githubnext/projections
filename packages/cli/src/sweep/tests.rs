@@ -843,6 +843,34 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
 }
 
 #[test]
+fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts a gem's requirement on another: the requirement in `version`, and again as the
+    // label it's drawn with.
+    let requirement = |constraint: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [
+            {"id": "depends-on:package%3Awidget-rails:package%3Awidget", "kind": "depends-on", "from": "package:widget-rails",
+             "to": "package:widget", "label": constraint, "data": {"version": constraint}},
+        ]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Awidget-rails:package%3Awidget", "modified")]);
+    let versions = |before: &str, after: &str| version_only(DEPENDENCIES, &edge, &requirement(before), &requirement(after));
+    assert!(versions("~> 0.1", "~> 0.1, >= 0.1.14"));
+    assert!(versions("~> 0.1, >= 0.1.14", "~> 0.2"));
+    // As other ecosystems write their ranges: npm's, Cargo's, Python's, Swift's and NuGet's.
+    assert!(versions("^1.2.0", ">=1.2.0 <3.0.0 || ^4.0.0"));
+    assert!(versions(">=1.0, <2.0", "~=1.4"));
+    assert!(versions("==1.2.*", "1.0.0..<2.0.0"));
+    assert!(versions("[1.0,2.0)", "1.0.0"));
+    // A requirement that names something other than versions, or no version at all, is a real change.
+    assert!(!versions("~> 0.1", "*"));
+    assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));
+    assert!(!versions("~> 0.1", "~> 0.1, path: ../widget"));
+}
+
+#[test]
 fn a_dependency_a_manifest_declares_is_never_churn_though_nothing_uses_it() {
     use super::versions::version_only;
     // A Swift package's graph: a target, and a package Package.resolved pins that no manifest declares.

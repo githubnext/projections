@@ -60,10 +60,10 @@ pub(super) fn candidates(
                 let path = std::fs::read_to_string(project.join(file)).ok().and_then(|text| module_path(&text));
                 required.includes(path.as_deref(), module) || tagged(&tags, &crate::project::path(module), path.as_deref())
             })
-            .filter(|(_, _, module)| public_api(extractor, &packages(module)))
+            .filter(|(_, _, module)| public_api(extractor, || packages(module)))
             .collect();
         if published.is_empty() {
-            return if public_api(extractor, &packages("")) {
+            return if public_api(extractor, || packages("")) {
                 None
             } else {
                 Some(Vec::new())
@@ -74,7 +74,7 @@ pub(super) fn candidates(
         nested
             .iter()
             .copied()
-            .filter(|(_, _, module)| public_api(extractor, &packages(module)))
+            .filter(|(_, _, module)| public_api(extractor, || packages(module)))
             .collect()
     };
     let mut seen = std::collections::BTreeSet::new();
@@ -109,7 +109,7 @@ pub(super) fn candidates(
         let basis = json!({"pattern": "go.mod", "count": 1, "examples": ["go.mod"], "file": "go.mod", "project": ""});
         let main = candidate(descriptor, EXTRACTOR, basis, adopted, descriptor["template"].clone());
         let root = packages("");
-        if public_api(EXTRACTOR, &root) {
+        if root.importable() {
             // A program's own proposal comes after the libraries below it.
             let index = if root.program("") { proposals.len() } else { 0 };
             proposals.insert(index, main);
@@ -121,9 +121,10 @@ pub(super) fn candidates(
 /// The candidate rule for `go-public-api`: a module is proposed only when some of its
 /// `packages` can be imported by other modules. The extractor reads only those, leaving out commands and internal
 /// packages, so for a module of nothing else, such as an application's, it would always draw an empty API.
-/// `go-dependencies` reads a module's whole build, whatever its packages, so every module is proposed for it.
-fn public_api(extractor: &str, packages: &Packages) -> bool {
-    extractor != EXTRACTOR || packages.importable()
+/// `go-dependencies` reads a module's whole build, whatever its packages, so every module is proposed for it, and its
+/// packages are never read.
+fn public_api(extractor: &str, packages: impl FnOnce() -> Packages) -> bool {
+    extractor != EXTRACTOR || packages().importable()
 }
 
 /// What a Go module extractor's own proposal reads, when [`candidates`] leaves it to explore's general one: with a

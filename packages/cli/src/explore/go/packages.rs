@@ -132,7 +132,8 @@ fn kind(import: &str, names: &[String]) -> Kind {
 /// The package a Go source file declares, after any comments; `None` for one the build always ignores (a constraint of
 /// `ignore` alone, as a generator's `package main` beside a library has).
 fn package(text: &str) -> Option<String> {
-    let mut rest = text;
+    // Go accepts a byte order mark at the start of a file.
+    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text);
     loop {
         rest = rest.trim_start();
         if let Some(comment) = rest.strip_prefix("//") {
@@ -148,11 +149,31 @@ fn package(text: &str) -> Option<String> {
             break;
         }
     }
-    let name = rest.strip_prefix("package")?.strip_prefix([' ', '\t'])?.trim_start();
+    let after = rest.strip_prefix("package")?;
+    // The keyword ends at whitespace or a comment, which may stand between it and the name, newlines included.
+    let name = skip_space_and_comments(after);
+    if name.len() == after.len() {
+        return None;
+    }
     let end = name
         .find(|character: char| !(character.is_alphanumeric() || character == '_'))
         .unwrap_or(name.len());
     Some(name[..end].to_owned()).filter(|name| !name.is_empty())
+}
+
+/// `text` after any whitespace and comments at its start.
+fn skip_space_and_comments(text: &str) -> &str {
+    let mut rest = text;
+    loop {
+        rest = rest.trim_start();
+        if let Some(comment) = rest.strip_prefix("//") {
+            rest = comment.split_once('\n').map_or("", |(_, next)| next);
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            rest = comment.split_once("*/").map_or("", |(_, next)| next);
+        } else {
+            return rest;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -293,5 +314,11 @@ mod tests {
         assert_eq!(package("//go:build linux || ignore\npackage lib\n").as_deref(), Some("lib"));
         assert_eq!(package("// +build linux ignore\npackage lib\n").as_deref(), Some("lib"));
         assert_eq!(package("packages main\n"), None);
+        // Go's scanner reads these too: a byte order mark, and whitespace or comments between the keyword and the name.
+        assert_eq!(package("\u{feff}package lib\n").as_deref(), Some("lib"));
+        assert_eq!(package("package\nlib\n").as_deref(), Some("lib"));
+        assert_eq!(package("package /* the library */ lib\n").as_deref(), Some("lib"));
+        assert_eq!(package("package/* the library */lib\n").as_deref(), Some("lib"));
+        assert_eq!(package("package // the library\n\tlib\n").as_deref(), Some("lib"));
     }
 }

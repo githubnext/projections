@@ -2,7 +2,7 @@
 //! counts them: entities and relationships apart, a containment relationship
 //! counted with the entity it holds.
 
-use projections_engine::change_counts::held_by_entity;
+use projections_engine::change_counts::{held_by_entity, held_status};
 use projections_engine::{ChangeCounts, Extraction, Status, count_changes};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -106,4 +106,32 @@ fn a_change_without_a_collection_fails() {
     let comparison = json!({"changes": [{"status": "added", "before": [], "after": []}]});
     let failure = count_changes(&empty, &empty, &comparison).unwrap_err();
     assert_eq!(failure[0].path, "/comparison/changes/0/collection");
+}
+
+#[test]
+fn an_entity_that_varied_and_moved_counts_once_as_modified() {
+    let before = extraction(
+        json!([node("a"), node("b"), node("leaf")]),
+        json!([edge("a>leaf", "contains", "a", "leaf")]),
+    );
+    let after = extraction(
+        json!([node("a"), node("b"), node("leaf")]),
+        json!([edge("b>leaf", "contains", "b", "leaf")]),
+    );
+    let comparison = json!({"changes": [
+        change("entities", "unchanged", &["leaf"], &["leaf"]),
+        change("relationships", "removed", &["a>leaf"], &[]),
+        change("relationships", "added", &[], &["b>leaf"]),
+    ]});
+    assert_eq!(
+        count_changes(&before, &after, &comparison).unwrap(),
+        counts(&[("modified", 1)], &[])
+    );
+}
+
+#[test]
+fn an_entitys_own_change_says_more_than_a_move() {
+    assert_eq!(held_status(Status::Unchanged, Status::Modified), Status::Modified);
+    assert_eq!(held_status(Status::Added, Status::Modified), Status::Added);
+    assert_eq!(held_status(Status::Unchanged, Status::Unchanged), Status::Unchanged);
 }

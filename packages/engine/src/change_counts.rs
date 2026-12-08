@@ -17,7 +17,7 @@
 use crate::context::Containment;
 use crate::model::{Collection, Extraction, Relationship, Status};
 use crate::review::is_content_change;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 /// A comparison's changes, counted by collection and status (`added`,
 /// `removed`, `modified`, `unchanged`), each status a collection has none of
@@ -97,17 +97,24 @@ impl<'a> Placement<'a> {
 }
 
 /// A comparison's changes counted ([`ChangeCounts`]), its relationships read
-/// in `before` and `after`, the extractions it compares.
+/// in `before` and `after`, the extractions it compares. An entity that
+/// containment held counts once: as its own change, promoted from `unchanged`
+/// (only expected variation) to `modified` when it also moved, else as the
+/// status its containment gives it.
 pub fn change_counts(before: &Extraction, after: &Extraction, changes: &[CountedChange]) -> ChangeCounts {
     let (earlier, later) = (Placement::of(before), Placement::of(after));
     let mut counts = ChangeCounts::default();
-    let mut changed_entities: HashSet<&str> = HashSet::new();
+    // Each entity change's status, and the change each entity it names belongs to.
+    let mut entity_statuses: Vec<Status> = Vec::new();
+    let mut entity_change: HashMap<&str, usize> = HashMap::new();
     let mut held: Vec<(Vec<&str>, Status)> = Vec::new();
     for change in changes {
         match change.collection {
             Collection::Entities => {
-                changed_entities.extend(change.before.iter().chain(&change.after).map(String::as_str));
-                ChangeCounts::count(&mut counts.entities, change.status);
+                for id in change.before.iter().chain(&change.after) {
+                    entity_change.insert(id, entity_statuses.len());
+                }
+                entity_statuses.push(change.status);
             }
             Collection::Relationships => {
                 let relationships: Vec<(&str, bool)> = change
@@ -123,19 +130,30 @@ pub fn change_counts(before: &Extraction, after: &Extraction, changes: &[Counted
             }
         }
     }
-    // Each entity containment held that has no change of its own counts once, as modified if any of its holding
-    // changes was a content change.
     let mut moved: BTreeMap<&str, Status> = BTreeMap::new();
     for (entities, status) in held {
-        for entity in entities.into_iter().filter(|entity| !changed_entities.contains(entity)) {
-            let entry = moved.entry(entity).or_insert(status);
-            if status == Status::Modified {
-                *entry = Status::Modified;
-            }
+        for entity in entities {
+            let counted = match entity_change.get(entity) {
+                Some(&index) => &mut entity_statuses[index],
+                None => moved.entry(entity).or_insert(status),
+            };
+            *counted = held_status(*counted, status);
         }
     }
-    for status in moved.into_values() {
+    for status in entity_statuses.into_iter().chain(moved.into_values()) {
         ChangeCounts::count(&mut counts.entities, status);
     }
     counts
+}
+
+/// An entity's status once containment that holds it changed too: a move
+/// (`modified` containment) makes an entity that only varied within tolerance
+/// (`unchanged`) `modified`; an addition, removal or modification of its own
+/// says more than the move and stays.
+pub fn held_status(own: Status, containment: Status) -> Status {
+    if own == Status::Unchanged && containment == Status::Modified {
+        Status::Modified
+    } else {
+        own
+    }
 }

@@ -18,6 +18,7 @@ import {
   fieldLineWords,
   fieldStatus,
   formatValue,
+  listChange,
   listMembers,
   pluralKind,
   textBreaks,
@@ -573,4 +574,16 @@ test('a detail only one revision has reads as a change: struck where it went awa
   assert.deepEqual(detail(diffCardText({before: pin({}), after: pin({}), detail: version})), [])
   // An added item's detail is its own, not a change of it.
   assert.deepEqual(detail(diffCardText({after: pin({version: '2.1.2'}), detail: version})), [[{text: '2.1.2'}]])
+})
+
+test("a list's change reads as the list: both whole, only what one side alone has marked", () => {
+  assert.deepEqual(listChange(['sort_path'], ['sort_path', 'id']), {
+    before: [{text: 'sort_path'}],
+    after: [{text: 'sort_path'}, {text: 'id', change: 'added'}],
+  })
+  assert.deepEqual(listChange(['a', 'b'], ['b']), {before: [{text: 'a', change: 'removed'}, {text: 'b'}], after: [{text: 'b'}]})
+  // Repeats count; items that only moved are unmarked, their order shown by the lists.
+  assert.deepEqual(listChange(['a', 'a'], ['a']).before, [{text: 'a'}, {text: 'a', change: 'removed'}])
+  assert.deepEqual(listChange(['a', 'b'], ['b', 'a']), {before: [{text: 'a'}, {text: 'b'}], after: [{text: 'b'}, {text: 'a'}]})
+  assert.equal(listChange('a', ['a']), undefined)
 })

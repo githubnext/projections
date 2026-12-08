@@ -69,6 +69,46 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
   return {status: 'modified', before, after}
 }
 
+/** The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each. */
+export const listSigns = {added: '+', removed: '−'} as const
+
+/** One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does. */
+export interface ListItem {
+  /** The item as written (`formatValue`). */
+  text: string
+  /** `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. */
+  change?: 'added' | 'removed'
+}
+
+/** Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`). */
+export interface ListChange {
+  before: ListItem[]
+  after: ListItem[]
+}
+
+/**
+ * A list's change read as the list: both revisions whole, in their own order, the items both keep unmarked and only
+ * those one side has more of marked, `removed` in Before and `added` in After, counting repeats. So `[sort_path]` to
+ * `[sort_path, id]` reads `(sort_path) → (sort_path, +id)`: the list gained `id`, and nothing it kept reads as changed,
+ * where its members alone (`listMembers`) would leave `id` without the list it joined. A list whose items only moved has
+ * none marked; the two orders say how. Undefined unless both are lists of strings, numbers or booleans.
+ */
+export function listChange(before: unknown, after: unknown): ListChange | undefined {
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.every(isScalar) || !after.every(isScalar)) return undefined
+  const key = (value: Scalar) => JSON.stringify(value)
+  const mark = (from: readonly Scalar[], other: readonly Scalar[], change: 'added' | 'removed'): ListItem[] => {
+    const left = new Map<string, number>()
+    for (const value of other) left.set(key(value), (left.get(key(value)) ?? 0) + 1)
+    return from.map(value => {
+      const count = left.get(key(value)) ?? 0
+      if (!count) return {text: formatValue(value), change}
+      left.set(key(value), count - 1)
+      return {text: formatValue(value)}
+    })
+  }
+  return {before: mark(before, after, 'removed'), after: mark(after, before, 'added')}
+}
+
 /**
  * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
  * `indirect true removed`; a summary line is its words alone.

@@ -14,3 +14,23 @@
 .database-rowtext[data-stacked] > * {
   flex-basis: 100%;
 }
+/*
+ * A list's change, drawn as the list (row-parts.tsx `ListChangeText`): in the font the layout measures it in (a column
+ * type's), the items kept and the punctuation muted, a gained or lost item in its change's hue. Its sign takes exactly
+ * the character it was measured as. After the word on its line, it ends at the row's end, as a change's values do;
+ * wrapped, each line under the word.
+ */
+.pk .database-list-change {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--projections-font-size-xs);
+  line-height: 16px;
+  color: var(--muted);
+  text-align: right;
+}
+.pk .database-change-line.wrapped .database-list-change {
+  text-align: left;
+}
+.pk .database-list-change .pk-value-sign {
+  margin-inline-end: 0;
+}

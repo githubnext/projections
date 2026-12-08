@@ -1,11 +1,13 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {describeChange} from '@githubnext/projections-renderer-kit'
-import {ChangeGlyph, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {describeChange, type ListChange} from '@githubnext/projections-renderer-kit'
+import {ChangeGlyph, ListChangeMark, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {changedValue, identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {ReactNode} from 'react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import {rowShows, type ChangeLine} from './change-lines.js'
 import {typeChange} from './types.js'
+import {listChangeLines, listChangeText, type ListFragment} from './list-change.js'
 import type {DatabaseTransition} from './transition.js'
 
 /** How a card draws its text in lines (the layout's `lines`). */
@@ -34,8 +36,8 @@ export function describeColumn(change: EntityChange<Entity>): string {
  * A row's change lines in the diff, each in its own row slot under the row:
  * what changed in words (`Type changed`, `Made required`), then the old value
  * struck through, right under the new one the row shows. A new value the row
- * doesn't show follows the old one. A list's change (`ChangeLine.members`) shows
- * the members it gained and lost instead, as the kit draws a list's change.
+ * doesn't show follows the old one. A list's change (`ChangeLine.list`) is drawn
+ * as the list instead (`ListChangeText`).
  */
 export function ChangeLines({
   lines,
@@ -54,6 +56,14 @@ export function ChangeLines({
     const fits = oneLine(slots[index] ?? 0)
     const value = (text: string | undefined) =>
       text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} />
+    if (line.list) {
+      return (
+        <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>
+          <span className="database-change-word">{line.word}</span>
+          <ListChangeText list={line.list} fits={fits} wrap={wrap} />
+        </span>
+      )
+    }
     return (
       <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>
         <span className="database-change-word">{line.word}</span>
@@ -63,8 +73,6 @@ export function ChangeLines({
             layout={fits ? 'inline' : 'stacked'}
             before={value(line.before)}
             after={shown ? undefined : value(line.after)}
-            members={line.members}
-            memberLabel={member => <Breakable lines={wrap('type', member, fits, 'pill')} text={member} />}
             className="database-change-values"
           />
         )}
@@ -72,4 +80,34 @@ export function ChangeLines({
       </span>
     )
   })
+}
+
+/**
+ * A list's change as the list (`listChangeText`): `(sort_path) → (sort_path, +id)`, in exactly the lines the layout
+ * broke it into, each a line of its own; an item the list gained or lost marked where it stands (the kit's
+ * `ListChangeMark`), the items it kept and the punctuation plain.
+ */
+function ListChangeText({list, fits, wrap}: {list: ListChange; fits: boolean; wrap: Wrap}) {
+  const {text, fragments} = listChangeText(list)
+  const lines = listChangeLines(fragments, wrap('type', text, fits, 'value'))
+  return (
+    <code className="database-list-change" {...changedValue} {...identifier}>
+      {keyed(lines, line => line.map(fragment => fragment.text).join('')).map(([key, line]) => (
+        <span key={key} className="database-line">
+          {line.map((fragment, at) => fragmentNode(fragment, line[at - 1]))}
+        </span>
+      ))}
+    </code>
+  )
+}
+
+/** One fragment of a drawn list change: plain, or a gained or lost item's mark, which draws its sign (so the sign's own fragment draws nothing). */
+function fragmentNode(fragment: ListFragment, previous: ListFragment | undefined): ReactNode {
+  if (!fragment.change || fragment.role === 'punctuation') return fragment.text
+  if (fragment.role === 'sign') return null
+  return (
+    <ListChangeMark key={`${fragment.item}`} change={fragment.change} sign={previous?.role === 'sign'}>
+      {fragment.text}
+    </ListChangeMark>
+  )
 }

@@ -22,6 +22,7 @@ import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
 import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
+import {listChangeLines, listChangeText} from '../node_modules/.cache/test/list-change.js'
 import {platformIndex} from './fixtures.mjs'
 import {databaseContext} from '../node_modules/.cache/test/scope.js'
 
@@ -520,22 +521,28 @@ test('a large schema at phone width wraps its ranks rather than stacking beside 
   assert.ok(first.y * view.scale >= start.top && first.y * view.scale < start.top + view.height)
 })
 
-test("an index's columns change as the members they gain and lose: the ones it keeps stay neutral", () => {
+test("an index's columns change reads as its column list, the gained column marked in it", () => {
   const index = widened => platformIndex({widened}).entities.find(entity => entity.kind === 'index')
   const [line] = keyChanges(change(index(false), index(true)))
-  assert.deepEqual(line, {
-    key: 'columns',
-    word: 'Columns changed',
-    before: 'sort_path',
-    after: 'sort_path, id',
-    members: {added: ['id'], removed: []},
-  })
-  // The row shows the new list whole, but not what it gained: the line always draws its members.
+  assert.deepEqual(line.list, {before: [{text: 'sort_path'}], after: [{text: 'sort_path'}, {text: 'id', change: 'added'}]})
+  assert.equal(listChangeText(line.list).text, '(sort_path)\u00a0→ (sort_path, +id)')
+  // The row shows the new list whole, but not how it changed: the line always draws the list change.
   assert.equal(
     rowShows(line, value => value === 'sort_path, id'),
     false,
   )
-  // Columns that only moved read whole, as their order changed.
-  const moved = {...index(true), data: {columns: ['id', 'sort_path']}}
-  assert.equal(keyChanges(change(index(true), moved))[0].members, undefined)
+  // Split across lines, each part keeps its item and mark, and a sign stays with its item.
+  const {fragments} = listChangeText(line.list)
+  const drawn = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_path, +id)'])
+  assert.deepEqual(
+    drawn.map(parts => parts.map(part => part.text).join('')),
+    ['(sort_path)\u00a0→ ', '(sort_path, +id)'],
+  )
+  assert.deepEqual(
+    drawn[1].filter(part => part.change).map(part => [part.role, part.text]),
+    [
+      ['sign', '+'],
+      ['item', 'id'],
+    ],
+  )
 })

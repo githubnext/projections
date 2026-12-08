@@ -8,7 +8,7 @@
  * lines with `wrapText`, and the view draws each of those lines as a line of
  * its own (`Breakable`), so the browser's lines are the same.
  */
-import type {ListMembers} from '@githubnext/projections-renderer-kit'
+import {wrapText} from './wrap.js'
 
 /**
  * What a text is: a card's name, its kind label (`enum`, `view`), a column's name or type, a key's text or name, an
@@ -67,7 +67,11 @@ export const textMetrics = {
   header: 38,
   headerLine: 18,
   headerPad: 8,
-  /** Room a fitted line keeps spare, so a rounding difference between measuring and painting never wraps it. */
+  /**
+   * Room a card keeps spare beyond what its text measures, and a row or header that holds its parts side by side, so a
+   * rounding difference between measuring and painting never wraps them. Lines the layout breaks text into keep none:
+   * each is drawn as a line of its own.
+   */
   slack: 2,
 } as const
 
@@ -77,88 +81,7 @@ export const estimateText: MeasureText = (role, text) => {
   return text.length * size * (role === 'kind' || role === 'status' ? 0.6 : 0.62)
 }
 
-const separator = /[_./\-,: ]/u
-
-/** Splits `text` before each index where `boundary(previous, current)` holds. */
-function split(text: string, boundary: (previous: string, current: string) => boolean): string[] {
-  const pieces: string[] = []
-  let start = 0
-  for (let index = 1; index < text.length; index++) {
-    if (boundary(text[index - 1]!, text[index]!)) {
-      pieces.push(text.slice(start, index))
-      start = index
-    }
-  }
-  pieces.push(text.slice(start))
-  return pieces.filter(piece => piece.length > 0)
-}
-
-/**
- * `text` split where a line breaks first: after `_ . / - , :` or a space, and
- * before `(`. Joined, the pieces are `text`.
- */
-export function segments(text: string): string[] {
-  return split(text, (previous, current) => (separator.test(previous) && !separator.test(current)) || (current === '(' && previous !== ' '))
-}
-
-/** A piece split where a line breaks next, when the piece alone is too long: case changes (`Order|Status`) and letter–digit changes. */
-export function subsegments(piece: string): string[] {
-  return split(
-    piece,
-    (previous, current) =>
-      (/[a-z0-9]/u.test(previous) && /[A-Z]/u.test(current)) ||
-      (/[A-Za-z]/u.test(previous) && /\d/u.test(current)) ||
-      (/\d/u.test(previous) && /[A-Za-z]/u.test(current)),
-  )
-}
-
-/**
- * Greedy lines of `text` within `room`: pieces (`segments`) fill a line while
- * they fit; a piece wider than a line breaks at its case and digit changes
- * (`subsegments`). A part still wider than a whole line is never broken inside
- * a word: it starts a line, cut short with an ellipsis, and the text ends there
- * (`wrapCut`), its whole in a tooltip.
- */
-export function wrapText(text: string, room: number, width: (text: string) => number): string[] {
-  if (!text) return ['']
-  const lines: string[] = []
-  let line = ''
-  let offset = 0
-  const push = (piece: string) => {
-    if (!line || width(line + piece) <= room) {
-      line += piece
-      return
-    }
-    lines.push(line)
-    line = piece
-  }
-  for (const piece of segments(text)) {
-    const parts = width(piece) <= room ? [piece] : subsegments(piece)
-    for (const part of parts) {
-      if (width(part) > room) {
-        if (line) lines.push(line)
-        // The start of the rest that fits with its ellipsis, a character at least: grown a code point at a time, so a
-        // symbol outside the BMP stays whole and only the starts it could show are measured.
-        let cut = ''
-        for (const character of text.slice(offset)) {
-          if (cut && width(`${cut}${character}…`) > room) break
-          cut += character
-        }
-        lines.push(`${cut}…`)
-        return lines
-      }
-      push(part)
-      offset += part.length
-    }
-  }
-  if (line) lines.push(line)
-  return lines
-}
-
-/** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */
-export function wrapCut(text: string, lines: readonly string[]): boolean {
-  return lines.join('') !== text
-}
+export {segments, subsegments, words, wrapCut, wrapText} from './wrap.js'
 
 /** What a card row draws, in each version it has. */
 export type RowText =
@@ -166,7 +89,14 @@ export type RowText =
   | {kind: 'key'; text: string; name?: string | undefined}
   | {kind: 'value'; text: string}
   /** Diff mode: a change line under a row, its word (`Type changed`) and the old and new values it shows as pills. */
-  | {kind: 'change'; word: string; before?: string | undefined; after?: string | undefined; members?: ListMembers | undefined}
+  | {
+      kind: 'change'
+      word: string
+      before?: string | undefined
+      after?: string | undefined
+      /** A list's change as the text it is drawn as (`listChangeText`), in place of the two values as pills. */
+      list?: string | undefined
+    }
 
 /** A card's name and kind label (`enum`, `view`), in each version it has, and the status words it can show (`Modified`). */
 export interface CardText {
@@ -177,8 +107,11 @@ export interface CardText {
   rename?: string | undefined
 }
 
-/** Where a text is wrapped: a header's name, a row's part, a value pill in a change line, or a pill in a header. */
-export type TextArea = 'header' | 'row' | 'pill' | 'header-pill'
+/**
+ * Where a text is wrapped: a header's name, a row's part, a value pill in a change line, a pill in a header, or a change
+ * line's own text under its word (a list change).
+ */
+export type TextArea = 'header' | 'row' | 'pill' | 'header-pill' | 'value'
 
 export interface TextSizer {
   /** The card's edge, each side (the measured border width): its header and rows lie inside it. */
@@ -217,16 +150,16 @@ export function createTextSizer(
     if (value === undefined) widths.set(key, (value = measure(role, text)))
     return value
   }
-  const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece) + slack)
+  // Every line is drawn as a line of its own (`Breakable`), so a line the layout fits needs no spare room: the browser
+  // can't wrap it. Fitting it with room spare left a name the browser draws on one line counted as two, a blank line
+  // under it.
+  const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece))
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
   const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
   /** A header's padding, its subject icon and the card's edges, across. */
   const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
   const pill = (text: string) => width('type', text) + chrome.pillPad
   const arrow = () => width('kind', '→') + 2 * chrome.valueGap
-  /** A list change's members (`ListMembers`) as `MemberChange` draws them: a pill each, side by side. */
-  const memberPills = (members: ListMembers) =>
-    [...members.removed, ...members.added].reduce((sum, member, index) => sum + (index ? chrome.valueGap : 0) + pill(member), 0)
   /** One line's width for a row's text (the columns and the name of a key, a column's name and type). */
   const rowText = (row: RowText): number => {
     if (row.kind === 'column') return width('column', row.name) + chrome.rowGap + width('type', row.type)
@@ -234,7 +167,7 @@ export function createTextSizer(
     if (row.kind === 'value') return width('value', row.text)
     // A change line has no key marker or glyph cell.
     const cells = chrome.marker + 2 * chrome.rowGap + chrome.glyph
-    if (row.members) return width('kind', row.word) + chrome.rowGap + memberPills(row.members) - cells
+    if (row.list !== undefined) return width('kind', row.word) + chrome.rowGap + width('type', row.list) - cells
     return (
       width('kind', row.word) +
       (row.before !== undefined || row.after !== undefined ? chrome.rowGap : 0) +
@@ -265,6 +198,7 @@ export function createTextSizer(
     'header-pill': cardWidth - headerChrome - chrome.pillPad,
     row: cardWidth - rowChrome,
     pill: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - chrome.rowPadRight - chrome.pillPad,
+    value: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - chrome.rowPadRight,
   })
   const cache = new Map<string, number>()
   const cached = (key: string, compute: () => number) => {
@@ -304,13 +238,15 @@ export function createTextSizer(
           line + 2 * rowPad,
           ...rows(id).map(row => {
             if (rowText(row) + slack <= room.row) return line + 2 * rowPad
+            // The word, then a list change's lines under it.
+            if (row.kind === 'change' && row.list !== undefined) return 2 * rowPad + line + line * lines('type', row.list, room.value)
             if (row.kind === 'change')
-            // The word, then each value pill under it (or each member's, for a list): its lines, its border and a gap.
+            // The word, then each value pill under it: its lines, its border and a gap.
             {
               return (
                 2 * rowPad +
                 line +
-                (row.members ? [...row.members.removed, ...row.members.added] : [row.before, row.after]).reduce(
+                [row.before, row.after].reduce(
                   (sum, value) => (value === undefined ? sum : sum + line * lines('type', value, room.pill) + 4),
                   0,
                 )

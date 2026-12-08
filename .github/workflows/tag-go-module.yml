@@ -37,10 +37,9 @@ jobs:
       - id: release
         shell: bash
         env:
-          PLAN: ${{ inputs.plan }}
-          TAG: ${{ inputs.tag }}
+          # Only the plan's tag: the plan holds the release notes, which can outgrow a step's environment.
+          TAG: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
         run: |
-          if [ -z "$TAG" ]; then TAG=$(jq -r '.announcement_tag' <<< "$PLAN"); fi
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error title=Not a release tag::$TAG is not a release tag such as v0.4.0."
             exit 1

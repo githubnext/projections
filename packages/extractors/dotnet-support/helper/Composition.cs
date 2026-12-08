@@ -77,13 +77,13 @@ internal static partial class Composition
         var type = assembly.GetType(Option(options, "factoryType"), throwOnError: true)!;
         var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(method => method.Name == Option(options, "factoryMethod") && !method.ContainsGenericParameters)
-            .Where(method => method.GetParameters().Length == 0 || method.GetParameters() is [{ ParameterType: var parameter }] && parameter == typeof(JsonElement)).ToArray();
+            .Where(method => method.GetParameters().Length == 0 || method.GetParameters() is [{ ParameterType.FullName: Constants.JsonElementType }]).ToArray();
         if (candidates.Length != 1) throw new InvalidOperationException("Factory must identify exactly one public static method accepting no arguments or a JsonElement CollectorInput");
         var factory = candidates[0];
         object? value;
         try
         {
-            value = factory.Invoke(null, factory.GetParameters().Length == 0 ? null : [input]);
+            value = factory.Invoke(null, factory.GetParameters() is [{ ParameterType: var parameter }] ? [Request(parameter, input)] : null);
             if (value is Task task)
             {
                 await task;
@@ -96,6 +96,21 @@ internal static partial class Composition
             throw;
         }
         return value ?? throw new InvalidOperationException("Factory returned null");
+    }
+
+    /// <summary>
+    /// The request as the factory's JsonElement: the helper's own, or, when the application's System.Text.Json is
+    /// newer than the runtime's and so loaded apart from it, the request parsed again by the application's.
+    /// </summary>
+    private static object Request(Type parameter, JsonElement input)
+    {
+        if (parameter == typeof(JsonElement)) return input;
+        var json = parameter.Assembly;
+        var document = json.GetType(Constants.JsonDocumentType, throwOnError: true)!;
+        var options = json.GetType(Constants.JsonDocumentOptionsType, throwOnError: true)!;
+        var parse = document.GetMethod(nameof(JsonDocument.Parse), [typeof(string), options])!;
+        var parsed = Invoke(() => parse.Invoke(null, [input.GetRawText(), Activator.CreateInstance(options)]))!;
+        return document.GetProperty(nameof(JsonDocument.RootElement))!.GetValue(parsed)!;
     }
 
     private static object? Invoke(Func<object?> call)

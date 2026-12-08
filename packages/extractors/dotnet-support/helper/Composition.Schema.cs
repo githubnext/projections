@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using static Projections.Dotnet.Program;
 
@@ -29,7 +30,7 @@ internal static partial class Composition
     {
         var model = Model(value);
         var relational = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(item => item.GetName().Name == "Microsoft.EntityFrameworkCore.Relational")
-            ?? Assembly.Load(new AssemblyName("Microsoft.EntityFrameworkCore.Relational"));
+            ?? AssemblyLoadContext.GetLoadContext(model.GetType().Assembly)!.LoadFromAssemblyName(new AssemblyName("Microsoft.EntityFrameworkCore.Relational"));
         var getRelationalModel = relational.GetType("Microsoft.EntityFrameworkCore.RelationalModelExtensions")?
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .FirstOrDefault(method => method.Name == "GetRelationalModel" && method.GetParameters() is [{ ParameterType: var parameter }] && parameter.IsInstanceOfType(model))

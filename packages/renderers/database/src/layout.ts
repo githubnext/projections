@@ -97,13 +97,21 @@ export function layoutStates(
     ranks,
     need,
     floor: openingFloorPx / (chrome ?? defaultChrome).smallestText,
-    lanes: () =>
+    lanes: sharing =>
       !links
         ? 0
-        : Math.max(0, ...models.flatMap(model => [...laneAssignments(model, maxStackedCard, sizer).values()].map(index => index + 1))),
+        : Math.max(
+            0,
+            ...models.flatMap(model =>
+              [...laneAssignments(model, maxStackedCard, sizer, undefined, sharing).values()].map(index => index + 1),
+            ),
+          ),
   })
   if (plan.mode === 'columns') return backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
-  if (plan.mode === 'stack') return backwards(models, (model, later) => stackLayout(model, plan.cardWidth, plan.gutter, sizer, later))
+  if (plan.mode === 'stack') {
+    const {cardWidth, gutter, sharing} = plan
+    return backwards(models, (model, later) => stackLayout(model, cardWidth, gutter, sizer, later, sharing))
+  }
   const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))
   return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
 }

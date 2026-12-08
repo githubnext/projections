@@ -12,3 +12,9 @@ export const heightPrecision = 1
 
 /** Where a crossing link runs in its slot of a rank's crossing band, as a share of the slot's height: its middle. */
 export const slotMiddle = 0.5
+
+/**
+ * The size of the smallest text a card draws before the probe measures it (`defaultChrome.smallestText`), CSS px:
+ * styles.css's `--projections-font-size-xs`.
+ */
+export const smallestTextPx = 12

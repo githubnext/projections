@@ -1,12 +1,13 @@
 // The schema layout's mode policy: which arrangement a schema takes at the frame's width, and how wide its cards are.
 import {schemaMetrics} from './schema.js'
+import type {LaneSharing} from './stack-layout.js'
 
 /** How a schema's cards are arranged (`layoutPlan`), and how wide they are. */
 export type LayoutPlan =
   /** Ranked columns, from referenced (principal) tables on the left to dependent tables on the right. */
   | {mode: 'columns'; cardWidth: number}
-  /** One column of cards, its links in lanes along a left gutter `gutter` wide. */
-  | {mode: 'stack'; cardWidth: number; gutter: number}
+  /** One column of cards, its links in lanes along a left gutter `gutter` wide, shared as `sharing` says. */
+  | {mode: 'stack'; cardWidth: number; gutter: number; sharing: LaneSharing}
   /** Ranked columns whose tall ranks wrap into more columns, a grid near `wrappedAspect` no wider than `room` (`wrapRanks`). */
   | {mode: 'wrapped'; cardWidth: number; room: number}
 
@@ -16,8 +17,8 @@ export interface LayoutDemand {
   ranks: number
   /** The width its widest card needs to show its text on one line. */
   need: number
-  /** How many lanes its links take when stacked (`laneAssignments`); read only when a stack is considered. */
-  lanes: () => number
+  /** How many lanes its links take when stacked, sharing them as `sharing` says (`laneAssignments`); read only when a stack is considered. */
+  lanes: (sharing: LaneSharing) => number
   /**
    * The scale at which its smallest text reaches the kit's opening floor (`openingFloorPx` over `TextChrome.smallestText`):
    * the view opens no smaller, however much fitting would shrink it (`useOpeningFloor`).
@@ -85,12 +86,17 @@ export function wrappedRoom(available: number, floor: number): number {
   return floor > 0 ? Math.floor(available / floor) : available
 }
 
+/** The lane sharings a stack tries, in order (`layoutPlan`): a lane for each link first, then one for each target row. */
+const laneSharings: readonly LaneSharing[] = ['link', 'target']
+
 /**
  * The layout's mode policy, its rules in order:
  *
  * 1. **Ranked columns** when every rank fits the frame's width (`ranksFit`), cards `columnCardWidth` wide.
  * 2. **Stack** while its links leave it about its cards (`stackServes`): one column of cards, `stackCardWidth` wide,
- *    beside a gutter of link lanes (`stackGutter`), read by scrolling down.
+ *    beside a gutter of link lanes (`stackGutter`), read by scrolling down. A lane for each link where that serves, else
+ *    a lane for each target row its links share (`LaneSharing`), so a schema whose keys mostly reference a few hubs
+ *    still stacks, and the many schemas that serve with a lane each keep it.
  * 3. **Wrapped ranks** otherwise: a stack would be mostly lines, so the schema takes the proportions of a stage instead,
  *    ranked columns whose tall ranks wrap (`wrapRanks`), cards `wrappedCardWidth` wide, the grid no wider than
  *    `wrappedRoom`.
@@ -99,8 +105,10 @@ export function wrappedRoom(available: number, floor: number): number {
  */
 export function layoutPlan(available: number, demand: LayoutDemand): LayoutPlan {
   if (ranksFit(available, demand.ranks)) return {mode: 'columns', cardWidth: columnCardWidth(available, demand.ranks, demand.need)}
-  const gutter = stackGutter(demand.lanes())
-  const cardWidth = stackCardWidth(available, gutter, demand.need)
-  if (stackServes(gutter, cardWidth)) return {mode: 'stack', cardWidth, gutter}
+  for (const sharing of laneSharings) {
+    const gutter = stackGutter(demand.lanes(sharing))
+    const cardWidth = stackCardWidth(available, gutter, demand.need)
+    if (stackServes(gutter, cardWidth)) return {mode: 'stack', cardWidth, gutter, sharing}
+  }
   return {mode: 'wrapped', cardWidth: wrappedCardWidth(demand.need), room: wrappedRoom(available, demand.floor)}
 }

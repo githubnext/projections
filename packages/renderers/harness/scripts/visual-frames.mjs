@@ -18,11 +18,11 @@ export function visualFrames(subject, modes) {
       frames.push({name: `animated-${progress}`, load: {progress: 0, comparisonMode: 'animated'}, seek: progress})
     }
   }
-  // Side by side and swipe hold the same two panes.
+  // Side by side and swipe hold the same two panes, highlighted as a host holds them (`pane-marks` loads them so too).
   const paned = modes.find(mode => mode === 'side-by-side' || mode === 'swipe')
   if (paned) {
-    frames.push({name: 'pane-before', load: {progress: 0, comparisonMode: paned, pane: 'before'}})
-    frames.push({name: 'pane-after', load: {progress: 1, comparisonMode: paned, pane: 'after'}})
+    frames.push({name: 'pane-before', load: {progress: 0, highlighting: 1, comparisonMode: paned, pane: 'before'}})
+    frames.push({name: 'pane-after', load: {progress: 1, highlighting: 1, comparisonMode: paned, pane: 'after'}})
   }
   return frames
 }

@@ -6,8 +6,9 @@
 // node scripts/visual.mjs capture --out DIR [--renderers DIR] [--filter TEXT] [--widths 1280,390] [--themes light,dark]
 //   [--workers 4] [--stress]
 // node scripts/visual.mjs compare BASE HEAD --out DIR
-import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
-import {dirname, join, relative, resolve} from 'node:path'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname, join, relative, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {chromium} from '@playwright/test'
@@ -21,10 +22,60 @@ const viewportHeight = 900
 const viewportSlack = 40
 /** Screenshots taken until two in a row are the same byte for byte. */
 const stableAttempts = 5
+/**
+ * Chromium's switches for pictures that come out the same byte for byte, as the CLI's `--png` draws them
+ * (`packages/cli/src/browser`): software raster drawn whole, grayscale text without hinting, and sRGB.
+ */
+const deterministic = [
+  '--disable-gpu',
+  '--disable-partial-raster',
+  '--disable-lcd-text',
+  '--font-render-hinting=none',
+  '--force-color-profile=srgb',
+]
+/**
+ * The most a channel may differ, in levels of 255, and still count as the same picture: Chromium's software raster
+ * varies a level or two from run to run where it composites nested frames (the gallery's examples), even with the
+ * `deterministic` switches. A change to anything drawn moves far more.
+ */
+const noiseLevels = 2
 /** How a diff image draws a changed pixel (magenta), and the opacity of the unchanged ones it dims (RGBA). */
 const diffPaint = {changed: [255, 0, 255, 255], unchangedAlpha: 64}
 
 const harness = fileURLToPath(new URL('..', import.meta.url))
+/** This checkout's Inspector client, as built: its host page, stage and engine draw both revisions. */
+const inspectorClient = resolve(harness, '../../host/inspector/dist/client')
+
+const message = error => (error instanceof Error ? error.message.split('\n')[0] : String(error))
+
+/** A bundle's manifest, or an error naming what is wrong with it: a broken bundle is never drawn by a stand-in. */
+function bundleManifest(bundle) {
+  if (!existsSync(join(bundle, 'index.html'))) throw new Error(`${bundle} has no index.html; build it again`)
+  const manifest = JSON.parse(readFileSync(join(bundle, 'renderer.json'), 'utf8'))
+  if (typeof manifest?.name !== 'string') throw new TypeError(`${bundle}/renderer.json names no renderer`)
+  return manifest
+}
+
+/**
+ * Inspector assets for `directory`: this checkout's client with `bundles` as its built-in renderers, so a renderer
+ * that nests another's document (the gallery's examples) draws the revision's own, while the host stays this checkout's.
+ * Ordered as this client orders its own, which resolves a name more than one handles.
+ */
+function inspectorAssets(bundles, directory) {
+  if (!existsSync(join(inspectorClient, 'mount.js'))) {
+    throw new Error(`Build the Inspector first (npm run tools -- build packages/host/inspector): ${inspectorClient}`)
+  }
+  const served = join(inspectorClient, 'renderers')
+  cpSync(inspectorClient, directory, {recursive: true, filter: source => source !== served && !source.startsWith(`${served}${sep}`)})
+  const order = JSON.parse(readFileSync(join(served, 'index.json'), 'utf8')).renderers.map(entry => entry.name)
+  const rank = name => (order.includes(name) ? order.indexOf(name) : order.length)
+  const manifests = bundles
+    .map(bundle => ({bundle, manifest: bundleManifest(bundle)}))
+    .toSorted((a, b) => rank(a.manifest.name) - rank(b.manifest.name))
+  for (const {bundle, manifest} of manifests) cpSync(bundle, join(directory, 'renderers', manifest.name), {recursive: true})
+  const index = {format: 'projections.renderers', version: 0, renderers: manifests.map(({manifest}) => manifest)}
+  writeFileSync(join(directory, 'renderers', 'index.json'), `${JSON.stringify(index, null, 2)}\n`)
+}
 
 /** Every scenario key served from `root` (a `packages/renderers` directory), but `stress` ones unless asked. */
 function scenariosIn(root, {filter, includeStress}) {
@@ -52,8 +103,14 @@ async function captureScenario(page, inspector, key, {widths, themes, out}) {
     for (const theme of themes) {
       await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})
       const common = {scenario: key, width, colorMode: theme}
-      const first = await openStage(page, inspector, {...common, progress: 1})
-      const state = await first.state()
+      let first, state
+      try {
+        first = await openStage(page, inspector, {...common, progress: 1})
+        state = await first.state()
+      } catch (error) {
+        problems.push(`${key} at ${width}-${theme}: ${message(error)}`)
+        continue
+      }
       const declared = state.capabilities?.comparisonModes
       const modes = declared && declared.length > 0 ? declared : ['animated', 'side-by-side', 'swipe']
       for (const frame of visualFrames(first.subject.mode, modes)) {
@@ -68,7 +125,7 @@ async function captureScenario(page, inspector, key, {widths, themes, out}) {
           writeFileSync(join(out, file), shot)
           written.push(file)
         } catch (error) {
-          problems.push(`${file}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+          problems.push(`${file}: ${message(error)}`)
         }
       }
     }
@@ -89,8 +146,19 @@ export async function capture({out, renderers, filter, widths = visualWidths, th
   const keys = scenariosIn(root, {filter, includeStress})
   rmSync(out, {recursive: true, force: true})
   mkdirSync(out, {recursive: true})
-  const inspector = await startInspector({cli, fixtures, renderers: bundles})
-  const browser = await chromium.launch()
+  const assets = mkdtempSync(join(tmpdir(), 'projections-visual-'))
+  try {
+    inspectorAssets(bundles, assets)
+    return await drawAll({keys, out, widths, themes, workers, root, fixtures, bundles, assets})
+  } finally {
+    rmSync(assets, {recursive: true, force: true})
+  }
+}
+
+/** Draws `keys` with an Inspector serving `assets`, and writes the manifest. */
+async function drawAll({keys, out, widths, themes, workers, root, fixtures, bundles, assets}) {
+  const inspector = await startInspector({cli, fixtures, renderers: bundles, env: {...process.env, PROJECTIONS_INSPECTOR_ASSETS: assets}})
+  const browser = await chromium.launch({args: deterministic})
   const version = browser.version()
   const frames = []
   const problems = []
@@ -139,7 +207,8 @@ function pngs(directory) {
 }
 
 /**
- * Compares two captures byte for byte. Each frame that differs gets a diff image in `out` (the head frame, dimmed, with
+ * Compares two captures byte for byte. A frame whose bytes differ but no channel by more than `noiseLevels` is listed as
+ * `noisy` and counts as unchanged. Each other frame that differs gets a diff image in `out` (the head frame, dimmed, with
  * its changed pixels in magenta) and says how many pixels changed, and both sizes when they differ. Frames only one
  * side drew are listed too.
  */
@@ -147,6 +216,7 @@ export async function compare({base, head, out}) {
   const before = new Set(pngs(base))
   const after = new Set(pngs(head))
   const changed = []
+  const noisy = []
   const removed = [...before].filter(path => !after.has(path))
   const added = [...after].filter(path => !before.has(path))
   const both = [...after].filter(path => before.has(path))
@@ -162,7 +232,12 @@ export async function compare({base, head, out}) {
           basePng: readFileSync(join(base, path)).toString('base64'),
           headPng: readFileSync(join(head, path)).toString('base64'),
           paint: diffPaint,
+          noise: noiseLevels,
         })
+        if (result.pixels === 0 && !result.size) {
+          noisy.push(path)
+          continue
+        }
         const file = join(out, path)
         mkdirSync(dirname(file), {recursive: true})
         writeFileSync(file, Buffer.from(result.image, 'base64'))
@@ -180,21 +255,22 @@ export async function compare({base, head, out}) {
   }
   return {
     frames: both.length,
-    unchanged: both.length - differing.length,
+    unchanged: both.length - differing.length + noisy.length,
     changed,
+    noisy,
     added,
     removed,
     problems: [...problems('base', base), ...problems('head', head)],
-    diffs: differing.length ? out : undefined,
+    diffs: changed.length ? out : undefined,
   }
 }
 
 /**
- * In the page: how many pixels of two PNGs (base64) differ, and a diff image of them: the head frame dimmed, with the
+ * In the page: how many pixels of two PNGs (base64) differ by more than `noise` levels in a channel, and a diff image of them: the head frame dimmed, with the
  * changed pixels in `paint.changed`. Frames of different sizes are compared on the larger of each side, where what only
  * one covers counts as changed, and say both sizes.
  */
-async function diffImage({basePng, headPng, paint}) {
+async function diffImage({basePng, headPng, paint, noise}) {
   const decode = async data => {
     const image = new Image()
     image.src = `data:image/png;base64,${data}`
@@ -218,7 +294,7 @@ async function diffImage({basePng, headPng, paint}) {
   let pixels = 0
   for (let index = 0; index < out.data.length; index += rgba) {
     const pixel = head.data.subarray(index, index + rgba)
-    if (base.data.subarray(index, index + rgba).some((value, channel) => value !== pixel[channel])) {
+    if (base.data.subarray(index, index + rgba).some((value, channel) => Math.abs(value - pixel[channel]) > noise)) {
       pixels++
       out.data.set(paint.changed, index)
     } else {

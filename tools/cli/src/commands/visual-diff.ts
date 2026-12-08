@@ -37,6 +37,8 @@ interface Comparison {
   frames: number
   unchanged: number
   changed: ChangedFrame[]
+  /** Frames whose bytes differ only by the raster's noise, a level or two in a channel: counted as unchanged. */
+  noisy: string[]
   added: string[]
   removed: string[]
   problems: string[]
@@ -70,7 +72,7 @@ export function lastJson(output: string): unknown {
 const isComparison = (value: unknown): value is Comparison =>
   typeof value === 'object' &&
   value !== null &&
-  ['changed', 'added', 'removed', 'problems'].every(key => key in value && Array.isArray(Reflect.get(value, key)))
+  ['changed', 'noisy', 'added', 'removed', 'problems'].every(key => key in value && Array.isArray(Reflect.get(value, key)))
 
 async function step(root: string, command: Command, what: string, progress?: (line: string) => void) {
   progress?.(`▸ ${what}`)
@@ -156,12 +158,19 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
   const worktree = await baseWorktree(root, base.commit, build, progress)
   const frames = {base: join(root, directory, 'frames/base'), head: join(root, directory, 'frames/head')}
   const diffs = join(root, directory, 'diffs')
-  // Both sides are drawn by this checkout's CLI, Inspector and script: only the renderers and their scenarios differ.
+  // Both sides are drawn by this checkout's CLI, Inspector and script, each serving its own bundles as the built-in
+  // renderers: only the renderers and their scenarios differ.
   await captureFrames(root, frames.base, join(worktree, 'packages/renderers'), options, `draw the base (${base.ref})`, progress)
   await captureFrames(root, frames.head, join(root, 'packages/renderers'), options, 'draw this checkout', progress)
   const compared = await step(root, {argv: ['node', script, 'compare', frames.base, frames.head, '--out', diffs]}, 'compare', progress)
   const result = lastJson(compared.output)
   if (!isComparison(result)) throw new Error(`The comparison printed no result:\n${tail(compared.output, 20).join('\n')}`)
+  if (result.frames + result.added.length + result.removed.length === 0) {
+    throw new UsageError(
+      `Nothing was drawn${options.filter ? `: no scenario key contains ${options.filter}` : ''}`,
+      'Keys are <renderer>/<scenario>, as in packages/renderers/<renderer>/scenarios.json',
+    )
+  }
   const differs = result.changed.length + result.added.length + result.removed.length > 0
   return {
     status: differs || result.problems.length ? ('fail' as const) : ('pass' as const),
@@ -170,6 +179,7 @@ export async function visualDiffReport(root: string, options: VisualDiffOptions,
     frames: result.frames,
     unchanged: result.unchanged,
     changed: result.changed,
+    noisy: result.noisy,
     added: result.added,
     removed: result.removed,
     problems: result.problems,
@@ -202,6 +212,7 @@ export function visualDiffCommand(root: string) {
       frames: z.number().describe('Frames both sides drew'),
       unchanged: z.number(),
       changed: z.array(z.object({path: z.string(), pixels: z.number(), size: z.string().optional()})),
+      noisy: z.array(z.string()).describe('Frames that differ only by a level or two of raster noise; counted as unchanged'),
       added: z.array(z.string()).describe('Frames only this checkout drew'),
       removed: z.array(z.string()).describe('Frames only the base drew'),
       problems: z.array(z.string()).describe('Frames that failed to draw or never held still'),

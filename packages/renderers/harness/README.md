@@ -50,9 +50,15 @@ the diff, the animation at progress 0, 0.5 and 1 and both held panes (for the
 modes each renderer declares), at 1280 and 390 px, in light and dark. It then
 compares the PNGs byte for byte. Each frame that differs gets a diff image in
 `.data/visual-diff/diffs`, its changed pixels in magenta. Both sides are drawn
-by this checkout's CLI, Inspector and stage, so only the renderers, the kit and
-the scenarios can differ. A refactor meant to draw nothing differently should
-report no changed, added or removed frames.
+by this checkout's CLI, Inspector and stage, with the revision's own bundles
+served as the built-in renderers (so the gallery's nested examples are the
+revision's too): only the renderers, the kit and the scenarios can differ. A
+bundle without its page or manifest stops the run rather than being drawn by a
+stand-in, and a filter that matches nothing is an error. Frames whose bytes
+differ by no more than two levels in any channel (Chromium's raster varies that
+much where it composites the gallery's nested frames) are listed as `noisy` and
+count as unchanged. A refactor meant to draw nothing differently should report
+no changed, added or removed frames.
 
 `--filter database/` draws one renderer's scenarios, and `--no-build` draws what
 is already built. The script runs on its own too:

@@ -33,7 +33,7 @@ test('a comparison draws its diff, the animation at its start, middle and end, a
       seek: 0.5,
     },
   )
-  assert.deepEqual(frames.at(-1)?.load, {progress: 1, comparisonMode: 'side-by-side', pane: 'after'})
+  assert.deepEqual(frames.at(-1)?.load, {progress: 1, highlighting: 1, comparisonMode: 'side-by-side', pane: 'after'})
 })
 
 test('only the modes a renderer declares are drawn; swipe alone holds the panes', () => {
@@ -41,7 +41,12 @@ test('only the modes a renderer declares are drawn; swipe alone holds the panes'
     visualFrames('comparison', ['animated']).map(frame => frame.name),
     ['animated-0', 'animated-0.5', 'animated-1'],
   )
-  assert.deepEqual(visualFrames('comparison', ['swipe']).at(0)?.load, {progress: 0, comparisonMode: 'swipe', pane: 'before'})
+  assert.deepEqual(visualFrames('comparison', ['swipe']).at(0)?.load, {
+    progress: 0,
+    highlighting: 1,
+    comparisonMode: 'swipe',
+    pane: 'before',
+  })
 })
 
 test("reads the drawing script's result from the last JSON line of its output", () => {

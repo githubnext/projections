@@ -18,4 +18,5 @@ export const frameChecks: Pick<
   | 'opens-fitted'
   | 'identifiers'
   | 'link-routes'
+  | 'link-craft'
 > = {...contentChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks}

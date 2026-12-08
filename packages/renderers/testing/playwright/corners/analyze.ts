@@ -137,8 +137,10 @@ export function measureCorners([probes, scale, minContrast = 40]: [CornerProbe[]
           dy = probe.out.y * Math.sin(radians)
         const point = (t: number) => at(centre.x + dx * t, centre.y + dy * t)
         const start = Math.max(0, radius - width - 1.5)
-        // Past the outer curve, but inside the box's square corner: what is there is the box's own paint.
-        const end = Math.max(radius + 0.5, Math.min(radius + 4, radius * Math.SQRT2 - 0.5))
+        // Past the outer curve, but inside the box's square corner, which this ray leaves where it meets the nearer side
+        // (at 45°, the diagonal): what is there is the box's own paint, not a neighbour's or the canvas's.
+        const square = radius / Math.max(Math.cos(radians), Math.sin(radians))
+        const end = Math.max(radius + 0.5, Math.min(radius + 4, square - 0.5))
         const inside = point(start)
         const nearest = angle < 45 ? [sides[0]!] : angle > 45 ? [sides[1]!] : sides
         const measures = nearest.map(side => {

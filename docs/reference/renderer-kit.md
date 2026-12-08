@@ -10,6 +10,23 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `ArrowBoundary`
+
+```ts
+interface ArrowBoundary extends ArrowBox
+```
+
+A boundary round cards that routes respect (see `routeBoxEdge`'s `boundaries`): its outline's box, in drawing
+units, and the box of its heading, the text it draws of its own, which no route crosses.
+
+| Member | Signature | Description |
+|---|---|---|
+| `heading` | `heading?: ArrowBox \| undefined` | Its heading's box, in the same units: no route crosses it. |
+| `height` | `height: number` | The box's height; not negative. |
+| `width` | `width: number` | The box's width; not negative. |
+| `x` | `x: number` | The box's left side. |
+| `y` | `y: number` | The box's top side. |
+
 ### `ArrowBox`
 
 ```ts
@@ -77,10 +94,11 @@ Radius of the head's rounded corners.
 ### `arrowHeadLeadIn`
 
 ```ts
-arrowHeadLeadIn: 6
+arrowHeadLeadIn: 8.5
 ```
 
-The straight run of shaft before the base, collinear with the head, that a route curves into.
+The straight run of shaft before the base, collinear with the head, that a route curves into: as long as the head,
+so no route bends right behind it.
 
 ### `arrowHeadLength`
 
@@ -210,6 +228,33 @@ The theme's border widths in CSS px: `--stroke` and `--stroke-strong` (the host'
 | `normal` | `normal: number` | A plain card's border, `--stroke`; it decides how far an arrowhead stops short of a card (`cardBorderOutset`). |
 | `strong` | `strong: number` | A change border, `--stroke-strong`, drawn inset so its outer edge matches the plain border's (`emphasisInset`). |
 
+### `boundaryAround`
+
+```ts
+boundaryAround(members: Array<ArrowBox>, { padding, heading }?: { heading?: { height: number; inset?: number; width: number }; padding?: number }): ArrowBoundary | undefined
+```
+
+The boundary round `members` (see `ArrowBoundary`): `padding` (`boundaryPadding` by default) round their boxes,
+and room above them for a heading `heading.height` tall, set in by `heading.inset` (`boundaryHeadingInset` by
+default) from the boundary's left and top, `heading.width` wide, the outline wide enough to hold it; its box is the
+heading's. Undefined for no members.
+
+### `boundaryCornerClearance`
+
+```ts
+boundaryCornerClearance: number
+```
+
+How near a corner of a boundary's outline no route crosses it: its rounded corner and a gutter.
+
+### `boundaryGutter`
+
+```ts
+boundaryGutter: 12
+```
+
+How far routes keep off a boundary's outline, except where they cross it, and off its heading.
+
 ### `boundaryKinds`
 
 ```ts
@@ -232,6 +277,15 @@ a kind some of whose entities are drawn as cards anywhere (a module others depen
 the revisions) is counted whole, as the protocol counts kinds. Spread it into a renderer's nouns:
 `{contains: false, ...boundaryNouns(model, true)}`.
 
+### `boundaryPadding`
+
+```ts
+boundaryPadding: number
+```
+
+The padding a boundary keeps round its cards, on the sides routes enter by: room for an arrowhead, its straight
+lead-in (`arrowHeadReach`) and `boundaryGutter` between the outline a route crosses and the head.
+
 ### `boundedLegend`
 
 ```ts
@@ -244,7 +298,7 @@ Fits a legend to the protocol's bounds: labels are clipped, and past
 ### `boxEdge`
 
 ```ts
-boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
+boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
 ```
 
 An arrow from one card to another, around `obstacles`, ending at the base
@@ -254,6 +308,11 @@ card is drafted down the nearest clear corridor between cards instead, and
 failing that the arrow is routed around the cards on a grid. The head's
 painted tip stops `outset` outside the target's box, on the outer edge of
 its border (see `cardBorderOutset`, the default for kit cards).
+
+With `boundaries` (pass `BoxEdgeOptions` in place of `style`), the arrow keeps to the boundaries round cards: it
+crosses an outline only to leave its source's boundaries or enter its target's, square to it and away from its
+corners, never runs along one within `boundaryGutter`, never crosses a heading and passes through no other
+boundary, going round them through the gaps between them; where no such route exists, it is routed as without them.
 
 ### `BoxEdge`
 
@@ -271,6 +330,23 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
 | `turns` | `turns?: Array<EdgeTurn>` | The S turns a downward route takes, for `routeTracks`. |
+
+### `BoxEdgeOptions`
+
+```ts
+interface BoxEdgeOptions
+```
+
+Every option of `boxEdge` and `routeBoxEdge`, as one object in place of `style`; each has the same default.
+
+| Member | Signature | Description |
+|---|---|---|
+| `boundaries` | `boundaries?: Array<ArrowBoundary> \| undefined` | The boundaries round cards the arrow keeps to (see `ArrowBoundary` and `boundaryAround`): drawn outlines it crosses only to leave its source's or enter its target's, and headings it never crosses. |
+| `lane` | `lane?: number \| undefined` | Where a drafted arrow's run down a corridor sits off its middle (see `routeBoxEdge`). |
+| `outset` | `outset?: number \| undefined` | How far outside the target's box the head's tip stops; `cardBorderOutset()` by default. |
+| `ports` | `ports?: undefined \| { end?: Point; start?: Point }` | Where on the source and target boxes the arrow leaves and arrives, instead of the nearest sides. |
+| `style` | `style?: "curved" \| "orthogonal" \| undefined` | `curved` (the default) for flowing routes, `orthogonal` for straight runs with rounded corners. |
+| `tracks` | `tracks?: Array<number> \| undefined` | Where a downward arrow's S runs sit off their bands' middles (see `routeBoxEdge`). |
 
 ### `boxEdgeTurn`
 
@@ -3229,7 +3305,7 @@ than a stair-step.
 ### `routeBoxEdge`
 
 ```ts
-routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
+routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
 ```
 
 `boxEdge`, with no route around the cards as a result rather than an error: a `BlockedBoxEdge` with the
@@ -3384,8 +3460,9 @@ sBend(start: Point, end: Point, axis: Point, options?: RouteOptions): Spline | u
 ```
 
 The S from `start` to `end`, leaving and arriving along `axis` (a unit
-vector: down for a top-to-bottom graph, right for left to right). Undefined
-when `end` is not far enough ahead of `start` along the axis for one.
+vector: down for a top-to-bottom graph, right for left to right). Straight
+when `end` is on the axis line ahead of `start`, however close; undefined
+when it is off that line and not far enough ahead for an S.
 
 ### `scaleAttributes`
 
@@ -3577,6 +3654,15 @@ A scale over both revisions (`sharedScale`).
 |---|---|---|
 | `max` | `max: number` | The largest value either revision has; 0 when none is positive. |
 | `scale` | `scale: (value: number) => number` | A value as a fraction of `max`, 0 to 1 (0 when `max` is 0): a bar's length, a circle's area. |
+
+### `shortestStretch`
+
+```ts
+shortestStretch: 0.5
+```
+
+Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
+leave) has no direction to read, so it is absorbed into its neighbour.
 
 ### `showsNoChanges`
 
@@ -3959,7 +4045,9 @@ How one scheduled step uses its window.
 sTurn(start: Point, end: Point, axis: Point, options?: RouteOptions): Turn | null | undefined
 ```
 
-The geometry `sBend` draws, without drawing it.
+The geometry `sBend` draws, without drawing it: null for a straight route, which is any `end` on the axis line ahead
+of `start`, however close (it needs no turn, so no room for one); undefined when `end` is off the line and not far
+enough ahead for an S.
 
 ### `subtitleMetrics`
 

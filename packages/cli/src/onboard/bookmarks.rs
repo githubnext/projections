@@ -3,7 +3,7 @@
 
 use super::{
     Change, current,
-    legibility::{self, Illegible},
+    legibility::{self, Drawn, Illegible, Measure},
 };
 use crate::{artifact, json_text, sweep};
 use anyhow::{Context, Result, ensure};
@@ -20,6 +20,8 @@ pub struct Highlight {
     pub projection: String,
     pub change: sweep::Change,
     pub changes: u64,
+    /// What its picture draws, when it was drawn to measure it and its renderer said.
+    pub drawn: Option<Drawn>,
 }
 
 /// A change adopting passed over for a bookmark, and why.
@@ -28,6 +30,8 @@ pub struct Skipped {
     pub projection: String,
     pub change: sweep::Change,
     pub changes: u64,
+    /// What its picture draws, when it was drawn to measure it and its renderer said.
+    pub drawn: Option<Drawn>,
     /// `changes`, `steps` or `items`: which bound its picture exceeds.
     pub reason: &'static str,
     pub message: String,
@@ -35,8 +39,12 @@ pub struct Skipped {
 
 impl Skipped {
     pub fn json(&self) -> Value {
-        json!({"projection": self.projection, "change": self.change.json(), "changes": self.changes,
-            "reason": self.reason, "message": self.message})
+        let mut value = json!({"projection": self.projection, "change": self.change.json(), "changes": self.changes,
+            "reason": self.reason, "message": self.message});
+        if let Some(drawn) = self.drawn {
+            value["drawn"] = drawn.json();
+        }
+        value
     }
 
     /// One line for standard error.
@@ -54,10 +62,20 @@ pub struct Highlights {
 
 /// A projection's most-changed swept changes, most first, at most `count`,
 /// passing over (and reporting) any whose picture would be too large to read
-/// (see [`legibility::judge`]) for the next most-changed. A change that only moved
-/// versions (`versionOnly`) changed nothing it shows, so it is never one.
-pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
-    let mut ranked: Vec<(usize, bool, Highlight, Option<Illegible>)> = cells
+/// ([`legibility::judge`]) for the next most-changed. A change that only moved
+/// versions (`versionOnly`) changed nothing it shows, so it is never one. A
+/// change whose picture is worth drawing ([`legibility::worth_drawing`]) is
+/// measured with `draw` as its turn comes, at most
+/// [`legibility::MAX_DRAWN_PER_PROJECTION`] of them; pass [`unmeasured`] to judge
+/// every change by the items it changed.
+pub fn highlights(
+    projection: &str,
+    changes: &[sweep::Change],
+    cells: &[Value],
+    count: usize,
+    draw: &mut dyn FnMut(&Value) -> Measure,
+) -> Highlights {
+    let mut ranked: Vec<(usize, bool, Highlight, &Value)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed" && cell["versionOnly"] != true)
         .filter_map(|cell| {
@@ -69,8 +87,9 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
                 projection: projection.to_owned(),
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
+                drawn: None,
             };
-            Some((index, sweep::presence::outside(cell), highlight, legibility::judge(cell)))
+            Some((index, sweep::presence::outside(cell), highlight, cell))
         })
         .collect();
     // A change that added or removed what it describes counts every item as changed, which says nothing about its
@@ -78,22 +97,36 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
     // `changes`, whatever order the cells came in: a sweep reports the cells it reused before the ones it extracted.
     ranked.sort_by_key(|(index, outside, highlight, _)| (*outside, std::cmp::Reverse(highlight.changes), *index));
     let mut result = Highlights::default();
-    for (_, _, highlight, illegible) in ranked {
+    let mut drawings = 0;
+    for (_, _, mut highlight, cell) in ranked {
         if result.found.len() >= count {
             break;
         }
-        match illegible {
+        let measure = if legibility::worth_drawing(cell) && drawings < legibility::MAX_DRAWN_PER_PROJECTION {
+            drawings += 1;
+            draw(cell)
+        } else {
+            Measure::Unmeasured
+        };
+        highlight.drawn = measure.drawn();
+        match legibility::judge(cell, measure) {
             None => result.found.push(highlight),
             Some(Illegible { bound, message }) => result.skipped.push(Skipped {
                 projection: highlight.projection,
                 change: highlight.change,
                 changes: highlight.changes,
+                drawn: highlight.drawn,
                 reason: bound.name(),
                 message,
             }),
         }
     }
     result
+}
+
+/// Measures nothing: every change is judged by the items it changed.
+pub fn unmeasured(_: &Value) -> Measure {
+    Measure::Unmeasured
 }
 
 pub(super) fn bookmark_id(highlight: &Highlight) -> String {
@@ -151,7 +184,11 @@ pub(super) fn bookmark_change(root: &Path, highlights: &[Highlight]) -> Result<(
             json!({"id": id, "title": title.chars().take(200).collect::<String>(), "projectionId": highlight.projection,
             "before": highlight.change.before, "after": highlight.change.after}),
         );
-        bookmarked.push(json!({"id": id, "projection": highlight.projection, "change": highlight.change.json()}));
+        let mut entry = json!({"id": id, "projection": highlight.projection, "change": highlight.change.json()});
+        if let Some(drawn) = highlight.drawn {
+            entry["drawn"] = drawn.json();
+        }
+        bookmarked.push(entry);
     }
     let change = if bookmarked.is_empty() {
         None

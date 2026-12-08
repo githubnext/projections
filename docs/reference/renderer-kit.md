@@ -1392,6 +1392,30 @@ card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
 
+### `DrawnRow`
+
+```ts
+interface DrawnRow
+```
+
+One thing a picture lays out to be read on its own: a card, row, group or band, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+
+### `drawnSize`
+
+```ts
+drawnSize(rows: Iterable<DrawnRow, any, any>, holdsChanges?: (id: string) => boolean): DrawnSize
+```
+
+The size of a picture that lays out `rows`: each row once (by ID), a fold or summary card counting as one however
+many items it stands for. A row is drawn as a change when it is changed or renamed (`isChanged`), or when
+`holdsChanges` says it presents changes folded into it (an unchanged card that says `3 changes below`).
+
 ### `ease`
 
 ```ts
@@ -2753,6 +2777,14 @@ noteParts(shown: string, context: number): Array<{ context: boolean; text: strin
 
 A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
 around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
+
+### `nothingDrawn`
+
+```ts
+nothingDrawn: DrawnSize
+```
+
+A picture that draws nothing.
 
 ### `numericValue`
 
@@ -4334,6 +4366,14 @@ tones: Array<Tone>
 ```
 
 The tones, in order of attention.
+
+### `totalDrawn`
+
+```ts
+totalDrawn(parts: Iterable<DrawnSize, any, any>): DrawnSize
+```
+
+One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane.
 
 ### `TrackRun`
 
@@ -5936,6 +5976,16 @@ Domain renderers group entities by their relationships rather than by
 position; they all need rows keyed by identity and relationships resolved to
 those rows. `presence` defaults to linear fades; staged renderers pass their
 timeline's presence instead.
+
+### `useDrawnPart`
+
+```ts
+useDrawnPart(size: DrawnSize | undefined): void
+```
+
+Reports `size` (see `drawnSize`) as what this component draws of the pane's picture, until it unmounts or reports
+`undefined`. A component that lays out what the renderer draws calls it, as the graph canvas does; the shell sends
+the total of every part. Reported as the layout commits, so the host has it before the paint is acknowledged.
 
 ### `useFitScale`
 

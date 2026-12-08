@@ -153,6 +153,8 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
+            // The comparisons of the changes worth drawing to measure what their pictures draw, by cell.
+            let drawable = std::sync::Mutex::new(std::collections::HashMap::new());
             let cache = sweep::Cache::for_one_sweep();
             let results = sweep::results::latest(&runner);
             let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
@@ -175,6 +177,9 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     }
                     let mut cells = cells.lock().unwrap();
                     progress.report(&rows.lock().unwrap(), &cell);
+                    if let Some(comparison) = cell.comparison.filter(|_| onboard::legibility::worth_drawing(&cell.value)) {
+                        drawable.lock().unwrap().insert(sweep::cell_key(&cell.value), comparison);
+                    }
                     cells.push(cell.value);
                 },
             );
@@ -203,6 +208,8 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     notes.push(note);
                 }
             }
+            let drawable = drawable.into_inner().unwrap();
+            let drawing = onboard::drawing::Drawing::new(&root, args.trust, trial.cancel.clone());
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if untouched(id) {
@@ -212,7 +219,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     notes.push(format!("{id} has no bookmarks: {}", row["error"].as_str().unwrap_or_default()));
                     continue;
                 }
-                let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
+                let mut draw = |cell: &Value| {
+                    let comparison = drawable.get(&sweep::cell_key(cell)).cloned();
+                    drawing.measure_cell(&trial, id, cell, &changes, comparison)
+                };
+                let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks), &mut draw);
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
                 notes.extend(onboard::bookmarks::unbookmarked(
                     id,
@@ -224,6 +235,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 highlights.extend(found.found);
                 skipped.extend(found.skipped);
             }
+            notes.extend(drawing.notes());
         }
     }
     if crate::signals::received_code().is_some() {
@@ -235,8 +247,8 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if !skipped.is_empty() {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
         lines.push_str(&format!(
-            "Changes too large to read aren't bookmarked: over {} changed items, or past the renderers' limits.\n",
-            onboard::legibility::MAX_CHANGED_ITEMS
+            "Changes too large to read aren't bookmarked: their pictures draw over {max} changes (or, where a renderer doesn't say what it draws, they changed over {max} items), or are past the renderers' limits.\n",
+            max = onboard::legibility::MAX_READABLE_CHANGES
         ));
         io::stderr().lock().write_all(lines.as_bytes())?;
     }

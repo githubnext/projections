@@ -23,6 +23,7 @@ const events = [
   {type: 'summary', items: []},
   {type: 'scope', context: ['web']},
   {type: 'scope', context: []},
+  {type: 'drawn', items: 40, changes: 6},
   {type: 'error', message: 'oops'},
   {type: 'rejected'},
   {type: 'reinit'},
@@ -77,6 +78,19 @@ test('the pane reports its status, failure and what its renderer said, as PaneSt
   assert.equal(paneStateOf(state).status, 'failed')
   send({type: 'reloaded'})
   assert.deepEqual(paneStateOf(state), {status: 'loading', steps: [], rendererErrors: [], rejected: 0, controls: []})
+})
+
+test('the pane keeps what its renderer says it draws for the document it has, and a new document clears it', () => {
+  const send = (state, ...sent) => sent.reduce((current, event) => paneLifecycle.transition(current, event).state, state)
+  const ready = send(loadingLifecycle, {type: 'ready', capabilities}, {type: 'revealed'})
+  const drawn = send(ready, {type: 'drawn', items: 40, changes: 6})
+  assert.deepEqual(paneStateOf(drawn).drawn, {items: 40, changes: 6})
+  assert.equal(send(drawn, {type: 'drawn', items: 40, changes: 6}), drawn, 'the same size changes nothing')
+  assert.deepEqual(paneStateOf(send(drawn, {type: 'drawn', items: 12, changes: 2})).drawn, {items: 12, changes: 2})
+  assert.equal(paneStateOf(send(drawn, {type: 'reinit'})).drawn, undefined)
+  // A stopped renderer's last word stays, but it says nothing more.
+  const failed = send(drawn, {type: 'failed', message: 'navigated'})
+  assert.deepEqual(paneStateOf(send(failed, {type: 'drawn', items: 1, changes: 1})).drawn, {items: 40, changes: 6})
 })
 
 test('a report repeating what the pane knows, in a new copy, keeps its state', () => {

@@ -2071,3 +2071,89 @@ fn the_browser_sandbox_is_off_only_when_asked() {
         }
     }
 }
+
+/// A command printing the `deps.extraction.json` of the revision its request names.
+const READ_REVISION_EXTRACTION: &str = "const fs = require('fs'), path = require('path'); const request = JSON.parse(fs.readFileSync(0, 'utf8')); process.stdout.write(fs.readFileSync(path.join(request.repository.root, 'deps.extraction.json')))";
+
+/// A repository whose `deps` projection is a dependency graph (`dependencies`) at two commits: a bundler migration that
+/// removes and adds about 150 transitive packages, from the graph renderer's own fixtures.
+fn dependency_repository() -> (tempfile::TempDir, String, String) {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path();
+    git(path, &["init", "--quiet", "--template="]);
+    fs::create_dir_all(path.join(".projections")).unwrap();
+    fs::write(
+        path.join(".projections/deps.json"),
+        serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
+            // The extraction is data each revision has, not the extractor's own code, so it isn't in `sources`.
+            "extractor": {"command": ["node", "-e", READ_REVISION_EXTRACTION]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../renderers/graph/fixtures");
+    let commit = |fixture: &str| {
+        fs::copy(fixtures.join(fixture), path.join("deps.extraction.json")).unwrap();
+        git(path, &["add", "--all"]);
+        git(path, &["commit", "--quiet", "-m", fixture]);
+        git(path, &["rev-parse", "HEAD"])
+    };
+    let base = commit("npm-bundler-webpack.json");
+    let head = commit("npm-bundler-rspack.json");
+    (root, base, head)
+}
+
+/// What a lockfile change's dependency graph draws is what adopt judges it by: the graph folds the transitive packages
+/// that leave or arrive into the cards of the direct dependencies they come with, and says it draws far fewer changes
+/// than the comparison holds, so a change too large by its changed items is bookmarked.
+#[test]
+fn a_dependency_graph_is_judged_by_the_changes_it_draws() {
+    use projections_cli::onboard::{bookmarks, drawing::Drawing, legibility};
+    let Some(_browser) = prerequisites("drawn size of a dependency graph") else {
+        return;
+    };
+    let (repo, base, head) = dependency_repository();
+    // Its extractor is a command, which runs repository code.
+    let comparison = Runner::new(repo.path().to_owned(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .compare("deps", &base, &head)
+        .unwrap();
+    let changed = comparison["comparison"]["changes"].as_array().unwrap().len() as u64;
+    assert!(changed > legibility::MAX_READABLE_CHANGES, "the fixture changes {changed} items");
+    let drawing = Drawing::with(
+        repo.path(),
+        false,
+        assets(),
+        browser::Pool::single_use(),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let measure = drawing.measure("deps", &comparison);
+    let legibility::Measure::Drawn(drawn) = measure else {
+        panic!("the dependency graph says what it draws: {measure:?}, {:?}", drawing.notes());
+    };
+    assert!(drawn.changes > 0 && drawn.changes <= drawn.items, "{drawn:?}");
+    assert!(
+        drawn.changes <= legibility::MAX_READABLE_CHANGES,
+        "{drawn:?} of {changed} changed items"
+    );
+
+    // Adopt bookmarks it, where judged by its changed items it was skipped.
+    let change = projections_cli::sweep::Change {
+        before: base.clone(),
+        after: head.clone(),
+        title: "Move to Rspack".to_owned(),
+        number: None,
+        kind: "merge",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let cell = json!({"projection": "deps", "before": base, "after": head, "status": "changed", "changes": changed,
+        "steps": comparison["comparison"]["steps"].as_array().map_or(0, Vec::len), "items": 0});
+    let changes = [change];
+    let cells = [cell];
+    let unmeasured = bookmarks::highlights("deps", &changes, &cells, 1, &mut bookmarks::unmeasured);
+    assert!(unmeasured.found.is_empty());
+    let measured = bookmarks::highlights("deps", &changes, &cells, 1, &mut |_| measure);
+    assert_eq!(measured.found.len(), 1);
+    assert_eq!(measured.found[0].drawn, Some(drawn));
+}

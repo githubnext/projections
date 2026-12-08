@@ -1,6 +1,6 @@
 //! `POST /api/adopt`: adopting explore candidates.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use anyhow::Result;
 use axum::http::StatusCode;
@@ -65,23 +65,54 @@ fn adopt(
             .filter(|count| *count <= 20)
             .ok_or_else(|| invalid("bookmarks must be 0-20"))? as usize,
     };
-    // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read.
-    let found: Vec<crate::onboard::bookmarks::Highlights> = {
+    // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read, and the
+    // comparisons of those worth drawing to measure what their pictures draw.
+    let swept = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
-        match sweep.as_ref() {
-            Some(sweep) if count > 0 => ids
+        sweep.as_ref().filter(|_| count > 0).map(|sweep| {
+            let cells: Vec<Value> = sweep
+                .cells
                 .iter()
-                .map(|id| crate::onboard::bookmarks::highlights(id, &sweep.swept, &sweep.cells, count))
-                .collect(),
-            _ => Vec::new(),
-        }
+                .filter(|cell| ids.iter().any(|id| cell["projection"] == id.as_str()))
+                .cloned()
+                .collect();
+            let comparisons: HashMap<String, Arc<Value>> = cells
+                .iter()
+                .filter(|cell| crate::onboard::legibility::worth_drawing(cell))
+                .filter_map(|cell| {
+                    let key = crate::sweep::cell_key(cell);
+                    Some((key.clone(), sweep.comparisons.get(&key)?.clone()))
+                })
+                .collect();
+            (sweep.swept.clone(), cells, comparisons)
+        })
     };
-    let highlights: Vec<_> = found.iter().flat_map(|found| found.found.clone()).collect();
-    let skipped: Vec<Value> = found
-        .iter()
-        .flat_map(|found| found.skipped.iter().map(crate::onboard::bookmarks::Skipped::json))
-        .collect();
+    let drawing = crate::onboard::drawing::Drawing::with(
+        &state.repo,
+        state.trust,
+        state.assets.clone(),
+        state.browsers.clone(),
+        state.rendering_cancel.clone(),
+    );
     Ok(tokio::task::spawn_blocking(move || {
+        let found: Vec<crate::onboard::bookmarks::Highlights> = match &swept {
+            Some((changes, cells, comparisons)) => ids
+                .iter()
+                .map(|id| {
+                    let mut draw = |cell: &Value| {
+                        let comparison = comparisons.get(&crate::sweep::cell_key(cell)).cloned();
+                        drawing.measure_cell(&runner, id, cell, changes, comparison)
+                    };
+                    crate::onboard::bookmarks::highlights(id, changes, cells, count, &mut draw)
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let highlights: Vec<_> = found.iter().flat_map(|found| found.found.clone()).collect();
+        let skipped: Vec<Value> = found
+            .iter()
+            .flat_map(|found| found.skipped.iter().map(crate::onboard::bookmarks::Skipped::json))
+            .collect();
         let root = runner.repository_root()?;
         let candidates = crate::explore::adoptable(&runner, &root, &ids)?;
         let mut result = crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)?;

@@ -53,7 +53,7 @@ use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
-pub use run::run;
+pub use run::{comparison, run};
 pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{Window, shallow_note, shallow_window_note, since, spread, window_note};
 
@@ -160,6 +160,12 @@ pub struct Request<'a> {
     pub reuse: Option<&'a Results>,
     /// Each projection's own sample of `changes`; without one, a projection sweeps every change.
     pub sampling: Option<&'a sample::Sampling>,
+}
+
+/// A cell's key among a sweep's comparisons: `projection|before|after`.
+pub fn cell_key(cell: &Value) -> String {
+    let text = |key: &str| cell[key].as_str().unwrap_or_default();
+    format!("{}|{}|{}", text("projection"), text("before"), text("after"))
 }
 
 /// A finished cell: one projection on one change.

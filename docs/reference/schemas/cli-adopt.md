@@ -29,6 +29,17 @@ How adopt chose bookmarks: the range it swept, the latest `explore --sweep` resu
 
 Type: string.
 
+### `drawn`
+
+What the picture draws, as its renderer reported it when adopt drew the change to measure it. Absent when it was judged by its changed items instead: it changed few enough, its renderer does not say, or nothing could draw it.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `items` | integer | Yes | What the picture lays out to be read on its own (each card, row, group or band once, a fold counting as one), after its folds and the Changes scope. At least 0. At most 9007199254740991. |
+| `changes` | integer | Yes | Of `items`, those drawn as a change. At least 0. At most 9007199254740991. |
+
+No other properties are allowed.
+
 ### `skipped`
 
 | Property | Type | Required | Description |
@@ -36,7 +47,8 @@ Type: string.
 | `projection` | [`identifier`](definition.md#identifier) | Yes |  |
 | `change` | [`change`](cli-sweep.md#change) | Yes |  |
 | `changes` | integer | Yes | At least 0. At most 9007199254740991. |
-| `reason` | `"changes"` or `"steps"` or `"items"` | Yes | Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`. |
+| `drawn` | [`drawn`](#drawn) |  |  |
+| `reason` | `"changes"` or `"steps"` or `"items"` | Yes | Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`. |
 | `message` | string | Yes |  |
 
 No other properties are allowed.

@@ -4,6 +4,7 @@ import type {
   AnchorRect,
   AnnotationMark,
   ControlValue,
+  DrawnSize,
   FilterPayload,
   FrameSize,
   RendererLegend,
@@ -63,6 +64,11 @@ export interface PaneState {
    * count as hidden; absent when it reported none.
    */
   scopeContext?: string[]
+  /**
+   * How much the renderer draws now (its `drawn`): what it lays out after its folds and the Changes scope, and how much
+   * of that is drawn as a change. Absent until it reports one for the document it has now, and for renderers that don't.
+   */
+  drawn?: DrawnSize
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**
@@ -179,6 +185,7 @@ export function RendererPane(props: RendererPaneProps) {
         case 'legend':
         case 'summary':
         case 'scope':
+        case 'drawn':
         case 'error':
           send(event)
           break

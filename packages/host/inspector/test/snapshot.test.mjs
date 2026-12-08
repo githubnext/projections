@@ -226,3 +226,13 @@ test('a snapshot of a change that adds what the projection describes says so in 
   assert.match(render('workflow-removed'), /data-sentence="Removed in this change · /u)
   assert.doesNotMatch(render('nothing-missing'), /data-summary-presence/u)
 })
+
+test("a snapshot measures its picture by the largest pane's drawn size, and not at all while a pane hasn't said", async () => {
+  const {snapshotDrawn} = await import('../dist/ui/snapshot/drawn.js')
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}]), {items: 30, changes: 4})
+  // Side by side: the pane drawing more changes, then more items.
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 12, changes: 9}}]), {items: 12, changes: 9})
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 31, changes: 4}}]), {items: 31, changes: 4})
+  assert.equal(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {}]), undefined)
+  assert.equal(snapshotDrawn([{}]), undefined)
+})

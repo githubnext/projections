@@ -6,6 +6,7 @@ import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
 import {kindNoun} from '../../summary.js'
@@ -105,6 +106,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
+  const reportDrawn = useDrawnReport(client, init)
   // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
@@ -231,47 +233,49 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <PaintGate value={hold}>
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
-                          <KindNouns value={nouns}>
-                            <TouchedRows value={touched}>
-                              <Renderer
-                                init={init}
-                                model={document!.model as ComparisonModel}
-                                comparing={comparing}
-                                diff={diff}
-                                comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                pane={pane}
-                                focusRequest={focus}
-                                scope={scope}
-                                filtered={filter !== undefined}
-                                presence={presence}
-                                progress={position.progress}
-                                highlighting={highlighting}
-                                emphasis={emphasis}
-                                sign={sign}
-                                direction={position.direction}
-                                schedule={schedule}
-                                rendererName={init.projection.renderer}
-                                selectedId={selected}
-                                hoveredId={renderer.hovered}
-                                onSelect={onSelect}
-                                onOpen={onOpen}
-                                reportSteps={reportSteps}
-                                controls={controls}
-                                declareControls={declareControls}
-                                setControl={setControl}
-                                onAction={onAction}
-                                reportLegend={reportLegend}
-                                declareNouns={declareNouns}
-                                options={renderer.options}
-                                viewport={renderer.viewport}
-                                reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                locale={renderer.environment?.locale ?? init.locale}
-                                colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                environment={environment!}
-                                requestDocument={requestDocument}
-                              />
-                            </TouchedRows>
-                          </KindNouns>
+                          <DrawnContext value={reportDrawn}>
+                            <KindNouns value={nouns}>
+                              <TouchedRows value={touched}>
+                                <Renderer
+                                  init={init}
+                                  model={document!.model as ComparisonModel}
+                                  comparing={comparing}
+                                  diff={diff}
+                                  comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                  pane={pane}
+                                  focusRequest={focus}
+                                  scope={scope}
+                                  filtered={filter !== undefined}
+                                  presence={presence}
+                                  progress={position.progress}
+                                  highlighting={highlighting}
+                                  emphasis={emphasis}
+                                  sign={sign}
+                                  direction={position.direction}
+                                  schedule={schedule}
+                                  rendererName={init.projection.renderer}
+                                  selectedId={selected}
+                                  hoveredId={renderer.hovered}
+                                  onSelect={onSelect}
+                                  onOpen={onOpen}
+                                  reportSteps={reportSteps}
+                                  controls={controls}
+                                  declareControls={declareControls}
+                                  setControl={setControl}
+                                  onAction={onAction}
+                                  reportLegend={reportLegend}
+                                  declareNouns={declareNouns}
+                                  options={renderer.options}
+                                  viewport={renderer.viewport}
+                                  reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                  locale={renderer.environment?.locale ?? init.locale}
+                                  colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                  environment={environment!}
+                                  requestDocument={requestDocument}
+                                />
+                              </TouchedRows>
+                            </KindNouns>
+                          </DrawnContext>
                         </LegendContext>
                       </RendererBoundary>
                     </PaintGate>

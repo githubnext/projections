@@ -2,6 +2,7 @@
 import {parseCapabilities} from './capabilities.js'
 import {parseControls} from './controls/declaration.js'
 import {parseControlMessage} from './controls/message.js'
+import {drawn} from './drawn-message.js'
 import {rendererLimits} from './frame.js'
 import {parseLegend} from './legend.js'
 import type {RendererMessage} from './messages.js'
@@ -68,6 +69,7 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     }
     return {type: 'scope', context: ids}
   },
+  drawn,
   height(message) {
     if (!keys(message, [...envelopeKeys, 'px']) || !finite(message.px) || message.px < 0) return undefined
     return {type: 'height', px: message.px}

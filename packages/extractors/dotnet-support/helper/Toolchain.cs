@@ -85,6 +85,7 @@ internal static class Toolchain
         var frameworks = SharedFrameworks(Path.ChangeExtension(assemblyPath, ".runtimeconfig.json"));
         var context = new ApplicationLoadContext(assemblyPath, frameworks);
         Application = context;
+        AssemblyLoadContext.Default.Resolving += context.ProvideToDefault;
         // The process's dependency context is the application's, as `dotnet ef --depsfile` makes it: libraries that
         // discover the application's assemblies through `DependencyContext.Default`, such as Serilog's
         // `ReadFrom.Configuration` finding its sinks, would otherwise see this helper's.

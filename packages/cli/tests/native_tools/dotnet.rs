@@ -77,6 +77,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "WebHost/WebHost.csproj",
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
+        "RoslynHost/RoslynHost.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -251,6 +252,18 @@ fn native_dotnet_host_and_design_time_conventions() {
     let summary = failed.find("System.TypeLoadException").unwrap_or_else(|| panic!("{failed}"));
     let trace = failed.find("   at ").unwrap_or_else(|| panic!("{failed}"));
     assert!(summary < trace, "{failed}");
+
+    // Microsoft.CodeAnalysis is only the application's. Its startup reads the types of every loaded assembly, the
+    // helper's among them, whose Roslyn references the application's copy satisfies.
+    let roslyn = services(&collect("dotnet-di", "RoslynHost/RoslynHost.csproj", json!({})).unwrap());
+    for service in ["RoslynHost.IAnalyzer", "RoslynHost.Counter"] {
+        assert!(roslyn.contains(service), "{service} in {roslyn:?}");
+    }
+    assert_eq!(
+        tables(&collect("efcore-schema", "RoslynHost/RoslynHost.csproj", json!({})).unwrap()),
+        ["snippets"]
+    );
+    never_started("RoslynHost");
 
     // An explicit factory still overrides the conventions.
     let error = collect(

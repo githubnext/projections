@@ -13,5 +13,8 @@ Applications without a Projections adapter, discovered the way `dotnet ef` does:
   framework's copies: OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, and
   System.Text.Json 11 supplies the `JsonElement` of its explicit `Adapter`, whose
   `Posted` passes its options to the runtime's System.Net.Http.Json.
+* `RoslynHost`: minimal hosting whose Microsoft.CodeAnalysis 4.8 only the application provides.
+  Its startup registers the syntax walkers of every loaded assembly, so it reads the types of the
+  Projections helper too, which reference Roslyn.
 
 Each writes a marker file if its host ever starts; tests assert that none does.

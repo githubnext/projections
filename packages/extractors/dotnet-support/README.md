@@ -39,7 +39,11 @@ runs with its own copies. A runtime copy that wins is shared with the helper,
 unless it depends, directly or through other runtime assemblies, on an assembly
 the application overrides (**shared unless overridden**): the runtime's
 System.Net.Http.Json then loads into the application's context too, so it binds
-the application's System.Text.Json 11 rather than the runtime's.
+the application's System.Text.Json 11 rather than the runtime's. And **an
+assembly only the application provides loads from the application**, for the
+helper's own context too: an application whose startup reads the types of every
+loaded assembly, as assembly-scanning registration does, reaches the helper's,
+whose types reference Roslyn, and the application's own Roslyn satisfies them.
 
 When the helper fails, the error leads with its summary: the type and message of
 each exception in the failure's chain and, for an assembly that couldn't be

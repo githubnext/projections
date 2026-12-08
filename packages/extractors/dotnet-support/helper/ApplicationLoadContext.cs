@@ -77,7 +77,8 @@ internal static class SharedUnlessOverridden
 /// the default context, which the helper shares, unless it depends on one the application overrides
 /// (<see cref="SharedUnlessOverridden"/>). The others load here, so an application's copy that is newer than the
 /// runtime's, which the default context cannot replace, loads alongside it, and so do the runtime assemblies that
-/// bind to it.
+/// bind to it. What the default context cannot find and only the application offers comes from here as well
+/// (<see cref="ProvideToDefault"/>).
 /// </summary>
 internal sealed class ApplicationLoadContext : AssemblyLoadContext
 {
@@ -112,6 +113,23 @@ internal sealed class ApplicationLoadContext : AssemblyLoadContext
         if (!neutral) yield break;
         var framework = frameworks.Select(directory => Path.Combine(directory, name.Name + ".dll")).FirstOrDefault(File.Exists);
         if (framework is not null) yield return Candidate(AssemblySource.Framework, framework);
+    }
+
+    /// <summary>
+    /// The load rule "an assembly only the application provides loads from the application", for the default context
+    /// as well as this one. The default context, which the helper shares with the runtime winners, binds only the
+    /// runtime's assemblies. An application's startup that reads the types of every loaded assembly, as
+    /// assembly-scanning registration does, reaches the helper's own too, whose public API types reference Roslyn:
+    /// an application that carries Roslyn, or any other assembly the runtime lacks, gives the default context its
+    /// copy from this context (<see cref="HigherVersionWins"/>), so both share one. An assembly the runtime offers
+    /// stays the default context's to bind.
+    /// </summary>
+    /// <remarks>Handles <see cref="AssemblyLoadContext.Resolving"/> of <see cref="AssemblyLoadContext.Default"/>.</remarks>
+    public Assembly? ProvideToDefault(AssemblyLoadContext context, AssemblyName name)
+    {
+        var chosen = HigherVersionWins.Choose(Candidates(name));
+        if (chosen is null || chosen.Source == AssemblySource.Runtime) return null;
+        return LoadFromAssemblyName(name);
     }
 
     protected override Assembly? Load(AssemblyName name)

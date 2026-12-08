@@ -3,10 +3,12 @@
 //! the checkout, and [`find`] adds them to each candidate's `needs`:
 //!
 //! - [`toolchains`]: a toolchain or program this machine lacks (`install`).
+//! - [`network`]: a download the extraction makes, which fails offline (`network`).
 
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod network;
 mod toolchains;
 
 /// What a need asks for, as `cli/explore`'s `need` names it.
@@ -14,12 +16,15 @@ mod toolchains;
 pub(super) enum Kind {
     /// A program to install on this machine.
     Install,
+    /// Network access while it extracts: offline, it fails.
+    Network,
 }
 
 impl Kind {
     fn name(self) -> &'static str {
         match self {
             Kind::Install => "install",
+            Kind::Network => "network",
         }
     }
 }
@@ -48,7 +53,7 @@ impl Need {
 type Detector = fn(&Path, &Value) -> Vec<Need>;
 
 /// The detectors [`find`] runs, as the module documentation lists them.
-const DETECTORS: &[Detector] = &[toolchains::detect];
+const DETECTORS: &[Detector] = &[toolchains::detect, network::detect];
 
 /// Adds what each of [`DETECTORS`] finds a candidate needs to its `needs`.
 pub(super) fn find(root: &Path, candidates: &mut [Value]) {

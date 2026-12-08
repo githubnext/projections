@@ -64,6 +64,11 @@ multi-targeted project and a `configuration` (default `Release`):
   the definition grants `HOME` (or `NUGET_PACKAGES`) in `execution.environment`,
   as the starter definition does with `DOTNET_ROOT`; without either (and with no
   project-level packages folder), restore starts from an empty cache.
+- **Client-side libraries**, when the project references
+  `Microsoft.Web.LibraryManager.Build`: the build restores its `libman.json`
+  with LibMan, which downloads from a CDN (`cdnjs`, `unpkg` or `jsdelivr`)
+  whatever its cache lacks. Offline, that build fails, so `projections explore`
+  lists the proposal with a `network` need.
 - **Or a file.** Pass `snapshot` to import a previously exported
   extraction—nothing runs, and neither `--trust` nor the SDK is needed.
 

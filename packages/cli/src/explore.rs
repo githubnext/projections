@@ -434,6 +434,7 @@ pub fn text(candidates: &[Value]) -> String {
                     Some("install") => "an install",
                     Some("build") => "a build",
                     Some("environment") => "an environment",
+                    Some("network") => "the network",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

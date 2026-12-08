@@ -17,12 +17,13 @@ static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?(?:--
 /// A project file with the `Directory.Build.props` and `Directory.Build.targets` MSBuild imports into it, in import
 /// order, without their comments: the nearest of each at or above it in the checkout, and the next one above that
 /// when the nearer one imports it.
-pub(super) struct Msbuild {
+pub(crate) struct Msbuild {
     texts: Vec<String>,
 }
 
 impl Msbuild {
-    pub(super) fn read(root: &Path, project: &Path) -> Option<Self> {
+    /// The project file `project` in the checkout at `root`, with what it imports.
+    pub(crate) fn read(root: &Path, project: &Path) -> Option<Self> {
         let text = std::fs::read_to_string(project).ok()?;
         let root = root.canonicalize().ok()?;
         let mut texts = imported(&root, project.parent()?, "Directory.Build.props");
@@ -139,7 +140,7 @@ impl Msbuild {
     }
 
     /// Whether a `PackageReference` (or a central `GlobalPackageReference`) includes `package`.
-    pub(super) fn references(&self, package: &str) -> bool {
+    pub(crate) fn references(&self, package: &str) -> bool {
         self.elements(&["PackageReference", "GlobalPackageReference"])
             .iter()
             .any(|attributes| {

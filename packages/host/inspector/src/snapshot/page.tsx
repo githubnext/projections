@@ -23,8 +23,8 @@ import {sideLabel} from '../app/revisions.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
-import {frames, markSnapshot, quiet} from './marker.js'
-import {snapshotReadiness} from './readiness.js'
+import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
+import {sizeWaiting, snapshotReadiness} from './readiness.js'
 import {snapshotScope, type SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
 import {sleep} from '../sleep.js'
@@ -137,6 +137,8 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     catalogFailure: rendererFailure,
     panes,
   })
+  const waiting = readiness === 'waiting' ? sizeWaiting(panes) : undefined
+  useEffect(() => markWaiting(waiting), [waiting])
   // The first failure is the snapshot's.
   if (!failure && typeof readiness === 'object') setFailure(readiness.failure)
   useEffect(() => {

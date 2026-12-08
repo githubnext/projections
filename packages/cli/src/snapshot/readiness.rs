@@ -19,6 +19,9 @@ pub(super) struct Mark {
     pub error: String,
     /// The viewport the page was ready at, `WIDTHxHEIGHT` CSS px, when `ready`.
     pub viewport: String,
+    /// What the page still waits for, when it says (`data-projections-snapshot-waiting`): a renderer painted at a size
+    /// its frame no longer has.
+    pub waiting: String,
 }
 
 /// What a reading of the page says about capturing it now.
@@ -61,6 +64,13 @@ pub(super) fn unready(mark: &Mark, width: u32, height: u32, timeout: Duration) -
             viewport(width, height)
         );
     }
+    if !mark.waiting.is_empty() {
+        return format!(
+            "The renderer did not finish painting within {seconds} s (--timeout) at {} px: {}, so nothing was saved",
+            viewport(width, height),
+            mark.waiting
+        );
+    }
     format!(
         "The renderer did not finish painting within {seconds} s (--timeout) at {} px, so nothing was saved",
         viewport(width, height)
@@ -74,8 +84,8 @@ mod tests {
     fn mark(state: &str, viewport: &str) -> Mark {
         Mark {
             state: state.to_owned(),
-            error: String::new(),
             viewport: viewport.to_owned(),
+            ..Mark::default()
         }
     }
 
@@ -117,6 +127,15 @@ mod tests {
         assert_eq!(
             unready(&mark("", ""), 1280, 4096, timeout),
             "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px, so nothing was saved"
+        );
+        let resized = Mark {
+            waiting: "its renderer last painted its frame at 1276x767 px, and the frame is 1276x4063 px".to_owned(),
+            ..mark("", "")
+        };
+        assert_eq!(
+            unready(&resized, 1280, 4096, timeout),
+            "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px: its renderer last painted its \
+             frame at 1276x767 px, and the frame is 1276x4063 px, so nothing was saved"
         );
     }
 }

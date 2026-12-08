@@ -128,6 +128,13 @@ test('a snapshot waits for a paint at the size its frame has now, not one from b
   }
   assert.equal(snapshotReadiness(state({width: 1280, height: 200})), 'waiting')
   assert.equal(snapshotReadiness(state({width: 1280, height: 4000})), 'painted')
+  // A capture that runs out of time names the size the renderer painted at and its frame's.
+  const {sizeWaiting} = await import('../dist/ui/snapshot/readiness.js')
+  assert.equal(
+    sizeWaiting(state({width: 1280, height: 200}).panes),
+    'its renderer last painted its frame at 1280x200 px, and the frame is 1280x4000 px',
+  )
+  assert.equal(sizeWaiting(state({width: 1280, height: 4000}).panes), undefined)
 })
 
 test("a snapshot whose renderers couldn't load says so, not that the build lacks the renderer", async () => {

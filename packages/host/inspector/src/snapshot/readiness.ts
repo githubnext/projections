@@ -74,3 +74,15 @@ export function snapshotReadiness(state: SnapshotState): {failure: string} | 'wa
   // renderer paints again, which on a busy machine can take seconds (`paintedAtFrameSize`).
   return panes.every(paintedAtFrameSize) ? 'painted' : 'waiting'
 }
+
+/**
+ * Why a snapshot whose panes have painted what was asked still waits, when it is for a pane painted at a size its frame
+ * no longer has (`paintedAtFrameSize`): the size it was painted at and the frame's, which a capture that runs out of
+ * time names.
+ */
+export function sizeWaiting(panes: readonly Pane[]): string | undefined {
+  const pane = panes.find(shown => !paintedAtFrameSize(shown))
+  if (!pane?.renderedSize || !pane.frameSize) return undefined
+  const size = ({width, height}: {width: number; height: number}) => `${Math.round(width)}x${Math.round(height)}`
+  return `its renderer last painted its frame at ${size(pane.renderedSize)} px, and the frame is ${size(pane.frameSize)} px`
+}

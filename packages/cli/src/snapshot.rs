@@ -389,23 +389,25 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
 }
 
 /// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport it was ready at), `failed` (with its
-/// message) or empty, which it also is while the page can't say yet (see `page::probe`).
+/// message) or empty (with what it waits for, when it says), which it also is while the page can't say yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
     let text = page::probe(
         browser,
         session,
-        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport}) => JSON.stringify([projectionsSnapshot ?? '', \
-         projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '']))(document.documentElement.dataset)",
+        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting}) => \
+         JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', \
+         projectionsSnapshotWaiting ?? '']))(document.documentElement.dataset)",
         deadline,
     )?;
     let value: Value = text
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(json!(["", "", ""]));
+        .unwrap_or(json!(["", "", "", ""]));
     let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
     Ok(readiness::Mark {
         state: field(0),
         error: field(1),
         viewport: field(2),
+        waiting: field(3),
     })
 }
 

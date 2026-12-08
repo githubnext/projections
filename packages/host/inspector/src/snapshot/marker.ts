@@ -26,6 +26,13 @@ export function markSnapshot(
   else delete data.projectionsSnapshotError
 }
 
+/** Says what a snapshot that isn't ready yet waits for (see `sizeWaiting`), or nothing. */
+export function markWaiting(reason: string | undefined): void {
+  const data = document.documentElement.dataset
+  if (reason) data.projectionsSnapshotWaiting = reason
+  else delete data.projectionsSnapshotWaiting
+}
+
 export const frames = (count: number) =>
   new Promise<void>(resolve => {
     const next = (left: number) =>

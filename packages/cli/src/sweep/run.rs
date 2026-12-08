@@ -129,16 +129,22 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
 }
 
 /// `projection`'s comparison on `change`, extracting both revisions as a sweep does, without reusing kept results,
-/// which hold no comparisons: `None` when it changed nothing there or failed. What adopt draws, to measure its picture,
-/// for a change whose cell it reused ([`crate::onboard::drawing`]).
+/// which hold no comparisons: `None` when it changed nothing there or failed. What adopt compares again to draw a
+/// change when its turn comes ([`crate::onboard::drawing::on_demand`]); the persistent extraction cache supplies a pure
+/// projection's revisions, and none of its extractions are held once it returns, only the comparison.
 pub fn comparison(runner: &Runner, projection: &str, change: &Change) -> Result<Option<Arc<Value>>> {
+    comparison_with(runner, projection, change, &Cache::for_one_sweep())
+}
+
+/// [`comparison`], extracting into `cache`.
+pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change, cache: &Cache) -> Result<Option<Arc<Value>>> {
     let found = Mutex::new(None);
     run(
         runner,
         Request {
             projections: vec![projection.to_owned()],
             changes: vec![change.clone()],
-            cache: &Cache::default(),
+            cache,
             concurrency: super::DEFAULT_CONCURRENCY,
             stop_on_timeouts: false,
             reuse: None,

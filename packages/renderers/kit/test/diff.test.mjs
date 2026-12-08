@@ -475,6 +475,41 @@ test('a diff card lays out its text whole and grows to hold it', () => {
   )
 })
 
+test("a diff card with labelLines is as wide as its long label's wrapped block, not the widest card", () => {
+  const before = {
+    id: 'p',
+    kind: 'package',
+    label: 'Microsoft.Extensions.Logging.Abstractions',
+    data: {version: '8.0.2'},
+  }
+  const after = {...before, data: {version: '9.0.0'}}
+  const input = {
+    before,
+    after,
+    kind: {text: 'Package'},
+    icon: true,
+    detail: revision => revision.data.version,
+  }
+  const labels = card => card.lines.filter(line => line.className === 'node-label').map(line => line.spans[0].text)
+  const named = label => ({
+    before: {...before, label},
+    after: {...after, label},
+  })
+  // Unlimited, the name's whole length asks for the widest card, its icon's room past `cardWidthRange.max` included.
+  const widest = diffCardText(input)
+  assert.ok(widest.width > cardWidthRange.max, `${widest.width}`)
+  // On at most three lines it wraps onto the same two after its dots, and the card holds only those and the kind line
+  // with its version change, which is then the widest line.
+  const wrapped = diffCardText({...input, labelLines: 3})
+  assert.deepEqual(labels(wrapped), ['Microsoft.Extensions.', 'Logging.Abstractions'])
+  assert.deepEqual(labels(wrapped), labels(widest))
+  assert.equal(wrapped.width, diffCardText({...input, ...named('Polly')}).width)
+  assert.ok(wrapped.width <= widest.width - 24, `${wrapped.width}`)
+  // A name with nowhere to break keeps the widest card.
+  const word = named('x'.repeat(60))
+  assert.equal(diffCardText({...input, ...word, labelLines: 3}).width, diffCardText({...input, ...word}).width)
+})
+
 test('a field change too long for a card shows the part that differs', () => {
   const steps = count => Array.from({length: count}, (_, index) => ({name: `step-${index}`, run: `echo ${index}`}))
   const was = JSON.stringify(steps(40)),

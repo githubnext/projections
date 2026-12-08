@@ -42,12 +42,16 @@ impl Evaluator<'_, '_> {
             return;
         }
         let tokens = crate::lexer::lex(text);
-        for window in tokens.windows(3) {
-            let called = window[2].is("(") || window[2].is("<");
-            if (window[0].is(".") || window[0].is("?."))
-                && called
-                && let Some(name) = window[1].ident().filter(|name| crate::kinds::adds(name))
-            {
+        let mut at = 0;
+        while at < tokens.len() {
+            let Some(member) = crate::parse::member_access(&tokens, at) else {
+                at += 1;
+                continue;
+            };
+            // On from the name: `?` and `.` written apart are one access.
+            at = member;
+            let called = tokens.get(member + 1).is_some_and(|t| t.is("(") || t.is("<"));
+            if called && let Some(name) = tokens.get(member).and_then(|t| t.ident()).filter(|name| crate::kinds::adds(name)) {
                 let line = self.line;
                 self.unresolved(
                     line,

@@ -29,6 +29,8 @@ const VERSION_MASK: &str = "<version>";
 /// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
 /// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
 const REQUIREMENT_SYNTAX: &[char] = &['<', '>', '=', '!', '~', '^', '*', ',', '|', '-', '.', '(', ')', '[', ']'];
+/// npm's wildcards for a version's component (`2.x`, `1.2.X`): requirement syntax only right after a component's `.`.
+const COMPONENT_WILDCARDS: &[char] = &['x', 'X'];
 
 /// Whether every change a comparison found only moved versions, as a dependency or action bump does (`v4` to `v5`,
 /// `1.2.3` to `1.3.0`, one pinned commit to another), in a projection whose version `attributes` these are.
@@ -185,11 +187,24 @@ fn mask(value: &Value) -> Value {
 /// requirement's bounds and may add or drop one, as a gem's requirement on another gains `>= 0.1.14` in a lockfile
 /// when the gem moves, so a requirement masks whole, as a single version does: masking only its versions would leave
 /// the bounds it has, and count one gained or dropped as a change. Within a requirement a bare integer is a version too
-/// (`>= 1.6, < 2`, `^1`, Cargo's `1`), though the version pattern alone, which also reads text, doesn't take one. A
-/// value with no version (`*`), or with anything else in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps
-/// all but its versions.
+/// (`>= 1.6, < 2`, `^1`, Cargo's `1`), though the version pattern alone, which also reads text, doesn't take one, and so
+/// is a version with a wildcard component (`<2.x`, see [`COMPONENT_WILDCARDS`]). A value with no version (`*`), or with
+/// anything else in it (`workspace:^1.0`, `node:20.1.0`), isn't one, and keeps all but its versions.
 fn requirement(masked: &str) -> bool {
-    let rest = || masked.split(VERSION_MASK).flat_map(str::chars);
-    (masked.contains(VERSION_MASK) || rest().any(|character| character.is_ascii_digit()))
-        && rest().all(|character| character.is_whitespace() || character.is_ascii_digit() || REQUIREMENT_SYNTAX.contains(&character))
+    let mut around = masked.split(VERSION_MASK);
+    (masked.contains(VERSION_MASK) || masked.chars().any(|character| character.is_ascii_digit()))
+        && around.all(|text| {
+            let previous = std::iter::once(None).chain(text.chars().map(Some));
+            previous.zip(text.chars()).all(|(previous, character)| syntax(previous, character))
+        })
+}
+
+/// Whether `character`, after `previous` (none at the start of the text between two versions), is what a
+/// [`requirement`] writes around its versions: a space, a bare integer's digit, [`REQUIREMENT_SYNTAX`], or one of the
+/// [`COMPONENT_WILDCARDS`] right after a component's `.`.
+fn syntax(previous: Option<char>, character: char) -> bool {
+    character.is_whitespace()
+        || character.is_ascii_digit()
+        || REQUIREMENT_SYNTAX.contains(&character)
+        || (previous == Some('.') && COMPONENT_WILDCARDS.contains(&character))
 }

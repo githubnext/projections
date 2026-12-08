@@ -869,6 +869,10 @@ fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
     assert!(versions(">= 1.6, < 2", ">= 1.6"));
     assert!(versions("^1", "^2"));
     assert!(versions("1", "2"));
+    // As is npm's wildcard component, but not an `x` anywhere else.
+    assert!(versions(">=1.2.0", ">=1.2.0 <2.x"));
+    assert!(versions("1.2.X", "1.3.x"));
+    assert!(!versions("^1.0", "x^1.0"));
     // A requirement that names something other than versions, or no version at all, is a real change.
     assert!(!versions("~> 0.1", "*"));
     assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));

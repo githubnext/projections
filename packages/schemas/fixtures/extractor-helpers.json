@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The extractor helpers' shared behaviour: the Python module (packages/cli/python/projections) and @githubnext/projections-sdk/extractor (packages/sdk/src/extractor) read each request, answer each accessor and write each extraction alike, failing with the same messages. A case reads `stdin` (or the text `stdinText`) as the request, then either reads the `accessors` named (JavaScript's names; Python's in snake_case) or calls the request methods in `checks` (each `[name, argument]`, on a revision holding just `files`, written to a fresh `repository.root`) and then result() with `result`; it expects their values or the extraction (`expected`), or an `error` message (or one starting with `errorStartsWith`). Paths are written with `/`, which Windows separators are compared as.",
+  "description": "The extractor helpers' shared behaviour: the Python module (packages/cli/python/projections) and @githubnext/projections-sdk/extractor (packages/sdk/src/extractor) read each request, answer each accessor and write each extraction alike, failing with the same messages; the Go extractor SDK (packages/extractors/sdk-go) runs every case its types can express. A case reads `stdin` (or the text `stdinText`) as the request, then either reads the `accessors` named (JavaScript's names; Python's in snake_case) or calls the request methods in `checks` (each `[name, argument]`, on a revision holding just `files`, written to a fresh `repository.root`) and then result() with `result`; it expects their values or the extraction (`expected`), or an `error` message (or one starting with `errorStartsWith`). Paths are written with `/`, which Windows separators are compared as.",
   "cases": [
     {
       "id": "accessors-at-the-root",
@@ -262,7 +262,7 @@
         "schema": "architecture/v0",
         "entities": [],
         "metadata": null,
-        "missingInputs": [{"name":"tsconfig","reason":"absent"}],
+        "missingInputs": ["tsconfig.json"],
         "vocabularies": ["infrastructure/v0"],
         "volatile": [{"path":"/data/ms"}]
       },
@@ -271,7 +271,7 @@
         "schema": "architecture/v0",
         "entities": [],
         "relationships": [],
-        "missingInputs": [{"name":"tsconfig","reason":"absent"}],
+        "missingInputs": ["tsconfig.json"],
         "vocabularies": ["infrastructure/v0"],
         "volatile": [{"path":"/data/ms"}]
       }

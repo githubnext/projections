@@ -1,0 +1,146 @@
+---
+description: The Go library for writing extractors
+---
+
+# Go extractor SDK
+
+`github.com/githubnext/projections/packages/extractors/sdk-go` is the Go library
+for writing a Projections [extractor](../../../docs/contracts/extractors.md): a
+process that reads one extractor request on stdin and writes one extraction on
+stdout. Its `extractor` package does what
+[`@githubnext/projections-sdk/extractor`](../../sdk/README.md) does for
+TypeScript and [`projections-extractor-sdk`](../sdk/README.md) for Rust: it
+reads the request, and writes the extraction with the protocol's fields filled
+in and its items in the Engine's order, so an extractor handles none of the
+protocol's JSON. It uses only Go's standard library. No SDK is required: an
+extractor can be written in any language.
+
+## Write an extractor in Go
+
+Add the module, at the release of the Projections that runs your extractor (see
+[Versions](#versions)):
+
+```sh
+go get github.com/githubnext/projections/packages/extractors/sdk-go@latest
+```
+
+```go
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+)
+
+func main() {
+	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
+		root, err := request.Root()
+		if err != nil {
+			return extractor.Extraction{}, err
+		}
+		text, err := os.ReadFile(filepath.Join(root, "flags.txt"))
+		if err != nil {
+			return extractor.Extraction{}, err
+		}
+		var extraction extractor.Extraction
+		for _, flag := range strings.Fields(string(text)) {
+			extraction.Entities = append(extraction.Entities, extractor.Entity{ID: "flag:" + flag, Kind: "flag", Label: flag})
+		}
+		return extraction, nil
+	})
+}
+```
+
+Name it in a projection definition with its sources, so a change to it is
+recognized. A custom extractor gets only the environment its definition grants,
+so grant what the Go command reads (its caches, and where modules are), and
+download the module beforehand (`go mod download`), as extractors run without
+the network:
+
+```json
+{
+  "id": "flags",
+  "extractor": {"command": ["go", "run", "./tools/flags"], "sources": ["tools/flags"]},
+  "renderer": "graph",
+  "execution": {"environment": ["HOME", "GOCACHE", "GOMODCACHE", "GOPATH", "GOTOOLCHAIN", "GOFLAGS"]}
+}
+```
+
+`go run` compiles the extractor on each run, which counts toward its timeout;
+for a large extractor, build it once and name the executable instead.
+
+[`examples/flags`](examples/flags) is a complete example with tests: it lists
+the revision's files, reads each `flags.txt` and links each file to the flags it
+declares, with evidence.
+
+## What it provides
+
+- `Main(extract)` runs the extractor process: it reads the request, calls
+  `extract` and writes its extraction, or writes `error: ` and the message to
+  stderr, with nothing on stdout, and exits with status 1.
+- `ReadRequest(os.Stdin)` reads the request, failing with a clear message when
+  there is none, it isn't a JSON object or it speaks another protocol version.
+  `Request` holds the protocol's fields, with accessors:
+  - `Root()`: the project's directory in the examined revision, where its files
+    are read and to which evidence is relative; `RepositoryRoot()` and
+    `Project()`, what it is made of;
+  - `Files()`: the project's files in the revision, in byte order: the
+    revision's own files (as the runner listed them before any prepare step, or
+    as Git lists them) and the build output the definition declares, within the
+    enforced scope. List files with it rather than walking `Root()`, which in
+    place also holds installed dependencies and build output;
+  - `SubjectExists(path)` and `SubjectMatches(glob)`: whether an anchor of what
+    the projection describes (a workflow, a manifest, a schema file) is in the
+    revision. `Main` then reports the extraction's `presence` (`absent` when no
+    anchor checked exists, which must leave it without items) and adds the
+    missing anchors to `missingInputs`, so a revision from before the subject
+    existed extracts as absent rather than failing;
+  - `Inputs()` and `DecodeInputs(&v)`: the definition's inputs, as a map or
+    decoded into your own type; `Definition()` and `ID()`;
+  - `Checkout()`: where the project's dependencies are installed, if anywhere;
+  - `Trusted()`: whether the run is trusted (`--trust`); check it before running
+    repository code or ecosystem tools;
+  - `Upstream`: the upstream built-in extractions the definition names.
+- `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
+  protocol's types. An `Extraction`'s JSON always carries the protocol's version
+  and its schema (`graph/v0` unless `Schema` names another), so an extractor
+  can't leave either out. `Result` writes it to stdout once, `Write` to any
+  writer, and `Normalize` returns it as they write it: checked (nonempty IDs,
+  unique across entities and relationships; each entity's kind; each
+  relationship's kind, from and to; a domain schema) and its items sorted by ID
+  in the Engine's order. A value JSON can't hold, such as an infinite number, is
+  an error naming its item. Without `Main`, call `request.Finish` before
+  `Result` to report what the subject checks found.
+- For [generated values](../../../docs/design/generated-values.md), such as
+  summaries a language model writes: `NewBasis` records what a value was
+  generated from (each part hashed, the model kept verbatim), `BasisDigest`
+  names it, and `LoadGenerations` reads the runner's generation store, so
+  `Generate` reuses the stored value for the same declared path and basis, and
+  equal inputs give byte-identical text. `CanonicalJSON` is the RFC 8785 JSON
+  the Engine hashes, and `CompareUTF16` the order it sorts IDs in.
+
+The [API reference](../../../docs/reference/go-extractor-sdk.md) lists every
+type and function.
+
+## Versions
+
+The module is released with Projections and has its version: each release
+`vX.Y.Z` also tags `packages/extractors/sdk-go/vX.Y.Z`, which is the version
+`go get` resolves. Use the version of the Projections that runs your extractor;
+a request from another protocol version fails with a message saying so.
+
+## Development
+
+`go test ./...` in this directory runs its tests, which include the cases the
+TypeScript and Python helpers share
+([`extractor-helpers.json`](../../schemas/fixtures/extractor-helpers.json)) and
+checks that its constants and types match the JSON Schemas and the other SDKs.
+From the repository's root, `npm run tools -- test packages/extractors/sdk-go`
+does the same and `npm run tools -- check --only go` runs gofmt and go vet.
+
+The SDKs in every language share their concepts and names, differing only where
+a language's idioms require it; a change to one is checked against the others in
+[SDK consistency](../../../docs/contracts/extractors.md#sdk-consistency).

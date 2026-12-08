@@ -14,6 +14,21 @@ helper for those extractors with the [extractor SDK](../sdk/README.md): it
 passes the extractor request on stdin and the working checkout, where the
 project's own `typescript` is installed, as an argument.
 
+## Manifest rules for callers that don't run the helper
+
+How `typescript-public-api` reads a package's public API from `package.json`
+(its `exports` subpaths and condition branches, which branches are entries and
+their labels, `typesVersions` and pattern exports) is stated twice: in the
+helper (`src/typescript/{manifest,conditions,versions,patterns}.ts`), which the
+extractor runs, and in Rust (`src/manifest`), for callers that propose
+definitions without running it. `projections explore` calls the Rust module and
+keeps no copy of these rules.
+
+[`conformance/manifest.json`](conformance/manifest.json) holds the cases both
+run: `cargo test -p projections-extractor-typescript-support` and
+`test/manifest-conformance.test.ts`. A change to one of these rules changes both
+statements and adds its case to the corpus, never to one side's tests.
+
 ## Runtime requirements
 
 `typescript-public-api` examines Node projects, so it uses **the project's own

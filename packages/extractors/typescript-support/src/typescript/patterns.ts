@@ -1,4 +1,6 @@
 // Node's subpath patterns (`"./*": "./src/*.ts"`) as the TypeScript API extractor matches them against files.
+// The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
+// (conformance/manifest.json).
 
 /** Directories of tests and tooling, whose files a pattern doesn't expose as API. */
 const TOOLING = new Set(['test', 'tests', '__tests__', 'spec', 'specs', 'e2e', 'scripts', 'script', 'examples', 'fixtures', 'bench'])

@@ -256,6 +256,29 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     assert!(changed("modified").contains(&"implementation:paymentGateway".to_owned()));
     assert_eq!(entity(&after, "implementation:paymentGateway")["label"], "AdyenGateway");
 
+    // A context that connects to a database it can't reach fails with the helper's diagnosis, ahead of what the
+    // application and the build wrote; the build's compiler warnings and notes (the overlay uses a deprecated API and
+    // its build enables deprecation lint) are quieted.
+    let unreachable = scratch.0.join("unreachable");
+    copy(&fixtures.join("app"), &unreachable, &[]);
+    copy(&fixtures.join("unreachable"), &unreachable, &[]);
+    let error = collect(
+        &unreachable,
+        json!({"properties":{"spring.datasource.url":"jdbc:h2:tcp://127.0.0.1:1/orders"}}),
+    )
+    .unwrap_err();
+    let summary = projections_cli::runtime::diagnostic(&error)["message"].clone();
+    assert!(
+        summary.as_str().unwrap().starts_with(
+            "Extractor spring-di: com.example.orders.OrdersApplication's application context can't start without a service it connects to while starting (java.net.ConnectException"
+        ),
+        "{summary}\n{error:#}"
+    );
+    let written = format!("{error:#}");
+    for quieted in ["warning:", "Note: "] {
+        assert!(!written.contains(quieted), "{written}");
+    }
+
     // Explicit failures: trust, an unknown main class and a missing build.
     let d = definition("spring-di", json!({}), json!({}));
     assert!(format!("{:#}", collect_untrusted(&before, &d)).contains("--trust"));

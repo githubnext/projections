@@ -1,0 +1,103 @@
+// The extractor SDKs stay consistent: every name docs/contracts/extractors.md#sdk-consistency gives an SDK is one its
+// sources declare, every cell names something or says why it is a deliberate gap (`— why`), and every SDK column has
+// sources here. A new SDK adds a column there and its sources below.
+import assert from 'node:assert/strict'
+import {readFileSync, readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {test} from 'node:test'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const read = path => readFileSync(join(root, path), 'utf8')
+/** Files under `directory` whose names `keep` accepts, recursively. */
+const files = (directory, keep) =>
+  readdirSync(join(root, directory), {withFileTypes: true, recursive: true})
+    .filter(entry => entry.isFile() && keep(entry.name))
+    .map(entry => join(entry.parentPath, entry.name).slice(root.length))
+
+const escape = name => name.replaceAll('$', '\\$')
+
+/** Each SDK's sources, and whether they declare `name`. */
+const sdks = {
+  TypeScript: {
+    sources: ['packages/sdk/src/extractor.ts', ...files('packages/sdk/src/extractor', name => name.endsWith('.ts'))],
+    declares: name => [
+      new RegExp(`export\\s+(?:async\\s+)?(?:function|const|class|interface|type)\\s+${escape(name)}\\b`, 'u'),
+      new RegExp(`export\\s*\\{[^}]*\\b${escape(name)}\\b[^}]*\\}`, 'u'),
+      new RegExp(`^\\s*(?:readonly\\s+)?(?:get\\s+)?${escape(name)}\\s*[(:<]`, 'mu'),
+    ],
+  },
+  Python: {
+    sources: ['packages/cli/python/projections/__init__.py'],
+    declares: name => [
+      new RegExp(`^\\s*(?:def|class)\\s+${name}\\b`, 'mu'),
+      new RegExp(`^${name}\\s*=`, 'mu'),
+      new RegExp(`__all__\\s*=\\s*\\[[^\\]]*"${name}"`, 'u'),
+    ],
+  },
+  Rust: {
+    sources: files('packages/extractors/sdk/src', name => name.endsWith('.rs')),
+    declares: name => [new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait)\\s+${name}\\b`, 'u')],
+  },
+  Go: {
+    sources: files('packages/extractors/sdk-go/extractor', name => name.endsWith('.go') && !name.endsWith('_test.go')),
+    declares: name => [
+      new RegExp(`^func\\s+(?:\\([^)]*\\)\\s+)?${name}[[(]`, 'mu'),
+      new RegExp(`^(?:type|const|var)\\s+${name}\\b`, 'mu'),
+      // A constant in a block, or a struct's field.
+      new RegExp(`^\\t+${name}\\s+[\\w*[\\].]+`, 'mu'),
+    ],
+  },
+}
+
+/** The consistency table: its header's SDK columns and each concept's cells. */
+function table() {
+  const text = read('docs/contracts/extractors.md')
+  const section = text.split(/^## SDK consistency$/mu)[1]?.split(/^## /mu)[0]
+  assert.ok(section, 'docs/contracts/extractors.md has an "SDK consistency" section')
+  const rows = section
+    .split('\n')
+    .filter(line => line.startsWith('|'))
+    .map(line =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map(cell => cell.trim()),
+    )
+  const [header, , ...concepts] = rows
+  assert.equal(header?.[0], 'Concept')
+  return {columns: header.slice(1), concepts: concepts.map(([concept, ...cells]) => ({concept, cells}))}
+}
+
+test('every SDK in the consistency table has sources to check, and every SDK with sources is in it', () => {
+  const {columns} = table()
+  assert.deepEqual(columns.toSorted(), Object.keys(sdks).toSorted())
+  for (const [sdk, {sources}] of Object.entries(sdks)) assert.ok(sources.length, `${sdk} has no sources`)
+})
+
+test('every SDK declares each name the consistency table gives it, or says why it has none', () => {
+  const {columns, concepts} = table()
+  assert.ok(concepts.length >= 20, 'the table lists the shared concepts')
+  const text = Object.fromEntries(Object.entries(sdks).map(([sdk, {sources}]) => [sdk, sources.map(read).join('\n')]))
+  for (const {concept, cells} of concepts) {
+    assert.equal(cells.length, columns.length, `${concept}: one cell per SDK`)
+    cells.forEach((cell, index) => {
+      const sdk = columns[index]
+      if (cell.startsWith('—')) {
+        assert.match(cell, /^—\s+\S/u, `${concept} in ${sdk}: a gap says why`)
+        return
+      }
+      const names = [...cell.matchAll(/\x60([^\x60]+)\x60/gu)].map(match => match[1])
+      assert.ok(names.length, `${concept} in ${sdk}: name it, or write "— why" for a deliberate gap`)
+      for (const name of names) {
+        // `Owner.member`, `Owner::member` or `name()`: the owner and the member are each declared.
+        for (const part of name.replace(/\(\)$/u, '').split(/::|\./u)) {
+          assert.ok(
+            sdks[sdk].declares(part).some(pattern => pattern.test(text[sdk])),
+            `${concept}: the ${sdk} SDK declares no ${part} (${name}), which docs/contracts/extractors.md#sdk-consistency names`,
+          )
+        }
+      }
+    })
+  }
+})

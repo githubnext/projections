@@ -16,6 +16,11 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+mod constants;
+mod failure;
+
+use constants::{QUIET_JAVAC, QUIET_JAVAC_PLACEHOLDER};
+
 pub const ID: &str = "spring-di";
 
 const SCHEMA: &str = "architecture/v0";
@@ -50,8 +55,9 @@ const WITHOUT_SERVICES: [(&str, &str); 11] = [
 ];
 
 /// The helper's sources, relative to the helper directory.
-const SOURCES: [&str; 13] = [
+const SOURCES: [&str; 14] = [
     "projections/spring/Extractor.java",
+    "projections/spring/Constants.java",
     "projections/spring/MissingService.java",
     "projections/spring/MainClass.java",
     "projections/spring/Composition.java",
@@ -71,8 +77,12 @@ const RELEASE: &str = "17";
 
 const JDK: &str = "spring-di requires the repository's JDK (17 or newer, with javac): set JAVA_HOME or put java and javac on PATH, as the project's own build does";
 
-/// Reports the selected project's runtime classpath and class directories, and moves
-/// every project's build output into the extraction's scratch directory.
+/// Reports the selected project's runtime classpath and class directories, moves
+/// every project's build output into the extraction's scratch directory, and
+/// quiets every Java compilation's warnings and notes: it drops the lint the
+/// build enables (`-Xlint…` arguments and `options.deprecation`), which javac
+/// reports whatever `-nowarn` says, and adds [`QUIET_JAVAC`], listed where
+/// [`QUIET_JAVAC_PLACEHOLDER`] is.
 const GRADLE_INIT: &str = r#"// Projections spring-di: reports the runtime classpath of the selected project.
 def options = gradle.startParameter.projectProperties
 def output = new File(options['projections.output'])
@@ -80,6 +90,13 @@ def buildRoot = new File(options['projections.buildRoot'])
 def selected = new File(options['projections.project']).canonicalFile
 gradle.allprojects { project ->
     project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace(':', '_')))
+    // Every Java compilation is quiet: as it starts, after the build's own configuration, without the lint it enables.
+    project.tasks.withType(JavaCompile).configureEach { task ->
+        task.doFirst {
+            task.options.deprecation = false
+            task.options.compilerArgs = task.options.compilerArgs.findAll { !it.toString().startsWith('-Xlint') } + PROJECTIONS_QUIET_JAVAC
+        }
+    }
     if (project.projectDir.canonicalFile == selected) {
         project.plugins.withId('java') {
             project.tasks.register('projectionsClasspath') { task ->
@@ -344,12 +361,12 @@ fn extract(cx: &Context) -> Result<Value> {
         "--release".into(),
         RELEASE.into(),
         "-proc:none".into(),
-        "-nowarn".into(),
         "-encoding".into(),
         "UTF-8".into(),
         "-cp".into(),
         joined(&classpath)?,
     ];
+    arguments.extend(QUIET_JAVAC.map(str::to_owned));
     arguments.extend(SOURCES.iter().map(|source| helper.join(source).to_string_lossy().into_owned()));
     let compile = scratch.0.join("javac.args");
     fs::write(&compile, argument_file(&arguments))?;
@@ -402,8 +419,15 @@ fn extract(cx: &Context) -> Result<Value> {
     let launch = scratch.0.join("java.args");
     fs::write(&launch, argument_file(&arguments))?;
     let state = execute(cx, &project, vec![java.clone(), format!("@{}", launch.display())], None, env, true)
-        .map_err(|error| unavailable(error, &java, JDK))?;
+        .map_err(|error| unavailable(error, &java, JDK))
+        .map_err(failure::diagnosed)?;
     exported(parse_json(&state).context("The Spring helper did not produce valid JSON")?, SCHEMA)
+}
+
+/// [`GRADLE_INIT`] with [`QUIET_JAVAC`] as the Groovy list it adds to each compilation's arguments.
+fn gradle_init() -> String {
+    let quoted: Vec<String> = QUIET_JAVAC.iter().map(|option| format!("'{option}'")).collect();
+    GRADLE_INIT.replace(QUIET_JAVAC_PLACEHOLDER, &format!("[{}]", quoted.join(", ")))
 }
 
 fn split(line: Option<&str>) -> Vec<PathBuf> {
@@ -422,7 +446,7 @@ fn gradle(
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let executable = launcher(root, project, "gradlew", "gradle");
     let init = scratch.join("projections.init.gradle");
-    fs::write(&init, GRADLE_INIT)?;
+    fs::write(&init, gradle_init())?;
     let report = scratch.join("classpath.txt");
     let argv = vec![
         executable.clone(),

@@ -108,8 +108,8 @@ function pageSession(context) {
       if (!page || page.isClosed()) page = await context.newPage()
       return page
     },
-    async renew() {
-      await page?.close().catch(() => undefined)
+    // A crashed page is left to its context, which closes it with the others when the run ends.
+    renew() {
       page = undefined
     },
   }
@@ -121,7 +121,7 @@ async function inPage(session, draw) {
     return await draw(await session.page())
   } catch (error) {
     if (!/Target crashed|Target closed|has been closed/u.test(message(error))) throw error
-    await session.renew()
+    session.renew()
     return draw(await session.page())
   }
 }

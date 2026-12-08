@@ -162,9 +162,11 @@ To find those pull requests, `adopt` reuses what the latest
 `projections explore --sweep` found, as long as it swept the same changes with
 the same definitions and the same version of the CLI, so adopting right after
 sweeping doesn't sweep again. Projections whose extractors depend on your
-toolchain or environment, not just the repository's files, are always swept. It
-sweeps only what doesn't match (a projection whose definition changed, or
-changes the sweep didn't cover) and says what it reused.
+toolchain or environment, not just the repository's files, are always swept, but
+their extractions come from the extraction cache while that environment is
+unchanged, so only what changed is extracted again. It sweeps only what doesn't
+match (a projection whose definition changed, or changes the sweep didn't cover)
+and says what it reused.
 
 To inspect an adopted projection interactively in the Projections viewer, run:
 

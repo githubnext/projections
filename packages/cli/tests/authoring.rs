@@ -1816,6 +1816,80 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
 }
 
 #[test]
+#[cfg(unix)]
+fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    // Each change adds a local crate as a dependency, so Cargo needs no network.
+    let manifest = |dependencies: &[&str]| {
+        let mut text = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n".to_owned();
+        for name in dependencies {
+            text.push_str(&format!("{name} = {{ path = \"{name}\" }}\n"));
+        }
+        text
+    };
+    let add = |dependencies: &[&str]| {
+        let name = dependencies.last().unwrap();
+        fs::create_dir_all(root.join(name).join("src")).unwrap();
+        fs::write(root.join(name).join("src/lib.rs"), "").unwrap();
+        fs::write(
+            root.join(name).join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"),
+        )
+        .unwrap();
+        fs::write(root.join("Cargo.toml"), manifest(dependencies)).unwrap();
+    };
+    fs::write(root.join("Cargo.toml"), manifest(&[])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 7, "Add one", || add(&["one"]));
+    merge(root, "two", 8, "Add two", || add(&["one", "two"]));
+    // cargo-dependencies runs Cargo, so it is environmental: a `cargo` first on PATH counts its runs.
+    let cache = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("runs.log");
+    let cargo = bin.path().join("cargo");
+    fs::write(
+        &cargo,
+        format!(
+            "#!/bin/sh\necho run >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            std::env::var("CARGO").unwrap()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .env("PATH", &path)
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "--trust", "-p", "cargo-dependencies"]));
+    let swept = runs();
+    assert!(swept > 0, "the sweep ran Cargo");
+    // Its kept results aren't reused, but the sweep's extractions are: adopt extracts nothing again.
+    let output = run(&["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(runs(), swept, "{stderr}");
+    assert!(
+        stderr.contains("extracting only what wasn't cached in this same environment"),
+        "{stderr}"
+    );
+    assert!(adopted["bookmarked"].to_string().contains("cargo-dependencies-pr-"), "{adopted}");
+}
+
+#[test]
 fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() {
     let repo = swept_repository();
     let root = repo.path();

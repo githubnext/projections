@@ -67,10 +67,10 @@ impl Plan {
                 .zip(&needed)
                 .map(|((id, definition), mine)| Reuse {
                     projection: id.clone(),
-                    why: if pure(definition) {
-                        results.why(id, &digest(definition))
-                    } else {
-                        Why::Environment
+                    why: match crate::runtime::determinism(&definition.definition) {
+                        projections_extractor_sdk::Determinism::Pure => results.why(id, &digest(definition)),
+                        projections_extractor_sdk::Determinism::Environmental => Why::Environment,
+                        projections_extractor_sdk::Determinism::Observed => Why::Observed,
                     },
                     reused: changes
                         .iter()
@@ -112,6 +112,7 @@ impl Plan {
 /// Whether a projection's extractions depend only on the repository's files (and its definition), not on the
 /// environment it runs in (its toolchain, variables or borrowed dependencies), which kept results don't record: only
 /// a pure projection's results are kept and reused, as the persistent extraction cache keys only them by files alone.
+/// An environmental one's extractions still come from that cache, keyed by the environment as well.
 pub(super) fn pure(definition: &Prepared) -> bool {
     crate::runtime::determinism(&definition.definition) == projections_extractor_sdk::Determinism::Pure
 }

@@ -1274,10 +1274,27 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         super::results::notes(&swept.reuse, Some(&results)),
         [
             "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
-            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment",
         ]
     );
     assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
+    // With the persistent extraction cache, which keys its extractions by the environment too, it extracts once.
+    let cached = runner.clone().with_cache_in(cache.path()).unwrap();
+    counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11), "extracted again in the same environment");
+    assert_eq!(reuse(&swept, "b").why, Why::Environment);
+    // An observed projection's extractions are never reused.
+    define("b", "B", "observed");
+    counted_sweep(&cached, &two, Some(&results));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 17));
+    assert_eq!(reuse(&swept, "b").why, Why::Observed);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results))[1],
+        "b's extractions are observations, which are never reused, so it was swept again"
+    );
     define("b", "B", "pure");
 
     // Another CLI version's results: everything is extracted again.
@@ -1286,7 +1303,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         ..results.clone()
     };
     let (_, swept) = counted_sweep(&runner, &two, Some(&older));
-    assert_eq!((runs("a"), runs("b")), (11, 11));
+    assert_eq!((runs("a"), runs("b")), (11, 20));
     assert_eq!(
         super::results::notes(&swept.reuse, Some(&older)),
         [format!(
@@ -1301,7 +1318,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     versioned["presentation"] = json!({"versionAttributes": ["version"]});
     std::fs::write(&file, versioned.to_string()).unwrap();
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
-    assert_eq!((runs("a"), runs("b")), (14, 11));
+    assert_eq!((runs("a"), runs("b")), (14, 20));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
     assert_eq!(reuse(&swept, "b").reused, 2);
     define("a", "A", "pure");

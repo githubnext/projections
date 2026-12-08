@@ -11,6 +11,7 @@ export const frameChecks: Pick<
   | 'legend'
   | 'summary'
   | 'phone-overflow'
+  | 'stage-overflow'
   | 'relationships'
   | 'content-top'
   | 'stage-insets'

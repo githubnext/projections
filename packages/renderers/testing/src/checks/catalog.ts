@@ -48,6 +48,8 @@ export interface CheckOptions {
   maxEntities?: number
   /** Width of the phone viewport, in CSS pixels. */
   phoneWidth?: number
+  /** The wider frames `stage-overflow` measures, in CSS pixels (`stageOverflowWidths` by default). */
+  stageWidths?: readonly number[]
   /**
    * The renderer options the driver presents the subject with (a definition's `presentation.rendererOptions`), for
    * checks that depend on what they ask the renderer to draw: a `relationships` option naming one relationship kind
@@ -72,6 +74,7 @@ export const checkTitles: Record<CheckId, string> = {
   legend: 'Legend drawn by the host',
   summary: 'Summary counts and facts match the documents',
   'phone-overflow': 'No horizontal overflow at phone width',
+  'stage-overflow': 'No horizontal overflow at desktop and gallery widths',
   selection: 'Selection round trip',
   'read-only': 'Nothing to select or hover in a read-only view',
   identifiers: 'Identifiers in a monospace font',
@@ -131,6 +134,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   summary:
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',
+  'stage-overflow':
+    "At a desktop window's width (1280px) and a gallery stage's beside its list of examples (748px), the renderer document never scrolls sideways: in the diff, and at the start, middle and end of the animation (a renderer without one, in its held Before and After panes). A view wider than its frame opens fitted or pans inside its own scrolling region, as the kit's stage zoom does.",
   selection:
     "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown. An entity element that is its own action (data-projections-action, such as a fold) is passed by.",
   'read-only':

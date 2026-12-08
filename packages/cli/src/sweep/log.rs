@@ -29,7 +29,16 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
             let parent = parents.next()?;
             let second = parents.next();
             let merge = second.is_some();
-            let (author, bot) = bots::author(second.and_then(|second| authors.get(second)), merge, &parts[3..7]);
+            let person = |name, email| bots::Person { name, email };
+            let attribution = bots::attribute(&bots::Evidence {
+                merge,
+                subject,
+                merged: second
+                    .and_then(|second| authors.get(second))
+                    .map(|(name, email)| person(name.as_str(), email.as_str())),
+                author: person(parts[3], parts[4]),
+                committer: person(parts[5], parts[6]),
+            });
             Some(Change {
                 before: parent.to_owned(),
                 after: commit.to_owned(),
@@ -37,8 +46,8 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
                 number: number(subject, merge),
                 kind: if merge { "merge" } else { "commit" },
                 date: date.to_owned(),
-                author: Some(author),
-                bot,
+                author: Some(attribution.author),
+                bot: attribution.bot,
             })
         })
         .collect()

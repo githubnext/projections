@@ -145,11 +145,15 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
         }
         if !changes.is_empty() {
-            let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
+            // The persistent extraction cache supplies what the latest sweep extracted in this same environment, so an
+            // environmental projection, whose kept results aren't reused, is compared again without extracting again.
+            let trial = Runner::new(root.clone(), args.trust)
+                .with_trials(explore::trials(&candidates))?
+                .with_cache_if_possible();
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
-            let cache = sweep::Cache::default();
+            let cache = sweep::Cache::for_one_sweep();
             let results = sweep::results::latest(&runner);
             let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
             let swept = sweep::run(
@@ -210,22 +214,13 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-                let span = adopting.span(id);
-                if found.found.is_empty() && !found.skipped.is_empty() {
-                    notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
-                } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
-                    notes.push(format!(
-                        "{id} has no bookmarks: it failed on every one of {span}: {}",
-                        sweep::failure_reason(mine[0])
-                    ));
-                } else if found.found.is_empty() && mine.iter().any(|cell| cell["versionOnly"] == true) {
-                    notes.push(format!(
-                        "{id} only moved versions in the last {} changes (a dependency or action bump), so nothing was bookmarked",
-                        changes.len()
-                    ));
-                } else if found.found.is_empty() {
-                    notes.push(format!("{id} showed no change in {span}, so nothing was bookmarked"));
-                }
+                notes.extend(onboard::bookmarks::unbookmarked(
+                    id,
+                    &adopting.span(id),
+                    changes.len(),
+                    &mine,
+                    &found,
+                ));
                 highlights.extend(found.found);
                 skipped.extend(found.skipped);
             }
@@ -270,7 +265,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
 /// `explore --sweep`: each projection across recent changes, in the terminal.
 fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<()> {
     use crate::sweep;
-    let runner = Runner::new(root.to_path_buf(), args.trust).with_trials(crate::explore::trials(&candidates))?;
+    // Its extractions go to the persistent cache, as other commands' do, for `adopt` and the next sweep.
+    let runner = Runner::new(root.to_path_buf(), args.trust)
+        .with_trials(crate::explore::trials(&candidates))?
+        .with_cache_if_possible();
     install_cancellation(&runner)?;
     let requested = !args.projections.is_empty();
     let mut projections = if requested {
@@ -320,11 +318,9 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    let head = runner.resolve(root, "HEAD").ok();
-    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes, Some(&sampling))) {
-        eprintln!("projections: warning: {error:#}");
-    }
-    let cache = sweep::Cache::default();
+    // Recorded once the sweep concludes, so `adopt` never looks across the range of one that was stopped or failed.
+    let range = sweep::Range::new(last, window.clone(), runner.resolve(root, "HEAD").ok(), &changes, Some(&sampling));
+    let cache = sweep::Cache::for_one_sweep();
     let progress = SweepProgress::new(&changes, Some(&sampling));
     let bot_changes = changes.iter().filter(|change| change.bot).count();
     let lines = sweep::Lines::start(
@@ -375,14 +371,22 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
     }
     let swept = swept?;
+    // A reader that went away stopped the sweep too: it records nothing for `adopt`.
+    lines.written()?;
+    if let Err(error) = sweep::record(&runner, &range) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     sweep::warn_timed_out(&rows);
     for note in &swept.notes {
         eprintln!("projections: note: {note}");
     }
     notes.extend(swept.notes.iter().cloned());
-    // For `adopt`, which reuses the cells that still match rather than sweeping them again.
-    if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
+    // For `adopt`, which reuses the cells that still match rather than sweeping them again: beside the earlier sweeps'
+    // results for the projections this one didn't sweep.
+    let kept = sweep::Results::new(&swept.digests, &cells);
+    let kept = sweep::results::latest(&runner).map_or(kept.clone(), |results| results.with(kept));
+    if let Err(error) = sweep::results::keep(&runner, &kept) {
         eprintln!("projections: warning: {error:#}");
     }
     let json_output = args.json || args.json_lines;

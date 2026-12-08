@@ -24,12 +24,19 @@ pub(super) fn attributes(definition: &Value) -> Vec<&str> {
 const ROOT_KINDS: &[&str] = &["project", "target-framework", "target", "product"];
 /// Relationship kinds that record membership rather than a dependency: NuGet's `resolved`.
 const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
+/// What each version in a version attribute's value masks to, and what a whole [`requirement`] does.
+const VERSION_MASK: &str = "<version>";
+/// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
+/// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
+const REQUIREMENT_SYNTAX: &[char] = &['<', '>', '=', '!', '~', '^', '*', ',', '|', '-', '.', '(', ')', '[', ']'];
+/// npm's wildcards for a version's component (`2.x`, `1.2.X`): requirement syntax only right after a component's `.`.
+const COMPONENT_WILDCARDS: &[char] = &['x', 'X'];
 
 /// Whether every change a comparison found only moved versions, as a dependency or action bump does (`v4` to `v5`,
 /// `1.2.3` to `1.3.0`, one pinned commit to another), in a projection whose version `attributes` these are.
 ///
-/// Every modified item must be the same once the versions in those attributes are masked (and its label, where the
-/// label is one of their values, as a dependency's declared range is). In a dependency graph (one with roots: workspace
+/// Every modified item must be the same once the versions in those attributes are masked, a requirement's whole (see
+/// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is. In a dependency graph (one with roots: workspace
 /// members, projects, frameworks or targets), packages installed only transitively and the dependencies between them
 /// may also be added or removed, as a lockfile's churn adds and drops them; but a direct dependency (one a root
 /// declares, even one nothing uses) added or removed, or a root added, removed or changed other than in its versions,
@@ -147,23 +154,70 @@ fn mask_attributes(attributes: &[&str], value: &mut Value) {
     }
 }
 
-/// A version attribute's value with every version-like string in it masked.
+/// What may follow a version's release number: Ruby's patchlevel (`p34`), and PEP 440's pre-release, post-release and
+/// development release (`b0`, `rc1`, `.post1`, `.dev2`).
+const RELEASE_SUFFIX: &str = r"(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)\d+)?(?:[_.]?post\d+)?(?:[_.]?dev\d+)?";
+
+/// A version anywhere in a version attribute's value. A commit or digest only as a whole value or after `@` (a pinned
+/// action or image), not any hash in text. A version may name Go's toolchain, a prerelease's too (`go1.24.2`,
+/// `go1.24rc1`), carry a Python epoch (`1!2.0`) or a [`RELEASE_SUFFIX`] (`3.4.4p34`, `0.65b0`), and like SemVer a
+/// local or build suffix (`+cu121`). Anything after a `-` is SemVer's whole pre-release (`-beta1.1`), not PEP 440's. It
+/// needs a `.` or `v`, since a bare integer in text needn't be a version.
+static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(&format!(
+        r"^[0-9a-f]{{40}}$|^[0-9a-f]{{64}}$|@(?:sha256:)?[0-9a-f]{{40,64}}\b|\b(?:go)?v?(?:\d+!)?\d+(?:\.\d+)+{RELEASE_SUFFIX}(?:[-+][0-9A-Za-z._-]+)?|\bv\d+\b"
+    ))
+    .expect("a valid pattern")
+});
+
+/// A PEP 440 local version label (`+cpu`, `+cu121`, `+ubuntu-1`), which may follow a bare integer version.
+const LOCAL_SUFFIX: &str = r"(?:\+[0-9A-Za-z._-]+)?";
+
+/// A bare integer version, with any [`RELEASE_SUFFIX`] and [`LOCAL_SUFFIX`] (`2`, `2a0`, `2rc1`, `2dev0`, `2+cpu`): a
+/// version only within a [`requirement`], where nothing but versions has digits.
+static INTEGER_VERSION: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(&format!(r"\b\d+{RELEASE_SUFFIX}{LOCAL_SUFFIX}")).expect("a valid pattern"));
+
+/// A version attribute's value with every [`VERSION`] in it masked, and a [`requirement`] masked whole.
 fn mask(value: &Value) -> Value {
-    static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text. A
-        // version may carry Ruby's patchlevel (`3.4.4p34`) or name Go's toolchain, a prerelease's too (`go1.24.2`,
-        // `go1.24rc1`); a Python one (PEP 440) its epoch, pre-release, post-release and development release
-        // (`1!2.0`, `0.65b0`, `2.0.post1`, `3.1.dev2`), and like SemVer a local or build suffix (`+cu121`). Anything
-        // after a `-` is SemVer's whole pre-release (`-beta1.1`), not PEP 440's.
-        regex::Regex::new(
-            r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\b(?:go)?v?(?:\d+!)?\d+(?:\.\d+)+(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)\d+)?(?:[_.]?post\d+)?(?:[_.]?dev\d+)?(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b",
-        )
-        .expect("a valid pattern")
-    });
     match value {
-        Value::String(text) => Value::String(VERSION.replace_all(text, "<version>").into_owned()),
+        Value::String(text) => {
+            let masked = VERSION.replace_all(text, VERSION_MASK);
+            if requirement(&masked) {
+                Value::String(VERSION_MASK.to_owned())
+            } else {
+                Value::String(masked.into_owned())
+            }
+        }
         Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
         Value::Object(fields) => Value::Object(fields.iter().map(|(key, value)| (key.clone(), mask(value))).collect()),
         other => other.clone(),
     }
+}
+
+/// Whether a value, its versions masked, is a requirement: versions and nothing else but the [`REQUIREMENT_SYNTAX`]
+/// around them, as `~> 0.1, >= 0.1.14`, `>=1.2.0 <3.0.0 || ^4.0.0` or `1.0.0..<2.0.0` are. A bump moves a
+/// requirement's bounds and may add or drop one, as a gem's requirement on another gains `>= 0.1.14` in a lockfile
+/// when the gem moves, so a requirement masks whole, as a single version does: masking only its versions would leave
+/// the bounds it has, and count one gained or dropped as a change. Within a requirement an [`INTEGER_VERSION`] is a
+/// version too (`>= 1.6, < 2`, `^1`, `<2a0`, Cargo's `1`), and so is a version with a wildcard component (`<2.x`, see
+/// [`COMPONENT_WILDCARDS`]). A value with no version (`*`), or with anything else in it (`workspace:^1.0`,
+/// `node:20.1.0`), isn't one, and keeps all but its versions.
+fn requirement(masked: &str) -> bool {
+    let masked = INTEGER_VERSION.replace_all(masked, VERSION_MASK);
+    let mut around = masked.split(VERSION_MASK);
+    masked.contains(VERSION_MASK)
+        && around.all(|text| {
+            let previous = std::iter::once(None).chain(text.chars().map(Some));
+            previous.zip(text.chars()).all(|(previous, character)| syntax(previous, character))
+        })
+}
+
+/// Whether `character`, after `previous` (none at the start of the text between two versions), is what a
+/// [`requirement`] writes around its versions: a space, [`REQUIREMENT_SYNTAX`], or one of the [`COMPONENT_WILDCARDS`]
+/// right after a component's `.`.
+fn syntax(previous: Option<char>, character: char) -> bool {
+    character.is_whitespace()
+        || REQUIREMENT_SYNTAX.contains(&character)
+        || (previous == Some('.') && COMPONENT_WILDCARDS.contains(&character))
 }

@@ -244,7 +244,7 @@ async fn read_only_tools_answer_from_the_repository() {
     assert!(
         swept
             .text
-            .contains("- map: changed in 1 of 1 (median 2 changes); most on Add b (#7) (2: 2 added)"),
+            .contains("- map: changed in 1 of 1 (median 1 change); most on Add b (#7) (1 added)"),
         "{}",
         swept.text
     );

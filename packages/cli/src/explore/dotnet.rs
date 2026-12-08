@@ -1,7 +1,8 @@
 //! .NET proposals name a real project: `dotnet-public-api` once per `.csproj`; `dotnet-di` once per application
-//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that builds a host; and
-//! `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`contexts`]). Each sets
-//! `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
+//! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that the extractor can run (see
+//! [`dotnet_di_can_run`]); and `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see
+//! [`contexts`]). Each sets `inputs.project` to it, rather than proposing the template's placeholder project, which no
+//! repository has.
 
 use serde_json::Value;
 use std::io::Read as _;
@@ -47,6 +48,18 @@ const HOST_PROJECT: [&str; 4] = [
     "Microsoft.AspNetCore",
 ];
 
+/// What a program that runs only in the browser's WebAssembly runtime says: its project's SDK or runtime identifier,
+/// or the host its `Program.cs` builds. Its host builder throws `PlatformNotSupportedException` outside the browser.
+const BROWSER_ONLY: [&str; 4] = [
+    "Microsoft.NET.Sdk.BlazorWebAssembly",
+    "Microsoft.NET.Sdk.WebAssembly",
+    "browser-wasm",
+    "WebAssemblyHostBuilder",
+];
+
+/// The entry points of an application `dotnet-di` is detected by (its descriptor's `detects`), beside its project.
+const ENTRY_POINTS: [&str; 2] = ["Program.cs", "Startup.cs"];
+
 /// The candidates of the .NET extractor `descriptor`, from the detected files `matched` (pattern, file) among
 /// `files` in the project at `root`; `None` for any other extractor.
 pub(super) fn candidates(
@@ -62,7 +75,7 @@ pub(super) fn candidates(
         "dotnet-di" => matched
             .iter()
             .filter_map(|(pattern, file)| Some((*pattern, file, project_beside(file, files)?)))
-            .filter(|(_, file, project)| !harness(project) && builds_host(root, file, project))
+            .filter(|(_, file, project)| dotnet_di_can_run(root, file, project))
             .map(|(pattern, _, project)| (pattern, project))
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
@@ -142,12 +155,38 @@ fn words(name: &str) -> Vec<&str> {
     words
 }
 
+/// The rule for proposing `dotnet-di` for the entry point `file` of `project`: whether it is an application the
+/// extractor can run on the host to capture its services. It composes one (`builds_host`), it isn't a harness that
+/// exercises other code (`harness`), and it doesn't run only in the browser (`browser_only`), where its host can't start.
+fn dotnet_di_can_run(root: &Path, file: &str, project: &str) -> bool {
+    !harness(project) && builds_host(root, file, project) && !browser_only(root, project)
+}
+
 /// Whether the entry point `file` builds a host or service collection, or its `project` references what one needs
 /// (both relative to the project in the repository at `root`).
 fn builds_host(root: &Path, file: &str, project: &str) -> bool {
-    let project_root = crate::project::directory(root);
-    let says = |path: &str, words: &[&str]| read(&project_root.join(path)).is_some_and(|text| words.iter().any(|word| text.contains(word)));
-    says(file, &HOST_SOURCE) || says(project, &HOST_PROJECT)
+    says(root, file, &HOST_SOURCE) || says(root, project, &HOST_PROJECT)
+}
+
+/// Whether `project` runs only in the browser (`BROWSER_ONLY`), as a Blazor WebAssembly app does: by the project file,
+/// or by any of its entry points (`ENTRY_POINTS`), whichever one matched, since an app with both is one program.
+/// `dotnet-di` runs the program on the host, where it can't start.
+fn browser_only(root: &Path, project: &str) -> bool {
+    let directory = directory(project);
+    says(root, project, &BROWSER_ONLY)
+        || ENTRY_POINTS.iter().any(|name| {
+            let file = if directory.is_empty() {
+                (*name).to_owned()
+            } else {
+                format!("{directory}/{name}")
+            };
+            says(root, &file, &BROWSER_ONLY)
+        })
+}
+
+/// Whether the file at `path` (relative to the project in the repository at `root`) holds any of `words`.
+fn says(root: &Path, path: &str, words: &[&str]) -> bool {
+    read(&crate::project::directory(root).join(path)).is_some_and(|text| words.iter().any(|word| text.contains(word)))
 }
 
 fn read(path: &Path) -> Option<String> {
@@ -224,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn dotnet_di_is_proposed_only_for_programs_that_build_a_host() {
+    fn dotnet_di_is_proposed_only_for_applications_it_can_run() {
         let (root, files) = repository(&[
             // A worker whose project references hosting, though its Program.cs only calls into it.
             (
@@ -253,11 +292,27 @@ mod tests {
             // A word that merely contains one isn't one.
             ("src/Contest/Contest.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
             ("src/Contest/Program.cs", "new ServiceCollection();"),
+            // A Blazor WebAssembly app builds a host that runs only in the browser, by its SDK or by its host builder.
+            (
+                "src/BlazorAdmin/BlazorAdmin.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk.BlazorWebAssembly\" />",
+            ),
+            (
+                "src/BlazorAdmin/Program.cs",
+                "var builder = WebAssemblyHostBuilder.CreateDefault(args); builder.Services.AddScoped<Api>();",
+            ),
+            ("src/Client/Client.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("src/Client/Program.cs", "var builder = WebAssemblyHostBuilder.CreateDefault(args);"),
+            // Its Startup.cs is one of the same program's entry points, though it alone says nothing of the browser.
+            (
+                "src/Client/Startup.cs",
+                "class Startup { void ConfigureServices(IServiceCollection services) {} }",
+            ),
         ]);
         let programs: Vec<_> = files
             .iter()
-            .filter(|file| file.ends_with("Program.cs"))
-            .map(|file| ("**/Program.cs", file))
+            .filter(|file| file.ends_with("Program.cs") || file.ends_with("Startup.cs"))
+            .map(|file| ("**/*.cs", file))
             .collect();
         let di = candidates(root.path(), &descriptor("dotnet-di"), &programs, &files, &[]).unwrap();
         assert_eq!(projects(&di), ["src/Worker/Worker.csproj", "src/Contest/Contest.csproj"]);

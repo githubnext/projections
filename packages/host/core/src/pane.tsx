@@ -5,6 +5,7 @@ import type {
   AnnotationMark,
   ControlValue,
   FilterPayload,
+  FrameSize,
   RendererLegend,
   SummaryItem,
   InitPayload,
@@ -34,6 +35,18 @@ export interface PaneState {
   rendered?: number
   /** The `init` that acknowledgement answers: until the pane catches up with a new one, `rendered` is the old one's. */
   renderedInit?: InitPayload
+  /**
+   * The frame's size, CSS px, when the renderer painted that acknowledgement, if it reports one (renderers before
+   * `FrameSize` don't). See `paintedAtFrameSize`.
+   */
+  renderedSize?: FrameSize
+  /** The frame's size, CSS px, as the host last laid it out. */
+  frameSize?: FrameSize
+  /**
+   * Set when the host resized the frame to a size other than `renderedSize` since that acknowledgement: even back at
+   * that size, the frame may show what the renderer drew in between until it acknowledges a paint again.
+   */
+  resizedSincePaint?: true
   steps: number[]
   /** How many step slots the renderer's presentation spans, when it reports more than its steps. */
   stepSlots?: number
@@ -156,6 +169,7 @@ export function RendererPane(props: RendererPaneProps) {
           send({...event, init: initialized.current})
           break
         case 'ready':
+        case 'resized':
         case 'revealed':
         case 'controls':
         case 'failed':

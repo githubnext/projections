@@ -154,9 +154,10 @@ export type HostMessage =
   /**
    * The documents to present. `generation` numbers each `init` a host sends, and the renderer's `rendered` echoes the
    * latest it received, so a host tells an acknowledgement of an earlier document from one of this. Optional: hosts
-   * that send none get none back.
+   * that send none get none back. `paintSize` is set by hosts that read the size each paint was made at: the renderer's
+   * `rendered` then carries its frame's `size`, which hosts before it would refuse.
    */
-  | ({type: 'init'; generation?: number} & InitPayload)
+  | ({type: 'init'; generation?: number; paintSize?: true} & InitPayload)
   | ({type: 'progress'} & ProgressPayload)
   /** The selected item, and optionally a property of it (`path`, an RFC 6901 pointer into the item). */
   | {type: 'select'; id: string | null; path?: string}
@@ -298,6 +299,14 @@ export interface FilterPayload {
   scope?: string[] | null
 }
 
+/** The size of a renderer's frame, its document's viewport (`innerWidth` by `innerHeight`), in CSS px. */
+export interface FrameSize {
+  /** Never negative; at most `rendererLimits.maxCoordinate`. */
+  width: number
+  /** Never negative; at most `rendererLimits.maxCoordinate`. */
+  height: number
+}
+
 /** A rectangle in the renderer document's viewport, in CSS px. */
 export interface AnchorRect {
   /** Left edge, relative to the viewport's left; within ±`rendererLimits.maxCoordinate`. */
@@ -335,9 +344,10 @@ export type RendererMessage =
   | {type: 'ready'; capabilities: RendererCapabilities}
   /**
    * The frame for `progress` (0 to 1) has been painted, with the `generation` of the latest `init` the renderer had
-   * received when it said so (none when that `init` had none).
+   * received when it said so (none when that `init` had none), and the frame's `size` when it was painted (only to a
+   * host whose `init` set `paintSize`). A host that captures the frame waits for a paint at the size the frame has.
    */
-  | {type: 'rendered'; progress: number; generation?: number}
+  | {type: 'rendered'; progress: number; generation?: number; size?: FrameSize}
   /** The person selected an item, or a property of it (`path`), or cleared the selection (`null`). */
   | {type: 'select'; id: string | null; path?: string}
   /** The frame height the renderer wants, in CSS px; the host clamps it to `rendererLimits.minHeight`–`maxHeight`. */

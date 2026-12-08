@@ -2,6 +2,7 @@
 //! canonicalization, and comparison integrity, for native and Wasm hosts.
 
 mod canonical;
+pub mod change_counts;
 mod comparison;
 pub mod context;
 mod data_rules;
@@ -17,6 +18,7 @@ mod wasm;
 
 use std::cmp::Ordering;
 
+pub use change_counts::{ChangeCounts, CountedChange, change_counts};
 pub use data_rules::{DATA_RULES, DataRule, Field, FieldType, Record, VOCABULARIES};
 pub use model::{
     Change, Collection, Comparison, Context, Correspondence, Counts, Datum, Entity, Extraction, Fields, ItemRef, Number, Relationship,
@@ -24,8 +26,8 @@ pub use model::{
 };
 pub use pairing::{Pairing, extraction_definition, pairing};
 pub use parse::{
-    canonical, canonicalize, check_comparison, content, content_value, diagnostic_response, handle, normalize, parse_json, semantic,
-    validate_comparison,
+    DeferredJson, canonical, canonicalize, check_comparison, content, content_value, count_changes, diagnostic_response, handle, normalize,
+    parse_json, semantic, validate_comparison,
 };
 pub use presence::{Presence, PresenceChange, SidePresence, Transition, presence_change};
 /// The Engine's formally verified decisions (see `VERIFICATION.md`).

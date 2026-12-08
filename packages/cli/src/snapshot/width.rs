@@ -5,10 +5,10 @@
 //! asks for (`data-requested-width`, each pane's reported aspect times the height it asks for, see the Inspector's
 //! `requestedWidth`) tells whether it may have been cut off, and so does content running into a frame's edge, which
 //! the estimate misses for a renderer that opens on part of its content (a diff's changes) and reports that part's
-//! shape. The estimate can overstate it (a renderer can keep a frame taller than its content), so the page is then laid
-//! out wider, where its renderer draws the content whole at its own
-//! size, and the content's drawn box measured from the page's pixels there and at the first width (`measure`): its
-//! height gives the scale it opened at, and so the width it had, which says whether its frame cut it off. A frame can
+//! shape. The estimate can overstate it (a renderer can keep a frame taller than its content), so the page is then
+//! opened again wider (`measure_at`), where its renderer draws the content whole at its own size, and the content's
+//! drawn box measured from the page's pixels there and at the first width (`measure`): its height gives the scale it
+//! opened at, and so the width it had, which says whether its frame cut it off. A frame can
 //! cut off the tallest of the content too, which makes that scale too small, so the page is also opened at the first
 //! width asking its renderers to fit the content whole (`fitted`): content drawn otherwise there was cut off. With an
 //! explicit width, a warning says so; without one (`Capture::fit_width`), the page is opened again, fresh, as wide as
@@ -282,18 +282,27 @@ pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, de
     Ok(last)
 }
 
-/// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and as tall as its renderers then ask
-/// for, up to the tallest page, whatever height the image may have: a renderer fits its content to both of its frame's
-/// sides, so a frame shorter than the content draws it smaller, and its width measured there is less than its own.
-/// Measures the content there once its renderers have drawn it again (`steady`).
+/// Opens the page afresh `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and as tall as its renderers ask
+/// for there, up to the tallest page, whatever height the image may have: a renderer fits its content to both of its
+/// frame's sides, so a frame shorter than the content draws it smaller, and its width measured there is less than its
+/// own. Measures the content there (`steady`).
+///
+/// Opened afresh (`hugging::open`), as the captured image is, not resized: the page stays ready while its renderer lays
+/// out a resized frame and asks for its new height, so a page resized and grown at once can be grown by the height its
+/// renderer asked for at the last width, or not at all, and measured, steadily, while its renderer still draws the
+/// content fitted to the shorter frame (smaller and so narrower) or as it drew it at the last width. Measured there, the
+/// content's own width was the image's own, give or take, so how much wider the image was drawn changed from run to
+/// run on a busy machine. Opened afresh, the page is ready only once its renderer has painted its frame at this width,
+/// and is opened again at each height it grows to, so it is measured at a height it opened at.
 fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Drawn>> {
     options.width = width;
     options.zoom = (PROBE_PIXELS / f64::from(width) / options.scale).min(1.0);
     hugging::resize(browser, session, options, deadline)?;
-    // The renderer hears of its new frame, lays out and paints again before the page is ready once more.
-    pause(&options.cancel, Duration::from_millis(300))?;
-    hugging::settle(browser, session, options, deadline)?;
-    hugging::grow(browser, session, options, hugging::tallest_page(options), deadline)?;
+    // Measuring grows the page whatever the request lets the image do (`Capture::grow`).
+    let grow = std::mem::replace(&mut options.grow, true);
+    let opened = hugging::open(browser, session, options, deadline);
+    options.grow = grow;
+    opened?;
     steady(browser, session, options, deadline)
 }
 
@@ -314,8 +323,8 @@ fn same(a: [f64; 2], b: [f64; 2], pixel: f64) -> bool {
     a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= 2.0 * pixel)
 }
 
-/// What a hugging card's content needs, once captured (see the module), when it was cut off. Lays the page out wider,
-/// and opens it again fitted, to tell, which the captured image no longer depends on.
+/// What a hugging card's content needs, once captured (see the module), when it was cut off. Opens the page again
+/// wider, and fitted, to tell, which the captured image no longer depends on.
 fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Needed>> {
     let (start, zoom, height) = (options.width, options.zoom, options.height);
     let page = f64::from(start);
@@ -371,8 +380,7 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     };
     let own_pixel = widest_pixel.max(1.0 / (options.scale * options.zoom));
     // No page draws the content larger than its own size: where the probe still cuts a pane off or fits it smaller,
-    // the widest page's coarser measure is the larger, and where the widest page's renderer was slow to draw it again,
-    // the probe's.
+    // the widest page's coarser measure is the larger, and elsewhere the probe's finer one.
     let own: Vec<[f64; 2]> = probed
         .iter()
         .zip(&widest)

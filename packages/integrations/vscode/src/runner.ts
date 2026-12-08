@@ -27,7 +27,7 @@ export interface RunnerRequest {
 }
 
 /** The backend's answer: the HTTP status and content type, and the body (parsed JSON, `{base64}` or text). */
-export interface RunnerResponse {
+export interface RunnerReply {
   status: number
   contentType: string
   body: unknown
@@ -63,7 +63,7 @@ export interface Runner {
   /** Whether it was started with `--trust` (the workspace is trusted). */
   readonly trusted: boolean
   /** Sends one API request; aborting `signal` cancels it in the backend. */
-  request: (request: RunnerRequest, signal?: AbortSignal) => Promise<RunnerResponse>
+  request: (request: RunnerRequest, signal?: AbortSignal) => Promise<RunnerReply>
   /** The agent tools (`tools/list`). */
   tools: (signal?: AbortSignal) => Promise<ToolDescription[]>
   /** Calls an agent tool (`tools/call`); aborting `signal` cancels it in the backend. */
@@ -93,8 +93,8 @@ export function parseInfo(value: unknown): RunnerInfo {
 }
 
 /** Validates a `request` result. */
-function parseResponse({result, size}: {result: unknown; size: number}): RunnerResponse {
-  const response = result as Partial<RunnerResponse> | null
+function parseResponse({result, size}: {result: unknown; size: number}): RunnerReply {
+  const response = result as Partial<RunnerReply> | null
   if (
     typeof response !== 'object' ||
     response === null ||

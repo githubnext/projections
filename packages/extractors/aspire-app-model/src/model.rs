@@ -97,6 +97,9 @@ enum Value {
     Object(Vec<(Option<String>, Value)>),
     /// A member of an enum the AppHost's project declares: the enum's name and the member's.
     Enum(String, String),
+    /// `null`: no resource, so a call on it makes none (see `Evaluator::dispatch`). A helper that returns one only
+    /// under a condition (`if (!enabled) return null;`) returns either it or a resource.
+    Null,
     Unknown,
 }
 
@@ -140,6 +143,9 @@ struct Frame {
 
 /// Nested helper calls followed at most.
 const MAX_DEPTH: usize = 16;
+
+/// The literal that is [`Value::Null`].
+const NULL: &str = "null";
 
 /// Reads one source file of `app`.
 #[cfg(test)]

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Its packages are newer than .NET 8, which is what this fixture is for. -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!-- Depends on System.Diagnostics.DiagnosticSource 11.0.0: newer than the .NET 8 shared framework's copy. -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <!-- Newer than the .NET 8 shared framework's: an explicit adapter's JsonElement is the application's own. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.0" />
+  </ItemGroup>
+</Project>

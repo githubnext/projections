@@ -17,6 +17,7 @@ import {generatedCheck, generatedList} from './commands/work/generated.ts'
 import {split} from './commands/work/change-set.ts'
 import {testReport} from './commands/work/test.ts'
 import {verifyReport} from './commands/verify.ts'
+import {visualDiffCommand} from './commands/visual-diff.ts'
 import {gates} from './lib/gates.ts'
 import {generators} from './lib/generated.ts'
 import {cliName, linkedBin} from './lib/invocation.ts'
@@ -424,6 +425,8 @@ cli.command('verify', {
   run: c =>
     guard(async () => settle(await verifyReport(root, {install: c.options.install, mutants: !c.options.proofsOnly}, progress(c.agent)))),
 })
+
+cli.command('visual-diff', visualDiffCommand(root))
 
 const update = Cli.create('update', {
   description: 'Bring vendored third-party code up to date from upstream. Needs the network, so `fix` never runs it',

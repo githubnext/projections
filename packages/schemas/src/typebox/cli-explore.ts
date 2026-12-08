@@ -12,9 +12,9 @@ export const CandidateNeedSchema = define(
   'cli/explore',
   'need',
   Closed({
-    kind: Type.Enum(['configuration', 'install', 'build', 'environment'], {
+    kind: Type.Enum(['configuration', 'install', 'build', 'environment', 'network'], {
       description:
-        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).',
+        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file), `network` (network access while it extracts, without which it fails).',
     }),
     message: Type.String(),
     blocking: Type.Optional(
@@ -151,7 +151,7 @@ export const SweepProjectionSchema = define(
           description:
             'How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady` (more often than a rare one, less often than a noisy one), `noisy` (changed on nearly all of them), ' +
             '`quiet` (never changed apart from versions or bot changes, or no change touched it), ' +
-            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few), ' +
+            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few, as long as at least one could be judged: one whose only changes added what it describes is `unknown`), ' +
             '`partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
@@ -235,9 +235,25 @@ export const SweepCellSchema = define(
       before: Type.String(),
       after: Type.String(),
       status: SweepCellStatusSchema,
-      changes: Type.Optional(Count),
+      changes: Type.Optional(
+        annotated(Count, {
+          description:
+            'Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own.',
+        }),
+      ),
       steps: Type.Optional(Count),
-      counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+      counts: Type.Optional(
+        Closed(
+          {
+            entities: Dictionary(Count, {description: 'Entity changes by status (`added`, `removed`, `modified`, `unchanged`).'}),
+            relationships: Dictionary(Count, {
+              description:
+                'Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved).',
+            }),
+          },
+          {description: 'Its `changes` by collection and status; a status with none is left out.'},
+        ),
+      ),
       items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
       versionOnly: Type.Optional(
         Type.Literal(true, {

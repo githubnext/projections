@@ -112,13 +112,13 @@ impl Reader<'_> {
             }
             Err(errors) => {
                 for error in errors.errors {
-                    // Positions are 1-based lines and 0-based columns of the expression.
+                    // Positions are 1-based lines and columns of the expression.
                     let offset = source
                         .split_inclusive('\n')
                         .take((error.pos.0.max(1) - 1) as usize)
                         .map(|line| line.chars().count())
                         .sum::<usize>()
-                        + error.pos.1.max(0) as usize;
+                        + (error.pos.1 - 1).max(0) as usize;
                     self.errors.push(diagnostic(
                         "invalid-rules",
                         &location,

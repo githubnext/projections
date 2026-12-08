@@ -226,3 +226,134 @@ metadata:
     assert_eq!(found["x"], json!("Ann is in today"));
     assert_eq!(found["y"], json!("Hi from Oslo"));
 }
+
+/// How many chains of two or more conditionals one metadata value has.
+fn chains(expression: &str) -> usize {
+    load(&format!("metadata:\n  values:\n    x: |-\n      {expression}\n")).conditional_chains()
+}
+
+#[test]
+fn conditional_chains_are_counted_wherever_they_are_written() {
+    let chain = "1 > 2 ? 'a' : 2 > 3 ? 'b' : 'c'";
+    assert_eq!(chains(chain), 1);
+    assert_eq!(chains(&format!("({chain}).size()")), 1);
+    assert_eq!(chains(&format!("size({chain})")), 1);
+    assert_eq!(chains("[1].map(x, x > 2 ? 'a' : x > 3 ? 'b' : 'c')"), 1);
+    assert_eq!(chains(&format!("[{chain}, {chain}]")), 2);
+    assert_eq!(chains(&format!("{{'k': {chain}}}")), 1);
+    assert_eq!(chains(&format!("{{{chain}: 1}}")), 1);
+    assert_eq!(chains("(1 > 2 ? {'k': 1} : 2 > 3 ? {'k': 2} : {'k': 3}).k"), 1);
+    // A longer chain is one chain, not one per link.
+    assert_eq!(chains("1 > 2 ? 'a' : 2 > 3 ? 'b' : 3 > 4 ? 'c' : 'd'"), 1);
+    assert_eq!(chains("1 > 2 ? (2 > 3 ? 'a' : 'b') : 3 > 4 ? 'c' : 'd'"), 1);
+    // A chain in a condition is a chain of its own, and doesn't extend the outer one.
+    assert_eq!(chains("(1 > 2 ? true : 2 > 3 ? true : false) ? 'a' : 'b'"), 1);
+    // Only conditionals link a chain, not other calls of three arguments.
+    assert_eq!(chains("1 > 2 ? ['a'] : graph.parents('after', 'a', 'k')"), 0);
+    assert_eq!(chains("1 > 2 ? 'a' : 'b'"), 0);
+}
+
+#[test]
+fn each_macro_keeps_its_own_branches() {
+    // Two macros in one expression: the `match` is reported as a `match`.
+    let found = errors("metadata:\n  values:\n    x: \"[match('a', {'a': 1}, 'x'), cond({true: 1}, 2)]\"\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("`match` branches have different types: int and string"),
+        "{found:?}"
+    );
+    let found = errors("metadata:\n  values:\n    x: \"[cond({true: 1}, 'x'), match('a', {'a': 1}, 2)]\"\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("`cond` branches have different types: int and string"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn diagnostics_beside_a_macro_keep_their_own_positions() {
+    // The expression starts at line 5, column 9.
+    assert_eq!(
+        errors("metadata:\n  values:\n    x: \"match('a', {'a': 1}, 2) + 'x'\"\n"),
+        ["Line 5, column 33: No overload for `+` on (int, string)"]
+    );
+    assert_eq!(
+        errors("metadata:\n  values:\n    x: \"'x' + match('a', {'a': 1}, 2)\"\n"),
+        ["Line 5, column 13: No overload for `+` on (string, int)"]
+    );
+    assert_eq!(
+        errors("metadata:\n  values:\n    x: \"[cond({true: 1}, 2), 1 + 'a']\"\n"),
+        ["Line 5, column 32: No overload for `+` on (int, string)"]
+    );
+    // The last node written, beside a macro, is still where it was written.
+    assert_eq!(
+        errors("metadata:\n  values:\n    x: \"match('a', {'a': 1}, 2) + nope\"\n"),
+        ["Line 5, column 35: Undeclared reference `nope`"]
+    );
+    assert_eq!(
+        errors("metadata:\n  values:\n    x: \"[match('a', {'a': 1}, 2), nope]\"\n"),
+        ["Line 5, column 35: Undeclared reference `nope`"]
+    );
+    // Written before a macro, inside a list, a map or a selection.
+    let many = "match('a', {'a': 1, 'b': 2, 'c': 3}, 4)";
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"[nope, {many}]\"\n")),
+        ["Line 5, column 10: Undeclared reference `nope`"]
+    );
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"{{'k': nope, 'm': {many}}}\"\n")),
+        ["Line 5, column 15: Undeclared reference `nope`"]
+    );
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"{{'k': nope, 'm': {many}}}.k\"\n")),
+        ["Line 5, column 15: Undeclared reference `nope`"]
+    );
+    // Inside a comprehension.
+    assert_eq!(
+        errors(&format!("metadata:\n  values:\n    x: \"[[0].map(i, nope), {many}]\"\n")),
+        ["Line 5, column 21: Undeclared reference `nope`"]
+    );
+}
+
+#[test]
+fn match_checks_the_declared_values_of_a_variable_it_names() {
+    let body = |subject: &str| {
+        format!(
+            "variables:\n  - name: level\n    expression: \"'low'\"\n    values: [low, high]\nmetadata:\n  values:\n    x: \"match({subject}, {{'low': 1}}, 0)\"\n"
+        )
+    };
+    let found = warnings(&body("variables.level"));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "match-values");
+    assert!(
+        found[0].2.contains("The `match` on `variables.level` leaves 'high' to its default"),
+        "{}",
+        found[0].2
+    );
+    // `has(variables.level)` is a bool, not the variable.
+    assert_eq!(warnings(&body("has(variables.level)")), vec![]);
+}
+
+#[cfg(feature = "editing")]
+#[test]
+fn a_misused_macro_stands_in_as_null() {
+    use projections_comparator_rules::rules::{Rules, environment};
+    use projections_comparator_rules::{check, yaml};
+    let document = yaml::parse(&rules(
+        "variables:\n  - name: v\n    expression: match('a')\nmetadata:\n  values:\n    x: variables.v\n",
+    ))
+    .unwrap();
+    let reading = Rules::read(&document, &environment(), true);
+    assert_eq!(reading.errors.len(), 1);
+    let scopes = check::scopes(&reading.rules);
+    let ty = scopes["/metadata/values/x"].names()["variables.v"].to_string();
+    assert_eq!(ty, "null");
+}
+
+#[test]
+fn template_field_names_are_identifiers() {
+    assert_eq!(value("template('{_x}{a_1}', {'_x': 1, 'a_1': 2})"), json!("12"));
+    let first = |expression: &str| errors(&format!("metadata:\n  values:\n    x: \"{expression}\"\n")).remove(0);
+    assert!(first("template('{1a}', {'1a': 1})").contains("`{1a}` isn't a field name"));
+    assert!(first("template('{a-b}', {'a-b': 1})").contains("`{a-b}` isn't a field name"));
+}

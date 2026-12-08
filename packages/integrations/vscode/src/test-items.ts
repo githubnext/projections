@@ -5,15 +5,11 @@
  * are items of their own. And a check run's steps as outcomes. Nothing here imports VS Code, so it is unit tested on
  * its own; `testing.ts` applies it to the TestController.
  */
+import type {CheckStep} from '@githubnext/projections-schemas'
 import type {ListedFile} from './comparator-tests/wire.js'
 
-/** A step of `projections check`, as the `check` tool reports it. */
-export interface CheckStep {
-  id: string
-  title: string
-  status: string
-  message?: string
-}
+/** A step of `projections check`, as the `check` tool reports it: the CLI's step, without its details. */
+export type CheckStepSummary = Pick<CheckStep, 'id' | 'title' | 'status'> & Partial<Pick<CheckStep, 'message'>>
 
 /** What a step's ID is called in the Testing view (several renderer steps are one item). */
 const checkNames: Record<string, string> = {
@@ -130,19 +126,26 @@ export interface CheckOutcome {
   warning: boolean
 }
 
+/** How much each check status weighs when an item's steps combine: the worst decides. */
+const statusRank = {fail: 3, warn: 2, pass: 1, skip: 0} as const satisfies Record<CheckStepSummary['status'], number>
+
+/** A step's status as the check reports it; one this version doesn't know counts as skipped. */
+export function checkStatus(status: unknown): CheckStepSummary['status'] {
+  return typeof status === 'string' && Object.hasOwn(statusRank, status) ? (status as CheckStepSummary['status']) : 'skip'
+}
+
 /**
  * A check run's steps as each item's outcome: an item fails if any of its steps failed, else passes if any passed or
  * warned (a warning passes, with its message), else is skipped. Items the run didn't report are skipped. Comparator
  * tests' step is left to its cases when the projection has some.
  */
-export function checkOutcomes(steps: readonly CheckStep[], items: readonly string[]): Map<string, CheckOutcome> {
-  const rank = {fail: 3, warn: 2, pass: 1, skip: 0} as const
-  const found = new Map<string, {status: keyof typeof rank; messages: string[]}>()
+export function checkOutcomes(steps: readonly CheckStepSummary[], items: readonly string[]): Map<string, CheckOutcome> {
+  const found = new Map<string, {status: CheckStepSummary['status']; messages: string[]}>()
   for (const step of steps) {
     const id = checkItem(step.id)
-    const status = (step.status in rank ? step.status : 'skip') as keyof typeof rank
+    const status = checkStatus(step.status)
     const entry = found.get(id) ?? {status, messages: []}
-    if (rank[status] > rank[entry.status]) entry.status = status
+    if (statusRank[status] > statusRank[entry.status]) entry.status = status
     if (step.message) {
       entry.messages.push(steps.filter(item => checkItem(item.id) === id).length > 1 ? `${step.title}: ${step.message}` : step.message)
     }

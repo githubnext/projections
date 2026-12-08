@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.Loader;
 
 namespace Projections.Dotnet;
 
@@ -174,20 +175,16 @@ internal static class Hosting
     /// </summary>
     private static object? RunEntryPoint(Assembly application, string[] args, bool building, TaskCompletionSource<object?> result)
     {
-        using var subscription = DiagnosticListener.AllListeners.Subscribe(new Observer<DiagnosticListener>(listener =>
+        using var subscription = HostingEvents(application, pair =>
         {
-            if (listener.Name != "Microsoft.Extensions.Hosting") return;
-            listener.Subscribe(new Observer<KeyValuePair<string, object?>>(pair =>
+            if (result.Task.IsCompleted || pair.Value is null) return;
+            if (building && pair.Key == "HostBuilding") Configure(pair.Value, HostBuilder, nameof(HostServices), result);
+            else if (!building && pair.Key == "HostBuilt")
             {
-                if (result.Task.IsCompleted || pair.Value is null) return;
-                if (building && pair.Key == "HostBuilding") Configure(pair.Value, HostBuilder, nameof(HostServices), result);
-                else if (!building && pair.Key == "HostBuilt")
-                {
-                    result.TrySetResult(pair.Value);
-                    throw Abort();
-                }
-            }));
-        }));
+                result.TrySetResult(pair.Value);
+                throw Abort();
+            }
+        });
         var thread = new Thread(() =>
         {
             try
@@ -206,6 +203,32 @@ internal static class Hosting
         thread.Start();
         return result.Task.GetAwaiter().GetResult();
     }
+
+    /// <summary>
+    /// Observes the application's "Microsoft.Extensions.Hosting" diagnostic events through the
+    /// System.Diagnostics.DiagnosticSource its own context loads, which is not the helper's when the application's
+    /// is newer than the runtime's (<see cref="HigherVersionWins"/>).
+    /// </summary>
+    private static IDisposable HostingEvents(Assembly application, Action<KeyValuePair<string, object?>> next)
+    {
+        var context = AssemblyLoadContext.GetLoadContext(application)!;
+        var listener = context.LoadFromAssemblyName(new AssemblyName(Constants.DiagnosticSourceAssembly))
+            .GetType(Constants.DiagnosticListenerType, throwOnError: true)!;
+        var name = listener.GetProperty(nameof(DiagnosticListener.Name))!;
+        var subscribe = listener.GetMethod(nameof(DiagnosticListener.Subscribe), [typeof(IObserver<KeyValuePair<string, object?>>)])!;
+        var events = new Observer<KeyValuePair<string, object?>>(next);
+        Action<object> found = value =>
+        {
+            if (name.GetValue(value) as string == Constants.HostingListener) Unwrapped(() => subscribe.Invoke(value, [events]));
+        };
+        var listeners = listener.GetProperty(nameof(DiagnosticListener.AllListeners))!.GetValue(null)!;
+        var observer = typeof(Hosting).GetMethod(nameof(Untyped), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(listener).Invoke(null, [found])!;
+        var observable = typeof(IObservable<>).MakeGenericType(listener);
+        return (IDisposable)Unwrapped(() => observable.GetMethod(nameof(IObservable<object>.Subscribe))!.Invoke(listeners, [observer]))!;
+    }
+
+    private static IObserver<T> Untyped<T>(Action<object> next) => new Observer<T>(value => next(value!));
 
     private sealed class Observer<T>(Action<T> next) : IObserver<T>
     {

@@ -2,7 +2,7 @@
 
 use super::objects::member;
 use super::values::relationship;
-use super::{Evaluator, Frame, MAX_DEPTH, Value, merge};
+use super::{Evaluator, Frame, MAX_DEPTH, NULL, Value, merge};
 use crate::kinds;
 use crate::parse::{Arg, Body, Expr, Parameter};
 
@@ -28,6 +28,8 @@ impl Evaluator<'_, '_> {
             Expr::Index { target, key } => self.index(target, key),
             Expr::Name(name) => match self.find(name) {
                 Some(value) => value,
+                // The literal: `null` can't name a variable, and `@null`, which can, is found above without its `@`.
+                None if name == NULL => Value::Null,
                 None => self.constant(expr),
             },
             Expr::Member { target, name } => match self.eval(target) {
@@ -127,6 +129,12 @@ impl Evaluator<'_, '_> {
 
     /// A call on `receiver`: a helper the file declares, an integration method, or each of the resources a condition
     /// chooses between.
+    ///
+    /// Null receivers: a call on `null` is made on nothing, so it adds, relates and leaves unresolved nothing, and a
+    /// receiver that may be `null` (a helper that returns it under a condition) is called on its other alternatives
+    /// only. That is what `?.` does, and `.` reads the same way (see `parse::member_access`): on `null` it would throw
+    /// rather than make the call. So `connector?.WithParentRelationship(group)` draws the parent edge, conditionally,
+    /// and lists nothing unresolved.
     fn dispatch(&mut self, receiver: Value, call: &Call<'_>, values: &[Value]) -> Value {
         let Call {
             target,
@@ -160,6 +168,7 @@ impl Evaluator<'_, '_> {
                 }
                 Value::Unknown
             }
+            Value::Null => Value::Null,
             Value::Str(_) | Value::Object(_) | Value::Enum(..) => Value::Unknown,
             Value::Part(..) | Value::Unknown => {
                 if relationship(name).is_some() {

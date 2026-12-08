@@ -25,7 +25,7 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
 
 /**
  * The Inspector's built-in checks (neutral endpoints, still holds, per-step
- * highlighting scope, affordances, a host-drawn legend, no overflow at phone width,
+ * highlighting scope, affordances, a host-drawn legend, no overflow at phone, gallery and desktop widths,
  * the selection round trip, and colors, type and spacing from the theme) for every
  * built-in renderer scenario, the `stress` ones included. They size their own frames, so each scenario's run
  * is once, in desktop Chromium. They are the suite's longest tests, so each

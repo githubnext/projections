@@ -60,10 +60,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     ...options.capabilities,
     ...(options.controls ? {controls: [...options.controls]} : {}),
   }
+  // Whether the paint gate holds the acknowledgement now (`usePaintAcknowledgement`), which the client asks after a resize.
+  const holdingRef = useRef<() => boolean>(() => false)
   const renderer = useRenderer({
     capabilities,
     ...(options.accepts ? {accepts: options.accepts} : {}),
     acknowledge: false,
+    // Acknowledged again after a resize only while nothing holds the acknowledgement: what the resize lays out again
+    // acknowledges as it releases it.
+    acknowledgeResizes: () => !holdingRef.current(),
     onAction: id => {
       for (const listener of listeners.current) listener(id)
     },
@@ -76,7 +81,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }, [])
   const {client, init, selection, selectionVersion} = renderer
   const {controls, declareControls, setControl} = useDeclaredControls(client, options.controls, renderer.options)
-  const hold = usePaintAcknowledgement(client, init, renderer.progress)
+  const hold = usePaintAcknowledgement(client, init, renderer.progress, holdingRef)
   const root = useRef<HTMLDivElement>(null)
   const {filling, fill} = useFrameFillReport(client, root)
   const reportAspect = useAspectReport(client)

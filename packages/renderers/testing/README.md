@@ -87,6 +87,11 @@ Build the bundle before the tests. The checks:
   Skipped when it sends none.
 - `phone-overflow`: At 390 px the document never scrolls sideways (at progress
   0, 0.5 and 1).
+- `stage-overflow`: At 1280 px (a desktop window) and 748 px (a gallery's stage
+  beside its list of examples) the document never scrolls sideways, in the diff
+  and at progress 0, 0.5 and 1 (a renderer without an animation in its held
+  Before and After panes). A view wider than its frame opens fitted or pans in
+  its own scrolling region. `stageWidths` in the check options sets the widths.
 - `selection`: Clicking an entity reports it; the host's selection is shown and
   can be cleared. An entity element that is its own action
   (`data-projections-action`, such as a fold) is passed by.
@@ -345,7 +350,8 @@ Checks follow the comparison modes the renderer declares
 static comparison, with no endpoints), `pane-marks` with `side-by-side` or
 `swipe`, and the `diff-*` checks only with `diff`. `affordances`, `rings`,
 `legend`, `summary` and `selection` present a comparison in the renderer's
-default (first) mode; `phone-overflow` checks every declared mode.
+default (first) mode; `phone-overflow` and `stage-overflow` check every declared
+mode.
 
 Entities are elements with `data-entity-id`; emphasis is measured by comparing
 painted styles, so the checks need no knowledge of your class names. A check

@@ -98,26 +98,29 @@ adopted instead.
   `unknown`, `partial` or `failed` when it isn't judged) comes from how many
   swept changes it changed on, and two kinds of change count for less. A change
   a bot made (`[bot]` accounts, Renovate, Dependabot, release-notes and
-  changeset bots, listed in `packages/cli/src/sweep/bots.rs`) counts a quarter
-  as much. Its author decides: a commit's author or committer, or for a merge
-  commit the merged pull request's author. A bump says little about the work a
-  repository's people do, but it can still reshape a dependency graph, so it
-  counts for something. A quarter keeps a run of bumps (7 of 20 changes on a
-  busy repository) from deciding the signal. A change that only moved versions
-  (`versionOnly`) doesn't count at all, but only in projections whose
-  definitions name their version attributes (`presentation.versionAttributes`),
-  and only in those attributes. Explore writes the field into the built-in
-  dependency and GitHub Actions templates, and a custom projection can opt in.
-  The definition says it, not the renderer, because only the extractor's author
-  knows which attributes are just versions. In a dependency graph, a lockfile
-  update that only added, removed or moved transitive packages is version-only,
-  while a direct dependency or workspace member added or removed is not. In a
-  projection without the field, such as a custom one whose items carry release
-  versions, versions are what it shows and always count. Neither rule changes an
-  extraction, a comparison or a picture, only the ranking. Both apply only to
-  judged changes: one that added or removed what a projection describes, or
-  lacked it on both sides (its `presence`), isn't judged at all, so it is
-  neither weighted as a bot's nor `versionOnly`.
+  changeset bots, listed in `packages/cli/src/sweep/bots/authors.rs`) counts a
+  quarter as much. A merge commit of a bot's branch (`dependabot/…`,
+  `renovate/…`, as its subject names it, listed in
+  `packages/cli/src/sweep/bots/branches.rs`) is a bot change even when a
+  maintainer updated the branch. Otherwise its author decides: a commit's author
+  or committer, or for a merge commit the merged pull request's author. A bump
+  says little about the work a repository's people do, but it can still reshape
+  a dependency graph, so it counts for something. A quarter keeps a run of bumps
+  (7 of 20 changes on a busy repository) from deciding the signal. A change that
+  only moved versions (`versionOnly`) doesn't count at all, but only in
+  projections whose definitions name their version attributes
+  (`presentation.versionAttributes`), and only in those attributes. Explore
+  writes the field into the built-in dependency and GitHub Actions templates,
+  and a custom projection can opt in. The definition says it, not the renderer,
+  because only the extractor's author knows which attributes are just versions.
+  In a dependency graph, a lockfile update that only added, removed or moved
+  transitive packages is version-only, while a direct dependency or workspace
+  member added or removed is not. In a projection without the field, such as a
+  custom one whose items carry release versions, versions are what it shows and
+  always count. Neither rule changes an extraction, a comparison or a picture,
+  only the ranking. Both apply only to judged changes: one that added or removed
+  what a projection describes, or lacked it on both sides (its `presence`),
+  isn't judged at all, so it is neither weighted as a bot's nor `versionOnly`.
 - **One definition.** Every revision is extracted with the working tree's
   definition (matching `compare --definition-revision working-tree`), so a sweep
   evaluates the projection you are tuning rather than whatever older definition

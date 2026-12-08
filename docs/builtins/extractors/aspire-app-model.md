@@ -140,6 +140,11 @@ conditional `return`, are marked `data.conditional`, as are relationships only
 made there. A variable assigned under a condition, a conditional expression
 (`a ? b : c`) or a helper that returns different resources on different paths
 may be any of them: a reference to it is a conditional relationship to each.
+Calls chained with `?.` are read as `.` is. When one of those alternatives is
+`null` (a helper that returns `null` when its feature is off), a call on it,
+such as `connector?.WithParentRelationship(services)`, is made on the others
+only: their relationships are drawn, conditionally, and nothing is listed as
+unresolved for the `null`.
 
 Names can come from catalogs the AppHost's project declares, and calls from
 lambdas. An enum's members are known (`Service.Api`), and so is

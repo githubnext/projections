@@ -58,6 +58,40 @@ export const ClippySchema = Closed({
   ),
 })
 
+const Glob = Type.String({minLength: 1, description: 'A repository-relative glob: `*` within a path segment, `**` across them.'})
+const Percent = Type.Number({minimum: 0, maximum: 100})
+
+/** `.cargo/coverage.json`: the Rust coverage gates and their thresholds (tools/scripts/rust-coverage.mjs). */
+export const CoverageGatesSchema = Closed({
+  description: Text,
+  gates: Type.Array(
+    Closed({
+      name: Type.String({pattern: '^[a-z][a-z0-9-]*$', description: 'What `npm run test:rust:coverage -- <name>` runs.'}),
+      description: Text,
+      packages: Type.Array(Type.String({pattern: '^[a-z][a-z0-9_-]*$'}), {
+        minItems: 1,
+        description: 'The Cargo packages whose tests run (`cargo llvm-cov -p`).',
+      }),
+      args: Type.Array(Type.String({minLength: 1}), {description: "cargo llvm-cov's other arguments; after `--`, the tests'."}),
+      watch: Type.Optional(
+        Type.Array(Glob, {
+          minItems: 1,
+          description: 'The files whose change runs the gate in CI; without it, a change that reaches one of its packages does.',
+        }),
+      ),
+      thresholds: Type.Array(
+        Closed({
+          paths: Type.Array(Glob, {minItems: 1, description: 'The files whose coverage is summed.'}),
+          lines: Percent,
+          regions: Percent,
+        }),
+        {minItems: 1},
+      ),
+    }),
+    {minItems: 1},
+  ),
+})
+
 /** `packages/engine/verified/verus.toml`: the Verus release that proves the verified crate (scripts/verify.mjs). */
 export const VerusSchema = Closed({
   release: Type.String({pattern: '^[0-9][0-9A-Za-z.]*$', description: "Verus's release name, such as `0.2026.11.02.8bf68ee`."}),

@@ -148,6 +148,51 @@ fn a_change_that_added_or_removed_the_subject_is_highlighted_last() {
 }
 
 #[test]
+fn a_projection_without_bookmarks_says_why_and_never_calls_a_failure_no_change() {
+    let changes: Vec<_> = ["a", "b", "c", "d"].iter().map(|after| change(after, Some(7))).collect();
+    let cell = |after: &str, status: &str| json!({"projection": "p", "before": format!("{after}0"), "after": after, "status": status});
+    let failed = |after: &str| {
+        let mut cell = cell(after, "failed");
+        cell["reason"] = json!("A compatible .NET SDK was not found");
+        cell
+    };
+    let span = "the 4 changes sampled";
+    let note = |cells: &[Value]| {
+        let found = highlights("p", &changes, cells, 3);
+        bookmarks::unbookmarked("p", span, changes.len(), &cells.iter().collect::<Vec<_>>(), &found)
+    };
+    // Some failed, the rest unchanged: the failures are counted, with their reason, not called no change.
+    assert_eq!(
+        note(&[failed("a"), failed("b"), cell("c", "unchanged"), cell("d", "unchanged")]).as_deref(),
+        Some(
+            "p has no bookmarks: it failed on 2 of the 4 changes sampled (A compatible .NET SDK was not found), and showed no change on the other 2"
+        )
+    );
+    // Every one failed.
+    assert_eq!(
+        note(&[failed("a"), failed("b"), failed("c"), failed("d")]).as_deref(),
+        Some("p has no bookmarks: it failed on every one of the 4 changes sampled: A compatible .NET SDK was not found")
+    );
+    // A failure outranks a version bump on the rest.
+    let mut bump = cell("c", "changed");
+    bump["versionOnly"] = json!(true);
+    assert!(note(&[failed("a"), bump.clone()]).unwrap().contains("it failed on 1 of"));
+    // None failed: only versions moved, or nothing did.
+    assert_eq!(
+        note(&[cell("a", "unchanged"), bump]).as_deref(),
+        Some("p only moved versions in the last 4 changes (a dependency or action bump), so nothing was bookmarked")
+    );
+    assert_eq!(
+        note(&[cell("a", "unchanged"), cell("b", "unchanged")]).as_deref(),
+        Some("p showed no change in the 4 changes sampled, so nothing was bookmarked")
+    );
+    // With bookmarks, nothing to say.
+    let mut changed = cell("b", "changed");
+    changed["changes"] = json!(3);
+    assert_eq!(note(&[failed("a"), changed]), None);
+}
+
+#[test]
 fn highlights_pass_over_changes_too_large_to_read() {
     let changes: Vec<_> = ["a", "b", "c", "d", "e"].iter().map(|after| change(after, None)).collect();
     let cell = |after: &str, changes: u64, steps: u64, items: u64| {

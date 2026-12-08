@@ -1,0 +1,16 @@
+# cargo-mutants configuration for the CLI's structural verification: the text
+# of a verification and an enforcement (`verification.rs`). Recording
+# (`enforce --record`) is the rules comparator's, in .cargo/mutants.toml.
+# Policy as in .cargo/mutants.toml (packages/engine/TESTING.md). Run it with
+# `npm run test:rust:mutants -- --config .cargo/mutants-cli.toml`.
+
+examine_globs = ["packages/cli/src/verification.rs"]
+
+# Only the CLI library's unit tests of the module: the rest of the CLI's suites
+# take far longer and need built assets, and tests/enforce.rs, which runs
+# `projections enforce`, needs the embedded rules module. `--lib` goes to every
+# cargo invocation, so each mutant builds the library's tests alone.
+additional_cargo_args = ["--lib"]
+additional_cargo_test_args = ["--", "verification::"]
+
+exclude_re = []

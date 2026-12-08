@@ -16,7 +16,7 @@ import {
 import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, replay, selectMessage} from './frame/replay.js'
-import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} from './frame/element.js'
+import {fillStyle, frameElement, frameUrl, nonce, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
@@ -77,6 +77,7 @@ export class RendererFrame {
   private readonly flow: ProgressFlow
   private readonly lifecycle: FrameLifecycle
   private readonly resize: ResizeObserver | undefined
+  private readonly sized: ResizeObserver | undefined
   private readonly url: URL
   private readonly opened: OpenedDocument
   private readonly builtinDocuments: RendererDocuments | undefined
@@ -107,6 +108,7 @@ export class RendererFrame {
     options.container.append(iframe)
     if (this.opened.first) this.open()
     this.resize = observeViewport(iframe, this.view, viewport => this.send({type: 'viewport', ...viewport}))
+    this.sized = observeFrameSize(iframe, size => this.onEvent({type: 'resized', size}))
   }
 
   get status(): RendererFrameStatus {
@@ -226,6 +228,7 @@ export class RendererFrame {
     this.view.removeEventListener('message', this.received)
     this.flow.dispose()
     this.resize?.disconnect()
+    this.sized?.disconnect()
     this.iframe.remove()
   }
 
@@ -269,7 +272,7 @@ export class RendererFrame {
       case 'rendered':
         this.renderedProgress = message.progress
         this.flow.acknowledged(message.progress)
-        this.onEvent({type: 'rendered', progress: message.progress})
+        this.onEvent({type: 'rendered', progress: message.progress, ...(message.size ? {size: message.size} : {})})
         this.lifecycle.reveal()
         return
       case 'height': {

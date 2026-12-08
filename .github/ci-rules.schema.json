@@ -216,7 +216,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates `npm run test:rust:coverage` measures; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
+                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
               },
               "minItems": 1
             },
@@ -272,7 +272,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates `npm run test:rust:coverage` measures; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
+                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
               }
             }
           },
@@ -568,8 +568,16 @@
                   ],
                   "properties": {
                     "facts": {
-                      "type": "string",
-                      "const": "mutants"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "mutants"
+                        },
+                        {
+                          "type": "string",
+                          "const": "coverage"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -578,7 +586,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "A changed file's path matches, whatever its class; {\"facts\": \"mutants\"}: The files .cargo/mutants.toml examines (examine_globs, without exclude_globs)"
+          "description": "A changed file's path matches, whatever its class; {\"facts\": \"mutants\"}: The files the cargo-mutants configurations (.cargo/mutants*.toml) examine (examine_globs, without exclude_globs); {\"facts\": \"coverage\"}: The files whose change runs a coverage gate (`watch` in .cargo/coverage.json)"
         },
         {
           "type": "object",

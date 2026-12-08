@@ -33,10 +33,10 @@ export interface FrameState {
  */
 export function initMessage(init: InitPayload, capabilities: RendererCapabilities | undefined, generation: number): HostMessage {
   if (init.mode !== 'comparison' || capabilities?.context || !init.comparison.changes.some(change => change.context)) {
-    return {type: 'init', generation, ...init}
+    return {type: 'init', generation, paintSize: true, ...init}
   }
   const changes = init.comparison.changes.map(({context: _context, ...change}) => change)
-  return {type: 'init', generation, ...init, comparison: {...init.comparison, changes}}
+  return {type: 'init', generation, paintSize: true, ...init, comparison: {...init.comparison, changes}}
 }
 
 /**

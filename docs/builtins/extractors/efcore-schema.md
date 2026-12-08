@@ -38,8 +38,11 @@ For Django use [`django-schema`](django-schema.md), and for Prisma use
 
 The extractor builds your project with the repository's own .NET SDK (8.0.100 or
 newer) and loads the application's EF Core version via reflection, so it works
-with whichever EF Core version you reference. It discovers your `DbContext` in
-the same order `dotnet ef` does:
+with whichever EF Core version you reference. A project that restores
+client-side libraries with LibMan (`Microsoft.Web.LibraryManager.Build`)
+downloads them from a CDN as it builds, so `projections explore` lists it with a
+`network` need. It discovers your `DbContext` in the same order `dotnet ef`
+does:
 
 1. An `IDesignTimeDbContextFactory<TContext>` in the application or a referenced
    project (without building a host).

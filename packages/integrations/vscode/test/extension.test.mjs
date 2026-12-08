@@ -463,8 +463,8 @@ test('Adopt previews are validated, and refusals explain themselves', () => {
     written: false,
   }
   assert.equal(parseWrite(preview), preview)
-  assert.throws(() => parseWrite({...preview, files: [{path: 1}]}), /invalid preview/u)
-  assert.throws(() => parseWrite(null), /invalid preview/u)
+  assert.throws(() => parseWrite({...preview, files: [{path: 1}]}), /POST \/api\/adopt is invalid at \/files\/0\/path/u)
+  assert.throws(() => parseWrite(null), /POST \/api\/adopt is invalid at its root/u)
   assert.equal(refusal({status: 403, body: {diagnostics: [{message: 'Writing needs --trust'}]}}), 'Writing needs --trust (403)')
   assert.equal(refusal({status: 409, body: 'changed'}), 'changed (409)')
 })

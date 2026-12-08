@@ -1,0 +1,54 @@
+{
+  "description": "The Rust coverage gates `npm run test:rust:coverage` enforces (tools/scripts/rust-coverage.mjs; policy in packages/engine/TESTING.md). Each gate runs its own packages' tests and holds each threshold's files, summed, to its line and region percentages. CI runs a gate when a change reaches one of its packages or, with `watch`, changes a file it names.",
+  "gates": [
+    {
+      "name": "engine",
+      "description": "The core Engine and the default comparator",
+      "packages": ["projections-engine", "projections-comparator-default"],
+      "args": ["--", "--skip", "module_has_zero_imports_and_the_comparator_abi_exports"],
+      "thresholds": [
+        {
+          "paths": ["packages/engine/src/**", "packages/comparators/default/src/**"],
+          "lines": 98,
+          "regions": 98
+        }
+      ]
+    },
+    {
+      "name": "rules",
+      "description": "The rules comparator, with the editor's `editing` feature; its Wasm module tests build and run rules.wasm, which native coverage can't see",
+      "packages": ["projections-comparator-rules"],
+      "args": [
+        "--all-features",
+        "--",
+        "--skip",
+        "the_module_runs_the_rules_in_the_sandbox",
+        "--skip",
+        "rules_stay_within_their_sandboxed_regression_ceilings",
+        "--skip",
+        "structural_rules_run_in_the_sandbox"
+      ],
+      "thresholds": [
+        {
+          "paths": ["packages/comparators/rules/src/**"],
+          "lines": 98.5,
+          "regions": 97.5
+        }
+      ]
+    },
+    {
+      "name": "structural-verification",
+      "description": "The CLI's structural verification text, by the CLI library's unit tests of it; recording is the rules comparator's",
+      "packages": ["projections-cli"],
+      "args": ["--lib", "--", "verification::"],
+      "watch": ["packages/cli/src/verification.rs", "packages/cli/src/verification/**"],
+      "thresholds": [
+        {
+          "paths": ["packages/cli/src/verification.rs"],
+          "lines": 100,
+          "regions": 100
+        }
+      ]
+    }
+  ]
+}

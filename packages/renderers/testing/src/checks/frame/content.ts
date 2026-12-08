@@ -1,9 +1,12 @@
 // The checks of what a renderer draws in its frame: legend, overflow, relationships, content top and identifiers.
-import type {ContentTop, IdentifierMeasurement, OverflowMeasurement} from '../../types.js'
+import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ContentTop, IdentifierMeasurement, OverflowMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, progressModes, primaryMode, limit, label, type Checks} from '../support.js'
 
-export const contentChecks: Pick<Checks, 'legend' | 'phone-overflow' | 'relationships' | 'content-top' | 'identifiers'> = {
+type ContentCheck = 'legend' | 'phone-overflow' | 'stage-overflow' | 'relationships' | 'content-top' | 'identifiers'
+
+export const contentChecks: Pick<Checks, ContentCheck> = {
   async legend(driver, subject, {modes}) {
     const mode = primaryMode(subject, modes)
     // A renderer presented as a diff has no progress to scrub.
@@ -34,34 +37,12 @@ export const contentChecks: Pick<Checks, 'legend' | 'phone-overflow' | 'relation
   },
 
   async 'phone-overflow'(driver, subject, {phoneWidth, modes}) {
+    return overflowAt(driver, subject, modes, phoneWidth)
+  },
+
+  async 'stage-overflow'(driver, subject, {stageWidths, modes}) {
     const failures: string[] = []
-    const measure = async (where: string) => {
-      await driver.measure('settle')
-      const overflow = await driver.measure<OverflowMeasurement>('overflow')
-      if (overflow.scrollWidth > overflow.clientWidth + 1) {
-        failures.push(
-          `At ${where} and ${phoneWidth}px, the document is ${overflow.scrollWidth}px wide for a ${overflow.clientWidth}px viewport${overflow.offenders.length ? `: ${overflow.offenders.join(', ')}` : ''}.`,
-        )
-      }
-    }
-    if (subject.mode === 'comparison' && modes.includes('diff')) {
-      await driver.load(subject, {progress: 1, width: phoneWidth, comparisonMode: 'diff'})
-      await measure('the diff')
-    }
-    const progresses =
-      subject.mode !== 'comparison'
-        ? [1]
-        : modes.includes('animated')
-          ? [0, 0.5, 1]
-          : modes.some(mode => progressModes.includes(mode))
-            ? [0, 1]
-            : []
-    if (!progresses.length) return failures
-    await driver.load(subject, {progress: progresses[0]!, width: phoneWidth})
-    for (const progress of progresses) {
-      await driver.seek(progress)
-      await measure(label(progress))
-    }
+    for (const width of stageWidths) failures.push(...(await overflowAt(driver, subject, modes, width, {panes: true})))
     return failures
   },
 
@@ -126,4 +107,64 @@ async function identifiersAt(driver: CheckDriver, where: string): Promise<{count
   await driver.measure('settle')
   const measured = await driver.measure<IdentifierMeasurement>('identifiers')
   return {count: measured.count, failures: measured.proportional.map(item => `${where}: ${item}, not a monospace font.`)}
+}
+
+/**
+ * Where the renderer document scrolls sideways in a frame `width` px wide: in the diff, when declared, and at the
+ * start, middle and end of the animation (the endpoints of a two-pane mode; once for an extraction). With `panes`, a
+ * renderer without an animation is measured in its held Before and After panes, highlighted as a host holds them.
+ */
+async function overflowAt(
+  driver: CheckDriver,
+  subject: StageSubject,
+  modes: readonly ComparisonMode[],
+  width: number,
+  {panes = false}: {panes?: boolean} = {},
+): Promise<string[]> {
+  const failures: string[] = []
+  const measure = async (where: string) => {
+    await driver.measure('settle')
+    const overflow = await driver.measure<OverflowMeasurement>('overflow')
+    if (overflow.scrollWidth > overflow.clientWidth + 1) {
+      failures.push(
+        `At ${where} and ${width}px, the document is ${overflow.scrollWidth}px wide for a ${overflow.clientWidth}px viewport${overflow.offenders.length ? `: ${overflow.offenders.join(', ')}` : ''}.`,
+      )
+    }
+  }
+  if (subject.mode === 'comparison' && modes.includes('diff')) {
+    await driver.load(subject, {progress: 1, width, comparisonMode: 'diff'})
+    await measure('the diff')
+  }
+  const paned = panes && subject.mode === 'comparison' && !modes.includes('animated') ? heldPaneMode(modes) : undefined
+  if (paned) {
+    for (const [pane, progress] of [
+      ['before', 0],
+      ['after', 1],
+    ] as const) {
+      await driver.load(subject, {progress, width, comparisonMode: paned, pane, highlighting: 1})
+      await measure(`the held ${pane === 'before' ? 'Before' : 'After'} pane`)
+    }
+    return failures
+  }
+  const progresses = overflowProgresses(subject, modes)
+  if (!progresses.length) return failures
+  await driver.load(subject, {progress: progresses[0]!, width})
+  for (const progress of progresses) {
+    await driver.seek(progress)
+    await measure(label(progress))
+  }
+  return failures
+}
+
+/** The progresses a frame is measured at: the animation's start, middle and end, or a two-pane mode's endpoints. */
+function overflowProgresses(subject: StageSubject, modes: readonly ComparisonMode[]): number[] {
+  if (subject.mode !== 'comparison') return [1]
+  if (modes.includes('animated')) return [0, 0.5, 1]
+  if (modes.some(mode => progressModes.includes(mode))) return [0, 1]
+  return []
+}
+
+/** The declared mode that holds Before and After as panes, if any: side by side, else swipe. */
+function heldPaneMode(modes: readonly ComparisonMode[]): ComparisonMode | undefined {
+  return modes.find(mode => mode === 'side-by-side' || mode === 'swipe')
 }

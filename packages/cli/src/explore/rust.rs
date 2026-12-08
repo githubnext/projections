@@ -1,7 +1,8 @@
-//! `rust-public-api` proposals. A root `Cargo.toml` that is a package gets the extractor's one proposal, which documents
-//! it. Otherwise (a virtual workspace manifest, or crates in subdirectories) `cargo rustdoc` needs a package, so each
-//! library crate is proposed on its own with `inputs.package` (and its workspace's manifest), those the most other
-//! crates depend on first, at most [`MOST`] of them: each runs `cargo rustdoc` on every revision a sweep tries.
+//! `rust-public-api` proposals. A root `Cargo.toml` that is a library package gets the extractor's one proposal, which
+//! documents it ([`documented_at_root`]). Otherwise (a virtual workspace manifest, a binary-only root package, or crates
+//! in subdirectories) `cargo rustdoc` needs a library package, so each library crate is proposed on its own with
+//! `inputs.package` (and its workspace's manifest), those the most other crates depend on first, at most [`MOST`] of
+//! them: each runs `cargo rustdoc` on every revision a sweep tries. Without a library crate, nothing is proposed.
 
 use serde_json::{Value, json};
 use std::path::Path;
@@ -105,7 +106,7 @@ fn read(path: &str, text: &str, files: &[String]) -> Manifest {
 }
 
 /// The proposals for `files` (paths relative to the project at `root`); `None` for another extractor, or when the root
-/// `Cargo.toml` is a package, which the extractor's own proposal documents.
+/// `Cargo.toml` is a library package, which the extractor's own proposal documents.
 pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], authored: &[&Value]) -> Option<Vec<Value>> {
     if descriptor["id"] != EXTRACTOR {
         return None;
@@ -116,10 +117,7 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
         .filter(|file| file.rsplit('/').next() == Some("Cargo.toml"))
         .filter_map(|file| Some(read(file, &std::fs::read_to_string(project.join(file)).ok()?, files)))
         .collect();
-    if manifests
-        .iter()
-        .any(|manifest| manifest.path == "Cargo.toml" && manifest.package.is_some())
-    {
+    if documented_at_root(&manifests) {
         return None;
     }
     let crates: Vec<&Manifest> = manifests
@@ -176,6 +174,16 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
             })
             .collect(),
     )
+}
+
+/// The rule for when the extractor's own proposal, which runs `cargo rustdoc` on the root manifest without a package,
+/// documents the project instead of one proposal per crate: when the root `Cargo.toml` is a package with a library.
+/// `cargo rustdoc` documents only a library, so a binary-only root package (ripgrep's) fails at every revision with
+/// "no library targets found"; its workspace's library crates are proposed instead.
+fn documented_at_root(manifests: &[Manifest]) -> bool {
+    manifests
+        .iter()
+        .any(|manifest| manifest.path == "Cargo.toml" && manifest.package.is_some() && manifest.library)
 }
 
 /// Sets the inputs of the `rust-public-api` `definition` (the extractor `id`) for the root package of the project at
@@ -329,8 +337,80 @@ mod tests {
             found[2]["definition"]["inputs"],
             json!({"toolchain": "nightly", "package": "acme-standalone", "manifestPath": "crates/standalone/Cargo.toml"})
         );
-        // A root package keeps the extractor's own proposal.
-        write("Cargo.toml", "[package]\nname = \"acme\"\n[workspace]\n");
+        // A root library package keeps the extractor's own proposal.
+        write("Cargo.toml", "[package]\nname = \"acme\"\n[lib]\n[workspace]\n");
+        assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());
+    }
+
+    #[test]
+    fn only_a_root_library_package_is_documented_at_the_root() {
+        let manifest = |path: &str, package: Option<&str>, library: bool| Manifest {
+            path: path.to_owned(),
+            package: package.map(str::to_owned),
+            library,
+            ..Manifest::default()
+        };
+        assert!(documented_at_root(&[manifest("Cargo.toml", Some("acme"), true)]));
+        // A binary-only root package, a virtual workspace, or a library only in a subdirectory.
+        assert!(!documented_at_root(&[manifest("Cargo.toml", Some("ripgrep"), false)]));
+        assert!(!documented_at_root(&[manifest("Cargo.toml", None, false)]));
+        assert!(!documented_at_root(&[manifest("crates/a/Cargo.toml", Some("a"), true)]));
+    }
+
+    #[test]
+    fn a_root_package_without_a_library_proposes_its_workspace_crates_instead() {
+        // As ripgrep: the root package is a binary (`[[bin]]`, no `src/lib.rs`), which `cargo rustdoc` can't document,
+        // and its workspace's crates are the libraries.
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "Cargo.toml",
+            "[package]\nname = \"ripgrep\"\n\n[[bin]]\nname = \"rg\"\npath = \"crates/core/main.rs\"\n\n[workspace]\nmembers = [\"crates/*\"]\n\n[dependencies]\ngrep = { path = \"crates/grep\" }\n",
+        );
+        write("crates/core/main.rs", "");
+        write(
+            "crates/grep/Cargo.toml",
+            "[package]\nname = \"grep\"\n[dependencies]\ngrep-searcher = { path = \"../searcher\" }\n",
+        );
+        write("crates/grep/src/lib.rs", "");
+        write("crates/searcher/Cargo.toml", "[package]\nname = \"grep-searcher\"\n");
+        write("crates/searcher/src/lib.rs", "");
+        let mut files: Vec<String> = [
+            "Cargo.toml",
+            "crates/core/main.rs",
+            "crates/grep/Cargo.toml",
+            "crates/grep/src/lib.rs",
+            "crates/searcher/Cargo.toml",
+            "crates/searcher/src/lib.rs",
+        ]
+        .map(str::to_owned)
+        .into();
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let found = candidates(root.path(), &descriptor, &files, &[]).unwrap();
+        let inputs: Vec<&Value> = found.iter().map(|candidate| &candidate["definition"]["inputs"]).collect();
+        assert_eq!(
+            inputs,
+            [
+                &json!({"toolchain": "nightly", "package": "grep"}),
+                &json!({"toolchain": "nightly", "package": "grep-searcher"}),
+            ]
+        );
+        // A binary alone has no library to document: nothing is proposed.
+        files.retain(|file| !file.starts_with("crates/grep") && !file.starts_with("crates/searcher"));
+        assert_eq!(candidates(root.path(), &descriptor, &files, &[]), Some(Vec::new()));
+        // A root package with a library keeps the extractor's own proposal.
+        write("src/lib.rs", "");
+        files.push("src/lib.rs".to_owned());
         assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());
     }
 

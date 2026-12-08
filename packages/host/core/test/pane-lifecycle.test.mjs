@@ -10,6 +10,9 @@ const events = [
   {type: 'revealed'},
   {type: 'failed', message: 'timed out'},
   {type: 'rendered', progress: 1, init: first},
+  {type: 'rendered', progress: 1, init: first, size: {width: 800, height: 600}},
+  {type: 'resized', size: {width: 800, height: 600}},
+  {type: 'resized', size: {width: 800, height: 300}},
   {type: 'controls', controls: []},
   {type: 'steps', ends: [0.5], slots: 3},
   {type: 'aspect', ratio: 2},
@@ -38,6 +41,10 @@ test('a pane is loading until revealed, fails for good, and starts over only wit
       'a pane keeps at most five errors': state => state.reports.rendererErrors.length <= 5,
       'a painted progress names its document': state =>
         (state.reports.rendered === undefined) === (state.reports.renderedInit === undefined),
+      'a painted size belongs to a painted progress': state =>
+        state.reports.renderedSize === undefined || state.reports.rendered !== undefined,
+      'only a painted size can be outdated by a resize': state =>
+        !state.reports.resizedSincePaint || state.reports.renderedSize !== undefined,
     },
     transitions: {
       'a failed pane leaves failed only for a new bundle': ({from, event, to}) =>
@@ -96,4 +103,36 @@ test('a report repeating what the pane knows, in a new copy, keeps its state', (
   assert.equal(repeated, reported)
   // The same progress painted for another document is news.
   assert.notEqual(send(reported, {type: 'rendered', progress: 1, init: {...first}}), reported)
+})
+
+test("the pane knows its frame's size and the size its renderer's last paint was made at, which a new document forgets", () => {
+  const send = (state, ...sent) => sent.reduce((current, event) => paneLifecycle.transition(current, event).state, state)
+  const small = {width: 800, height: 200}
+  const grown = {width: 800, height: 4000}
+  const painted = send(loadingLifecycle, {type: 'ready', capabilities}, {type: 'rendered', progress: 1, init: first, size: small})
+  const resized = send(painted, {type: 'resized', size: grown})
+  assert.deepEqual([paneStateOf(resized).renderedSize, paneStateOf(resized).frameSize], [small, grown])
+  assert.deepEqual(paneStateOf(send(resized, {type: 'rendered', progress: 1, init: first, size: grown})).renderedSize, grown)
+  // An acknowledgement that names no size says nothing of the size the last one named.
+  assert.equal(paneStateOf(send(resized, {type: 'rendered', progress: 1, init: first})).renderedSize, undefined)
+  assert.equal(paneStateOf(send(resized, {type: 'reinit'})).renderedSize, undefined)
+  assert.deepEqual(paneStateOf(send(resized, {type: 'reinit'})).frameSize, grown)
+})
+
+test('a frame resized away from the size it was painted at and back is not painted at that size until acknowledged again', () => {
+  const send = (state, ...sent) => sent.reduce((current, event) => paneLifecycle.transition(current, event).state, state)
+  const tall = {width: 800, height: 4000}
+  const short = {width: 800, height: 320}
+  const painted = send(
+    loadingLifecycle,
+    {type: 'ready', capabilities},
+    {type: 'resized', size: tall},
+    {type: 'rendered', progress: 1, init: first, size: tall},
+  )
+  const back = send(painted, {type: 'resized', size: short}, {type: 'resized', size: tall})
+  assert.equal(paneStateOf(back).resizedSincePaint, true)
+  assert.equal(paneStateOf(send(back, {type: 'rendered', progress: 1, init: first, size: tall})).resizedSincePaint, undefined)
+  // An acknowledgement that overtakes the host's notice of the resize it was painted at isn't outdated by that notice.
+  const overtaken = send(painted, {type: 'rendered', progress: 1, init: first, size: short}, {type: 'resized', size: short})
+  assert.equal(paneStateOf(overtaken).resizedSincePaint, undefined)
 })

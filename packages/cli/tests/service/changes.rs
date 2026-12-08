@@ -55,12 +55,23 @@ async fn working_tree_changes_name_the_projection_parts_that_changed() {
         .request("GET", "/api/definitions?ref=working-tree", fixture.auth(), b"")
         .await
         .json();
+    conforms("definitions", &definitions);
     assert!(definitions.get("setup").is_none());
+    // A definition file that doesn't load is listed with where and why, beside the ones that do.
+    fs::write(repo.join(".projections/broken.json"), r#"{"id": "broken", "extractor": 7}"#).unwrap();
+    let definitions = fixture
+        .request("GET", "/api/definitions?ref=working-tree", fixture.auth(), b"")
+        .await
+        .json();
+    conforms("definitions", &definitions);
+    assert_eq!(definitions["invalid"][0]["path"], ".projections/broken.json");
+    fs::remove_file(repo.join(".projections/broken.json")).unwrap();
     fs::remove_file(repo.join(".projections/example.json")).unwrap();
     let definitions = fixture
         .request("GET", "/api/definitions?ref=working-tree", fixture.auth(), b"")
         .await
         .json();
+    conforms("definitions", &definitions);
     assert_eq!(definitions["setup"]["command"], "projections init <id>");
     assert_eq!(definitions["setup"]["prompt"], scaffold::agent_prompt(None).as_str());
 

@@ -11,6 +11,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// file system treat them.
 pub(crate) const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
 
+/// The characters that separate a path a tool recorded in a file it exported:
+/// `/` and `\` on every platform, since the file may have been exported on
+/// Windows and read anywhere.
+const EXPORTED_SEPARATORS: &[char] = &['/', '\\'];
+
 /// Whether `path` starts at a root or (on Windows) a drive, so it can't be
 /// relative to the repository.
 fn rooted(path: &str) -> bool {
@@ -46,6 +51,16 @@ pub fn repository_path(relative: &str) -> Result<String> {
 /// becomes `/`; elsewhere it is a file-name character and stays unchanged.
 pub fn slashed(path: &Path) -> String {
     path.to_string_lossy().replace(SEPARATORS, "/")
+}
+
+/// Returns `recorded`, a path a tool wrote into a file it exported (such as a
+/// report or data table the revision holds), with its separators as `/`.
+/// Unlike [`slashed`], `\` separates on every platform: the tool may have run
+/// on Windows, whatever platform reads its file. Use it only for formats whose
+/// paths never hold `\` in a file's name, then check the result stays within
+/// the repository ([`project_path`] or [`repository_path`]).
+pub fn exported_path(recorded: &str) -> String {
+    recorded.replace(EXPORTED_SEPARATORS, "/")
 }
 
 /// `relative`, a path in the project `project` (repository-relative, empty for
@@ -359,6 +374,9 @@ mod separator_tests {
             assert_eq!(scope, "back\\slash/inner");
             assert_eq!(relative_path("c:inside").unwrap(), PathBuf::from("c:inside"));
         }
+        // An exported file's paths separate with `\` wherever it is read.
+        assert_eq!(exported_path("src\\main\\A.java"), "src/main/A.java");
+        assert_eq!(exported_path("src/main/A.java"), "src/main/A.java");
         assert!(project_path("", "../outside").is_err());
         assert!(relative_path("/absolute").is_err());
         assert!(repository_path("../outside").is_err());

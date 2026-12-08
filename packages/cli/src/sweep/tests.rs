@@ -384,7 +384,7 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
     assert_eq!(
         super::signal::note(&tally).as_deref(),
         Some(
-            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+            "what it describes isn't on both sides of any of these changes (added on 1, absent on 9), so it isn't judged: --last N or --since sweeps more"
         )
     );
     assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
@@ -843,6 +843,49 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
 }
 
 #[test]
+fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts a gem's requirement on another: the requirement in `version`, and again as the
+    // label it's drawn with.
+    let requirement = |constraint: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [
+            {"id": "depends-on:package%3Awidget-rails:package%3Awidget", "kind": "depends-on", "from": "package:widget-rails",
+             "to": "package:widget", "label": constraint, "data": {"version": constraint}},
+        ]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Awidget-rails:package%3Awidget", "modified")]);
+    let versions = |before: &str, after: &str| version_only(DEPENDENCIES, &edge, &requirement(before), &requirement(after));
+    assert!(versions("~> 0.1", "~> 0.1, >= 0.1.14"));
+    assert!(versions("~> 0.1, >= 0.1.14", "~> 0.2"));
+    // As other ecosystems write their ranges: npm's, Cargo's, Python's, Swift's and NuGet's.
+    assert!(versions("^1.2.0", ">=1.2.0 <3.0.0 || ^4.0.0"));
+    assert!(versions(">=1.0, <2.0", "~=1.4"));
+    assert!(versions("==1.2.*", "1.0.0..<2.0.0"));
+    assert!(versions("[1.0,2.0)", "1.0.0"));
+    // An integer bound is a version too, gained or dropped, and so is a bare integer.
+    assert!(versions(">= 1.6", ">= 1.6, < 2"));
+    assert!(versions(">= 1.6, < 2", ">= 1.6"));
+    assert!(versions("^1", "^2"));
+    assert!(versions("1", "2"));
+    // A bare integer's pre-, post- and development release (PEP 440) too.
+    assert!(versions(">=1.0", ">=1.0,<2a0"));
+    assert!(versions(">=1.0,<2rc1", ">=1.0,<2dev0"));
+    assert!(versions("==1.0", "==1.0,!=2+cpu"));
+    assert!(versions("==1.0", "==1.0,!=2+ubuntu-1_x"));
+    assert!(versions("==1.0", "==1.0,!=2.0+ubuntu_1"));
+    // As is npm's wildcard component, but not an `x` anywhere else.
+    assert!(versions(">=1.2.0", ">=1.2.0 <2.x"));
+    assert!(versions("1.2.X", "1.3.x"));
+    assert!(!versions("^1.0", "x^1.0"));
+    // A requirement that names something other than versions, or no version at all, is a real change.
+    assert!(!versions("~> 0.1", "*"));
+    assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));
+    assert!(!versions("~> 0.1", "~> 0.1, path: ../widget"));
+}
+
+#[test]
 fn a_dependency_a_manifest_declares_is_never_churn_though_nothing_uses_it() {
     use super::versions::version_only;
     // A Swift package's graph: a target, and a package Package.resolved pins that no manifest declares.
@@ -920,24 +963,6 @@ fn a_projection_that_changed_only_versions_is_quiet() {
         "{advice}"
     );
     assert!(!advice.contains("Worth a look"), "{advice}");
-}
-
-#[test]
-fn bots_are_told_by_name_or_email() {
-    use super::bots::is_bot;
-    assert!(is_bot("renovate[bot]", "29139614+renovate[bot]@users.noreply.github.com"));
-    assert!(is_bot("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"));
-    assert!(is_bot(
-        "github-actions[bot]",
-        "41898282+github-actions[bot]@users.noreply.github.com"
-    ));
-    assert!(is_bot("Renovate Bot", "bot@renovateapp.com"));
-    assert!(is_bot("semantic-release-bot", "semantic-release-bot@martynus.net"));
-    assert!(is_bot("Release", "release-please@example.com"));
-    // GitHub committing a squash merge, and people, aren't.
-    assert!(!is_bot("GitHub", "noreply@github.com"));
-    assert!(!is_bot("Claire", "claire@example.com"));
-    assert!(!is_bot("Robert", "bot.robert@example.com"));
 }
 
 #[test]
@@ -1083,8 +1108,67 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::range::record_at(&record, &range(50)).unwrap();
-    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
+    assert_eq!(super::range::recorded_at(&record), super::range::Ranges(vec![range(50)]));
+}
+
+#[test]
+fn each_projection_keeps_the_range_it_was_last_swept_across() {
+    use super::range::Ranges;
+    let range = |last: usize| super::Range {
+        last,
+        ..Default::default()
+    };
+    let sampled = |last: usize, ids: &[&str]| super::Range {
+        last,
+        samples: ids.iter().map(|id| ((*id).to_owned(), vec!["a".repeat(40)])).collect(),
+        ..Default::default()
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    // A sweep of every candidate over 20 changes, then one of go-public-api alone over 5.
+    let ranges = Ranges::default()
+        .with(sampled(20, &["go-dependencies", "go-public-api"]))
+        .with(sampled(5, &["go-public-api"]));
+    assert_eq!(
+        ranges,
+        Ranges(vec![sampled(5, &["go-public-api"]), sampled(20, &["go-dependencies"])])
+    );
+    // Each projection is looked for across its own sweep's range.
+    assert_eq!(ranges.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(ranges.applying("", &ids(&["go-public-api"])).map(|range| range.last), Some(5));
+    // Several from different sweeps: the newest that swept any of them; none swept, no range.
+    assert_eq!(
+        ranges
+            .applying("", &ids(&["go-dependencies", "go-public-api"]))
+            .map(|range| range.last),
+        Some(5)
+    );
+    assert_eq!(ranges.applying("", &ids(&["prisma-schema"])), None);
+    // A range that sampled no projection in particular covers every one, and replaces every older range.
+    let everything = ranges.clone().with(range(10));
+    assert_eq!(everything, Ranges(vec![range(10)]));
+    assert_eq!(everything.applying("", &ids(&["prisma-schema"])).map(|range| range.last), Some(10));
+    assert_eq!(
+        everything
+            .with(sampled(3, &["prisma-schema"]))
+            .applying("", &ids(&["go-public-api"]))
+            .map(|range| range.last),
+        Some(10)
+    );
+    // Each project's ranges are its own: a nested project's sweep of the same ID leaves the root's range alone.
+    let nested = super::Range {
+        project: "tools".to_owned(),
+        ..sampled(1, &["go-dependencies"])
+    };
+    let both = ranges.clone().with(nested.clone()).with(super::Range {
+        project: "tools".to_owned(),
+        ..range(2)
+    });
+    assert_eq!(both.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(both.applying("tools", &ids(&["go-dependencies"])).map(|range| range.last), Some(2));
+    assert_eq!(both.0.len(), 3, "{both:?}");
+    // An older version's record, a single range, still reads.
+    let older = serde_json::json!({"last": 20, "samples": {}});
+    assert_eq!(Ranges::from_json(&older), Ranges(vec![range(20)]));
 }
 
 #[test]
@@ -1274,10 +1358,27 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         super::results::notes(&swept.reuse, Some(&results)),
         [
             "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
-            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment",
         ]
     );
     assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
+    // With the persistent extraction cache, which keys its extractions by the environment too, it extracts once.
+    let cached = runner.clone().with_cache_in(cache.path()).unwrap();
+    counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11), "extracted again in the same environment");
+    assert_eq!(reuse(&swept, "b").why, Why::Environment);
+    // An observed projection's extractions are never reused.
+    define("b", "B", "observed");
+    counted_sweep(&cached, &two, Some(&results));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 17));
+    assert_eq!(reuse(&swept, "b").why, Why::Observed);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results))[1],
+        "b's extractions are observations, which are never reused, so it was swept again"
+    );
     define("b", "B", "pure");
 
     // Another CLI version's results: everything is extracted again.
@@ -1286,7 +1387,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         ..results.clone()
     };
     let (_, swept) = counted_sweep(&runner, &two, Some(&older));
-    assert_eq!((runs("a"), runs("b")), (11, 11));
+    assert_eq!((runs("a"), runs("b")), (11, 20));
     assert_eq!(
         super::results::notes(&swept.reuse, Some(&older)),
         [format!(
@@ -1301,7 +1402,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     versioned["presentation"] = json!({"versionAttributes": ["version"]});
     std::fs::write(&file, versioned.to_string()).unwrap();
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
-    assert_eq!((runs("a"), runs("b")), (14, 11));
+    assert_eq!((runs("a"), runs("b")), (14, 20));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
     assert_eq!(reuse(&swept, "b").reused, 2);
     define("a", "A", "pure");
@@ -1317,6 +1418,23 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
         (Some("a"), 2)
     );
+    // Merged into earlier results with the same definition, a change that failed now keeps no earlier success, so it
+    // is tried again; the others are kept.
+    let key = |cell: &serde_json::Value| format!("{}..{}", cell["before"].as_str().unwrap(), cell["after"].as_str().unwrap());
+    let index = cells
+        .iter()
+        .position(|cell| cell["projection"] == "a" && results.projections["a"].cells.contains_key(&key(cell)))
+        .unwrap();
+    let mut failed = cells.clone();
+    failed[index]["status"] = json!("failed");
+    let digests: Vec<(String, String)> = results
+        .projections
+        .iter()
+        .map(|(id, kept)| (id.clone(), kept.digest.clone()))
+        .collect();
+    let merged = results.clone().with(super::Results::new(&digests, &failed));
+    assert!(!merged.projections["a"].cells.contains_key(&key(&failed[index])));
+    assert_eq!(merged.projections["b"].cells.len(), 3);
 }
 
 #[test]
@@ -1415,6 +1533,42 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         super::signal::note(&none).unwrap(),
         "none of these 10 changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
     );
+}
+
+#[test]
+fn a_projection_none_of_whose_changes_could_be_judged_is_unknown_never_quiet() {
+    use super::sample::Touch;
+    use super::signal::{Signal, advice, note, tally};
+    let touch = |touching: usize, window: usize| Some(Touch { touching, window });
+    let added = json!({"projection": "p", "status": "changed", "presence": "added", "changes": 3});
+    // Its only change touching its files added what it describes: every such change was swept, but none judged.
+    let only_added = tally("p", [&added], touch(1, 20));
+    assert_eq!((only_added.added, only_added.judged, only_added.signal), (1, 0, Signal::Unknown));
+    assert_eq!(
+        note(&only_added).as_deref(),
+        Some(
+            "what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged: --last N or --since sweeps more"
+        )
+    );
+    let row = json!({"projection": "p", "status": "ready"});
+    let said = advice(&[(&row, Some(only_added))]);
+    assert!(
+        !said.contains("Never changed") && !said.contains("None of these singles out"),
+        "{said}"
+    );
+    // Removed, or absent on both sides, the same; and so for a sweep that doesn't sample.
+    for presence in ["removed", "absent"] {
+        let cell = json!({"projection": "p", "status": "unchanged", "presence": presence});
+        assert_eq!(tally("p", [&cell], touch(1, 20)).signal, Signal::Unknown, "{presence}");
+    }
+    assert_eq!(tally("p", [&added, &added, &added, &added], None).signal, Signal::Unknown);
+    // One change it could judge beside it, having swept every one that touches it, is judged however few.
+    let unchanged = json!({"projection": "p", "status": "unchanged"});
+    assert_eq!(tally("p", [&added, &unchanged], touch(2, 20)).signal, Signal::Quiet);
+    // A failure still comes first, and no change touching it at all is still quiet.
+    let failed = json!({"projection": "p", "status": "failed"});
+    assert_eq!(tally("p", [&added, &failed], touch(2, 20)).signal, Signal::Partial);
+    assert_eq!(tally("p", std::iter::empty(), touch(0, 20)).signal, Signal::Quiet);
 }
 
 #[test]
@@ -1966,4 +2120,98 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     // Newest first: only the changes to the AppHost's project touch it.
     assert_eq!(touched["aspire-app-model"].hits, [false, true, false, true]);
     assert!(!touched["aspire-app-model"].hinted, "its scope is exact");
+}
+
+#[test]
+fn an_extraction_is_done_with_after_the_last_cell_reading_it() {
+    // A revision two changes share is read by both, and the second is the last.
+    let uses = super::cache::Uses::new(["shared", "shared", "once"].map(str::to_owned));
+    assert!(!uses.done("shared"));
+    assert!(uses.done("once"));
+    assert!(uses.done("shared"));
+    // A key no cell reads, or one already done with, is never done again.
+    assert!(!uses.done("shared"));
+    assert!(!uses.done("unknown"));
+}
+
+/// A repository whose `changes` commits each have their own tree, defining the pure projection `api`, whose extractor
+/// prints one small extraction; and a runner for it whose persistent cache is under `cache`.
+#[cfg(unix)]
+fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usize) -> crate::runtime::Runner {
+    let git = repository(root);
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(
+        root.join(".projections/api.json"),
+        json!({"id": "api", "renderer": "graph", "execution": {"determinism": "pure"},
+            "extractor": {"command": ["/bin/sh", "-c", format!("printf '%s' '{extraction}'")]}})
+        .to_string(),
+    )
+    .unwrap();
+    for number in 1..=changes {
+        std::fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", &format!("Change (#{number})")]);
+    }
+    crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache)
+}
+
+/// Sweeps `changes` with `api` into `cache`, one revision at a time: how many cells it reported, and the most
+/// extractions the cache held while it reported one.
+#[cfg(unix)]
+fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cache) -> (usize, usize) {
+    let cells = std::sync::Mutex::new(Vec::new());
+    let held = std::sync::atomic::AtomicUsize::new(0);
+    super::run(
+        runner,
+        super::Request {
+            projections: vec!["api".to_owned()],
+            changes,
+            cache,
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| {
+            held.fetch_max(cache.len(), std::sync::atomic::Ordering::SeqCst);
+            cells.lock().unwrap().push(cell.value);
+        },
+    )
+    .unwrap();
+    let cells = cells.into_inner().unwrap();
+    assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
+    (cells.len(), held.into_inner())
+}
+
+#[test]
+#[cfg(unix)]
+fn a_sweep_for_one_command_holds_a_change_s_extractions_not_every_change_s() {
+    const CHANGES: usize = 6;
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), CHANGES);
+    let changes = super::changes(&runner, repository.path(), CHANGES, None).unwrap();
+    assert_eq!(changes.len(), CHANGES);
+
+    // However many changes it sweeps, it holds only the two revisions of the change it reports, then nothing.
+    let cache = Cache::for_one_sweep();
+    assert_eq!(sweep_api(&runner, changes.clone(), &cache), (CHANGES, 2));
+    assert_eq!(cache.len(), 0);
+
+    // A shared cache keeps every revision for the sweeps after it.
+    let shared = Cache::default();
+    assert_eq!(sweep_api(&runner, changes, &shared), (CHANGES, CHANGES + 1));
+    assert_eq!(shared.len(), CHANGES + 1);
+}
+
+#[test]
+fn a_cells_counts_read_entities_then_relationships() {
+    let counts = json!({"entities": {"added": 12, "modified": 1}, "relationships": {"added": 1, "removed": 2}});
+    assert_eq!(
+        super::counts::text(&counts),
+        "12 added, 1 modified, 1 relationship added, 2 relationships removed"
+    );
+    assert_eq!(super::counts::text(&json!({"entities": {}, "relationships": {}})), "no changes");
 }

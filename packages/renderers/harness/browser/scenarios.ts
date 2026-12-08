@@ -1,14 +1,14 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {scenarioKeys} from '@githubnext/projections-renderer-testing/playwright'
+import {stressScenarios} from '../scripts/inspector.mjs'
 
 const renderers = new URL('../../', import.meta.url)
 
 /**
- * Scenarios too large for the specs that lay out every scenario many times over: a graph past the renderer's entity
- * cap (the kit's `graphEntityLimit`), whose every layout takes seconds. Only the built-in checks (`checks.spec.ts`), which
- * they exist to exercise, run them, in twice as many parts as other scenarios.
+ * Scenarios too large for the specs that lay out every scenario many times over (`stressScenarios`). Only the built-in
+ * checks (`checks.spec.ts`), which they exist to exercise, run them, in twice as many parts as other scenarios.
  */
-export const stress = new Set(['graph/large-workspace'])
+export const stress = stressScenarios
 
 /** Every built-in renderer scenario: its key, package directory and whether it names a custom comparator. */
 export const everyScenario = readdirSync(renderers)

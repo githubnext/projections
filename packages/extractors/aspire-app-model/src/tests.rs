@@ -995,3 +995,15 @@ fn static_readonly_string_fields_name_resources() {
         assert!(unresolved.iter().any(|message| message.contains(name)), "{unresolved:?}");
     }
 }
+
+#[test]
+fn a_variable_named_null_is_not_the_literal() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var services = builder.AddContainer("services", "shop/services");
+        var @null = builder.AddRedis("cache");
+        @null.WithParentRelationship(services);
+    "#);
+    assert_eq!(edges(&app, "parent"), [pair("cache", "services")]);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}

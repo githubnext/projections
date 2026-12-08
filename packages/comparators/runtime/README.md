@@ -39,10 +39,12 @@ let identity: &str = rules.digest(); // rules_digest(interpreter_digest(rules.wa
   units, roughly 30 s of tight-loop execution in an optimized build), memory
   (default 256 MiB, enforced by a store limiter on every growth, including the
   initial memory), input and output size (default 32 MiB each). Tables are
-  limited to 1,000,000 elements. `Limits::for_input` grows them for a larger
-  input, as `compare_scaled` does: fuel and output in proportion, memory to
-  twelve times the input, up to a 320 MiB input, 4 GiB of memory and 256 MiB of
-  output.
+  limited to 1,000,000 elements. `Limits::for_input` fits them to an input, as
+  `compare_scaled` does. Memory follows the input at every size: 24 bytes per
+  input byte (`MEMORY_PER_INPUT_BYTE`), never less than the limit's own and up
+  to 4 GiB, since a comparator's parsed extractions peak at up to about 15 times
+  their JSON. An input over the input limit, up to 320 MiB, also grows fuel and
+  output in proportion, up to 256 MiB of output.
 - Errors are `ComparatorError` values with stable `code()` strings shared with
   the TypeScript runtime. A failed growth beyond the cap is reported as
   `memory-limit` even if the module recovers from it.

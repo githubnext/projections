@@ -299,7 +299,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     django::prefer_migrations(&mut specific, ids, &subjects);
-    needs::toolchains(root, &mut specific);
+    needs::find(root, &mut specific);
     steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     hints::hint(&mut specific);
@@ -434,6 +434,7 @@ pub fn text(candidates: &[Value]) -> String {
                     Some("install") => "an install",
                     Some("build") => "a build",
                     Some("environment") => "an environment",
+                    Some("network") => "the network",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

@@ -1,0 +1,141 @@
+//! The capture readiness rule: when the snapshot page may be captured. The page marks itself `ready`
+//! (`data-projections-snapshot`) once every shown pane's renderer has acknowledged painting what it was asked at the
+//! size its frame has now (the Inspector's `snapshotReadiness`, and the host's `paintedAtFrameSize`), naming the page
+//! viewport its frames were painted for (`data-projections-snapshot-viewport`, `WIDTHxHEIGHT` CSS px). A capture that
+//! sizes the page takes only a mark for the viewport it set: a mark from before a resize, or one the page hasn't
+//! replaced yet, says nothing about the drawing at the new size, which a renderer slow to redraw (a large graph on a
+//! busy machine) can show only seconds later. Nothing waits a fixed time or a fixed number of tries for it: the page
+//! is read until it says it is ready at the size, or failed, and a capture not ready by its deadline fails, naming the
+//! size, rather than saving what was drawn so far.
+
+use std::time::Duration;
+
+/// The page's snapshot marker, as one reading has it; every field empty while the page can't say yet.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(super) struct Mark {
+    /// `ready`, `failed` or empty.
+    pub state: String,
+    /// The failure's message, when `failed`.
+    pub error: String,
+    /// The viewport the page was ready at, `WIDTHxHEIGHT` CSS px, when `ready`.
+    pub viewport: String,
+    /// What the page still waits for, when it says (`data-projections-snapshot-waiting`): a renderer painted at a size
+    /// its frame no longer has.
+    pub waiting: String,
+}
+
+/// What a reading of the page says about capturing it now.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Readiness {
+    /// Painted at the viewport the capture set: capture it.
+    Ready,
+    /// Still painting, or painted for another viewport: read it again.
+    Waiting,
+    /// The page failed, with this message: nothing is saved.
+    Failed(String),
+}
+
+/// The message of a page that failed without saying why.
+const UNEXPLAINED_FAILURE: &str = "The snapshot page failed";
+
+/// The viewport a mark names for a page `width` by `height` CSS px (see `Mark::viewport`).
+pub(super) fn viewport(width: u32, height: u32) -> String {
+    format!("{width}x{height}")
+}
+
+/// The capture readiness rule (see the module): `mark` read from a page the capture sized `width` by `height` CSS px.
+pub(super) fn readiness(mark: &Mark, width: u32, height: u32) -> Readiness {
+    match mark.state.as_str() {
+        "failed" if mark.error.is_empty() => Readiness::Failed(UNEXPLAINED_FAILURE.to_owned()),
+        "failed" => Readiness::Failed(mark.error.clone()),
+        "ready" if mark.viewport == viewport(width, height) => Readiness::Ready,
+        _ => Readiness::Waiting,
+    }
+}
+
+/// Why a capture of a page `width` by `height` CSS px wasn't ready within `timeout`, from the page's last `mark`.
+pub(super) fn unready(mark: &Mark, width: u32, height: u32, timeout: Duration) -> String {
+    let seconds = timeout.as_secs();
+    if mark.state == "ready" {
+        return format!(
+            "The renderer did not finish painting within {seconds} s (--timeout): it had painted for a {} px page, \
+             not this {} px one, so nothing was saved",
+            mark.viewport,
+            viewport(width, height)
+        );
+    }
+    if !mark.waiting.is_empty() {
+        return format!(
+            "The renderer did not finish painting within {seconds} s (--timeout) at {} px: {}, so nothing was saved",
+            viewport(width, height),
+            mark.waiting
+        );
+    }
+    format!(
+        "The renderer did not finish painting within {seconds} s (--timeout) at {} px, so nothing was saved",
+        viewport(width, height)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mark(state: &str, viewport: &str) -> Mark {
+        Mark {
+            state: state.to_owned(),
+            viewport: viewport.to_owned(),
+            ..Mark::default()
+        }
+    }
+
+    /// Only a mark for the viewport the capture set is ready: one painted for the page before it grew is waited past.
+    #[test]
+    fn a_page_is_ready_only_at_the_viewport_the_capture_set() {
+        assert_eq!(readiness(&mark("ready", "1280x4096"), 1280, 4096), Readiness::Ready);
+        assert_eq!(readiness(&mark("ready", "1280x800"), 1280, 4096), Readiness::Waiting);
+        assert_eq!(readiness(&mark("ready", ""), 1280, 4096), Readiness::Waiting);
+        assert_eq!(readiness(&mark("", ""), 1280, 4096), Readiness::Waiting);
+    }
+
+    /// A failure fails the capture at any viewport, with the page's message or one that says it failed.
+    #[test]
+    fn a_page_that_failed_fails_the_capture() {
+        let failed = Mark {
+            error: "The Graph renderer stopped".to_owned(),
+            ..mark("failed", "")
+        };
+        assert_eq!(
+            readiness(&failed, 1280, 4096),
+            Readiness::Failed("The Graph renderer stopped".to_owned())
+        );
+        assert_eq!(
+            readiness(&mark("failed", ""), 1280, 4096),
+            Readiness::Failed(UNEXPLAINED_FAILURE.to_owned())
+        );
+    }
+
+    /// Out of time, the capture names the size it waited for, and the size the page was painted for instead.
+    #[test]
+    fn a_capture_out_of_time_names_the_size_it_waited_for() {
+        let timeout = Duration::from_secs(60);
+        assert_eq!(
+            unready(&mark("ready", "1280x800"), 1280, 4096, timeout),
+            "The renderer did not finish painting within 60 s (--timeout): it had painted for a 1280x800 px page, not \
+             this 1280x4096 px one, so nothing was saved"
+        );
+        assert_eq!(
+            unready(&mark("", ""), 1280, 4096, timeout),
+            "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px, so nothing was saved"
+        );
+        let resized = Mark {
+            waiting: "its renderer last painted its frame at 1276x767 px, and the frame is 1276x4063 px".to_owned(),
+            ..mark("", "")
+        };
+        assert_eq!(
+            unready(&resized, 1280, 4096, timeout),
+            "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px: its renderer last painted its \
+             frame at 1276x767 px, and the frame is 1276x4063 px, so nothing was saved"
+        );
+    }
+}

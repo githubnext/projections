@@ -1,13 +1,13 @@
 // The extractions a projection tab showed last, kept for its page to present again when VS Code drops the hidden tab's
 // webview and reloads it (no `retainContextWhenHidden`): nothing extracts again on its own. Only the most recent tabs
 // keep theirs.
-import {samePair, type Pair} from '../../projections/pairs.js'
+import {samePair, type RevisionPair} from '../../projections/pairs.js'
 import type {TabRestore} from '../../protocol.js'
 
 type Results = NonNullable<TabRestore['results']>
 
 export interface Kept {
-  pair: Pair
+  pair: RevisionPair
   results: Results
 }
 
@@ -21,7 +21,7 @@ export class KeptResults {
 
   /** Keeps the page's new results; the oldest tab's beyond the limit are dropped (it extracts again when shown). */
   keep(pair: unknown, results: unknown): Kept | undefined {
-    const shown = pair as Partial<Pair> | null
+    const shown = pair as Partial<RevisionPair> | null
     if (typeof shown?.after !== 'string' || typeof results !== 'object' || results === null) return undefined
     this.value = {
       pair: {...(typeof shown.before === 'string' ? {before: shown.before} : {}), after: shown.after},
@@ -35,12 +35,12 @@ export class KeptResults {
   }
 
   /** The kept results when they are for `pair`. */
-  for(pair: Pair | undefined): Kept | undefined {
+  for(pair: RevisionPair | undefined): Kept | undefined {
     return this.value && pair && samePair(this.value.pair, pair) ? this.value : undefined
   }
 
   /** The kept results a reloaded page can present again: for `pair`, each applying `definitionRevision`. */
-  restorable(pair: Pair | undefined, definitionRevision: string): Results | undefined {
+  restorable(pair: RevisionPair | undefined, definitionRevision: string): Results | undefined {
     const kept = this.for(pair)
     return kept && Object.values(kept.results).every(result => (result.definition ?? 'working-tree') === definitionRevision)
       ? kept.results

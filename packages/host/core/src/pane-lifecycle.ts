@@ -2,6 +2,7 @@
 // when the host stops its renderer, until a new bundle loads. Each state keeps what the renderer has reported so far.
 import {defineMachine, ignore} from '@githubnext/projections-machine'
 import type {
+  FrameSize,
   InitPayload,
   RendererCapabilities,
   RendererControl,
@@ -25,8 +26,10 @@ export type PaneLifecycleEvent =
   | {readonly type: 'ready'; readonly capabilities: RendererCapabilities}
   | {readonly type: 'revealed'}
   | {readonly type: 'failed'; readonly message: string}
-  /** The renderer acknowledged painting `progress` of the document `init`. */
-  | {readonly type: 'rendered'; readonly progress: number; readonly init: InitPayload}
+  /** The renderer acknowledged painting `progress` of the document `init`, at its frame's `size` when it says. */
+  | {readonly type: 'rendered'; readonly progress: number; readonly init: InitPayload; readonly size?: FrameSize | undefined}
+  /** The host laid the frame out at `size`. */
+  | {readonly type: 'resized'; readonly size: FrameSize}
   | {readonly type: 'controls'; readonly controls: RendererControl[]}
   | {readonly type: 'steps'; readonly ends: number[]; readonly slots?: number | undefined}
   | {readonly type: 'aspect'; readonly ratio: number}
@@ -47,6 +50,9 @@ export const noReports: PaneReports = {steps: [], rendererErrors: [], rejected: 
 export const loadingLifecycle: PaneLifecycleState = {kind: 'loading', reports: noReports}
 
 type Reporting = Exclude<PaneLifecycleState, {kind: 'failed'}>
+
+/** Whether two frame sizes are the same size, or both unknown. */
+const sameSize = (a: FrameSize | undefined, b: FrameSize | undefined) => a?.width === b?.width && a?.height === b?.height
 
 /** Whether two reported values are equal: the renderer's reports arrive as new copies of plain data. */
 function same(a: unknown, b: unknown): boolean {
@@ -76,8 +82,22 @@ function reporting<S extends PaneLifecycleState>(state: S, reports: PaneReports)
 const reports = {
   ready: (state: Reporting, event: {capabilities: RendererCapabilities}) =>
     reporting(state, {...state.reports, capabilities: event.capabilities, controls: event.capabilities.controls ?? []}),
-  rendered: (state: Reporting, event: {progress: number; init: InitPayload}) =>
-    reporting(state, {...state.reports, rendered: event.progress, renderedInit: event.init}),
+  rendered: (state: Reporting, event: {progress: number; init: InitPayload; size?: FrameSize | undefined}) => {
+    const {renderedSize: _size, resizedSincePaint: _resized, ...rest} = state.reports
+    return reporting(state, {
+      ...rest,
+      rendered: event.progress,
+      renderedInit: event.init,
+      ...(event.size ? {renderedSize: event.size} : {}),
+    })
+  },
+  resized: (state: Reporting, event: {size: FrameSize}) => {
+    const {frameSize: was, renderedSize: painted} = state.reports
+    // A resize away from the size last painted at outdates that paint, even if a later one returns to it: until the
+    // renderer acknowledges a paint again, its frame may show what it drew in between.
+    const outdated = painted !== undefined && !sameSize(event.size, was) && !sameSize(event.size, painted)
+    return reporting(state, {...state.reports, frameSize: event.size, ...(outdated ? {resizedSincePaint: true as const} : {})})
+  },
   controls: (state: Reporting, event: {controls: RendererControl[]}) => reporting(state, {...state.reports, controls: event.controls}),
   steps: (state: Reporting, event: {ends: number[]; slots?: number | undefined}) => {
     const {stepSlots: _slots, ...rest} = state.reports
@@ -114,7 +134,14 @@ const reports = {
 
 /** A new document: the painted progress and the steps belong to the old one. */
 const reinit = <S extends PaneLifecycleState>(state: S): S => {
-  const {rendered: _rendered, renderedInit: _init, stepSlots: _slots, ...rest} = state.reports
+  const {
+    rendered: _rendered,
+    renderedInit: _init,
+    renderedSize: _size,
+    resizedSincePaint: _resized,
+    stepSlots: _slots,
+    ...rest
+  } = state.reports
   return {...state, reports: {...rest, steps: []}}
 }
 
@@ -151,6 +178,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         revealed: ignore,
         failed: ignore,
         rendered: ignore,
+        resized: ignore,
         controls: ignore,
         steps: ignore,
         aspect: ignore,

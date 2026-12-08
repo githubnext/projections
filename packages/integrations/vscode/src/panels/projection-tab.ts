@@ -7,7 +7,7 @@ import type {FolderModel} from '../folder-model.js'
 import {count} from '../probe.js'
 import {definitionFile} from '../projection-sources.js'
 import {failureFor, type TabSummary} from '../projections/rows.js'
-import {swapped, type Pair} from '../projections/pairs.js'
+import {swapped, type RevisionPair} from '../projections/pairs.js'
 import {
   hostTag,
   restoreTag,
@@ -152,7 +152,7 @@ export class ProjectionTab extends InspectorWebview {
   }
 
   /** The pair the tab shows: its pinned pair, else the folder's it follows. */
-  shownPair(): Pair | undefined {
+  shownPair(): RevisionPair | undefined {
     return this.following.shown()
   }
 
@@ -225,7 +225,7 @@ export class ProjectionTab extends InspectorWebview {
   }
 
   /** Shows the folder's pair. */
-  private follow(pair: Pair) {
+  private follow(pair: RevisionPair) {
     count('tab.setPair')
     this.following.follow(pair)
     // Its row says it is comparing until the page reports this pair (at once when it was reported before).
@@ -239,7 +239,7 @@ export class ProjectionTab extends InspectorWebview {
   }
 
   /** The revision whose definition this tab applies to a pair: the working tree's while it has edits, unless Show committed. */
-  revisionFor(pair: Pair | undefined): 'working-tree' | 'HEAD' {
+  revisionFor(pair: RevisionPair | undefined): 'working-tree' | 'HEAD' {
     return this.revision.for(pair)
   }
 
@@ -272,7 +272,7 @@ export class ProjectionTab extends InspectorWebview {
   }
 
   /** Whether the shown results apply the definition's uncommitted edits or, by Show committed, the committed version. */
-  editsFor(pair: Pair | undefined): TabPairLabels['edits'] {
+  editsFor(pair: RevisionPair | undefined): TabPairLabels['edits'] {
     return this.revision.edits(pair, this.last?.definitionRevision)
   }
 

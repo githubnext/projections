@@ -71,33 +71,30 @@ internal static class Toolchain
         };
     }
 
+    /// <summary>The application's load context, once <see cref="LoadApplication"/> has created it.</summary>
+    public static ApplicationLoadContext? Application { get; private set; }
+
     /// <summary>
-    /// Loads an application assembly into the default context and resolves its
-    /// dependencies the way the application itself would run: packages from its
-    /// `.deps.json`/output directory and shared frameworks named by its
-    /// `.runtimeconfig.json` (for example Microsoft.AspNetCore.App).
+    /// Loads an application assembly into an <see cref="ApplicationLoadContext"/>, which resolves its dependencies
+    /// the way the application itself runs: packages from its `.deps.json`/output directory, shared frameworks
+    /// named by its `.runtimeconfig.json` (for example Microsoft.AspNetCore.App) and the runtime, whichever has the
+    /// higher version (<see cref="HigherVersionWins"/>).
     /// </summary>
     public static Assembly LoadApplication(string assemblyPath)
     {
-        var resolver = new AssemblyDependencyResolver(assemblyPath);
         var frameworks = SharedFrameworks(Path.ChangeExtension(assemblyPath, ".runtimeconfig.json"));
+        var context = new ApplicationLoadContext(assemblyPath, frameworks);
+        Application = context;
+        AssemblyLoadContext.Default.Resolving += context.ProvideToDefault;
         // The process's dependency context is the application's, as `dotnet ef --depsfile` makes it: libraries that
         // discover the application's assemblies through `DependencyContext.Default`, such as Serilog's
         // `ReadFrom.Configuration` finding its sinks, would otherwise see this helper's.
         var deps = Path.ChangeExtension(assemblyPath, ".deps.json");
-        if (File.Exists(deps)) AppContext.SetData("APP_CONTEXT_DEPS_FILES", deps);
-        AssemblyLoadContext.Default.Resolving += (context, name) =>
-        {
-            var resolved = resolver.ResolveAssemblyToPath(name)
-                ?? frameworks.Select(directory => Path.Combine(directory, name.Name + ".dll")).FirstOrDefault(File.Exists);
-            return resolved is null ? null : context.LoadFromAssemblyPath(resolved);
-        };
-        AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, name) =>
-        {
-            var resolved = resolver.ResolveUnmanagedDllToPath(name);
-            return resolved is null ? IntPtr.Zero : System.Runtime.InteropServices.NativeLibrary.Load(resolved);
-        };
-        return AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
+        if (File.Exists(deps)) AppContext.SetData(Constants.DependencyContextFiles, deps);
+        // Assemblies loaded by name at run time (Assembly.Load, Type.GetType), even from the runtime's own
+        // assemblies, come from the application's context, as they do when the application runs.
+        _ = context.EnterContextualReflection();
+        return context.LoadFromAssemblyPath(assemblyPath);
     }
 
     /// <summary>
@@ -118,7 +115,8 @@ internal static class Toolchain
                     && library.Value.TryGetProperty("runtime", out var runtime))
                     foreach (var file in runtime.EnumerateObject()) names.Add(Path.GetFileNameWithoutExtension(file.Name));
         names.Remove(application.GetName().Name!);
-        foreach (var name in names) yield return Assembly.Load(new AssemblyName(name));
+        var context = AssemblyLoadContext.GetLoadContext(application)!;
+        foreach (var name in names) yield return context.LoadFromAssemblyName(new AssemblyName(name));
     }
 
     /// <summary>
@@ -140,7 +138,7 @@ internal static class Toolchain
         foreach (var reference in references)
         {
             var name = reference.GetProperty("name").GetString()!;
-            if (name == "Microsoft.NETCore.App" || !Version.TryParse(reference.GetProperty("version").GetString(), out var requested)) continue;
+            if (name == Constants.RuntimeFramework || !Version.TryParse(reference.GetProperty("version").GetString(), out var requested)) continue;
             var installed = Directory.Exists(Path.Combine(shared, name))
                 ? Directory.GetDirectories(Path.Combine(shared, name))
                     .Select(path => (Path: path, Version: Version.TryParse(Path.GetFileName(path).Split('-')[0], out var version) ? version : null))

@@ -3,8 +3,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {historyOrder} from './ancestry.js'
 import {isBackwards, sideLabel, type RefFacts, type RefNames, type SideLabel} from './labels.js'
-import type {Pair} from './projections/pairs.js'
-import type {ProjectionDefinition} from './projections/definitions.js'
+import type {RevisionPair} from './projections/pairs.js'
+import type {Definition} from './projections/definitions.js'
 import {declaredFiles, editKey, editState, parseStatus, touchedEntries, type EditState} from './edits.js'
 import {execFileOutput as run} from './exec.ts'
 import {noop} from './noop.ts'
@@ -50,7 +50,7 @@ async function runsBackwards(cwd: string, before: RefFacts | undefined, after: R
 }
 
 /** Names both sides of a pair in the repository at `cwd`. */
-export async function describePair(cwd: string, pair: Pair, names: RefNames): Promise<PairLabels> {
+export async function describePair(cwd: string, pair: RevisionPair, names: RefNames): Promise<PairLabels> {
   const [before, after] = await Promise.all([pair.before ? facts(cwd, pair.before) : undefined, facts(cwd, pair.after)])
   return {
     ...(before ? {before: sideLabel(before, names)} : {}),
@@ -161,7 +161,7 @@ export async function checkoutLocation(cwd: string): Promise<{top: string; prefi
  */
 export async function definitionEdits(
   cwd: string,
-  definitions: readonly ProjectionDefinition[],
+  definitions: readonly Definition[],
 ): Promise<{states: Map<string, EditState>; keys: Map<string, string>}> {
   const states = new Map<string, EditState>()
   const keys = new Map<string, string>()

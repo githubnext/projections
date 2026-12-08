@@ -39,9 +39,11 @@ One projection on one change (`cli/sweep#/$defs/cell`).
 | `before` | string | Yes |  |
 | `after` | string | Yes |  |
 | `status` | [`cellStatus`](cli-sweep.md#cellstatus) | Yes |  |
-| `changes` | integer |  | At least 0. At most 9007199254740991. |
+| `changes` | integer |  | Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own. At least 0. At most 9007199254740991. |
 | `steps` | integer |  | At least 0. At most 9007199254740991. |
-| `counts` | map of integer |  | Changes by status (`added`, `removed`, `modified`, …). |
+| `counts` | object |  | Its `changes` by collection and status; a status with none is left out. |
+| `counts.entities` | map of integer | Yes | Entity changes by status (`added`, `removed`, `modified`, `unchanged`). |
+| `counts.relationships` | map of integer | Yes | Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved). |
 | `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages). |
 | `bot` | `true` |  | A bot made the change, so it counts a quarter as much when ranking. |
@@ -66,7 +68,7 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |
 | `prepares` | array of string |  | For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps. |
-| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady` (more often than a rare one, less often than a noisy one), `noisy` (changed on nearly all of them), `quiet` (never changed apart from versions or bot changes, or no change touched it), `unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few), `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
+| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady` (more often than a rare one, less often than a noisy one), `noisy` (changed on nearly all of them), `quiet` (never changed apart from versions or bot changes, or no change touched it), `unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few, as long as at least one could be judged: one whose only changes added what it describes is `unknown`), `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `bots` | integer |  | Of the changes it changed on, those a bot made. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only the versions in its definition's `presentation.versionAttributes` moved. At least 0. At most 9007199254740991. |

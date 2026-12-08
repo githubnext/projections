@@ -7,7 +7,7 @@ import type {PageView, TabFacts, ViewSide} from '../../current-view/types.js'
 import type {FolderModel} from '../../folder-model.js'
 import {sideText, type SideLabel} from '../../labels.js'
 import {definitionFile} from '../../projection-sources.js'
-import type {Pair} from '../../projections/pairs.js'
+import type {RevisionPair} from '../../projections/pairs.js'
 import type {TabSummary} from '../../projections/rows.js'
 import type {ControlRequest, TabPairLabels} from '../../protocol.js'
 import {describePair} from '../../refs.js'
@@ -18,14 +18,14 @@ export interface FactsTab {
   readonly folder: vscode.WorkspaceFolder
   readonly projection: string
   readonly title: string
-  readonly pinned: (Choice & {pair: Pair}) | undefined
+  readonly pinned: (Choice & {pair: RevisionPair}) | undefined
   readonly last: TabSummary | undefined
   readonly stale: TabStale | undefined
   readonly model: FolderModel
   /** The pair the tab shows: its pinned pair, else the folder's it follows. */
-  shownPair: () => Pair | undefined
+  shownPair: () => RevisionPair | undefined
   /** Whether the shown results apply the definition's edits or, by Show committed, the committed version. */
-  editsFor: (pair: Pair | undefined) => TabPairLabels['edits']
+  editsFor: (pair: RevisionPair | undefined) => TabPairLabels['edits']
   control: (message: ControlRequest, timeoutMs?: number) => Promise<unknown>
 }
 
@@ -51,7 +51,7 @@ function reportedPage(last: TabSummary): PageView {
 }
 
 /** The pair's sides: their refs, commits and descriptions. */
-async function viewSides(tab: FactsTab, pair: Pair | undefined): Promise<{before?: ViewSide; after?: ViewSide}> {
+async function viewSides(tab: FactsTab, pair: RevisionPair | undefined): Promise<{before?: ViewSide; after?: ViewSide}> {
   const model = tab.model
   const labels =
     pair && (model.labels(pair) ?? (await describePair(tab.folder.uri.fsPath, pair, model.pairs?.refs ?? {}).catch(() => undefined)))

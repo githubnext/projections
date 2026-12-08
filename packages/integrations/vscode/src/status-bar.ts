@@ -11,7 +11,7 @@ import type {FolderModel} from './folder-model.js'
 import type {Sidebar} from './sidebar.js'
 import {coalesce} from './updates.js'
 import {pairFileCount} from './refs.js'
-import type {Pair} from './projections/pairs.js'
+import type {RevisionPair} from './projections/pairs.js'
 import {runningIndicator, type Running} from '@githubnext/projections-host-vscode/running'
 
 export class StatusBar implements vscode.Disposable {
@@ -130,7 +130,7 @@ export class StatusBar implements vscode.Disposable {
   }
 
   /** The files the pair changes, once git says; counted again after a change in the folder, the last count standing meanwhile. */
-  private count(model: FolderModel, pair: Pair): number | undefined {
+  private count(model: FolderModel, pair: RevisionPair): number | undefined {
     if (!pair.before) return undefined
     const key = `${model.folder.uri.toString()}#${pair.before}..${pair.after}`
     const generation = model.generation

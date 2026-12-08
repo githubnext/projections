@@ -10,7 +10,7 @@
 // (`buildRow`). The logic is in renderer-build-model.ts and packages/cli/src/renderer_builds/.
 import * as vscode from 'vscode'
 import type {Lease} from './backends.js'
-import type {ProjectionDefinition} from './projections/definitions.js'
+import type {Definition} from './projections/definitions.js'
 import type {Runner} from './runner.js'
 import {isRendererSource, rendererPackage, type BuildPhase, type BuildState} from './renderer-build-model.js'
 import {RelayTerminal} from './renderer-builds/relay-terminal.js'
@@ -20,7 +20,7 @@ export const rendererTaskType = 'projections-renderer'
 
 export interface RendererBuildHost {
   /** The folder's valid projections, as the side bar read them. */
-  projections: (folder: vscode.WorkspaceFolder) => readonly ProjectionDefinition[]
+  projections: (folder: vscode.WorkspaceFolder) => readonly Definition[]
   /** Whether a tab of the projection is open. */
   hasTab: (folder: vscode.WorkspaceFolder, projection: string) => boolean
   /** Tabs opened or closed. */

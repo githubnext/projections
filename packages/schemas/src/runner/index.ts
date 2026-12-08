@@ -1,2 +1,2 @@
 export * from './api.js'
-export {decodeRunnerResponse, RunnerResponseError} from './decode.js'
+export {decodeRunnerResponse, isRunnerResponse, RunnerResponseError} from './decode.js'

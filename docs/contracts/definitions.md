@@ -209,14 +209,15 @@ still override in the UI:
   that hold only versions (1–16 names, such as `["version", "resolved"]`).
   Viewers ignore it. When `projections explore --sweep` ranks projections, a
   change that only moved the versions in these attributes counts as version-only
-  (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
-  update that only adds or drops transitive packages. Without it, no change is
-  version-only. `projections explore` and `projections init` fill it in for the
-  built-in dependency and GitHub Actions extractors, and when `projections init`
-  replaces a projection's extractor it replaces this list with the new
-  extractor's, removing it for a command or starter. Leave it out of a
-  projection whose versions are what it shows, such as one of releases. It never
-  changes an extraction, a comparison or a picture.
+  (`versionOnly`), not as a change, even where a requirement gained or dropped a
+  bound (`~> 0.1` to `~> 0.1, >= 0.1.14`), and in a dependency graph so does a
+  lockfile update that only adds or drops transitive packages. Without it, no
+  change is version-only. `projections explore` and `projections init` fill it
+  in for the built-in dependency and GitHub Actions extractors, and when
+  `projections init` replaces a projection's extractor it replaces this list
+  with the new extractor's, removing it for a command or starter. Leave it out
+  of a projection whose versions are what it shows, such as one of releases. It
+  never changes an extraction, a comparison or a picture.
 
 ```json
 "presentation": {

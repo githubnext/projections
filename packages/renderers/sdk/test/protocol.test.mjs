@@ -1234,6 +1234,154 @@ test('a paint finished after the host sent a new init echoes the generation of t
   client.dispose()
 })
 
+test("a renderer's rendered carries its frame's size only to a host that reads it, and again once a resize is painted", () => {
+  const size = {width: 1280, height: 4000}
+  assert.deepEqual(parseRendererMessage(envelope({type: 'rendered', progress: 1, size}), channel), {type: 'rendered', progress: 1, size})
+  for (const invalid of [{width: -1, height: 1}, {width: 1}, {width: 1, height: 1, depth: 1}, '1280x4000']) {
+    assert.equal(parseRendererMessage(envelope({type: 'rendered', progress: 1, size: invalid}), channel), undefined)
+  }
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  assert.equal(parseHostMessage(envelope({...init, paintSize: 1}), channel), undefined)
+
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const frames = new Map()
+  let nextFrame = 1
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const received = []
+  const client = connectRenderer({init: payload => received.push(payload)}, {capabilities: {changeHighlighting: 'none'}, window: view})
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  // Runs the animation frames the frame asked for, and those they ask for in turn.
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
+  // A host before `paintSize` would refuse the size.
+  fake.deliver(envelope(init))
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1})
+  fake.deliver(envelope({...init, paintSize: true}))
+  assert.equal('paintSize' in received.at(-1), false)
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The host grows the frame: until the frame has painted since, a paint acknowledged is of the size before.
+  view.innerHeight = 4000
+  for (const listener of resizes) listener()
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  const posted = fake.posted.length
+  paint()
+  assert.equal(fake.posted.length, posted + 1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4000}})
+  client.dispose()
+  assert.equal(resizes.size, 0)
+
+  // A renderer that acknowledges its own paints after a resize isn't acknowledged for.
+  const manual = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: view, acknowledgeResizes: false})
+  fake.deliver(envelope({...init, paintSize: true}))
+  manual.rendered(1)
+  const before = fake.posted.length
+  view.innerHeight = 4096
+  for (const listener of resizes) listener()
+  paint()
+  assert.equal(fake.posted.length, before)
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  // Its own acknowledgement made before the resize is painted reports the size before, and is sent again once it is.
+  view.innerHeight = 4200
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  paint()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4200}})
+  // An acknowledgement made before one resize is painted isn't sent again for a later resize that superseded it.
+  view.innerHeight = 4300
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  view.innerHeight = 4350
+  for (const listener of resizes) listener()
+  const superseded = fake.posted.length
+  paint()
+  assert.equal(fake.posted.length, superseded)
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4350}})
+  // A paint is of the size the frame had at its resize, not one it took after without the renderer hearing of it yet.
+  view.innerHeight = 320
+  for (const listener of resizes) listener()
+  view.innerHeight = 4400
+  paint()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
+  manual.dispose()
+})
+
+test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const frames = new Map()
+  let nextFrame = 1
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
+  const resize = height => {
+    view.innerHeight = height
+    for (const listener of resizes) listener()
+  }
+  const received = []
+  let held = true
+  const client = connectRenderer(
+    {init: payload => received.push(payload)},
+    {capabilities: {changeHighlighting: 'none'}, window: view, acknowledgeResizes: () => !held},
+  )
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  fake.deliver(envelope({...init, generation: 5, paintSize: true}))
+  const earlier = received.at(-1)
+  fake.deliver(envelope({...init, generation: 6, paintSize: true}))
+  client.rendered(1)
+  // Held: what the resize lays out again acknowledges as it releases, so nothing is acknowledged for it here.
+  const posted = fake.posted.length
+  resize(4000)
+  paint()
+  assert.equal(fake.posted.length, posted)
+  // A paint of the earlier document, acknowledged late, isn't the one acknowledged again.
+  client.rendered(1, earlier)
+  assert.equal(rendered().generation, 5)
+  held = false
+  resize(4100)
+  paint()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, generation: 6, size: {width: 1280, height: 4100}})
+  client.dispose()
+})
+
 test('badges at one corner of one item sit side by side, kept inside a clipped item as a strip', async () => {
   const {badgePositions} = await import('../dist/interactions/badges.js')
   const spot = (x, width = 100) => ({

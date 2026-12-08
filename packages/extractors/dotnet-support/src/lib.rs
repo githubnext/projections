@@ -267,7 +267,9 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
     let request = serde_json::to_string(&cx.request())?;
     // The prebuilt framework-dependent helper runs directly on the repository's
     // own .NET installation; it is never restored or built here.
-    let output = dotnet.run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))?;
+    let output = dotnet
+        .run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))
+        .map_err(output::helper_summary_first)?;
     parse(parse_json(&output)?)
 }
 

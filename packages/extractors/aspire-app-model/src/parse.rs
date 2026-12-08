@@ -2,6 +2,7 @@
 //! method declarations (the helpers it calls), and fluent call chains.
 //! Anything else is kept as its text, never rejected.
 
+mod access;
 mod brackets;
 mod chain;
 mod construct;
@@ -10,6 +11,7 @@ mod lambda;
 mod method;
 
 use crate::lexer::Token;
+pub(crate) use access::member_access;
 pub(crate) use brackets::{closing, find, parameters, split};
 pub(crate) use expr::{Arg, Arm, Expr, LambdaBody, expression};
 pub(crate) use method::{Body, Method, Parameter, extension_receiver, method, primary_constructor, property};

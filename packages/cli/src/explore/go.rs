@@ -7,16 +7,19 @@
 //! replaces, or that have their own version tags (`<directory>/vX.Y.Z`). Tools' modules that nothing requires and that
 //! have no tags aren't. When the root module is a program (a `main` package at the root, or no packages but `main`
 //! ones, such as `cmd/` commands, and internal ones), those libraries come before it.
+//!
+//! Every `go-public-api` proposal passes [`public_api`]: a module none of whose packages other modules can import (an
+//! application of only commands and internal packages) isn't proposed, as its public API would always be empty.
 
 use serde_json::{Value, json};
 use std::path::Path;
 
 use super::{candidate, slug};
 use modfile::{Requirements, module_path, tagged};
-use source::program;
+use packages::Packages;
 
 mod modfile;
-mod source;
+mod packages;
 
 pub(super) const EXTRACTOR: &str = "go-public-api";
 
@@ -26,7 +29,7 @@ pub(super) const EXTRACTORS: [&str; 2] = [EXTRACTOR, "go-dependencies"];
 /// The proposals for the detected `go.mod` files `matched` (pattern, file) of the project at `root`, whose `files`
 /// hold its Go sources; `tags` lists the repository's tags, read only when the root has a `go.mod`.
 /// `None` for another extractor, or when the root has a `go.mod` (for `go-public-api`, and no module below it looks
-/// published), which leaves the extractor's own proposal.
+/// published, and the root module passes [`public_api`]), which leaves the extractor's own proposal.
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
@@ -42,6 +45,8 @@ pub(super) fn candidates(
         .collect();
     let rooted = matched.iter().any(|(_, file)| file.as_str() == "go.mod");
     let project = crate::project::directory(root);
+    let modules: Vec<&str> = nested.iter().map(|(_, _, module)| *module).collect();
+    let packages = |module: &str| Packages::read(&project, files, module, &modules);
     let proposed: Vec<(&str, &String, &str)> = if rooted {
         if extractor != EXTRACTOR {
             return None;
@@ -55,13 +60,22 @@ pub(super) fn candidates(
                 let path = std::fs::read_to_string(project.join(file)).ok().and_then(|text| module_path(&text));
                 required.includes(path.as_deref(), module) || tagged(&tags, &crate::project::path(module), path.as_deref())
             })
+            .filter(|(_, _, module)| public_api(extractor, || packages(module)))
             .collect();
         if published.is_empty() {
-            return None;
+            return if public_api(extractor, || packages("")) {
+                None
+            } else {
+                Some(Vec::new())
+            };
         }
         published
     } else {
-        nested.clone()
+        nested
+            .iter()
+            .copied()
+            .filter(|(_, _, module)| public_api(extractor, || packages(module)))
+            .collect()
     };
     let mut seen = std::collections::BTreeSet::new();
     let mut proposals: Vec<Value> = proposed
@@ -94,14 +108,23 @@ pub(super) fn candidates(
             .and_then(|item| item["id"].as_str());
         let basis = json!({"pattern": "go.mod", "count": 1, "examples": ["go.mod"], "file": "go.mod", "project": ""});
         let main = candidate(descriptor, EXTRACTOR, basis, adopted, descriptor["template"].clone());
-        let modules: Vec<&str> = nested.iter().map(|(_, _, module)| *module).collect();
-        if program(&project, files, &modules) {
-            proposals.push(main);
-        } else {
-            proposals.insert(0, main);
+        let root = packages("");
+        if root.importable() {
+            // A program's own proposal comes after the libraries below it.
+            let index = if root.program("") { proposals.len() } else { 0 };
+            proposals.insert(index, main);
         }
     }
     Some(proposals)
+}
+
+/// The candidate rule for `go-public-api`: a module is proposed only when some of its
+/// `packages` can be imported by other modules. The extractor reads only those, leaving out commands and internal
+/// packages, so for a module of nothing else, such as an application's, it would always draw an empty API.
+/// `go-dependencies` reads a module's whole build, whatever its packages, so every module is proposed for it, and its
+/// packages are never read.
+fn public_api(extractor: &str, packages: impl FnOnce() -> Packages) -> bool {
+    extractor != EXTRACTOR || packages().importable()
 }
 
 /// What a Go module extractor's own proposal reads, when [`candidates`] leaves it to explore's general one: with a
@@ -193,8 +216,11 @@ mod tests {
         // A polyglot repository with its Go module under samples/.
         let (root, files) = project(&[
             ("samples/golang-api/go.mod", "module example.com/samples\n"),
+            ("samples/golang-api/api.go", "package api\n"),
             ("services/api/go.mod", "module example.com/api\n"),
+            ("services/api/server.go", "package api\n"),
             ("tools/api/go.mod", "module example.com/tools\n"),
+            ("tools/api/api.go", "package api\n"),
         ]);
         let matched = detected(&files);
         let found = candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()).unwrap();
@@ -227,6 +253,7 @@ mod tests {
                 "module example.com/server\n\nrequire (\n\tgolang.org/x/tools v0.1.0 // indirect\n)\n",
             ),
             ("main.go", "package main\n"),
+            ("version/version.go", "package version\n"),
             ("tools/go.mod", "module example.com/server/tools\n"),
         ]);
         let matched = detected(&files);
@@ -243,12 +270,15 @@ mod tests {
                 "go.mod",
                 "module example.com/server\n\ngo 1.24\n\nrequire (\n\texample.com/server/api v1.2.0\n\tgolang.org/x/sync v0.1.0\n)\n\nreplace example.com/server/sdk => ./sdk\n",
             ),
-            ("cmd/server/main.go", "package main\n"),
+            ("main.go", "package main\n"),
+            ("cmd/server/server.go", "package server\n"),
             ("internal/store/store.go", "package store\n"),
             ("api/go.mod", "module example.com/server/api\n"),
             ("api/types.go", "package api\n"),
             ("client/go.mod", "module \"example.com/client\"\n"),
+            ("client/client.go", "package client\n"),
             ("sdk/go.mod", "module example.com/sdk\n"),
+            ("sdk/sdk.go", "package sdk\n"),
             ("hack/tools/go.mod", "module example.com/server/hack/tools\n"),
         ]);
         let matched = detected(&files);
@@ -282,9 +312,58 @@ mod tests {
             // A generator the build ignores doesn't make the root a program.
             ("gen.go", "//go:build ignore\n\npackage main\n"),
             ("otel/go.mod", "module example.com/lib/otel\n"),
+            ("otel/otel.go", "package otel\n"),
         ]);
         let matched = detected(&files);
         let found = candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()).unwrap();
         assert_eq!(ids(&found), ["go-public-api", "go-public-api-otel"]);
+    }
+
+    #[test]
+    fn go_public_api_is_proposed_only_for_modules_others_can_import_from() {
+        // An application of commands and internal packages, with a published module of the same kind below it.
+        let (root, files) = project(&[
+            ("go.mod", "module example.com/app\n\nreplace example.com/app/plugin => ./plugin\n"),
+            ("main.go", "package main\n"),
+            ("cmd/worker/main.go", "package main\n"),
+            ("internal/server/server.go", "package server\n"),
+            ("plugin/go.mod", "module example.com/app/plugin\n"),
+            ("plugin/internal/hooks/hooks.go", "package hooks\n"),
+        ]);
+        let matched = detected(&files);
+        assert_eq!(
+            candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()),
+            Some(Vec::new())
+        );
+        // Its dependencies are still proposed: explore's own proposal reads the root module.
+        let dependencies = json!({"id": "go-dependencies"});
+        assert!(candidates(root.path(), &dependencies, &matched, &files, &[], Vec::new()).is_none());
+
+        // With a client package of its own, the application is proposed; the plugin still isn't.
+        let (root, files) = project(&[
+            ("go.mod", "module example.com/app\n\nreplace example.com/app/plugin => ./plugin\n"),
+            ("main.go", "package main\n"),
+            ("api/client.go", "package api\n"),
+            ("plugin/go.mod", "module example.com/app/plugin\n"),
+            ("plugin/main.go", "package main\n"),
+        ]);
+        let matched = detected(&files);
+        assert!(candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()).is_none());
+
+        // Without a root module, each module below is proposed only when it has an importable package.
+        let (root, files) = project(&[
+            ("services/api/go.mod", "module example.com/api\n"),
+            ("services/api/main.go", "package main\n"),
+            ("services/api/internal/routes/routes.go", "package routes\n"),
+            ("libs/money/go.mod", "module example.com/money\n"),
+            ("libs/money/money.go", "package money\n"),
+            ("libs/money/testdata/fixture.go", "package fixture\n"),
+        ]);
+        let matched = detected(&files);
+        let found = candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()).unwrap();
+        assert_eq!(ids(&found), ["go-public-api-money"]);
+        let dependencies = json!({"id": "go-dependencies", "template": {}});
+        let found = candidates(root.path(), &dependencies, &matched, &files, &[], Vec::new()).unwrap();
+        assert_eq!(found.len(), 2);
     }
 }

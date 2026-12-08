@@ -1,20 +1,37 @@
-//! A definition's `relevance`: soft hints naming the files whose changes may change what it shows, which a sweep samples
-//! by and which never change extractions.
+//! A definition's project globs: `relevance`, soft hints naming the files whose changes may change what it shows, which a
+//! sweep samples by; and `configuration`, the files that shape what its extractor produces without being what it
+//! describes, whose digests each extraction records. Neither changes extractions.
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use super::text;
 
+/// The most globs a definition's `relevance` lists.
+const MAX_RELEVANCE: usize = 100;
+/// The most globs a definition's `configuration` lists.
+const MAX_CONFIGURATION: usize = 32;
+
 /// `relevance`: 1–100 distinct globs relative to the project, in their declared order, naming the files whose changes
 /// may change what the projection shows. Leading `../` segments reach beyond a nested project; no other `.` or `..`
 /// segments.
 pub fn relevance_hints(value: &Value) -> Result<Value> {
-    let globs = value.as_array().context("relevance must be an array of globs")?;
-    ensure!((1..=100).contains(&globs.len()), "relevance lists 1-100 globs");
+    project_globs(value, "relevance", MAX_RELEVANCE)
+}
+
+/// `configuration`: 1–32 distinct globs relative to the project, in their declared order, naming the repository files
+/// that configure what the extractor produces, such as an OpenRewrite recipe. Shaped like `relevance`.
+pub fn configuration_globs(value: &Value) -> Result<Value> {
+    project_globs(value, "configuration", MAX_CONFIGURATION)
+}
+
+/// `field`: 1 to `max` distinct globs relative to the project.
+fn project_globs(value: &Value, field: &str, max: usize) -> Result<Value> {
+    let globs = value.as_array().with_context(|| format!("{field} must be an array of globs"))?;
+    ensure!((1..=max).contains(&globs.len()), "{field} lists 1-{max} globs");
     let mut seen = std::collections::BTreeSet::new();
     for glob in globs {
-        let glob = text(glob, "relevance[]")?;
+        let glob = text(glob, &format!("{field}[]"))?;
         let mut parts = glob.split('/').skip_while(|part| *part == "..").peekable();
         ensure!(
             glob.len() <= 1024
@@ -22,13 +39,13 @@ pub fn relevance_hints(value: &Value) -> Result<Value> {
                 && !glob.contains(['\\', '\0'])
                 && parts.peek().is_some()
                 && parts.all(|part| !part.is_empty() && part != "." && part != ".."),
-            "relevance holds globs relative to the project (leading `../` leaves it): {glob}"
+            "{field} holds globs relative to the project (leading `../` leaves it): {glob}"
         );
         globset::GlobBuilder::new(glob)
             .literal_separator(true)
             .build()
-            .with_context(|| format!("relevance has an invalid glob {glob}"))?;
-        ensure!(seen.insert(glob), "relevance lists {glob} twice");
+            .with_context(|| format!("{field} has an invalid glob {glob}"))?;
+        ensure!(seen.insert(glob), "{field} lists {glob} twice");
     }
     Ok(value.clone())
 }

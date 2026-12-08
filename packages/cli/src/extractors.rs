@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    IDS, Program, catalog, default_definitions, default_timeout_ms, determinism, per_file_input, programs, reads_files_only,
+    IDS, Program, catalog, configuration, default_definitions, default_timeout_ms, determinism, per_file_input, programs, reads_files_only,
     reads_node_packages, relevance, requires_trust, scope,
 };
 

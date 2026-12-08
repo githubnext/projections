@@ -310,6 +310,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
     if let Some(notice) = candidate {
         compared.notices.insert(0, notice);
         artifact::set_notices(&mut compared.document, &compared.notices);
+        compared.notices = artifact::notices(&compared.document);
     }
     let notices = compared.notices;
     present_and_draw(

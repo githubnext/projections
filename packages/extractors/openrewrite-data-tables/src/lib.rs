@@ -66,6 +66,18 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     }
 }
 
+/// The repository files that configure what it reads without being what it describes, given `inputs`: the declarative
+/// recipe file the OpenRewrite run loads (`rewrite.yml`, which the Maven and Gradle plugins read from the directory it
+/// ran in, `inputs.root`). Narrowing a recipe's type pattern there changes the tables, and so the extraction, without a
+/// change to the code. Project-relative, like `relevance`.
+pub fn configuration(inputs: &Value) -> Vec<String> {
+    const RECIPE: &str = "rewrite.yml";
+    match inputs.get("root").and_then(Value::as_str).map(|root| root.trim_end_matches('/')) {
+        Some(root) if !root.is_empty() && root != "." => vec![format!("{root}/{RECIPE}")],
+        _ => vec![RECIPE.to_owned()],
+    }
+}
+
 fn table_file(path: &str) -> bool {
     path.ends_with(".csv")
 }

@@ -68,6 +68,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ExtractorHelpersSchema,
   },
   {
+    name: 'attribution-notices',
+    title: 'Attribution notice cases',
+    files: 'packages/schemas/fixtures/attribution-notices.json',
+    schema: fixtures.AttributionNoticesSchema,
+  },
+  {
     name: 'missing-input-notices',
     title: 'Missing input notice cases',
     files: 'packages/schemas/fixtures/missing-input-notices.json',

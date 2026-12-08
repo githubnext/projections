@@ -6,6 +6,7 @@ mod build_outputs;
 mod capture;
 mod compare;
 mod components;
+mod configuration;
 mod container;
 mod definitions;
 mod diagnostics;

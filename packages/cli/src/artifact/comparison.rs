@@ -4,6 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
+use super::attribution::{AttributionNotices, attribution, document_attribution_notices};
 use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
@@ -255,8 +256,22 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
         "before": before, "after": after, "comparison": comparison,
         "comparator": comparator,
     });
+    set_attribution(&mut document);
     set_notices(&mut document, &notices);
     Ok(document)
+}
+
+/// Records on a comparison document whether what produced its extractions
+/// differs besides the code ([`attribution`]), derived from its sides' provenance.
+fn set_attribution(document: &mut Value) {
+    match attribution(&document["before"], &document["after"]) {
+        Some(attribution) => document["attribution"] = attribution,
+        None => {
+            if let Some(object) = document.as_object_mut() {
+                object.remove("attribution");
+            }
+        }
+    }
 }
 
 /// A comparison document's notices.
@@ -319,7 +334,16 @@ pub const MAX_NOTICES: usize = 20;
 
 /// Records how the compared revisions define the projection differently on a
 /// comparison document. Notices are informational; an empty list is omitted.
+/// Its attribution notices ([`document_attribution_notices`]) are always among
+/// them, wherever `notices` put them or whether it had them: the lead first,
+/// since it qualifies every change, and the note last. Past
+/// [`MAX_NOTICES`], the others are cut from the end.
 pub fn set_notices(document: &mut Value, notices: &[String]) {
+    let AttributionNotices { lead, note } = document_attribution_notices(document);
+    let own = |notice: &String| Some(notice) == lead.as_ref() || Some(notice) == note.as_ref();
+    let mut others: Vec<String> = notices.iter().filter(|notice| !own(notice)).cloned().collect();
+    others.truncate(MAX_NOTICES - usize::from(lead.is_some()) - usize::from(note.is_some()));
+    let notices: Vec<String> = lead.into_iter().chain(others).chain(note).collect();
     if notices.is_empty() {
         if let Some(object) = document.as_object_mut() {
             object.remove("notices");
@@ -369,6 +393,7 @@ fn as_saved(value: &Value, notices: Vec<String>) -> Result<Value> {
         "before": before, "after": after, "comparison": comparison,
         "comparator": value["comparator"],
     });
+    set_attribution(&mut validated);
     set_notices(&mut validated, &notices);
     Ok(validated)
 }
@@ -383,11 +408,21 @@ pub fn validate_comparison(value: &Value) -> Result<Value> {
 /// Without the rules, a custom comparison is still checked by the Engine
 /// against both extractions, so it can't hide or invent changes, but its order
 /// and summaries can't be reproduced. Notices are informational and kept as
-/// they are.
+/// they are; its `attribution` is derived again from its extractions, never
+/// taken as saved, and its notices follow it.
 pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<Value> {
     fields(
         value,
-        &["format", "version", "before", "after", "comparison", "comparator", "notices"],
+        &[
+            "format",
+            "version",
+            "before",
+            "after",
+            "comparison",
+            "comparator",
+            "attribution",
+            "notices",
+        ],
         "Comparison",
     )?;
     ensure!(

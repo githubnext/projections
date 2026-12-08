@@ -17,6 +17,8 @@ import type {
   ArtifactManifestSchema,
   ArtifactProjectionSchema,
   ArtifactSubjectSchema,
+  AttributionDifferenceSchema,
+  AttributionSchema,
   ComparisonDocumentSchema,
   ExtractionDocumentSchema,
   ExtractorRequestSchema,
@@ -397,6 +399,27 @@ export type DefinitionPairing =
   | {pairing: 'components'}
 
 /**
+ * What `ProjectionEngine.attribute` reads of an extraction document: its provenance's extractor (ID, identity
+ * `version` and `release`) and `configuration`. A whole `ExtractionDocument` will do.
+ */
+export interface AttributionSide {
+  provenance: Pick<Provenance, 'extractor' | 'configuration'>
+}
+
+/**
+ * One part of what produced a comparison's extractions that differs between them (`ComparisonAttribution`): their
+ * `configuration` files, the extractor's `identity` version or the Projections `release` that ran it.
+ */
+export type AttributionDifference = Static<typeof AttributionDifferenceSchema>
+
+/**
+ * Whether what produced a comparison's two extractions differs besides the code (`ProjectionEngine.attribute`, a saved
+ * comparison's `attribution`): `differs` with what does, else `unknown` when a side was saved before Projections recorded
+ * it (`unrecorded`), else `same`. Never a difference for an unrecorded side.
+ */
+export type ComparisonAttribution = Static<typeof AttributionSchema>
+
+/**
  * What a comparison asks of its reviewer (`ProjectionEngine.review`): how many changes are reviewable (their content or
  * identity changed), content changes (`added`, `removed`, `modified`), identity changes (`declared`, `split`,
  * `merge`) and expected variation only (`unchanged`, `exact`, with `varied`). A renamed, modified item is both a
@@ -423,6 +446,7 @@ export type EngineRequest =
   | {version: 0; operation: 'pair'; before: unknown; after: unknown}
   | {version: 0; operation: 'review'; comparison: unknown}
   | {version: 0; operation: 'presence'; before: unknown; after: unknown}
+  | {version: 0; operation: 'attribute'; before: unknown; after: unknown}
   | {version: 0; operation: 'decode'; json: string}
   | {version: 0; operation: 'parse-json'; json: string}
 
@@ -430,7 +454,16 @@ export type EngineRequest =
 export type EngineResponse =
   | {
       ok: true
-      result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | PresenceChange | Json
+      result:
+        | Extraction
+        | CanonicalExtraction
+        | Comparison
+        | Variation
+        | DefinitionPairing
+        | ComparisonReview
+        | PresenceChange
+        | ComparisonAttribution
+        | Json
     }
   | {ok: false; diagnostics: Diagnostic[]}
 
@@ -479,6 +512,12 @@ export interface ProjectionEngine {
    * or without missing inputs. `presenceChange` is the same rule without the engine.
    */
   presence: (before: PresenceSide, after: PresenceSide) => Promise<PresenceChange>
+  /**
+   * Whether what produced two extraction documents differs besides the code: their configuration files, the
+   * extractor's identity version and its release. A side saved before Projections recorded them is `unrecorded`, so
+   * the result is `unknown`, never a difference. The one rule the CLI and every host apply.
+   */
+  attribute: (before: AttributionSide, after: AttributionSide) => Promise<ComparisonAttribution>
   /** Runs the default comparator module and validates its result. */
   compare: (before: unknown, after: unknown, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Identity of the default comparator module this engine runs. */

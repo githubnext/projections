@@ -82,6 +82,7 @@ impl Runner {
             "limitations":limitations}});
         if let Some(placement) = placement {
             document["provenance"]["execution"] = self.execution(definition, placement)?;
+            self.record_producer(&mut document["provenance"], examined, definition)?;
         }
         if let Some(path) = supplied {
             document["provenance"]["reproducibility"] = json!("unknown");
@@ -97,6 +98,19 @@ impl Runner {
                 .push(json!(limitation));
         }
         artifact::validate_extraction(&document)
+    }
+
+    /// What produced an extraction the runner ran, beyond its definition: the
+    /// release that ran a built-in extractor (`extractor.release`) and the
+    /// configuration files at the examined revision (`configuration`). An
+    /// extraction supplied from a file records neither, since nothing here ran
+    /// it: its producer is unknown.
+    fn record_producer(&self, provenance: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
+        if definition["extractor"].is_string() {
+            provenance["extractor"]["release"] = json!(crate::VERSION);
+        }
+        provenance["configuration"] = self.configuration_record(examined, definition)?;
+        Ok(())
     }
 
     /// Where and how the extractor ran (`provenance.execution`).

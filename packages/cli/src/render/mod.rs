@@ -183,7 +183,11 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
         text(&comparator["id"]),
         text(&before["provenance"]["definitionDigest"])
     );
-    for notice in notices {
+    // What produced the extractions, when it differs besides the code, qualifies every change: it leads, and the note
+    // that a side doesn't record it follows the rest, whether or not the caller's notices hold them.
+    let crate::artifact::AttributionNotices { lead, note } = crate::artifact::document_attribution_notices(document);
+    let own = |notice: &String| Some(notice) == lead.as_ref() || Some(notice) == note.as_ref();
+    for notice in lead.iter().chain(notices.iter().filter(|notice| !own(notice))).chain(&note) {
         let _ = writeln!(out, "Note: {notice}");
     }
     // A change that adds or removes what the projection describes changes every item: said once, not counted.

@@ -384,7 +384,7 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
     assert_eq!(
         super::signal::note(&tally).as_deref(),
         Some(
-            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+            "what it describes isn't on both sides of any of these changes (added on 1, absent on 9), so it isn't judged: --last N or --since sweeps more"
         )
     );
     assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
@@ -1415,6 +1415,42 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         super::signal::note(&none).unwrap(),
         "none of these 10 changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
     );
+}
+
+#[test]
+fn a_projection_none_of_whose_changes_could_be_judged_is_unknown_never_quiet() {
+    use super::sample::Touch;
+    use super::signal::{Signal, advice, note, tally};
+    let touch = |touching: usize, window: usize| Some(Touch { touching, window });
+    let added = json!({"projection": "p", "status": "changed", "presence": "added", "changes": 3});
+    // Its only change touching its files added what it describes: every such change was swept, but none judged.
+    let only_added = tally("p", [&added], touch(1, 20));
+    assert_eq!((only_added.added, only_added.judged, only_added.signal), (1, 0, Signal::Unknown));
+    assert_eq!(
+        note(&only_added).as_deref(),
+        Some(
+            "what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged: --last N or --since sweeps more"
+        )
+    );
+    let row = json!({"projection": "p", "status": "ready"});
+    let said = advice(&[(&row, Some(only_added))]);
+    assert!(
+        !said.contains("Never changed") && !said.contains("None of these singles out"),
+        "{said}"
+    );
+    // Removed, or absent on both sides, the same; and so for a sweep that doesn't sample.
+    for presence in ["removed", "absent"] {
+        let cell = json!({"projection": "p", "status": "unchanged", "presence": presence});
+        assert_eq!(tally("p", [&cell], touch(1, 20)).signal, Signal::Unknown, "{presence}");
+    }
+    assert_eq!(tally("p", [&added, &added, &added, &added], None).signal, Signal::Unknown);
+    // One change it could judge beside it, having swept every one that touches it, is judged however few.
+    let unchanged = json!({"projection": "p", "status": "unchanged"});
+    assert_eq!(tally("p", [&added, &unchanged], touch(2, 20)).signal, Signal::Quiet);
+    // A failure still comes first, and no change touching it at all is still quiet.
+    let failed = json!({"projection": "p", "status": "failed"});
+    assert_eq!(tally("p", [&added, &failed], touch(2, 20)).signal, Signal::Partial);
+    assert_eq!(tally("p", std::iter::empty(), touch(0, 20)).signal, Signal::Quiet);
 }
 
 #[test]

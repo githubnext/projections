@@ -27,7 +27,7 @@ pub enum Signal {
     /// Changed on a quarter of the changes or fewer: the structural ones.
     Rare,
     Steady,
-    /// Too few changes to judge, such as one whose subject is absent at most of them.
+    /// Too few changes to judge, or none, such as one whose subject is absent at most of them or was only added.
     Unknown,
     /// Failed on some changes, so not judged: what it showed on the rest may not be all it would show.
     Partial,
@@ -141,6 +141,13 @@ impl Tally {
         self.failed > 0
     }
 
+    /// None of the changes it was swept on could be judged: each added or removed what it describes, or lacked it on
+    /// both sides. Such a change shows every item as added or removed, or has nothing to compare, so it says nothing
+    /// about how often the projection changes, however many of them there were.
+    pub fn nothing_judged(&self) -> bool {
+        self.judged == 0
+    }
+
     /// It was swept on every change of the window that touches it, a window of at least [`JUDGED_FROM`], so its rate
     /// is known however few those were.
     pub fn swept_every_touching_change(&self) -> bool {
@@ -202,11 +209,13 @@ pub struct Rule {
 /// 2. `failed` when it failed on every change it was swept on ([`Tally::failed_on_every_change`]), and 3. `partial`
 ///    when it failed on some ([`Tally::failed_on_some_change`]): any failure is said, never read as a projection that
 ///    showed nothing.
-/// 4. `unknown` when too few of its changes could be judged ([`Tally::too_few_judged`]).
-/// 5. `quiet` when it never changed on them, or only on bot changes ([`Tally::never_changed`]).
-/// 6. `noisy` when it changes on [`NOISY_FROM`] of changes or more ([`Tally::changes_often`]), and 7. `rare` when on
+/// 4. `unknown` when none of its changes could be judged ([`Tally::nothing_judged`]), such as one whose only change
+///    added what it describes, even having swept every change that touches it: not judged is never quiet. 5. `unknown`
+///    too when too few of them could be ([`Tally::too_few_judged`]).
+/// 6. `quiet` when it never changed on them, or only on bot changes ([`Tally::never_changed`]).
+/// 7. `noisy` when it changes on [`NOISY_FROM`] of changes or more ([`Tally::changes_often`]), and 8. `rare` when on
 ///    [`RARE_UP_TO`] or fewer ([`Tally::changes_seldom`]).
-pub const RULES: [Rule; 7] = [
+pub const RULES: [Rule; 8] = [
     Rule {
         signal: Signal::Quiet,
         holds: Tally::untouched,
@@ -218,6 +227,10 @@ pub const RULES: [Rule; 7] = [
     Rule {
         signal: Signal::Partial,
         holds: Tally::failed_on_some_change,
+    },
+    Rule {
+        signal: Signal::Unknown,
+        holds: Tally::nothing_judged,
     },
     Rule {
         signal: Signal::Unknown,

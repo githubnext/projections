@@ -55,7 +55,9 @@ fn libman(root: &Path, project: &Path, definition: &Value) -> Option<String> {
             return None;
         }
         let manifest = path.parent()?.join("libman.json");
-        let providers = downloading_providers(&crate::explore::jsonc(&std::fs::read_to_string(&manifest).ok()?)?);
+        // Visual Studio may save it with a byte order mark.
+        let text = std::fs::read_to_string(&manifest).ok()?;
+        let providers = downloading_providers(&crate::explore::jsonc(text.strip_prefix('\u{feff}').unwrap_or(&text))?);
         if providers.is_empty() {
             return None;
         }
@@ -203,7 +205,8 @@ mod tests {
             ("Web.csproj", WEB),
             (
                 "libman.json",
-                "{\"libraries\": [{\"library\": \"jquery@3.7.1\", \"provider\": \"jsdelivr\"}]}",
+                // With the byte order mark Visual Studio may save it with.
+                "\u{feff}{\"libraries\": [{\"library\": \"jquery@3.7.1\", \"provider\": \"jsdelivr\"}]}",
             ),
         ]);
         let candidate = json!({"definition": di("Web.csproj")});

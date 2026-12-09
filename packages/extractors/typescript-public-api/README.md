@@ -52,22 +52,25 @@ that package's sources. With `inputs.entrypoints`, the program's roots are the
 entry points and their covering tsconfig's ambient declarations (`.d.ts` files
 and files with `declare global`), with that tsconfig's options, so only what
 they import is parsed and checked. A tsconfig's tests and scripts, whose
-dependencies may not be installed, are left out. Without entry points, every
-file the tsconfig includes is checked. An error in an entry point or a file
-declaring the public API, or an unresolved type in a signature, fails extraction
-and suggests `inputs.entrypoints`. The failure names each unresolved type and
-the file and line that write it, since TypeScript reports no error for one in a
-declaration file it skips under `skipLibCheck`. A type is unresolved when the
-checker can't resolve its name or module; without `noImplicitAny`, a name
-imported from a module that resolves to JavaScript without declarations is
-`any`, as TypeScript types it, and so is an inferred type that indexes a type
-with no index signature for the key, which TypeScript reports only under
-`noImplicitAny` (TS7053). Other errors don't reach the API's types; they are
-printed as a warning and listed in `metadata.limitations`. When
-`inputs.tsconfig` is omitted, each entry point is checked under the nearest
-`tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
-default options if there is none. A tsconfig inside a package selects only that
-package's API, even if it includes sources from another package.
+dependencies may not be installed, are left out. The ambient type packages the
+tsconfig's whole program loads stay, whatever loaded them (an `@types/node` only
+a test file references, say), as `tsc -p` compiles the sources with them: they
+add globals, never declarations of the API. Without entry points, every file the
+tsconfig includes is checked. An error in an entry point or a file declaring the
+public API, or an unresolved type in a signature, fails extraction and suggests
+`inputs.entrypoints`. The failure names each unresolved type and the file and
+line that write it, since TypeScript reports no error for one in a declaration
+file it skips under `skipLibCheck`. A type is unresolved when the checker can't
+resolve its name or module; without `noImplicitAny`, a name imported from a
+module that resolves to JavaScript without declarations is `any`, as TypeScript
+types it, and so is an inferred type that indexes a type with no index signature
+for the key, which TypeScript reports only under `noImplicitAny` (TS7053). Other
+errors don't reach the API's types; they are printed as a warning and listed in
+`metadata.limitations`. When `inputs.tsconfig` is omitted, each entry point is
+checked under the nearest `tsconfig.json` above it only, so its `paths` and
+`baseUrl` apply, or under the default options if there is none. A tsconfig
+inside a package selects only that package's API, even if it includes sources
+from another package.
 
 Project references resolve like an editor: imports read a referenced project's
 source files without built declarations, and a `composite` project does not have

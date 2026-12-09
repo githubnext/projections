@@ -158,7 +158,9 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   defaults if there is none. Without entry points either, it uses a root
   `tsconfig.json` or a strict default program over all source files. A tsconfig
   in a package selects only that package. Entry points add to the tsconfig's
-  ambient `.d.ts` files instead of replacing them. Imports of referenced
+  ambient `.d.ts` files instead of replacing them, and the program keeps the
+  global type packages the whole tsconfig loads, such as an `@types/node` that
+  only a test file references, as `tsc -p` compiles it. Imports of referenced
   projects read their sources without a build; a solution tsconfig
   (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x

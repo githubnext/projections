@@ -1,7 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {code, escape, slash, sourceExtension} from './model.js'
-import {defaults, scopeToEntries, type Configuration} from './scope.js'
+import {ambientTypes, defaults, scopeToEntries, type Configuration} from './scope.js'
 import type {Unresolved} from './unresolved.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
@@ -135,12 +135,13 @@ export async function buildPrograms(
         const key = JSON.stringify(configuration.options)
         const cache = parsed.get(key) ?? new Map<string, ts.SourceFile>()
         parsed.set(key, cache)
-        return ts.createProgram({
-          rootNames: configuration.roots,
-          options: configuration.options,
-          projectReferences: configuration.references,
-          host: hosts.compilerHost(configuration.options, cache),
-        })
+        const host = hosts.compilerHost(configuration.options, cache)
+        const build = (rootNames: readonly string[]): ts.Program =>
+          ts.createProgram({rootNames, options: configuration.options, projectReferences: configuration.references, host})
+        // A narrowed program keeps the ambient type packages its tsconfig's full program loads; that one is only
+        // resolved, never checked.
+        const ambientRoots = configuration.full ? ambientTypes(build(configuration.full), configuration.roots) : []
+        return build([...configuration.roots, ...ambientRoots])
       })
     if (await files.loadRequested()) continue
     // Checking is the expensive step, so it runs only once resolution has settled.

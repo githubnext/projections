@@ -91,16 +91,18 @@ export interface GapRun {
   to: number
   /** Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. */
   ends: [GapRunEnd, GapRunEnd]
+  /** A straight shaft between aligned ports, which keeps its line: `gapLanes` places other runs clear of it. */
+  fixed?: boolean
 }
 
 /**
- * Grid lines along gaps (across `axis`, for gaps a run through keeps `axis`'s other coordinate): midway between
- * consecutive ends of gaps, so a course passing from one gap into another with a different centre line has somewhere
- * between them to step from one line to the next.
+ * Grid lines along gaps (across `axis`, for gaps a run through keeps `axis`'s other coordinate): the ends of gaps
+ * and midway between consecutive ones, so a course passing from one gap into another with a different centre line
+ * has somewhere between them, or where they meet, to step from one line to the next.
  */
 export function gapSeamLines(gaps: readonly BoundaryGap[], axis: 'x' | 'y'): number[] {
   const ends = [...new Set(gaps.flatMap(gap => (gap.across === axis ? [] : [gap.from, gap.to])))].toSorted((a, b) => a - b)
-  return ends.slice(1).map((end, index) => ((ends[index] ?? end) + end) / 2)
+  return [...ends, ...ends.slice(1).map((end, index) => ((ends[index] ?? end) + end) / 2)]
 }
 
 /** Which side across a difference lies on, within `gapTolerance` of none. */

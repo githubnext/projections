@@ -499,3 +499,77 @@ test('an S across gaps with different centres is left to the grid, which centres
   const xs = samplePath(routed.d, 0.5).map(point => point.x)
   assert.ok(Math.min(...xs) >= 60 && Math.max(...xs) <= 260, routed.d)
 })
+
+test("a corridor whose S bends cross a gap is left to the centred search, which runs them on the gap's line", () => {
+  const boxes = [
+    {x: -200, y: -80, width: 600, height: 180},
+    {x: -200, y: 160, width: 600, height: 500},
+  ]
+  const [gap] = boundaryGaps(boxes)
+  const routed = routeBoxEdge(
+    {x: 0, y: 0, width: 120, height: 60},
+    {x: 0, y: 400, width: 120, height: 60},
+    [{x: -20, y: 180, width: 160, height: 80}],
+    {style: 'curved', ports: {start: {x: 60, y: 60}, end: {x: 60, y: 400}}, outset: 0, boundaries: boxes},
+  )
+  assert.equal(routed.corridor, undefined)
+  assert.deepEqual(
+    routed.gaps.map(run => run.at),
+    [(gap.low + gap.high) / 2],
+  )
+})
+
+test("an S whose band can't reach a gap's line is left to the centred search", () => {
+  const boxes = [
+    {x: -100, y: -100, width: 700, height: 200},
+    {x: -100, y: 480, width: 700, height: 200},
+  ]
+  const [gap] = boundaryGaps(boxes)
+  const routed = routeBoxEdge(
+    {x: 0, y: 0, width: 100, height: 60},
+    {x: 300, y: 500, width: 100, height: 60},
+    [{x: 800, y: 200, width: 50, height: 50}],
+    {style: 'curved', ports: {start: {x: 50, y: 60}, end: {x: 350, y: 500}}, outset: 0, boundaries: boxes},
+  )
+  assert.deepEqual(
+    routed.gaps.map(run => run.at),
+    [(gap.low + gap.high) / 2],
+  )
+})
+
+test('gapLanes keeps a port-fixed shaft on its line and places the other routes clear of it', () => {
+  const gap = {id: 'x:0:1', across: 'x', low: 0, high: 400, from: 0, to: 1000}
+  const run = (from, to, fixed) => ({
+    gap: gap.id,
+    across: 'x',
+    at: 200,
+    from,
+    to,
+    ends: [
+      {along: from, side: 0},
+      {along: to, side: 0},
+    ],
+    ...(fixed ? {fixed} : {}),
+  })
+  const lanes = gapLanes([[run(0, 500, true)], [run(100, 400)], [run(100, 400)]], [gap]).map(lane => lane.get(gap.id))
+  assert.deepEqual(lanes, [undefined, -10, 10])
+})
+
+test('gaps that meet end to end can be stepped between where they meet', () => {
+  const boxes = [
+    {x: -100, y: -50, width: 200, height: 150},
+    {x: 200, y: -50, width: 200, height: 150},
+    {x: -100, y: 100, width: 220, height: 150},
+    {x: 200, y: 100, width: 200, height: 150},
+  ]
+  const centres = Object.fromEntries(boundaryGaps(boxes).map(gap => [gap.id, (gap.low + gap.high) / 2]))
+  const routed = routeBoxEdge({x: 0, y: 0, width: 60, height: 40}, {x: 260, y: 200, width: 60, height: 40}, [], {
+    style: 'curved',
+    ports: {start: {x: 60, y: 20}, end: {x: 260, y: 220}},
+    outset: 0,
+    boundaries: boxes,
+  })
+  for (const run of routed.gaps) assert.equal(run.at, centres[run.gap], routed.d)
+  const xs = samplePath(routed.d, 0.5).map(point => point.x)
+  assert.ok(Math.min(...xs) >= 60 && Math.max(...xs) <= 260, routed.d)
+})

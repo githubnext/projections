@@ -2153,7 +2153,8 @@ one lane per gap) are spread evenly about its centre line, `spacing` apart, or c
 between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
 runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
 (`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
-none keeps the centre line.
+none keeps the centre line. A port-fixed straight shaft (`GapRun.fixed`) keeps its own line and gets no lane; the
+others are placed clear of it (`laneOffsets`).
 
 ### `gappedBend`
 
@@ -2178,6 +2179,7 @@ Where a route runs in a gap: its position across, its extent along inside the ga
 | `across` | `across: "x" \| "y"` | The axis across the gap (`BoundaryGap.across`): the one the run keeps constant. |
 | `at` | `at: number` | Where the run lies across the gap. |
 | `ends` | `ends: [GapRunEnd, GapRunEnd]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
+| `fixed` | `fixed?: boolean` | A straight shaft between aligned ports, which keeps its line: `gapLanes` places other runs clear of it. |
 | `from` | `from: number` | Where it starts along the gap, clipped to where the gap is… |
 | `gap` | `gap: string` | The gap's `BoundaryGap.id`. |
 | `to` | `to: number` | …and where it ends. |

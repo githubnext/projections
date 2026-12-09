@@ -91,7 +91,8 @@ export function aroundCards(
         if (!route) continue
         const base = {x: target.point.x + target.direction.x * arrowHeadLength, y: target.point.y + target.direction.y * arrowHeadLength}
         const course = [...route.slice(0, -1), base]
-        const gaps = kept.length ? gapRuns(course, centring.gaps) : []
+        const shaft = route === plain && turnsOf(route) === 0
+        const gaps = kept.length ? gapRuns(course, centring.gaps).map(run => (shaft ? {...run, fixed: true} : run)) : []
         // A course through a gap is drawn as it runs, its corners rounded: a flowing curve would leave the gap's line.
         const flowing =
           style === 'curved' && !gaps.length

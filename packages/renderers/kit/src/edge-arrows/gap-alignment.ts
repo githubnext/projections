@@ -12,7 +12,8 @@ import {gapLine, sideOf, type BoundaryGap, type GapRun} from './gaps.js'
  * An S whose two shallow arcs meet, with no straight stretch between them, is centred but has no `runs`. Of several
  * gaps, it is centred on the one nearest its middle, and reports a run in every gap its straight stretch passes
  * through; where that stretch passes through a gap off the gap's line (gaps along it with different centres), no one
- * S can honour them all, and it is `deferred` to the grid search, which places each leg on its own gap's line.
+ * S can honour them all, and it is `deferred` to the grid search, which places each leg on its own gap's line; so is
+ * an S whose band can't hold its middle on the gap's line.
  */
 export function centredS(
   start: Point,
@@ -41,7 +42,7 @@ export function centredS(
   const centred = {...options, track: (options.track ?? 0) + (nearest.line - now) * sign}
   // Kept only where the S can turn there: its band may hold its middle elsewhere.
   const moved = sTurn(start, end, axis, centred)
-  if (!moved || Math.abs(start[across] + sign * moved.middle - nearest.line) > gapTolerance) return undefined
+  if (!moved || Math.abs(start[across] + sign * moved.middle - nearest.line) > gapTolerance) return {options, runs: [], deferred: true}
   // The straight run between the turns: each turn rises `rise` across the S, so the run spans the rest.
   const rise = moved.radius * (1 - Math.cos(moved.angle))
   const travel = Math.sign(end[along] - start[along])

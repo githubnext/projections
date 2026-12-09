@@ -109,6 +109,26 @@
   display: block;
   max-width: 100%;
 }
+/*
+ * Lines of prose (`layout="lines"`): each item a passage across the list's whole width, wrapping as prose does between
+ * its words, a whole space step from the next so each reads as its own line.
+ */
+.pk .pk-value-list[data-layout='lines'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-1);
+  overflow-wrap: normal;
+}
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item {
+  display: block;
+}
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item > .pk-value-body {
+  white-space: normal;
+}
+/* A selectable line's button is the line: as wide as the list, so its text wraps there (WebKit sizes it short of that). */
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item > .pk-value-body[data-select] > .pk-value-select {
+  flex: 1 1 auto;
+}
 
 .pk .pk-value-mark {
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), currentcolor);

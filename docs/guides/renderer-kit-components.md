@@ -332,8 +332,8 @@ accept token scale steps rather than raw lengths or colors—this is how
 - `RelationshipList` and `RelationshipItem` list a card's relationships: units
   with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
   children are blocks (a `Stack` of lines) is padded inside its tint.
-- `Facts` and `Fact` (an item's facts as a key-value list) and `ValueList` (a
-  list of values with changes marked inline, not in pills): see
+- `Facts`, `ValueList` (values with changes marked inline) and `ProseDiff` (a
+  passage that changed, as a word diff): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).
 - `MatrixGrid` renders a two-axis table with row and column headings along the
   edges so cells don't repeat them; see

@@ -1,0 +1,219 @@
+// A list of values whose items arrive, leave or change, marked inline in their change's hue rather than each drawn as a
+// pill (`ValueList`): on a line, one per line, or as lines of prose.
+import type {ReactNode} from 'react'
+import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {ValueChange, ValueText} from './diff-components.js'
+import {memberMark} from './changed-value.js'
+import {Chip} from './chip.js'
+import {Chips} from './chips.js'
+import {breakable} from './breakable.js'
+import {drawsSeparator, separatorInside, ValueSeparator, type ValueListLayout} from './value-separator.js'
+import {Prose} from './components.js'
+import {reworded, RewordedLine} from './value-lines.js'
+import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
+import {emphasisStyle, ValueMark} from './value-mark.js'
+import type {TextFont} from './type.js'
+import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+
+/** One item of a `ValueList`. */
+export interface ValueItem {
+  /** React key: unique within the list and stable across renders. */
+  key: string
+  /** What the item says: its value now (or, removed, its last value). */
+  label: ReactNode
+  /** The item's own change. Unchanged (the default) draws it plain. */
+  change?: ChangeClassification | undefined
+  /**
+   * A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`);
+   * in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`).
+   */
+  was?: ReactNode
+  /** Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. */
+  entityId?: string | undefined
+}
+
+/**
+ * A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
+ * line (`layout="stack"`), or as lines of prose (`layout="lines"`: each item a passage across the list's whole width,
+ * its backtick spans set as code as `Prose` sets them, and a reworded item, whose `was` and `label` are both text, a
+ * word diff of the two after a `~`, `listDiff` pairing it from two lists). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
+ * hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
+ * `emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
+ * its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
+ * (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
+ * items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
+ * (`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
+ */
+export function ValueList({
+  items,
+  label,
+  layout = 'inline',
+  separator = 'comma',
+  font,
+  code: codeProp = false,
+  sign = true,
+  display = 'text',
+  emphasis,
+  onSelect,
+  selectedId,
+  className,
+}: {
+  items: readonly ValueItem[]
+  /** The list's accessible name. */
+  label: string
+  /**
+   * `inline` (the default): items on a line that wraps between them; `stack`: one per line; `lines`: one prose passage
+   * per line, wrapping across the list's whole width.
+   */
+  layout?: ValueListLayout
+  /** Between inline items: `comma` (the default), `dot` (a middle dot, for short tokens) or `none`. */
+  separator?: 'comma' | 'dot' | 'none'
+  /** `text` (the default) for items in words; `code` for items that are code (identifiers, versions, paths), in monospace. */
+  font?: TextFont
+  /** The older spelling of `font="code"`, kept for renderers written before `font`. */
+  code?: boolean
+  /** Puts each changed item's sign (`+`, `−`, `~`) before it, as a diff does (the default). */
+  sign?: boolean
+  /** `text` (the default), or `chips` for a few items a reader picks out or selects. */
+  display?: 'text' | 'chips'
+  /**
+   * How strongly changes show, 0 to 1; left out, the host's emphasis in diff mode (so an unchanged card's changed items
+   * are still marked, the card itself neutral), else the `--emphasis` of the item around it.
+   */
+  emphasis?: number
+  onSelect?: ((id: string) => void) | undefined
+  selectedId?: string | null | undefined
+  className?: string
+}) {
+  const code = (font ?? (codeProp ? 'code' : 'text')) === 'code'
+  // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
+  const selectable = useSelectable()
+  const pane = useHeldPane()
+  // A held pane shows each item as its side has it: a modified item's old value in Before, its new one in After.
+  const own = (item: ValueItem) => (pane === 'before' && item.change === 'modified' && item.was !== undefined ? item.was : item.label)
+  // In the diff, each item marks its own change at the host's emphasis, even in an unchanged card (whose emphasis is 0).
+  const diffEmphasis = useDiffEmphasis()
+  const strength = emphasis ?? diffEmphasis
+  if (display === 'chips') {
+    // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
+    return (
+      <Chips label={label} {...(className !== undefined ? {className} : {})}>
+        {items.map(item => {
+          const change = item.change ?? 'unchanged'
+          const id = item.entityId
+          return (
+            <Chip
+              key={item.key}
+              label={
+                change === 'modified' && item.was !== undefined && !pane ? (
+                  <ValueChange layout="inline" font={code ? 'code' : 'text'} before={item.was} after={item.label} />
+                ) : (
+                  own(item)
+                )
+              }
+              font={code ? 'code' : 'text'}
+              change={change}
+              sign={sign}
+              {...(strength !== undefined ? {emphasis: strength} : {})}
+              {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
+            />
+          )
+        })}
+      </Chips>
+    )
+  }
+  // An item wraps only between its words and separators (`BreakableText`), never inside a word; a line of prose wraps
+  // as prose does, its inline code set as code (`Prose`).
+  const prose = layout === 'lines'
+  const text = (content: ReactNode, suffix?: ReactNode) => {
+    if (prose) return typeof content === 'string' ? <Prose>{content}</Prose> : content
+    return code ? <span {...identifierAttributes}>{breakable(content, suffix)}</span> : breakable(content, suffix)
+  }
+  /**
+   * What an item draws, by the first rule that applies: a reworded line, as a word diff of its two wordings
+   * (`RewordedLine`); a modified item outside a held pane, its old value struck through, an arrow, then its new one,
+   * said in words; an unchanged item (or one its pane doesn't mark), its value alone; any other, its value marked with
+   * its change (`ValueMark`).
+   */
+  const valueOf = (item: ValueItem, change: ChangeClassification, both: boolean, suffix: ReactNode): ReactNode => {
+    if (reworded(layout, item)) {
+      return <RewordedLine was={item.was} label={item.label} sign={sign} {...(strength !== undefined ? {emphasis: strength} : {})} />
+    }
+    if (both) {
+      return (
+        <>
+          <span className="sr-only">{statusLabels.modified}: </span>
+          <ValueText before={text(item.was)} after={text(item.label, suffix)} />
+        </>
+      )
+    }
+    if (change === 'unchanged') return text(own(item), suffix)
+    return (
+      <ValueMark change={change} sign={sign}>
+        {text(own(item), suffix)}
+      </ValueMark>
+    )
+  }
+  /**
+   * The element an item's value is drawn in, by the first rule that applies: a selectable item's button, its separator
+   * inside it after the value (`trailing`: outside, it would follow the button's edge); an item the host can find but
+   * not select here, a span that names it; any other, plain text.
+   */
+  const holder = (id: string | undefined, change: ChangeClassification, button: boolean, value: ReactNode, trailing: ReactNode) => {
+    if (button && id !== undefined && onSelect) {
+      return (
+        <button
+          type="button"
+          className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
+          data-entity-id={id}
+          {...memberMark(change, pane)}
+          aria-pressed={id === selectedId}
+          onClick={event => {
+            event.stopPropagation()
+            onSelect(id)
+          }}
+        >
+          {value}
+          {trailing}
+        </button>
+      )
+    }
+    if (id !== undefined && onSelect) {
+      return (
+        <span data-entity-id={id} {...memberMark(change, pane)}>
+          {value}
+        </span>
+      )
+    }
+    return <span className="pk-value-text">{value}</span>
+  }
+  return (
+    <ul
+      className={className ? `pk-value-list ${className}` : 'pk-value-list'}
+      data-layout={layout}
+      data-separator={layout === 'inline' ? separator : undefined}
+      aria-label={label}
+      style={emphasisStyle(strength)}
+    >
+      {items.map((item, index) => {
+        const change = paneChange(item.change ?? 'unchanged', pane)
+        const id = item.entityId
+        const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
+        const both = change === 'modified' && item.was !== undefined && !pane
+        // The text it ends with: a modified item's new value, else its own.
+        const inline = separatorInside(both ? item.label : own(item))
+        const suffix = inline && drawsSeparator(layout, separator, index === items.length - 1) ? separated : undefined
+        const value = valueOf(item, change, both, suffix)
+        const button = id !== undefined && onSelect !== undefined && selectable
+        return (
+          <li key={item.key} className="pk-value-item">
+            <span className="pk-value-body" data-select={button ? '' : undefined}>
+              {holder(id, change, button, value, inline ? null : separated)}
+              {!inline && !button && separated}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

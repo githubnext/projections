@@ -102,6 +102,59 @@ unboxed by default; `display="chips"` renders them as chips (`ChangePills`) for
 small or selectable sets. `ValueMark` marks one value the same way, and
 `ValueChange variant="text"` renders a single value change without pills.
 
+## Prose that changed
+
+A passage that changed (a description, an instruction, a note) is one piece of
+prose with a few words changed, not an old value and a new one. `ProseDiff`
+draws it as a word diff: `<ProseDiff before={was} after={now} />`.
+
+- **Words.** Words both revisions have are drawn as they are. Words only Before
+  has are struck through in the removed hue, and words only After has are in the
+  added hue. Each stretch of changes is gathered into one removed run and one
+  added run, so `the old way` → `a new path` reads as one change.
+- **Inline code.** Backtick spans are code on each side, as `Prose` sets them,
+  even where a change splits a span.
+- **Spacing.** An added run is spaced from the removed run it replaces, and a
+  removed run's trailing space falls outside its strike.
+- **Rewrites.** When the diff keeps less than about half of the shorter wording,
+  the old passage is struck through whole, followed by the new one, because
+  interleaved fragments are unreadable. A passage that only grew or shrank keeps
+  its old wording whole and reads as runs.
+- **Panes and nesting.** A held pane draws its own revision, marking only its
+  side's changed words. No run is signed or boxed, so whatever holds the passage
+  stays neutral.
+
+`proseDiff(before, after)` (the framework-free entry) returns the runs (each
+with a stable `key`, its `op`, its balanced `text` and whether it is `spaced`)
+or a rewrite, for drawing in SVG or elsewhere.
+
+A list of prose items (the cases a rule covers, a checklist) is
+`ValueList layout="lines"`. Each item is a passage that wraps across the list's
+whole width, with its backtick spans set as code. An added or removed line is
+marked like any `ValueList` item. A reworded line (`change: 'modified'`, with
+its old wording in `was` and both as text) is a `ProseDiff` of the two after a
+`~` sign, and only the sign takes the modified hue. `listDiff(before, after)`
+builds those items from two lists of strings, in order:
+
+```tsx
+const items = listDiff(clause.before.covers, clause.after.covers).map(item => ({
+  key: item.key,
+  label: item.text,
+  ...(item.op === 'same' ? {} : {change: item.op}),
+  ...(item.was === undefined ? {} : {was: item.was}),
+}))
+// A held pane lists its own revision's items: no added one in Before, no removed one in After.
+const shown = pane ? items.filter(item => item.change !== (pane === 'before' ? 'added' : 'removed')) : items
+return <ValueList label="Covers" layout="lines" items={shown} />
+```
+
+`listDiff` aligns the lists item by item. In each stretch of changes, it pairs a
+removed item with the added item that rewords it (one whose words mostly
+survive, measured against the shorter of the two) as one `modified` item, so a
+two-word edit isn't a struck paragraph followed by a new one. A removed item
+nothing rewords comes before the added items of its stretch. Keys are stable for
+the same lists.
+
 ## Quiet text pieces
 
 `Code` renders inline code in prose or a value (an expression, path, or version)

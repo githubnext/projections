@@ -4589,11 +4589,6 @@
       "count": 3
     }
   },
-  "packages/renderers/kit/src/react/facts.tsx": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/renderers/kit/src/react/fit.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5

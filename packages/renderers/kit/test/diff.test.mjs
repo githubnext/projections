@@ -19,8 +19,10 @@ import {
   fieldStatus,
   formatValue,
   listChange,
+  listDiff,
   listMembers,
   pluralKind,
+  proseDiff,
   textBreaks,
   textSegments,
   transitionOnOneLine,
@@ -28,7 +30,7 @@ import {
   wrapText,
   sameValue,
 } from '../dist/index.js'
-import {ChangePills, SvgValueChange, ValueChange} from '../dist/react.js'
+import {ChangePills, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 import {plain} from './markup.mjs'
 
@@ -670,3 +672,92 @@ test("a list's change reads as the list: both whole, only what one side alone ha
     after: [{text: '1'}, {text: String.raw`"\"1\""`}, {text: '"1"'}],
   })
 })
+
+test('a prose diff keeps code spans whole on each side and spaces a replacement from what it replaces', () => {
+  const was = 'Describe what changed that the reviewer asked for, then run `gh pr edit --body-file` once.'
+  const now = 'Describe what changed and a correction of a claim its fix made untrue, then run `gh pr edit --body` once.'
+  const diff = proseDiff(was, now)
+  assert.equal(diff.kind, 'runs')
+  const runs = diff.runs.map(({op, text, spaced}) => ({op, text, spaced}))
+  // Replaced words gather into one removed run then one added run, and the added run is spaced from the removed one.
+  const replaced = runs.findIndex(run => run.op === 'removed' && run.text.includes('that'))
+  assert.ok(replaced >= 0, JSON.stringify(runs))
+  assert.equal(runs[replaced + 1].op, 'added')
+  assert.equal(runs[replaced + 1].spaced, !runs[replaced].text.endsWith(' ') && !runs[replaced + 1].text.startsWith(' '))
+  // Every run balances its backticks, so each sets its code as the whole passage does.
+  for (const run of runs) assert.equal(run.text.split('\x60').length % 2, 1, run.text)
+  // The two sides spell the passages again, less the ticks a run adds where a span crosses into it.
+  const side = op =>
+    runs
+      .filter(run => run.op === 'same' || run.op === op)
+      .map(run => run.text)
+      .join('')
+      .replaceAll('\x60', '')
+  assert.equal(side('removed'), was.replaceAll('\x60', ''))
+  assert.equal(side('added'), now.replaceAll('\x60', ''))
+  assert.equal(new Set(diff.runs.map(run => run.key)).size, diff.runs.length, 'keys are unique')
+})
+
+test('a passage mostly rewritten is a rewrite, not interleaved fragments', () => {
+  assert.deepEqual(proseDiff('Grants read access to the checkout.', 'Lets the judge approve pushes to a fork.'), {
+    kind: 'rewrite',
+    before: 'Grants read access to the checkout.',
+    after: 'Lets the judge approve pushes to a fork.',
+  })
+  assert.equal(proseDiff('Grants read access to the checkout.', 'Grants read access to the workspace.').kind, 'runs')
+  // A passage that only grew keeps its old wording whole: its new words are runs, not a rewrite.
+  assert.equal(proseDiff('Opening a pull request', 'Opening a draft pull request with `create_pull_request`').kind, 'runs')
+})
+
+test('a list diff keeps order and pairs a reworded item with the one it replaces', () => {
+  const was = [
+    'The workspace facts show the branch is pushed, keeping every other part exactly as shown',
+    'Running the formatter',
+    'Opening a pull request',
+  ]
+  const now = ['The host context shows the branch is pushed', 'Running the formatter', 'Opening a draft pull request', 'Adding a label']
+  assert.deepEqual(
+    listDiff(was, now).map(({op, text, was: old}) => ({op, text, ...(old === undefined ? {} : {was: old})})),
+    [
+      {op: 'modified', text: now[0], was: was[0]},
+      {op: 'same', text: 'Running the formatter'},
+      {op: 'modified', text: 'Opening a draft pull request', was: 'Opening a pull request'},
+      {op: 'added', text: 'Adding a label'},
+    ],
+  )
+  // An item nothing rewords stays removed, before what follows it in Before.
+  assert.deepEqual(
+    listDiff(['a b c', 'Removing caches', 'x y z'], ['a b c', 'Adding a label', 'x y z']).map(item => item.op),
+    ['same', 'removed', 'added', 'same'],
+  )
+  const keys = listDiff(['same', 'same'], ['same', 'same', 'same']).map(item => item.key)
+  assert.equal(new Set(keys).size, keys.length, 'repeated items get keys of their own')
+})
+
+test('ValueList lines draw a reworded item as a word diff with its sign, its line neutral', () => {
+  const lines = renderToStaticMarkup(
+    createElement(ValueList, {
+      label: 'Covers',
+      layout: 'lines',
+      items: [
+        {key: 'a', label: 'Opening a draft pull request', was: 'Opening a pull request', change: 'modified'},
+        {key: 'b', label: 'Adding a `label`', change: 'added'},
+      ],
+    }),
+  )
+  assert.match(lines, /data-layout="lines"/u)
+  // The sign alone takes the modified hue; the words changed in it are marked inside a neutral line.
+  assert.match(lines, /class="pk-value-sign" data-change-hue="modified" aria-hidden="true">~</u)
+  assert.match(lines, /<ins class="pk-value-mark" data-change="added"[^>]*><span class="sr-only">Added: <\/span>draft /u)
+  assert.doesNotMatch(lines, /data-change="modified"/u)
+  // Prose items set their backtick spans as code, with no separators between lines.
+  assert.match(lines, /<code class="pk-code" data-projections-identifier="">/u)
+  assert.doesNotMatch(lines, /pk-value-separator/u)
+  assert.equal(renderToStaticMarkup(createElement(ProseDiff, {after: 'Same `code`'})), plainProse('Same `code`'))
+})
+
+/** What `Prose` draws for text with one code span at its end. */
+function plainProse(text) {
+  const [words, code] = text.split('\x60')
+  return `${words}<code class="pk-code" data-projections-identifier=""><span class="pk-breakable">${code}</span></code>`
+}

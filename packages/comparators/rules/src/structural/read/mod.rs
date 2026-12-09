@@ -41,6 +41,15 @@ struct Reader<'a> {
     tokens: bool,
 }
 
+/// A number that is a positive whole number, however YAML wrote it (`1`, `1.0`, `1e0`).
+fn whole(number: &serde_json::Number) -> Option<u64> {
+    number.as_u64().filter(|n| *n > 0).or_else(|| {
+        let float = number.as_f64()?;
+        // Whole numbers up to 2^53 convert exactly; a version is far smaller.
+        (float >= 1.0 && float.fract() == 0.0 && float <= u32::MAX as f64).then_some(float as u64)
+    })
+}
+
 /// Reads and checks a rules file.
 pub fn read(document: &Document) -> Result<RulesFile, Failure> {
     let mut reader = Reader {
@@ -193,9 +202,9 @@ impl Reader<'_> {
     /// of its families. A version it doesn't ship is newer than it.
     fn token_settings(&mut self, value: &Value) -> Option<TokenSettings> {
         let fields = self.mapping(value, &["estimator", "family"], "/tokens")?.clone();
-        // YAML reads `estimator: 1` as a number; a version is its digits either way.
+        // YAML reads `estimator: 1` (or `1.0`) as a number; a version is its whole number's digits either way.
         let estimator = match fields.get("estimator") {
-            Some(Value::Number(number)) if number.is_u64() => number.to_string(),
+            Some(Value::Number(number)) if whole(number).is_some() => whole(number)?.to_string(),
             other => self.text(other, "/tokens/estimator", "a token estimator version")?,
         };
         let Ok(weights) = projections_tokens::estimator(&estimator) else {

@@ -875,6 +875,10 @@ fn tokens_needs_the_file_to_name_a_version_it_ships() {
     );
     let newer = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '99'}\n");
     assert!(load_errors(&newer).iter().any(|e| e.contains("newer than this Projections")));
+    for spelling in ["1", "1.0", "1e0", "'1'"] {
+        let named = without.replace("version: 0\n", &format!("version: 0\ntokens: {{estimator: {spelling}}}\n"));
+        assert!(Rules::from_yaml(&named).is_ok(), "estimator: {spelling}");
+    }
     let family = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '1', family: gpt2}\n");
     assert!(load_errors(&family).iter().any(|e| e.contains("unknown token family")));
 }

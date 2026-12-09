@@ -75,6 +75,12 @@ export function annotationAnchorOf(element: Element, attribute: string): Element
   return element
 }
 
+/** Where an item's badge goes: the box it straddles, and the item's element that has it, whose corner and clipping it takes. */
+export interface BadgeAnchor {
+  rect: AnchorRect
+  element: Element
+}
+
 /**
  * Where each visible annotated item is (`anchors`, reported to the host) and where its badge goes (`badges`, the box of
  * `annotationAnchorOf`), from one pass over the entity elements in document order.
@@ -85,10 +91,10 @@ export function annotatedRects(
   isAnnotated: (id: string) => boolean,
   isVisible: (id: string) => boolean,
   clips: Map<Element, boolean>,
-): {anchors: Map<string, AnchorRect>; badges: Map<string, AnchorRect>} {
+): {anchors: Map<string, AnchorRect>; badges: Map<string, BadgeAnchor>} {
   const {root, attribute, excluded} = entities
   const anchors = new Map<string, AnchorRect>()
-  const badges = new Map<string, AnchorRect>()
+  const badges = new Map<string, BadgeAnchor>()
   for (const element of root.querySelectorAll(`[${attribute}]`)) {
     if (excluded(element)) continue
     // An element's own ID and its aliases each badge where it is. The host's anchor is an item's first visible
@@ -101,7 +107,7 @@ export function annotatedRects(
       if (badges.has(id)) continue
       const at = annotationAnchorOf(element, attribute)
       const badge = at === element ? rect : visibleMark(view, at, clips)
-      if (badge) badges.set(id, badge)
+      if (badge) badges.set(id, {rect: badge, element})
     }
   }
   return {anchors, badges}

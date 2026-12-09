@@ -1534,7 +1534,8 @@ test("a rewired relationship's badge goes on the route whose point shows, its ho
     new Map(),
   )
   assert.deepEqual(anchors.get('a->b'), {x: 100, y: 100, width: 300, height: 300})
-  assert.deepEqual(badges.get('a->b'), {x: 250, y: 350, width: 2, height: 2})
+  // The badge takes its corner and clipping from the route its point is in.
+  assert.deepEqual(badges.get('a->b'), {rect: {x: 250, y: 350, width: 2, height: 2}, element: routes[1]})
 })
 
 test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {

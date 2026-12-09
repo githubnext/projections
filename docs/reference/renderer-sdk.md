@@ -309,7 +309,7 @@ Attribute the controller sets on every element of the entity the host says is ho
 ### `interactionCapabilities`
 
 ```ts
-interactionCapabilities: { anchors: true; annotations: true; filter: true; hover: true; scrollSync: true }
+interactionCapabilities: { anchors: true; annotationShapes: true; annotations: true; filter: true; hover: true; scrollSync: true }
 ```
 
 Capabilities a renderer using `connectInteractions` can declare.
@@ -2696,6 +2696,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 |---|---|---|
 | `anchors` | `anchors?: boolean` | Whether the renderer reports where the selected and hovered entities are (`anchor`). |
 | `annotations` | `annotations?: boolean` | Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. |
+| `annotationShapes` | `annotationShapes?: boolean` | Whether the renderer accepts and draws an annotation mark's `shape`. Hosts send `shape` only to renderers that declare it: an older renderer's strict parser rejects a field it doesn't know, and with it every marker. |
 | `changeHighlighting` | `changeHighlighting: "none" \| "supported"` | Whether the renderer visibly emphasizes changes using `highlighting`. |
 | `changesScope` | `changesScope?: boolean` | Whether the renderer honors the Changes scope (the `filter`'s `scope`): it folds or leaves out what the scope doesn't show. Hosts open a comparison on Changes, offer the scope and say what it hides only for a renderer that declares it (with `filter`); without it, the renderer shows everything and the host opens on All. Kit renderers that pass `MountOptions.scope` declare it. |
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the renderer supports. Hosts show them in canonical order and open in the first: diff when it is supported, else side by side (`defaultComparisonMode`); the declared order doesn't matter. Without it, `defaultComparisonModes`. The same list belongs in the bundle's `renderer.json`, so a host can offer the right modes before the frame loads. |

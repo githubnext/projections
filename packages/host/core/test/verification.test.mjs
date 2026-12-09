@@ -315,3 +315,29 @@ test('a verification the rules evaluator made reads with its moved exception and
   assert.deepEqual(outdated.exceptionProblems, [])
   assert.match(outdated.exceptionsOutdated, /recorded against \x60workspace-dependencies\x60 identity version 1/u)
 })
+
+test("a renderer that doesn't declare annotation shapes is sent its markers without them, live and on replay", async () => {
+  const {marksFor, replay} = await import('../dist/frame/replay.js')
+  const marks = [
+    {id: 'ui', count: 1, tone: 'attention', shape: 'diamond'},
+    {id: 'docs', count: 2},
+  ]
+  const older = {changeHighlighting: 'none', annotations: true}
+  assert.deepEqual(marksFor(marks, older), [
+    {id: 'ui', count: 1, tone: 'attention'},
+    {id: 'docs', count: 2},
+  ])
+  assert.deepEqual(marksFor(marks, {...older, annotationShapes: true}), marks)
+  const state = {
+    init: {mode: 'extraction', extraction},
+    generation: 1,
+    options: {},
+    selection: null,
+    selectionPath: undefined,
+    marks,
+    hovered: null,
+    filtering: undefined,
+  }
+  const sent = replay(state, older).find(message => message.type === 'annotations')
+  assert.equal(sent.items[0].shape, undefined)
+})

@@ -56,7 +56,14 @@ export interface InteractionController {
 }
 
 /** Capabilities a renderer using `connectInteractions` can declare. */
-export const interactionCapabilities = {hover: true, anchors: true, scrollSync: true, filter: true, annotations: true} as const
+export const interactionCapabilities = {
+  hover: true,
+  anchors: true,
+  scrollSync: true,
+  filter: true,
+  annotations: true,
+  annotationShapes: true,
+} as const
 
 /**
  * Implements hover, anchors, scroll mirroring, the host's filter and

@@ -296,6 +296,7 @@ activates a marker, the renderer posts `select` for the item followed by
 | `changesScope` | It lays out only the filter's `scope` in the Changes scope, folding or leaving out the rest. Without it the host opens comparisons on All and offers no Changes scope. Kit renderers passing `MountOptions.scope` declare it |
 | `context` | It reads a change's `context` in the comparison; without it the host strips `context` from `init`. Kit renderers declare it |
 | `annotations` | It draws the host's `annotations` on visible items, reports `annotation` when one is activated, and reports anchors for visible annotated items |
+| `annotationShapes` | It accepts and draws a mark's `shape`; without it the host strips `shape` from `annotations`, and every marker is round. `interactionCapabilities` declares it |
 | `properties` | It draws item properties and may report `select` with a `path` |
 | `controls` | The controls the host draws for it (see [Controls](../../packages/renderers/sdk/README.md#controls)) |
 

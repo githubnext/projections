@@ -252,6 +252,11 @@ export interface RendererCapabilities {
   context?: boolean
   /** Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. */
   annotations?: boolean
+  /**
+   * Whether the renderer accepts and draws an annotation mark's `shape`. Hosts send `shape` only to renderers that
+   * declare it: an older renderer's strict parser rejects a field it doesn't know, and with it every marker.
+   */
+  annotationShapes?: boolean
   /** Whether the renderer draws item properties and may report them as `select` with a `path`. */
   properties?: boolean
   /**

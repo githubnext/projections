@@ -2489,6 +2489,16 @@ greedyWrap(widths: Array<number>, gap: number, limit: number): Array<Array<numbe
 
 Greedy left-to-right wrapping at `limit`: each line takes items while they fit. An item wider than `limit` gets a line of its own.
 
+### `groupRows`
+
+```ts
+groupRows<R>(rows: Array<R>, groupOf: (row: R) => string | undefined): Array<RowGroup<R>>
+```
+
+A table's rows in groups (`DataTable`'s `group`): each group where its first row comes, in `rows`' order, its rows in
+that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
+form one group of their own, first.
+
 ### `hasIcon`
 
 ```ts
@@ -3891,6 +3901,19 @@ allows when it leaves within `trackSpacing` of where another run in its gap
 arrives, so its first leg ends before the other's last begins, and as late
 as it allows when it arrives beside where another leaves; otherwise it
 takes 0.
+
+### `RowGroup`
+
+```ts
+interface RowGroup<R>
+```
+
+One group of a table's rows (`groupRows`): its key, and its rows in the table's order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string \| undefined` | What `groupOf` returned for its rows; `undefined` for the rows of no group. |
+| `rows` | `rows: Array<R>` |  |
 
 ### `rowIcons`
 
@@ -5520,7 +5543,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -5570,6 +5593,7 @@ Props of `DataTable`.
 | `diff` | `diff?: boolean` | Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. |
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
+| `group` | `group?: (row: TableRow<T>) => undefined \| { key: string; label: ReactNode }` | The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once, across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group (`undefined`) come first, under no heading. |
 | `label` | `label: string` | The table's accessible name, such as what its rows are. |
 | `locale` | `locale?: string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `noun` | `noun?: string` | The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. |

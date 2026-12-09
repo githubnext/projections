@@ -269,7 +269,7 @@
         {
           "kind": "openapi",
           "location": {
-            "line": 186
+            "line": 191
           },
           "source": "openapi.yaml"
         }
@@ -305,7 +305,7 @@
         {
           "kind": "openapi",
           "location": {
-            "line": 194
+            "line": 201
           },
           "source": "openapi.yaml"
         }

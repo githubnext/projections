@@ -32,7 +32,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
     let mut relationships = Vec::new();
     for (name, schema) in named.and_then(Value::as_object).into_iter().flatten() {
         let id = schema_id(name);
-        let schema_at = [at, &[name.as_str()]].concat();
+        let schema_at = json_pointer(&[at, &[name.as_str()]].concat());
         let (properties, required) = own_properties(schema);
         let declares_properties = !properties.is_empty();
         document.take_details();
@@ -44,9 +44,9 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
         entities.push(json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
             "data": data,
-            "evidence": document.evidence(source, &json_pointer(&schema_at)),
+            "evidence": document.evidence(source, &schema_at),
         }));
-        for (property, definition) in properties {
+        for (property, (definition, declared_at)) in properties {
             let property_id = property_id(name, property);
             let mut data = json!({"signature": member(document, property, definition, required.contains(property), 1)});
             attributes::set(
@@ -56,7 +56,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             entities.push(json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",
                 "data": data,
-                "evidence": document.evidence(source, &json_pointer(&[&schema_at[..], &["properties", property]].concat())),
+                "evidence": document.evidence(source, &format!("{schema_at}{declared_at}")),
             }));
             relationships.push(relationship("contains", &id, &property_id));
         }
@@ -67,7 +67,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
                     "id": value_id, "kind": "value", "label": label(value),
                     "confidence": "authoritative",
                     "data": {"signature": literal(value)},
-                    "evidence": document.evidence(source, &json_pointer(&schema_at)),
+                    "evidence": document.evidence(source, &schema_at),
                 }));
                 relationships.push(relationship("contains", &id, &value_id));
             }
@@ -97,23 +97,30 @@ fn values(schema: &Value) -> Vec<&Value> {
         .collect()
 }
 
-/// The properties a schema declares itself, by name, and those it requires:
-/// its own `properties` and those of the inline members of its `allOf`, which
-/// extend it. Members it references are other schemas, with their own.
-fn own_properties(schema: &Value) -> (BTreeMap<&str, &Value>, BTreeSet<&str>) {
+/// The properties a schema declares itself, by name, each with where it declares it (a JSON pointer from the
+/// schema: `/properties/id`, `/allOf/1/properties/id`), and those it requires: its own `properties` and those of
+/// the inline members of its `allOf`, which extend it, a later one's property replacing an earlier one's of the same
+/// name. Members it references are other schemas, with their own.
+fn own_properties(schema: &Value) -> (BTreeMap<&str, (&Value, String)>, BTreeSet<&str>) {
     let mut properties = BTreeMap::new();
     let mut required = BTreeSet::new();
-    let mut pending = vec![schema];
-    while let Some(part) = pending.pop() {
+    let mut pending = vec![(schema, String::new())];
+    while let Some((part, at)) = pending.pop() {
         let Some(object) = part.as_object() else { continue };
         if object.contains_key("$ref") {
             continue;
         }
         for (name, definition) in object.get("properties").and_then(Value::as_object).into_iter().flatten() {
-            properties.insert(name.as_str(), definition);
+            properties.insert(name.as_str(), (definition, format!("{at}{}", json_pointer(&["properties", name]))));
         }
         required.extend(types::required(object));
-        pending.extend(object.get("allOf").and_then(Value::as_array).into_iter().flatten().rev());
+        let members = object.get("allOf").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+        let members = members.iter().enumerate();
+        pending.extend(
+            members
+                .map(|(index, member)| (member, format!("{at}{}", json_pointer(&["allOf", &index.to_string()]))))
+                .rev(),
+        );
     }
     (properties, required)
 }

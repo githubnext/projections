@@ -625,13 +625,15 @@ fn line(extraction: &Value, id: &str) -> Value {
 
 #[test]
 fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
-    let yaml = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses:\n        '200': {description: OK}\n    post:\n      responses:\n        '201': {description: Created}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n";
+    let yaml = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses:\n        '200': {description: OK}\n    post:\n      responses:\n        '201': {description: Created}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n    Dog:\n      allOf:\n        - $ref: '#/components/schemas/Pet'\n        - type: object\n          properties:\n            bark: {type: boolean}\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n";
     let (extraction, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", yaml, &[]).unwrap();
     assert_eq!(line(&extraction, "operation:listPets"), 5);
     assert_eq!(line(&extraction, "operation:POST /pets"), 9);
     assert_eq!(line(&extraction, "schema:Pet"), 14);
     assert_eq!(line(&extraction, "schema:Pet id"), 17);
-    assert_eq!(line(&extraction, "security:key"), 19);
+    // A property an inline `allOf` member declares is at its own key there.
+    assert_eq!(line(&extraction, "schema:Dog bark"), 23);
+    assert_eq!(line(&extraction, "security:key"), 25);
 
     let json = "{\n  \"swagger\": \"2.0\",\n  \"info\": {\"title\": \"Items\", \"version\": \"1\"},\n  \"paths\": {\n    \"/items\": {\n      \"get\": {\"responses\": {\"200\": {\"description\": \"OK\"}}}\n    }\n  },\n  \"parameters\": {\n    \"itemId\": {\"name\": \"itemId\", \"in\": \"path\", \"required\": true, \"type\": \"string\"}\n  }\n}\n";
     let (extraction, _) = projections_extractor_openapi_spec::extract_source("swagger.json", json, &[]).unwrap();

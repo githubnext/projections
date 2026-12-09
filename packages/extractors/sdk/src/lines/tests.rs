@@ -37,3 +37,11 @@ fn unreadable_documents_have_no_lines() {
     assert_eq!(KeyLines::json("not json"), KeyLines::default());
     assert_eq!(KeyLines::yaml("a: [\n"), KeyLines::default());
 }
+
+#[test]
+fn a_key_read_again_replaces_the_earlier_one_and_what_it_held() {
+    let lines = KeyLines::yaml("1:\n  old: x\n'1':\n  new: y\n");
+    assert_eq!(lines.line("/1"), Some(3));
+    assert_eq!(lines.line("/1/new"), Some(4));
+    assert_eq!(lines.line("/1/old"), None);
+}

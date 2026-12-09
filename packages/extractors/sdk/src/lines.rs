@@ -20,8 +20,9 @@ const MAX_DEPTH: usize = crate::yaml::build::MAX_DEPTH;
 
 /// The 1-based line each mapping key of a document is written on, by the JSON
 /// pointer of the value it names (`/dependencies/react`, `/paths/~1pets/get`).
-/// Of keys a document repeats, the first is kept. Keys an alias replays have no
-/// line of their own, and neither do array items.
+/// Of keys that read as the same JSON key (YAML's `1` and `'1'`, or a key JSON
+/// repeats), the last is kept, as the parsers keep its value. Keys an alias
+/// replays have no line of their own, and neither do array items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyLines(HashMap<String, usize>);
 
@@ -59,7 +60,7 @@ impl KeyLines {
                         let Ok(name) = serde_json::from_str::<String>(&source[start..end]) else {
                             break;
                         };
-                        lines.entry(pointer(&key, &name)).or_insert(scanner.line);
+                        record(&mut lines, pointer(&key, &name), scanner.line);
                         scanner.set_key(name);
                     }
                 }
@@ -96,6 +97,15 @@ impl KeyLines {
             }
             pointer = &pointer[..pointer.rfind('/')?];
         }
+    }
+}
+
+/// Records the key naming the value at `pointer` on `line`. A key read as one already recorded replaces it, as its
+/// value replaces the earlier one's, so the lines of what the earlier value held go too.
+fn record(lines: &mut HashMap<String, usize>, pointer: String, line: usize) {
+    if lines.insert(pointer.clone(), line).is_some() {
+        let within = format!("{pointer}/");
+        lines.retain(|key, _| !key.starts_with(&within));
     }
 }
 
@@ -200,7 +210,7 @@ impl YamlWalk<'_> {
                             let name = crate::yaml::key_text(text, *style == TScalarStyle::Plain, tag.as_ref());
                             let value = path.as_deref().zip(name).map(|(path, name)| pointer(path, &name));
                             if let Some(value) = &value {
-                                self.lines.entry(value.clone()).or_insert(marker.line());
+                                record(self.lines, value.clone(), marker.line());
                             }
                             value
                         }

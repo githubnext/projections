@@ -140,13 +140,21 @@ const composed: Record<Composition, () => ReactElement> = {
   // Groups straight in the group's body, no `Stack` between them.
   'direct-nested': () => h(Group, {id: 'service:Orders', title: 'Orders', titleFont: 'code', onSelect: select, children: methods()}),
   'padded-nested': () => h(Group, {title: 'Orders', titleFont: 'code', padded: true, children: h(Stack, {gap: 2, children: methods()})}),
-  // A table as the group's body, its edge the group's, then groups stacked after it, or straight in the body.
+  // A table as a selectable group's body, its edge the group's, then groups stacked after it, or straight in the body.
   'table-then-groups': () =>
     h(Group, {
+      id: 'service:Orders',
       title: 'Orders',
+      onSelect: select,
       children: [bindingTable(), h(Stack, {key: 'more', gap: 3, children: [trailing('Ledger'), trailing('Refunds')]})],
     }),
-  'table-then-direct-groups': () => h(Group, {title: 'Orders', children: [bindingTable(), trailing('Ledger'), trailing('Refunds')]}),
+  'table-then-direct-groups': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: [bindingTable(), trailing('Ledger'), trailing('Refunds')],
+    }),
 }
 
 globalThis.showGroups = (composition, width) => {

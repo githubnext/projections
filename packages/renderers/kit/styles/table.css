@@ -435,6 +435,13 @@
 .pk .pk-group:has(> .pk-table-frame) > .pk-stack:last-child > :is(.pk-entity-card, .pk-group):last-child {
   margin-bottom: 0;
 }
+/*
+ * There, it reaches the group's bottom edge, so a group stacked there sits under the outer group's paint, as one
+ * straight in its body does (layout.css): its frame would otherwise cover the outer group's ring along that edge.
+ */
+.pk .pk-group:has(> .pk-table-frame) > .pk-stack > .pk-group {
+  z-index: -1;
+}
 .pk .pk-group > .pk-table-frame,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll {
   border-radius: 0 0 var(--projections-radius) var(--projections-radius);

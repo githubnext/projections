@@ -3913,7 +3913,7 @@ One group of a table's rows (`groupRows`): its key, and its rows in the table's 
 | Member | Signature | Description |
 |---|---|---|
 | `key` | `key: string \| undefined` | What `groupOf` returned for its rows; `undefined` for the rows of no group. |
-| `rows` | `rows: Array<R>` |  |
+| `rows` | `rows: Array<R>` | The group's rows, in the table's order. |
 
 ### `rowIcons`
 

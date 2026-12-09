@@ -138,7 +138,7 @@ function tableEntries<T>(
  * An entry's React key: rows, folds and group headings each in their own namespace, so no row's ID (`group:merge`) can
  * be another entry's key.
  */
-const entryKeys: {[Kind in TableEntry<unknown>['type']]: (key: string) => string} = {
+const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = {
   item: id => `row:${id}`,
   fold: key => `fold:${key}`,
   group: key => `group:${key}`,
@@ -286,9 +286,7 @@ export function DataTable<T>({
           </div>
           {entries.map(entry => {
             if (entry.type === 'group') {
-              return (
-                <GroupHeading key={entryKeys.group(entry.key)} label={entry.label} span={columnCount(columns, comparing)} />
-              )
+              return <GroupHeading key={entryKeys.group(entry.key)} label={entry.label} span={columnCount(columns, comparing)} />
             }
             if (entry.type === 'fold') {
               return (

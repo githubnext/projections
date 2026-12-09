@@ -100,12 +100,37 @@ mod tests {
             timed_out: true,
             overflow: None,
         };
-        let message = format!("{:#}", super::apart_advice(&definition, failure.into()));
+        let error = super::apart_advice(&definition, failure.into());
+        // As an extraction's diagnostic: the runner's timeout, the fresh budget and the part, never a progress line.
+        let reason = super::super::diagnostics::diagnostic(&error)["message"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(reason.contains("timed out after 240000 ms"), "{reason}");
+        assert!(
+            reason.contains("It ran out of time reading packages/b/tsconfig.json (2 of 3)."),
+            "{reason}"
+        );
+        let message = format!("{error:#}");
         assert!(message.contains("with a fresh 240000 ms"), "{message}");
         assert!(
             message.contains("It ran out of time reading packages/b/tsconfig.json (2 of 3)."),
             "{message}"
         );
+        // A failure that isn't a timeout is told by its error line, never by a part it announced.
+        let failed = super::super::ProcessFailure {
+            program: "projections".into(),
+            message: "projections exited with 1".into(),
+            stdout: Vec::new(),
+            stderr: b"Reading apart: packages/a/tsconfig.json (1 of 3)\nError: Cannot find module 'typescript'\n".to_vec(),
+            timed_out: false,
+            overflow: None,
+        };
+        let reason = super::super::diagnostics::diagnostic(&failed.into())["message"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!(reason, "Error: Cannot find module 'typescript'");
         // Any other failure is as it was.
         let other = format!("{:#}", super::apart_advice(&definition, anyhow::anyhow!("TS2353")));
         assert_eq!(other, "TS2353");

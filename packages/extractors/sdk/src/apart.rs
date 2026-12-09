@@ -37,6 +37,15 @@ pub fn announce_part(part: &str, index: usize, count: usize) {
     eprintln!("{READING_PART}{part} ({index} of {count})");
 }
 
+/// `stderr` without the lines announcing parts ([`announce_part`]): progress, never a reason a run failed.
+pub fn without_announcements(stderr: &str) -> String {
+    stderr
+        .lines()
+        .filter(|line| !line.starts_with(READING_PART))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The last part `stderr` announces the extractor began reading ([`announce_part`]).
 pub fn last_part(stderr: &str) -> Option<&str> {
     stderr.lines().rev().find_map(|line| line.strip_prefix(READING_PART))
@@ -58,5 +67,6 @@ mod tests {
         let stderr = "noise\nReading apart: a/tsconfig.json (1 of 2)\nwarning\nReading apart: b/tsconfig.json (2 of 2)\nmore\n";
         assert_eq!(last_part(stderr), Some("b/tsconfig.json (2 of 2)"));
         assert_eq!(last_part("nothing"), None);
+        assert_eq!(without_announcements(stderr), "noise\nwarning\nmore");
     }
 }

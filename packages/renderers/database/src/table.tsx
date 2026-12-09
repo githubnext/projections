@@ -152,7 +152,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
             )}
           </RowText>
           <GlyphStatus change={column} emphasis={rowBadges ? emphasis : 0} />
-          {!rowBadges && emphasis > 0.05 && isChanged(column) && <span className="sr-only">{describeChange(column)}</span>}
+          {!rowBadges && emphasis >= 0.05 && isChanged(column) && <span className="sr-only">{describeChange(column)}</span>}
         </>,
         lines,
         [keyRow.text, ...(keyRow.name ? [keyRow.name] : [])],
@@ -193,7 +193,7 @@ function Marker({
           <span aria-hidden="true">{marker.label}</span>
           <span className="sr-only">
             {marker.title}
-            {emphasis > 0.05 ? `, ${describeChange(markerChange!)}` : ''}
+            {emphasis >= 0.05 ? `, ${describeChange(markerChange!)}` : ''}
           </span>
         </>
       )}
@@ -333,7 +333,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
           </RowText>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
           {/* A row of a wholly added or removed table shows its table's status; assistive technology still hears its own. */}
-          {!rowBadges && emphasis > 0.05 && isChanged(shown) && <span className="sr-only">{describeColumn(shown)}</span>}
+          {!rowBadges && emphasis >= 0.05 && isChanged(shown) && <span className="sr-only">{describeColumn(shown)}</span>}
         </>,
         lines,
         [version.label, baseType(version)],

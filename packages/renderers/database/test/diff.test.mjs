@@ -251,6 +251,14 @@ test('the diff marks changes in place, in words, and leaves the summary to the h
   for (const mark of ['database-spanning', 'database-change-line', 'data-diff']) assert.ok(!animated.includes(mark), mark)
 })
 
+test("a key marker says its change to assistive technology from emphasis 0.05, the kit's announce threshold", async () => {
+  // The dropped table's primary key: its marker's text names the key and, once its emphasis is announced, the change.
+  const model = await modelOf('cleanup')
+  const said = highlighting => render(model, true, highlighting).includes('<span class="sr-only">Primary key, Removed</span>')
+  assert.equal(said(0.05), true)
+  assert.equal(said(0.049), false)
+})
+
 test("an index's sort order is drawn with its columns, and a change to it said", async () => {
   const model = await modelOf('index-order')
   assert.deepEqual(keyChanges(row(model, 'index:index_events_on_created_at')), [

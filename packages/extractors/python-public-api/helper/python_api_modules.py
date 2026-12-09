@@ -20,6 +20,7 @@ class Binding:
         self.attribute = attribute  # the name it imports from it; None for `import x`
         self.redundant = redundant  # `import x as x` or `from m import x as x`
         self.line = line
+        self.position = 0  # where the module binds it among its bindings and star imports, from 1
 
 
 class Module:
@@ -30,7 +31,8 @@ class Module:
         self.tree = tree
         self.bindings = {}
         self.order = []
-        self.stars = []  # modules `from m import *` reads, in order
+        self.stars = []  # (module, position) of each `from m import *`, in order
+        self.positions = 0  # bindings and star imports so far
         self.all_parts = None  # `__all__` as [("name", str) | ("module", str)], when declared statically
         self.all_problem = None  # why `__all__` couldn't be read statically
         self.getattr = False  # whether it defines a module `__getattr__`, which serves names lazily
@@ -40,6 +42,8 @@ class Module:
         branches before it left unbound, as the first branch is the one a reader (and a newer Python) sees."""
         if fallback and name in self.bindings:
             return
+        self.positions += 1
+        binding.position = self.positions
         if name not in self.bindings:
             self.order.append(name)
         previous = self.bindings.get(name)
@@ -52,8 +56,20 @@ class Module:
         ):
             # Overloads, and a property's getter and setter, are several definitions of one name.
             previous.nodes.extend(binding.nodes)
+            previous.position = binding.position
             return
         self.bindings[name] = binding
+
+    def star(self, source):
+        """Records `from source import *`, after the bindings so far: it rebinds what they bound."""
+        self.positions += 1
+        self.stars.append((source, self.positions))
+
+    def stars_after(self, binding):
+        """The star imports after `binding` (all of them when there is none), last first: the first of them that
+        exports a name binds it, as Python's last binding wins."""
+        after = binding.position if binding is not None else 0
+        return [source for source, position in reversed(self.stars) if position > after]
 
 
 def is_function(node):
@@ -98,17 +114,17 @@ def collect(module, statements, fallback=False):
             module.bind(statement.name.id, Binding("definition", [statement], line=statement.lineno), fallback)
         elif isinstance(statement, ast.Import):
             for alias in statement.names:
-                if alias.asname:
-                    binding = Binding(
-                        "module-import", source=alias.name, redundant=alias.asname == alias.name, line=statement.lineno
-                    )
-                    module.bind(alias.asname, binding, fallback)
-                # `import a.b` binds `a`, the top-level package, which is never this module's API.
+                # `import a.b` binds `a`, the top-level package; `import a.b as c` binds `c` to `a.b`.
+                source = alias.name if alias.asname else alias.name.split(".")[0]
+                binding = Binding(
+                    "module-import", source=source, redundant=alias.asname == alias.name, line=statement.lineno
+                )
+                module.bind(alias.asname or source, binding, fallback)
         elif isinstance(statement, ast.ImportFrom):
             source = relative_base(module, statement.level, statement.module) if statement.level else statement.module
             for alias in statement.names:
                 if alias.name == "*":
-                    module.stars.append(source)
+                    module.star(source)
                     continue
                 name = alias.asname or alias.name
                 binding = Binding(
@@ -266,9 +282,13 @@ class Package:
                     continue
                 if binding.kind == "definition" or self.is_reexport(module, binding):
                     names.append(name)
-            for star in module.stars:
+            for star, position in module.stars:
                 if self.first_party(star):
-                    names.extend(name for name in self.public_names(star, seen) if name not in module.bindings)
+                    names.extend(
+                        name
+                        for name in self.public_names(star, seen)
+                        if name not in module.bindings or module.bindings[name].position < position
+                    )
         unique = list(dict.fromkeys(names))
         self.public_cache[module_name] = unique
         return unique
@@ -294,16 +314,14 @@ class Package:
         if module is None:
             return ("external", module_name, name)
         binding = module.bindings.get(name)
+        # A star import binds the public names of the module it reads, over what the module bound before it.
+        for star in module.stars_after(binding):
+            if self.first_party(star) and name in self.public_names(star):
+                return self.resolve(star, name, depth + 1)
         if binding is None:
             submodule = "{}.{}".format(module_name, name)
             if submodule in self.modules:
                 return ("module", submodule)
-            # A star import binds the public names of the module it reads; the last one wins, as in Python.
-            for star in reversed(module.stars):
-                if not self.first_party(star):
-                    continue
-                if name in self.public_names(star):
-                    return self.resolve(star, name, depth + 1)
             return None
         if binding.kind == "definition":
             return ("definition", module_name, name, binding)

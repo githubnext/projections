@@ -6,6 +6,7 @@
 //! repository runs, so it needs no `--trust`.
 
 mod constants;
+mod interpreter;
 pub mod layout;
 mod modules;
 
@@ -41,7 +42,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 /// Parsing runs only the interpreter's standard library, never the repository's code, so it needs no trust: an
-/// interpreter inside the repository, which the repository controls, is refused ([`interpreter`]).
+/// interpreter inside the repository, which the repository controls, is refused ([`interpreter::resolve`]).
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
@@ -55,12 +56,18 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    vec![projections_extractor_sdk::Program::named(
+    let program = projections_extractor_sdk::Program::named(
         inputs,
         "python",
         DEFAULT_PYTHON,
         "install Python 3.9 or newer (https://www.python.org/downloads/); only its standard library is used",
-    )]
+    );
+    // Without inputs.python, every default launcher would do.
+    if inputs.get("python").is_some() {
+        return vec![program];
+    }
+    let alternatives: Vec<&str> = DEFAULT_LAUNCHERS.iter().skip(1).map(|launcher| launcher[0]).collect();
+    vec![program.or(&alternatives)]
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
@@ -186,19 +193,23 @@ fn parse(cx: &Context, request: &Value) -> Result<Value> {
     );
     let stdin = serde_json::to_string(request)?;
     let directory = helper.parent().map(Path::to_path_buf).unwrap_or_default();
-    let run = |launcher: Vec<String>| -> Result<String> {
-        let mut argv = launcher;
+    let path = cx.environment(&cx.granted()?).get("PATH").cloned();
+    let repositories = repositories(cx);
+    let run = |launcher: &[&str]| -> Result<String> {
+        let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
+        let mut argv = vec![interpreter.to_string_lossy().into_owned()];
+        argv.extend(launcher[1..].iter().map(|part| (*part).to_owned()));
         argv.extend(PYTHON_OPTIONS.map(str::to_owned));
         argv.push(helper.to_string_lossy().into_owned());
         execute(cx, &directory, argv, Some(&stdin), Default::default(), false)
     };
     let output = match d["inputs"].get("python") {
-        Some(value) => run(vec![interpreter(projections_extractor_sdk::text(value, "inputs.python")?)?])?,
+        Some(value) => run(&[projections_extractor_sdk::text(value, "inputs.python")?])?,
         None => {
             let mut failures = Vec::new();
             let mut output = None;
             for launcher in DEFAULT_LAUNCHERS {
-                match run(launcher.iter().map(|part| (*part).to_owned()).collect()) {
+                match run(launcher) {
                     Ok(written) if runs_python(&written) => {
                         output = Some(written);
                         break;
@@ -226,14 +237,14 @@ fn runs_python(output: &str) -> bool {
     output.trim_start().starts_with('{')
 }
 
-/// The interpreter `inputs.python` names: a program found on `PATH` (`python3.12`) or an absolute path. A path inside
-/// the repository (`.venv/bin/python`) is refused: the repository controls what it runs.
-fn interpreter(python: &str) -> Result<String> {
-    ensure!(
-        Path::new(python).is_absolute() || !python.contains(['/', '\\']),
-        "inputs.python names {python}, a path inside the repository, whose code {ID} never runs; name an interpreter on PATH (python3.12) or by its absolute path"
-    );
-    Ok(python.to_owned())
+/// The directories holding the examined repository, canonical: its root and the working checkout, where there are
+/// any on disk. No interpreter inside them runs ([`interpreter::resolve`]).
+fn repositories(cx: &Context) -> Vec<std::path::PathBuf> {
+    ["root", "checkout"]
+        .iter()
+        .filter_map(|key| cx.request()["repository"][*key].as_str())
+        .filter_map(|directory| Path::new(directory).canonicalize().ok())
+        .collect()
 }
 
 /// `relative` inside `directory`, both relative to the project; empty means the project itself.

@@ -58,8 +58,17 @@ NEW_TYPE_CALLS = frozenset({"NewType"})
 # Dataclass field marker that makes the fields after it keyword-only (`_: KW_ONLY`).
 KEYWORD_ONLY_MARKER = "KW_ONLY"
 
-# Parameter names that receive the instance or class of a method, which callers never pass.
-BOUND_PARAMETERS = frozenset({"self", "cls"})
+# Modules whose names are types: what an implicit type alias's generic may come from.
+TYPING_MODULES = frozenset({"typing", "typing_extensions", "collections.abc", "collections"})
+
+# The builtin types an implicit type alias may name or subscript, unless the module rebinds them.
+BUILTIN_TYPES = frozenset(
+    {"bool", "bytes", "complex", "dict", "float", "frozenset", "int", "list", "object", "set", "str", "tuple", "type"}
+)
+
+# The class kinds a subclass of a first-party class has too: an enumeration's subclass is an enumeration, and a
+# typed dictionary's a typed dictionary.
+INHERITED_FLAVOURS = frozenset({"enum", "TypedDict"})
 
 # What a dataclass's `__init__` shows for a field whose default a factory makes, as `inspect.signature` writes it.
 FACTORY_DEFAULT = "<factory>"

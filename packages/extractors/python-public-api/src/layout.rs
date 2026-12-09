@@ -17,6 +17,9 @@ pub struct Package {
     pub module: bool,
     /// The rule that found it, as [`locate`] names them.
     pub found_by: &'static str,
+    /// Its subpackages the backend doesn't ship (dotted, `acme.experimental`), whose modules aren't read: setuptools
+    /// ships only the packages it lists or finds.
+    pub excluded: Vec<String>,
 }
 
 /// Parses `pyproject.toml`'s text.
@@ -99,6 +102,7 @@ fn declared_by_backend(manifest: &Value, root: &str, roots: &[String], files: &[
     let setuptools = &tool["setuptools"];
     if let Some(listed) = setuptools["packages"].as_array() {
         let names: Vec<&str> = listed.iter().filter_map(Value::as_str).collect();
+        let selected: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
         // setuptools lists every subpackage too: those whose parent is listed are inside it.
         return names
             .iter()
@@ -110,6 +114,7 @@ fn declared_by_backend(manifest: &Value, root: &str, roots: &[String], files: &[
                     _ => find_in_roots(name, roots, files, "tool.setuptools.packages"),
                 }
             })
+            .map(|found| without_unlisted(found, &selected, files))
             .collect();
     }
     if let Some(find) = setuptools["packages"].get("find") {
@@ -179,8 +184,10 @@ fn declared_by_backend(manifest: &Value, root: &str, roots: &[String], files: &[
     Vec::new()
 }
 
-/// setuptools' `packages.find`: the top-level packages (directories with `__init__.py`) in each `where` directory
-/// (default the project's), whose names its `include` patterns match (default all) and its `exclude` ones don't.
+/// setuptools' `packages.find`: the packages (directories with `__init__.py`, each inside another or a `where`
+/// directory, default the project's) whose dotted names its `include` patterns match (default all) and its `exclude`
+/// ones don't. Each selected package whose parent isn't selected is one found, without the subpackages it doesn't
+/// select (`exclude = ["acme.experimental*"]`).
 fn found_by_setuptools(find: &Value, root: &str, files: &[String]) -> Vec<Package> {
     let patterns = |key: &str| -> Vec<String> {
         find[key]
@@ -200,13 +207,77 @@ fn found_by_setuptools(find: &Value, root: &str, files: &[String]) -> Vec<Packag
     let mut found = Vec::new();
     for directory in wheres {
         let directory = join(root, &directory);
-        for name in top_level_packages(&directory, files) {
-            let included = include.is_empty() || include.iter().any(|pattern| wildcard(pattern, &name));
-            if included && !exclude.iter().any(|pattern| wildcard(pattern, &name)) {
-                found.push(package(&name, join(&directory, &name), false, "tool.setuptools.packages.find"));
-            }
+        let selected: Vec<String> = every_package(&directory, files)
+            .into_iter()
+            .filter(|name| include.is_empty() || include.iter().any(|pattern| wildcard(pattern, name)))
+            .filter(|name| !exclude.iter().any(|pattern| wildcard(pattern, name)))
+            .collect();
+        for name in selected.iter().filter(|name| !selected.contains(&parent_package(name).to_owned())) {
+            let path = join(&directory, &name.replace('.', "/"));
+            let top = package(name, path, false, "tool.setuptools.packages.find");
+            found.push(without_unlisted(top, &selected, files));
         }
     }
+    found
+}
+
+/// `found` without the subpackages below it that `selected` (every package the backend ships, dotted) leaves out.
+fn without_unlisted(mut found: Package, selected: &[String], files: &[String]) -> Package {
+    if found.module {
+        return found;
+    }
+    let base = found.path.rsplit_once('/').map_or("", |(directory, _)| directory).to_owned();
+    let prefix = format!("{}.", found.name.rsplit('.').next().unwrap_or(&found.name));
+    let qualifier = found
+        .name
+        .rsplit_once('.')
+        .map_or(String::new(), |(parent, _)| format!("{parent}."));
+    found.excluded = every_package(&base, files)
+        .into_iter()
+        .filter(|name| name.starts_with(&prefix))
+        .map(|name| format!("{qualifier}{name}"))
+        .filter(|name| !selected.contains(name))
+        .collect();
+    found
+}
+
+/// The dotted package that holds `name`: `acme` for `acme.client`, empty for a top-level one.
+fn parent_package(name: &str) -> &str {
+    name.rsplit_once('.').map_or("", |(parent, _)| parent)
+}
+
+/// Every package below `directory`, dotted, sorted: a directory with `__init__.py` or `__init__.pyi` whose parents up
+/// to `directory` are packages too, as setuptools finds them.
+fn every_package(directory: &str, files: &[String]) -> Vec<String> {
+    let prefix = if directory.is_empty() {
+        String::new()
+    } else {
+        format!("{directory}/")
+    };
+    let mut found: Vec<String> = files
+        .iter()
+        .filter_map(|file| file.strip_prefix(&prefix))
+        .filter_map(|rest| {
+            let (path, file) = rest.rsplit_once('/')?;
+            let init = [SOURCE_EXTENSION, STUB_EXTENSION]
+                .iter()
+                .any(|extension| file == format!("{PACKAGE_INIT}.{extension}"));
+            (init && path.split('/').all(is_identifier)).then(|| path.replace('/', "."))
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    let packages: Vec<String> = found.clone();
+    found.retain(|name| {
+        let mut parent = parent_package(name);
+        while !parent.is_empty() {
+            if !packages.iter().any(|package| package == parent) {
+                return false;
+            }
+            parent = parent_package(parent);
+        }
+        true
+    });
     found
 }
 
@@ -264,6 +335,7 @@ fn package(name: &str, path: String, module: bool, found_by: &'static str) -> Pa
         path,
         module,
         found_by,
+        excluded: Vec::new(),
     }
 }
 
@@ -353,143 +425,4 @@ fn wildcard(pattern: &str, name: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn files(paths: &[&str]) -> Vec<String> {
-        let mut files: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-        files.sort();
-        files
-    }
-
-    fn located(manifest: Value, paths: &[&str]) -> Vec<(String, String, bool, &'static str)> {
-        locate(Some(&manifest), &[], "", &files(paths))
-            .into_iter()
-            .map(|package| (package.name, package.path, package.module, package.found_by))
-            .collect()
-    }
-
-    #[test]
-    fn a_distribution_name_imports_as_its_normalized_name() {
-        assert_eq!(import_name("Flask-Login"), "flask_login");
-        assert_eq!(import_name("zope.interface"), "zope_interface");
-        assert_eq!(import_name("acme__ledger"), "acme_ledger");
-    }
-
-    #[test]
-    fn the_project_name_is_found_in_a_src_layout_then_a_flat_one() {
-        let manifest = json!({"project": {"name": "Acme-Ledger"}});
-        assert_eq!(
-            located(manifest.clone(), &["src/acme_ledger/__init__.py", "acme_ledger/__init__.py"]),
-            [("acme_ledger".into(), "src/acme_ledger".into(), false, "project.name")]
-        );
-        assert_eq!(
-            located(manifest.clone(), &["acme_ledger/__init__.py", "tests/test_ledger.py"]),
-            [("acme_ledger".into(), "acme_ledger".into(), false, "project.name")]
-        );
-        // A distribution of one module.
-        assert_eq!(
-            located(manifest, &["acme_ledger.py"]),
-            [("acme_ledger".into(), "acme_ledger".into(), true, "project.name")]
-        );
-    }
-
-    #[test]
-    fn the_backends_configuration_wins_over_the_name() {
-        let tree = [
-            "src/acme/__init__.py",
-            "src/acme/core.py",
-            "lib/other/__init__.py",
-            "src/acme_ledger/__init__.py",
-        ];
-        let named = |tool: Value| json!({"project": {"name": "acme-ledger"}, "tool": tool});
-        assert_eq!(
-            located(
-                named(json!({"hatch": {"build": {"targets": {"wheel": {"packages": ["src/acme"]}}}}})),
-                &tree
-            ),
-            [("acme".into(), "src/acme".into(), false, "tool.hatch.build.targets.wheel.packages")]
-        );
-        assert_eq!(
-            located(named(json!({"poetry": {"packages": [{"include": "acme", "from": "src"}]}})), &tree)[0].1,
-            "src/acme"
-        );
-        assert_eq!(
-            located(named(json!({"flit": {"module": {"name": "acme"}}})), &tree)[0].1,
-            "src/acme"
-        );
-        assert_eq!(
-            located(
-                named(json!({"uv": {"build-backend": {"module-name": "other", "module-root": "lib"}}})),
-                &tree
-            )[0]
-            .1,
-            "lib/other"
-        );
-        // setuptools lists subpackages too; package-dir moves the root package's directory.
-        assert_eq!(
-            located(
-                named(json!({"setuptools": {"packages": ["acme", "acme.core"], "package-dir": {"": "src"}}})),
-                &tree
-            ),
-            [("acme".into(), "src/acme".into(), false, "tool.setuptools.packages")]
-        );
-        assert_eq!(
-            located(
-                named(json!({"setuptools": {"packages": {"find": {"where": ["src"], "include": ["acme*"], "exclude": ["acme_*"]}}}})),
-                &tree
-            ),
-            [("acme".into(), "src/acme".into(), false, "tool.setuptools.packages.find")]
-        );
-        assert_eq!(
-            located(
-                named(json!({"maturin": {"python-source": "src", "module-name": "acme._core"}})),
-                &tree
-            )[0]
-            .1,
-            "src/acme"
-        );
-    }
-
-    #[test]
-    fn without_a_name_every_package_in_src_is_read() {
-        assert_eq!(
-            located(
-                json!({"project": {}}),
-                &["src/beta/__init__.py", "src/alpha/__init__.pyi", "src/scripts/run.py"]
-            ),
-            [
-                ("alpha".into(), "src/alpha".into(), false, "src"),
-                ("beta".into(), "src/beta".into(), false, "src")
-            ]
-        );
-        assert!(located(json!({"project": {"name": "site"}}), &["manage.py", "site/settings.py"]).is_empty());
-    }
-
-    #[test]
-    fn named_packages_override_the_manifest_and_may_be_subpackages() {
-        let tree = files(&["src/acme/__init__.py", "src/acme/client/__init__.py", "backend/__init__.py"]);
-        let found = locate(
-            Some(&json!({"project": {"name": "acme"}})),
-            &["acme.client".into(), "missing".into()],
-            "",
-            &tree,
-        );
-        assert_eq!(found.len(), 1);
-        assert_eq!((found[0].name.as_str(), found[0].path.as_str()), ("acme.client", "src/acme/client"));
-        // Within a project below the root.
-        let tree = files(&["services/api/pyproject.toml", "services/api/src/api_client/__init__.py"]);
-        let found = locate(Some(&json!({"project": {"name": "api-client"}})), &[], "services/api", &tree);
-        assert_eq!(found[0].path, "services/api/src/api_client");
-    }
-
-    #[test]
-    fn setuptools_patterns_match_like_fnmatch_stars() {
-        assert!(wildcard("acme*", "acme_ledger"));
-        assert!(wildcard("*", "anything"));
-        assert!(wildcard("a*c*e", "acme"));
-        assert!(!wildcard("acme", "acme_ledger"));
-        assert!(!wildcard("tests*", "acme"));
-    }
-}
+mod tests;

@@ -29,16 +29,16 @@ enum Project {
     /// It declares a distribution but publishes no package to import.
     Application,
     /// It only configures tools, or can't be read.
-    NotAProject,
+    ToolConfiguration,
 }
 
 /// The rule for what a `pyproject.toml` at `file` describes, given its `text` and the project's `files`.
 fn classify(text: Option<&str>, directory: &str, files: &[String]) -> Project {
     let Some(manifest) = text.and_then(|text| layout::manifest(text).ok()) else {
-        return Project::NotAProject;
+        return Project::ToolConfiguration;
     };
     if !layout::declares_project(&manifest) {
-        return Project::NotAProject;
+        return Project::ToolConfiguration;
     }
     match layout::locate(Some(&manifest), &[], directory, files) {
         packages if packages.is_empty() => Project::Application,
@@ -72,7 +72,7 @@ pub(super) fn candidates(
         let directory = file.strip_suffix("pyproject.toml").unwrap_or_default().trim_end_matches('/');
         let text = std::fs::read_to_string(project.join(file)).ok();
         let packages = match classify(text.as_deref(), directory, files) {
-            Project::NotAProject => continue,
+            Project::ToolConfiguration => continue,
             Project::Application => {
                 found.push(not_proposed(&id_for(directory), directory, &application_reason(file)));
                 continue;

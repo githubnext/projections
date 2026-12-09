@@ -44,7 +44,8 @@ def main():
             sys.stdout,
         )
         return
-    request = json.load(sys.stdin)
+    # The request is UTF-8 whatever the locale, which a text stdin on Windows decodes with its code page.
+    request = json.loads(sys.stdin.buffer.read())
     try:
         package = Package(request["packages"], request["modules"])
     except ParseFailure as failure:

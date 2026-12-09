@@ -271,12 +271,142 @@ fn an_interpreter_inside_the_repository_is_refused() {
     fs::write(root.join("acme.py"), "X = 1\n").unwrap();
     for inside in [".venv/bin/python", "./python3", "tools\\python.exe"] {
         let error = extract(&root, json!({"python": inside})).unwrap_err();
-        assert!(format!("{error:#}").contains("a path inside the repository"), "{inside}: {error:#}");
+        assert!(format!("{error:#}").contains("inside the repository"), "{inside}: {error:#}");
     }
     // A name on PATH that isn't there fails as a missing tool, after nothing ran.
     let error = extract(&root, json!({"python": "python-that-is-not-installed"})).unwrap_err();
     assert!(format!("{error:#}").contains("python-that-is-not-installed"), "{error:#}");
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn an_interpreter_on_path_inside_the_repository_never_runs() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    fs::create_dir_all(root.join("bin")).unwrap();
+    for name in ["python3", "python", "py", "python3.exe", "python.exe", "py.exe"] {
+        fs::write(root.join("bin").join(name), "").unwrap();
+    }
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
+    let path = std::env::join_paths([root.join("bin")]).unwrap().into_string().unwrap();
+    let cx = testing::context(&root, definition)
+        .with_files(repository_files(&root).unwrap())
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_tools(|call| panic!("{} ran", call.argv[0]));
+    let error = testing::extract(&cx, collect).unwrap_err();
+    assert!(format!("{error:#}").contains("only inside the repository"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_default_launchers_are_alternatives_for_doctor() {
+    let defaults = programs(&json!({}));
+    assert_eq!(
+        (defaults[0].program.as_str(), defaults[0].alternatives.clone()),
+        ("python3", vec!["python".to_owned(), "py".to_owned()])
+    );
+    assert!(programs(&json!({"python": "python3.12"}))[0].alternatives.is_empty());
+}
+
+/// Writes `files` (path, source) into a scratch project and extracts it.
+fn extract_package(files: &[(&str, &str)]) -> Value {
+    let root = scratch();
+    for (path, source) in files {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, source).unwrap();
+    }
+    let extraction = extract(&root, json!({})).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+    extraction
+}
+
+fn signature<'a>(extraction: &'a Value, id: &str) -> &'a str {
+    entity(extraction, id)["data"]["signature"].as_str().unwrap()
+}
+
+#[test]
+fn names_follow_pythons_binding_rules() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"edge\"\n"),
+        (
+            "edge/__init__.py",
+            "import json\nfrom . import core as api\nfrom ._v1 import f as f\nfrom ._v2 import *\n\
+             __all__ = ['json', 'api', 'f', 'core']\n",
+        ),
+        ("edge/core.py", "def run() -> None: ...\n"),
+        ("edge/_v1.py", "def f(a: int) -> int: ...\n"),
+        ("edge/_v2.py", "__all__ = ['f']\n\ndef f(a: int, b: int = 0) -> int: ...\n"),
+    ]);
+    // An unaliased import, which `__all__` names, is a re-export.
+    assert_eq!(signature(&extraction, "python:edge.json"), "import json");
+    // Another name for a public module is a re-export of it; the module's own name is the module.
+    assert_eq!(signature(&extraction, "python:edge.api"), "import edge.core as api");
+    assert_eq!(entity(&extraction, "python:edge.core")["kind"], "module");
+    // A star import after a binding rebinds the name, as Python's last binding wins.
+    assert_eq!(signature(&extraction, "python:edge.f"), "def f(a: int, b: int = 0) -> int");
+}
+
+#[test]
+fn declarations_follow_pythons_semantics() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"edge\"\n"),
+        (
+            "edge/__init__.py",
+            "import sys\nimport typing as t\nfrom dataclasses import dataclass, field\nfrom enum import Enum\n\n\
+             SETTINGS = {'timeout': 1}\nVERSION = sys.version_info[:2]\nTIMEOUT = SETTINGS['timeout']\n\
+             Pair = t.Tuple[int, int]\nNames = list[str]\n\n\
+             class Factory:\n    @classmethod\n    def create(klass, value: str) -> 'Factory': ...\n\n\
+             class BaseOptions(t.TypedDict):\n    name: str\n\n\
+             class Options(BaseOptions, total=False):\n    verbose: bool\n\n\
+             @dataclass\nclass Point:\n    x: int\n    y: int = 0\n\n\
+             @dataclass\nclass Fixed(Point):\n    x: int = field(default=0, init=False)\n\n\
+             class Status(Enum):\n    OK: int = 1\n    FAILED = 2\n\n\
+             class _Base:\n    def go(self) -> str: ...\n\n\
+             class _Left(_Base):\n    pass\n\n\
+             class _Right(_Base):\n    def go(self, fast: bool = False) -> str: ...\n\n\
+             class Public(_Left, _Right):\n    pass\n\n\
+             def caf\u{e9}(cr\u{e8}me: str = '\u{e9}t\u{e9}') -> str: ...\n",
+        ),
+    ]);
+    // A classmethod's first parameter is bound, whatever it is called.
+    let create = &entity(&extraction, "python:edge.Factory.create")["data"]["contract"]["signatures"][0]["parameters"];
+    assert_eq!(create.as_array().unwrap().len(), 1, "{create}");
+    // Subscriptions of values are values; of generic types, implicit type aliases.
+    for value in ["VERSION", "TIMEOUT"] {
+        assert_eq!(entity(&extraction, &format!("python:edge.{value}"))["kind"], "constant", "{value}");
+    }
+    for alias in ["Pair", "Names"] {
+        assert_eq!(entity(&extraction, &format!("python:edge.{alias}"))["kind"], "type", "{alias}");
+    }
+    // A typed dictionary's subclass is one, so total=False makes its own keys optional.
+    assert_eq!(entity(&extraction, "python:edge.Options")["data"]["contract"]["term"], "TypedDict");
+    assert_eq!(
+        entity(&extraction, "python:edge.Options.verbose")["data"]["contract"]["optional"],
+        true
+    );
+    // A field a dataclass declares again with init=False leaves its generated __init__.
+    assert_eq!(
+        signature(&extraction, "python:edge.Fixed.__init__"),
+        "def __init__(self, y: int = 0) -> None"
+    );
+    // Annotated assignments in an enumeration are members too.
+    assert_eq!(entity(&extraction, "python:edge.Status.OK")["kind"], "member");
+    // Inherited members follow the method resolution order: _Right's override, not _Base's method.
+    assert_eq!(
+        signature(&extraction, "python:edge.Public.go"),
+        "def go(self, fast: bool = False) -> str"
+    );
+    assert_eq!(
+        entity(&extraction, "python:edge.Public.go")["data"]["contract"]["native"]["inheritedFrom"],
+        "edge._Right"
+    );
+    // Non-ASCII source arrives intact, whatever the platform's code page.
+    assert_eq!(
+        signature(&extraction, "python:edge.caf\u{e9}"),
+        "def caf\u{e9}(cr\u{e8}me: str = '\u{e9}t\u{e9}') -> str"
+    );
 }
 
 #[test]

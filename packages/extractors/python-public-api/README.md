@@ -22,7 +22,7 @@ parses their modules without importing them. The user guide is
 |---|---|
 | `root` | The project's directory, holding `pyproject.toml`; default the repository root |
 | `packages` | Import names of the packages to read (`acme`, `acme.client`); default those `pyproject.toml` publishes |
-| `python` | The interpreter that parses; default the first of `python3`, `python` and `py -3` that runs the helper. Named on `PATH` (`python3.12`) or by absolute path; one inside the repository (`.venv/bin/python`) is refused, as the repository controls what it runs |
+| `python` | The interpreter that parses; default the first of `python3`, `python` and `py -3` that runs the helper. Named on `PATH` (`python3.12`) or by absolute path. One inside the repository (`.venv/bin/python`) never runs, as the repository controls it: named it is refused, on `PATH` passed over (`src/interpreter.rs`) |
 
 ## Parts
 
@@ -33,7 +33,10 @@ parses their modules without importing them. The user guide is
   `projections explore` calls the same rules through the catalog's `candidacy`
   to tell a library from an application.
 - `src/modules.rs` lists a package's modules: every `.py` and `.pyi` whose path
-  is a dotted identifier, a stub standing in for its module.
+  is a dotted identifier, a stub standing in for its module, outside the
+  subpackages setuptools doesn't ship.
+- `src/interpreter.rs` resolves the interpreter through `PATH` and links, and
+  refuses or passes over one inside the repository.
 - `src/lib.rs` reads the modules through the Context (so the runner can serve
   them from Git objects, `access: files`) and sends them to the helper on stdin.
 - `helper/python_public_api.py` parses them with `ast` and writes the `api/v0`

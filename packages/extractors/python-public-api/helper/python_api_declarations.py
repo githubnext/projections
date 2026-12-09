@@ -6,12 +6,13 @@ import ast
 
 from python_api_rules import (
     ABSTRACT_DECORATORS,
-    BOUND_PARAMETERS,
+    BUILTIN_TYPES,
     CLASS_VARIABLE_ANNOTATIONS,
     DATACLASS_DECORATORS,
     ENUM_BASES,
     FACTORY_DEFAULT,
     FINAL_ANNOTATIONS,
+    INHERITED_FLAVOURS,
     KEYWORD_ONLY,
     KEYWORD_ONLY_MARKER,
     MAX_RESOLUTION_DEPTH,
@@ -27,6 +28,7 @@ from python_api_rules import (
     TYPED_DICT_BASES,
     TYPE_ALIAS_ANNOTATIONS,
     TYPE_VARIABLE_CALLS,
+    TYPING_MODULES,
     VAR_KEYWORD,
     VAR_POSITIONAL,
     last_name,
@@ -128,15 +130,16 @@ SELF = Parameter(ast.arg(arg="self", annotation=None), POSITIONAL_OR_KEYWORD, No
 
 
 def parameters_of(arguments, bound):
-    """A function's parameters in order, with Python's kinds; without the first when the function is `bound` to an
-    instance or class, which callers never pass."""
+    """A function's parameters in order, with Python's kinds; without the first positional one when the function is
+    `bound` to an instance or class, which callers never pass, whatever it is called (`self` and `cls` are
+    conventions)."""
     positional = arguments.posonlyargs + arguments.args
     defaults = [None] * (len(positional) - len(arguments.defaults)) + list(arguments.defaults)
     parameters = []
     for index, (node, default) in enumerate(zip(positional, defaults)):
         kind = POSITIONAL_ONLY if index < len(arguments.posonlyargs) else POSITIONAL_OR_KEYWORD
         parameters.append(Parameter(node, kind, default))
-    if bound and parameters and parameters[0].name in BOUND_PARAMETERS:
+    if bound and parameters:
         parameters = parameters[1:]
     if arguments.vararg is not None:
         parameters.append(Parameter(arguments.vararg, VAR_POSITIONAL, None))
@@ -230,16 +233,33 @@ def short_value(node):
     return written if len(written) <= MAX_VALUE_TEXT else None
 
 
-def is_type_expression(node):
-    """Whether an unannotated assignment's value reads as a type, making it an implicit type alias (the typing
-    specification's rule): a subscripted generic (`Optional[str]`, `dict[str, int]`) or a `|` union of them."""
+def is_type_expression(node, module):
+    """Whether an unannotated module-level assignment's value reads as a type, making it an implicit type alias (the
+    typing specification's rule): a generic type subscripted (`Optional[str]`, `dict[str, int]`, `t.Callable[..., T]`)
+    or a `|` union of types. A subscription of anything else (`sys.version_info[:2]`, `SETTINGS["timeout"]`) and a `|`
+    of values (`Flag.A | Flag.B`) are values."""
     if isinstance(node, ast.Subscript):
-        return True
+        return is_type_name(node.value, module)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         return all(
-            is_type_expression(side) or isinstance(side, (ast.Name, ast.Attribute)) or is_none(side)
+            is_type_expression(side, module) or is_type_name(side, module) or is_none(side)
             for side in (node.left, node.right)
         )
+    return False
+
+
+def is_type_name(node, module):
+    """Whether `node` names a type the typing rules know without running anything: a builtin type the module doesn't
+    rebind (`list`, `int`), or a name the module imports from a typing module, directly (`from typing import
+    Optional`) or through it (`t.Optional` after `import typing as t`)."""
+    if isinstance(node, ast.Name):
+        binding = module.bindings.get(node.id) if module is not None else None
+        if binding is None:
+            return node.id in BUILTIN_TYPES
+        return binding.kind == "import" and binding.source in TYPING_MODULES
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and module is not None:
+        binding = module.bindings.get(node.value.id)
+        return binding is not None and binding.kind == "module-import" and binding.source in TYPING_MODULES
     return False
 
 
@@ -253,8 +273,20 @@ def is_constant_name(name):
     return bool(letters) and all(character.isupper() for character in letters)
 
 
-def value_entity(node, name, module_level):
-    """A module or class variable, a type alias, a type variable or a distinct type, from its assignment."""
+def variable_kind(constant, module_level):
+    """What an assignment declares, as `(declaration, term, entity kind)`: a constant (a capitalized module name, or
+    `Final`), a module variable or a class attribute."""
+    if constant:
+        return "constant", "constant", "constant"
+    if module_level:
+        return "variable", "variable", "variable"
+    return "field", "attribute", "attribute"
+
+
+def value_entity(node, name, module):
+    """A module variable (`module` is the module declaring it) or a class one (`module` None), a type alias, a type
+    variable or a distinct type, from its assignment."""
+    module_level = module is not None
     if type(node).__name__ == "TypeAlias":
         _, generics = type_parameters(node)
         value = text(node.value)
@@ -278,17 +310,14 @@ def value_entity(node, name, module_level):
             if len(value.args) > 1:
                 contract["underlying"] = text(value.args[1])
             return "type", {"signature": "{} = {}".format(name, text(value)), "contract": contract}
-    if annotation is None and module_level and is_type_expression(value):
+    if annotation is None and module_level and is_type_expression(value, module):
         written = text(value)
         contract = {"declaration": "alias", "term": "type alias", "visibility": "public", "type": {"text": written}}
         return "type", {"signature": "{} = {}".format(name, written), "contract": contract}
     final = annotation is not None and unwrap_annotation(annotation, FINAL_ANNOTATIONS) is not None
     constant = final or (module_level and is_constant_name(name))
-    contract = {
-        "declaration": "constant" if constant else ("variable" if module_level else "field"),
-        "term": "constant" if constant else ("variable" if module_level else "attribute"),
-        "visibility": "public",
-    }
+    declaration, term, kind = variable_kind(constant, module_level)
+    contract = {"declaration": declaration, "term": term, "visibility": "public"}
     if constant:
         contract["readonly"] = True
     written = name
@@ -300,7 +329,6 @@ def value_entity(node, name, module_level):
         written += " = " + (shown if shown is not None else "...")
         if shown is not None and constant:
             contract["value"] = shown
-    kind = "constant" if constant else ("variable" if module_level else "attribute")
     return kind, {"signature": written, "contract": contract}
 
 
@@ -308,8 +336,9 @@ def value_entity(node, name, module_level):
 
 
 def class_flavour(package, module_name, node, depth=0):
-    """What kind of class `node` is, from its bases: `enum`, `protocol`, `TypedDict`, `NamedTuple` or `class`; a
-    subclass of a first-party enumeration is one too."""
+    """What kind of class `node` is, from its bases: `enum`, `protocol`, `TypedDict`, `NamedTuple` or `class`. A
+    subclass of a first-party enumeration or typed dictionary is one too ([`INHERITED_FLAVOURS`]); a protocol's
+    subclass is a protocol only when it lists `Protocol` itself, and a named tuple's is an ordinary class."""
     for base in node.bases:
         name = last_name(base)
         if name in ENUM_BASES:
@@ -322,8 +351,9 @@ def class_flavour(package, module_name, node, depth=0):
             return "NamedTuple"
     if depth < MAX_RESOLUTION_DEPTH:
         for base, base_module in first_party_bases(package, module_name, node):
-            if class_flavour(package, base_module, base, depth + 1) == "enum":
-                return "enum"
+            inherited = class_flavour(package, base_module, base, depth + 1)
+            if inherited in INHERITED_FLAVOURS:
+                return inherited
     return "class"
 
 
@@ -365,8 +395,9 @@ def dataclass_options(node):
 class Field:
     """One field of a dataclass's generated `__init__`."""
 
-    def __init__(self, name, annotation, default, keyword_only, line):
+    def __init__(self, name, annotation, default, keyword_only, line, init=True):
         self.name = name
+        self.init = init  # whether `__init__` takes it: `field(init=False)` doesn't
         self.annotation = annotation
         self.default = default
         self.keyword_only = keyword_only
@@ -374,9 +405,10 @@ class Field:
 
 
 def dataclass_fields(package, module_name, node, depth=0):
-    """The fields a dataclass's generated `__init__` takes, in order: its first-party dataclass bases' first (as
-    `dataclasses` orders them), then its own annotated attributes, without class variables, fields with `init=False`
-    or the `KW_ONLY` marker, which makes the fields after it keyword-only."""
+    """A dataclass's fields, in the order `dataclasses` keeps them: its first-party dataclass bases' first, then its own
+    annotated attributes, without class variables or the `KW_ONLY` marker, which makes the fields after it
+    keyword-only. A field a class declares again keeps its place and takes the new declaration, `init=False`
+    included, so `dataclass_init` leaves out what the class declares it doesn't take."""
     fields = {}
     if depth < MAX_RESOLUTION_DEPTH:
         for base, base_module in reversed(first_party_bases(package, module_name, node)):
@@ -397,8 +429,7 @@ def dataclass_fields(package, module_name, node, depth=0):
         if isinstance(default, ast.Call) and last_name(default.func) == "field":
             options = {keyword.arg: keyword.value for keyword in default.keywords if keyword.arg}
             init = options.get("init")
-            if isinstance(init, ast.Constant) and init.value is False:
-                continue
+            takes = not (isinstance(init, ast.Constant) and init.value is False)
             kw_only = options.get("kw_only")
             if isinstance(kw_only, ast.Constant) and isinstance(kw_only.value, bool):
                 field_keyword_only = kw_only.value
@@ -410,15 +441,17 @@ def dataclass_fields(package, module_name, node, depth=0):
                 default_text = None
         else:
             default_text = text(default)
+            takes = True
         name = statement.target.id
-        fields[name] = Field(name, text(statement.annotation), default_text, field_keyword_only, statement.lineno)
+        fields[name] = Field(name, text(statement.annotation), default_text, field_keyword_only, statement.lineno, takes)
     return list(fields.values())
 
 
 def dataclass_init(fields):
     """The `__init__` a dataclass generates from its fields, as `inspect.signature` writes it."""
-    positional = [field for field in fields if not field.keyword_only]
-    keyword = [field for field in fields if field.keyword_only]
+    taken = [field for field in fields if field.init]
+    positional = [field for field in taken if not field.keyword_only]
+    keyword = [field for field in taken if field.keyword_only]
     parameters = []
     for field, kind in [(field, POSITIONAL_OR_KEYWORD) for field in positional] + [
         (field, KEYWORD_ONLY) for field in keyword

@@ -56,13 +56,17 @@ names another one (setuptools' or PDM's `package-dir`, uv's `module-root` or
 maturin's `python-source`).
 
 Every `.py` and `.pyi` file in a package is one of its modules, with a stub read
-in place of its module when both exist, as type checkers read them. The
+in place of its module when both exist, as type checkers read them. setuptools
+ships only the packages it lists or finds, so a subpackage its `packages` or
+`packages.find` leaves out (`exclude = ["acme.experimental*"]`) isn't read. The
 interpreter (`python3`, then `python`, then `py -3`, or the one `python` names)
 runs only its standard library, isolated (`-I -S -B`) in Projections' own helper
 directory, and receives the sources on its standard input. It never imports or
 runs your package. `python` names an interpreter on `PATH` (`python3.12`) or by
-its absolute path; one inside the repository, such as `.venv/bin/python`, is
-refused, because the repository controls what it runs.
+its absolute path. An interpreter inside the repository, such as
+`.venv/bin/python`, never runs, because the repository controls it: named, it is
+refused, and on `PATH` (an activated virtual environment) it is passed over for
+the next one, following links.
 
 A revision without `pyproject.toml` (before the project was added) has an
 absent, empty API. A `pyproject.toml` from which none of the rules finds a
@@ -93,10 +97,12 @@ typing specification's library interface):
   so on), properties, class and instance attributes (those `__init__` assigns to
   `self`), nested classes, and enumeration members. A dataclass gets the
   `__init__` its fields generate, with the fields after `KW_ONLY` and
-  `kw_only=True` keyword-only and `init=False` fields left out. Members a class
-  inherits from a base that isn't public itself (`class Ledger(_Closable)`) are
-  shown on it, marked `contract.native.inheritedFrom`, because nothing else
-  shows them.
+  `kw_only=True` keyword-only and `init=False` fields left out, a subclass
+  redeclaring a field included. Members a class inherits from a base that isn't
+  public itself (`class Ledger(_Closable)`) are shown on it, marked
+  `contract.native.inheritedFrom`, because nothing else shows them; they are
+  found in Python's method resolution order, so a diamond's override wins as it
+  does at run time. A subclass of an enumeration or a `TypedDict` is one too.
 
 Each declaration's signature is written as Python writes it, normalized by the
 parser, so reformatting the source (quotes, line breaks) changes nothing:

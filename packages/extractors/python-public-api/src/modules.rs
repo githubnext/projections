@@ -63,8 +63,22 @@ pub fn modules(package: &Package, files: &[String]) -> Vec<ModuleFile> {
     }
     found
         .into_iter()
+        .filter(|(name, (_, is_package, _))| !excluded(package, name, *is_package))
         .map(|(name, (path, package, _))| ModuleFile { name, path, package })
         .collect()
+}
+
+/// Whether the module `name` (a package's `__init__` when `is_package`) is in a subpackage `package` doesn't ship.
+fn excluded(package: &Package, name: &str, is_package: bool) -> bool {
+    let holder = if is_package {
+        name
+    } else {
+        name.rsplit_once('.').map_or(name, |(parent, _)| parent)
+    };
+    package
+        .excluded
+        .iter()
+        .any(|excluded| holder == excluded || holder.starts_with(&format!("{excluded}.")))
 }
 
 #[cfg(test)]
@@ -72,12 +86,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modules_are_named_by_their_dotted_paths_and_stubs_stand_in_for_sources() {
+    fn modules_are_named_by_their_dotted_paths_and_stubs_stand_in_for_sources_and_excluded_subpackages_are_left_out() {
         let package = Package {
             name: "acme".into(),
             path: "src/acme".into(),
             module: false,
             found_by: "project.name",
+            excluded: vec!["acme.sub".to_owned()],
         };
         let mut files: Vec<String> = [
             "src/acme/__init__.py",
@@ -101,8 +116,6 @@ mod tests {
             [
                 ("acme".into(), "src/acme/__init__.py".into(), true),
                 ("acme.core".into(), "src/acme/core.pyi".into(), false),
-                ("acme.sub".into(), "src/acme/sub/__init__.py".into(), true),
-                ("acme.sub.deep".into(), "src/acme/sub/deep.py".into(), false),
             ]
         );
     }

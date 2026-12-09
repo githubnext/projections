@@ -90,7 +90,9 @@ class Extraction:
                     package.warn("`{}.{}` is public but nothing binds it".format(module_name, name), module)
                     continue
                 if target[0] == "module":
-                    if target[1] in public_modules:
+                    # A public module is its own entity; only another name for it (`from . import core as api`) is
+                    # a re-export.
+                    if target[1] in public_modules and target[1] == "{}.{}".format(module_name, name):
                         continue
                     key = ("module", target[1])
                 elif target[0] == "definition":
@@ -150,7 +152,7 @@ class Extraction:
             self.with_paths(data, native_paths)
             self.add(entity_id, "function", name, data, defining, implementation.lineno, container)
         else:
-            kind, data = value_entity(node, name, True)
+            kind, data = value_entity(node, name, defining)
             self.with_paths(data, native_paths)
             self.add(entity_id, kind, name, data, defining, node.lineno, container)
 
@@ -159,18 +161,21 @@ class Extraction:
         if len(paths) > 1:
             data["contract"].setdefault("native", {})["paths"] = paths
 
-    def members(self, class_id, module_name, node, flavour, depth=0):
+    def members(self, class_id, module_name, node, flavour):
         """A class's public members: its methods, properties and attributes, its public nested classes, a
         dataclass's generated `__init__`, an enumeration's members, and the members it inherits from first-party
-        bases that aren't public themselves (`native.inheritedFrom`), as no other row shows those."""
+        bases that aren't public themselves (`native.inheritedFrom`), as no other row shows those. Inherited members
+        are taken in Python's method resolution order ([`linearization`]): a name a class earlier in it declares,
+        shown or not, hides the same name later, so each inherited member is the one Python finds."""
         package = self.package
-        module = package.modules[module_name]
-        own = self.class_members(class_id, module, node, flavour, None)
-        if depth >= MAX_RESOLUTION_DEPTH:
-            return
-        for base, base_module in hidden_bases(package, module_name, node, self.public_definition_keys()):
+        own = self.class_members(class_id, package.modules[module_name], node, flavour, None)
+        shown = hidden_ancestors(package, module_name, node, self.public_definition_keys())
+        for base, base_module in linearization(package, module_name, node)[1:]:
+            key = (base_module, base.name)
+            base_flavour = class_flavour(package, base_module, base)
             inherited = "{}.{}".format(base_module, base.name)
-            self.inherited_members(class_id, package.modules[base_module], base, own, inherited, depth + 1)
+            module = package.modules[base_module]
+            own |= self.class_members(class_id, module, base, base_flavour, inherited, own, key in shown)
 
     def public_definition_keys(self):
         if not self.public_definitions:
@@ -181,19 +186,13 @@ class Extraction:
                         self.public_definitions.add((target[1], target[2]))
         return self.public_definitions
 
-    def inherited_members(self, class_id, module, node, own, inherited, depth):
-        flavour = class_flavour(self.package, module.name, node)
-        added = self.class_members(class_id, module, node, flavour, inherited, skip=own)
-        own.update(added)
-        if depth >= MAX_RESOLUTION_DEPTH:
-            return
-        for base, base_module in hidden_bases(self.package, module.name, node, self.public_definition_keys()):
-            self.inherited_members(
-                class_id, self.package.modules[base_module], base, own, "{}.{}".format(base_module, base.name), depth + 1
-            )
+    def discard(self, *_arguments):
+        """Adds nothing: what `class_members` adds with for a class whose members are shown elsewhere."""
 
-    def class_members(self, class_id, module, node, flavour, inherited, skip=frozenset()):
-        """Adds the public members `node` declares itself to the class `class_id`; returns their names."""
+    def class_members(self, class_id, module, node, flavour, inherited, skip=frozenset(), emit=True):
+        """Adds the public members `node` declares itself to the class `class_id`, unless they are in `skip`, and
+        returns their names; with `emit` false, only returns them."""
+        add = self.add if emit else self.discard
         bindings = Module(module.name, module.path, module.package, node)
         for statement in node.body:
             if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -214,8 +213,8 @@ class Extraction:
             first = nodes[0]
             if not is_public_member(name, is_function(first)):
                 continue
-            if flavour == "enum" and isinstance(first, ast.Assign):
-                self.enum_member(class_id, module, name, first, inherited)
+            if flavour == "enum" and is_enum_member(first):
+                self.enum_member(class_id, module, name, first, inherited, add)
                 added.add(name)
                 continue
             member_id = "{}.{}".format(class_id, name)
@@ -223,26 +222,27 @@ class Extraction:
                 nested_flavour = class_flavour(self.package, module.name, first)
                 kind, data = class_entity(first, nested_flavour, name)
                 self.inherit(data, inherited)
-                self.add(member_id, kind, name, data, module, first.lineno, class_id)
-                self.members(member_id, module.name, first, nested_flavour)
+                add(member_id, kind, name, data, module, first.lineno, class_id)
+                if emit:
+                    self.members(member_id, module.name, first, nested_flavour)
             elif is_function(first):
                 kind, data, line = self.method(nodes, name)
                 self.inherit(data, inherited)
-                self.add(member_id, kind, name, data, module, line, class_id)
+                add(member_id, kind, name, data, module, line, class_id)
             else:
                 data = self.attribute(first, name, flavour, frozen, node)
                 self.inherit(data, inherited)
-                self.add(member_id, "attribute", name, data, module, first.lineno, class_id)
+                add(member_id, "attribute", name, data, module, first.lineno, class_id)
             added.add(name)
         if dataclass and "__init__" not in bindings.bindings and "__init__" not in skip:
             data = dataclass_init(dataclass_fields(self.package, module.name, node))
             self.inherit(data, inherited)
-            self.add("{}.__init__".format(class_id), "method", "__init__", data, module, node.lineno, class_id)
+            add("{}.__init__".format(class_id), "method", "__init__", data, module, node.lineno, class_id)
             added.add("__init__")
-        instance = self.instance_attributes(class_id, module, bindings, skip | added, inherited)
+        instance = self.instance_attributes(class_id, module, bindings, skip | added, inherited, add)
         return added | instance
 
-    def instance_attributes(self, class_id, module, bindings, skip, inherited):
+    def instance_attributes(self, class_id, module, bindings, skip, inherited, add):
         """The public attributes `__init__` assigns to `self` that the class body doesn't declare: what Python
         users and type checkers read as the instance's attributes."""
         init = bindings.bindings.get("__init__")
@@ -273,7 +273,7 @@ class Extraction:
                     contract["type"] = {"text": annotation}
                 data = {"signature": written, "contract": contract}
                 self.inherit(data, inherited)
-                self.add(
+                add(
                     "{}.{}".format(class_id, target.attr),
                     "attribute",
                     target.attr,
@@ -326,7 +326,7 @@ class Extraction:
     def attribute(self, node, name, flavour, frozen, owner):
         """A class attribute: a class variable (`ClassVar`) belongs to the class; a frozen dataclass's or named
         tuple's fields can't be assigned; a typed dictionary's key may be optional."""
-        _, data = value_entity(node, name, False)
+        _, data = value_entity(node, name, None)
         contract = data["contract"]
         if contract["declaration"] in ("field", "constant"):
             contract["declaration"] = "field"
@@ -348,7 +348,7 @@ class Extraction:
             contract["term"] = "key"
         return data
 
-    def enum_member(self, class_id, module, name, node, inherited):
+    def enum_member(self, class_id, module, name, node, inherited, add):
         value = short_value(node.value)
         contract = {"declaration": "variant", "term": "member", "visibility": "public", "readonly": True}
         written = name
@@ -357,7 +357,7 @@ class Extraction:
             contract["value"] = value
         data = {"signature": written, "contract": contract}
         self.inherit(data, inherited)
-        self.add("{}.{}".format(class_id, name), "member", name, data, module, node.lineno, class_id)
+        add("{}.{}".format(class_id, name), "member", name, data, module, node.lineno, class_id)
 
 
 def parameter_annotations(function):
@@ -377,14 +377,58 @@ def assigned_annotation(statement, parameters):
     return None
 
 
-def hidden_bases(package, module_name, node, public):
-    """`node`'s first-party bases that aren't public declarations themselves (`_Base`, or a class of a private module
-    no public one re-exports), whose members no other row shows."""
-    return [
-        (base, base_module)
-        for base, base_module in first_party_bases(package, module_name, node)
-        if (base_module, base.name) not in public
-    ]
+def is_enum_member(node):
+    """Whether a statement in an enumeration's body declares a member: an assignment, annotated (`OK: int = 1`) or
+    not."""
+    return isinstance(node, ast.Assign) or (isinstance(node, ast.AnnAssign) and node.value is not None)
+
+
+def hidden_ancestors(package, module_name, node, public):
+    """The first-party classes `node` inherits from through classes that aren't public declarations themselves (`_Base`,
+    or a class of a private module no public one re-exports), by `(module, name)`: no other row shows their members.
+    A public base's own ancestors are shown on it, so the search stops there."""
+    found = set()
+    pending = [(module_name, node)]
+    while pending:
+        owner_module, owner = pending.pop()
+        for base, base_module in first_party_bases(package, owner_module, owner):
+            key = (base_module, base.name)
+            if key in public or key in found:
+                continue
+            found.add(key)
+            pending.append((base_module, base))
+    return found
+
+
+def linearization(package, module_name, node, depth=0):
+    """`node` and the first-party classes it inherits from, in Python's method resolution order (C3), as
+    `(class, module)`. Bases outside the packages read aren't in it. A hierarchy C3 can't order (which Python itself
+    refuses) keeps the rest in the order they were met."""
+    head = (node, module_name)
+    if depth >= MAX_RESOLUTION_DEPTH:
+        return [head]
+    bases = [(base, base_module) for base, base_module in first_party_bases(package, module_name, node)]
+    sequences = [linearization(package, base_module, base, depth + 1) for base, base_module in bases] + [bases]
+    return [head] + c3_merge(sequences)
+
+
+def class_key(entry):
+    """A `(class, module)` entry's identity: its module and name."""
+    return entry[1], entry[0].name
+
+
+def c3_merge(sequences):
+    """C3's merge: repeatedly the first head of a sequence that is in no other sequence's tail."""
+    key = class_key
+    sequences = [list(sequence) for sequence in sequences if sequence]
+    merged = []
+    while sequences:
+        tails = {key(entry) for sequence in sequences for entry in sequence[1:]}
+        chosen = next((sequence[0] for sequence in sequences if key(sequence[0]) not in tails), sequences[0][0])
+        merged.append(chosen)
+        sequences = [[entry for entry in sequence if key(entry) != key(chosen)] for sequence in sequences]
+        sequences = [sequence for sequence in sequences if sequence]
+    return merged
 
 
 def canonical_path(paths):

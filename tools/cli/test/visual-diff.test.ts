@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {visualFrames} from '../../../packages/renderers/harness/scripts/visual-frames.mjs'
+import {cornerZones, nestedCornerNoiseLevels, onlyNestedCornerNoise} from '../../../packages/renderers/harness/scripts/nested-corners.mjs'
 import {flaggedScenarios, lastJson, mergeRecheck, rendererWorkspaces, scenarioOf} from '../src/commands/visual-diff.ts'
 import {workspaceRoot} from '../src/lib/repo.ts'
 
@@ -103,4 +104,36 @@ test('a rechecked scenario is reported as it was drawn again; the others as firs
     removed: [],
     problems: [],
   })
+})
+
+// A nested example's stage as a capture recorded it (gallery/renderers/1280-dark-extraction.png), its corners rounded 6px.
+const example = {x: 38, y: 607.25, width: 376, height: 320, radius: 6}
+
+test("a nested frame's rounded corners may differ by a few levels between runs; anywhere else, or by more, is a change", () => {
+  // The pixels three runs of main against itself differed in (gallery/renderers/1280-dark-extraction.png).
+  const observed = [
+    [39, 608, 1],
+    [40, 608, 2],
+    [411, 608, 2],
+    [412, 609, 1],
+    [39, 925, 1],
+    [412, 925, 1],
+  ] as const
+  assert.ok(onlyNestedCornerNoise({changes: observed, complete: true}, [example], [example]))
+  // More than the corner's noise, mid-edge, or a list cut short: a change.
+  assert.ok(!onlyNestedCornerNoise({changes: [[40, 608, nestedCornerNoiseLevels + 1]], complete: true}, [example], [example]))
+  assert.ok(!onlyNestedCornerNoise({changes: [[200, 608, 1]], complete: true}, [example], [example]))
+  assert.ok(!onlyNestedCornerNoise({changes: observed, complete: false}, [example], [example]))
+  // Nested frames that moved, or none recorded: a change.
+  assert.ok(!onlyNestedCornerNoise({changes: observed, complete: true}, [{...example, y: 608.25}], [example]))
+  assert.ok(!onlyNestedCornerNoise({changes: observed, complete: true}, [], []))
+})
+
+test("a rounded corner's zone reaches its radius inward and a pixel outward, at all four corners", () => {
+  assert.deepEqual(cornerZones([{x: 10, y: 20, width: 100, height: 50, radius: 6}]), [
+    {left: 9, top: 19, right: 16, bottom: 26},
+    {left: 9, top: 64, right: 16, bottom: 71},
+    {left: 104, top: 19, right: 111, bottom: 26},
+    {left: 104, top: 64, right: 111, bottom: 71},
+  ])
 })

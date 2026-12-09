@@ -553,7 +553,8 @@ fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() 
     let first = commit(path);
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
-    fs::write(path.join("package-lock.json"), r#"{"changed": true}"#).unwrap();
+    // Cargo's lockfile: a package-lock.json can't pin what `cargo-dependencies` reads.
+    fs::write(path.join("Cargo.lock"), "# changed").unwrap();
     let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
     let document = runner.show("probe", &first, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
@@ -822,6 +823,41 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
     let document = declared.runner(true).show("probe", &old, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "install");
+}
+
+#[test]
+fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason() {
+    // The trial's repro: a failing command extractor (a .NET build's error), and, only in the working tree, the
+    // lockfile of a custom renderer's package under the definition directory.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    fs::write(
+        path.join(".projections/failing.json"),
+        serde_json::to_vec(
+            &json!({"id": "failing", "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c",
+            "echo 'src/Foo.cs(54,34): error CS0103: The name Strings does not exist' >&2; exit 1"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::create_dir_all(path.join(".projections/surface/renderer")).unwrap();
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), "{}").unwrap();
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let error = format!("{:#}", runner.show("failing", &first, None).unwrap_err());
+    assert!(!error.contains("lockfiles differ"), "{error}");
+    // Nor is the extraction of that commit approximate for it.
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    // A lockfile that may pin what it reads still is: the repository's own, which a shell command could read.
+    fs::write(path.join("package-lock.json"), r#"{"v":2}"#).unwrap();
+    let error = format!("{:#}", runner.show("failing", &first, None).unwrap_err());
+    assert!(
+        error.contains("lockfiles differ from the working tree's (package-lock.json)"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -302,7 +302,8 @@ impl Runner {
                 root.clone()
             }
             _ => {
-                let differing = self.borrowed_lockfiles(examined)?;
+                // Only the lockfiles that may pin what it reads: another's say nothing about this extraction.
+                let differing = self.borrowed_lockfiles_for(examined, definition)?;
                 let install = self.node_install(examined, definition, &differing);
                 let mut checkout = repository.clone();
                 let mut failure = None;

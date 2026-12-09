@@ -91,9 +91,22 @@ of another commit borrows your working tree's installed dependencies
 lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`,
 `go.sum`, `packages.lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock`,
 `Gemfile.lock`, `composer.lock`, and similar) differs between that commit and
-your working tree, the extraction is marked `approximate` with a limitation
-listing the differing lockfiles. Extractors that read the project's Node
-packages install a commit's own instead, when you pass `--trust` (see
+your working tree, and may pin what the extractor reads, the extraction is
+marked `approximate` with a limitation listing the differing lockfiles, and a
+failure of it names them. A lockfile may pin what an extractor reads unless:
+
+- it is under a definition directory (`.github/projections`, `.projections`),
+  where it pins Projections' own packages, such as a custom renderer's, which
+  come with the definition rather than the commit;
+- it belongs to an ecosystem whose packages the extractor doesn't read: a
+  `package-lock.json` for `dotnet-public-api`, or a `Cargo.lock` for a custom
+  extractor run with `node` (one run with `sh` or another program may read any);
+  or
+- it is outside the extraction's `execution.scope`, neither at, above nor inside
+  one of its paths.
+
+Extractors that read the project's Node packages install a commit's own instead,
+when you pass `--trust` (see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
 
 **Workspace strategies** control how Projections checks out another commit:

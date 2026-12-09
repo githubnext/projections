@@ -231,6 +231,61 @@ pub fn reads_node_packages(id: &str) -> bool {
     matches!(id, "typescript-public-api" | "nestjs-di")
 }
 
+/// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ecosystem {
+    JavaScript,
+    Python,
+    Ruby,
+    Php,
+    DotNet,
+    Rust,
+    Go,
+}
+
+/// Whose installed packages an extractor's run may read: any ecosystem's (a command it runs could read anything), or
+/// only these ecosystems'. What a revision's lockfile of another ecosystem pins can't change what it reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Packages {
+    Any,
+    Of(&'static [Ecosystem]),
+}
+
+/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and `swift-package-dependencies`
+/// when it runs `swift package dump-package`), and whose packages their runs may read. Every other built-in reads only
+/// files, so no installed package. A test keeps every `checkout` built-in listed.
+const PACKAGES: &[(&str, Packages)] = &[
+    ("azure-what-if", Packages::Of(&[])),
+    ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
+    ("command-output", Packages::Any),
+    ("django-schema", Packages::Of(&[Ecosystem::Python])),
+    ("dotnet-di", Packages::Of(&[Ecosystem::DotNet])),
+    ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
+    ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
+    ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
+    ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
+    // An indexer for any language, which may read that language's installed packages.
+    ("scip-file-references", Packages::Any),
+    ("spring-di", Packages::Of(&[])),
+    ("swift-package-dependencies", Packages::Of(&[])),
+    ("swift-public-api", Packages::Of(&[])),
+    ("terraform-infrastructure", Packages::Of(&[])),
+    ("tetragon-policies", Packages::Of(&[])),
+    ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
+];
+
+/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
+/// reads only files, and any for an ID no built-in has.
+pub fn packages(id: &str) -> Packages {
+    match PACKAGES.iter().find(|(listed, _)| *listed == id) {
+        Some((_, packages)) => *packages,
+        None if find(id).is_some() => Packages::Of(&[]),
+        None => Packages::Any,
+    }
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.
@@ -413,6 +468,23 @@ mod tests {
             }
         }
         assert_eq!(IDS.len(), EXTRACTORS.len());
+    }
+
+    #[test]
+    fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
+        for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
+            let checkout = (extractor.descriptor)().access == projections_extractor_sdk::Access::Checkout;
+            assert!(
+                !checkout || PACKAGES.iter().any(|(listed, _)| listed == id),
+                "{id} is missing from PACKAGES"
+            );
+        }
+        for (id, _) in PACKAGES {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+        }
+        assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
+        assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
+        assert_eq!(packages("no-such-extractor"), Packages::Any);
     }
 
     #[test]

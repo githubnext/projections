@@ -102,12 +102,17 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
 }
 
 /**
- * The items of a list, each its own value, between which a line may break with no space: a kit `ValueList`'s items,
- * and a chip's label (a list of chips wraps between its pills, `flex-wrap`, so the last letter of one pill and the
- * first of the next are never one word).
+ * The items of a list, between which a line may break with no space: a kit `ValueList`'s items, and its chips (a list
+ * of chips wraps between its pills, `flex-wrap`, so the last letter of one pill and the first of the next are never
+ * one word). Text holding them is read item by item, never as one value.
  */
-const valueItem = '.pk-value-item, .pk-chip-label'
-/** HTML text whose lines break only between words: identifiers, and list items (`valueItem`). */
+const listItem = '.pk-value-item, .pk-chip'
+/**
+ * List items read as one value each: a `ValueList` item, and a chip's label that is data text (`BreakableText`). A
+ * chip's label that is structured (a stacked `ValueChange`) isn't: the identifiers in it are read one by one.
+ */
+const valueItem = '.pk-value-item, .pk-chip-label:has(> .pk-breakable)'
+/** HTML text whose lines break only between words: identifiers, and list items read as one value (`valueItem`). */
 const wrapped = `[${identifierAttribute}], ${valueItem}`
 
 /**
@@ -118,10 +123,10 @@ const wrapped = `[${identifierAttribute}], ${valueItem}`
  */
 function readAlone(element: Element): boolean {
   if (element.matches(valueItem)) return !element.parentElement?.closest(valueItem)
-  if (element.querySelector(valueItem)) return false
+  if (element.querySelector(listItem)) return false
   // Inside a value read as one (an item, or an identifier holding no items), it is read with it.
   for (let around = element.parentElement?.closest(wrapped); around; around = around.parentElement?.closest(wrapped)) {
-    if (around.matches(valueItem) || !around.querySelector(valueItem)) return false
+    if (around.matches(valueItem) || !around.querySelector(listItem)) return false
   }
   return true
 }

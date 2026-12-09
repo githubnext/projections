@@ -877,8 +877,11 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   between steps. `const timeline = createStagedTimeline(model, schedule)`
   gives, for an entity row's `id`: `presence(id, progress)` (opacity 0-1),
   `local(id, progress)` (progress through its own step; pass it to
-  `current(row, local)` for the version to draw) and `rowPresence(id,
-  progress)` (`{size, opacity}` for list slots). These take entity IDs only.
+  `current(row, local)` for the version to draw, or, for a row drawn without
+  a fade, such as an item of a list in a card, to `present(row, local)`,
+  which gives nothing before an added row arrives or after a removed one
+  leaves) and `rowPresence(id, progress)` (`{size, opacity}` for list
+  slots). These take entity IDs only.
   For relationships, `timeline.at(progress)` gives `{from, to, mix}`: the two
   stages the frame lies between; `timeline.relationships(timeline.stages[k])`
   lists those present in stage `k` as `{row, from, to}` (entity row IDs).

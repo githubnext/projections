@@ -146,9 +146,27 @@ export function edgePaint(
   }
 }
 
-/** The version of a row a viewer should read at this point: before until halfway, then after. */
+/** Whether a row's change has passed its halfway point, where a viewer reads After instead of Before. */
+const pastHalfway = (progress: number) => progress >= 0.5
+
+/**
+ * The version of a row a viewer should read at this point: before until halfway, then after. A row that exists on one
+ * side only gives that side throughout, so an item that fades in or out with `presence()` (an `EntityCard`) has
+ * something to draw while it fades. A row drawn without a fade, such as an item of a list in a card, takes `present`
+ * instead, which gives nothing where the row doesn't exist yet or any more.
+ */
 export function current<T>(change: EntityChange<T>, progress: number): T {
-  return (progress < 0.5 ? (change.before ?? change.after) : (change.after ?? change.before))!
+  return (pastHalfway(progress) ? (change.after ?? change.before) : (change.before ?? change.after))!
+}
+
+/**
+ * The version of a row that exists at this point, or nothing where it doesn't: before until halfway, then after, so an
+ * added row is absent until halfway and a removed one from then on. For rows drawn without a presence fade, such as a
+ * card's list of relationships: skip the rows it leaves out (`rows.map(row => present(row, local)).filter(Boolean)`),
+ * so Before lists only what Before has. An item that fades with `presence()` takes `current` instead.
+ */
+export function present<T>(change: EntityChange<T>, progress: number): T | undefined {
+  return pastHalfway(progress) ? change.after : change.before
 }
 
 /** Linear presence for renderers without staged timing: arrivals fade in, departures out. */

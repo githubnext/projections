@@ -16,10 +16,10 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   additions. Use this for all change decoration;
   `presentedEmphasis(change, highlighting)` is the unscoped alternative.
 - **Model and change helpers.** `classifyChange`, `describeChange`,
-  `statusLabels`, `isChanged`, `edgePaint`, `current(row, progress)`,
-  `entityPresence`, `numericValue`, `isKind`, `edgeKind`, and `edgePresence`
-  cover common per-entity and per-edge calculations. For lookup tables,
-  `useDomainIndex(model, progress, {include, presence})` and
+  `statusLabels`, `isChanged`, `edgePaint`, `current(row, progress)` (`present`
+  for a row drawn without a fade), `entityPresence`, `numericValue`, `isKind`,
+  `edgeKind`, and `edgePresence` cover per-entity and per-edge calculations. For
+  lookup tables, `useDomainIndex(model, progress, {include, presence})` and
   `domainIndex(model)` key rows by identity and resolve relationships to entity
   rows (`changeOf`, `out`, `into`, `visible`).
 - **Basic UI pieces.** `Badge`, `EmptyDomain`, `AbsentDomain` (see

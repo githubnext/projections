@@ -463,8 +463,9 @@ installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
-`extractor.sources`; `projections check` warns when it reads anything else
-there.
+`extractor.sources` (`init --command` declares its program and any path it names
+in `.github/projections/<id>/`; add helpers it imports from elsewhere);
+`projections check` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside

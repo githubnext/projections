@@ -24,9 +24,16 @@ import Foundation
 
 struct Request: Decodable {
     struct Repository: Decodable {
+        struct Files: Decodable {
+            let file: String?
+        }
+
         let mode: String
         let root: String
         let project: String?
+        let files: Files?
+        let buildOutputs: [String]?
+        let scope: [String]?
     }
 
     let repository: Repository
@@ -90,47 +97,70 @@ func isFile(_ path: String) -> Bool {
     return type == .typeRegular || type == .typeSymbolicLink
 }
 
-// The revision's files under root, relative to it and /-separated. A copy of
-// another commit ("materialized" mode) holds the revision's files and nothing
-// else, and has no .git: every file under root is one. A checkout (the working
-// tree, or a workspace) also holds ignored files such as installed
-// dependencies, so its files are what Git lists there.
-func files(mode: String, root: String) throws -> [String] {
-    let base = URL(fileURLWithPath: root, isDirectory: true)
-    if mode == "materialized" {
-        return try FileManager.default.subpathsOfDirectory(atPath: root)
-            .filter { isFile(base.appendingPathComponent($0).path) }
-            .map { $0.replacingOccurrences(of: "\\", with: "/") }
+// Files and symlinks under `directory`, /-separated and relative to it, without following symlinked directories.
+func walk(_ directory: URL, _ prefix: String = "") throws -> [String] {
+    var names: [String] = []
+    for entry in try FileManager.default.contentsOfDirectory(atPath: directory.path) {
+        let url = directory.appendingPathComponent(entry)
+        let type = (try FileManager.default.attributesOfItem(atPath: url.path))[.type] as? FileAttributeType
+        if type == .typeDirectory {
+            names += try walk(url, prefix + entry + "/")
+        } else if type == .typeRegular || type == .typeSymbolicLink {
+            names.append(prefix + entry)
+        }
     }
+    return names
+}
+
+// What Git lists in the checkout `root`: tracked files and untracked ones it doesn't ignore.
+func gitFiles(_ root: URL) throws -> [String] {
     let git = Process()
     git.executableURL = try onPath("git")
     git.arguments = ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
-    git.currentDirectoryURL = base
+    git.currentDirectoryURL = root
     let output = Pipe()
     git.standardOutput = output
     try git.run()
     let listed = output.fileHandleForReading.readDataToEndOfFile()
     git.waitUntilExit()
     guard git.terminationStatus == 0 else {
-        throw Failure(description: "git ls-files failed in \(root)")
+        throw Failure(description: "git ls-files failed in \(root.path)")
     }
-    // A conflicted file is listed once per stage, a tracked file deleted from the working tree is listed too, and a
-    // nested repository as name/.
-    var seen = Set<String>()
+    // A tracked file deleted from the working tree is listed too, and a nested repository as name/.
     return String(decoding: listed, as: UTF8.self).split(separator: "\0").map(String.init).filter { name in
-        !name.hasSuffix("/") && isFile(base.appendingPathComponent(name).path) && seen.insert(name).inserted
+        !name.hasSuffix("/") && isFile(root.appendingPathComponent(name).path)
     }
+}
+
+// The project's files in the examined revision, project-relative and /-separated, as the other languages' SDKs give
+// them (`request.files()`): the list the runner made before any prepare step ran (repository.files.file) when it gives
+// one, else what Git lists in a checkout or every file in a copy of another commit ("materialized" mode, which has no
+// .git); then the build output the definition declares (repository.buildOutputs); only those in repository.scope when
+// it declares one. Listed from the repository's root, so a revision from before a nested project existed has none.
+func files(_ repository: Request.Repository) throws -> Set<String> {
+    let root = URL(fileURLWithPath: repository.root, isDirectory: true)
+    var names: [String]
+    if let listing = repository.files?.file {
+        names = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: listing)))
+    } else if repository.mode == "materialized" {
+        names = try walk(root)
+    } else {
+        names = try gitFiles(root)
+    }
+    names += repository.buildOutputs ?? []
+    let project = repository.project ?? ""
+    let prefix = project.isEmpty ? "" : project + "/"
+    let inScope = { (path: String) in
+        repository.scope.map { scope in scope.contains { path == $0 || path.hasPrefix($0 + "/") } } ?? true
+    }
+    return Set(names.filter { $0.hasPrefix(prefix) && inScope($0) }.map { String($0.dropFirst(prefix.count)) })
 }
 
 do {
     let request = try JSONDecoder().decode(Request.self, from: FileHandle.standardInput.readDataToEndOfFile())
-    // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
-    let listed = try files(mode: request.repository.mode, root: request.repository.root)
-    let project = request.repository.project ?? ""
-    let prefix = project.isEmpty ? "" : project + "/"
     var counts: [String: Int] = [:]
-    for path in listed where path.hasPrefix(prefix) {
-        let parts = path.dropFirst(prefix.count).split(separator: "/", maxSplits: 1)
+    for file in try files(request.repository) {
+        let parts = file.split(separator: "/", maxSplits: 1)
         if parts.count == 2, !parts[0].hasPrefix(".") {
             counts[String(parts[0]), default: 0] += 1
         }

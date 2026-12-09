@@ -90,7 +90,10 @@ globalThis.showProseDiff = (pane, width) => {
   })
 }
 
-globalThis.proseChecks = () => ({breaks: wordBreaks(), clipping: clippedContent(), accents: nestedAccents()})
+// As the nested-accents check reads them: a different hue inside a change color, or the same hue another item paints.
+const nests = ({outer, inner}: ReturnType<typeof nestedAccents>[number]) =>
+  inner.family !== outer.family || (inner.entity !== undefined && inner.entity !== outer.entity)
+globalThis.proseChecks = () => ({breaks: wordBreaks(), clipping: clippedContent(), accents: nestedAccents().filter(nests)})
 globalThis.proseMarks = () => paneMarks()
 
 // An added stimulus's card holding its graders, which arrive with it: unpainted (`paint: false`), or painted.

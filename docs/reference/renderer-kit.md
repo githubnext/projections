@@ -6149,7 +6149,7 @@ inserted as HTML. For a title, label or assistive text, use `plainProse`.
 ### `ProseDiff`
 
 ```ts
-ProseDiff({ before, after, emphasis }: { after: string; before?: string | undefined; emphasis?: number }): Element
+ProseDiff({ before, after, emphasis, paint }: { after: string; before?: string | undefined; emphasis?: number; paint?: boolean }): Element
 ```
 
 A prose passage that changed, as a word diff: the words both revisions have as they are, words only Before has
@@ -6915,6 +6915,7 @@ One item of a `ValueList`.
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
+| `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. |
 | `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
@@ -6937,18 +6938,19 @@ items a reader picks out or selects, such as tools or services, `display="chips"
 ### `ValueMark`
 
 ```ts
-ValueMark({ change, sign, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; sign?: boolean }): Element
+ValueMark({ change, sign, paint, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; paint?: boolean; sign?: boolean }): Element
 ```
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
 before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
 Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
-sign and nothing struck through, whatever `sign` says.
+sign and nothing struck through, whatever `sign` says. `paint={false}` takes no hue (`unpainted`): for a value that
+arrives or leaves with an item already marked around it, so change colors never nest.
 
 ### `ValueText`
 
 ```ts
-ValueText({ before, after, className }: { after?: ReactNode; before?: ReactNode; className?: string }): Element | null
+ValueText({ before, after, className, paint }: { after?: ReactNode; before?: ReactNode; className?: string; paint?: boolean }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one

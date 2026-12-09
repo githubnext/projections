@@ -245,8 +245,9 @@ first release:
    token, which starts no workflow, so the tag can't start a release of its own;
    never push one by hand, which would. It then asks `proxy.golang.org` for the
    version, recording it in the checksum database. It never moves an existing
-   tag; to run it again for a release, invoke:
-   `gh workflow run tag-go-module.yml --ref v0.2.0 -f tag=v0.2.0`.
+   tag. To run it again for a release, run the default branch's copy, which has
+   any fixes made since the release (the input names the release's commit):
+   `gh workflow run tag-go-module.yml --ref main -f tag=v0.2.0`.
 
    Moving the major-version tag runs in `move-major-tag.yml` inside the
    `major-tag` environment, pushing over SSH with the deploy key. It never moves

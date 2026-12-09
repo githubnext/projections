@@ -6,8 +6,9 @@ name: Tag the Go module
 # them. The tag is created with the workflow token through the API, which starts no workflow: release.yml's pattern
 # would match a pushed one. A tag points at its release's commit and is never moved (docs/maintainers/releasing.md).
 # Then the Go module proxy is asked for the version, which records it in the checksum database, so it can't change. To
-# tag a release again, run this by hand on that release's tag:
-#   gh workflow run tag-go-module.yml --ref v0.4.0 -f tag=v0.4.0
+# tag a release again, run this by hand with the release's tag. The input names the commit, so run the default branch's
+# copy of this workflow, which has any fixes made since the release:
+#   gh workflow run tag-go-module.yml --ref main -f tag=v0.4.0
 on:
   workflow_call:
     inputs:
@@ -55,12 +56,20 @@ jobs:
         run: |
           set -euo pipefail
           commit=$(gh api "repos/$REPOSITORY/commits/$TAG" --jq .sha)
-          if ! gh api "repos/$REPOSITORY/contents/$MODULE_DIRECTORY/go.mod?ref=$commit" --silent 2> /dev/null; then
-            echo "::notice title=No Go module::$TAG has no $MODULE_DIRECTORY/go.mod, so there is nothing to tag."
-            exit 0
+          # Only a 404 means the release has no Go module; any other failure stops the job.
+          if ! found=$(gh api "repos/$REPOSITORY/contents/$MODULE_DIRECTORY/go.mod?ref=$commit" --silent 2>&1); then
+            if [[ "$found" == *"(HTTP 404)"* ]]; then
+              echo "::notice title=No Go module::$TAG has no $MODULE_DIRECTORY/go.mod, so there is nothing to tag."
+              exit 0
+            fi
+            echo "$found" >&2
+            exit 1
           fi
           name="$MODULE_DIRECTORY/$TAG"
-          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$name" --jq .object.sha 2> /dev/null || true)
+          # matching-refs answers an absent tag with an empty list rather than a 404, whose body gh writes to stdout
+          # (v0.4.0's first run read that body as the tag's commit). It matches by prefix, so keep only the exact ref.
+          current=$(gh api "repos/$REPOSITORY/git/matching-refs/tags/$name" \
+            --jq ".[] | select(.ref == \"refs/tags/$name\") | .object.sha")
           if [ "$current" = "$commit" ]; then
             echo "$name already points at $TAG ($commit)"
           elif [ -n "$current" ]; then

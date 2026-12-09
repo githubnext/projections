@@ -45,10 +45,11 @@ fn git(root: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-/// Whether Python 3, which `python-public-api` parses with, is on PATH under one of the names it tries.
+/// Whether Python 3, which `python-public-api` parses with, is on PATH under one of the launchers it tries.
 fn python_toolchain() -> bool {
-    ["python3", "python"].iter().any(|python| {
-        Command::new(python)
+    [&["python3"][..], &["python"], &["py", "-3"]].iter().any(|launcher| {
+        Command::new(launcher[0])
+            .args(&launcher[1..])
             .args(["-c", "import sys; sys.exit(sys.version_info < (3, 9))"])
             .output()
             .is_ok_and(|output| output.status.success())

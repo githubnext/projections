@@ -251,7 +251,13 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
     let id = row["projection"].as_str().unwrap_or_default();
     if tally.signal == signal::Signal::Blocked {
         text.push_str(&blocked::text(id, tally, cells));
+        text.extend(needs::failed_text(row).map(|needs| format!("    {needs}\n")));
         return;
+    }
+    if tally.failed > 0
+        && let Some(needs) = needs::failed_text(row)
+    {
+        text.push_str(&format!("    {needs}\n"));
     }
     // Said when changes touching what it reads were fewer than the window's; else the window's note says it all.
     let sampled = sample::sampled_text(row)

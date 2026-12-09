@@ -172,12 +172,12 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
         let result = (|| -> anyhow::Result<()> {
             let root = runner.repository_root()?;
             // A candidate explore already knows can't run yet isn't extracted, unless requested by name.
+            // Needs and adoption as they are now, not as an explore session's snapshot found them: a need met since (an
+            // install run) no longer blocks. A swept candidate's row carries its needs, which a failure may come from.
+            let current = crate::explore::candidates(&runner, &root)?;
             let (projections, unmet) = match requested {
                 Some(ids) => (ids, Vec::new()),
                 None => {
-                    // Needs and adoption as they are now, not as an explore session's snapshot found them: a need met
-                    // since (an install run) no longer blocks.
-                    let current = crate::explore::candidates(&runner, &root)?;
                     let candidates = candidates.as_ref().unwrap_or(&current);
                     let (mut projections, unmet) = crate::sweep::needs::split(&current, crate::sweep::projections(&runner, candidates)?);
                     // Of each extractor's per-project candidates that can run, those the recent changes touched most,
@@ -240,7 +240,10 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     reuse: None,
                     sampling: None,
                 },
-                &|row| update(&|sweep| sweep.rows.push(row.clone())),
+                &|row| {
+                    let row = crate::sweep::needs::annotate(&current, row);
+                    update(&|sweep| sweep.rows.push(row.clone()))
+                },
                 &|cell| {
                     let key = crate::sweep::cell_key(&cell.value);
                     update(&|sweep| {

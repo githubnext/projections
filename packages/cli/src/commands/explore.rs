@@ -388,7 +388,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             sampling: Some(&sampling),
         },
         &|row| {
-            let row = sampling.annotate(row);
+            let row = sweep::needs::annotate(&candidates, sampling.annotate(row));
             // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
             if crate::signals::received_code().is_none() {
                 lines.row(&row);

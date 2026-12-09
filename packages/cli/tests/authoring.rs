@@ -4269,4 +4269,15 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
         "{named}"
     );
+    // Its failure is told beside the need explore reported, which may be why.
+    let row = &named["projections"][0];
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(
+        row["error"]
+            .as_str()
+            .unwrap()
+            .contains("explore reported it needs, which may be why: the repository's own TypeScript isn't installed"),
+        "{row}"
+    );
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
 }

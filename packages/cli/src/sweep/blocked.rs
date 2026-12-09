@@ -33,7 +33,12 @@ pub fn mark<'a>(row: &mut Value, tally: &Tally, cells: impl IntoIterator<Item = 
     }
     let id = row["projection"].as_str().unwrap_or_default().to_owned();
     row["status"] = json!(STATUS);
-    row["error"] = json!(first_error(&id, cells).unwrap_or_else(|| "every extraction failed".to_owned()));
+    let error = first_error(&id, cells).unwrap_or_else(|| "every extraction failed".to_owned());
+    // The needs explore reported for it, which may be why ([`super::needs::failed_text`]).
+    row["error"] = json!(match super::needs::failed_text(row) {
+        Some(needs) => format!("{error}. And {needs}"),
+        None => error,
+    });
     if let Some(object) = row.as_object_mut() {
         object.remove("signal");
     }

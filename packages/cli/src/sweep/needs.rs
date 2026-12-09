@@ -3,6 +3,11 @@
 //! TypeScript packages that needed `yarn install` took minutes a change). It costs no extraction. Naming one with `-p`
 //! sweeps it anyway, which is how a need reported wrongly is overridden. A candidate a definition already stands for
 //! (adopted) is the person's, and is swept as defined.
+//!
+//! A candidate swept with needs explore reported (one that may still extract, such as the network or a configuration,
+//! or one named with `-p`) carries them on its row ([`annotate`]), so a failure on every change is told beside what it
+//! needed first ([`failed_text`]): eShopOnWeb's `dotnet-di-web`, which needs the network, read only as failed 15/15
+//! when swept offline.
 
 use super::blocked::STATUS;
 use serde_json::{Value, json};
@@ -64,9 +69,32 @@ fn row(id: &str, needs: &[Value]) -> Value {
     })
 }
 
-/// Whether a row is one [`split`] left out: blocked before any extraction.
+/// Whether a row is one [`split`] left out: blocked before any extraction, so it has no tally (`failed`).
 pub fn left_out(row: &Value) -> bool {
-    row["status"] == STATUS && row["needs"].is_array()
+    row["status"] == STATUS && row["needs"].is_array() && row["failed"].is_null()
+}
+
+/// `row`, a swept candidate's (not adopted), with every need explore reported for it (`needs`), when it has any.
+pub fn annotate(candidates: &[Value], mut row: Value) -> Value {
+    let needs = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == row["projection"] && candidate["adopted"].is_null())
+        .and_then(|candidate| candidate["needs"].as_array())
+        .filter(|needs| !needs.is_empty());
+    if let (Some(needs), Some(fields)) = (needs, row.as_object_mut()) {
+        fields.insert("needs".to_owned(), Value::Array(needs.clone()));
+    }
+    row
+}
+
+/// What a swept row that failed says of the needs explore reported for it, which may be why: none without them.
+pub fn failed_text(row: &Value) -> Option<String> {
+    let messages: Vec<&str> = row["needs"]
+        .as_array()?
+        .iter()
+        .filter_map(|need| need["message"].as_str())
+        .collect();
+    (!messages.is_empty()).then(|| format!("explore reported it needs, which may be why: {}", messages.join("; ")))
 }
 
 #[cfg(test)]
@@ -111,5 +139,21 @@ mod tests {
         assert!(!left_out(
             &json!({"projection": "x", "status": "blocked", "error": "every extraction failed"})
         ));
+        // One swept with needs carries them, so its failures are told beside them.
+        let swept = annotate(&candidates, json!({"projection": "go-public-api", "status": "ready"}));
+        assert_eq!(swept["needs"][0]["kind"], "network");
+        assert_eq!(
+            failed_text(&swept).as_deref(),
+            Some("explore reported it needs, which may be why: downloads modules")
+        );
+        let mut tallied = swept.clone();
+        tallied["status"] = json!("blocked");
+        tallied["failed"] = json!(15);
+        assert!(!left_out(&tallied));
+        assert!(
+            annotate(&candidates, json!({"projection": "custom", "status": "ready"}))
+                .get("needs")
+                .is_none()
+        );
     }
 }

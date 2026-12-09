@@ -173,7 +173,8 @@ export const SweepProjectionSchema = define(
       needs: Type.Optional(
         Type.Array(CandidateNeedSchema, {
           description:
-            'For a `blocked` projection not swept: the needs explore reports as unmet, each message saying what meets it. Name it with `-p` to sweep it anyway.',
+            'The needs explore reported for a candidate. For a `blocked` one not swept (it has no tally), the unmet ones, each message saying what meets it; name it with `-p` to sweep it anyway. ' +
+            'For one swept, all of them, which a failure may come from: its `error` says so when every extraction failed.',
         }),
       ),
       prepares: Type.Optional(

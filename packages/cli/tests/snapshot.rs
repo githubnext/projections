@@ -830,10 +830,16 @@ fn workflow(runner: usize, steps: u32) -> serde_json::Value {
     json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships})
 }
 
+/// The fewest pixels a card's fill spans on each side, across and down: the smallest card any of these images draws is
+/// tens of pixels on each side. A region of the fill's colour thinner than that is a blend at an edge, not a card: a wide
+/// capture scaled down to 4000 px blends the image frame's light foot with its bottom border into one row, which at
+/// some scales comes out the cards' fill exactly, across the whole image, and was counted as a card cut off (#722).
+const CARD_FILL_SIDE: u32 = 16;
+
 /// The cards a GitHub Actions image draws for its trigger and jobs, by the fill they share (the commonest colour a
-/// little off the stage's background): each one's fill box, `[left, right, top, bottom]` in pixels, and whether the
-/// card is whole across: just beyond its fill on both sides its border, which ends above the card, then the stage's
-/// background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
+/// little off the stage's background), each at least `CARD_FILL_SIDE` on a side: each one's fill box,
+/// `[left, right, top, bottom]` in pixels, and whether the card is whole across: just beyond its fill on both sides its
+/// border, which ends above the card, then the stage's background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
 /// panes meets the rule, which runs on above it.
 fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
     let (width, height, channels, bytes) = pixels(png);
@@ -875,7 +881,7 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
                 }
             }
         }
-        if area < 500 {
+        if area < 500 || bounds[1] - bounds[0] + 1 < CARD_FILL_SIDE || bounds[3] - bounds[2] + 1 < CARD_FILL_SIDE {
             continue;
         }
         // A quarter of the way down, clear of the arrows that meet a card halfway.
@@ -892,6 +898,42 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
         found.push((bounds, side(bounds[0], -1) && side(bounds[1], 1)));
     }
     found
+}
+
+/// A strip of the card fill's colour one pixel tall along the image's bottom edge, as the card frame's anti-aliased
+/// bottom row can come out scaled down, is no card: the image's two cards are found, whole, and nothing else.
+#[test]
+fn a_strip_of_the_fill_colour_along_the_image_edge_is_no_card() {
+    let (width, height) = (700u32, 100u32);
+    let (background, fill, border) = ([240u8, 240, 240], [250u8, 250, 250], [100u8, 100, 100]);
+    let mut pixels = vec![0u8; (width * height * 4) as usize];
+    let mut paint = |x: u32, y: u32, colour: [u8; 3]| {
+        let at = ((y * width + x) * 4) as usize;
+        pixels[at..at + 3].copy_from_slice(&colour);
+        pixels[at + 3] = 255;
+    };
+    for y in 0..height {
+        for x in 0..width {
+            paint(x, y, background);
+        }
+    }
+    for left in [20, 200] {
+        for y in 19..=60 {
+            for x in left - 1..=left + 80 {
+                let inside = (left..left + 80).contains(&x) && (20..60).contains(&y);
+                paint(x, y, if inside { fill } else { border });
+            }
+        }
+    }
+    for x in 2..width - 2 {
+        paint(x, height - 1, fill);
+    }
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    every_card_whole(&png, 2, "two cards over an edge strip");
 }
 
 /// Asserts the image draws `count` cards (`cards`), each one whole.

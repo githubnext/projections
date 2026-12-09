@@ -400,9 +400,9 @@ function split(text, table) {
     const uppersEnd = run(start, c => c === 'upper')
     const end = isLower(classes[uppersEnd]) ? run(uppersEnd, isLower) : uppersEnd
     const terms = prefixed ? [[tableIndex('prefix'), 1]] : []
-    const scripts = classes.slice(start, end).filter(c => typeof c === 'number')
+    const script = classes.slice(start, end).reduce((last, c) => (typeof c === 'number' && c > last ? c : last), -1)
     if (table.common.has(chars.slice(start, end).join(''))) terms.push([tableIndex('common'), 1])
-    else if (scripts.length > 0) terms.push([FIXED_TABLES.length + Math.max(...scripts), end - start])
+    else if (script >= 0) terms.push([FIXED_TABLES.length + script, end - start])
     else terms.push(...wordTerms(uppersEnd - start, end - uppersEnd))
     emit(from, end, terms)
     return end

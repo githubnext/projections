@@ -104,17 +104,6 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
-    name: 'node-extractor-module',
-    description:
-      'packages/cli/node/extractor.mjs: @githubnext/projections-sdk/extractor bundled into one module, which the CLI gives extractors run with node',
-    outputs: ['packages/cli/node/extractor.mjs'],
-    inputs: ['packages/sdk/src/extractor.ts', 'packages/sdk/src/extractor/**', 'packages/sdk/scripts/extractor-module.mjs'],
-    generate: [npm('run', 'generate:extractor', '--workspace', '@githubnext/projections-sdk')],
-    check: {mode: 'script', commands: [node('packages/sdk/scripts/extractor-module.mjs', '--check')]},
-    needs: [],
-    fix: true,
-  },
-  {
     name: 'token-weights',
     description: "The token estimator's weight tables as modules of the SDKs that port it: TypeScript, the runner's Python module and Go",
     outputs: [
@@ -125,6 +114,24 @@ export const generators: Generator[] = [
     inputs: ['packages/tokens/weights/*.json', 'tools/scripts/token-weights.mjs'],
     generate: [node('tools/scripts/token-weights.mjs')],
     check: {mode: 'script', commands: [node('tools/scripts/token-weights.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
+    name: 'node-extractor-module',
+    description:
+      'packages/cli/node/extractor.mjs: @githubnext/projections-sdk/extractor bundled into one module, which the CLI gives extractors run with node',
+    outputs: ['packages/cli/node/extractor.mjs'],
+    // The token weights reach the bundle through token-weights, which runs first.
+    inputs: [
+      'packages/sdk/src/extractor.ts',
+      'packages/sdk/src/extractor/**',
+      'packages/sdk/scripts/extractor-module.mjs',
+      'packages/tokens/weights/*.json',
+      'tools/scripts/token-weights.mjs',
+    ],
+    generate: [npm('run', 'generate:extractor', '--workspace', '@githubnext/projections-sdk')],
+    check: {mode: 'script', commands: [node('packages/sdk/scripts/extractor-module.mjs', '--check')]},
     needs: [],
     fix: true,
   },

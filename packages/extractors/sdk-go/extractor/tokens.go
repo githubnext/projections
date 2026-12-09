@@ -16,9 +16,9 @@ import (
 
 // TokenEstimate is an estimate, the range a real count is expected to fall in, and what made it.
 type TokenEstimate struct {
-	Estimate int `json:"estimate"`
-	Low      int `json:"low"`
-	High     int `json:"high"`
+	Estimate int64 `json:"estimate"`
+	Low      int64 `json:"low"`
+	High     int64 `json:"high"`
 	// Estimator is the estimator's version.
 	Estimator string `json:"estimator"`
 	// Family is the family it estimated for.
@@ -45,8 +45,9 @@ func TokenEstimators() []string {
 	return versions
 }
 
-// Costs are thousandths of a token, and ranges per mille of the estimate.
-const milliPerToken = 1000
+// Costs are thousandths of a token, and ranges per mille of the estimate. All of it is int64, so the port gives the
+// reference's answers on 32-bit targets too.
+const milliPerToken int64 = 1000
 
 // The tables every version has, in order; each script's table follows them, in the order of `scripts`.
 var fixedTables = []string{"spaces", "newlines", "lower", "capitalized", "upper", "common", "prefix", "digits", "punct", "breaks", "cjk", "emoji"}
@@ -77,13 +78,13 @@ const (
 var namedClasses = map[string]int{"digit": classDigit, "blank": classBlank, "newline": classNewline, "punct": classPunct, "cjk": classCJK, "emoji": classEmoji}
 
 type tokenCosts struct {
-	Lengths []int `json:"lengths"`
-	Beyond  int   `json:"beyond"`
+	Lengths []int64 `json:"lengths"`
+	Beyond  int64   `json:"beyond"`
 }
 
 type tokenRange struct {
-	Low  int `json:"low"`
-	High int `json:"high"`
+	Low  int64 `json:"low"`
+	High int64 `json:"high"`
 }
 
 type tokenFamily struct {
@@ -179,21 +180,21 @@ func quote(s string) string {
 
 // cost is what a piece of length costs: nothing when empty, its entry, or the last entry and `beyond` per character
 // past it.
-func cost(c tokenCosts, length int) int {
+func cost(c tokenCosts, length int) int64 {
 	switch {
 	case length == 0:
 		return 0
 	case length <= len(c.Lengths):
 		return c.Lengths[length-1]
 	}
-	return c.Lengths[len(c.Lengths)-1] + c.Beyond*(length-len(c.Lengths))
+	return c.Lengths[len(c.Lengths)-1] + c.Beyond*int64(length-len(c.Lengths))
 }
 
-func rounded(pieces []tokenPiece, family *tokenFamily, empty bool) int {
+func rounded(pieces []tokenPiece, family *tokenFamily, empty bool) int64 {
 	if empty {
 		return 0
 	}
-	milli := 0
+	var milli int64
 	for _, piece := range pieces {
 		for _, t := range piece.terms {
 			milli += cost(family.costs[t.table], t.length)
@@ -202,7 +203,7 @@ func rounded(pieces []tokenPiece, family *tokenFamily, empty bool) int {
 	return max(1, (milli+milliPerToken/2)/milliPerToken)
 }
 
-func scaled(estimate int, r tokenRange) (int, int) {
+func scaled(estimate int64, r tokenRange) (int64, int64) {
 	low := max(estimate*r.Low/milliPerToken, min(estimate, 1))
 	return low, (estimate*r.High + milliPerToken - 1) / milliPerToken
 }
@@ -231,7 +232,7 @@ func EstimateTokens(text string, settings TokenSettings) (TokenEstimate, error) 
 	}
 	pieces := e.split(text)
 	estimate := rounded(pieces, column, text == "")
-	var low, high int
+	var low, high int64
 	if column.rng != nil {
 		low, high = scaled(estimate, *column.rng)
 	} else {

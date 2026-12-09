@@ -47,6 +47,9 @@ mod tests {
         assert!(newer.contains("upgrade"), "{newer}");
         let family = normalize(&definition(json!({"estimator": "1", "family": "gpt2"})), &mut json!({})).unwrap_err();
         assert!(family.to_string().starts_with("tokens.family: unknown token family"), "{family}");
+        assert_eq!(super::super::error_pointer(&family).as_deref(), Some("/tokens/family"));
+        let newer = normalize(&definition(json!({"estimator": "99"})), &mut json!({})).unwrap_err();
+        assert_eq!(super::super::error_pointer(&newer).as_deref(), Some("/tokens/estimator"));
         assert!(normalize(&definition(json!({"version": "1"})), &mut json!({})).is_err());
     }
 }

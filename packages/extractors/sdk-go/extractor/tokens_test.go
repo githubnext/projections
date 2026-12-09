@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,14 @@ func TestTokenEstimatesMatchTheReference(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A long text's thousandths of a token pass 2^31, which 32-bit int arithmetic would wrap.
+func TestALongTextsCostDoesNotWrap(t *testing.T) {
+	got, err := EstimateTokens(strings.Repeat("W", 1_400_000), TokenSettings{Estimator: "1", Family: "claude"})
+	if err != nil || got.Estimate < 1_000_000 {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }
 

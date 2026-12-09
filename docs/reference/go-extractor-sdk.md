@@ -569,11 +569,11 @@ TokenEstimate is an estimate, the range a real count is expected to fall in, and
 
 | Member | Signature | Description |
 |---|---|---|
-| `Estimate` | `Estimate int` |  |
+| `Estimate` | `Estimate int64` |  |
 | `Estimator` | `Estimator string` | Estimator is the estimator's version. |
 | `Family` | `Family string` | Family is the family it estimated for. |
-| `High` | `High int` |  |
-| `Low` | `Low int` |  |
+| `High` | `High int64` |  |
+| `Low` | `Low int64` |  |
 
 ### `TokenSettings`
 

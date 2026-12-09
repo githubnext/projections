@@ -122,7 +122,7 @@ function spanned(table: Estimator, names: string[], pieces: Piece[], empty: bool
     if (!column.range) throw new Error(`token estimator ${table.version}: ${name} has no range`)
     return scaled(rounded(pieces, column, empty), column.range)
   })
-  return {low: Math.min(...ranges.map(r => r.low)), high: Math.max(...ranges.map(r => r.high))}
+  return {low: Math.min(...ranges.map(r => r.low)), high: Math.max(...ranges.map(r => r.high))} // one per spanned family
 }
 
 /**

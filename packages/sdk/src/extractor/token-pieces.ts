@@ -50,9 +50,10 @@ export function split(text: string, table: Lexicon): Piece[] {
     const uppersEnd = run(start, c => c === 'upper')
     const end = isLower(classes[uppersEnd]) ? run(uppersEnd, isLower) : uppersEnd
     const terms: Term[] = prefixed ? [[tableIndex('prefix'), 1]] : []
-    const scripts = classes.slice(start, end).filter(c => typeof c === 'number')
+    // The script `scripts` lists last among the word's letters; a loop, since a long word is too many arguments to spread.
+    const script = classes.slice(start, end).reduce<number>((last, c) => (typeof c === 'number' && c > last ? c : last), -1)
     if (table.common.has(chars.slice(start, end).join(''))) terms.push([tableIndex('common'), 1])
-    else if (scripts.length > 0) terms.push([FIXED_TABLES.length + Math.max(...scripts), end - start])
+    else if (script >= 0) terms.push([FIXED_TABLES.length + script, end - start])
     else terms.push(...wordTerms(uppersEnd - start, end - uppersEnd))
     emit(from, end, terms)
     return end

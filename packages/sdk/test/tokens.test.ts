@@ -52,3 +52,8 @@ test("a request estimates with the definition's estimator, and without one says 
   assert.equal(pinned.estimateTokens('Hello there', {family: 'o200k'}).family, 'o200k')
   assert.throws(() => request({id: 'p', extractor: 'x', renderer: 'graph'}).estimateTokens('x'), /"tokens": \{"estimator": "1"\}/u)
 })
+
+test('a word too long to spread into arguments still estimates', () => {
+  const estimate = estimateTokens('ภาษาไทย'.repeat(40_000), {estimator: '1'})
+  assert.ok(estimate.estimate > 0)
+})

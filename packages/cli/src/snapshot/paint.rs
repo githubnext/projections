@@ -214,7 +214,8 @@ mod tests {
     }
 
     /// Opens the page (`page`), waits for its frame to say it painted, throttles every frame's renderer, settles the page
-    /// and captures it: the share of the capture's rows that draw a card, and how long settling it again took. `None` without a
+    /// once and captures it: the share of the capture's rows that draw a card, and, with frames `offscreen`, how long
+    /// settling it again took. `None` without a
     /// browser, which fails in CI.
     fn settled(offscreen: bool) -> Option<(f64, Duration)> {
         let executable = match browser::find(None) {
@@ -279,12 +280,8 @@ mod tests {
                 )
                 .unwrap();
         }
+        // One settle, as a capture takes, then the capture.
         settle(&mut browser, &session, deadline).unwrap();
-        // Settled again, once the frame on the viewport shows its sheet: what settling waits for the frames off it, which
-        // a slow machine's rasterizing doesn't add to.
-        let started = Instant::now();
-        settle(&mut browser, &session, deadline).unwrap();
-        let elapsed = started.elapsed();
         let shot = browser
             .call(
                 "Page.captureScreenshot",
@@ -294,6 +291,13 @@ mod tests {
             )
             .unwrap();
         let png = browser::base64_decode(shot["data"].as_str().unwrap()).unwrap();
+        // Settled again, once the frame on the viewport shows its sheet: what settling waits for the frames off it, which
+        // a slow machine's rasterizing doesn't add to.
+        let started = Instant::now();
+        if offscreen {
+            settle(&mut browser, &session, deadline).unwrap();
+        }
+        let elapsed = started.elapsed();
         let _ = pool.give(browser, page_session);
         Some((drawn_rows(&png), elapsed))
     }

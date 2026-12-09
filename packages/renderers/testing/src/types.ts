@@ -177,6 +177,8 @@ export type ProbeCall =
   | 'styles'
   | 'stageSurface'
   | 'stageInsets'
+  | 'statusRoom'
+  | 'cardInsets'
   | 'accents'
   | 'dashes'
   | 'frames'
@@ -598,6 +600,13 @@ export interface StageInsetsMeasurement {
   fitted?: string
 }
 
+/** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */
+export interface CardInsets {
+  card: string
+  top: number
+  bottom: number
+}
+
 /** Whether the renderer document scrolls sideways (probe call `overflow`): its widths in CSS px and what sticks out. */
 export interface OverflowMeasurement {
   scrollWidth: number
@@ -669,6 +678,8 @@ export type CheckId =
   | 'stable-layout'
   | 'status-text'
   | 'quiet-endpoints'
+  | 'extraction-status'
+  | 'card-insets'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'

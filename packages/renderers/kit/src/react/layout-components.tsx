@@ -15,7 +15,7 @@ import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
-import {useHeldPane, useSelectable} from './shell/frame.js'
+import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
@@ -115,7 +115,7 @@ export function Group({
   titleFont = 'text',
   icon,
   meta,
-  change,
+  change: given,
   emphasis = 0,
   mark,
   actions,
@@ -129,6 +129,7 @@ export function Group({
   padded = false,
   children,
 }: GroupProps) {
+  const change = statusRoomFor(given, useComparing())
   const heading = useId()
   const Heading: ElementType = `h${level}`
   const code = titleFont === 'code' ? identifierAttributes : {}
@@ -252,8 +253,9 @@ export interface EntityCardProps {
 
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
- * identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
- * reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+ * identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
+ * space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+ * A changed card is a change region in every mode, as a graph card is: its edge, fill
  * and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
  * emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
  * side (`paneShows`: Before marks removals and changes, After additions and changes).
@@ -270,7 +272,7 @@ export function EntityCard({
   identifier,
   selected,
   onSelect,
-  change,
+  change: given,
   emphasis = 0,
   mark,
   presence = 1,
@@ -278,6 +280,7 @@ export function EntityCard({
   joinsChanges,
   children,
 }: EntityCardProps) {
+  const change = statusRoomFor(given, useComparing())
   const selectControl = useSelectControl()
   const pane = useHeldPane()
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)

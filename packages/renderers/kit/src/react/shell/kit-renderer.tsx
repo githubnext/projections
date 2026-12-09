@@ -18,6 +18,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  Comparing,
   HeldPane,
   DiffEmphasis,
   StageCover,
@@ -313,11 +314,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <HeldPane value={held}>
-              <DiffEmphasis value={diff || held ? highlighting : undefined}>
-                <DrawnContext value={reportDrawn}>{content()}</DrawnContext>
-              </DiffEmphasis>
-            </HeldPane>
+            <Comparing value={comparing}>
+              <HeldPane value={held}>
+                <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                  <DrawnContext value={reportDrawn}>{content()}</DrawnContext>
+                </DiffEmphasis>
+              </HeldPane>
+            </Comparing>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>

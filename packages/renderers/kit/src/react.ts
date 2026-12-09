@@ -26,6 +26,9 @@ export {
   useSelectable,
   HeldPane,
   useHeldPane,
+  Comparing,
+  useComparing,
+  statusRoomFor,
   useDiffEmphasis,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'

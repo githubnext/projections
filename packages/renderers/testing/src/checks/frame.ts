@@ -6,6 +6,8 @@ import {insetChecks} from './frame/insets.js'
 import {openingChecks} from './frame/opening.js'
 import {routeChecks} from './frame/routes.js'
 import {summaryChecks} from './frame/summary.js'
+import {statusRoomChecks} from './frame/status-room.js'
+import {cardInsetChecks} from './frame/card-insets.js'
 
 export const frameChecks: Pick<
   Checks,
@@ -18,7 +20,9 @@ export const frameChecks: Pick<
   | 'stage-insets'
   | 'opens-fitted'
   | 'identifiers'
+  | 'extraction-status'
+  | 'card-insets'
   | 'link-routes'
   | 'drawn-reported'
   | 'link-craft'
-> = {...contentChecks, ...drawnChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks}
+> = {...contentChecks, ...drawnChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks, ...statusRoomChecks, ...cardInsetChecks}

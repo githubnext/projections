@@ -19,3 +19,10 @@ export const MS_PER_SECOND = 1000
 export const coveredReported = 10
 /** How much of a covered text a report quotes, in characters. */
 export const coveredQuoted = 40
+/**
+ * CSS px a card's top and bottom insets may differ by before `card-insets` reports them unequal: its first and last
+ * lines of text are of different styles, whose line boxes sit up to a pixel or so off the box edges that place them.
+ */
+export const cardInsetSlack = 2
+/** Steps per CSS px `cardInsets` rounds its insets to: tenths of a pixel. */
+export const cardInsetSteps = 10

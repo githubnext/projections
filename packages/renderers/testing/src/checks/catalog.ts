@@ -89,6 +89,8 @@ export const checkTitles: Record<CheckId, string> = {
   'stable-layout': 'No layout shift from change status',
   'status-text': 'Change status as text',
   'quiet-endpoints': 'No status text at the endpoints',
+  'extraction-status': 'No status room in an extraction',
+  'card-insets': "A card's content inset equally top and bottom",
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'opens-fitted': 'Opens fitted, or at the readable text floor',
@@ -155,6 +157,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
+  'card-insets':
+    'In a single extraction, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge, less any room a row of cards stretched it by. Nothing blank sits at its foot; the kit keeps both at --pk-card-inset-block.',
+  'extraction-status':
+    "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':
     "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word: its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
   'pane-marks':

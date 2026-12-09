@@ -2,10 +2,11 @@
 //! headless browser, and the image `--png` writes.
 
 use super::{
+    budget::{BUDGET_CHECK, RanOut},
     failed,
     projection::{Checker, Rendered},
     scenarios::write_scenarios,
-    stage::{Scenarios, Timeouts, renderer_checks},
+    stage::{ScenarioChecks, Scenarios, renderer_checks},
     step,
 };
 use crate::{assets, browser, fixtures, runtime::DefinitionSource, snapshot};
@@ -104,15 +105,12 @@ impl Checker<'_> {
             },
             (executable, self.options.sandbox),
             &self.browsers,
-            Timeouts {
-                given: self.options.timeout,
-                scenarios: &loaded.value["scenarios"],
-            },
+            self.options.timeout,
             self.options.cancel.clone(),
         )
         .await
         {
-            Ok(results) => steps.extend(results.into_iter().map(|(key, checks)| checks_step(&titles, &rerun, &key, checks))),
+            Ok(results) => steps.extend(results.into_iter().map(|checked| checks_step(&titles, &rerun, checked))),
             Err(error) => steps.push(failed("render", "Renderer checks", &error)),
         }
         match target.document {
@@ -162,7 +160,7 @@ impl Checker<'_> {
                 timeout: self
                     .options
                     .timeout
-                    .unwrap_or_else(|| snapshot::paint_timeout(document).max(super::stage::CHECKS_TIMEOUT)),
+                    .unwrap_or_else(|| snapshot::paint_timeout(document).max(super::constants::CHECKS_TIMEOUT)),
                 cancel: self.options.cancel.clone(),
             },
             &self.browsers,
@@ -260,8 +258,12 @@ fn shell_word(word: &str) -> String {
 }
 
 /// One scenario's renderer checks as a step, its failures as details and the command that reruns just them.
-fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, key: &str, checks: Value) -> Value {
-    let all = checks.as_array().cloned().unwrap_or_default();
+fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, checked: ScenarioChecks) -> Value {
+    let ScenarioChecks { key, checks, ran_out } = checked;
+    let key = key.as_str();
+    let mut all = checks.as_array().cloned().unwrap_or_default();
+    // Ran out of its budget: the checks that finished keep their results, and the one running fails.
+    all.extend(ran_out.as_ref().map(RanOut::check));
     let failures: Vec<String> = all
         .iter()
         .filter(|check| check["status"] == "fail")
@@ -301,11 +303,15 @@ fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, key: &str, c
         "pass"
     };
     let failing = all.len() - passed - skipped - advised;
-    let summary = if advised > 0 {
+    let mut summary = if advised > 0 {
         format!("{passed} passed, {failing} failed, {skipped} skipped, {advised} with craft notes")
     } else {
         format!("{passed} passed, {failing} failed, {skipped} skipped")
     };
+    if let Some(ran_out) = &ran_out {
+        summary.push(' ');
+        summary.push_str(&ran_out.summary());
+    }
     let mut value = step("render", &format!("Renderer checks, {scenario}"), status, summary);
     if !failures.is_empty() || !notes.is_empty() {
         value["details"] = json!([failures.as_slice(), notes.as_slice()].concat());
@@ -315,6 +321,7 @@ fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, key: &str, c
             .iter()
             .filter(|check| check["status"] == "fail")
             .filter_map(|check| check["id"].as_str())
+            .filter(|id| *id != BUDGET_CHECK)
             .collect();
         value["rerun"] = json!(rerun.command(key, &failed));
     }
@@ -345,26 +352,57 @@ mod tests {
             {"id": "palette", "title": "Colors", "status": "pass", "details": []},
             {"id": "spacing", "title": "Spacing", "status": "fail", "details": ["off"]},
         ]);
-        let step = checks_step(&HashMap::new(), &rerun, "check/head", checks);
+        let finished = |checks: Value| ScenarioChecks {
+            key: "check/head".into(),
+            checks,
+            ran_out: None,
+        };
+        let step = checks_step(&HashMap::new(), &rerun, finished(checks));
         assert_eq!(
             step["rerun"],
             "projections check -p access-map --scenario head --only opens-fitted --only spacing --trust"
         );
-        let passed = checks_step(&HashMap::new(), &rerun, "check/head", json!([{"id": "palette", "status": "pass"}]));
+        let passed = checks_step(&HashMap::new(), &rerun, finished(json!([{"id": "palette", "status": "pass"}])));
         assert!(passed.get("rerun").is_none());
         // An advisory check's findings warn, as craft notes, and never fail the step.
         let advised = checks_step(
             &HashMap::new(),
             &rerun,
-            "check/head",
-            json!([
+            finished(json!([
                 {"id": "palette", "title": "Colors", "status": "pass", "details": []},
                 {"id": "chip-density", "title": "Chips used sparingly", "status": "advice", "details": ["dense"]},
-            ]),
+            ])),
         );
         assert_eq!(advised["status"], "warn");
         assert_eq!(advised["details"], json!(["Craft note, Chips used sparingly: dense"]));
         assert!(advised.get("rerun").is_none());
+        // A scenario whose budget ran out keeps what finished, fails the running check, and reruns just it.
+        let ran_out = checks_step(
+            &HashMap::new(),
+            &rerun,
+            ScenarioChecks {
+                key: "check/head".into(),
+                checks: json!([{"id": "palette", "title": "Colors", "status": "pass", "details": []}]),
+                ran_out: Some(RanOut {
+                    budget: super::super::budget::Budget::Measured,
+                    first_render: Some(std::time::Duration::from_millis(1_600)),
+                    running: Some((
+                        "relationships".into(),
+                        "Relationships drawn".into(),
+                        std::time::Duration::from_secs(41),
+                    )),
+                }),
+            },
+        );
+        assert_eq!(ran_out["status"], "fail");
+        assert_eq!(
+            ran_out["message"],
+            "1 passed, 1 failed, 0 skipped before the budget (120 s, the least) ran out; the checks after it weren't run"
+        );
+        assert_eq!(
+            ran_out["rerun"],
+            "projections check -p access-map --scenario head --only relationships --trust"
+        );
         // A scenarios.json scenario --scenario can't name apart reruns every scenario.
         assert_eq!(
             rerun.command("cards/head", &["palette"]),

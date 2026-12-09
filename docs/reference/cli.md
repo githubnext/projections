@@ -134,7 +134,7 @@ projections check [OPTIONS]
 | `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
-| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond 1,000 in the scenario's larger revision (at most 900). |
+| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results and the running one fails. |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |
 | `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
 | `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift. |

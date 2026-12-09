@@ -713,6 +713,20 @@ export interface CheckResult {
   durationMs: number
 }
 
+/**
+ * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
+ * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
+ * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ */
+export interface CheckProgress {
+  /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
+  firstRenderMs: number | null
+  finished: CheckResult[]
+  running: {id: CheckId; title: string; elapsedMs: number} | null
+  done: boolean
+  error: string | null
+}
+
 /** The stage the Inspector's fixtures mode exposes as `window.projectionsStage`. */
 export interface StageApi {
   load: (request: StageLoad) => Promise<StageState>
@@ -746,6 +760,10 @@ export interface StageApi {
    * out in every frame, as a host does.
    */
   runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => Promise<CheckResult[]>
+  /** Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`). */
+  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => void
+  /** How the run `startChecks` started is going. */
+  checkProgress: () => CheckProgress
   /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */
   sharedLayouts: () => {kept: number; reused: number}
 }

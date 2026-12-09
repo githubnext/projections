@@ -50,11 +50,13 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
   if (unknown.length) throw new Error(`No renderer check is named ${unknown.join(', ')}; the checks are ${allChecks.join(', ')}`)
   const results: CheckResult[] = []
   let modes: readonly ComparisonMode[] = progressModes
+  const loading = Date.now()
   try {
     modes = declaredModes(await driver.load(subject, {progress: 1}))
   } catch {
     // Each check loads again and reports the failure itself.
   }
+  options.onLoaded?.(Date.now() - loading)
   const settings: Settings = {
     maxEntities: options.maxEntities ?? 14,
     phoneWidth: options.phoneWidth ?? 390,
@@ -63,6 +65,7 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     rendererOptions: options.rendererOptions ?? {},
   }
   for (const id of options.checks ?? allChecks) {
+    options.onStart?.(id)
     const started = Date.now()
     let result: CheckResult
     try {

@@ -34,7 +34,7 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
-    // A registration is `<service>:registration:<binding>[#n]`, not its position, which is its link's `ordinal`.
+    // 0.4.1 (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
     ("dotnet-di", "2"),
 ];
 

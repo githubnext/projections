@@ -209,7 +209,7 @@ export function qualifiedNames(extraction: Extraction): Map<string, string> {
  * apart by the same parts in both, chosen from its After facts (Before's when removed), so a name that becomes unique
  * (one of two same-named declarations removed) doesn't read as a rename.
  */
-export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>): {
+export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'> & {entities?: ComparisonModel['entities']}): {
   before: Map<string, string>
   after: Map<string, string>
 } {
@@ -218,16 +218,53 @@ export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>
     return {names, facts: factsOf(extraction, parent)}
   })
   // A declaration's name in a revision with parts, from that revision's facts.
-  const spelled = ({names, facts}: (typeof revisions)[number], id: string, parts: readonly Part[]): string | undefined => {
-    const base = names.get(id)
-    return base === undefined ? undefined : spell({base, facts: facts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts)
+  const spelled = ({names, facts}: (typeof revisions)[number], id: string | undefined, parts: readonly Part[]): string | undefined => {
+    const base = id === undefined ? undefined : names.get(id)
+    return base === undefined || id === undefined
+      ? undefined
+      : spell({base, facts: facts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts)
   }
-  const ids = [...new Set(revisions.flatMap(revision => [...revision.names.keys()]))]
-  const parts = partsApart(ids, (id, tried) => revisions.map(revision => spelled(revision, id, tried)))
-  const named = (revision: (typeof revisions)[number]): Map<string, string> =>
-    new Map([...revision.names.keys()].map(id => [id, spelled(revision, id, parts.get(id) ?? []) ?? id]))
+  // Parts are chosen per declaration of the comparison, whose ID may differ between revisions (`previousIds`).
+  const declarations = pairs(
+    model,
+    revisions.map(revision => [...revision.names.keys()]),
+  )
+  const parts = partsApart([...declarations.keys()], (key, tried) =>
+    revisions.map((revision, side) => spelled(revision, declarations.get(key)?.[side], tried)),
+  )
+  const named = (revision: (typeof revisions)[number], side: number): Map<string, string> => {
+    const keys = new Map([...declarations].flatMap(([key, ids]) => (ids[side] === undefined ? [] : [[ids[side], key] as const])))
+    return new Map([...revision.names.keys()].map(id => [id, spelled(revision, id, parts.get(keys.get(id) ?? id) ?? []) ?? id]))
+  }
   const [before, after] = revisions
-  return {before: before ? named(before) : new Map<string, string>(), after: after ? named(after) : new Map<string, string>()}
+  return {
+    before: before ? named(before, 0) : new Map<string, string>(),
+    after: after ? named(after, 1) : new Map<string, string>(),
+  }
+}
+
+/**
+ * The declarations of a comparison, each with its ID in Before and in After (`[before, after]`), by the comparison's
+ * own key: its rows' pairs (`model.entities`), which match an entity whose ID changed, then every ID no row pairs, as
+ * itself in each revision that has it.
+ */
+function pairs(model: {entities?: ComparisonModel['entities']}, ids: readonly (readonly string[])[]): Map<string, (string | undefined)[]> {
+  const declarations = new Map<string, (string | undefined)[]>()
+  const paired = ids.map(() => new Set<string>())
+  for (const row of model.entities ?? []) {
+    const sides = [row.before?.id, row.after?.id]
+    declarations.set(row.id, sides)
+    for (const [side, id] of sides.entries()) if (id !== undefined) paired[side]?.add(id)
+  }
+  for (const [side, list] of ids.entries()) {
+    for (const id of list) {
+      if (paired[side]?.has(id)) continue
+      const sides = declarations.get(id) ?? ids.map(() => undefined)
+      sides[side] = id
+      declarations.set(id, sides)
+    }
+  }
+  return declarations
 }
 
 /**

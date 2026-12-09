@@ -604,6 +604,20 @@ test('declarations sharing a name in either revision are told apart in both', ()
   })
   assert.deepEqual([retyped.before.get('a'), retyped.before.get('b')], ['use(One.Handle)', 'use(Two.Handle)'])
   assert.deepEqual([retyped.after.get('a'), retyped.after.get('b')], ['use(One.Handle)', 'use(Two.Token)'])
+  // A declaration whose ID changed is one declaration (its comparison row), told apart as one in both revisions.
+  const a = overload('a', 'use', 'One.Handle')
+  const moved = {...overload('a2', 'use', 'One.Handle')}
+  const pairedModel = {
+    before: api([a, overload('b', 'use', 'Two.Token')]),
+    after: api([moved]),
+    entities: [
+      {id: 'a2', before: a, after: moved, status: 'unchanged'},
+      {id: 'b', before: overload('b', 'use', 'Two.Token'), after: undefined, status: 'removed'},
+    ],
+  }
+  const paired = comparisonNames(pairedModel)
+  assert.equal(paired.before.get('a'), 'use(Handle)')
+  assert.equal(paired.after.get('a2'), 'use(Handle)')
   // A part that tells some of them apart is kept, though they are still one group, and the next one finishes it.
   const pkg = (id, pkgName, type) => ({...overload(id, 'use', type), data: {...overload(id, 'use', type).data, package: pkgName}})
   const mixed = comparisonNames({

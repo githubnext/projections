@@ -128,14 +128,19 @@ fn parse(line: &str) -> Option<Error> {
 
 /// The project MSBuild names at the end of a line (`… [/w/src/App [test]/App.csproj]`), and the line before it: the
 /// first ` [` opening an absolute path to a project or solution file that runs to the line's closing `]`, so brackets
-/// in the message or in the project's own path are neither taken for it nor cut it short.
+/// in the message or in the project's own path are neither taken for it nor cut it short. A multi-targeted project's
+/// build context after it (`App.csproj::TargetFramework=net8.0`) isn't its path.
 fn project_suffix(line: &str) -> Option<(&str, &str)> {
     let inner_end = line.strip_suffix(']')?.len();
     line.match_indices(" [").find_map(|(at, _)| {
-        let project = line.get(at + 2..inner_end)?;
+        let suffix = line.get(at + 2..inner_end)?;
+        let project = suffix.split_once(BUILD_CONTEXT).map_or(suffix, |(project, _)| project);
         (absolute(project) && project_file(project)).then(|| (&line[..at], project))
     })
 }
+
+/// What separates a project's path from the global properties it was built with in MSBuild's suffix.
+const BUILD_CONTEXT: &str = "::";
 
 /// Whether `path` is absolute on any platform MSBuild runs on: `/…`, `\\server\…` or `C:\…`.
 fn absolute(path: &str) -> bool {
@@ -243,6 +248,13 @@ error MSB1009: Project file does not exist.
             parse("/w/src/App [test]/X.cs(1,2): error CS0103: The name 'a[0]' does not exist [/w/src/App [test]/App.csproj]").unwrap();
         assert_eq!(bracketed.project.as_deref(), Some("/w/src/App [test]/App.csproj"));
         assert_eq!(bracketed.message, "The name 'a[0]' does not exist");
+        // A multi-targeted dependency's suffix names it with the target framework it was built for.
+        let targeted = parse(
+            "Lib.cs(3,1): error CS0246: The type 'Gen' could not be found [/w/src/Dependency/Dependency.csproj::TargetFramework=net8.0]",
+        )
+        .unwrap();
+        assert_eq!(targeted.project.as_deref(), Some("/w/src/Dependency/Dependency.csproj"));
+        assert_eq!(targeted.message, "The type 'Gen' could not be found");
         // A tool, not a file, is no location.
         for line in [
             "MSBUILD : error MSB1009: Project file does not exist.",

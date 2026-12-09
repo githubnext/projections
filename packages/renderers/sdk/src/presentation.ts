@@ -1,4 +1,5 @@
 import type {Extraction, Relationship} from '@githubnext/projections-schemas'
+export {openingFloorPx} from './constants.js'
 export * from './generated.js'
 export * from './word-diff.js'
 export * from './quantities.js'
@@ -72,20 +73,6 @@ export const kindNoteAttribute = 'data-projections-kind-note'
  * neutral in the diff) leave it out.
  */
 export const contextAttribute = 'data-projections-context'
-
-/**
- * The smallest text, in CSS px, a zoomable canvas (a scroll container marked
- * `data-zoom`) opens with. It opens fitted, everything in view, unless that
- * draws its smallest text below this: then it opens zoomed until that text is
- * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a diff, or a host's
- * focus (`RendererFocus`), opens on its changes instead. Fit to view still
- * shows everything, however small. The kit's `useStageZoom` applies it and the
- * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
- * always fitting was adopted, after fitting drew the largest graphs' text at
- * 2-6 px.
- */
-export const openingFloorPx = 8
 
 /** Relationship kinds too generic to add anything to a label. */
 const genericKinds = new Set(['', 'relationship', 'relation', 'edge', 'link', 'reference'])

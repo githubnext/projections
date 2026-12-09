@@ -2,8 +2,11 @@
 import type {ReactNode} from 'react'
 import {contextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 
+/** How a `ValueList` lays out its items: on a line that wraps (`inline`), one per line (`stack`), or as prose lines (`lines`). */
+export type ValueListLayout = 'inline' | 'stack' | 'lines'
+
 /** Whether an item has a separator after it: in an inline list that separates its items, every item but the last. */
-export function drawsSeparator(layout: 'inline' | 'stack', separator: 'comma' | 'dot' | 'none', last: boolean): boolean {
+export function drawsSeparator(layout: ValueListLayout, separator: 'comma' | 'dot' | 'none', last: boolean): boolean {
   return layout === 'inline' && separator !== 'none' && !last
 }
 
@@ -14,15 +17,7 @@ export function drawsSeparator(layout: 'inline' | 'stack', separator: 'comma' | 
  * it is marked as context (`contextAttribute`) and checks that compare an item across revisions leave it out. It is
  * list punctuation, drawn in the prose font even after a code item (facts.css).
  */
-export function ValueSeparator({
-  layout,
-  separator,
-  last,
-}: {
-  layout: 'inline' | 'stack'
-  separator: 'comma' | 'dot' | 'none'
-  last: boolean
-}) {
+export function ValueSeparator({layout, separator, last}: {layout: ValueListLayout; separator: 'comma' | 'dot' | 'none'; last: boolean}) {
   if (!drawsSeparator(layout, separator, last)) return null
   return (
     <span className="pk-value-separator" aria-hidden="true" {...{[contextAttribute]: ''}}>

@@ -48,7 +48,7 @@ impl Runner {
                 .as_str()
                 .is_some_and(|id| extractors::reads_files_only(id, &definition["inputs"]));
             identity["scope"] = json!(scope);
-            identity["scopedTree"] = json!(self.scoped_tree(&revision, &scope)?);
+            identity["scopedTree"] = json!(self.scoped_tree(&revision, &definition)?);
             identity["scopeVerified"] = json!(files_only || self.scope_verified(&definition, &digest)?);
         }
         // Build outputs aren't in the tree: rebuilding them leaves it as it was.
@@ -72,9 +72,10 @@ impl Runner {
         Ok(identity)
     }
 
-    /// The persistent cache key of an extraction: the definition digest (and
-    /// a nested definition's project), the examined tree (and the definition revision's, when it differs), the
-    /// access mode and the environment the extractor receives.
+    /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
+    /// who makes it, the definition digest (and a nested definition's project), the
+    /// examined tree (and the definition revision's, when it differs), the access
+    /// mode and the environment the extractor receives.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -98,27 +99,23 @@ impl Runner {
         } else {
             Some(self.identity(program)?)
         };
-        let mut key = json!({
-            "version": 1,
-            "projections": env!("CARGO_PKG_VERSION"),
-            "definitionDigest": digest,
-            "tree": self.keyed_tree(examined, definition, digest, files_only)?,
-            "program": program_tree,
-            "access": if files_only { "files" } else { "checkout" },
-            "environment": environment,
-            "isolation": self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
-        });
-        // The digest covers the project too; a nested project's key names it as well.
-        if !crate::project::prefix().is_empty() {
-            key["project"] = json!(crate::project::prefix());
-        }
-        Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(&key)?)))
+        let tree = self.keyed_tree(examined, definition, digest, files_only)?;
+        super::cache_key::cache_key(&super::cache_key::KeyParts {
+            producer: super::cache_key::Producer::of(definition),
+            definition_digest: digest,
+            tree: &tree,
+            program: program_tree.as_deref(),
+            files_only,
+            environment,
+            isolation: self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
+            project: crate::project::prefix(),
+        })
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
     /// (trusted), the runner's own install of its Node packages when it runs
-    /// (trusted, and a lockfile governing the extraction differs), else the
+    /// (trusted, and a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
@@ -150,7 +147,7 @@ impl Runner {
             return Ok(json!({"prepared": prepared}));
         }
         if self.trust
-            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)
+            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
             return Ok(json!({"installed": keys}));
@@ -166,24 +163,36 @@ impl Runner {
     /// is enforced (a built-in reading files through the SDK) or `check`
     /// verified it, so an edit outside it is a hit; otherwise the whole tree.
     fn keyed_tree(&self, examined: &Revision, definition: &Value, digest: &str, files_only: bool) -> Result<String> {
-        if let Some(scope) = effective_scope(definition)
-            && (files_only || self.scope_verified(definition, digest)?)
-        {
-            return self.scoped_tree(examined, &scope);
+        if effective_scope(definition).is_some() && (files_only || self.scope_verified(definition, digest)?) {
+            return self.scoped_tree(examined, definition);
         }
         self.identity(examined)
     }
 
-    /// A revision's scope identity: each scope path's Git object in its tree
-    /// (or its absence), hashed.
-    fn scoped_tree(&self, revision: &Revision, scope: &[String]) -> Result<String> {
+    /// A revision's scope identity: each of the definition's scope paths, as the revision holds them (its globs
+    /// resolved: [`Revision::scope`]), with its Git object in the revision's tree (or its absence), hashed; and, for a
+    /// scope with globs, the scope as declared, so the paths a glob matches are told from those a path names.
+    fn scoped_tree(&self, revision: &Revision, definition: &Value) -> Result<String> {
         let tree = self.identity(revision)?;
         let root = self.repository_root()?;
         let mut hasher = Sha256::new();
-        for path in scope {
-            let object = self
-                .git_text(&root, &["rev-parse", "--verify", "--quiet", &format!("{tree}:{path}")])
-                .unwrap_or_else(|_| "absent".into());
+        let declared = effective_scope(definition).unwrap_or_default();
+        if declared.iter().any(|path| super::scope::is_glob(path)) {
+            for glob in &declared {
+                hasher.update(glob.as_bytes());
+                hasher.update(b"\0");
+            }
+        }
+        let paths = revision.scope(definition).unwrap_or_default();
+        // Every path's object in one Git process, however many a glob matched: `<object> <type> <size>`, or `missing`.
+        let queries: String = paths.iter().map(|path| format!("{tree}:{path}\n")).collect();
+        let found = self.git(&root, &["cat-file", "--batch-check"], Some(queries.as_bytes()), super::MAX_BYTES)?;
+        let found = String::from_utf8_lossy(&found);
+        for (path, line) in paths.iter().zip(found.lines()) {
+            let object = match line.split_once(' ') {
+                Some((object, kind)) if !kind.ends_with("missing") => object,
+                _ => "absent",
+            };
             hasher.update(path.as_bytes());
             hasher.update(b"=");
             hasher.update(object.as_bytes());
@@ -227,8 +236,9 @@ impl Runner {
         self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
-        // Only the scope, materialized; the definition's program from the working tree.
-        let copy = self.materialize_paths("working-tree", Some(&scope))?;
+        // Only the scope, as the working tree holds it, materialized; the definition's program from the working tree.
+        let held = working.scope(&definition).unwrap_or_else(|| scope.clone());
+        let copy = self.materialize_paths("working-tree", Some(&held))?;
         // The upstream built-ins read the same scoped copy.
         let upstream = runner.upstream(&copy, &definition, &working)?;
         let digest = self.definition_digest(&definition, &working)?;
@@ -264,6 +274,7 @@ impl Runner {
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),
+            scope: Some(held),
         };
         let argv = self.extractor_argv(&definition, &working, &placement)?;
         let mut request = self.placed_request(&definition, &placement);
@@ -288,11 +299,11 @@ impl Runner {
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`
-    /// fingerprint: this Projections version, `PATH` and the granted
+    /// fingerprint: the version this build reports, `PATH` and the granted
     /// variables' values (hashed, never stored).
     pub(super) fn fingerprint(&self, definition: &Value) -> Result<String> {
         let mut hasher = Sha256::new();
-        hasher.update(env!("CARGO_PKG_VERSION").as_bytes());
+        hasher.update(crate::VERSION.as_bytes());
         hasher.update(b"\0");
         hasher.update(self.toolchain_identity().as_bytes());
         hasher.update(b"\0");
@@ -318,8 +329,10 @@ impl Runner {
         let mut document = cache.get(key)?;
         // CI's extractions (cached by earlier versions) come from artifacts,
         // under the current artifact policy, never from this cache.
+        // Its key names its producer; an entry recording another one is refused all the same.
         if document["provenance"]["definitionDigest"] != digest
             || document["projection"]["id"] != definition["id"]
+            || !super::cache_key::Producer::of(definition).made(&document)
             || document["provenance"]["execution"]["source"] == "ci"
         {
             return None;

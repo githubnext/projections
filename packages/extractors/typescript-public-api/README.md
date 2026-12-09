@@ -116,11 +116,21 @@ and structural call/construct signatures. Intersection operands also retain
 checker order because they can compose overloads. Signatures write a type by
 name when it is exported, comes from a declaration file, or is a type alias,
 interface, class or enum declared in another package; an alias names a union or
-intersection too. An unexported type alias, interface, class or enum declared in
-the same package is expanded up to 320 characters so changes to a function's
-internal return interface remain observable; longer expansions are written by
-name. Anonymous object types are expanded. A value's own type is written
-`typeof` it for a module, class or enum (`typeof globalThis`, a class's
+intersection too, at any depth, so a union an alias names stays named inside
+another union (`JSXElementConstructor<any> | string`) rather than spread into
+its constituents. A reference's trailing type arguments equal to their
+parameters' defaults are left out, as the source leaves them out
+(`children: ReactElement`, not
+`ReactElement<unknown, string | JSXElementConstructor<any>>`). An argument other
+than its default stays; one written equal to its default is left out too, since
+TypeScript gives `Pair<string, string>` and `Pair<string>` the same type. A
+default naming an earlier parameter (`B = A`) is that parameter's argument, and
+one computed from the parameters (`C = Array<A>`) is kept, as its arguments
+can't be told from it. An unexported type alias, interface, class or enum
+declared in the same package is expanded up to 320 characters so changes to a
+function's internal return interface remain observable; longer expansions are
+written by name. Anonymous object types are expanded. A value's own type is
+written `typeof` it for a module, class or enum (`typeof globalThis`, a class's
 constructor) and expanded for a function or member, never written as the value's
 name. Members keyed by a unique symbol use the symbol (`[ Symbol . iterator ]`)
 rather than the compiler's internal symbol ID, which changes after unrelated
@@ -158,6 +168,23 @@ recurring in its own expansion, including generic instantiations
 deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not
 run.
+
+A grouped definition (`inputs.tsconfigs` with several packages, as
+`projections explore` proposes) that runs out of Node's heap at a revision asks
+the runner to run it again reading apart, with a fresh timeout of the same size
+([reading apart](../../../docs/contracts/extractors.md#reading-apart)), and is
+then read one tsconfig at a time (the Node helper's `--only <tsconfig>`), each
+announced on stderr so a timeout names the one it was reading, from the group's
+own request. Every selected tsconfig is still parsed, so the compiler, the
+owners of entry points (the nearest selected tsconfig above their sources, else
+the first), adoption and the API packages chosen are the group's; only the
+programs that tsconfig is the origin of are built, for the items of
+`inputs.entrypoints` it owns. The extractions are merged, every entity and
+relationship once, with a limitation saying so. A tsconfig that holds none of
+the group's API adds nothing; a package that runs out of heap alone fails with
+an error naming its tsconfig; an item naming several tsconfigs' sources can't be
+read apart; and packages read alone that report one ID differently fail, as
+their exports would conflict read together.
 
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):

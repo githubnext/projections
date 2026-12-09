@@ -12,6 +12,7 @@ definitions into [`packages/schemas/schemas/cli/explore/v0.json`](../../../packa
 | `format` | `"projections.explore"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `candidates` | array of [`candidate`](#candidate) | Yes |  |
+| `notProposed` | array of [`notProposed`](#notproposed) |  |  |
 
 No other properties are allowed.
 
@@ -56,5 +57,18 @@ A built-in projection that applies to the repository, as a trial definition.
 | `adopted` | string or null | Yes | The authored definition that already uses it, if any. |
 | `definition` | [Projection definition](definition.md) | Yes |  |
 | `needs` | array of [`need`](#need) |  |  |
+
+No other properties are allowed.
+
+### `notProposed`
+
+A project explore found but didn’t propose.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `projection` | string | Yes | The ID its candidate would have had. |
+| `extractor` | string | Yes |  |
+| `project` | string | Yes | Its directory, relative to the project. |
+| `reason` | string | Yes | Why it was left out, and how to add it. |
 
 No other properties are allowed.

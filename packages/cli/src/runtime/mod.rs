@@ -1,8 +1,11 @@
 //! The runner: finds projection definitions at revisions, extracts them
 //! where it is cheapest and still trustworthy, and compares the results.
 
+mod apart;
 mod batch;
+mod borrowing;
 mod build_outputs;
+mod cache_key;
 mod capture;
 mod compare;
 mod components;
@@ -31,6 +34,7 @@ pub(crate) mod process;
 mod reasons;
 mod remedies;
 mod revision;
+pub mod scope;
 pub mod sizes;
 mod stale_outputs;
 mod temporary;

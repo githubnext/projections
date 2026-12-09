@@ -37,6 +37,7 @@ const passedOn = [
   'summary',
   'scope',
   'drawn',
+  'details',
 ] as const
 type PassedOn = Extract<RendererMessage, {type: (typeof passedOn)[number]}>
 const isPassedOn = (message: RendererMessage): message is PassedOn => passedOn.some(type => type === message.type)

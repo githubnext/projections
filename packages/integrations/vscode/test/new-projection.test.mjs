@@ -125,9 +125,9 @@ test('the first pick offers suggestions, or exploring when there are none', () =
   )
   assert.deepEqual(
     languageItems(true).map(item => item.language ?? null),
-    [null, 'node', 'python', 'go'],
+    [null, 'node', 'python', 'go', 'swift'],
   )
-  assert.equal(languageItems(false).length, 3)
+  assert.equal(languageItems(false).length, 4)
 })
 
 test('projections init gets the flags a person would pass', () => {

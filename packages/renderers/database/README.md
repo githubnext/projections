@@ -196,5 +196,7 @@ committed migrations), regenerated with
 `fixtures/ecto-storefront-{before,after}.json` are `ecto-schema`'s extractions
 of its own `tests/fixtures/storefront/{v1,v2}`; its tests check them and
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-ecto-schema`
-regenerates them. `fixtures/invoicing-*.json` are EF Core–shaped synthetic
-extractions.
+regenerates them. `fixtures/go-orm-forge-{before,after}.json` are
+`go-orm-schema`'s extractions of its `tests/fixtures/forge/{v1,v2}`, regenerated
+the same way with `-p projections-extractor-go-orm-schema`.
+`fixtures/invoicing-*.json` are EF Core–shaped synthetic extractions.

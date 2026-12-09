@@ -46,6 +46,13 @@ depth (so an umbrella's applications are read too), skipping `deps/`, `_build/`,
 `schema "table" do ... end` or an `embedded_schema do ... end`. You can narrow
 it to directories or files with `paths`.
 
+`projections explore` writes the files that declare a schema today, with the
+migrations, into its proposal's `relevance`, so `explore --sweep` samples the
+changes that touch them rather than every change to `lib` (nearly all of an
+Elixir application's). A schema in a file added later is outside those hints:
+the sweep's sample outside them can still catch it, and says so
+(`changedOutsideHints`); add the file to `relevance` when it does.
+
 From each schema module, it reads what Ecto's macros define:
 
 - The table, from `schema "customers"`, in the `@schema_prefix` the module sets.

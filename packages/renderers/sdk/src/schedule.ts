@@ -1,5 +1,7 @@
 // Placing presented steps on the progress axis: windows, holds, reading time and emphasis.
 import type {PresentedStep} from './steps.js'
+import {STEP_GAP, EDGE_HEADROOM, stepHoldShare, READ_RISE, EMPHASIS_RISE} from './constants.js'
+export {stepHoldShare} from './constants.js'
 
 /**
  * A step placed on the progress axis. The step changes only inside its window
@@ -37,25 +39,6 @@ export interface ScheduledStep extends PresentedStep {
 }
 
 /**
- * Nominal spacing between consecutive step centres (a step's *slot*), and the
- * headroom kept before the first and after the last so entering and leaving
- * entities have room to fade while the host's change highlighting is at full
- * strength. A short sequence keeps the nominal cadence near the midpoint
- * rather than stretching to fill the interval; a long one compresses to fit.
- */
-const STEP_GAP = 0.2
-const EDGE_HEADROOM = 0.16
-
-/**
- * The hold policy: the share of every step's slot in which nothing moves. Host
- * playback is continuous, so a still interval between consecutive windows is
- * what makes shapes visibly settle at each step while progress keeps moving.
- * The headroom before the first and after the last step is at least as long.
- * This is the one place step holds are decided; renderers never add their own.
- */
-export const stepHoldShare = 1 / 3
-
-/**
  * The reading policy: how long, in step slots, a step that takes something
  * away keeps still to show it before it leaves. The step's emphasis rises over
  * the first fifth of its reading part and holds while nothing moves, so what
@@ -67,9 +50,6 @@ export const stepHoldShare = 1 / 3
  * reading time is decided; renderers never add their own.
  */
 export const readingShare = 1
-
-/** Share of a reading part over which emphasis rises; it holds for the rest. */
-const READ_RISE = 0.2
 
 function unit(value: number): number {
   if (!Number.isFinite(value)) throw new RangeError('Progress must be a finite number')
@@ -151,9 +131,6 @@ export function scheduleSteps<S extends PresentedStep = PresentedStep>(
   }
   return compileTimeline(order.steps, {lead: removes}).map(step => ({...step, travel: 1 as const}))
 }
-
-/** Share of a step's motion over which its changes' emphasis rises when travel enters no reading part. */
-const EMPHASIS_RISE = 0.3
 
 type Timed = Pick<ScheduledStep, 'time' | 'radius'> & Partial<Pick<ScheduledStep, 'lead' | 'tail' | 'travel'>>
 

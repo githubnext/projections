@@ -58,5 +58,16 @@ pub(in crate::tools) async fn explore(service: &Service) -> Answer {
     if !candidates.is_empty() {
         out.push_str("\nSweep them to see what each shows on recent changes; adopt only the ones the person chooses.\n");
     }
-    Ok(Outcome::new(out, json!({"session": body["session"], "candidates": items})))
+    // What explore found but didn't propose, each with why, so none is left out silently.
+    let not_proposed = body["notProposed"].as_array().cloned().unwrap_or_default();
+    if !not_proposed.is_empty() {
+        out.push_str("\nNot proposed:\n");
+        for found in &not_proposed {
+            let _ = writeln!(out, "- {}: {}", text(&found["projection"]), text(&found["reason"]));
+        }
+    }
+    Ok(Outcome::new(
+        out,
+        json!({"session": body["session"], "candidates": items, "notProposed": not_proposed}),
+    ))
 }

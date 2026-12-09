@@ -62,17 +62,19 @@ pub(super) fn made_by_bot(evidence: &super::Evidence) -> bool {
     evidence.maker().is_bot() || (!evidence.merge && evidence.committer.is_bot())
 }
 
-/// Each commit's author name and email; none when Git can't say.
+/// Each commit's author name and email; none when Git can't say. The commits go on standard input, so a sweep's
+/// whole pool of merges fits.
 pub(in crate::sweep) fn authors(runner: &Runner, root: &Path, commits: &[&str]) -> HashMap<String, (String, String)> {
     if commits.is_empty() {
         return HashMap::new();
     }
-    let mut args = vec!["log", "-z", "--no-walk=unsorted", "--format=%H%x09%an%x09%ae"];
-    args.extend(commits);
-    let Ok(text) = runner.git_text(root, &args) else {
+    let input: String = commits.iter().map(|commit| format!("{commit}\n")).collect();
+    let args = ["log", "-z", "--stdin", "--no-walk=unsorted", "--format=%H%x09%an%x09%ae"];
+    let Ok(listed) = runner.git(root, &args, Some(input.as_bytes()), 64 * 1024 * 1024) else {
         return HashMap::new();
     };
-    text.split('\0')
+    String::from_utf8_lossy(&listed)
+        .split('\0')
         .filter_map(|record| {
             let mut parts = record.trim_start_matches('\n').splitn(3, '\t');
             let (commit, name, email) = (parts.next()?, parts.next()?, parts.next()?);

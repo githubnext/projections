@@ -10,6 +10,23 @@ comments. Start with [the guide](../../packages/extractors/sdk/README.md).
 
 ## Constants
 
+### `apart::READ_APART`
+
+```rust
+pub const READ_APART: &str = "PROJECTIONS_READ_APART"
+```
+
+The variable the runner sets, to `1`, when it runs an extractor again reading apart.
+
+### `apart::RETRY_APART`
+
+```rust
+pub const RETRY_APART: &str = "retry-apart"
+```
+
+The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again,
+reading apart.
+
 ### `DEFAULT_STDOUT`
 
 ```rust
@@ -78,6 +95,54 @@ pub const MAX_WARNINGS: usize = 20
 The most warnings one extraction reports; the rest are dropped.
 
 ## Functions
+
+### `apart::announce_part`
+
+```rust
+pub fn announce_part(part: &str, index: usize, count: usize)
+```
+
+Announces on stderr that the extractor begins reading `part` (a tsconfig, say), `index` of `count` from 1.
+
+### `apart::asks_to_read_apart`
+
+```rust
+pub fn asks_to_read_apart(failed: &Failed) -> bool
+```
+
+Whether a reported failure asks to be run again reading apart.
+
+### `apart::last_part`
+
+```rust
+pub fn last_part(stderr: &str) -> Option<&str>
+```
+
+The last part `stderr` announces the extractor began reading (`announce_part`).
+
+### `apart::reading_apart`
+
+```rust
+pub fn reading_apart() -> bool
+```
+
+Whether the runner is running this extractor again reading apart (`READ_APART`).
+
+### `apart::retry_apart`
+
+```rust
+pub fn retry_apart(summary: impl Into<String>) -> Error
+```
+
+The error asking the runner to run the extractor again reading apart, for `summary`: why it can't read at once.
+
+### `apart::without_announcements`
+
+```rust
+pub fn without_announcements(stderr: &str) -> String
+```
+
+`stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed.
 
 ### `array`
 
@@ -612,6 +677,29 @@ parser ignore and some editors write. `read_json` and
 a package manifest) read another way.
 
 ## Other items
+
+### `apart`
+
+```rust
+pub mod apart
+```
+
+Reading an extraction apart: an extractor whose input is too large to read at once, such as a grouped
+`typescript-public-api` whose packages run out of memory read together, fails asking to be run again reading its
+parts one at a time, and the runner runs it once more so, with a fresh timeout of the same size
+(docs/contracts/extractors.md#reading-apart). Each part it begins is announced on stderr, so a run that still runs
+out of time says which part it was reading.
+
+| Member | Signature | Description |
+|---|---|---|
+| `announce_part` | `pub fn announce_part(part: &str, index: usize, count: usize)` | Announces on stderr that the extractor begins reading `part` (a tsconfig, say), `index` of `count` from 1. |
+| `asks_to_read_apart` | `pub fn asks_to_read_apart(failed: &Failed) -> bool` | Whether a reported failure asks to be run again reading apart. |
+| `last_part` | `pub fn last_part(stderr: &str) -> Option<&str>` | The last part `stderr` announces the extractor began reading (`announce_part`). |
+| `READ_APART` | `pub const READ_APART: &str = "PROJECTIONS_READ_APART"` | The variable the runner sets, to `1`, when it runs an extractor again reading apart. |
+| `reading_apart` | `pub fn reading_apart() -> bool` | Whether the runner is running this extractor again reading apart (`READ_APART`). |
+| `retry_apart` | `pub fn retry_apart(summary: impl Into<String>) -> Error` | The error asking the runner to run the extractor again reading apart, for `summary`: why it can't read at once. |
+| `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
+| `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
 
 ### `relevance`
 

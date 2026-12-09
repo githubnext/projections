@@ -231,11 +231,13 @@ adopt.
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
-   the rest, a cell marked `versionOnly` changed only versions (a dependency or
-   action bump, or a lockfile update that only moved transitive packages) and
-   doesn't count as a change. Only a projection whose definition lists its
-   version attributes in `presentation.versionAttributes` can be version-only;
-   explore fills it in for the built-in dependency and GitHub Actions
+   the rest, a cell marked `versionOnly` changed only versions (a dependency's
+   patch or minor bump, an action bump, a lockfile update that only moved
+   transitive packages, or a public API constant that only holds a release
+   version) and doesn't count as a change; a direct dependency's major upgrade
+   always counts. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency, GitHub Actions and public API
    projections. A custom projection whose versions are what it shows leaves it
    out and always counts them. A change marked `bot` (Renovate, Dependabot, a
    release bot; `botChanges` counts them) counts a quarter as much. Both affect
@@ -308,8 +310,10 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, or Go; `--language` chooses; `--command` uses an
-existing program in any language). The starter extractor, which lists the
+`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
+`--command` uses an existing program in any language). Swift has no extractor
+SDK: its starter decodes the request and encodes the extraction itself, with
+Foundation. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
 Files go under `.github/projections/`:
@@ -463,8 +467,9 @@ installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
-`extractor.sources`; `projections check` warns when it reads anything else
-there.
+`extractor.sources` (`init --command` declares its program and any path it names
+in `.github/projections/<id>/`; add helpers it imports from elsewhere);
+`projections check` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside

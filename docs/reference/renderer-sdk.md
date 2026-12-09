@@ -88,7 +88,7 @@ What `embedRenderer` runs and how it reports back.
 | Member | Signature | Description |
 |---|---|---|
 | `colorMode` | `colorMode?: ColorMode` | The color mode its document paints before `init`, so its first paint matches; default `init`'s, else light. |
-| `init` | `init: ((capabilities: RendererCapabilities) => InitPayload) \| RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" \| "diff" \| "side-by-side" \| "swipe"; mode: "comparison"; review?: ComparisonReview } \| RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" }` | What the nested renderer presents, and its environment; `sizing` defaults to `fill`, the frame's own size. A function is called with the renderer's capabilities once it is ready, to choose for them (diff or animated). |
+| `init` | `init: ((capabilities: RendererCapabilities) => InitPayload) \| InitPayload` | What the nested renderer presents, and its environment; `sizing` defaults to `fill`, the frame's own size. A function is called with the renderer's capabilities once it is ready, to choose for them (diff or animated). |
 | `onFailure` | `onFailure?: (message: string) => void` | Called once when the frame can't run: the host refused its document, or it never became ready. |
 | `onMessage` | `onMessage?: (message: RendererMessage) => void` | Each valid message the nested renderer sends, after `embedRenderer` has handled it (`ready`, `rendered`, `height` and nested `document-request`s are handled; a host can follow `select`, `hover`, `error` and the rest). |
 | `options` | `options?: RendererOptions` | Its settings, as `options` would carry them. |
@@ -125,6 +125,7 @@ are rounded to hundredths of a pixel.
 | `aspect` | `aspect: (ratio: number) => void` | Reports the shape (width / height) of the content the renderer fits to its stage, over the whole transition, so a host can arrange held panes for the larger fitted scale. Clamped to `rendererLimits.aspect`. |
 | `channel` | `readonly channel: string` | The frame's channel nonce, from the URL fragment. |
 | `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
+| `details` | `details: (details: RendererDetails) => void` | Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
 | `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. |
 | `error` | `error: (message: string) => void` | Reports a rendering failure. The host shows it and keeps its own views available. |
@@ -133,7 +134,7 @@ are rounded to hundredths of a pixel.
 | `legend` | `legend: (legend: RendererLegend) => void` | Asks the host to draw the renderer's legend once beside the frames, with the host's design system, instead of drawing one in each pane. Items use theme tokens (preferred) or CSS colors; an empty list clears it. Throws when the legend is invalid. |
 | `observeHeight` | `observeHeight: (element: Element) => () => void` | Requests the height of `element` now and whenever it resizes. Returns a function that stops observing. |
 | `open` | `open: (path: string, line?: number) => void` | Asks the host to open a repository file; the host decides whether to navigate. |
-| `rendered` | `rendered: (progress: number, init?: RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" \| "diff" \| "side-by-side" \| "swipe"; mode: "comparison"; review?: ComparisonReview } \| RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" }) => void` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`). |
+| `rendered` | `rendered: (progress: number, init?: InitPayload) => void` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`). |
 | `requestDocument` | `requestDocument: (name: string) => Promise<string>` | Asks the host for the document of the built-in renderer `name` (for example `graph`), to run in a frame nested in this one (`embedRenderer` does both). Resolves with its `index.html` text, as the host runs it; rejects with the host's reason when it supplies none (an unknown or custom renderer, or a host without documents), or after `rendererLimits.documentTimeoutMs` without an answer. Repeated requests for one name share one answer. |
 | `scope` | `scope: (context: Array<string>) => void` | Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none. The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`). |
 | `select` | `select: (id: null \| string, path?: string) => void` | Reports the renderer's selection, or `null` when it clears it. `path`, an RFC 6901 pointer such as `/data/owner`, selects a property of the item (capability `properties`); it is ignored with a `null` ID and throws if invalid. |
@@ -441,7 +442,7 @@ A basis value as the extraction records it: named parts.
 ### `changeContext`
 
 ```ts
-changeContext(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string, any, any>): ChangesScope
+changeContext(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string>): ChangesScope
 ```
 
 The context of a comparison's changes: each change's own (`Change.context`, the Engine's core context and what
@@ -762,7 +763,7 @@ after" for a value on one side only. With the bases, a moved model reads "the mo
 ### `genericMetrics`
 
 ```ts
-genericMetrics(entities: Iterable<Entity | undefined, any, any>): boolean
+genericMetrics(entities: Iterable<Entity | undefined>): boolean
 ```
 
 Whether these entities are generic measurements: some carry a numeric `data.value`, and none counts lines or files.
@@ -770,7 +771,7 @@ Whether these entities are generic measurements: some carry a numeric `data.valu
 ### `hasCodeCounts`
 
 ```ts
-hasCodeCounts(entities: Iterable<Entity | undefined, any, any>): boolean
+hasCodeCounts(entities: Iterable<Entity | undefined>): boolean
 ```
 
 Whether any of these entities carries line or file counts (`data.code`, `lines` or `files`), as the
@@ -780,7 +781,7 @@ each entity's `data.value`, in its `data.unit`.
 ### `hasTestCounts`
 
 ```ts
-hasTestCounts(entities: Iterable<Entity | undefined, any, any>): boolean
+hasTestCounts(entities: Iterable<Entity | undefined>): boolean
 ```
 
 Whether any of these entities carries test counts, so a test/non-test split is meaningful.
@@ -1121,6 +1122,34 @@ to the presented rows that show them, including further split parts and
 merged sources. A validated comparison places every change; anything left
 over still animates, in a final step.
 
+### `proseWordDiff`
+
+```ts
+proseWordDiff(before: string, after: string): Array<ProseWordRun> | undefined
+```
+
+A word diff of two passages of protocol prose (inline code in backtick spans, as `proseSpans` reads them), as runs
+in reading order, or `undefined` when either is too long to compare. Each code span is one token, compared whole and
+with its font, so code that became words (or words code) is a change; the text between them is compared word by word.
+Changes separated only by spaces gather into one, removed then added (`gatherRuns`), and an added run that would
+touch the removed text it replaces says it needs a space before it (`spaced`). Runs carry their text without
+backticks, for a host to set code in its code font.
+
+### `ProseWordRun`
+
+```ts
+interface ProseWordRun extends WordRun
+```
+
+One run of a prose word diff (`proseWordDiff`): its words, or one inline code span, and whether it is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the run is inline code (a backtick span of the prose, its backticks gone), set in the code font. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
+| `spaced` | `spaced?: true` | Set on the first added run of a change that replaces removed text when neither has a space between them: draw a space before it, outside its mark, so the new words don't run into the old ones. |
+| `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
+
 ### `Quantity`
 
 ```ts
@@ -1158,7 +1187,7 @@ The range a scale covers for one unit, always including zero (`quantityDomains`)
 ### `quantityDomains`
 
 ```ts
-quantityDomains(quantities: Iterable<Quantity, any, any>): Map<string, QuantityDomain>
+quantityDomains(quantities: Iterable<Quantity>): Map<string, QuantityDomain>
 ```
 
 One zero-anchored domain per unit, computed from both unfiltered endpoints.
@@ -1339,9 +1368,9 @@ A row as `changeContext` reads it: a host row, or a presented change (`scopeRows
 | `before` | `before: Array<string>` | The row's item IDs in the before extraction. |
 | `collection` | `collection: "entities" \| "relationships"` | Whether the row is an entity or a relationship. |
 | `context` | `context?: ChangeContext \| undefined` | The comparison's context for the change (`Change.context`); absent for a comparison saved without it. |
-| `correspondence` | `correspondence?: "declared" \| "exact" \| "merge" \| "none" \| "split" \| undefined` | How the comparison matched the row's items; anything but `exact` is an identity change. |
+| `correspondence` | `correspondence?: Correspondence \| undefined` | How the comparison matched the row's items; anything but `exact` is an identity change. |
 | `id` | `id: string` | The row's ID: the change's ID, or the item's own for an unchanged one. |
-| `status` | `status?: "added" \| "modified" \| "removed" \| "unchanged" \| undefined` | The comparison's status for the row; `unchanged` (or absent) for an item it doesn't mention. |
+| `status` | `status?: ChangeStatus \| undefined` | The comparison's status for the row; `unchanged` (or absent) for an item it doesn't mention. |
 
 ### `scopeRows`
 
@@ -1363,7 +1392,7 @@ first word is a name written in lowercase (`npm package` stays `npm package`; se
 ### `sharedUnit`
 
 ```ts
-sharedUnit(entities: Iterable<Entity | undefined, any, any>): string | undefined
+sharedUnit(entities: Iterable<Entity | undefined>): string | undefined
 ```
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
@@ -1398,7 +1427,7 @@ extraction has no such measurement.
 ### `StatisticsKey`
 
 ```ts
-type StatisticsKey = "blank" | "code" | "comment" | "files" | "lines" | "value"
+type StatisticsKey = "value" | CodeStatisticsMeasure
 ```
 
 What a statistics row counts: a code-statistics measure, or a generic metric's `data.value` (see `hasCodeCounts`).
@@ -1592,7 +1621,7 @@ A change count in words, for accessible names: `2 added`, `1 removed`, `3 modifi
 ### `summaryItems`
 
 ```ts
-summaryItems(subject: SummarySubject, nouns?: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>): Array<SummaryItem>
+summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
@@ -1699,7 +1728,7 @@ A row with the comparison's status and volatile values (`EntityChange`, a host r
 
 | Member | Signature | Description |
 |---|---|---|
-| `status` | `status?: "added" \| "modified" \| "removed" \| "unchanged" \| undefined` | The row's change status; `variedWithin` looks for `unchanged` and `variedBeyond` for `modified`. |
+| `status` | `status?: ChangeStatus \| undefined` | The row's change status; `variedWithin` looks for `unchanged` and `variedBeyond` for `modified`. |
 | `varied` | `varied?: Array<Varied> \| undefined` | The comparison's volatile values for the row (`change.varied`), each within or beyond its tolerance. |
 
 ### `variedName`
@@ -1786,7 +1815,7 @@ chosen view, local playback, selection, collapsed groups and code-statistics opt
 | `search` | `search: string` | Free-text search, matched case-insensitively (`matchesFilter`); empty matches everything. |
 | `selectedId` | `selectedId: null \| string` | The selected item's ID, or `null`. |
 | `statistics` | `statistics: CodeStatisticsOptions` | How code statistics are measured and charted. |
-| `status` | `status: "added" \| "all" \| "modified" \| "removed" \| "unchanged"` | The change status to show, or `all`. |
+| `status` | `status: "all" \| ChangeStatus` | The change status to show, or `all`. |
 
 ### `ViewScope`
 
@@ -2056,6 +2085,86 @@ describeAccepts(accepts: Array<RendererAccepts>): string
 ```
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
+
+### `DetailsChange`
+
+```ts
+type DetailsChange = "added" | "modified" | "removed"
+```
+
+How an item of a renderer's details changed in a comparison: its sign and hue, as the renderer's own marks are.
+
+### `DetailsField`
+
+```ts
+interface DetailsField
+```
+
+A named value: a model, a threshold, a grader's setting. A value that arrived, left or changed says so with `change`;
+a changed one (`modified`) carries its old value in `before`, which hosts show struck through before the new one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | A changed value's old value (only with `change: 'modified'`). |
+| `change` | `change?: DetailsChange` | How the value changed; absent for one both sides have alike. |
+| `font` | `font?: "code" \| "text"` | `code` sets the value in the code font (an identifier, a path, a version); `text` (the default) in words. |
+| `label` | `label: string` | What the value is, in words (at most `rendererLimits.detailsLabel` characters). |
+| `type` | `type: "field"` | A named value. |
+| `value` | `value: string` | The value as its side has it: After's, or Before's for a removed field. |
+
+### `DetailsItem`
+
+```ts
+type DetailsItem = DetailsField | DetailsLine | DetailsPassage
+```
+
+One item of a details section. Hosts skip an item of a `type` they don't know, so new types stay additive.
+
+### `DetailsLine`
+
+```ts
+interface DetailsLine
+```
+
+One line of a list (consecutive lines are one list), in protocol prose: an item of a rule's clauses, an example. A
+line that arrived, left or was reworded says so with `change`; a reworded one (`modified`) carries its old wording in
+`before`, which hosts show as a word diff, so a rewording reads as one line changed rather than one removed and one
+added.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | A reworded line's old wording (only with `change: 'modified'`). |
+| `change` | `change?: DetailsChange` | How the line changed; absent for a line both sides have alike. |
+| `text` | `text: string` | The line as its side has it: After's, or Before's for a removed line. |
+| `type` | `type: "line"` | A line of a list. |
+
+### `DetailsPassage`
+
+```ts
+interface DetailsPassage
+```
+
+A passage of protocol prose (inline code in backtick spans, never HTML): a prompt, a clause, a description. With
+`before`, Before's wording of a passage that changed, which hosts show as a word diff of the two.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | Before's wording, when it differs from `text`. |
+| `text` | `text: string` | The passage, as After (or the extraction) has it. |
+| `type` | `type: "passage"` | A passage. |
+
+### `DetailsSection`
+
+```ts
+interface DetailsSection
+```
+
+A titled group of a renderer's details: a rule's clauses, its examples, its grader.
+
+| Member | Signature | Description |
+|---|---|---|
+| `items` | `items: Array<DetailsItem>` | Its passages, lines and fields, in order (at most `rendererLimits.detailsItems`). |
+| `title` | `title?: string` | The section's heading (at most `rendererLimits.detailsLabel` characters); hosts draw untitled sections as one. |
 
 ### `drawnRemedy`
 
@@ -2434,10 +2543,23 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDetails`
+
+```ts
+parseDetails(value: Record<string, unknown>): RendererDetails | undefined
+```
+
+Validates a renderer's details strictly: a non-empty selection `id`, and at most `rendererLimits.detailsSections`
+sections, each with an optional title and at most `rendererLimits.detailsItems` items. A passage has its `text` and
+optional `before`; a line its `text`, optional `change` and, only when modified, `before`; a field its `label`,
+`value`, optional `font`, `change` and, only when modified, `before`. Text is at most `rendererLimits.textLength`
+characters, titles and labels non-blank and at most `rendererLimits.detailsLabel`. An item of an unknown `type` is
+dropped and the rest kept, so later types stay additive; anything else invalid refuses the whole message.
+
 ### `parseHostMessage`
 
 ```ts
-parseHostMessage(value: unknown, channel: string): undefined | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | { height: number; type: "viewport"; width: number } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; type: "action" } | { items: Array<AnnotationMark>; type: "annotations" } | { options: RendererOptions; type: "options" } | { type: "document" } & { renderer: string } & { error: string; html?: never } | { type: "document" } & { renderer: string } & { error?: never; html: string } | { type: "environment" } & RendererEnvironment | { type: "filter" } & FilterPayload | { type: "progress" } & ProgressPayload | { type: "scroll" } & ScrollPosition
+parseHostMessage(value: unknown, channel: string): HostMessage | undefined
 ```
 
 Validates the shape of a host-to-renderer message. Documents inside `init`
@@ -2463,7 +2585,7 @@ Validates a parsed `renderer.json` strictly and returns a normalized copy withou
 ### `parseRendererMessage`
 
 ```ts
-parseRendererMessage(value: unknown, channel: string): undefined | { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
+parseRendererMessage(value: unknown, channel: string): RendererMessage | undefined
 ```
 
 Validates a renderer-to-host message strictly. Returns `undefined` for
@@ -2591,6 +2713,22 @@ A setting the host draws for the renderer. By `type`:
 
 `parseControls` validates a list strictly and `controlValues` reads the values.
 
+### `RendererDetails`
+
+```ts
+interface RendererDetails
+```
+
+A renderer's own presentation of one selected item (`id`, a selection ID), for the host's details of it: the prose,
+lists and values the drawing keeps out of the overview, in the renderer's words and with its changes, instead of the
+item's raw `data`. Hosts draw it in their own design system while that item is selected; no sections says the
+renderer has nothing of its own to show for it, and hosts show their own details.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | The selection ID the details describe (a comparison row's ID, or an extraction item's). |
+| `sections` | `sections: Array<DetailsSection>` | Its sections, in order (at most `rendererLimits.detailsSections`). |
+
 ### `RendererDocument`
 
 ```ts
@@ -2603,7 +2741,7 @@ host would load it into its own frame, or why the host can't supply it. Exactly 
 ### `RendererEnvelope`
 
 ```ts
-type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
+type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
 ```
 
 A renderer message as posted to the host: the message with the protocol version and channel.
@@ -2646,7 +2784,7 @@ comparison in diff mode opens on its changes when they don't all fit.
 ### `rendererFragment`
 
 ```ts
-rendererFragment(channel: string, hostOrigin: string, colorMode?: "dark" | "light"): string
+rendererFragment(channel: string, hostOrigin: string, colorMode?: ColorMode): string
 ```
 
 The URL fragment the host appends to a renderer entry URL: the channel
@@ -2682,7 +2820,7 @@ A renderer's legend: an optional title and its items; no items clears it.
 ### `rendererLimits`
 
 ```ts
-rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
+rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
 ```
 
 Bounds the host enforces on renderer-to-host messages.
@@ -2708,7 +2846,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 ### `RendererMessage`
 
 ```ts
-type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
+type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
 ```
 
 Every message a renderer sends its host, without its envelope (`RendererEnvelope`), as `parseRendererMessage`
@@ -3046,7 +3184,7 @@ The extraction a renderer that accepts `A` receives: any extraction when it decl
 ### `isDiff`
 
 ```ts
-isDiff(init: RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | undefined): boolean
+isDiff(init: InitPayload | undefined): boolean
 ```
 
 Whether the host presents this comparison in `diff` mode: one static frame, no `progress`.
@@ -3073,7 +3211,7 @@ The host state `useRenderer` keeps, each field as the host last sent it.
 | `environment` | `environment: RendererEnvironment \| undefined` | The theme, motion preference, locale and pane from `init` or a later `environment`; undefined until `init`. |
 | `filter` | `filter: FilterPayload \| undefined` | The host's scope, summary filter and find (capability `filter`); undefined until it sends one. Kept from the first message: a host sends the filter it has chosen right after `init`, before a later subscriber could see it. |
 | `hovered` | `hovered: null \| string` | The entity the host says is hovered in any pane, or `null`. |
-| `init` | `init: RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: X; before: X; comparison: Comparison; comparisonMode?: "animated" \| "diff" \| "side-by-side" \| "swipe"; mode: "comparison"; review?: ComparisonReview } \| RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: X; mode: "extraction" } \| undefined` | The extraction or comparison to present; undefined until the host sends `init`, or when the renderer doesn't accept it. |
+| `init` | `init: InitPayload<X> \| undefined` | The extraction or comparison to present; undefined until the host sends `init`, or when the renderer doesn't accept it. |
 | `options` | `options: RendererOptions` | The host's latest `options` (control values by ID); `{}` until it sends any. Prefer `controlValues`. |
 | `progress` | `progress: ProgressPayload` | The position to draw. `{progress: 1, highlighting: 0, direction: 1}` until the host sends one and for an extraction; `{progress: 1, highlighting: 1, direction: 1}` for a comparison in diff mode until the host sends one. |
 | `selection` | `selection: null \| string` | The item the host selected, or `null`; the renderer's own `client.select` calls don't change it. |
@@ -3317,7 +3455,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 ### `rendererBundlePlugin`
 
 ```ts
-rendererBundlePlugin(options: Omit<RendererBuildOptions, "entry" | "outDir">): Plugin<any>
+rendererBundlePlugin(options: Omit<RendererBuildOptions, "entry" | "outDir">): Plugin
 ```
 
 Replaces the bundled `renderer.js` and `renderer.css` with one
@@ -3374,7 +3512,7 @@ renderer from the server instead of its built bundle.
 ### `rendererDevServerPlugin`
 
 ```ts
-rendererDevServerPlugin(options: Omit<RendererBuildOptions, "outDir">): Plugin<any>
+rendererDevServerPlugin(options: Omit<RendererBuildOptions, "outDir">): Plugin
 ```
 
 Serves the renderer during `vite` (development): `/` is a renderer document
@@ -3395,7 +3533,7 @@ The entry `rendererConfig` generates for a `view`, as modules import it.
 ### `rendererEntryPlugin`
 
 ```ts
-rendererEntryPlugin(options: Omit<RendererBuildOptions, "outDir">): Plugin<any>
+rendererEntryPlugin(options: Omit<RendererBuildOptions, "outDir">): Plugin
 ```
 
 The renderer's entry. With `view`, generates it (`rendererEntrySource`) as `rendererEntryId`, for the build and the
@@ -3416,7 +3554,7 @@ options and the view's own `options` export (`ViewOptions`), and a hot update th
 ### `rendererOwnConfigPlugin`
 
 ```ts
-rendererOwnConfigPlugin(): Plugin<any>
+rendererOwnConfigPlugin(): Plugin
 ```
 
 Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
@@ -3430,7 +3568,7 @@ the build sets its target and transforms with esbuild.
 ### `rendererStyleLintPlugin`
 
 ```ts
-rendererStyleLintPlugin(): Plugin<any>
+rendererStyleLintPlugin(): Plugin
 ```
 
 Lints the renderer's own stylesheets as they are built (`lintRendererStyles`): a `var(--projections-…)` that isn't a

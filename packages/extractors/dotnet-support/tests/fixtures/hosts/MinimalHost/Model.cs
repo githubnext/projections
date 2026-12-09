@@ -13,5 +13,7 @@ public sealed class Item
 
 public sealed class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
 {
-    protected override void OnModelCreating(ModelBuilder model) => model.Entity<Item>().ToTable("items");
+    // A mixed-order index: EF Core 7 and later report each column's sort order.
+    protected override void OnModelCreating(ModelBuilder model) =>
+        model.Entity<Item>().ToTable("items").HasIndex(item => new { item.Name, item.Id }).IsDescending(false, true);
 }

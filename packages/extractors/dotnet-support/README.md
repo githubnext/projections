@@ -107,6 +107,20 @@ repository before trusting it, and do not run unreviewed application composition
 in privileged CI jobs. The helper independently checks `capabilities.trusted`,
 even when invoked directly rather than by the CLI.
 
+### A build that fails
+
+When the project's build fails, the extractor reports it as the extractor
+protocol's
+[failure report](../../../docs/contracts/extractors.md#failures-and-warnings):
+which project failed to build, how many errors MSBuild reported, and the first,
+at its file and line relative to the project instead of the workspace's absolute
+path. When that error is a name the sources use that doesn't exist (`CS0103`,
+`CS0246`, `CS0234`, or Visual Basic's and F#'s), the report adds that the
+repository may generate it before it builds: resource classes or a type catalog
+that a build script writes. A workspace runs that script only as a
+[prepare step](../../../docs/runner/environments.md). What MSBuild said, errors
+first, stays on stderr and in the run's log.
+
 ## Configuration
 
 Public API:

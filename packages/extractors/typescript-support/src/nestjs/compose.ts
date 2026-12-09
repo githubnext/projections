@@ -77,5 +77,7 @@ export function compose(input: Composition): Extraction {
     ],
   }
   if (input.entry) metadata.entry = input.entry
+  // Loaded modules whose exports couldn't be listed: their classes are named as the application's would be.
+  if (origins.unread.length) metadata.unreadModules = origins.unread
   return extraction('architecture/v0', unique(items.entities), unique(items.relationships), metadata)
 }

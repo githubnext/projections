@@ -3,7 +3,7 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, runChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, ProbeUnanswered, runChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded} from '../dist/playwright/bounded.js'
 
@@ -1523,4 +1523,25 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
+})
+
+test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {
+  const {driver} = fakeDriver(['diff'])
+  const unanswered = {
+    ...driver,
+    measure: call => Promise.reject(new ProbeUnanswered(call, 10_000)),
+  }
+  const events = []
+  const [result] = await runChecks(unanswered, subject, {
+    checks: ['stage-overflow'],
+    onStart: id => events.push(`start ${id}`),
+    onLoaded: ms => events.push(`loaded ${typeof ms}`),
+  })
+  assert.equal(result.status, 'inconclusive')
+  assert.match(result.details[0], /didn't answer \S+ within 10 s/u)
+  // A copy of the error from another bundle is told by its name.
+  const copied = Object.assign(new Error("The check probe didn't answer settle"), {name: 'ProbeUnanswered'})
+  const [another] = await runChecks({...driver, measure: () => Promise.reject(copied)}, subject, {checks: ['stage-overflow']})
+  assert.equal(another.status, 'inconclusive')
+  assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
 })

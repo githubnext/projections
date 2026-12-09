@@ -5,9 +5,7 @@ import {annotationAnchorAttribute, annotationAnchors, annotationAttribute, toggl
 import {badgeStyle} from './badge-style.js'
 import {clipRect} from './geometry.js'
 import {annotationName, itemName} from './names.js'
-
-/** Badge counts above this show as `99+`; the accessible name keeps the exact count. */
-const badgeCountLimit = 99
+import {badgeCountLimit, badgeGap} from '../constants.js'
 
 interface Badge {
   button: HTMLButtonElement
@@ -41,9 +39,6 @@ export interface BadgeOverlay {
   /** Releases the overlay, its listeners' targets and its stylesheet. */
   dispose: () => void
 }
-
-/** Space between badges that share a corner (an element's own item's and its aliases', see `entityAliasesAttribute`). */
-const badgeGap = 4
 
 /** A badge to place: the visible rectangle of its item, its own size, the corner it straddles and where it must stay. */
 export interface BadgeSpot {

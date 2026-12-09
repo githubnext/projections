@@ -577,8 +577,8 @@ initial setup. It opens a guided quick pick with four paths:
   (`projections extractor list --json` and `GET /api/renderers`' `accepts`,
   listing the extractor's default first, e.g. `dependencies`).
 - **Write a custom extractor, renderer, or comparator** (starter extractor in
-  Node.js, Python, or Go; renderer package; both; or a comparator file over a
-  built-in extractor).
+  Node.js, Python, Go, or Swift; renderer package; both; or a comparator file
+  over a built-in extractor).
 - **Ask an agent to write it** (scaffolds the projection and opens agent chat
   prefilled with `projections init`'s prompt, or copies it if chat isn't
   available).

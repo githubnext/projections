@@ -73,8 +73,9 @@ Execution settings control caching and what files an extractor depends on:
   reproducible class, never a more reproducible one. See
   [determinism and authority](../models/domain-model/extension-points.md#determinism-and-authority).
 - `execution.scope` optionally narrows what the extractor depends on to specific
-  files and directories (not globs; `.` means the project itself), or widens a
-  nested project's scope beyond its directory using `../` paths. See the
+  files, directories and globs (`adapters/*/package.json`,
+  `**/build.gradle.kts`; `.` means the project itself), or widens a nested
+  project's scope beyond its directory using `../` paths. See the
   [runner](../runner/execution.md#scopes) docs for details.
 - `execution.buildOutputs` names files an earlier build step produces rather
   than files the repository tracks, as globs relative to the project, such as
@@ -98,14 +99,18 @@ they never limit what the extractor reads, an extraction never fails because
 they're wrong, and CI never skips extracting because of them.
 `projections explore --sweep` samples each projection's changes from those that
 touch them, plus one in ten (at least one) from those that don't; when one of
-those changes the projection, the sweep says its hints miss files it reads. A
-projection with `execution.scope` is sampled by its scope instead. Without
-`relevance`, a built-in extractor's default for its inputs applies
-(`projections extractor view <id>` lists it), and `projections explore` writes
-that default into each definition it proposes, so you can tune it; a custom
-extractor without it is swept on every change. Like `presentation`, it never
-changes an extraction or a comparison, and it's left out of the definition
-digest.
+those changes the projection, the sweep says its hints miss files it reads. They
+steer the sweep even when the definition has an `execution.scope`: the scope
+says what the extractor may read, and `relevance` where its changes usually come
+from, so a projection that must read all of `app` but changes with two files is
+sampled by those two, and the changes it samples outside them are drawn from
+those that touch its scope. Without `relevance`, a projection with
+`execution.scope` is sampled by its scope, and a built-in extractor's default
+for its inputs applies (`projections extractor view <id>` lists it), and
+`projections explore` writes that default into each definition it proposes, so
+you can tune it; a custom extractor without it is swept on every change. Like
+`presentation`, it never changes an extraction or a comparison, and it's left
+out of the definition digest.
 
 `$schema` optionally names the definition schema,
 `"https://schemas.projections.githubnext.com/definition/v0.json"`, so editors
@@ -219,13 +224,20 @@ still override in the UI:
   versions of a list's tallied entries (a job using `actions/cache` at `v5` once
   and `v6` twice, to `v6` three times; an entry tallies with a whole-number
   `count`), and in a dependency graph so does a lockfile update that only adds
-  or drops transitive packages. Without it, no change is version-only.
+  or drops transitive packages, or a requirement declared where there was none
+  (`prism` to `prism (>= 0.28)`). A direct dependency moved to another major
+  version (by SemVer: `3.x` to `4.x`, or `0.3` to `0.4` below 1.0) always
+  counts. Text that restates one of these values, as a constant's signature
+  restates its `value`, masks with it. Without it, no change is version-only.
   `projections explore` and `projections init` fill it in for the built-in
-  dependency and GitHub Actions extractors, and when `projections init` replaces
-  a projection's extractor it replaces this list with the new extractor's,
-  removing it for a command or starter. Leave it out of a projection whose
-  versions are what it shows, such as one of releases. It never changes an
-  extraction, a comparison or a picture.
+  dependency and GitHub Actions extractors, and as `["value"]` for the Go, Rust,
+  .NET and TypeScript public API ones, so a constant that only holds a release
+  version or image reference (`v0.19.3`, `engine:v0.19.3@sha256:…`) moving is
+  version-only, though a decimal constant (`1.5` to `2.5`) reads as one too, and
+  when `projections init` replaces a projection's extractor it replaces this
+  list with the new extractor's, removing it for a command or starter. Leave it
+  out of a projection whose versions are what it shows, such as one of releases.
+  It never changes an extraction, a comparison or a picture.
 
 ```json
 "presentation": {

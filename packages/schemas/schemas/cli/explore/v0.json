@@ -9,7 +9,8 @@
   "properties": {
     "format": {"type": "string", "const": "projections.explore"},
     "version": {"type": "number", "const": 0},
-    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}}
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}},
+    "notProposed": {"type": "array", "items": {"$ref": "#/$defs/notProposed"}}
   },
   "$defs": {
     "need": {
@@ -111,6 +112,18 @@
         },
         "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"},
         "needs": {"type": "array", "items": {"$ref": "#/$defs/need"}}
+      }
+    },
+    "notProposed": {
+      "description": "A project explore found but didn’t propose.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "extractor", "project", "reason"],
+      "properties": {
+        "projection": {"description": "The ID its candidate would have had.", "type": "string"},
+        "extractor": {"type": "string"},
+        "project": {"description": "Its directory, relative to the project.", "type": "string"},
+        "reason": {"description": "Why it was left out, and how to add it.", "type": "string"}
       }
     }
   }

@@ -2,6 +2,7 @@
 //! repository paths and extraction values. Every built-in extractor is written
 //! with this crate and nothing else from Projections; see the README.
 
+pub mod apart;
 mod context;
 mod descriptor;
 mod entry;

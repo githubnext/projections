@@ -121,6 +121,16 @@ package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
 to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 `execution.environment`, which then decides the heap.
 
+A grouped definition (several packages in `inputs.tsconfigs`) is sized from your
+working tree, but an older revision may need far more memory for the same
+packages, for example when its tsconfigs' `paths` reach a large app. When the
+group runs out of memory at a revision, that revision alone is read one package
+at a time, with a fresh timeout of the same size, and the results merged into
+one extraction, with the same IDs, since each declaration's ID carries its
+package. Its `metadata.limitations` says so. Revisions where the group fits stay
+one extraction. If one package runs out of memory on its own, the error names
+its tsconfig, and so does one that runs out of time.
+
 ## What it reads
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
@@ -185,13 +195,17 @@ bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
 Exported types, declaration-file types, and types declared in another package
-(such as a sibling workspace package) appear by name in signatures. Unexported
-types declared in your package expand in full up to 320 characters so their
-changes still show; longer ones use their name instead. Recursive types refer
-back to themselves by name. A module's, class's or enum's own type is written
-`typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
-symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
-their declarations do: `flag?: boolean`, `run?: () => void` and
+(such as a sibling workspace package) appear by name in signatures, at any
+depth: an alias for a union stays named inside another union
+(`JSXElementConstructor<any> | string`). Type arguments the source leaves to
+their defaults are left out too, so `children: React.ReactElement` reads
+`children: ReactElement`, not React's defaults written out. Unexported types
+declared in your package expand in full up to 320 characters so their changes
+still show; longer ones use their name instead. Recursive types refer back to
+themselves by name. A module's, class's or enum's own type is written `typeof`
+it, such as `typeof globalThis`, never expanded. Members keyed by a symbol
+appear as that symbol, such as `[ Symbol . iterator ]`. Members read as their
+declarations do: `flag?: boolean`, `run?: () => void` and
 `handler?(event: string): void`, with the `undefined` an optional member or
 parameter adds left out unless the declaration writes it, and only names that
 aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its
@@ -335,6 +349,11 @@ for the complete rule list.
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }

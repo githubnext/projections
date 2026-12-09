@@ -26,7 +26,8 @@ import {SnapshotFrame} from './frames.js'
 import {snapshotDrawn} from './drawn.js'
 import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
 import {sizeWaiting, snapshotReadiness} from './readiness.js'
-import {snapshotScope, type SnapshotSettings} from './settings.js'
+import {snapshotScope} from './scope.js'
+import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
 import {sleep} from '../sleep.js'
 
@@ -82,6 +83,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
   const rendererDocuments = useMemo(() => builtinRendererDocuments(renderers), [renderers])
   const available = useMemo(() => compatibleRenderers(shown, renderers, resolution.renderer), [shown, renderers, resolution.renderer])
   const presentation = shown.provenance.definition.presentation
+  const scope = useMemo(() => snapshotScope(settings, subject), [settings, subject])
   const projection = useProjection({
     subject,
     projection: {
@@ -94,7 +96,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     rendererNotice: resolution.notice,
     presentation,
     ...(settings.focus ? {focus: settings.focus} : {}),
-    ...snapshotScope(settings),
+    ...scope,
     colorMode: settings.theme,
     // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
     ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),

@@ -41,6 +41,8 @@ import {
   type IconNode,
 } from 'lucide'
 import {partIconSvgs} from './part-icons.generated.js'
+import {iconTokenLength, badgeStrokeWidth} from './constants.js'
+export {iconTokenLength} from './constants.js'
 
 /**
  * The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -197,9 +199,6 @@ export function isIconName(value: unknown): value is IconName {
   return typeof value === 'string' && (iconNames as readonly string[]).includes(value)
 }
 
-/** The longest icon token value a host may send (an SVG data URL), in UTF-16 code units. */
-export const iconTokenLength = 4096
-
 /**
  * Whether a token value is a valid icon image: `none`, or a `url("data:image/svg+xml,…")`
  * whose data is percent-encoded, so it needs no quoting and can't close the `url()`.
@@ -281,13 +280,6 @@ export function iconMaskStyle(name: string): Record<string, string> {
     ...(badge ? {maskComposite: 'exclude'} : {}),
   }
 }
-
-/**
- * The stroke every badge glyph is drawn with, in the badge's 24-unit box (its disc a circle of radius 11 at its
- * centre): 1.83px at 16px and 1.6px at 14px, heavy enough that the cut reads at text size and light enough that the
- * counters of the ring arrow and the eye stay open.
- */
-const badgeStrokeWidth = 2.75
 
 /** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
 const arrowRight: readonly (readonly [number, number])[][] = [

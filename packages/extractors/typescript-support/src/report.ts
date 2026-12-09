@@ -19,8 +19,8 @@ export interface Diagnostic {
 export class ExtractorFailure extends Error {
   readonly summary: string
   readonly first: Diagnostic | undefined
-  constructor(summary: string, first: Diagnostic | undefined, explanation: string) {
-    super(explanation)
+  constructor(summary: string, first: Diagnostic | undefined, explanation: string, options?: ErrorOptions) {
+    super(explanation, options)
     this.name = 'ExtractorFailure'
     this.summary = summary
     this.first = first

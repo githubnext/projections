@@ -55,6 +55,7 @@ timeout that applies.
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
+| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -138,6 +139,11 @@ A definition to start from:
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }
@@ -182,6 +188,11 @@ A definition to start from:
   "inputs": {
     "toolchain": "nightly"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Rust public API"
 }
@@ -194,7 +205,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 
 | Input | Meaning |
 |---|---|
@@ -220,6 +231,11 @@ A definition to start from:
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }
@@ -367,7 +383,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+- Default timeout: 7 minutes (`execution.timeoutMs` 420000)
 
 | Input | Meaning |
 |---|---|
@@ -433,7 +449,7 @@ A definition to start from:
 
 ## `bundler-dependencies`
 
-**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. See [its page](../builtins/extractors/bundler-dependencies.md).
+**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares. See [its page](../builtins/extractors/bundler-dependencies.md).
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
@@ -442,7 +458,8 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+| `gemspec` | Repository-relative .gemspec file, read when the lockfile isn't tracked; default the one .gemspec file beside the lockfile. |
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists, beside the gemspec when one is named. |
 
 A definition to start from:
 
@@ -781,6 +798,11 @@ A definition to start from:
   "id": "dotnet-public-api",
   "inputs": {
     "project": "src/App/App.csproj"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
   },
   "renderer": "api",
   "title": ".NET public API"
@@ -1204,6 +1226,31 @@ A definition to start from:
   "id": "phoenix-routes",
   "renderer": "api",
   "title": "Phoenix routes"
+}
+```
+
+## `go-orm-schema`
+
+**Go ORM schema.** Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. See [its page](../builtins/extractors/go-orm-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
+| `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "go-orm-schema",
+  "id": "go-orm-schema",
+  "renderer": "database",
+  "title": "Go ORM schema"
 }
 ```
 

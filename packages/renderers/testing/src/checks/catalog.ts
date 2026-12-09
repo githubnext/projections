@@ -59,6 +59,13 @@ export interface CheckOptions {
   rendererOptions?: RendererOptions
   /** Called as each check finishes. */
   onResult?: (result: CheckResult) => void
+  /** Called as each check starts, so a caller can say which one is running. */
+  onStart?: (id: CheckId) => void
+  /**
+   * Called once the subject's first load, which reads the renderer's comparison modes before any check, has finished,
+   * with how long it took: one render on this machine, which a caller can size its time for the checks by.
+   */
+  onLoaded?: (durationMs: number) => void
 }
 
 /** Each built-in check's short title, as the Inspector and test reports name it. */

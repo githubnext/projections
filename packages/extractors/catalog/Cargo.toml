@@ -20,6 +20,7 @@ projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
 projections-extractor-ecto-schema = { path = "../ecto-schema" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }
 projections-extractor-github-actions-jobs = { path = "../github-actions-jobs" }
+projections-extractor-go-orm-schema = { path = "../go-orm-schema" }
 projections-extractor-github-agentic-workflows = { path = "../github-agentic-workflows" }
 projections-extractor-go-dependencies = { path = "../go-dependencies" }
 projections-extractor-go-public-api = { path = "../go-public-api" }

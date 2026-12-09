@@ -36,6 +36,11 @@ Extractions are stored in the same per-user cache directory under
 shared across every command, `serve --stdio`, and `mcp`. A cached extraction is
 reused when every part of its key matches:
 
+- the Projections build, by the version `projections --version` reports, so a
+  development build (`0.4.1-dev.32a7fdf`) shares no entry with the release
+  before it or with a build of another commit
+- the extractor's identity version (`provenance.extractor.version`), so an
+  extraction whose item IDs an extractor now writes differently is never reused
 - the definition digest
 - the examined revision's Git tree (either a commit's tree or the working tree's
   identity, described below)
@@ -43,15 +48,17 @@ reused when every part of its key matches:
   revision
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
-  Projections version, `PATH`, and the granted variables' values)
+  Projections build's version, `PATH`, and the granted variables' values)
 
-A `pure` extraction is keyed by the tree alone. Several cases are never cached:
-`observed` extractions, `stale` extractions, and toolchain extractions of the
-working tree (since they can depend on ignored files like installed dependencies
-or generated code that the Git tree doesn't capture). Whenever a cached
-extraction is reused, it is revalidated (schema, digest, and definition digest)
-and retains the provenance of the run that originally produced it, including its
-timestamp.
+A `pure` extraction is keyed by the tree alone, besides the build, extractor and
+definition. An entry that records another Projections version or extractor
+identity version is never served, whatever its key. Several cases are never
+cached: `observed` extractions, `stale` extractions, and toolchain extractions
+of the working tree (since they can depend on ignored files like installed
+dependencies or generated code that the Git tree doesn't capture). Whenever a
+cached extraction is reused, it is revalidated (schema, digest, and definition
+digest) and retains the provenance of the run that originally produced it,
+including its timestamp.
 
 To compute the working tree's identity without touching your index or refs, the
 CLI seeds a temporary index from your real one and writes the tree that

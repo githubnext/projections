@@ -6,7 +6,9 @@
 //! current, and the renderer passes the checks every renderer is held to, in
 //! the real host frame of a headless browser.
 
+mod budget;
 mod churn;
+mod constants;
 mod projection;
 mod render;
 mod renderer;
@@ -47,7 +49,8 @@ pub struct Options {
     /// the single projection, instead of extracting the working tree.
     pub from: Option<PathBuf>,
     /// The time the renderer checks may take on each scenario, and `--png` to paint; `None` for each one's default
-    /// ([`stage::checks_timeout`], [`crate::snapshot::paint_timeout`]), which grows with the document.
+    /// ([`budget::Budget`], [`crate::snapshot::paint_timeout`]): the checks by their first render's time, the picture by
+    /// the document's size.
     pub timeout: Option<Duration>,
     pub cancel: Arc<AtomicBool>,
     /// Write or rewrite comparator tests' snapshots.

@@ -443,6 +443,108 @@ fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() 
 }
 
 #[test]
+fn a_command_extractor_declares_its_own_code_as_sources() {
+    let repository = tempfile::tempdir().unwrap();
+    let init_command = |id: &str, command: Value| {
+        init(Options {
+            root: repository.path().to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(Extractor::Command(command)),
+            renderer: None,
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: None,
+            skills: crate::skill::install::Options {
+                skip: true,
+                ..Default::default()
+            },
+        })
+        .unwrap()
+        .definition
+        .unwrap()["extractor"]
+            .clone()
+    };
+    let status = std::process::Command::new("git")
+        .args(["init", "--quiet", "--template="])
+        .current_dir(repository.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    for file in [
+        "extract.mjs",
+        "extract",
+        "tools/flags.rb",
+        "tools/flags.sh",
+        "config/flags.yml",
+        "node_modules/.bin/tsx",
+        "tools/x.ts",
+    ] {
+        fs::create_dir_all(repository.path().join(file).parent().unwrap()).unwrap();
+        fs::write(repository.path().join(file), "").unwrap();
+    }
+    fs::write(repository.path().join(".gitignore"), "node_modules\n").unwrap();
+
+    // In the projection's own directory, written yet or not: the program, what else it names there and the directory.
+    assert_eq!(
+        init_command(
+            "flags",
+            json!(["ruby", ".github/projections/flags/extract.rb", "./.github/projections/flags/lib/"])
+        )["sources"],
+        json!([".github/projections/flags/extract.rb", ".github/projections/flags/lib"])
+    );
+    assert_eq!(
+        init_command("gen", json!(["go", "run", "./.github/projections/gen/"]))["sources"],
+        json!([".github/projections/gen"])
+    );
+    // A directory inside another declared one is left out: the other holds its files.
+    assert_eq!(
+        init_command(
+            "nested",
+            json!([
+                "ruby",
+                ".github/projections/nested/extract.rb",
+                ".github/projections/nested/lib/schema",
+                ".github/projections/nested/lib"
+            ])
+        )["sources"],
+        json!([".github/projections/nested/extract.rb", ".github/projections/nested/lib"])
+    );
+    // Elsewhere, the program only, found past an installed launcher the revision lacks: what it reads is the examined
+    // revision's.
+    for (id, command, program) in [
+        (
+            "tools",
+            json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]),
+            "tools/flags.rb",
+        ),
+        ("root", json!(["node", "extract.mjs", "config/flags.yml"]), "extract.mjs"),
+        ("bare", json!(["python3", "extract", "config/flags.yml"]), "extract"),
+        ("launcher", json!(["./node_modules/.bin/tsx", "tools/x.ts"]), "tools/x.ts"),
+    ] {
+        assert_eq!(init_command(id, command)["sources"], json!([program]), "{id}");
+    }
+    // A program that isn't there or isn't a plain path, or one a flag hides, declares nothing, and no later argument
+    // stands in for it; nor do shell code and a module name.
+    for (id, command) in [
+        ("missing", json!(["ruby", "tools/missing.rb", "config/flags.yml"])),
+        ("missing-script", json!(["./tools/missing.sh", "config/flags.yml"])),
+        ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
+        ("climbing-script", json!(["./tools/../tools/flags.sh", "config/flags.yml"])),
+        ("module", json!(["python3", "-m", "tools.extract", "config/flags.yml"])),
+        ("bare-module", json!(["python3", "-m", "extract", "config/flags.yml"])),
+        ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
+        (
+            "own-shell",
+            json!(["sh", "-c", ".github/projections/own-shell/extract.sh --strict"]),
+        ),
+        ("own-pipe", json!(["sh", "-c", ".github/projections/own-pipe/extract.sh|cat"])),
+    ] {
+        assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");
+    }
+}
+
+#[test]
 fn titles_and_renderer_names_derive_from_ids() {
     assert_eq!(title_for("service-map"), "Service map");
     assert_eq!(title_for("contracts-api"), "Contracts API");
@@ -455,7 +557,7 @@ fn titles_and_renderer_names_derive_from_ids() {
 fn templates_fill_every_placeholder() {
     let values = [("id", "x"), ("name", "x"), ("title", "X"), ("version", "0.0.0")];
     let placeholder = regex::Regex::new(r"\{\{[a-z_]+\}\}").unwrap();
-    for template in [EXTRACT_NODE, EXTRACT_PYTHON, EXTRACT_GO, COMPARATOR]
+    for template in [EXTRACT_NODE, EXTRACT_PYTHON, EXTRACT_GO, EXTRACT_SWIFT, COMPARATOR]
         .into_iter()
         .chain(RENDERER.iter().map(|(_, template)| *template))
     {

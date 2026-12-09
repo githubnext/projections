@@ -47,6 +47,13 @@
       "after": "fixtures/ecto-storefront-after.json"
     },
     {
+      "id": "go-orm-forge",
+      "title": "Go ORM: runner groups join a forge's xorm models",
+      "description": "A synthetic forge's xorm models (the shape of Gitea's) read by go-orm-schema from their struct tags: runner groups arrive with a composite unique owner and name, runners gain the group they belong to, and a TableName() method names the table that grants repositories a group. xorm declares no foreign keys, so the links come from <table>_id column names and are marked inferred.",
+      "before": "fixtures/go-orm-forge-before.json",
+      "after": "fixtures/go-orm-forge-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

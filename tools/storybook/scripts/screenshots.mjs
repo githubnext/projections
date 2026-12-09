@@ -14,6 +14,10 @@ const stories = {
   'default-controls': 'default-ui-comparison-explorer--renderer-controls',
   'default-components': 'default-ui-components--forms',
   'core-stage': 'core-projection-stage--side-by-side',
+  'kit-word-diff': 'renderer-kit-prose--word-diff',
+  'kit-lines': 'renderer-kit-prose--lines',
+  'kit-unpainted': 'renderer-kit-prose--unpainted',
+  'renderer-details': 'default-ui-building-blocks--renderer-details',
 }
 await mkdir(output, {recursive: true})
 const server = await startStorybookServer()

@@ -32,12 +32,24 @@ export const SweepChangeSchema = Type.Object({
   ),
 })
 
-/** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
+/**
+ * A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare, or `blocked`: a candidate
+ * with a need explore reports as unmet, not swept, its `needs` saying what (each message naming what meets it).
+ */
 export const SweepProjectionSchema = Type.Object({
   projection: Type.String(),
-  status: Type.Enum(['ready', 'trust', 'failed']),
+  status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
   requiresTrust: Type.Optional(Type.Boolean()),
   error: Type.Optional(Type.String()),
+  needs: Type.Optional(
+    Type.Array(
+      Type.Object({
+        kind: Type.String(),
+        message: Type.String(),
+        blocking: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
 })
 
 /** One projection on one change. */
@@ -92,6 +104,12 @@ export const SweepSchema = Type.Object({
   error: Nullable(Type.String()),
   changes: Type.Array(SweepChangeSchema),
   projections: Type.Array(SweepProjectionSchema),
+  notSwept: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), touched: Type.Integer({minimum: 0})}), {
+      description:
+        "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it.",
+    }),
+  ),
   cells: Type.Array(SweepCellSchema),
 })
 
@@ -192,6 +210,12 @@ export const ExploreResponseSchema = Type.Object({
     description: 'Whether this Inspector is an explore session (no projections yet), whose candidates every revision defines.',
   }),
   candidates: Type.Array(ExploreCandidateSchema),
+  notProposed: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), project: Type.String(), reason: Type.String()}), {
+      description:
+        'Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes.',
+    }),
+  ),
 })
 
 /** `POST /api/sweep` starting a sweep. */

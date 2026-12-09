@@ -23,7 +23,10 @@
       "properties": {
         "id": {"type": "string"},
         "title": {"type": "string"},
-        "status": {"enum": ["pass", "fail", "skip", "advice"]},
+        "status": {
+          "description": "`inconclusive` when the renderer document didn’t answer a measurement in time (a busy machine, say): it says nothing about the renderer.",
+          "enum": ["pass", "fail", "skip", "advice", "inconclusive"]
+        },
         "details": {"type": "array", "items": {"type": "string"}},
         "durationMs": {"type": "number", "minimum": 0}
       }

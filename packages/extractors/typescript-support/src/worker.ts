@@ -5,6 +5,8 @@ import {parseJson} from './json/parse.js'
 import {validateDefinition} from './json/definition.js'
 import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
+import {HELPER_OPTIONS_START} from './constants.js'
+import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
 import {ExtractorFailure} from './report.js'
@@ -125,6 +127,7 @@ async function main(): Promise<void> {
     input: request,
     files: request.repository.mode === 'materialized' ? await files(root) : await listed(root),
     toolchain,
+    only: onlyOption(process.argv.slice(HELPER_OPTIONS_START)),
   })
   // Decoding, normalization and hashing belong solely to the native CLI's Engine.
   // Application code an extractor loads may leave timers or sockets open; the

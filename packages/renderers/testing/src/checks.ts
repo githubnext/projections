@@ -9,3 +9,4 @@
 export {adviceChecks, checkTitles, checkDescriptions, allChecks} from './checks/catalog.js'
 export type {CheckDriver, CheckOptions} from './checks/catalog.js'
 export {declaredModes, runChecks} from './checks/runner.js'
+export {ProbeUnanswered} from './checks/support.js'

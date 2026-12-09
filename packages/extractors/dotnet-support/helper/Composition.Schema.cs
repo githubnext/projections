@@ -9,6 +9,28 @@ namespace Projections.Dotnet;
 /// <summary>The relational model graph (`efcore-schema`) of a DbContext or IModel.</summary>
 internal static partial class Composition
 {
+    /// <summary>
+    /// A relational-model member that EF Core added after EF Core 6, the oldest version `efcore-schema` supports.
+    /// On an older EF Core the member doesn't exist, and the schema reads it as null.
+    /// </summary>
+    /// <param name="Interface">The EF Core metadata interface that declares the member.</param>
+    /// <param name="Property">The member's name.</param>
+    /// <param name="AddedIn">The EF Core major version that added it.</param>
+    private sealed record LaterMember(string Interface, string Property, int AddedIn);
+
+    /// <summary>
+    /// `ITableIndex.IsDescending` (EF Core 7): each index column's sort order, or null when every column is
+    /// ascending. EF Core 6 indexes are always ascending, so its absence means the same null EF Core 7 reports.
+    /// </summary>
+    private static readonly LaterMember IndexDescending = new(Metadata + "ITableIndex", "IsDescending", 7);
+
+    /// <summary>
+    /// Compatibility rule: a member newer than the application's EF Core reads as null, its value on every version
+    /// that predates it, instead of failing the whole schema. Where the member exists its value is read unchanged.
+    /// </summary>
+    private static object? Read(object target, LaterMember member) =>
+        Get(target, member.Interface, member.Property, required: false);
+
     /// <summary>The design-time model of a DbContext, or a supplied IModel.</summary>
     private static object Model(object value)
     {
@@ -95,7 +117,7 @@ internal static partial class Composition
                     ["columns"] = columns,
                     ["unique"] = Get(index, Metadata + "ITableIndex", "IsUnique"),
                     ["filter"] = Get(index, Metadata + "ITableIndex", "Filter"),
-                    ["descending"] = Get(index, Metadata + "ITableIndex", "IsDescending"),
+                    ["descending"] = Read(index, IndexDescending),
                 });
                 graph.Link("index", id, indexId);
                 foreach (var column in columns) graph.Link("index-column", indexId, ColumnId(table, column));

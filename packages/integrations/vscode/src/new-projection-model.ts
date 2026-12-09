@@ -181,7 +181,7 @@ export const customItems: readonly CustomItem[] = [
 export const writesExtractor = (parts: CustomParts) => parts === 'extractor' || parts === 'extractor-renderer'
 
 /** A starter extractor's language: `projections init --language`, or undefined for the repository's toolchain. */
-export type Language = 'node' | 'python' | 'go'
+export type Language = 'node' | 'python' | 'go' | 'swift'
 
 export interface LanguageItem {
   language: Language | undefined
@@ -197,13 +197,14 @@ export function languageItems(detect: boolean): LanguageItem[] {
           {
             language: undefined,
             label: "This repository's toolchain",
-            detail: 'Node.js, Python or Go, from package.json, pyproject.toml, go.mod and the like',
+            detail: 'Node.js, Python, Go or Swift, from package.json, pyproject.toml, go.mod, Package.swift and the like',
           },
         ]
       : []),
     {language: 'node', label: 'Node.js', detail: 'An ES module: extract.mjs'},
     {language: 'python', label: 'Python', detail: 'A Python 3 script: extract.py'},
     {language: 'go', label: 'Go', detail: 'A Go program run with go run: extract.go'},
+    {language: 'swift', label: 'Swift', detail: 'A Swift script run with swift: extract.swift'},
   ]
 }
 

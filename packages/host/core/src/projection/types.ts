@@ -3,6 +3,7 @@ import type {
   AnnotationMark,
   ColorMode,
   ControlValue,
+  DetailsSection,
   FilterPayload,
   RendererLegend,
   InitPayload,
@@ -367,6 +368,12 @@ export interface ProjectionController {
   controlValues: Readonly<Record<string, ControlValue>>
   /** The renderer's legend (from the after pane in two-pane modes), for the host to draw once. */
   legend: RendererLegend | undefined
+  /**
+   * The renderer's own details of the selected item (its `details`, from the after pane in two-pane modes), which the
+   * host's details show instead of the item's raw data; `undefined` when it has none for the selection
+   * (`selectionDetails`).
+   */
+  rendererDetails: DetailsSection[] | undefined
 
   /** Moves the slider to a position (0–1) and pauses. */
   seek: (position: number) => void

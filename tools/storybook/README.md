@@ -33,6 +33,7 @@ files reload live.
 | Default UI / Renderers | Every renderer bundle on its scenarios; the `scenario` control offers the package's others |
 | Default UI / Building blocks, Components | `TableView`, `TextView`, `DetailCard` (in the custom toolbar composition), `ComparisonModeControl`, `RendererControls`, and the scoped shadcn components |
 | Default UI / Icons, VS Code UI / Icons | Every SDK icon by meaning, badges then the others, drawn by the renderer kit at 14 to 64px, in a card's status and the summary bar, in the host's real themes; **In the renderers** shows them beside the renderers' own words |
+| Renderer kit / … | The renderer kit's components as a renderer frame draws them, in the default theme light and dark: in the diff and in each held pane of side by side (`src/kit-panels.tsx`); the kit's stylesheet is in the page only while one is shown |
 | Core / Projection stage | `useProjection` and `ProjectionStage` with a host's own plain controls |
 | Core / Custom host | A whole custom UI on the core alone, with plain elements and no UI package: the view model (`useViewChoice`, `viewControls`, `scopeChoice`), playback (`playButton`, the Space shortcut), roving choice, a table of `visibleRows` and the summary's filter toggles |
 | Harness / … | The pages the host's browser suites drive, on synthetic data with known IDs and query parameters (see their READMEs) |
@@ -49,6 +50,9 @@ stories open at the phone size.
 - Use a scenario key (`<renderer package>/<scenario id>`) rather than inline
   data; add a scenario to a renderer's `scenarios.json` when none shows what you
   need. `src/fixtures.ts` turns it into saved extractions or a view subject.
+- A renderer kit component gets a story in `stories/kit/`, drawn with
+  `KitPanels` (`src/kit-panels.tsx`): in the diff and each held pane, light and
+  dark.
 - Name stories in the story object (`name: '…'`), where Storybook's indexer
   reads them.
 - The icon stories show whatever the SDK's `iconNames` and `badgeIconNames`

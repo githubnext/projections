@@ -40,6 +40,7 @@ mod paint;
 mod raster;
 mod readiness;
 mod recording;
+mod reuse;
 mod settings;
 mod subjects;
 mod width;

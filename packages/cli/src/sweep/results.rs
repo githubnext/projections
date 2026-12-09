@@ -34,9 +34,10 @@ pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 const FORMAT: &str = "projections.sweep-results";
 
-/// The version of the CLI that keeps and reuses results.
+/// The version of the CLI that keeps and reuses results: the one it reports, so a development build (which names its
+/// commit) never reuses another build's.
 pub fn cli_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    crate::VERSION
 }
 
 /// A sweep's kept results.

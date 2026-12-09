@@ -3,12 +3,7 @@
 import type {RendererClient} from '../client.js'
 import type {AnchorRect} from '../protocol.js'
 import {sameRect} from './geometry.js'
-
-/** Most annotated items whose anchors are reported, among those visible. */
-const annotatedAnchorLimit = 200
-/** Sustained and burst rate of anchors for annotated items, within the host's message budget. */
-const annotatedAnchorRate = 40
-const annotatedAnchorBurst = 80
+import {annotatedAnchorLimit, annotatedAnchorRate, annotatedAnchorBurst} from '../constants.js'
 
 export interface AnchorReport {
   /** The selected and hovered items, reported whenever they move. */

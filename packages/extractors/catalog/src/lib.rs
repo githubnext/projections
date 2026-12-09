@@ -40,6 +40,15 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
+/// How long `go-public-api` may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
+/// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
+/// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
+pub const GO_PUBLIC_API_TIMEOUT_MS: u64 = 600_000;
+
+/// How long `nuget-dependencies` may run by default: about 1.5× a cold restore of a large solution on a 2-vCPU runner
+/// sharing it with other work (jellyfin: 179 s alone, so it timed out at 180 s beside a sweep).
+pub const NUGET_DEPENDENCIES_TIMEOUT_MS: u64 = 420_000;
+
 /// One registered built-in extractor.
 pub struct Extractor {
     pub id: &'static str,
@@ -74,18 +83,20 @@ macro_rules! registry {
 
 // Default timeouts: extractors that read files get `STATIC_TIMEOUT_MS`. Those that run a toolchain (a compiler, a
 // build, a package manager or a cloud CLI) get three to five minutes, enough for a first run on a cold cache that
-// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans.
+// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans. A
+// default is sized for a cold cache on a 2-vCPU machine, the usual first run: one a trial shows timing out cold is
+// raised to about 1.5× its slowest cold run, as `GO_PUBLIC_API_TIMEOUT_MS` and `NUGET_DEPENDENCIES_TIMEOUT_MS` were.
 registry!(
     projections_extractor_workspace_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_repository_map => STATIC_TIMEOUT_MS,
     projections_extractor_typescript_public_api => 180_000,
     projections_extractor_rust_public_api => 300_000,
-    projections_extractor_go_public_api => 240_000,
+    projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_cargo_dependencies => 180_000,
     projections_extractor_swift_package_dependencies => 180_000,
     projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
-    projections_extractor_nuget_dependencies => 180_000,
+    projections_extractor_nuget_dependencies => NUGET_DEPENDENCIES_TIMEOUT_MS,
     projections_extractor_python_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_bundler_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_go_dependencies => STATIC_TIMEOUT_MS,
@@ -112,6 +123,7 @@ registry!(
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
     projections_extractor_ecto_schema => STATIC_TIMEOUT_MS,
     projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
@@ -120,7 +132,7 @@ registry!(
 
 /// The data attributes that hold only versions, by built-in extractor: written into its template as
 /// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
-/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+/// action bump, or a release's version constant) from one that changed what the projection shows. Extractors not listed are never version-only.
 pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A package's version, and a declaration's range and the version it resolved to.
     ("workspace-dependencies", &["version", "resolved"]),
@@ -139,6 +151,14 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("go-dependencies", &["version", "replace", "go", "toolchain"]),
     ("mix-dependencies", &["version", "revision"]),
     ("python-dependencies", &["version", "resolved"]),
+    // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
+    // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
+    // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
+    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    ("go-public-api", &["value"]),
+    ("rust-public-api", &["value"]),
+    ("dotnet-public-api", &["value"]),
+    ("typescript-public-api", &["value"]),
 ];
 
 fn template(descriptor: &Descriptor) -> Value {
@@ -228,6 +248,61 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
     matches!(id, "typescript-public-api" | "nestjs-di")
+}
+
+/// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ecosystem {
+    JavaScript,
+    Python,
+    Ruby,
+    Php,
+    DotNet,
+    Rust,
+    Go,
+}
+
+/// Whose installed packages an extractor's run may read: any ecosystem's (a command it runs could read anything), or
+/// only these ecosystems'. What a revision's lockfile of another ecosystem pins can't change what it reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Packages {
+    Any,
+    Of(&'static [Ecosystem]),
+}
+
+/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and `swift-package-dependencies`
+/// when it runs `swift package dump-package`), and whose packages their runs may read. Every other built-in reads only
+/// files, so no installed package. A test keeps every `checkout` built-in listed.
+const PACKAGES: &[(&str, Packages)] = &[
+    ("azure-what-if", Packages::Of(&[])),
+    ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
+    ("command-output", Packages::Any),
+    ("django-schema", Packages::Of(&[Ecosystem::Python])),
+    ("dotnet-di", Packages::Of(&[Ecosystem::DotNet])),
+    ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
+    ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
+    ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
+    ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
+    // An indexer for any language, which may read that language's installed packages.
+    ("scip-file-references", Packages::Any),
+    ("spring-di", Packages::Of(&[])),
+    ("swift-package-dependencies", Packages::Of(&[])),
+    ("swift-public-api", Packages::Of(&[])),
+    ("terraform-infrastructure", Packages::Of(&[])),
+    ("tetragon-policies", Packages::Of(&[])),
+    ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
+];
+
+/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
+/// reads only files, and any for an ID no built-in has.
+pub fn packages(id: &str) -> Packages {
+    match PACKAGES.iter().find(|(listed, _)| *listed == id) {
+        Some((_, packages)) => *packages,
+        None if find(id).is_some() => Packages::Of(&[]),
+        None => Packages::Any,
+    }
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -347,6 +422,12 @@ pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
 }
 
+/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
+/// proposes that extractor only where a file does.
+pub fn registers_go_orm_models(source: &str) -> bool {
+    projections_extractor_go_orm_schema::registers_models(source)
+}
+
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
 /// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
 pub fn declares_aspire_app_host(source: &str) -> bool {
@@ -409,6 +490,23 @@ mod tests {
     }
 
     #[test]
+    fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
+        for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
+            let checkout = (extractor.descriptor)().access == projections_extractor_sdk::Access::Checkout;
+            assert!(
+                !checkout || PACKAGES.iter().any(|(listed, _)| listed == id),
+                "{id} is missing from PACKAGES"
+            );
+        }
+        for (id, _) in PACKAGES {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+        }
+        assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
+        assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
+        assert_eq!(packages("no-such-extractor"), Packages::Any);
+    }
+
+    #[test]
     fn identity_versions_name_registered_extractors() {
         for (id, version) in IDENTITY_VERSIONS {
             assert!(IDS.contains(id), "{id} is no built-in extractor");
@@ -428,7 +526,12 @@ mod tests {
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {
-                assert!((180_000..=300_000).contains(&extractor.timeout_ms), "{id}");
+                // Minutes: three to five, or what a cold run on a small machine was seen to need.
+                assert!(
+                    (180_000..=300_000).contains(&extractor.timeout_ms)
+                        || [GO_PUBLIC_API_TIMEOUT_MS, NUGET_DEPENDENCIES_TIMEOUT_MS].contains(&extractor.timeout_ms),
+                    "{id}"
+                );
             }
             // A proposal relies on the default rather than writing a shorter timeout of its own.
             if let Some(timeout) = descriptor

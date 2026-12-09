@@ -22,10 +22,13 @@ When you run `projections explore` in a repository whose root `Cargo.toml` is a
 package, it proposes one projection for that package. When the root is a virtual
 workspace manifest (or the crates live in subdirectories), `cargo rustdoc` needs
 a package to document, so explore proposes one projection per library crate
-instead, with `inputs.package` set to the crate's name. It proposes the eight
-crates that the most other crates depend on, because each runs `cargo rustdoc`
-on every revision a sweep tries. To document another crate, adopt one of them
-and change its `inputs.package`.
+instead, with `inputs.package` set to the crate's name. It proposes every
+library crate, those the most other crates depend on first; `explore --sweep`
+then extracts only the 5 whose files the window's changes touched most, and
+lists the rest as not swept, so proposing them costs nothing. Past 50 crates (a
+safety cap for very large workspaces), explore lists the rest under
+`notProposed`, each with the reason: to document one, adopt another crate's
+projection and change its `inputs.package`.
 
 Each proposal documents its crate the way docs.rs does. When the crate's
 `Cargo.toml` has a `[package.metadata.docs.rs]` table, explore copies its
@@ -242,6 +245,11 @@ for the complete rule list.
   "id": "rust-public-api",
   "inputs": {
     "toolchain": "nightly"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
   },
   "renderer": "api",
   "title": "Rust public API"

@@ -19,3 +19,10 @@ pub const NOISY_FROM: Share = Share { parts: 4, of: 5 };
 
 /// A projection that changes on this share of changes or fewer singles out the structural ones: a quarter.
 pub const RARE_UP_TO: Share = Share { parts: 1, of: 4 };
+
+/// Go's `go/constant` shows a string constant (quoted) of more than this many runes shortened, as signatures do
+/// (`Value.String`): its first runes, then [`GO_SHORTENED`], this many in all. See `super::versions::restated`.
+pub const GO_SHOWN_RUNES: usize = 72;
+
+/// What ends a string constant Go shows shortened (see [`GO_SHOWN_RUNES`]).
+pub const GO_SHORTENED: &str = "...";

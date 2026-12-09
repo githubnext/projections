@@ -292,3 +292,24 @@ test('structural rules: violating items are marked and counted as a filter, and 
   expect(box.overflow).toBe('auto')
   expect(box.maxHeight).not.toBe('none')
 })
+
+test('structural rules: the panel shows each item a violation names, opening its details every time', async ({page}) => {
+  await page.goto(story('default-ui-projection-view--structural-rules'))
+  const rules = bar(page).getByRole('button', {name: 'Structural rules', exact: true})
+  const panel = page.getByRole('dialog', {name: 'Structural rules'})
+  const card = page.locator('[data-detail-card]')
+  const show = async () => {
+    await rules.click()
+    const item = panel.locator('[data-violation-item]').first()
+    const name = (await item.getAttribute('aria-label'))?.replace(/^Show /u, '') ?? ''
+    await item.click()
+    await expect(panel).toHaveCount(0)
+    await expect(card.locator('[data-detail-card-title]')).toHaveText(name)
+    await expect(card.locator('.ph-details-rules')).toContainText('Structural rules it breaks')
+  }
+  await show()
+  await card.getByRole('button', {name: 'Close details'}).click()
+  await expect(card).toHaveCount(0)
+  // The same item again, still selected: its details open again.
+  await show()
+})

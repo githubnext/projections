@@ -1487,6 +1487,22 @@ test('badges at one corner of one item sit side by side, kept inside a clipped i
   assert.deepEqual([first.left, second.left], [704, 728])
 })
 
+test("an annotation badge's point is measured however small it gets as a renderer zooms out, unless clipped away", async () => {
+  const {visibleMark, visibleRect} = await import('../dist/interactions/geometry.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const mark = (left, top, size, laidOut = true) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => (laidOut ? [{}] : []),
+    getBoundingClientRect: () => ({left, top, right: left + size, bottom: top + size, width: size, height: size}),
+  })
+  // A 2px point at a quarter scale is half a pixel: too small for an item, still where the badge goes.
+  assert.equal(visibleRect(view, mark(100, 200, 0.5)), null)
+  assert.deepEqual(visibleMark(view, mark(100, 200, 0.5)), {x: 100, y: 200, width: 0.5, height: 0.5})
+  assert.equal(visibleMark(view, mark(900, 200, 0.5)), null)
+  assert.equal(visibleMark(view, mark(100, 200, 0.5, false)), null)
+})
+
 test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {
   const {markSelectable} = await import('../dist/client/dataset.js')
   const attributes = new Map()

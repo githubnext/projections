@@ -352,6 +352,8 @@ export interface ProjectionController {
   /** The selected row with the targets it presents, and the specific target when one was chosen. */
   selection: ProjectionSelection | null
   hoveredId: string | null
+  /** How many times the selection's details were asked for (`revealDetails`): a detail card follows it to open again. */
+  detailsRequests: number
   /** Annotation markers per presented row, as renderers receive them. */
   annotationMarks: readonly AnnotationMark[]
   /** The annotations on a presented row. */
@@ -429,6 +431,11 @@ export interface ProjectionController {
   resolveTarget: (target: ProjectionTarget) => TargetResolution
   /** Selects a row and reports that its annotation marker was activated. */
   activateAnnotation: (rowId: string) => void
+  /**
+   * Asks for the selection's details, as activating its marker does: a detail card closed on the same selection opens
+   * again. Nothing, where the view isn't selectable.
+   */
+  revealDetails: () => void
   /**
    * Where a row (default: the selection) is drawn, in host viewport
    * coordinates, or `null` when it isn't visible or the renderer doesn't

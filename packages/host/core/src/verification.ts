@@ -9,9 +9,9 @@ import {
   type VerificationResult,
   type VerificationViolation,
 } from '@githubnext/projections-schemas'
-import {rowTitle, type Row, type ViewSubject} from './model.js'
+import {entityRowLabels, rowTitle, type Row, type ViewSubject} from './model.js'
 import type {SummaryFilter} from './summary.js'
-import {resolveTarget, rowTargets, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
+import {rowTargets, targetResolver, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
 
 /** One violation of one rule, as the host shows it. */
 export interface RuleViolation {
@@ -274,23 +274,26 @@ export interface ViolationItem {
 }
 
 /**
- * The items a violation names that the view presents, each once, to show from the verification panel: its entities,
- * else its relationships, each named by `rowTitle`.
+ * The items each violation names that the view presents, each once, to show from the verification panel: its
+ * entities, else its relationships, each named by `rowTitle`. The indexes are built once, for every violation listed.
  */
-export function violationItems(violation: RuleViolation, subject: ViewSubject, rows: readonly Row[]): ViolationItem[] {
-  const {entities, relationships} = violation.evidence
-  const named: ProjectionTarget[] = entities.length
-    ? entities.map(id => ({kind: 'entity', id, side: 'after'}))
-    : relationships.map(id => ({kind: 'relationship', id, side: 'after'}))
+export function violationItemsOf(subject: ViewSubject, rows: readonly Row[]): (violation: RuleViolation) => ViolationItem[] {
+  const resolve = targetResolver(subject, rows)
   const rowById = new Map(rows.map(row => [row.id, row]))
-  const items = new Map<string, ViolationItem>()
-  for (const target of named) {
-    const resolution = resolveTarget(subject, rows, target)
-    const row = resolution.status === 'present' ? rowById.get(resolution.rowId) : undefined
-    if (!row || items.has(row.id)) continue
-    items.set(row.id, {target, rowId: row.id, label: rowTitle(row, rows)})
+  const entityLabel = entityRowLabels(rows)
+  return violation => {
+    const {entities, relationships} = violation.evidence
+    const named: ProjectionTarget[] = entities.length
+      ? entities.map(id => ({kind: 'entity', id, side: 'after'}))
+      : relationships.map(id => ({kind: 'relationship', id, side: 'after'}))
+    const items = new Map<string, ViolationItem>()
+    for (const target of named) {
+      const resolution = resolve(target)
+      const row = resolution.status === 'present' ? rowById.get(resolution.rowId) : undefined
+      if (row && !items.has(row.id)) items.set(row.id, {target, rowId: row.id, label: rowTitle(row, entityLabel)})
+    }
+    return [...items.values()]
   }
-  return [...items.values()]
 }
 
 /** The summary bar's violations filter: only the items an unexcepted violation names (`resolveSummaryFilter`). */

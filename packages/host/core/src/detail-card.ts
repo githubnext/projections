@@ -45,7 +45,8 @@ export interface DetailCard {
  * containers narrower than `sheetBelow` is a bottom sheet. Opening never moves focus, except after a selection made
  * with the keyboard in the container (or from the card), when the card's title (`[data-detail-card-title]`) takes
  * it. Escape in the container, the close action or a pointer press outside the card (in the container, or outside
- * `view`) closes it; the selection stays, and any new selection opens it again. Closing returns focus to where it was before the card (or the renderer frame).
+ * `view`) closes it; the selection stays, and any new selection, or a request for its details
+ * (`ProjectionController.revealDetails`), opens it again. Closing returns focus to where it was before the card (or the renderer frame).
  */
 export function useDetailCard(
   projection: ProjectionController,
@@ -53,7 +54,8 @@ export function useDetailCard(
 ): DetailCard {
   const selected = enabled ? (projection.selectedRow ?? null) : null
   const target = projection.selection?.target
-  const key = selected ? `${selected.id}\u0000${target ? encodeTarget(target) : ''}` : null
+  // A new selection, or a request for its details (`revealDetails`), opens a card closed on the last one.
+  const key = selected ? `${selected.id}\u0000${target ? encodeTarget(target) : ''}\u0000${projection.detailsRequests}` : null
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [seen, setSeen] = useState(key)
   if (seen !== key) {

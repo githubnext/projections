@@ -2,7 +2,7 @@
 // where annotated items are visible.
 import type {AnchorRect} from '../protocol.js'
 import {annotatedAttribute, annotationAtAttribute, filteredAttribute, hoveredAttribute, toggle} from './attributes.js'
-import {visibleRect} from './geometry.js'
+import {visibleMark, visibleRect} from './geometry.js'
 import {elementsPresenting, entityIds} from '../entity-aliases.js'
 
 /** The entity elements in `root`: those with `attribute`, the selection ID, apart from any `excluded` (badges). */
@@ -98,7 +98,7 @@ export function annotatedRects(
       if (!rect) continue
       anchors.set(id, rect)
       const at = annotationAnchorOf(element, attribute)
-      const badge = at === element ? rect : visibleRect(view, at, clips)
+      const badge = at === element ? rect : visibleMark(view, at, clips)
       if (badge) badges.set(id, badge)
     }
   }

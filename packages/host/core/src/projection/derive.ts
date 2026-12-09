@@ -281,8 +281,13 @@ export function createDerive(primitives: ProjectionPrimitives) {
       request('selectedId', id)
     }
     const resolve = (target: ProjectionTarget) => resolveTarget(subject, rows, target)
+    // Asks for the selection's details, which open again though the selection is the same (`useDetailCard`).
+    const revealDetails = () => {
+      if (selectable) interact({type: 'revealed'})
+    }
     const activateAnnotation = (rowId: string) => {
       selectRow(rowId)
+      revealDetails()
       // A marker only the verification drew selects its row, whose details list the rules it breaks; it isn't the embedder's.
       if (verified.byRow.has(rowId) && !placed.byRow.has(rowId)) return
       const row = rows.find(candidate => candidate.id === rowId)
@@ -346,6 +351,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       selectedId,
       selection,
       hoveredId: selectable ? interaction.hoveredId : null,
+      detailsRequests: interaction.reveals,
       annotationMarks,
       annotationsFor: rowId => placed.byRow.get(rowId) ?? [],
       unplacedAnnotations: placed.unplaced,
@@ -392,6 +398,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       },
       resolveTarget: resolve,
       activateAnnotation,
+      revealDetails,
       anchorFor: (rowId, side) =>
         anchorOf(interaction.anchors, primitives.frames, selection, rowId === undefined ? selectedId : rowId, side),
       hover: id => {

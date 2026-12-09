@@ -1,9 +1,9 @@
-import {useId, useState} from 'react'
+import {useId, useMemo, useState} from 'react'
 import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ProjectionController} from '../projection.js'
-import {rowTitle, type Row} from '../model.js'
+import {entityRowLabels, rowTitle, type Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
 import {
   enforcementWords,
@@ -11,7 +11,7 @@ import {
   verificationPasses,
   verificationSentence,
   verificationStatus,
-  violationItems,
+  violationItemsOf,
   violationsFilter,
   violationsText,
   type ExceptionProblem,
@@ -111,7 +111,7 @@ export function RuleViolations({projection: p, row, className}: {projection: Pro
       <h4 id={id} className={subheading}>
         Structural rules it breaks
       </h4>
-      <ViolationList violations={violations} label={`Rules ${rowTitle(row, p.rows)} breaks`} />
+      <ViolationList violations={violations} label={`Rules ${rowTitle(row, entityRowLabels(p.rows))} breaks`} />
     </section>
   )
 }
@@ -227,6 +227,8 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
   )
 }
 
+const noItems = (): ViolationItem[] => []
+
 /** Whether the figure shows the violations toggle: with violating items, or while its filter is on. */
 function figureShown(p: ProjectionController) {
   const pressed = sameSummaryFilter(p.summaryFilter, violationsFilter)
@@ -252,16 +254,20 @@ export function verificationFitKey(p: ProjectionController): string {
  */
 export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
   const [open, setOpen] = useState(false)
+  // The panel's items, indexed once while it is open (`violationItemsOf`).
+  const items = useMemo(() => (open ? violationItemsOf(p.subject, p.rows) : noItems), [open, p.subject, p.rows])
   const v = p.verification
   if (!v) return null
   const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
-  // Showing an item from the panel selects it, which opens its details, and closes the panel so they aren't covered.
+  // Showing an item from the panel selects it and opens its details, even if closed on it before, and closes the panel
+  // so they aren't covered.
   const showing: ViolationShowing = {
-    items: violation => violationItems(violation, p.subject, p.rows),
+    items,
     onShow: item => {
       setOpen(false)
       p.selectTarget(item.target)
+      p.revealDetails()
     },
   }
   return (

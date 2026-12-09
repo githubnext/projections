@@ -147,17 +147,24 @@ export function subjectRows(subject: ViewSubject): Row[] {
   return [...changes, ...unchanged]
 }
 
+/** The labels of the entities that rows present, by entity ID on either side, for `rowTitle`; built once for many. */
+export function entityRowLabels(rows: readonly Row[]): (id: string) => string | undefined {
+  const labels = new Map<string, string>()
+  for (const row of rows) {
+    if (row.collection !== 'entities') continue
+    for (const id of [...row.after, ...row.before]) if (!labels.has(id)) labels.set(id, row.label)
+  }
+  return id => labels.get(id)
+}
+
 /**
  * A row's name where it stands alone, as a heading or a button: its label, except for a relationship whose label the
  * extraction gave (a version range, say), which doesn't say what it joins: then the label its endpoints make
- * (`relationshipLabel`), then that label ("web → ui: ^1.2.0"). Endpoints the rows don't present show their IDs.
+ * (`relationshipLabel`, with `entityLabel` from `entityRowLabels`), then that label ("web → ui: ^1.2.0").
  */
-export function rowTitle(row: Row, rows: readonly Row[]): string {
+export function rowTitle(row: Row, entityLabel: (id: string) => string | undefined): string {
   if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
-  const endpoint = (id: string) =>
-    rows.find(candidate => candidate.collection === 'entities' && (candidate.after.includes(id) || candidate.before.includes(id)))?.label ??
-    id
-  return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, endpoint)}: ${row.label}`
+  return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, entityLabel)}: ${row.label}`
 }
 
 const statusWords: Record<ChangeStatus, string> = {added: 'Added', removed: 'Removed', modified: 'Modified', unchanged: 'Unchanged'}

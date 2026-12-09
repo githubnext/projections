@@ -1,7 +1,7 @@
 import {useId} from 'react'
 import {X} from 'lucide-react'
 import {rowDetails} from '../details.js'
-import {rowTitle} from '../model.js'
+import {entityRowLabels, rowTitle} from '../model.js'
 import {useDetailCard} from '../detail-card.js'
 import {AnnotationMarker} from './annotations.js'
 import {Button} from './components/button.js'
@@ -39,7 +39,7 @@ export function DetailCard({
   const sheet = placement?.sheet ?? false
   const own = p.rendererDetails
   const titleId = `${id}-title`
-  const title = rowTitle(row, p.rows)
+  const title = rowTitle(row, entityRowLabels(p.rows))
   return (
     <aside
       ref={ref}

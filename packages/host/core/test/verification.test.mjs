@@ -5,6 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
+  entityRowLabels,
   rowTitle,
   rowViolations,
   subjectRows,
@@ -13,7 +14,7 @@ import {
   verificationSentence,
   verificationStatus,
   verificationView,
-  violationItems,
+  violationItemsOf,
   violationsFilter,
 } from '../dist/index.js'
 import {RawDetails, SummaryBar, VerificationPanel, ViolationList} from '../dist/ui/index.js'
@@ -206,7 +207,7 @@ test('the panel lists every violation of an item, each offering the items it nam
   const rows = subjectRows(subject)
   const [ui] = view.itemViolations
   assert.deepEqual(
-    violationItems(ui, subject, rows).map(item => [item.rowId, item.label]),
+    violationItemsOf(subject, rows)(ui).map(item => [item.rowId, item.label]),
     [
       ['ui', 'ui'],
       ['db', 'db'],
@@ -220,13 +221,13 @@ test('the panel lists every violation of an item, each offering the items it nam
   const rangedRows = subjectRows(ranged)
   const edge = {...ui, evidence: evidence([], ['ui->db'])}
   assert.deepEqual(
-    violationItems(edge, ranged, rangedRows).map(item => [item.target, item.label]),
+    violationItemsOf(ranged, rangedRows)(edge).map(item => [item.target, item.label]),
     [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on): ^1.2.0']],
   )
   assert.equal(
     rowTitle(
       rows.find(row => row.id === 'ui->db'),
-      rows,
+      entityRowLabels(rows),
     ),
     'ui → db (depends-on)',
   )
@@ -234,7 +235,7 @@ test('the panel lists every violation of an item, each offering the items it nam
   const panel = renderToStaticMarkup(
     createElement(VerificationPanel, {
       verification: view,
-      showing: {items: violation => violationItems(violation, subject, rows), onShow: item => selected.push(item)},
+      showing: {items: violationItemsOf(subject, rows), onShow: item => selected.push(item)},
     }),
   )
   assert.match(panel, /Violations.*data-rule="ui-never-uses-db".*aria-label="Show ui".*aria-label="Show db"/u)

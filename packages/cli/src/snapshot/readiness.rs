@@ -82,6 +82,29 @@ impl fmt::Display for Unready {
 
 impl std::error::Error for Unready {}
 
+/// A page that reported a failure (`Readiness::Failed`), with its message: the capture fails, saving nothing, whenever
+/// it is read, even out of time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PageFailed(pub String);
+
+impl fmt::Display for PageFailed {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for PageFailed {}
+
+/// `error`, from a capture whose deadline has passed (`past`, and not cancelled), as the capture out of time it is
+/// (`unready`): a browser call that ran out of time after the page was ready says no more than that. A page's failure,
+/// and a capture already `Unready`, stay as they are, as does any error before the deadline.
+pub(super) fn out_of_time(error: anyhow::Error, past: bool, unready: impl FnOnce() -> Unready) -> anyhow::Error {
+    if !past || error.downcast_ref::<PageFailed>().is_some() || error.downcast_ref::<Unready>().is_some() {
+        return error;
+    }
+    unready().into()
+}
+
 /// Why a capture of a page `width` by `height` CSS px wasn't ready within `timeout`, from the page's last `mark`.
 pub(super) fn unready(mark: &Mark, width: u32, height: u32, timeout: Duration) -> Unready {
     let seconds = timeout.as_secs();
@@ -166,6 +189,18 @@ mod tests {
             "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px: its renderer last painted its \
              frame at 1276x767 px, and the frame is 1276x4063 px, so nothing was saved"
         );
+    }
+
+    /// Past its deadline, a capture's browser timeout is the capture out of time; a page's failure stays a failure, and
+    /// an error before the deadline stays as it was.
+    #[test]
+    fn only_a_capture_past_its_deadline_is_out_of_time() {
+        let late = || unready(&mark("", ""), 1280, 4096, Duration::from_secs(60));
+        let timed_out = || anyhow::anyhow!("The browser did not answer Page.captureScreenshot in time");
+        assert!(out_of_time(timed_out(), true, late).downcast_ref::<Unready>().is_some());
+        assert!(out_of_time(timed_out(), false, late).downcast_ref::<Unready>().is_none());
+        let failed = out_of_time(PageFailed("The Graph renderer stopped".to_owned()).into(), true, late);
+        assert_eq!(failed.to_string(), "The Graph renderer stopped");
     }
 
     /// An image saved out of time says what it shows, and what may let it finish.

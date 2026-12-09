@@ -43,3 +43,15 @@ export const listPairComparisons = 4000
  * most about half of it.
  */
 export const routePolishSamples = 300_000_000
+
+/** Sample spacing, in layout units, of the routes `separateBundles` counts crossings of. */
+export const bundleSampleSpacing = 8
+
+/** How near, in layout units, a crossing of bundled routes may come to a point they share before it counts. */
+export const bundleCrossingRadius = 6
+
+/** The cell, in layout units, crossings of bundled routes are counted in: crossings this close are one place. */
+export const bundleCrossingCell = 4
+
+/** How many crossings elsewhere one crossing of routes into or out of one card outweighs when bundles are ordered. */
+export const convergingCrossingWeight = 1000

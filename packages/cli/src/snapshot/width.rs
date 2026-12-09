@@ -602,7 +602,6 @@ pub(super) fn fit<T>(
         if !again {
             return Ok((captured, warning.or(drawn).into_iter().collect()));
         }
-        drawn = warning;
         hugging::resize(browser, session, options, deadline)?;
         captured = match capture(browser, session, options) {
             Ok(wider) => wider,
@@ -610,9 +609,11 @@ pub(super) fn fit<T>(
                 let Some(kept) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::kept) else {
                     return Err(error);
                 };
+                // The image kept is the one before, with its own warning, not the one the wider capture would have had.
                 return Ok((captured, drawn.into_iter().chain([kept]).collect()));
             }
         };
+        drawn = warning;
     }
     unreachable!("the last widening doesn't capture again")
 }

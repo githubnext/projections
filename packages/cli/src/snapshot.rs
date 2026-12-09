@@ -503,17 +503,7 @@ fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Re
     let height = options.height;
     let first = match capture_card(browser, session, options) {
         Ok(first) => first,
-        Err(error) => {
-            let Some(warning) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::best_effort) else {
-                return Err(error);
-            };
-            // Out of time: the page as it stands, with a warning saying so, rather than nothing; when even that can't be
-            // captured, nothing is saved.
-            return match late::as_it_stands(browser, session, options) {
-                Ok(png) => Ok((png, true, None, vec![warning])),
-                Err(_) => Err(error),
-            };
-        }
+        Err(error) => return late::instead(browser, session, options, error).map(|(png, warning)| (png, true, None, vec![warning])),
     };
     let ((png, settled, cropped, cut), warnings) = width::fit(browser, session, options, height, first, capture_card)?;
     Ok((png, settled, cropped, warnings.into_iter().chain(cut).collect()))
@@ -532,12 +522,16 @@ fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> 
 /// (`hugging::focusable`).
 fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
-    let cropped = hugging::open(browser, session, options, deadline)?;
-    let (png, settled) = stable_capture(browser, session, options, deadline)?;
-    let notice = cropped
-        .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
-        .transpose()?;
-    Ok((png, settled, notice))
+    let mut stages = || -> Result<(Vec<u8>, bool, Option<String>)> {
+        let cropped = hugging::open(browser, session, options, deadline)?;
+        let (png, settled) = stable_capture(browser, session, options, deadline)?;
+        let notice = cropped
+            .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
+            .transpose()?;
+        Ok((png, settled, notice))
+    };
+    // Out of time after the page was ready (capturing it, or settling its frames), it is out of time all the same.
+    stages().map_err(|error| late::past(error, options, deadline))
 }
 
 /// A string-valued expression evaluated in the page.
@@ -568,7 +562,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
         };
         match readiness::readiness(&last, options.width, options.height) {
             readiness::Readiness::Ready => return Ok(()),
-            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
         }
     }
@@ -602,7 +596,7 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
         ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
         match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
-            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting if options.snapshot => {
                 // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.
                 wait_ready(browser, session, options, deadline)?;

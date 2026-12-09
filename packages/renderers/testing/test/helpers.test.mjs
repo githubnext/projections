@@ -28,11 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-<<<<<<< HEAD
-  assert.equal(allChecks.length, 48)
-=======
-  assert.equal(allChecks.length, 49)
->>>>>>> c164ca85 (Kit: no status room in an extraction; cards inset equally top and bottom)
+  assert.equal(allChecks.length, 50)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1500,7 +1496,6 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   assert.equal(skipped.status, 'skip')
 })
 
-<<<<<<< HEAD
 test('drawn-reported fails a renderer that painted without saying what it draws, whatever it says it draws', async () => {
   const one = {protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'a', kind: 'item', label: 'a'}], relationships: []}
   const comparison = {
@@ -1536,7 +1531,8 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
-=======
+})
+
 test('extraction-status presents the After alone and names status room it reserves', async () => {
   const roomDriver = room => {
     const loaded = []
@@ -1583,7 +1579,6 @@ test('card-insets passes equal insets and names a card with more room at its foo
     failing.details[0],
     /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom: .* \(2 like it\)$/u,
   )
->>>>>>> c164ca85 (Kit: no status room in an extraction; cards inset equally top and bottom)
 })
 
 test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {

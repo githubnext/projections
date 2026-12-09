@@ -5506,6 +5506,15 @@ text around it, with no fill or edge, so it adds one treatment, not three. `Iden
 text, at its top level or in a fragment there, wraps only between its words and separators (`BreakableText`), never
 inside a word, as an identifier's does.
 
+### `Comparing`
+
+```ts
+Comparing(props: ProviderProps<boolean>): ReactNode
+```
+
+Whether this frame presents a comparison (`RendererProps.comparing`), false for a single extraction. True outside the
+kit's shell, as a story or test that draws a component with a change means one.
+
 ### `ContentView`
 
 ```ts
@@ -5678,12 +5687,13 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
-identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
-reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
+space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+A changed card is a change region in every mode, as a graph card is: its edge, fill
 and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
 emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
 side (`paneShows`: Before marks removals and changes, After additions and changes).
@@ -5933,7 +5943,7 @@ Most entities a graph lays out; beyond this the canvas asks for a narrower view.
 ### `Group`
 
 ```ts
-Group({ title, titleFont, icon, meta, change, emphasis, mark, actions, id, selected, onSelect, level, holdsChanges, className, style, padded, children }: GroupProps): Element
+Group({ title, titleFont, icon, meta, change: given, emphasis, mark, actions, id, selected, onSelect, level, holdsChanges, className, style, padded, children }: GroupProps): Element
 ```
 
 A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
@@ -6411,6 +6421,16 @@ StatusNotice({ children, className }: { children: ReactNode; className?: string 
 A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
 renderer checks see (`surfaceMark`).
 
+### `statusRoomFor`
+
+```ts
+statusRoomFor<Change>(change: Change | undefined, comparing: boolean): Change | undefined
+```
+
+The change a status part (a card's footer band, a group's status cell) is given room for: none in a single
+extraction, where nothing has a status to show. Room reserved there would be blank at the foot of every card, twice
+its top inset, so the kit reserves it only in a comparison, whatever change a renderer passes.
+
 ### `StatusTab`
 
 ```ts
@@ -6566,6 +6586,14 @@ useCategories<T>(rows: Array<CategorizedRow<T>>, key: (item: T) => Category | st
 
 `categoriesOf` (the categories of comparison rows, ranked over both revisions), computed once per document and
 option set, with a swatch per category. Report the legend with `useLegend(props.reportLegend, categories.legend)`.
+
+### `useComparing`
+
+```ts
+useComparing(): boolean
+```
+
+Whether this frame presents a comparison (`Comparing`).
 
 ### `useContentAspect`
 

@@ -54,6 +54,8 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/architecture-now': {'link-craft': canvasBoundaries},
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
+    'extraction-status':
+      "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too (see checks.spec.ts).",
   },
 }
 

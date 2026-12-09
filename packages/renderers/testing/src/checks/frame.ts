@@ -25,4 +25,13 @@ export const frameChecks: Pick<
   | 'link-routes'
   | 'drawn-reported'
   | 'link-craft'
-> = {...contentChecks, ...drawnChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks, ...statusRoomChecks, ...cardInsetChecks}
+> = {
+  ...contentChecks,
+  ...drawnChecks,
+  ...insetChecks,
+  ...summaryChecks,
+  ...openingChecks,
+  ...routeChecks,
+  ...statusRoomChecks,
+  ...cardInsetChecks,
+}

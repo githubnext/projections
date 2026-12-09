@@ -26,24 +26,20 @@ export interface RegistrationRow {
   status: ChangeStatus
 }
 
-/** What a registration is matched by: its implementation (or, for an alias, the service it forwards to). */
-const identity = (entry: DiRegistration) =>
-  entry.aliasOf === undefined ? `implementation:${entry.implementationId ?? entry.implementation}` : `alias:${entry.aliasOf}`
-
 /** What a matched row shows of a registration, besides its implementation: a difference makes the row modified. */
 const shown = (entry: DiRegistration) => `${entry.lifetime}|${entry.scope ?? ''}|${entry.declaredLifetime ?? ''}`
 
 /**
- * The rows of a service's card, in registration order: one revision's registrations matched to the other's by
- * implementation, in order (the longest common subsequence of the two revisions' implementations), never by position.
- * Extractors number a service's registrations by position (`…:registration:0`, `:1`), so a registration inserted in
- * the middle shifts every later one's ID: matched by position, each of them would read as swapped. Matched by
- * implementation, the inserted one alone is added. A registration left unmatched is added or removed; between two
+ * The rows of a service's card, in registration order: one revision's registrations matched to the other's by the
+ * comparison's identity (`DiRegistration.id`, the presented row), merged in order by the longest common subsequence of
+ * the two revisions' registrations. An extractor identifies a registration by what it binds, not by its place (dotnet-di
+ * since identity version 2), so a registration inserted in the middle is the only one added, and the card, the
+ * comparison, its table and its text agree. A registration one revision alone has is added or removed; between two
  * matched rows, the removed come first, then the added. A matched pair is `modified` when its lifetime differs.
  */
 export function matchRegistrations(before: readonly DiRegistration[], after: readonly DiRegistration[]): RegistrationRow[] {
-  const keysBefore = before.map(identity),
-    keysAfter = after.map(identity)
+  const keysBefore = before.map(entry => entry.id),
+    keysAfter = after.map(entry => entry.id)
   // The longest common subsequence of before[i..] and after[j..], row by row.
   const width = after.length + 1
   const common = Array.from({length: (before.length + 1) * width}, () => 0)

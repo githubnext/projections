@@ -15,12 +15,14 @@ import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
 import {ListingCard, ListingDiffCard, serviceLabel} from '../node_modules/.cache/test/listing-card.js'
 import {rowFrames, transitionListing} from '../node_modules/.cache/test/listing-transition.js'
-import {compared, scheduleSteps} from './engine.mjs'
+import {compared, scheduleSteps, stepEnds} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 
 const noop = () => undefined
 const entry = (id, implementation, lifetime = 'transient') => ({
   id,
+  position: 0,
+  count: 1,
   implementationId: `implementation:${implementation}`,
   implementation,
   lifetime,
@@ -31,32 +33,44 @@ const listed = card => card.listing.rows.map(({row}) => row)
 const configure = 'service:Gateway:IConfigureOptions<ForwardedHeadersOptions>:unkeyed'
 const filters = 'service:Gateway:IStartupFilter:unkeyed'
 
-test('registrations are matched across revisions by implementation in order, never by position', () => {
-  const [a, b, c] = [entry('r0', 'A'), entry('r1', 'B'), entry('r2', 'C')]
+test("registrations are matched across revisions by the comparison's identity, merged in order", () => {
+  // An extractor identifies a registration by its binding (dotnet-di since identity version 2), and the same binding
+  // registered again by its occurrence: the IDs here are the comparison's presented rows.
+  const reg = (implementation, lifetime) => entry(`registration:${implementation}`, implementation.replace(/#\d+$/u, ''), lifetime)
+  const [a, b, c] = [reg('A'), reg('B'), reg('C')]
   // Appended: the first stays, the new one is added.
-  assert.deepEqual(shape(matchRegistrations([a], [entry('r0', 'A'), entry('r1', 'B', 'singleton')])), [
+  assert.deepEqual(shape(matchRegistrations([a], [reg('A'), reg('B', 'singleton')])), [
     ['A', 'unchanged'],
     ['B', 'added'],
   ])
-  // Inserted in the middle: only it is added, though every later registration's positional ID shifted.
-  assert.deepEqual(shape(matchRegistrations([a, entry('r1', 'C')], [entry('r0', 'A'), entry('r1', 'B'), entry('r2', 'C')])), [
+  // Inserted in the middle: only it is added.
+  assert.deepEqual(shape(matchRegistrations([a, c], [reg('A'), reg('B'), reg('C')])), [
     ['A', 'unchanged'],
     ['B', 'added'],
     ['C', 'unchanged'],
   ])
   // Removed from the middle, and a lifetime changed in place.
-  assert.deepEqual(shape(matchRegistrations([a, b, c], [entry('r0', 'A'), entry('r1', 'C', 'scoped')])), [
+  assert.deepEqual(shape(matchRegistrations([a, b, c], [reg('A'), reg('C', 'scoped')])), [
     ['A', 'unchanged'],
     ['B', 'removed'],
     ['C', 'modified'],
   ])
   // Replaced in a gap: the removed come first, then the added.
-  assert.deepEqual(shape(matchRegistrations([a, b, c], [entry('r0', 'A'), entry('r1', 'D'), entry('r2', 'C')])), [
+  assert.deepEqual(shape(matchRegistrations([a, b, c], [reg('A'), reg('D'), reg('C')])), [
     ['A', 'unchanged'],
     ['B', 'removed'],
     ['D', 'added'],
     ['C', 'unchanged'],
   ])
+  // The same binding registered again is its own row: the second occurrence is the one added.
+  assert.deepEqual(
+    matchRegistrations([a, c], [reg('A'), reg('C'), reg('A#2')]).map(row => [row.entry.id, row.status]),
+    [
+      ['registration:A', 'unchanged'],
+      ['registration:C', 'unchanged'],
+      ['registration:A#2', 'added'],
+    ],
+  )
 })
 
 test('a service registered more than once lists every registration, the last marked resolved', () => {
@@ -118,7 +132,10 @@ test('appending a registration reads as one added row, not a swap, a lifetime ch
   )
   // Nothing struck through or swapped: the setup row is plain, the new one marked added, and the resolved note is on it.
   assert.doesNotMatch(html, /Registration count|Transient → Singleton|class="di-was"/u)
-  assert.match(html, /<g class="di-row-registration" data-entity-id="[^"]*IConfigureOptions[^"]*registration:1" data-change="added"/u)
+  assert.match(
+    html,
+    /<g class="di-row-registration" data-entity-id="[^"]*IConfigureOptions[^"]*registration:Gateway:ConfigureForwardedHeadersOptions" data-change="added"/u,
+  )
   assert.match(html, /<text[^>]*>Added<\/text>/u)
   assert.match(
     html,
@@ -473,4 +490,25 @@ test("each renamed implementation's name follows its own step, as its emphasis d
     ['implementation:A', 'after'],
     ['implementation:B', 'after'],
   ])
+})
+
+test('a registration inserted above a row makes room over the step that moves its link, then arrives', async () => {
+  const {before, after} = loadPair('forwarded-headers')
+  const {model} = await compared(before, after)
+  const transition = createDiTransition(model, scheduleSteps(model))
+  const shifted = progress =>
+    transition(progress)
+      .units.find(unit => unit.id === filters)
+      .listing.rows.find(row => row.entry.implementation === 'ForwardedHeadersStartupFilter')
+  const inserted = progress =>
+    transition(progress)
+      .units.find(unit => unit.id === filters)
+      .listing.rows.find(row => row.entry.implementation === 'ProxyHeadersStartupFilter')
+  // At Before the shifted row sits where Before packs it, one row up; at After in its own place.
+  assert.ok(shifted(0).dy < 0)
+  assert.equal(shifted(1).dy, 0)
+  // It moves in its link's own step (the comparator's first), before the inserted row arrives.
+  const [firstEnd] = stepEnds(scheduleSteps(model))
+  assert.equal(shifted(firstEnd).dy, 0)
+  assert.equal(inserted(firstEnd).opacity, 0)
 })

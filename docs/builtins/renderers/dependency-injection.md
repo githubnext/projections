@@ -112,9 +112,11 @@ Animated, and Swipe. Set `presentation.mode` to open in a different mode.
   a removed name is struck through, a changed lifetime shows old → new in the
   row's pill, and a status line at the row's right says what changed (`Added`);
   the card says what changed in them (`Registration added`). Rows are matched
-  across revisions by implementation, in order, never by position, so appending
-  or inserting a registration adds one row and leaves the others unchanged.
-  Cards whose dependencies changed list them directly
+  across revisions by the comparison's identity, which `dotnet-di` gives a
+  registration by what it binds rather than its place, so appending or inserting
+  a registration adds one row and leaves the others unchanged. In Animated mode
+  the rows below an inserted registration first slide down to make room, then it
+  fades in. Cards whose dependencies changed list them directly
   (`− IPricing + IPriceCalculator`) with `Dependencies changed` in the band,
   alongside green added arrows and red dashed removed arrows. Long names wrap
   rather than truncating, expanding the card as needed.

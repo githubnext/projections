@@ -122,27 +122,34 @@ implementation), so a part that changed tints its own slice with its own change
   the kind line's right (`Scoped → Singleton`), an implementation as the old
   name above the new. Other changes (the service type) are listed under the
   name. Its band says what changed (`Lifetime changed`).
-- A card that lists registrations matches them across revisions by
-  implementation, in order (`matchRegistrations`: the longest common
-  subsequence), never by position: extractors number registrations by position,
-  so one inserted in the middle shifts every later ID. Each row takes its own
-  change: an added or removed registration's pill takes its change's fill, a
-  removed implementation's name is struck, a changed lifetime shows old → new in
-  its pill, and each changed row states its change in the kit's status line at
-  its right (`Added`). The row itself is never filled, so change colours never
-  nest. The card holds those changes, so it stays neutral, and its band says
-  what changed in them (`Registration added`). A registration appended to
-  `IConfigureOptions<T>` therefore reads as one added row, not a swap, a
-  lifetime change and a count change. A service type, key or note, or a matched
-  implementation's name, that differs between the revisions shows Before's
-  struck through above After's, and a row whose registration is unchanged states
-  its implementation's own change (`Renamed`). Each row is announced by its
-  place in its own revision. The transition draws the same rows, room kept for
-  every row either revision has and for the longer of each value that differs: a
-  row fades in or out over its registration's step (hidden from focus and hit
-  testing until it arrives), each revision's text shows in its half of the step,
-  a removal is struck only while it is emphasized, and the resolved note moves
-  to the new last row.
+- A card that lists registrations matches them across revisions by the
+  comparison's identity, merged in order (`matchRegistrations`: the longest
+  common subsequence). Extractors identify a registration by what it binds, not
+  its place (`dotnet-di` since identity version 2), so one inserted in the
+  middle is the only one added, and the card, the comparison, its table and its
+  text agree. Each row takes its own change: an added or removed registration's
+  pill takes its change's fill, a removed implementation's name is struck, a
+  changed lifetime shows old → new in its pill, and each changed row states its
+  change in the kit's status line at its right (`Added`). The row itself is
+  never filled, so change colours never nest. The card holds those changes, so
+  it stays neutral, and its band says what changed in them
+  (`Registration added`). A registration appended to `IConfigureOptions<T>`
+  therefore reads as one added row, not a swap, a lifetime change and a count
+  change. A service type, key or note, or a matched implementation's name, that
+  differs between the revisions shows Before's struck through above After's, and
+  a row whose registration is unchanged states its implementation's own change
+  (`Renamed`). Each row is announced by its place in its own revision. The
+  transition lays each revision's rows out in its own order, room kept for the
+  longer of each value that differs, and the card is as tall as the taller, so
+  it never resizes. A row in both revisions moves from its place in Before to
+  its place in After over the step that changes its link to its service (the
+  link's `ordinal`), so a registration inserted above it first makes room; a row
+  one revision alone has fades in or out over its registration's step (hidden
+  from focus and hit testing until it arrives), each revision's text shows in
+  its half of the step, a removal is struck only while it is emphasized, and the
+  resolved note moves to the new last row. The card's form is shared by both
+  revisions, so it is marked `unionFormMark`, which `neutral-endpoints` lists as
+  exempt with its reason.
 - A card in both revisions that gained or lost links stays neutral, its status
   in the modified hue, lists them under its name by the cards they point at
   (`− IPricing + IPriceCalculator`) and says so in its band

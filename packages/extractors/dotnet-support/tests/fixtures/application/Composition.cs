@@ -9,6 +9,7 @@ namespace Fixture;
 public interface IMessage { string Text { get; } }
 public sealed class Message : IMessage { public string Text => "hello"; }
 public sealed class OtherMessage : IMessage { public string Text => "other"; }
+public sealed class InsertedMessage : IMessage { public string Text => "inserted"; }
 public interface IRepository<T> where T : class { }
 public sealed class Repository<T> : IRepository<T> where T : class { }
 public interface IClock { }
@@ -78,6 +79,10 @@ public static class Composition
         var services = new ServiceCollection();
         if (Variant(input) == "lifetime") services.AddScoped<IMessage, Message>();
         else services.AddSingleton<IMessage, Message>();
+        // A registration inserted in the middle of a service's registrations shifts no other one's identity.
+        if (Variant(input) == "inserted") services.AddTransient<IMessage, InsertedMessage>();
+        services.AddTransient<IMessage, OtherMessage>();
+        // The same binding registered again is its second occurrence.
         services.AddTransient<IMessage, OtherMessage>();
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));

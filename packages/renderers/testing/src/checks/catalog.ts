@@ -126,7 +126,8 @@ export const checkTitles: Record<CheckId, string> = {
 export const checkDescriptions: Record<CheckId, string> = {
   'neutral-endpoints':
     "In animated mode, at progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Skipped without animated mode: a held pane marks its side's changes (pane-marks). Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order. " +
-    "Text marked as describing the view around an item (`data-projections-context`, the SDK's `contextAttribute`), such as a count of what else the view shows, isn't compared.",
+    "Text marked as describing the view around an item (`data-projections-context`, the SDK's `contextAttribute`), such as a count of what else the view shows, isn't compared. " +
+    "A unit drawn in a form both revisions share (`data-projections-union-form`, the kit's `unionFormMark`, with its reason), such as a card with room for rows only the other revision has, is listed as exempt with its reason rather than failed.",
   'step-holds': 'Around every hold the renderer reports, and while progress stays at it, nothing moves, fades or repaints.',
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',

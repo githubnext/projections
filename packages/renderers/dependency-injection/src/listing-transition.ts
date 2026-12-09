@@ -17,14 +17,27 @@ import {
 import type {Window} from './union.js'
 
 /*
- * The transition's cards that list their registrations (`listsRegistrations`): laid out once, with room for every row
- * either revision has, so a card never resizes while scrubbing, and each row as it is at a moment (`DiRowFrame`).
+ * The transition's cards that list their registrations (`listsRegistrations`). Each revision's rows are laid out in its
+ * own order, packed (`registrationsText`), and the card is as tall as the taller, so it never resizes while scrubbing.
+ * A row in both revisions keeps its height in both, room kept for each revision's text, and moves from its place in
+ * Before to its place in After over the step that changes its link to its service (its `ordinal`): a registration
+ * inserted above it makes room before it arrives. Each row as it is at a moment is a `DiRowFrame`.
  */
 
-/** A transition card's rows, each with its place, and its layout. */
+/** A transition card's row: its place in the revision it is drawn from, and how far its place in each revision is from it. */
+export interface DiTransitionRow {
+  row: RegistrationRow
+  /** Its place: After's, or Before's for a row After doesn't have. */
+  text: RegistrationRowText
+  /** How far down its place in each revision is from `text`'s, card units: the distance it moves. */
+  offset: {before: number; after: number}
+  /** The implementation's own change (see `implementationChange`). */
+  implementation?: RowChange | undefined
+}
+
+/** A transition card's rows and its layout: After's, or Before's for a card After doesn't have, as tall as the taller. */
 export interface DiTransitionListing {
-  /** Each row, its place, and its implementation's own change (see `implementationChange`). */
-  rows: {row: RegistrationRow; text: RegistrationRowText; implementation?: RowChange | undefined}[]
+  rows: DiTransitionRow[]
   layout: RegistrationsText
 }
 
@@ -43,6 +56,8 @@ export interface DiRowFrame {
    * else once the registration's is.
    */
   revision: 'before' | 'after'
+  /** How far down from `text`'s place the row is drawn now: between its places in Before and After (`offset`). */
+  dy: number
   /** The implementation's own change on a row whose registration is unchanged (a rename), marked as the row's is. */
   implementation?: RowChange | undefined
   /** The row's change, marked only on a card in both revisions. */
@@ -75,28 +90,47 @@ export function transitionListing(
   const unit = after ?? before
   if (!unit || !listsRegistrations(before, after)) return undefined
   const rows = registrationRows(before, after)
-  const layout = registrationsText({
-    service: unit.service ?? unit.implementation,
-    serviceBefore: before?.service,
-    note: listingNote(unit),
-    noteBefore: before ? listingNote(before) : undefined,
-    collection: collectionNotes(before, after),
-    revisions: 'alternate',
-    rows: rows.map(row => ({
-      key: row.key,
-      name: row.entry.implementation,
-      nameBefore: nameBefore(row),
-      lifetime: [{text: widestLifetime(row), code: !!row.entry.scope}],
-      resolved: row.before?.resolved === true || row.after?.resolved === true,
-      // A card one revision alone has marks no row: it is added or removed whole.
-      status: before && after ? rowChangeParts(row, implementationChange(row, changeOf)) : [],
-    })),
-    footer,
+  const input = (row: RegistrationRow) => ({
+    key: row.key,
+    name: row.entry.implementation,
+    nameBefore: nameBefore(row),
+    lifetime: [{text: widestLifetime(row), code: !!row.entry.scope}],
+    resolved: row.before?.resolved === true || row.after?.resolved === true,
+    // A card one revision alone has marks no row: it is added or removed whole.
+    status: before && after ? rowChangeParts(row, implementationChange(row, changeOf)) : [],
   })
+  const laidOut = (side: 'before' | 'after') => {
+    const own = rows.filter(row => row[side])
+    const layout = registrationsText({
+      service: unit.service ?? unit.implementation,
+      serviceBefore: before?.service,
+      note: listingNote(unit),
+      noteBefore: before ? listingNote(before) : undefined,
+      collection: collectionNotes(before, after),
+      revisions: 'alternate',
+      rows: own.map(input),
+      footer,
+    })
+    return {layout, place: new Map(own.flatMap((row, index) => (layout.rows[index] ? [[row.key, layout.rows[index]] as const] : [])))}
+  }
+  const earlier = before ? laidOut('before') : undefined
+  const later = after ? laidOut('after') : undefined
+  const drawn = later ?? earlier
+  if (!drawn) return undefined
+  const layout = {...drawn.layout, height: Math.max(earlier?.layout.height ?? 0, later?.layout.height ?? 0)}
   return {
-    rows: rows.flatMap((row, index) => {
-      const text = layout.rows[index]
-      return text ? [{row, text, implementation: implementationChange(row, changeOf)}] : []
+    rows: rows.flatMap((row): DiTransitionRow[] => {
+      const [was, now] = [earlier?.place.get(row.key), later?.place.get(row.key)]
+      const text = now ?? was
+      if (!text) return []
+      return [
+        {
+          row,
+          text,
+          offset: {before: was ? was.top - text.top : 0, after: now ? now.top - text.top : 0},
+          implementation: implementationChange(row, changeOf),
+        },
+      ]
     }),
     layout,
   }
@@ -125,7 +159,7 @@ export function rowFrames(
   stepOf: (id: string) => ScheduledStep | undefined,
   unit: {window: Window; row: string; local: number},
 ): DiRowFrame[] {
-  return listing.rows.map(({row, text, implementation}) => {
+  return listing.rows.map(({row, text, offset, implementation}) => {
     // A removed row follows the step that takes its registration, any other the one that brings or changes it.
     const side = row.status === 'removed' && row.before ? row.before : row.entry
     const step = stepOf(side.id)
@@ -137,6 +171,9 @@ export function rowFrames(
     const length = text.mark.bottom - text.mark.top
     const from = lifetimePattern((row.before ?? entry).lifetime, length),
       to = lifetimePattern((row.after ?? entry).lifetime, length)
+    // A row moves to its new place over the step that changes its link to its service (its place), else its own.
+    const link = row.after?.link ?? row.before?.link
+    const moving = smoothstep(stepProgress((link === undefined ? undefined : stepOf(link)) ?? step ?? unit.window, progress))
     const resolvedBefore = row.before?.resolved ? 1 : 0,
       resolvedAfter = row.after?.resolved ? 1 : 0
     return {
@@ -145,6 +182,7 @@ export function rowFrames(
       // Only a row whose name differs between the revisions shows Before's.
       revision: text.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
       text,
+      dy: offset.before + (offset.after - offset.before) * moving,
       implementation,
       status: both ? row.status : 'unchanged',
       stepRow: step ? side.id : unit.row,

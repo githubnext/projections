@@ -1601,3 +1601,40 @@ test('a measurement the renderer document never answers leaves its check inconcl
   assert.equal(another.status, 'inconclusive')
   assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
 })
+
+test('neutral-endpoints lists a unit drawn in a form both revisions share as exempt, with its reason, and fails any other', async () => {
+  const sample = (paint, unionForm) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    ...(unionForm ? {unionForm} : {}),
+  })
+  // The comparison draws b taller at its endpoints than an unchanged comparison does.
+  const endpointDriver = unionForm => {
+    let unchanged = false
+    return {
+      async load(loaded) {
+        unchanged = loaded.comparison !== subject.comparison
+        return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}
+      },
+      async compare() {
+        return {protocolVersion: 0, changes: [], steps: []}
+      },
+      async measure(call) {
+        return call === 'samples' ? [sample(unchanged ? 'rect:short' : 'rect:tall', unionForm)] : undefined
+      },
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [exempt] = await runChecks(endpointDriver('rows of both revisions'), subject, {checks: ['neutral-endpoints']})
+  assert.equal(exempt.status, 'pass', exempt.details.join('\n'))
+  assert.match(exempt.details[0], /^Exempt \(union form: rows of both revisions\) "b" at Before \(progress 0\): /u)
+  const [emphasized] = await runChecks(endpointDriver(undefined), subject, {checks: ['neutral-endpoints']})
+  assert.equal(emphasized.status, 'fail')
+  assert.match(emphasized.details[0], /"b" is emphasized/u)
+})

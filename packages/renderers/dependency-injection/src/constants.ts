@@ -50,3 +50,11 @@ export const collectionPrefix = 'All injected by'
 
 /** The emphasis below which a change mark is not drawn: the host's highlighting is off, or has not reached it yet. */
 export const markVisible = 0.01
+
+/**
+ * Why a transition card that lists registrations is drawn in a form both revisions share (the kit's `unionFormMark`):
+ * it lists them in either revision if either has several, as tall as the taller revision's rows, so it never changes
+ * form or size while scrubbing, and a registration's row moves rather than jumps.
+ */
+export const listingUnionForm =
+  "A service registered more than once in either revision lists its registrations in both, as tall as the taller revision's rows, so its card never changes form or size while scrubbing."

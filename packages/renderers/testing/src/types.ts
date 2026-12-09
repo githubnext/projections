@@ -238,6 +238,11 @@ export interface EntitySample {
    * revision compare `paint` and `text` as drawn.
    */
   across?: {paint: string; text: string; scaled: {scale: string; size: [number, number]; lengths: number[]}[]}
+  /**
+   * Why it is drawn in a form both revisions share, when it or the unit around it says so (`data-projections-union-form`,
+   * the kit's `unionFormMark`): `neutral-endpoints` reports how it differs from an unchanged comparison as exempt.
+   */
+  unionForm?: string
 }
 
 /** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */

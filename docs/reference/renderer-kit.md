@@ -1402,6 +1402,16 @@ card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
 
+### `drawnItem`
+
+```ts
+drawnItem(changed: boolean, drawn?: boolean): DrawnSize
+```
+
+What one thing a person reads on its own (a card, a row, a fold) draws: one item, a change when `changed`; while it
+isn't `drawn` (a card a closed fold hides, one wholly faded out), nothing (`nothingDrawn`), rather than no size at all,
+so a picture whose every item is hidden still says what it draws.
+
 ### `DrawnLink`
 
 ```ts
@@ -5045,6 +5055,14 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DrawnContext`
+
+```ts
+DrawnContext(props: ProviderProps<((part: string, size: DrawnSize | undefined) => void) | undefined>): ReactNode
+```
+
+The shell's reporter of what the picture draws; absent outside a kit renderer.
+
 ### `EdgeArrowMarker`
 
 ```ts
@@ -6030,8 +6048,9 @@ useDrawnItem(changed: boolean, drawn?: boolean): void
 ```
 
 Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
-when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn. The kit's cards, table
-rows, groups and folds report themselves so; a renderer's own primitives call it too.
+when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn, and reports that it draws
+nothing (`drawnItem`). The kit's cards, table rows, groups and folds report themselves so; a renderer's own primitives
+call it too.
 
 ### `useDrawnPart`
 
@@ -6042,6 +6061,16 @@ useDrawnPart(size: DrawnSize | undefined): void
 Reports `size` (see `drawnSize`) as what this component draws of the pane's picture, until it unmounts or reports
 `undefined`. A component that lays out what the renderer draws calls it, as the graph canvas does; the shell sends
 the total of every part. Reported as the layout commits, so the host has it before the paint is acknowledged.
+
+### `useDrawnWithin`
+
+```ts
+useDrawnWithin(drawn: boolean): ((part: string, size: DrawnSize | undefined) => void) | undefined
+```
+
+The reporter for what a part holds (`DrawnContext`): its own while it is `drawn`, and none while it is hidden (a
+card a closed fold takes, or one wholly faded out), so the tables, grids and parts mounted inside a hidden card
+aren't counted among what the picture draws.
 
 ### `useFitScale`
 

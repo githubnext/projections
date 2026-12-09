@@ -422,9 +422,9 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const routes = useMemo(() => routeLinks(boxes, diff.links, outset), [boxes, diff, outset])
   // At most `diUnitLimit` units, chosen before the layout (`diCap`).
   const units = diff.units
-  useDrawnPart(diffDrawn(units, unit => Boolean(unitTone(unit))))
   const shown = new Set(units.map(unit => unit.id))
   const links = diff.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
+  useDrawnPart(diffDrawn(units, links, unit => Boolean(unitTone(unit))))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))

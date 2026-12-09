@@ -51,7 +51,6 @@ export function Row<T>({
   locale: string | undefined
 }) {
   const changed = isChanged(row)
-  useDrawnItem(changed)
   // The diff marks every change, its hue following emphasis; the progress modes mark one only while it is emphasized.
   const marked = changed && (diff || emphasis > 0)
   const side =
@@ -65,6 +64,8 @@ export function Row<T>({
   const item = diff ? sortedVersion(row) : (row[side] ?? sortedVersion(row))
   // An entering or leaving row keeps its slot, fading in or out with its step.
   const presence = diff || (row.before !== undefined && row.after !== undefined) ? 1 : row.after !== undefined ? progress : 1 - progress
+  // A row absent from the revision shown (wholly faded out) isn't drawn.
+  useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.

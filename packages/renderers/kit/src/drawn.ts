@@ -57,6 +57,15 @@ export function changedEnds(links: Iterable<DrawnLink>): ReadonlySet<string> {
   return ends
 }
 
+/**
+ * What one thing a person reads on its own (a card, a row, a fold) draws: one item, a change when `changed`; while it
+ * isn't `drawn` (a card a closed fold hides, one wholly faded out), nothing (`nothingDrawn`), rather than no size at all,
+ * so a picture whose every item is hidden still says what it draws.
+ */
+export function drawnItem(changed: boolean, drawn = true): DrawnSize {
+  return drawn ? {items: 1, changes: changed ? 1 : 0} : nothingDrawn
+}
+
 /** One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane. */
 export function totalDrawn(parts: Iterable<DrawnSize>): DrawnSize {
   let total = nothingDrawn

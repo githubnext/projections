@@ -20,7 +20,7 @@ import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
-import {useDrawnCard, useDrawnGroup} from './drawn-report.js'
+import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import type {TextFont} from './type.js'
 
 interface StatusChange {
@@ -291,7 +291,7 @@ export function EntityCard({
   // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
   // the place of its first card.
   const folded = fold !== undefined && !fold.open
-  useDrawnCard({change, mark, holdsChanges, folded, presence})
+  const reportWithin = useDrawnCard({change, mark, holdsChanges, folded, presence})
   const card = (
     <li
       className={join(
@@ -328,7 +328,7 @@ export function EntityCard({
           </span>
         )}
       </button>
-      {children}
+      <DrawnContext value={reportWithin}>{children}</DrawnContext>
       {change && (
         <div className="pk-entity-card-foot">
           <ChangeFooter change={change} emphasis={footerEmphasis} />

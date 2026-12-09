@@ -429,9 +429,9 @@ function TransitionView({
   )
   // At most `diUnitLimit` units, chosen before the layout (`diCap`).
   const units = frame.units
-  useDrawnPart(transitionDrawn(units))
   const shown = new Set(units.map(unit => unit.id))
   const links = frame.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
+  useDrawnPart(transitionDrawn(units, links))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))

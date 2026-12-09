@@ -1426,7 +1426,7 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   assert.equal(skipped.status, 'skip')
 })
 
-test('drawn-reported fails a renderer that painted without saying what it draws, or that draws a changed comparison as no change', async () => {
+test('drawn-reported fails a renderer that painted without saying what it draws, or whose diff draws a changed comparison as no change', async () => {
   const one = {protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'a', kind: 'item', label: 'a'}], relationships: []}
   const comparison = {
     protocolVersion: 0,
@@ -1434,9 +1434,9 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
     steps: [{changes: ['a']}],
   }
   const changed = {mode: 'comparison', before: {...one, entities: []}, after: one, comparison}
-  const run = async (presented, drawn) => {
+  const run = async (presented, drawn, comparisonModes = ['diff', 'animated']) => {
     const driver = {
-      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported'}, ...(drawn ? {drawn} : {})}),
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}, ...(drawn ? {drawn} : {})}),
       seek: async () => ({}),
       measure: async () => [],
       sleep: async () => undefined,
@@ -1449,7 +1449,21 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   const silent = await run(changed, undefined)
   assert.equal(silent.status, 'fail')
   assert.match(silent.details[0], /acknowledged painting without saying what it draws/u)
+  assert.equal((await run(changed, undefined, ['animated'])).status, 'fail')
   assert.match((await run(changed, {items: 3, changes: 0})).details[0], /changes 1 items, but it said it draws 3 items, 0 of them changes/u)
+  // A rename keeps its status but is a change all the same.
+  const renamed = {
+    ...changed,
+    before: one,
+    after: {...one, entities: [{id: 'b', kind: 'item', label: 'b'}]},
+    comparison: {
+      ...comparison,
+      changes: [{id: 'a', collection: 'entities', before: ['a'], after: ['b'], status: 'unchanged', correspondence: 'declared'}],
+    },
+  }
+  assert.equal((await run(renamed, {items: 1, changes: 0})).status, 'fail')
+  // Without a diff, the picture at progress 1 is the After revision: what only left it draws no change there.
+  assert.equal((await run(changed, {items: 3, changes: 0}, ['animated'])).status, 'pass')
   // One revision may draw changes it holds, such as a gallery's sample pictures.
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 0})).status, 'pass')

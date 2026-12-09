@@ -3,7 +3,7 @@
 import {createContext, use, useCallback, useId, useLayoutEffect, useMemo, useRef} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {DrawnSize, InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
-import {drawsChange, totalDrawn, type DrawnChange} from '../drawn.js'
+import {drawnItem, drawsChange, totalDrawn, type DrawnChange} from '../drawn.js'
 
 /** Takes each part's size, `undefined` once the part is no longer drawn. */
 export type DrawnReporter = (part: string, size: DrawnSize | undefined) => void
@@ -30,11 +30,25 @@ export function useDrawnPart(size: DrawnSize | undefined): void {
 
 /**
  * Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
- * when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn. The kit's cards, table
- * rows, groups and folds report themselves so; a renderer's own primitives call it too.
+ * when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn, and reports that it draws
+ * nothing (`drawnItem`). The kit's cards, table rows, groups and folds report themselves so; a renderer's own primitives
+ * call it too.
  */
 export function useDrawnItem(changed: boolean, drawn = true): void {
-  useDrawnPart(drawn ? {items: 1, changes: changed ? 1 : 0} : undefined)
+  useDrawnPart(drawnItem(changed, drawn))
+}
+
+/** Takes what a hidden part's contents report and drops it. */
+const unseen: DrawnReporter = () => undefined
+
+/**
+ * The reporter for what a part holds (`DrawnContext`): its own while it is `drawn`, and none while it is hidden (a
+ * card a closed fold takes, or one wholly faded out), so the tables, grids and parts mounted inside a hidden card
+ * aren't counted among what the picture draws.
+ */
+export function useDrawnWithin(drawn: boolean): DrawnReporter | undefined {
+  const report = use(DrawnContext)
+  return drawn || !report ? report : unseen
 }
 
 /** What a card or group is given that says what it draws: its change, its diff mark and whether it holds changes. */
@@ -44,9 +58,20 @@ interface DrawnUnit {
   holdsChanges?: boolean | undefined
 }
 
-/** An `EntityCard` is one thing drawn, unless a closed fold hides it or it is wholly faded out. */
-export function useDrawnCard({change, mark, holdsChanges, folded, presence}: DrawnUnit & {folded: boolean; presence: number}): void {
-  useDrawnItem(drawsChange(change, mark, holdsChanges), !folded && presence > 0)
+/**
+ * An `EntityCard` is one thing drawn, unless a closed fold hides it or it is wholly faded out; returns the reporter for
+ * what it holds (`useDrawnWithin`), which is none while the card is hidden.
+ */
+export function useDrawnCard({
+  change,
+  mark,
+  holdsChanges,
+  folded,
+  presence,
+}: DrawnUnit & {folded: boolean; presence: number}): DrawnReporter | undefined {
+  const drawn = !folded && presence > 0
+  useDrawnItem(drawsChange(change, mark, holdsChanges), drawn)
+  return useDrawnWithin(drawn)
 }
 
 /** A `Group` that presents an item (with an `id` or a `change`) is one thing drawn; one that only titles what it holds isn't. */

@@ -19,7 +19,7 @@ import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
-import {DatabaseTags, tagLimit} from './tags.js'
+import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead, linkCrossings} from './links-view.js'
 import {linkNamer} from './link-names.js'
@@ -133,10 +133,11 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const document = shownDocument ?? provisional
   const target = union ? union.frame : transition!(progress)
   const [frame, moving] = useFrameMorph(target, model, document, props.reducedMotion)
-  // What it draws is the frame it settles on, not one it passes through on the way.
-  useDrawnPart(useMemo(() => schemaDrawn(target), [target]))
-  const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tagSource = union ?? transition!
+  const admittedTags = useMemo(() => admittedTagIds(tagSource), [tagSource])
+  // What it draws is the frame it settles on, not one it passes through on the way.
+  useDrawnPart(useMemo(() => schemaDrawn(target, admittedTags), [target, admittedTags]))
+  const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size
   // Opens with the whole schema in view, fitted to the stage (never magnified); zoom enlarges it. Every step shares
   // the transition's width and height, so the fit never changes while scrubbing.

@@ -3,6 +3,7 @@ import {compareIds, sameValue, type ComparisonModel, type Folded} from '@githubn
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererKind} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Side} from './signature.js'
+import {NO_FACTS, factsOf, partsApart, spell, type Facts, type Part} from './names.js'
 export {declarationLimit, compactRows} from './constants.js'
 
 /** Declarations one revision exports, in its own ID order, so each side lists exactly what its extraction alone would. */
@@ -32,17 +33,18 @@ export function readableId(id: string): string {
  * Each declaration's name as code would spell it: the labels of the declarations that contain it and its own, joined
  * with `.` (`Response.headers`), from one extraction's `contains` relationships. A label that already starts with its
  * container's label and a separator (`specify bundle add` in `specify bundle`) spells the path itself, so it replaces
- * that label instead of repeating it. Where two declarations would share a name (the same export from two entry
- * points), each is named by its readable ID instead.
+ * that label instead of repeating it. Where two declarations would share a name, each gets the part that tells them
+ * apart (see `partsApart`): its package (`@sveltejs/adapter-bun · AdapterOptions.envPrefix`), its parameters' types
+ * (`WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)`), or, as a last resort, its readable ID.
  */
 export function qualifiedNames(extraction: Extraction): Map<string, string> {
-  return distinct(spelledNames(extraction), new Set())
+  return comparisonNames({before: extraction, after: extraction}).after
 }
 
 /**
- * Both revisions' qualified names (see `qualifiedNames`), a declaration whose name is shared in either revision named
- * by its readable ID in both, so a name that becomes unique (one of two same-named declarations removed) doesn't read
- * as a rename.
+ * Both revisions' qualified names (see `qualifiedNames`). A declaration whose name is shared in either revision is told
+ * apart by the same parts in both, chosen from its After facts (Before's when removed), so a name that becomes unique
+ * (one of two same-named declarations removed) doesn't read as a rename.
  */
 export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>): {
   before: Map<string, string>
@@ -50,9 +52,32 @@ export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>
 } {
   const before = spelledNames(model.before),
     after = spelledNames(model.after)
-  const shared = new Set([...sharedNames(before), ...sharedNames(after)])
-  const ids = new Set([...before, ...after].filter(([, name]) => shared.has(name)).map(([id]) => id))
-  return {before: distinct(before, ids), after: distinct(after, ids)}
+  const facts = {before: factsOf(model.before, before.parent), after: factsOf(model.after, after.parent)}
+  const shared = new Set([...sharedNames(before.names), ...sharedNames(after.names)])
+  // Declarations sharing a name, grouped by the name they have in After, or in Before when removed.
+  const nameOf = (id: string): string => after.names.get(id) ?? before.names.get(id) ?? id
+  const groups = new Map<string, string[]>()
+  for (const id of new Set([...after.names.keys(), ...before.names.keys()])) {
+    if (!shared.has(after.names.get(id) ?? '') && !shared.has(before.names.get(id) ?? '')) continue
+    groups.set(nameOf(id), [...(groups.get(nameOf(id)) ?? []), id])
+  }
+  const spelling = (id: string) => ({
+    base: nameOf(id),
+    facts: facts.after.get(id) ?? facts.before.get(id) ?? NO_FACTS,
+    readable: readableId(id),
+  })
+  const parts = new Map<string, Part[]>()
+  for (const ids of groups.values()) {
+    for (const [id, chosen] of partsApart(ids, (item, tried) => spell(spelling(item), tried))) parts.set(id, chosen)
+  }
+  const named = (names: ReadonlyMap<string, string>, sideFacts: ReadonlyMap<string, Facts>) =>
+    new Map(
+      [...names].map(([id, base]) => [
+        id,
+        spell({base, facts: sideFacts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts.get(id) ?? []),
+      ]),
+    )
+  return {before: named(before.names, facts.before), after: named(after.names, facts.after)}
 }
 
 /** The names more than one declaration has. */
@@ -62,14 +87,11 @@ function sharedNames(names: ReadonlyMap<string, string>): Set<string> {
   return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
 }
 
-/** `names` with each shared name, and each of `ids`, replaced by the declaration's readable ID. */
-function distinct(names: ReadonlyMap<string, string>, ids: ReadonlySet<string>): Map<string, string> {
-  const shared = sharedNames(names)
-  return new Map([...names].map(([id, name]) => [id, shared.has(name) || ids.has(id) ? readableId(id) : name]))
-}
-
-/** Each declaration's name spelled from its containers' labels and its own, before shared names are told apart. */
-function spelledNames(extraction: Extraction): Map<string, string> {
+/**
+ * Each declaration's name spelled from its containers' labels and its own, before shared names are told apart, and
+ * each declaration's container.
+ */
+function spelledNames(extraction: Extraction): {names: Map<string, string>; parent: Map<string, string>} {
   const labels = new Map(extraction.entities.map(entity => [entity.id, entity.label]))
   const parent = new Map<string, string>()
   for (const relationship of extraction.relationships) {
@@ -91,7 +113,7 @@ function spelledNames(extraction: Extraction): Map<string, string> {
     }
     names.set(id, name)
   }
-  return names
+  return {names, parent}
 }
 
 /**

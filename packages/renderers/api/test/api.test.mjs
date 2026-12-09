@@ -518,6 +518,69 @@ test('qualified names fall back to the decoded ID where two declarations would s
   assert.equal(readableId('a%3Ab%3A%253Ac'), 'a:b::c')
 })
 
+test('declarations sharing a name are told apart by what differs: package, then parameters, then ID', () => {
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const method = (id, label, ...types) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {
+      signature: `${label}()`,
+      contract: {signatures: [{parameters: types.map((text, index) => ({name: `p${index}`, type: {text}})), returns: {text: 'void'}}]},
+    },
+  })
+  const names = qualifiedNames({
+    ...api([
+      {...declaration('Ext', 'class Ext'), label: 'Aspire.Hosting.Redis.RedisBuilderExtensions'},
+      method(
+        'M:Port(A)',
+        'WithHostPort',
+        'Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.Redis.RedisResource>',
+        'System.Int32?',
+      ),
+      method(
+        'M:Port(B)',
+        'WithHostPort',
+        'Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.Redis.RedisCommanderResource>',
+        'System.Int32?',
+      ),
+      // The same short types: only their full names tell them apart.
+      method('M:Wait(A)', 'Wait', 'One.Handle'),
+      method('M:Wait(B)', 'Wait', 'Two.Handle'),
+      // Literal types keep their dots.
+      method('M:Tag', 'Tag', '"a.b" | System.String'),
+      {
+        ...declaration('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'interface AdapterOptions'),
+        label: 'AdapterOptions',
+        data: {signature: 'interface AdapterOptions', package: '@sveltejs/adapter-bun'},
+      },
+      {
+        ...declaration('ts-api:@sveltejs/adapter-node:.:AdapterOptions', 'interface AdapterOptions'),
+        label: 'AdapterOptions',
+        data: {signature: 'interface AdapterOptions', package: '@sveltejs/adapter-node'},
+      },
+      {...declaration('bun:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
+      {...declaration('node:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
+    ]),
+    relationships: ['M:Port(A)', 'M:Port(B)', 'M:Wait(A)', 'M:Wait(B)', 'M:Tag']
+      .map(id => contains('Ext', id))
+      .concat([
+        contains('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'bun:envPrefix'),
+        contains('ts-api:@sveltejs/adapter-node:.:AdapterOptions', 'node:envPrefix'),
+      ]),
+  })
+  assert.equal(
+    names.get('M:Port(B)'),
+    'Aspire.Hosting.Redis.RedisBuilderExtensions.WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)',
+  )
+  assert.equal(names.get('M:Port(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.WithHostPort(IResourceBuilder<RedisResource>, Int32?)')
+  assert.equal(names.get('M:Wait(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Wait(One.Handle)')
+  // A name no other declaration has gets nothing more.
+  assert.equal(names.get('M:Tag'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Tag')
+  // The package, from the declaration or its nearest container that records one, comes first.
+  assert.equal(names.get('bun:envPrefix'), '@sveltejs/adapter-bun · AdapterOptions.envPrefix')
+  assert.equal(names.get('ts-api:@sveltejs/adapter-node:.:AdapterOptions'), '@sveltejs/adapter-node · AdapterOptions')
+})
+
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {
   const same = await comparison(after, after)
   const model = await comparison()

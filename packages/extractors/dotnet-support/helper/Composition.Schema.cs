@@ -31,6 +31,30 @@ internal static partial class Composition
     private static object? Read(object target, LaterMember member) =>
         Get(target, member.Interface, member.Property, required: false);
 
+    /// <summary>The oldest EF Core major version `efcore-schema` reads.</summary>
+    private const int OldestEfCore = 6;
+
+    /// <summary>
+    /// Rule: an application whose EF Core predates <see cref="OldestEfCore"/> fails saying so, before anything reads its
+    /// model. An older EF Core's model fails in its own words otherwise (EF Core 5's "The database model hasn't been
+    /// initialized"), which don't say that its version is unsupported.
+    /// </summary>
+    private static void RequireSupportedEfCore(object value)
+    {
+        var version = EfCoreAssembly(value.GetType())?.GetName().Version;
+        if (version is not null && version.Major < OldestEfCore)
+            throw new InvalidOperationException(
+                $"EF Core {OldestEfCore} or newer with a relational provider is required; this application uses EF Core {version.ToString(3)}");
+    }
+
+    /// <summary>The application's EF Core assembly, as `type` reaches it: its DbContext base's, or the IModel it implements.</summary>
+    private static Assembly? EfCoreAssembly(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+            if (current.FullName == "Microsoft.EntityFrameworkCore.DbContext") return current.Assembly;
+        return type.GetInterfaces().FirstOrDefault(declared => declared.FullName == Metadata + "IModel")?.Assembly;
+    }
+
     /// <summary>The design-time model of a DbContext, or a supplied IModel.</summary>
     private static object Model(object value)
     {
@@ -50,13 +74,14 @@ internal static partial class Composition
 
     private static Graph Schema(object value)
     {
+        RequireSupportedEfCore(value);
         var model = Model(value);
         var relational = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(item => item.GetName().Name == "Microsoft.EntityFrameworkCore.Relational")
             ?? AssemblyLoadContext.GetLoadContext(model.GetType().Assembly)!.LoadFromAssemblyName(new AssemblyName("Microsoft.EntityFrameworkCore.Relational"));
         var getRelationalModel = relational.GetType("Microsoft.EntityFrameworkCore.RelationalModelExtensions")?
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .FirstOrDefault(method => method.Name == "GetRelationalModel" && method.GetParameters() is [{ ParameterType: var parameter }] && parameter.IsInstanceOfType(model))
-            ?? throw new InvalidOperationException($"{relational.GetName()} does not provide GetRelationalModel; EF Core 6 or newer with a relational provider is required");
+            ?? throw new InvalidOperationException($"{relational.GetName()} does not provide GetRelationalModel; EF Core {OldestEfCore} or newer with a relational provider is required");
         var relationalModel = getRelationalModel.Invoke(null, [model])!;
 
         object? Table(object table, string name, bool required = true) => Get(table, Metadata + "ITable", name, required);

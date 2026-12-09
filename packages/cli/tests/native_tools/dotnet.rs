@@ -79,6 +79,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
+        "EfCore5Host/EfCore5Host.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -282,6 +283,16 @@ fn native_dotnet_host_and_design_time_conventions() {
     indexes.sort_by_key(|index| index.to_string());
     assert_eq!(indexes, [json!([["Number"], true, null]), json!([["PlacedAt"], false, null])]);
     never_started("EfCore6Host");
+
+    // EF Core 5 is unsupported: said so before its model is read, not in EF Core's own words about it.
+    let error = collect("efcore-schema", "EfCore5Host/EfCore5Host.csproj", json!({})).unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.contains("EF Core 6 or newer with a relational provider is required; this application uses EF Core 5."),
+        "{error}"
+    );
+    assert!(!error.contains("hasn't been initialized"), "{error}");
+    never_started("EfCore5Host");
 
     // An explicit factory still overrides the conventions.
     let error = collect(

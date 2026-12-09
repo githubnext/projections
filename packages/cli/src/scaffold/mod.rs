@@ -350,6 +350,11 @@ pub fn init(options: Options) -> Result<Report> {
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
     }
+    // A new custom extractor's definition names the newest token estimator, so any estimates it makes are pinned from
+    // the start; a built-in extractor estimates none.
+    if !existing && draft.definition["extractor"].is_object() {
+        draft.definition["tokens"] = json!({"estimator": projections_tokens::latest()});
+    }
     let renderer = options
         .renderer
         .or_else(|| (!existing && draft.definition.get("renderer").is_none()).then(|| Renderer::Builtin("graph".into())));

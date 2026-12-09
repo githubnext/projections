@@ -18,6 +18,7 @@ function factoryDependencies(target: unknown, inject: unknown[]): Dependency[] {
       injection: 'factory' as const,
       keyOrIndex: index,
       token: tokenOf(token),
+      occurrence: 1,
       optional: optional && (item as {optional: unknown}).optional === true,
       ...(names[index] ? {parameter: names[index]} : {}),
     }
@@ -36,6 +37,7 @@ function classDependencies(target: unknown): Dependency[] {
     injection: 'constructor',
     keyOrIndex: index,
     token: tokenOf(type),
+    occurrence: 1,
     optional: optional.has(index),
     ...(names[index] ? {parameter: names[index]} : {}),
   }))
@@ -46,6 +48,7 @@ function classDependencies(target: unknown): Dependency[] {
       injection: 'property',
       keyOrIndex: property.key,
       token: tokenOf(property.type),
+      occurrence: 1,
       optional: optionalProperties.has(property.key),
       parameter: property.key,
     })
@@ -53,11 +56,27 @@ function classDependencies(target: unknown): Dependency[] {
   return dependencies
 }
 
+/**
+ * Each parameter's occurrence among its provider's parameters that request the same token: the first is 1, the next 2.
+ * A dependency is identified by the token it requests and this occurrence, never its position, so inserting a
+ * parameter (into a base class many providers inherit, say) adds one dependency rather than shifting every later one.
+ * A property is identified by its key.
+ */
+function occurrences(dependencies: Dependency[]): Dependency[] {
+  const seen = new Map<Token, number>()
+  return dependencies.map(dependency => {
+    if (dependency.injection === 'property') return dependency
+    const occurrence = (seen.get(dependency.token) ?? 0) + 1
+    seen.set(dependency.token, occurrence)
+    return {...dependency, occurrence}
+  })
+}
+
 /** What a provider asks the container for, in Nest's own metadata. */
 export function declaredDependencies(wrapper: Wrapper): Dependency[] {
   const target = wrapper.metatype
   if (!target) return []
-  return wrapper.inject ? factoryDependencies(target, wrapper.inject) : classDependencies(target)
+  return occurrences(wrapper.inject ? factoryDependencies(target, wrapper.inject) : classDependencies(target))
 }
 
 /** Nest's module-scoped lookup: the module's own providers, then what its imports export. */

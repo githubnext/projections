@@ -5325,11 +5325,6 @@
       "count": 1
     }
   },
-  "packages/renderers/sdk/src/word-diff.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
   "packages/renderers/testing/playwright/corners.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4

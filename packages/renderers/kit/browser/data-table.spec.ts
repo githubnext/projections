@@ -290,3 +290,37 @@ test("a fold keeps the frame's left edge when a table with a frozen column scrol
   )
   expect(Math.abs((beside ?? 255) - (besideRow ?? 0))).toBeLessThan(24)
 })
+
+test('a fitted column narrower than its content wraps its code between words, nothing past its cell or under the Change column', async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  // The forem trial's settings at its image's width (1280px), and narrower while the fitted columns can still wrap.
+  for (const width of [1280, 1100]) {
+    await target.setViewportSize({width, height: 900})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, settings: true},
+      {diff: false, progress: 1, emphasis: 0, settings: true},
+    ] satisfies TableMode[]) {
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      // Each cell's text, as its lines draw it: the characters past the cell's right edge, which its overflow hides.
+      const past = await target.locator('.pk-table').evaluate(table =>
+        [...table.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell')].flatMap(cell => {
+          const right = cell.getBoundingClientRect().right
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          return [...range.getClientRects()].some(rect => rect.width > 0 && rect.right > right + 0.5) ? [cell.textContent] : []
+        }),
+      )
+      const label = `${width}px ${JSON.stringify(mode)}`
+      expect(past, label).toEqual([])
+      // Nothing runs under the Change column pinned at the frame's right edge (the renderer checks' `covered`): the table
+      // fits its frame.
+      expect(await probeOn(target, 'covered'), label).toEqual([])
+      const overflow = await target.locator('.pk-table-scroll').evaluate(scroll => scroll.scrollWidth - scroll.clientWidth)
+      expect(overflow, label).toBeLessThanOrEqual(1)
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+    }
+  }
+})

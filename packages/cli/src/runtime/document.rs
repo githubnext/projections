@@ -75,10 +75,10 @@ impl Runner {
         let mut document = json!({"format":"projections.extraction","version":0,
             "projection":{"id":id,"title":definition["title"].as_str().unwrap_or(id),"renderer":definition["renderer"]},
             "extraction":extraction,"digest":digest,"provenance":{"revision":examined.repository,
-            "extractor":{"id":artifact::extractor_id(definition),"version":match definition["extractor"].as_str() {Some(id) => projections_extractor_catalog::identity_version(id), None => "unversioned"}},
+            "extractor":{"id":artifact::extractor_id(definition),"version":super::cache_key::identity_version(definition)},
             "definition":definition,"definitionDigest":definition_digest,
             "reproducibility":if self.isolation.is_some(){"pinned-toolchain"}else{"local"},
-            "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":env!("CARGO_PKG_VERSION")})},
+            "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":crate::VERSION})},
             "limitations":limitations}});
         if let Some(placement) = placement {
             document["provenance"]["execution"] = self.execution(definition, placement)?;

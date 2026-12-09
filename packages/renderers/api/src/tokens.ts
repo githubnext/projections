@@ -1,14 +1,10 @@
 // Signature text as tokens, and how alike two texts' tokens are.
 
 import {membersOf} from './members.js'
+import {tokenize} from './tokenize.js'
 import {tokenBudget} from './constants.js'
 export {tokenBudget} from './constants.js'
-
-const tokenPattern = /[\p{L}\p{N}_$]+|\s+|[^\p{L}\p{N}_$\s]/gu
-
-export function tokenize(text: string): string[] {
-  return text.match(tokenPattern) ?? []
-}
+export {tokenize} from './tokenize.js'
 
 /** A table's value at `index`, 0 past its end. */
 export const cell = (table: ArrayLike<number>, index: number): number => table[index] ?? 0

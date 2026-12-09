@@ -8,6 +8,8 @@ import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
 import {exposed, patternMatch} from './patterns.js'
 import {buildPrograms} from './programs.js'
+import {AddsNothingAlone, foundPackage, readAlone} from './alone.js'
+import type {Selection} from './selection.js'
 
 /**
  * The tsconfig files `inputs.tsconfig` or `inputs.tsconfigs` select, or those nearest the entry points (with the
@@ -23,13 +25,6 @@ function selectedConfigs(options: ReturnType<typeof inputs>, files: SourceFiles,
     return {configs, owners: selectedOwners(files.root, configs, entryFiles), adopt: true}
   }
   return nearestConfigs(files, entryFiles)
-}
-
-/** The tsconfig files a program is built from, and the one each entry point belongs to (see `buildPrograms`). */
-interface Selection {
-  configs: string[]
-  owners?: Map<string, string>
-  adopt?: boolean
 }
 
 /**
@@ -134,11 +129,20 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
-export async function projectFor(context: ExtractorContext): Promise<Project> {
+export async function projectFor(requested: ExtractorContext): Promise<Project> {
+  const root = await sourcePath(requested, '.')
+  const files = new SourceFiles(requested, root)
+  await loadTracked(requested, files)
+  // Read alone (`--only`), the request names only that tsconfig's entry points, and only its programs are built.
+  const requestedOptions = inputs(requested)
+  const context =
+    requested.only === undefined
+      ? requested
+      : readAlone(requested, files, requested.only, {
+          selection: selectedConfigs(requestedOptions, files, selectedEntryFiles(requestedOptions, requested.files)),
+          sources: item => selectedEntryFiles({entrypoints: [item]}, requested.files),
+        })
   const options = inputs(context)
-  const root = await sourcePath(context, '.')
-  const files = new SourceFiles(context, root)
-  await loadTracked(context, files)
   const entryFiles = selectedEntryFiles(options, context.files)
   const {configs, owners, adopt} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
@@ -146,8 +150,13 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
     await files.load(path.join(root, file), true)
   }
   const libraries = await readLibraries()
-  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners, adopt)
-  const packages = apiPackages(files, programs, entryFiles, configs)
+  const hosts = createHosts(files, libraries)
+  const {programs, errors, roots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only)
+  // The group's packages, chosen from all its roots, of those the programs built own.
+  const packages = apiPackages(files, programs, entryFiles, configs, roots)
+  // Without entry points, the API packages found, not the stand-in for the repository root `apiPackages` adds when none
+  // is its root; with them, the stand-in may hold their API.
+  if (requested.only !== undefined && !entryFiles.length && !packages.some(foundPackage)) throw new AddsNothingAlone()
   return {
     context,
     root,

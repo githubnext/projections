@@ -477,15 +477,18 @@ fn a_missing_sdk_leads_with_the_version_global_json_requests() {
 fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
     let fixture = installed("errors");
     let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    // MSBuild names files by their absolute paths in the workspace.
+    let root = projections_extractor_sdk::canonical(&fixture.0.join("repository")).unwrap();
+    let r = root.display();
     // As a large project's build fails: its errors early, then thousands of analyzer warnings and the summary.
     let error = |name: &str| {
         format!(
-            "/r/src/Api/Handlers.cs(12,9): error CS0103: The name '{name}' does not exist in the current context [/r/src/Api/Api.csproj]\n"
+            "{r}/src/Api/Handlers.cs(12,9): error CS0103: The name '{name}' does not exist in the current context [{r}/src/Api/Api.csproj]\n"
         )
     };
     let warning = |index: usize| {
         format!(
-            "/r/src/Api/Model{index}.cs(4,17): warning CA1822: Member 'Run' does not access instance data and can be marked as static [/r/src/Api/Api.csproj]\n"
+            "{r}/src/Api/Model{index}.cs(4,17): warning CA1822: Member 'Run' does not access instance data and can be marked as static [{r}/src/Api/Api.csproj]\n"
         )
     };
     let mut output = String::from("  Determining projects to restore...\n");
@@ -495,7 +498,26 @@ fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
     // MSBuild's summary repeats them.
     output.push_str(&error("value0"));
     fake.failed_build = Some(output);
-    let shown = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let failure = collect(&cx, &CONTRACT).unwrap_err();
+    // Reported as the extractor protocol's failure: the project, how many errors, and the first, located, and since a
+    // name doesn't exist, that the repository may generate it. Its paths are the workspace's, relative to the project.
+    let failed = failure
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("a failure report");
+    assert!(
+        failed.summary.starts_with("The build of src/Api/Api.csproj failed with 300 errors: a name its sources use doesn't exist, which the repository may generate before it builds"),
+        "{}",
+        failed.summary
+    );
+    let first = failed.first.as_ref().expect("its first error");
+    assert_eq!(
+        first.to_string(),
+        "src/Api/Handlers.cs:12:9 CS0103: The name 'value0' does not exist in the current context"
+    );
+    // What the build said, errors first, stays on stderr.
+    let shown = cx.diagnostics();
     let said = shown.split_once("exited with exit status: 1: ").unwrap().1;
     assert!(said.starts_with(error("value0").trim_end()), "{said}");
     assert!(said.contains("error CS0103: The name 'value1' does not exist"), "{said}");
@@ -572,6 +594,24 @@ fn an_application_that_targets_windows_keeps_the_sdks_error() {
         "{:#}",
         collect(&fake.context(&fixture.0.join("repository"), definition), &COMPOSITION_CONTRACT).unwrap_err()
     );
-    assert!(error.contains("error NETSDK1100"), "{error}");
+    assert!(error.contains("NETSDK1100: To build a project targeting Windows"), "{error}");
     assert_eq!(fake.runs().iter().filter(|argv| argv[1] == "build").count(), 1);
+}
+
+#[test]
+fn a_source_path_the_compiler_reported_relative_is_resolved_against_the_project_that_built_it() {
+    let fixture = installed("relative");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let root = projections_extractor_sdk::canonical(&fixture.0.join("repository")).unwrap();
+    // With `GenerateFullPaths=false`, the file is relative to the project's directory.
+    fake.failed_build = Some(format!(
+        "Program.cs(12,9): error CS0103: The name 'value' does not exist in the current context [{}/src/Api/Api.csproj]\n",
+        root.display()
+    ));
+    let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let failure = collect(&fake.context(&fixture.0.join("repository"), definition), &CONTRACT).unwrap_err();
+    let failed = failure
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("a failure report");
+    assert_eq!(failed.first.as_ref().unwrap().path.as_deref(), Some("src/Api/Program.cs"));
 }

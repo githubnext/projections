@@ -139,10 +139,11 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
 - **Details** (the right card, like an editor's secondary side bar: toggled from
   the title bar and with ⌥⌘B / Ctrl+Alt+B, resizable, its visibility and width
   remembered; closed by default, and a sheet over the view below 1012 px): the
-  raw details of the selection for authors, the host's `RawDetails` block: its
-  identity, kind and change, and each side's item with its confidence, all its
-  `data` and its evidence. It stays open and follows the selection (Escape in it
-  clears the selection).
+  renderer's own details of the selection first, where it gives any (its
+  `details`, `RendererDetailSections`), then the raw details for authors, the
+  host's `RawDetails` block: its identity, kind and change, and each side's item
+  with its confidence, all its `data` and its evidence. It stays open and
+  follows the selection (Escape in it clears the selection).
 - **Panel** (a card under the view: resizable, collapsible): Diagnostics (with a
   count), Raw output, Extraction, Changes and Provenance; Checks in fixtures
   mode. It opens on Diagnostics when an extraction outside the pair fails.

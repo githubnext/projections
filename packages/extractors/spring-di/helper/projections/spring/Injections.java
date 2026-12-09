@@ -60,7 +60,6 @@ final class Injections {
         for (Annotation annotation : descriptor.getAnnotations()) if (annotation instanceof Value) return null;
         String point;
         String injection;
-        Integer position = null;
         String parameter = descriptor.getDependencyName();
         Method factoryMethod = composition.factoryMethod(owner.definition());
         if (descriptor.getField() != null) {
@@ -70,19 +69,19 @@ final class Injections {
         } else {
             MethodParameter methodParameter = descriptor.getMethodParameter();
             if (methodParameter == null) return null;
-            position = methodParameter.getParameterIndex();
             Executable executable = methodParameter.getExecutable();
+            String requested = DependencyPoints.requested(executable, methodParameter.getParameterIndex());
             if (executable instanceof Constructor<?>) {
                 injection = "constructor";
-                point = "constructor:" + position;
-            } else if (factoryMethod != null && executable.getName().equals(factoryMethod.getName())) {
+                point = "constructor:" + requested;
+            } else if (DependencyPoints.same(executable, factoryMethod)) {
                 injection = "factory-method";
-                point = "factory-method:" + position;
+                point = "factory-method:" + requested;
             } else {
                 injection = "method";
-                point = "method:" + executable.getName() + ":" + position;
+                point = "method:" + DependencyPoints.method((Method) executable) + ":" + requested;
             }
-            if (parameter == null) parameter = methodParameter.getParameter().getName();
+            if (parameter == null) parameter = DependencyPoints.name(methodParameter.getParameter());
         }
         ResolvableType type = descriptor.getResolvableType();
         Class<?> raw = type.resolve(Object.class);
@@ -107,7 +106,7 @@ final class Injections {
         }
         if (targets.isEmpty()) return null;
         List<String> qualifiers = BeanTypes.qualifiers(descriptor.getAnnotations());
-        return new Composition.Dependency(bean, point, injection, parameter, position, BeanTypes.typeName(elementType),
+        return new Composition.Dependency(bean, point, injection, parameter, BeanTypes.typeName(elementType),
             qualifiers.isEmpty() ? null : qualifiers.get(0), optional, collection, lazy, targets, confidence);
     }
 

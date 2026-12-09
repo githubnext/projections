@@ -58,12 +58,26 @@ function struckParts(parts: readonly ProsePart[]): {struck: ProsePart[]; trailin
  * change (a `ValueList` line's sign), and the passage itself is never boxed or filled, so whatever holds it stays
  * neutral.
  */
-export function ProseDiff({before, after, emphasis}: {before?: string | undefined; after: string; emphasis?: number}) {
+export function ProseDiff({
+  before,
+  after,
+  emphasis,
+  paint = true,
+}: {
+  before?: string | undefined
+  after: string
+  emphasis?: number
+  /**
+   * Paints the changed words in their hues (the default); `false` marks them by their strike and words alone
+   * (`ValueMark`'s `paint`), for a passage in an item already marked around it.
+   */
+  paint?: boolean
+}) {
   const pane = useHeldPane()
   const diff = useMemo(() => (before === undefined || before === after ? undefined : proseDiff(before, after)), [before, after])
   if (!diff) return <Prose>{after}</Prose>
   const mark = (change: 'added' | 'removed', content: Content) => (
-    <ValueMark change={change} sign={false} {...(emphasis !== undefined ? {emphasis} : {})}>
+    <ValueMark change={change} sign={false} paint={paint} {...(emphasis !== undefined ? {emphasis} : {})}>
       {drawn(content)}
     </ValueMark>
   )

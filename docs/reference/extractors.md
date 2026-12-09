@@ -140,6 +140,11 @@ A definition to start from:
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }
@@ -184,6 +189,11 @@ A definition to start from:
   "inputs": {
     "toolchain": "nightly"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Rust public API"
 }
@@ -222,6 +232,11 @@ A definition to start from:
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }
@@ -810,6 +825,11 @@ A definition to start from:
   "id": "dotnet-public-api",
   "inputs": {
     "project": "src/App/App.csproj"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
   },
   "renderer": "api",
   "title": ".NET public API"

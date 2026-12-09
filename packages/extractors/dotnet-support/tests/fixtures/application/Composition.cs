@@ -14,10 +14,15 @@ public sealed class Repository<T> : IRepository<T> where T : class { }
 public interface IClock { }
 public sealed class SystemClock : IClock { }
 public interface IGreeter { }
+public interface IAudit { }
+public sealed class Audit : IAudit { }
 public sealed class Greeter : IGreeter
 {
     public Greeter() { }
     public Greeter(IMessage message, IEnumerable<IMessage> all, IClock clock,
+        [FromKeyedServices("blue")] IMessage blue, IRepository<Customer> repository, string? banner = null) { }
+    // Chosen once IAudit is registered: a parameter inserted before every other one.
+    public Greeter(IAudit audit, IMessage message, IEnumerable<IMessage> all, IClock clock,
         [FromKeyedServices("blue")] IMessage blue, IRepository<Customer> repository, string? banner = null) { }
 }
 public enum Status : byte { Ready = 1, Done = 2 }
@@ -88,6 +93,7 @@ public static class Composition
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IGreeter, Greeter>();
+        if (Variant(input) == "audit") services.AddSingleton<IAudit, Audit>();
         return services;
     }
 

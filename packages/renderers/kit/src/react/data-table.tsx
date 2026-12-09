@@ -31,7 +31,9 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   align?: 'start' | 'end'
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
-   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the
+   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a
+   * `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a
+   * numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the
    * spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame.
    */
   width?: 'fill' | 'fit'

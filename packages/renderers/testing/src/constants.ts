@@ -12,3 +12,10 @@ export const overflowSlack = 0.5
 
 /** Milliseconds in a second, for saying a wait in seconds. */
 export const MS_PER_SECOND = 1000
+
+// measure/covered.ts
+
+/** Most covered texts `coveredText` reports: enough to show the pattern, few enough to read. */
+export const coveredReported = 10
+/** How much of a covered text a report quotes, in characters. */
+export const coveredQuoted = 40

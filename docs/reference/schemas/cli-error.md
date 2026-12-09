@@ -25,9 +25,14 @@ One problem the engine or runner found.
 |---|---|---|---|
 | `severity` | `"error"` or `"warning"` | Yes |  |
 | `code` | string | Yes |  |
-| `path` | string | Yes | A JSON pointer into the extraction, or empty. |
+| `path` | string | Yes | A JSON pointer into the extraction; for `INVALID_DEFINITION`, the definition file, relative to the repository; or empty. |
 | `message` | string | Yes |  |
 | `entityId` | string |  | The entity the problem is about, when there is one. |
+| `location` | object |  | For `INVALID_DEFINITION`, the line and column of the problem in the definition file. |
+| `location.path` | string | Yes |  |
+| `location.line` | integer | Yes | At least 0. At most 9007199254740991. |
+| `location.column` | integer | Yes | At least 0. At most 9007199254740991. |
+| `pointer` | string |  | For `INVALID_DEFINITION`, a JSON pointer to the invalid value, when the error names one. |
 
 No other properties are allowed.
 
@@ -37,7 +42,7 @@ What failed (a stable code), where, the evidence and what to do next.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `code` | `"TRUST_REQUIRED"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"ERROR"` | Yes |  |
+| `code` | `"TRUST_REQUIRED"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"INVALID_DEFINITION"` or `"ERROR"` | Yes |  |
 | `message` | string | Yes |  |
 | `hint` | string |  | What to do next. |
 | `diagnostics` | array of [`diagnostic`](#diagnostic) | Yes |  |

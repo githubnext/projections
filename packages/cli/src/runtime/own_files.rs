@@ -63,6 +63,7 @@ impl Runner {
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),
+            scope: working.scope(&definition),
         };
         let probed = (|| {
             placement.build_outputs = self.build_outputs(&working, &definition, &mut placement)?;

@@ -228,7 +228,7 @@ impl Runner {
             self.current_build_outputs(&root, &revision, &files)?;
         }
         if let Some(scope) = effective_scope(definition)
-            && let Some(outside) = files.iter().find(|file| !projections_extractor_sdk::within(&scope, file))
+            && let Some(outside) = files.iter().find(|file| !super::scope::within(&scope, file))
         {
             bail!(
                 "Build output {outside} is outside the definition's scope ({}); add it to execution.scope",

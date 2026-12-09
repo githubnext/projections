@@ -320,10 +320,10 @@ handle them programmatically:
 }
 ```
 
-The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (which includes
-`stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`, or `ERROR`. Failed processes
-are identified by filename (or extractor ID for built-ins), never by the
-absolute path they ran from. The Inspector and VS Code extension surface the
+The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (with `stderr`),
+`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR`. Failed
+processes are identified by filename (or extractor ID for built-ins), never by
+the absolute path they ran from. The Inspector and VS Code extension surface the
 extractor's own error once—picking the key stderr line (an `Extractor <id>:`
 message, the first `Error:`-style line, the last line of a Python traceback, or
 a Rust panic message) without source excerpts—while tucking the full stderr

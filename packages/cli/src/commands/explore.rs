@@ -299,7 +299,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         .with_cache_if_possible();
     install_cancellation(&runner)?;
     let requested = !args.projections.is_empty();
-    let mut projections = if requested {
+    let projections = if requested {
         args.projections
     } else {
         sweep::projections(&runner, &candidates)?
@@ -329,11 +329,23 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             })
         );
     }
+    // A candidate explore already knows can't run yet isn't extracted, unless named; nor does it take a capped place.
+    let (swept, unmet) = if requested {
+        (projections, Vec::new())
+    } else {
+        sweep::needs::split(&candidates, projections)
+    };
+    let mut projections = swept;
+    let runnable: Vec<Value> = candidates
+        .iter()
+        .filter(|candidate| !unmet.iter().any(|row| row["projection"] == candidate["id"]))
+        .cloned()
+        .collect();
     // Of each extractor's per-project candidates, those the window's changes touched most, ranked by Git alone.
     let capped = if requested || args.all {
         crate::explore::cap::Capped::default()
     } else {
-        crate::explore::cap::select(&candidates, &pool.project_files())
+        crate::explore::cap::select(&runnable, &pool.project_files())
     };
     projections.retain(|id| !capped.ids().contains(&id.as_str()));
     let (definitions, _) = runner.discover_all("working-tree")?;
@@ -360,6 +372,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
     );
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
+    for row in unmet {
+        lines.row(&row);
+        sweep::keep_row(&rows, row);
+    }
     let swept = sweep::run(
         &runner,
         sweep::Request {
@@ -372,7 +388,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             sampling: Some(&sampling),
         },
         &|row| {
-            let row = sampling.annotate(row);
+            let row = sweep::needs::annotate(&candidates, sampling.annotate(row));
             // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
             if crate::signals::received_code().is_none() {
                 lines.row(&row);

@@ -130,6 +130,12 @@ scrolling synchronized between them.
   entries and `legendLabel` characters per label) so the host draws a single
   legend beside the frames. Post it with `client.legend(...)`, which throws on
   invalid input.
+- `details` sends `id` (the selection it describes) and `sections` of passages,
+  lines and fields: the renderer's own presentation of a selected item, which
+  the host's details lead with instead of the item's raw `data` (see the
+  [frame protocol](../contracts/renderer-frames.md)). Post it with
+  `client.details(...)`, which cuts text to `rendererLimits` and drops items
+  past what fits one message.
 - `summary` sends `items` in display order—counts of
   `{type?: 'count', collection?, kind, noun {singular, plural}, count, added?, removed?, modified?}`
   and facts of

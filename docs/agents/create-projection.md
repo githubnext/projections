@@ -231,11 +231,13 @@ adopt.
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
-   the rest, a cell marked `versionOnly` changed only versions (a dependency or
-   action bump, or a lockfile update that only moved transitive packages) and
-   doesn't count as a change. Only a projection whose definition lists its
-   version attributes in `presentation.versionAttributes` can be version-only;
-   explore fills it in for the built-in dependency and GitHub Actions
+   the rest, a cell marked `versionOnly` changed only versions (a dependency's
+   patch or minor bump, an action bump, a lockfile update that only moved
+   transitive packages, or a public API constant that only holds a release
+   version) and doesn't count as a change; a direct dependency's major upgrade
+   always counts. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency, GitHub Actions and public API
    projections. A custom projection whose versions are what it shows leaves it
    out and always counts them. A change marked `bot` (Renovate, Dependabot, a
    release bot; `botChanges` counts them) counts a quarter as much. Both affect

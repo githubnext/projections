@@ -91,11 +91,14 @@ its target share one registration).
 
 Every injection becomes a `dependsOn` edge pointing to the bean Spring selected
 while preserving the requested type (collection injections emit one edge per
-element). Beans that the context didn't instantiate—unrequested prototypes,
-request-scoped targets, and `@Lazy` beans—are resolved using the bean factory's
-own rules without creating instances and marked `derived`. By default
-(`include: application`), only beans in your application's packages and the
-beans they inject are kept; `include: all` adds Spring's own infrastructure
+element). An edge is identified by the type its parameter requests (and its
+occurrence, when a constructor requests one type twice) or its field's name,
+never its position, so adding a constructor parameter adds one edge rather than
+changing every later one. Beans that the context didn't instantiate—unrequested
+prototypes, request-scoped targets, and `@Lazy` beans—are resolved using the
+bean factory's own rules without creating instances and marked `derived`. By
+default (`include: application`), only beans in your application's packages and
+the beans they inject are kept; `include: all` adds Spring's own infrastructure
 beans.
 
 ## Options

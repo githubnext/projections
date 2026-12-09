@@ -169,6 +169,23 @@ deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not
 run.
 
+A grouped definition (`inputs.tsconfigs` with several packages, as
+`projections explore` proposes) that runs out of Node's heap at a revision asks
+the runner to run it again reading apart, with a fresh timeout of the same size
+([reading apart](../../../docs/contracts/extractors.md#reading-apart)), and is
+then read one tsconfig at a time (the Node helper's `--only <tsconfig>`), each
+announced on stderr so a timeout names the one it was reading, from the group's
+own request. Every selected tsconfig is still parsed, so the compiler, the
+owners of entry points (the nearest selected tsconfig above their sources, else
+the first), adoption and the API packages chosen are the group's; only the
+programs that tsconfig is the origin of are built, for the items of
+`inputs.entrypoints` it owns. The extractions are merged, every entity and
+relationship once, with a limitation saying so. A tsconfig that holds none of
+the group's API adds nothing; a package that runs out of heap alone fails with
+an error naming its tsconfig; an item naming several tsconfigs' sources can't be
+read apart; and packages read alone that report one ID differently fail, as
+their exports would conflict read together.
+
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):
 its kind of declaration (with TypeScript's word for it as `term`, such as

@@ -270,9 +270,10 @@ summaries.
 Passing `--trust` explicitly authorizes local execution of the projection's
 extractor—and any code or subprocesses it runs—on **both revisions**. Without
 it, custom argv extractors and tool-executing adapters fail before running,
-reporting `TRUST_REQUIRED` in batch and Inspector results (other runner failures
-report `RUNNER_ERROR`). Parser-only built-ins can read repository data without
-trust. `--trust` also authorizes a custom renderer that differs from the default
+reporting `TRUST_REQUIRED` in batch and Inspector results (a definition file
+that isn't valid reports `INVALID_DEFINITION`, other runner failures
+`RUNNER_ERROR`). Parser-only built-ins can read repository data without trust.
+`--trust` also authorizes a custom renderer that differs from the default
 branch's bundle; see [Trust](../contracts.md#trust) for the full policy and the
 self-navigation threat it mitigates. Declarations like `network: false` or
 `hermetic` are metadata, not sandboxes, and normal local runs honestly report
@@ -373,12 +374,20 @@ the log.
 By default, an extraction depends on the entire revision—or, for a
 [nested project](#nested-projects), on the project's own directory—which is
 always safe. To narrow that dependency set, declare `execution.scope` with
-project-relative file and directory paths (not globs; `.` means the project
-itself, and `../` widens a nested project's scope beyond it):
+project-relative files, directories and globs (`.` means the project itself, and
+`../` widens a nested project's scope beyond it):
 
 ```json
-"execution": {"scope": ["api", "package.json"]}
+"execution": {"scope": ["api", "package.json", "adapters/*/package.json", "**/build.gradle.kts"]}
 ```
+
+A glob (`*` within a path segment, `**` across them) names what it matches in
+each revision: the runner resolves it against that revision's own files, so a
+matching file or directory added later is in scope, and everything below names
+those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
+cache key), whichever SDK an extractor bundles. A directory a glob matches holds
+everything in it, as `packages/features/**/tasker/trigger` does. A glob that
+matches nothing reads nothing.
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or

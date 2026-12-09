@@ -20,9 +20,27 @@
       "properties": {
         "severity": {"enum": ["error", "warning"]},
         "code": {"type": "string"},
-        "path": {"description": "A JSON pointer into the extraction, or empty.", "type": "string"},
+        "path": {
+          "description": "A JSON pointer into the extraction; for `INVALID_DEFINITION`, the definition file, relative to the repository; or empty.",
+          "type": "string"
+        },
         "message": {"type": "string"},
-        "entityId": {"description": "The entity the problem is about, when there is one.", "type": "string"}
+        "entityId": {"description": "The entity the problem is about, when there is one.", "type": "string"},
+        "location": {
+          "description": "For `INVALID_DEFINITION`, the line and column of the problem in the definition file.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "line", "column"],
+          "properties": {
+            "path": {"type": "string"},
+            "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        },
+        "pointer": {
+          "description": "For `INVALID_DEFINITION`, a JSON pointer to the invalid value, when the error names one.",
+          "type": "string"
+        }
       }
     },
     "report": {
@@ -31,7 +49,9 @@
       "additionalProperties": false,
       "required": ["code", "message", "diagnostics"],
       "properties": {
-        "code": {"enum": ["TRUST_REQUIRED", "EXTRACTOR_FAILED", "INVALID_EXTRACTION", "INVALID_INPUT", "ERROR"]},
+        "code": {
+          "enum": ["TRUST_REQUIRED", "EXTRACTOR_FAILED", "INVALID_EXTRACTION", "INVALID_INPUT", "INVALID_DEFINITION", "ERROR"]
+        },
         "message": {"type": "string"},
         "hint": {"description": "What to do next.", "type": "string"},
         "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},

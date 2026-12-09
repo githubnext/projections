@@ -100,7 +100,11 @@ when omitted. At zero emphasis, the sign stays visible in a muted color, as it
 does on a chip. Marks are announced in words to assistive technology. Items are
 unboxed by default; `display="chips"` renders them as chips (`ChangePills`) for
 small or selectable sets. `ValueMark` marks one value the same way, and
-`ValueChange variant="text"` renders a single value change without pills.
+`ValueChange variant="text"` renders a single value change without pills. An
+item that arrives or leaves with an item already marked around it (the graders
+of an added stimulus, in its Added card) takes `paint: false`, as a `Chip` can.
+It keeps its sign, strike and words but takes no hue and marks no change of its
+own, so the card keeps its fill and change colors never nest.
 
 ## Prose that changed
 
@@ -154,6 +158,22 @@ survive, measured against the shorter of the two) as one `modified` item, so a
 two-word edit isn't a struck paragraph followed by a new one. A removed item
 nothing rewords comes before the added items of its stretch. Keys are stable for
 the same lists.
+
+## Details of a selection
+
+The host's detail card and docked details show an item's raw `data` unless the
+renderer describes it. Give `details(row, context)` in the mount options (or the
+view's `options`) to describe the selected row in your own words: return
+sections of passages, lines and fields (`DetailsSection`), or nothing for the
+host's own. Build them from both sides of the row with `sidesOf(row, pick)` and
+`detailLines` (a list of prose lines, with added, removed and reworded lines
+paired as `listDiff` pairs them), `detailPassage` (a passage, reworded as a word
+diff) and `detailField` (a named value, old → new). An item added or removed
+whole lists its details unmarked: the item already says its change. The shell
+sends them for the selection whenever the selection, the document or the
+controls change (a part's selection is described by its row), so keep clause
+text, prompts and settings out of the overview and in the details. See the
+[frame protocol](../contracts/renderer-frames.md) for the `details` message.
 
 ## Quiet text pieces
 

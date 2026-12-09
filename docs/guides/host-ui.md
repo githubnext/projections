@@ -221,7 +221,13 @@ item as you scroll or play, and turns into a bottom sheet on stages narrower
 than 640px. Dismiss it with Escape, "Close details", clicking the stage or
 outside the view, or clearing selection (toolbar interactions keep it open).
 
-The card displays three sections in order:
+When the renderer describes the selection itself (its `details` message,
+`ProjectionController.rendererDetails`), the card opens with the renderer's
+sections, drawn by `RendererDetailSections` in the host's design (a reworded
+passage or line as a word diff, each changed line with its sign and hue, and
+named values old → new), and the item's raw fields under "What changed" or
+"Properties" fold into a closed **All fields** disclosure, still selectable and
+annotated. The card then displays three sections in order:
 
 1. **What changed:** change pills (`statusTone`, with "Renamed" in the moved
    hue), comparator tags, summary, and each changed field formatted as old → new
@@ -286,6 +292,7 @@ and wrap them in `ScopedRoot`:
 | `PaneLabel` | `side`, `children`, `corner?` | A revision's label as a chip over a pane, for custom stages (from the core): its side, a rule, then the revision, as every pane label reads; `ProjectionStage` draws header bands, or chips overlaid on each pane's frame with `paneLabels: 'chips'`. |
 | `LoadingStatus` | `label`, `description?`, `reducedMotion?`, `fill?` | A loading state centered in the box it stands in for (from the core). |
 | `DetailCard` | `projection`, `container`, `view?`, `onOpen?`, `evidenceLink?`, `beforeLabel?`, `renderDetails?`, `annotations?`, `sheetBelow?` | The selection's detail card over `container` (a positioned element around the stage), with the consumer slot (`.ph-details-slot`). |
+| `RendererDetailSections` | `sections`, `id` | The renderer's own details of the selection (`ProjectionController.rendererDetails`) as card sections, for a details surface of your own. |
 | `VariedList` | `varied` | A change's volatile values (`RowDetails.varied`), neutrally: path, old → new, within or beyond tolerance. |
 | `ValueChange` | `before?`, `after?` | A value that changed, old → new in removed and added pills. |
 | `RawDetails` | `projection`, `row?`, `onClose?`, `onOpen?`, `beforeLabel?`, `afterLabel?`, `renderDetails?` | A row's raw details for a docked panel: identity, kind, each side's properties as targets and evidence. |

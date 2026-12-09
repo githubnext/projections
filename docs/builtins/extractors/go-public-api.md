@@ -211,6 +211,11 @@ full rule list.
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }

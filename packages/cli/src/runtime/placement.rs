@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
-    Runner, effective_scope,
+    Runner,
     in_place::Check,
     listing,
     revision::{Revision, named_paths, unwritable_limitation},
@@ -61,6 +61,9 @@ pub(super) struct Placement {
     pub(super) _scratch: Vec<TempDir>,
     /// Materializations kept until the run is recorded.
     pub(super) _held: Vec<Revision>,
+    /// The definition's scope as the examined revision holds it, its globs resolved ([`Revision::scope`]): what the
+    /// extractor's request names. `None` when it reads the whole revision.
+    pub(super) scope: Option<Vec<String>>,
 }
 
 impl Runner {
@@ -72,18 +75,26 @@ impl Runner {
     ///   can be and the definition declares build outputs, which aren't in Git);
     /// - otherwise in place when the examined revision is the working tree, or a
     ///   commit that is the clean checkout's `HEAD` (or, with `--in-place`, one
-    ///   whose tracked files are unmodified);
+    ///   whose tracked files are unmodified) holding what a workspace would be
+    ///   prepared with ([`Runner::in_place_for`]);
     /// - otherwise, for a custom extractor that only reads files (`access: files`), a temporary copy of the commit
     ///   with nothing prepared;
     /// - otherwise a workspace holding the commit.
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
+        let mut placement = self.place_anywhere(examined, program, definition, files_only)?;
+        placement.scope = examined.scope(definition);
+        Ok(placement)
+    }
+
+    /// [`Runner::place`], before its scope is resolved.
+    fn place_anywhere(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let repository = self.repository_root()?;
         let mut notes = Vec::new();
         if self.isolation.is_some() {
             let holds_program = examined.repository == program.repository;
             let copy = self.materialize_noting(
                 examined,
-                scoped_paths(definition).as_deref(),
+                scoped_paths(examined, definition).as_deref(),
                 holds_program.then_some(definition),
                 &mut notes,
             )?;
@@ -116,10 +127,12 @@ impl Runner {
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
+                scope: None,
             });
         }
         // Build outputs are on disk, so a commit that can be read in place is.
-        let outputs_in_place = !super::build_outputs::declared(definition).is_empty() && self.in_place(examined)?.is_some();
+        let outputs_in_place = !super::build_outputs::declared(definition).is_empty()
+            && self.in_place_for(examined, program, definition, files_only)?.is_some();
         if files_only && examined.is_commit() && !outputs_in_place {
             let directory = self.git_text(&repository, &["rev-parse", "--git-common-dir"])?;
             let directory = repository.join(directory);
@@ -147,6 +160,7 @@ impl Runner {
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: Vec::new(),
+                scope: None,
             });
         }
         let program_directory = |held: &mut Vec<Revision>, notes: &mut Vec<String>| -> Result<PathBuf> {
@@ -162,7 +176,7 @@ impl Runner {
             Ok(root)
         };
         let mut held = Vec::new();
-        if let Some(check) = self.in_place(examined)? {
+        if let Some(check) = self.in_place_for(examined, program, definition, files_only)? {
             let mut cwd = program_directory(&mut held, &mut notes)?;
             if cwd.as_os_str().is_empty() {
                 cwd = repository.clone();
@@ -204,13 +218,14 @@ impl Runner {
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: held,
+                scope: None,
             });
         }
         // A custom extractor that reads only the revision's files needs nothing the environment prepares, nor a
         // workspace to keep it in: a copy of the commit is enough.
         if crate::environment::reads_files(definition) {
             let holds_program = (examined.repository == program.repository).then_some(definition);
-            let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
+            let copy = self.materialize_noting(examined, scoped_paths(examined, definition).as_deref(), holds_program, &mut notes)?;
             let (root, files) = (copy.root().to_path_buf(), listing::files_list(&copy.files)?);
             held.push(copy);
             let cwd = program_directory(&mut held, &mut notes)?;
@@ -226,7 +241,7 @@ impl Runner {
             environment.as_ref().and_then(|environment| environment.strategy.as_deref()),
         )?;
         let commit = examined.repository["commit"].as_str().unwrap_or_default();
-        let scope = effective_scope(definition);
+        let scope = examined.scope(definition);
         let mut limitations = Vec::new();
         let mut scratches = Vec::new();
         let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
@@ -242,7 +257,7 @@ impl Runner {
             ),
             crate::workspaces::Strategy::Fresh => {
                 let holds_program = (examined.repository == program.repository).then_some(definition);
-                let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
+                let copy = self.materialize_noting(examined, scoped_paths(examined, definition).as_deref(), holds_program, &mut notes)?;
                 let root = copy.root().to_path_buf();
                 let files = copy.files.clone();
                 held.push(copy);
@@ -302,7 +317,8 @@ impl Runner {
                 root.clone()
             }
             _ => {
-                let differing = self.borrowed_lockfiles(examined)?;
+                // Only the lockfiles that may pin what it reads: another's say nothing about this extraction.
+                let differing = self.borrowed_lockfiles_for(examined, definition)?;
                 let install = self.node_install(examined, definition, &differing);
                 let mut checkout = repository.clone();
                 let mut failure = None;
@@ -404,6 +420,7 @@ impl Runner {
             _lease: lease,
             _scratch: scratches,
             _held: held,
+            scope: None,
         })
     }
 
@@ -473,9 +490,9 @@ fn required_paths(definition: &Value) -> Vec<String> {
     paths
 }
 
-/// The examined revision's paths a scoped definition needs: its scope and its own files.
-fn scoped_paths(definition: &Value) -> Option<Vec<String>> {
-    let mut paths = effective_scope(definition)?;
+/// The examined revision's paths a scoped definition needs: its scope, as the revision holds it, and its own files.
+fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Vec<String>> {
+    let mut paths = examined.scope(definition)?;
     paths.extend(program_paths(definition));
     paths.sort();
     paths.dedup();

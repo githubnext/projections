@@ -1,4 +1,5 @@
 // The messages between a host and a renderer. Their parsers are `renderer-messages.ts` and `host-messages.ts`.
+import type {RendererDetails} from './details.js'
 import type {Comparison, ComparisonReview, Extraction} from '@githubnext/projections-schemas'
 import type {ThemeTokenName} from '../tokens.js'
 import type {Envelope, RendererProjection, RendererEnvironment} from './frame.js'
@@ -387,6 +388,11 @@ export type RendererMessage =
   | {type: 'steps'; ends: number[]; slots?: number}
   /** Asks the host to open a repository file, optionally at a 1-based `line`; the host decides whether to. */
   | {type: 'open'; path: string; line?: number}
+  /**
+   * The renderer's own presentation of a selected item (`RendererDetails`), which hosts show in their details of it
+   * instead of its raw data. Hosts before it (Projections 0.3.6 and earlier) drop it as an unknown message.
+   */
+  | ({type: 'details'} & RendererDetails)
   /** A rendering failure, which the host shows beside its own views. */
   | {type: 'error'; message: string}
   /** The entity under the pointer, or `null` when the pointer leaves entities. */

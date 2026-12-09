@@ -134,11 +134,13 @@ pub(super) fn projection(runner: &Runner, named: Option<String>, reference: &str
 /// The runner, trying the built-in definition `projections explore` proposes for `named` when neither the working tree
 /// nor any of `references` (the revisions the command reads) defines it, as a sweep and the viewer do, so a candidate
 /// can be shown before it is adopted; and a notice saying so. Without a working tree (a bare repository) explore
-/// proposes nothing, so the runner is unchanged.
+/// proposes nothing, so the runner is unchanged. A working tree's definition file of `named` that isn't valid is an
+/// error, never a reason to try the candidate ([`Runner::require_definition_file_valid`]).
 fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> Result<(Runner, Option<String>)> {
     let Some(id) = named else {
         return Ok((runner, None));
     };
+    runner.require_definition_file_valid(id)?;
     let defines = |reference: &str| {
         runner
             .discover(reference)

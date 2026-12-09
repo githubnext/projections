@@ -93,16 +93,27 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
-            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let outcome = row["status"]
+                .as_str()
+                .filter(|status| matches!(*status, "failed" | sweep::blocked::STATUS))
+                .unwrap_or("skipped");
             let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
             let mut projection = json!({"projection": id, "status": row["status"], "error": row["error"]});
+            if sweep::needs::left_out(row) {
+                projection["needs"] = row["needs"].clone();
+            }
             if let Some(signal) = signal::of_row(row, None) {
                 projection["signal"] = json!(signal.name());
             }
             projections.push(projection);
             continue;
         };
-        let (line, projection) = summarize_projection(id, tally, &changes, &cells);
+        let (mut line, mut projection) = summarize_projection(id, tally, &changes, &cells);
+        // Its failures, beside what explore reported it needs, which may be why.
+        if let Some(needs) = sweep::needs::failed_text(row).filter(|_| tally.failed > 0) {
+            let _ = write!(line, "; {needs}");
+            projection["needs"] = row["needs"].clone();
+        }
         let _ = writeln!(out, "{line}");
         projections.push(projection);
     }

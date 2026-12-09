@@ -1,7 +1,14 @@
 // The renderer kit's React entry: the renderer shell (`mountRenderer`), the graph canvas, presentation and layout
 // components, and the hooks. React and react-dom are peer dependencies. Everything framework-free is the kit's main
 // entry (src/index.ts), which a React renderer imports beside this one.
-export {type RendererExtraction, type RendererProps, type MountOptions, type ViewOptions} from './react/shell/props.js'
+export {
+  type DetailsContext,
+  type DetailsOf,
+  type RendererExtraction,
+  type RendererProps,
+  type MountOptions,
+  type ViewOptions,
+} from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
 export {KitRenderer} from './react/shell/kit-renderer.js'
 export {

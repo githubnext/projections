@@ -27,8 +27,13 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // A package's class token is `class:<name>@<package>`; only kept application classes fall back to their file.
-    ("nestjs-di", "2"),
+    // 0.4.1 (#784): a dependency is its requested token and occurrence (`dependsOn:constructor:class:Repository#2`),
+    // not its parameter position. Version 2: a package's class token is `class:<name>@<package>`; only kept
+    // application classes fall back to their file.
+    ("nestjs-di", "3"),
+    // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
+    // not its parameter position.
+    ("spring-di", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -135,7 +140,7 @@ registry!(
 
 /// The data attributes that hold only versions, by built-in extractor: written into its template as
 /// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
-/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+/// action bump, or a release's version constant) from one that changed what the projection shows. Extractors not listed are never version-only.
 pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A package's version, and a declaration's range and the version it resolved to.
     ("workspace-dependencies", &["version", "resolved"]),
@@ -154,6 +159,14 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("go-dependencies", &["version", "replace", "go", "toolchain"]),
     ("mix-dependencies", &["version", "revision"]),
     ("python-dependencies", &["version", "resolved"]),
+    // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
+    // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
+    // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
+    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    ("go-public-api", &["value"]),
+    ("rust-public-api", &["value"]),
+    ("dotnet-public-api", &["value"]),
+    ("typescript-public-api", &["value"]),
 ];
 
 fn template(descriptor: &Descriptor) -> Value {
@@ -243,6 +256,61 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
     matches!(id, "typescript-public-api" | "nestjs-di")
+}
+
+/// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ecosystem {
+    JavaScript,
+    Python,
+    Ruby,
+    Php,
+    DotNet,
+    Rust,
+    Go,
+}
+
+/// Whose installed packages an extractor's run may read: any ecosystem's (a command it runs could read anything), or
+/// only these ecosystems'. What a revision's lockfile of another ecosystem pins can't change what it reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Packages {
+    Any,
+    Of(&'static [Ecosystem]),
+}
+
+/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and `swift-package-dependencies`
+/// when it runs `swift package dump-package`), and whose packages their runs may read. Every other built-in reads only
+/// files, so no installed package. A test keeps every `checkout` built-in listed.
+const PACKAGES: &[(&str, Packages)] = &[
+    ("azure-what-if", Packages::Of(&[])),
+    ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
+    ("command-output", Packages::Any),
+    ("django-schema", Packages::Of(&[Ecosystem::Python])),
+    ("dotnet-di", Packages::Of(&[Ecosystem::DotNet])),
+    ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
+    ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
+    ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
+    ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
+    // An indexer for any language, which may read that language's installed packages.
+    ("scip-file-references", Packages::Any),
+    ("spring-di", Packages::Of(&[])),
+    ("swift-package-dependencies", Packages::Of(&[])),
+    ("swift-public-api", Packages::Of(&[])),
+    ("terraform-infrastructure", Packages::Of(&[])),
+    ("tetragon-policies", Packages::Of(&[])),
+    ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
+];
+
+/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
+/// reads only files, and any for an ID no built-in has.
+pub fn packages(id: &str) -> Packages {
+    match PACKAGES.iter().find(|(listed, _)| *listed == id) {
+        Some((_, packages)) => *packages,
+        None if find(id).is_some() => Packages::Of(&[]),
+        None => Packages::Any,
+    }
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -431,13 +499,31 @@ mod tests {
     }
 
     #[test]
+    fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
+        for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
+            let checkout = (extractor.descriptor)().access == projections_extractor_sdk::Access::Checkout;
+            assert!(
+                !checkout || PACKAGES.iter().any(|(listed, _)| listed == id),
+                "{id} is missing from PACKAGES"
+            );
+        }
+        for (id, _) in PACKAGES {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+        }
+        assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
+        assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
+        assert_eq!(packages("no-such-extractor"), Packages::Any);
+    }
+
+    #[test]
     fn identity_versions_name_registered_extractors() {
         for (id, version) in IDENTITY_VERSIONS {
             assert!(IDS.contains(id), "{id} is no built-in extractor");
             assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
         }
         assert_eq!(identity_version("cargo-dependencies"), "2");
-        assert_eq!(identity_version("nestjs-di"), "2");
+        assert_eq!(identity_version("nestjs-di"), "3");
+        assert_eq!(identity_version("spring-di"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 

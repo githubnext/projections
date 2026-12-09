@@ -28,6 +28,11 @@ export interface TableMode {
   long?: boolean
   /** Under the Changes scope: the unchanged rows fold, and a group of cards follows, between folds. */
   folded?: boolean
+  /**
+   * A site's settings, as a renderer of Rails settings lays them out: a fitted name, a type, a `fill` default and a
+   * fitted validation whose code is longer than the room the table leaves it, each setting added.
+   */
+  settings?: boolean
   /** Every column fits its content (`width: 'fit'`), the first included, so none takes the spare width. */
   fit?: boolean
 }
@@ -150,7 +155,64 @@ const models = (emphasis: number) =>
       ],
     }),
   })
-globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false, fit = false}) => {
+interface Setting {
+  name: string
+  type: string
+  fallback: string
+  validates?: string
+}
+// The settings, as the forem trial's site-settings renderer draws them (projections.trials#375).
+const settingColumns: DataTableColumn<Setting>[] = [
+  {id: 'setting', label: 'Setting', value: item => item.name, font: 'code', width: 'fit'},
+  {id: 'type', label: 'Type', value: item => item.type, font: 'code'},
+  {id: 'default', label: 'Default', value: item => item.fallback, font: 'code', width: 'fill'},
+  {id: 'validates', label: 'Validation', value: item => item.validates ?? '—', font: item => (item.validates ? 'code' : 'text')},
+]
+const settingRows: TableRow<Setting>[] = [
+  ['agent_pages_ad_mode', 'string', 'AgentPages::Config::DEFAULT_AD_MODE', '{ inclusion: { in: AgentPages::Config::AD_MODES } }'],
+  [
+    'agent_pages_billboard_insert_after_paragraph',
+    'integer',
+    'AgentPages::Config::DEFAULT_INSERT_AFTER_PARAGRAPH',
+    '{ numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 50 } }',
+  ],
+  ['agent_pages_external_confirm_url', 'string', '""', '{ format: { with: %r{\\Ahttps://[^\\s]+\\z}i }, allow_blank: true }'],
+  ['agent_pages_enabled', 'boolean', 'false', undefined],
+].map(([name, type, fallback, validates]) => ({
+  id: name ?? '',
+  after: {name: name ?? '', type: type ?? '', fallback: fallback ?? '', ...(validates ? {validates} : {})},
+  status: 'added' as const,
+}))
+
+globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false, fit = false, settings = false}) => {
+  if (settings) {
+    flushSync(() => {
+      root.render(
+        h(
+          'div',
+          {className: 'pk'},
+          h(ContentView, {
+            children: h(Group, {
+              title: 'Settings::General',
+              children: h(DataTable<Setting>, {
+                label: 'Settings',
+                columns: settingColumns,
+                rows: settingRows,
+                comparing: true,
+                diff,
+                progress,
+                emphasis: () => emphasis,
+                frozen: true,
+                selectedId: null,
+                onSelect: () => undefined,
+              }),
+            }),
+          }),
+        ),
+      )
+    })
+    return
+  }
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns: (long ? longColumns : columns).map(column => (fit ? {...column, width: 'fit' as const} : column)),

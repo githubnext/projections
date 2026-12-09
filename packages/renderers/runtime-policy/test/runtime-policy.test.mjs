@@ -168,7 +168,10 @@ test('markup: identifiers are marked, effects are words, and status footers are 
   // Long code values wrap only after their separators, never inside a word.
   for (const code of single.match(/<code class="pk-code"[^>]*>.*?<\/code>/gu)) {
     for (const [, preceding] of code.matchAll(/(.)<wbr\/>/gu)) assert.match(preceding, /[/.\-=,:]/u)
+    // An address or a version is one value: its dots between digits are no break.
+    assert.doesNotMatch(code, /\p{N}\.<wbr\/>\p{N}/u)
   }
+  assert.match(single, />127\.0\.0\.1</u)
   assert.doesNotMatch(single, /class="rp-cell rp-status"/u)
   assert.doesNotMatch(single, /class="rp-sign"/u)
 

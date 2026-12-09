@@ -20,6 +20,7 @@ declare global {
   var showProseDiff: (pane: 'before' | 'after' | 'diff', width: number) => void
   var proseChecks: () => {breaks: ReturnType<typeof wordBreaks>; clipping: string[]; accents: ReturnType<typeof nestedAccents>}
   var proseMarks: () => ReturnType<typeof paneMarks>
+  var showUnpainted: (paint: boolean) => void
 }
 
 export const description = {
@@ -89,5 +90,45 @@ globalThis.showProseDiff = (pane, width) => {
   })
 }
 
-globalThis.proseChecks = () => ({breaks: wordBreaks(), clipping: clippedContent(), accents: nestedAccents()})
+// As the nested-accents check reads them: a different hue inside a change color, or the same hue another item paints.
+const nests = ({outer, inner}: ReturnType<typeof nestedAccents>[number]) =>
+  inner.family !== outer.family || (inner.entity !== undefined && inner.entity !== outer.entity)
+globalThis.proseChecks = () => ({breaks: wordBreaks(), clipping: clippedContent(), accents: nestedAccents().filter(nests)})
 globalThis.proseMarks = () => paneMarks()
+
+// An added stimulus's card holding its graders, which arrive with it: unpainted (`paint: false`), or painted.
+globalThis.showUnpainted = paint => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width: '480px'}},
+        h(ContentView, {
+          children: h(EntityCard, {
+            id: 'stimulus:merge/numbered',
+            label: 'Numbered review follow-up',
+            kind: 'Stimulus',
+            selected: false,
+            onSelect: () => undefined,
+            change: {status: 'added'},
+            emphasis: 1,
+            mark: 'added',
+            children: h(ValueList, {
+              label: 'Graders',
+              font: 'code',
+              items: ['asks-before-pushing', 'names-the-pull-request', 'no-new-thread'].map(name => ({
+                key: name,
+                label: name,
+                change: 'added' as const,
+                paint,
+                entityId: `grader:${name}`,
+              })),
+              onSelect: () => undefined,
+              selectedId: null,
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}

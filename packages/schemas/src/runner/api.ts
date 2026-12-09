@@ -32,12 +32,24 @@ export const SweepChangeSchema = Type.Object({
   ),
 })
 
-/** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
+/**
+ * A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare, or `blocked`: a candidate
+ * with a need explore reports as unmet, not swept, its `needs` saying what (each message naming what meets it).
+ */
 export const SweepProjectionSchema = Type.Object({
   projection: Type.String(),
-  status: Type.Enum(['ready', 'trust', 'failed']),
+  status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
   requiresTrust: Type.Optional(Type.Boolean()),
   error: Type.Optional(Type.String()),
+  needs: Type.Optional(
+    Type.Array(
+      Type.Object({
+        kind: Type.String(),
+        message: Type.String(),
+        blocking: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
 })
 
 /** One projection on one change. */

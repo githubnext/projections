@@ -1278,6 +1278,52 @@ describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; va
 
 A change in words for titles and accessible names: its label, or both for a renamed and changed row.
 
+### `detailField`
+
+```ts
+detailField(label: string, { before, after, both }: DetailSides<string>, font?: "code" | "text"): DetailsField | undefined
+```
+
+A named value (a model, a threshold) as a details field: its value as After has it (Before's where After lacks it),
+and where both sides have the item, `added` or `removed` when only one has the value, `modified` with its old value
+when they differ. Values are text; `font: 'code'` sets one in the code font. `undefined` when neither has it.
+
+### `detailLines`
+
+```ts
+detailLines({ before, after, both }: DetailSides<Array<string>>): Array<DetailsLine>
+```
+
+A list of prose lines (a rule's clauses, its examples) as details lines. Where both sides have the item, Before's and
+After's lines in reading order: a line only one side has `added` or `removed`, and a line reworded paired with its old
+wording (`modified`, `before`), as `listDiff` pairs them; a side whose item lacks the list has none. An item added or
+removed whole lists its lines as they are, unmarked.
+
+### `detailPassage`
+
+```ts
+detailPassage({ before, after }: DetailSides<string>): DetailsPassage | undefined
+```
+
+A passage of prose (a prompt, a description) as a details passage: After's wording, or Before's where After has none,
+with Before's too when both have it and it differs, which hosts show as a word diff. `undefined` when neither has it.
+
+### `DetailSides`
+
+```ts
+interface DetailSides<T>
+```
+
+One value of a selected row's item on each side that has the item (`sidesOf`): `before` and `after` are the value on
+each side (undefined where that side's item lacks it), and `both` says whether both sides have the item at all. An
+item added or removed whole has one side: it says its change itself, so its details mark nothing in it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after?: T \| undefined` | The value on After's side, if its item has it. |
+| `before` | `before?: T \| undefined` | The value on Before's side, if its item has it. |
+| `both` | `both: boolean` | Whether both sides have the item (a modified or unchanged row, or an extraction's). |
+
 ### `detailText`
 
 ```ts
@@ -4105,6 +4151,15 @@ to lay out. A kit renderer then draws the no-change state (`NoChanges`: "No sche
 rather than every item as if it were context; All still draws every item. A comparison's changes are its rows whose
 status or identity changed (`isScopeChange`), so one whose values only varied within tolerance has none.
 
+### `sidesOf`
+
+```ts
+sidesOf<I, T>(row: { after?: I | undefined; before?: I | undefined }, pick: (item: I) => T | undefined): DetailSides<T>
+```
+
+A value of a row's item on each side (`DetailSides`), read with `pick` from the item each side has. An extraction's
+row has the same item on both sides, so nothing in its details is marked changed.
+
 ### `smootherstep`
 
 ```ts
@@ -4762,12 +4817,12 @@ textBreaks(text: string): Array<number>
 ```
 
 Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
-whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right
-before a closing `)` or `]`); before
-a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
-`IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
-(`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
-bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, never right
+before a closing `)` or `]`, and never after the `.` inside a number or version such as `3.11`, `insideNumber`); before a capital that starts a word inside a camelCase or PascalCase identifier
+(`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
+`(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
+`List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a bracket stays with what it
+holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -5496,7 +5551,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 
 ### `DataTableProps`
 
@@ -5526,6 +5581,33 @@ Props of `DataTable`.
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
+
+### `DetailsContext`
+
+```ts
+interface DetailsContext
+```
+
+What `MountOptions.details` is given besides the selected row.
+
+| Member | Signature | Description |
+|---|---|---|
+| `comparing` | `comparing: boolean` | Whether this is a comparison. |
+| `controls` | `controls: Record<string, ControlValue>` | The value of every declared control. |
+| `id` | `id: string` | The selection ID the details are for: the row's, or a part's of it (`data-entity-id`). |
+| `model` | `model: ComparisonModel` | The whole document (`RendererProps.model`). |
+| `rendererName` | `rendererName: string` | The definition renderer name the host matched. |
+
+### `DetailsOf`
+
+```ts
+type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => Array<DetailsSection> | undefined
+```
+
+A renderer's own details of a selected row (`MountOptions.details`): the sections the host shows in its details of
+it instead of its raw `data`, or `undefined` (or none) for the host's own. `row` has the item on each side it has
+(`sidesOf`), so a comparison's details say what changed in the kit's one vocabulary (`detailLines`, `detailPassage`,
+`detailField`).
 
 ### `DrawnContext`
 
@@ -6066,6 +6148,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the renderer presents, the same list its `vite.config.ts` passes to `rendererConfig`. An extraction outside it shows a failure naming what the renderer accepts. Omit it to accept any. |
 | `capabilities` | `capabilities: RendererCapabilities` | What the renderer supports, declared to the host in `ready` (see `RendererCapabilities`); the shell adds the interaction capabilities unless `interactions` is `false`. |
 | `controls` | `controls?: Array<RendererControl>` | Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). |
+| `details` | `details?: DetailsOf` | The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting), in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them. |
 | `facts` | `facts?: SummaryFacts` | The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its own: what it would count goes here. |
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
@@ -6149,7 +6232,7 @@ inserted as HTML. For a title, label or assistive text, use `plainProse`.
 ### `ProseDiff`
 
 ```ts
-ProseDiff({ before, after, emphasis }: { after: string; before?: string | undefined; emphasis?: number }): Element
+ProseDiff({ before, after, emphasis, paint }: { after: string; before?: string | undefined; emphasis?: number; paint?: boolean }): Element
 ```
 
 A prose passage that changed, as a word diff: the words both revisions have as they are, words only Before has
@@ -6915,6 +6998,7 @@ One item of a `ValueList`.
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
+| `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in words then, not in pills. |
 | `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
@@ -6937,18 +7021,19 @@ items a reader picks out or selects, such as tools or services, `display="chips"
 ### `ValueMark`
 
 ```ts
-ValueMark({ change, sign, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; sign?: boolean }): Element
+ValueMark({ change, sign, paint, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; paint?: boolean; sign?: boolean }): Element
 ```
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
 before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
 Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
-sign and nothing struck through, whatever `sign` says.
+sign and nothing struck through, whatever `sign` says. `paint={false}` takes no hue (`unpainted`): for a value that
+arrives or leaves with an item already marked around it, so change colors never nest.
 
 ### `ValueText`
 
 ```ts
-ValueText({ before, after, className }: { after?: ReactNode; before?: ReactNode; className?: string }): Element | null
+ValueText({ before, after, className, paint }: { after?: ReactNode; before?: ReactNode; className?: string; paint?: boolean }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
@@ -6972,7 +7057,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

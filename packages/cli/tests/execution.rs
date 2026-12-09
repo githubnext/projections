@@ -203,6 +203,23 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
 }
 
 #[test]
+fn an_extractor_asking_to_read_apart_runs_again_so_with_a_fresh_timeout() {
+    let repository = Repository::new("");
+    // Each run takes most of the timeout: the second finishes only with a budget of its own.
+    let script = r#"cat > /dev/null; sleep 4; if [ "$PROJECTIONS_READ_APART" = 1 ]; then printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"apart","kind":"item","label":"apart"}],"relationships":[]}'; else printf '{"protocolVersion":0,"failure":{"summary":"Too much to read at once","first":{"message":"Read its parts one at a time instead","code":"retry-apart"}}}'; exit 1; fi"#;
+    fs::write(
+        repository.path().join(".projections/apart.json"),
+        serde_json::to_vec(&json!({"id":"apart","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":6000}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let document = repository.runner().show("apart", &head, None).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["id"], "apart", "{document:#}");
+}
+
+#[test]
 fn untracked_files_keep_head_out_of_place_unless_in_place_is_allowed() {
     let repository = Repository::new("");
     let head = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -291,6 +308,48 @@ fn commits_and_read_only_extractions_are_cached_by_their_git_identity() {
         .runner()
         .with_policy(&projections_cli::runtime::ExecutionPolicy::default());
     assert!(runner.extraction_cache().is_none());
+}
+
+#[test]
+fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    // The one entry an environmental extraction of a commit leaves.
+    let entry = || {
+        let mut files = Vec::new();
+        for repository in fs::read_dir(cache.path().join("extractions")).unwrap().flatten() {
+            for shard in fs::read_dir(repository.path()).unwrap().flatten() {
+                files.extend(fs::read_dir(shard.path()).unwrap().flatten().map(|file| file.path()));
+            }
+        }
+        assert_eq!(files.len(), 1, "{files:?}");
+        files.remove(0)
+    };
+    let made = cached().show("probe", &head, None).unwrap();
+    assert_eq!(made["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    let path = entry();
+    let original = fs::read(&path).unwrap();
+    // Another Projections build (a release and the development builds after it share the crate version), or
+    // another identity version of the extractor: either one's entry is extracted again, not served.
+    for (pointer, other) in [
+        ("/provenance/toolchain/projections", "0.0.0-another-build"),
+        ("/provenance/extractor/version", "another-identity"),
+    ] {
+        let mut document: Value = serde_json::from_slice(&original).unwrap();
+        *document.pointer_mut(pointer).unwrap() = json!(other);
+        fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
+        let runner = cached();
+        let extracted = runner.show("probe", &head, None).unwrap();
+        assert_eq!(runner.cache_hits(), 0, "{pointer}");
+        assert!(repository.probe_ran(), "{pointer}");
+        assert_eq!(extracted["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    }
+    // This build's own entry is served.
+    let runner = cached();
+    runner.show("probe", &head, None).unwrap();
+    assert_eq!(runner.cache_hits(), 1);
 }
 
 #[test]
@@ -1234,6 +1293,55 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     let document = edited.show("scoped", &fourth, None).unwrap();
     assert_eq!(edited.cache_hits(), 0);
     assert_eq!(document["extraction"]["entities"][0]["label"], "v2");
+}
+
+/// A scope's globs name what they match in each revision: the extractor's request names those paths, a matching file
+/// added later included, and `check` verifies the scope as declared.
+#[test]
+fn a_scope_with_globs_names_what_each_revision_matches() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    for file in [
+        "adapters/a/package.json",
+        "adapters/b/package.json",
+        "adapters/b/src.ts",
+        "file.txt",
+    ] {
+        let path = root.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "{}").unwrap();
+    }
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    let script = "const fs = require('fs'), path = require('path'); const request = JSON.parse(fs.readFileSync(0, 'utf8'));
+         const read = request.repository.scope.filter(file => fs.existsSync(path.join(request.repository.root, file)));
+         process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'scope', kind: 'scope', label: read.join(',')}], relationships: []}))";
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    fs::write(
+        root.path().join(".projections/globbed.json"),
+        serde_json::to_vec(&json!({"id":"globbed","renderer":"graph",
+            "extractor":{"command":[node,"-e",script]},"execution":{"scope":["adapters/*/package.json"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(root.path());
+    let runner = || {
+        Runner::new(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(tempfile::tempdir().unwrap().path())
+    };
+    let label = |revision: &str| runner().show("globbed", revision, None).unwrap()["extraction"]["entities"][0]["label"].clone();
+    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    fs::create_dir_all(root.path().join("adapters/c")).unwrap();
+    fs::write(root.path().join("adapters/c/package.json"), "{}").unwrap();
+    let second = commit(root.path());
+    assert_eq!(
+        label(&second),
+        "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json"
+    );
+    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    let (scope, variation) = runner().verify_scope("globbed").unwrap().unwrap();
+    assert_eq!(scope, ["adapters/*/package.json"]);
+    assert!(variation.identical());
 }
 
 #[test]

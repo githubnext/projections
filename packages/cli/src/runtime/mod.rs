@@ -1,8 +1,11 @@
 //! The runner: finds projection definitions at revisions, extracts them
 //! where it is cheapest and still trustworthy, and compares the results.
 
+mod apart;
 mod batch;
+mod borrowing;
 mod build_outputs;
+mod cache_key;
 mod capture;
 mod compare;
 mod components;
@@ -31,6 +34,7 @@ pub(crate) mod process;
 mod reasons;
 mod remedies;
 mod revision;
+pub mod scope;
 pub mod sizes;
 mod stale_outputs;
 mod temporary;
@@ -42,7 +46,7 @@ pub use batch::{DefinitionChoice, FoundRules, batch_document};
 pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
-pub use definitions::invalid_summary;
+pub use definitions::{InvalidDefinition, invalid_summary};
 pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};

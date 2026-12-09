@@ -87,6 +87,9 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     let runner = args.execution.runner(directory)?;
     install_cancellation(&runner)?;
     let reference = args.revision.as_deref().unwrap_or("working-tree");
+    for id in &args.projections {
+        runner.require_definition_file_valid(id)?;
+    }
     let projections = selected(&runner, reference, args.projections)?;
     ensure!(
         args.from.is_none() || projections.len() == 1,

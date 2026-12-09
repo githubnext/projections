@@ -172,7 +172,7 @@ test('adding a service, changing a lifetime and swapping an implementation', asy
       .filter(change => change.status === status)
       .flatMap(change => (change.status === 'removed' ? change.before : change.after))
   assert.ok(changed('added').includes('service:OrdersModule:class:NotificationsService'))
-  assert.ok(changed('added').some(id => id.startsWith('implementation:OrdersModule:class:OrdersService:dependsOn:constructor:3')))
+  assert.ok(changed('added').includes('implementation:OrdersModule:class:OrdersService:dependsOn:constructor:class:NotificationsService'))
   assert.ok(changed('modified').includes('service:OrdersModule:class:AuditLogger:registration'), 'TRANSIENT became DEFAULT')
   assert.equal(entity(after, 'service:OrdersModule:class:AuditLogger:registration').data?.lifetime, 'singleton')
   assert.ok(
@@ -180,6 +180,77 @@ test('adding a service, changing a lifetime and swapping an implementation', asy
     'the implementation behind the same token changed',
   )
   assert.equal(entity(after, 'implementation:PaymentsModule:class:PaymentGateway').label, 'AdyenGateway')
+})
+
+/** A base class providers inherit their constructor from, as immich's `BaseService` is, and a module providing two. */
+function inherited(parameters: string): Record<string, string> {
+  return {
+    'src/orders/base.service.ts': `import { Inject, Injectable } from '@nestjs/common';
+import { PaymentGateway } from '../payments/payment-gateway';
+import { AuditLogger } from './audit.logger';
+import { OrdersRepository } from './orders.repository';
+@Injectable()
+export abstract class BaseService {
+  constructor(${parameters}, @Inject('CACHE') protected cache: unknown, @Inject('CACHE') protected copy: unknown, @Inject('CACHE#2') protected other: unknown) {}
+}
+`,
+    'src/orders/reports.service.ts': `import { Injectable } from '@nestjs/common';
+import { BaseService } from './base.service';
+@Injectable() export class ReportsService extends BaseService {}
+@Injectable() export class ExportsService extends BaseService {}
+`,
+    'src/orders/orders.module.ts': `import { Module } from '@nestjs/common';
+import { PaymentsModule } from '../payments/payments.module';
+import { AuditLogger } from './audit.logger';
+import { OrdersController } from './orders.controller';
+import { OrdersRepository } from './orders.repository';
+import { OrdersService } from './orders.service';
+import { ExportsService, ReportsService } from './reports.service';
+import { RequestContext } from './request-context';
+import { CLOCK, type Clock } from './tokens';
+export function systemClock(): Clock {
+  return { now: () => new Date() };
+}
+@Module({
+  imports: [PaymentsModule],
+  controllers: [OrdersController],
+  providers: [OrdersService, OrdersRepository, RequestContext, AuditLogger, ReportsService, ExportsService, { provide: CLOCK, useFactory: systemClock }, { provide: 'CACHE', useValue: 1 }, { provide: 'CACHE#2', useValue: 2 }],
+})
+export class OrdersModule {}
+`,
+  }
+}
+
+test('a parameter inserted into an inherited constructor adds one dependency per provider, and shifts none', async t => {
+  const parameters = 'protected repository: OrdersRepository, protected payments: PaymentGateway, protected archive: OrdersRepository'
+  const before = await collect(await revision(t, {files: inherited(parameters)}))
+  const after = await collect(await revision(t, {files: inherited(`protected audit: AuditLogger, ${parameters}`)}))
+  const reports = 'implementation:OrdersModule:class:ReportsService'
+  const comparison = await compareExtractions(before, after)
+  const relationships = comparison.changes.filter(change => change.collection === 'relationships')
+  // On positional IDs, every parameter after the inserted one read as retargeted to the next parameter's service.
+  assert.deepEqual(
+    relationships.map(change => `${change.status} ${change.after.join(' ')}`).toSorted((x, y) => x.localeCompare(y)),
+    [
+      'added implementation:OrdersModule:class:ExportsService:dependsOn:constructor:class:AuditLogger',
+      'added implementation:OrdersModule:class:ReportsService:dependsOn:constructor:class:AuditLogger',
+    ],
+  )
+  // A dependency is its requested token, and the same token requested again its occurrence: never its position.
+  assert.deepEqual(
+    edges(before, 'dependsOn', reports)
+      .map(edge => edge.id.slice(reports.length))
+      .toSorted((x, y) => x.localeCompare(y)),
+    [
+      ':dependsOn:constructor:class:OrdersRepository',
+      ':dependsOn:constructor:class:OrdersRepository#2',
+      ':dependsOn:constructor:class:PaymentGateway',
+      // The second CACHE, and a token whose own name ends in `#2`, escaped so the two never collide.
+      ':dependsOn:constructor:string:CACHE',
+      ':dependsOn:constructor:string:CACHE#2',
+      ':dependsOn:constructor:string:CACHE%232',
+    ].toSorted((x, y) => x.localeCompare(y)),
+  )
 })
 
 test('loading the application requires trust', async t => {
@@ -237,7 +308,10 @@ export class StandaloneModule {}
   const metrics = edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').find(
     edge => edge.data?.parameter === 'metrics',
   )
-  assert.deepEqual([metrics?.to, metrics?.data?.optional, metrics?.data?.position], ['service:StandaloneModule:string:METRICS', true, 3])
+  assert.deepEqual(
+    [metrics?.to, metrics?.data?.optional, metrics?.data?.position],
+    ['service:StandaloneModule:string:METRICS', true, undefined],
+  )
   const error = await runHelper('nestjs-di', request(root, {module: 'src/standalone.module.ts'}), await checkout())
   assert.match(error.stderr, /inputs\.module must be "<file>#<exported module class>"/u)
 })

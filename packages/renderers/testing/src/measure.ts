@@ -7,6 +7,7 @@
  */
 export {entitySamples, visibleEntities, identifierFonts, contentTop, entityTexts, legends} from './measure/entities.js'
 export {horizontalOverflow, clippedContent} from './measure/overflow.js'
+export {coveredText} from './measure/covered.js'
 export {opening} from './measure/opening.js'
 export {selectedEntities, hoveredEntities, clickEntity, clickBackground, settle} from './measure/interaction.js'
 export {affordanceFailures} from './measure/affordances.js'

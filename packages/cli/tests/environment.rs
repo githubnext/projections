@@ -949,6 +949,13 @@ fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_hol
         request.exists()
     };
     assert!(ran(&runner), "extracted the first time");
+    // A linked lockfile can't be compared by its link: the commit's borrowed dependencies are approximate.
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    assert!(
+        document["provenance"]["limitations"].to_string().contains("package-lock.json"),
+        "{document}"
+    );
     assert!(!ran(&runner), "reused while the borrowed dependencies are the same");
     // The link is unchanged, but what it points to, which the run reads, isn't: the extraction runs again.
     fs::write(path.join("selected.lock"), r#"{"v":2}"#).unwrap();

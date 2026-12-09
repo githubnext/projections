@@ -13,6 +13,8 @@ use super::{
     short, which,
 };
 
+/// The Git mode of a symbolic link.
+const SYMLINK_MODE: &str = "120000";
 /// Lockfiles that say which dependencies a revision installs.
 const LOCKFILES: [&str; 14] = [
     "package-lock.json",
@@ -242,9 +244,15 @@ impl Runner {
             .filter(|path| !examined.entries.contains_key(*path))
             .cloned()
             .collect();
+        // A lockfile linked in either revision is identified by its link, not what it holds, so the two can't be
+        // compared: it differs, and the commit installs its own dependencies (or borrows them, approximate).
+        let linked = |path: &String| {
+            examined.entries.get(path).is_some_and(|(mode, _)| mode == SYMLINK_MODE)
+                || std::fs::symlink_metadata(root.join(path)).is_ok_and(|metadata| metadata.is_symlink())
+        };
         for path in ours {
             let id = examined.entries.get(&path).and_then(|(_, object)| object.clone());
-            if id.is_none() || theirs_ids.get(&path) != id.as_ref() {
+            if id.is_none() || linked(&path) || theirs_ids.get(&path) != id.as_ref() {
                 differing.insert(path);
             }
         }

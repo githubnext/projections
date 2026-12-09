@@ -5,6 +5,8 @@ import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
 import {Fold, useFolds} from './fold.js'
 import {useSelectable} from './shell/frame.js'
+import {useDrawnPart} from './drawn-report.js'
+import {nothingDrawn} from '../drawn.js'
 import type {ChangesScope} from '../scope.js'
 import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
@@ -147,6 +149,9 @@ export function DataTable<T>({
   scope,
   noun = 'rows',
 }: DataTableProps<T>) {
+  // The table reports a picture of nothing as its baseline, so an empty table says what it draws; its rows and folds
+  // report themselves.
+  useDrawnPart(nothingDrawn)
   // Where nothing can be selected, row headings are text, not buttons; sorting stays.
   const selectable = useSelectable()
   const ordered = useMemo(

@@ -241,6 +241,11 @@ export interface EntityCardProps {
    * (`pk-holds-changes`), so change colors never nest.
    */
   holdsChanges?: boolean
+  /**
+   * A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that
+   * change, so it counts among what the picture draws as changes, though its own look doesn't change.
+   */
+  joinsChanges?: boolean | undefined
   /** Relationships and fields, below the name. */
   children?: ReactNode
 }
@@ -270,6 +275,7 @@ export function EntityCard({
   mark,
   presence = 1,
   holdsChanges = false,
+  joinsChanges,
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
@@ -291,7 +297,7 @@ export function EntityCard({
   // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
   // the place of its first card.
   const folded = fold !== undefined && !fold.open
-  const reportWithin = useDrawnCard({change, mark, holdsChanges, folded, presence})
+  const reportWithin = useDrawnCard({change, mark, holdsChanges, joinsChanges, folded, presence})
   const card = (
     <li
       className={join(

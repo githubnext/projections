@@ -59,18 +59,20 @@ interface DrawnUnit {
 }
 
 /**
- * An `EntityCard` is one thing drawn, unless a closed fold hides it or it is wholly faded out; returns the reporter for
- * what it holds (`useDrawnWithin`), which is none while the card is hidden.
+ * An `EntityCard` is one thing drawn, unless a closed fold hides it or it is wholly faded out, a change when it is one
+ * or a changed relationship it is read with starts or ends at it (`joinsChanges`); returns the reporter for what it
+ * holds (`useDrawnWithin`), which is none while the card is hidden.
  */
 export function useDrawnCard({
   change,
   mark,
   holdsChanges,
+  joinsChanges = false,
   folded,
   presence,
-}: DrawnUnit & {folded: boolean; presence: number}): DrawnReporter | undefined {
+}: DrawnUnit & {joinsChanges?: boolean | undefined; folded: boolean; presence: number}): DrawnReporter | undefined {
   const drawn = !folded && presence > 0
-  useDrawnItem(drawsChange(change, mark, holdsChanges), drawn)
+  useDrawnItem(joinsChanges || drawsChange(change, mark, holdsChanges), drawn)
   return useDrawnWithin(drawn)
 }
 

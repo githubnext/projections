@@ -14,6 +14,7 @@ import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
 import {changesFirst} from '../node_modules/.cache/test/order.js'
 import {direction} from '../node_modules/.cache/test/direction.js'
+import {changedLinkEnds} from '../node_modules/.cache/test/arrows.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -562,4 +563,14 @@ test('a service reads as the image it runs, each port and each variable, so a ne
   const markup = card({before, after})
   assert.match(markup, /postgres:14/u)
   assert.match(markup, /postgres:15/u)
+})
+
+test('the jobs a changed need joins are read as changed with it', () => {
+  const row = status => ({id: status, status, before: status === 'added' ? undefined : {}, after: status === 'removed' ? undefined : {}})
+  const link = (from, to, status, part) => ({row: row(status), key: `${from}->${to}`, from, to, ...(part ? {part} : {})})
+  const links = [link('build', 'test', 'unchanged'), link('test', 'deploy', 'added'), link('lint', 'build', 'unchanged', 'before')]
+  assert.deepEqual([...changedLinkEnds(links, true)].toSorted(), ['build', 'deploy', 'lint', 'test'])
+  assert.deepEqual([...changedLinkEnds([link('build', 'test', 'unchanged')], true)], [])
+  // One revision draws no changes.
+  assert.deepEqual([...changedLinkEnds(links, false)], [])
 })

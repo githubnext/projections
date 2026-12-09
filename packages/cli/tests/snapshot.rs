@@ -32,7 +32,13 @@ fn git(root: &Path, args: &[&str]) -> String {
         .current_dir(root)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?} exited with {}: {}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
     String::from_utf8(output.stdout).unwrap().trim().into()
 }
 
@@ -2156,4 +2162,62 @@ fn a_dependency_graph_is_judged_by_the_changes_it_draws() {
     let measured = bookmarks::highlights("deps", &changes, &cells, 1, &mut |_| measure);
     assert_eq!(measured.found.len(), 1);
     assert_eq!(measured.found[0].drawn, Some(drawn));
+}
+
+/// Merges `branch`, holding `schema` as `prisma/schema.prisma`, as pull request `number`.
+fn merge_schema(root: &Path, branch: &str, number: u32, title: &str, schema: &str) {
+    git(root, &["checkout", "--quiet", "-b", branch]);
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", title]);
+    git(root, &["checkout", "--quiet", "-"]);
+    let subject = format!("Merge pull request #{number} from acme/{branch}");
+    git(root, &["merge", "--quiet", "--no-ff", branch, "-m", &subject, "-m", title]);
+}
+
+/// A Prisma schema of `tables`, each with `columns`.
+fn prisma_schema(tables: &[String], columns: &str) -> String {
+    tables.iter().map(|table| format!("model {table} {{\n{columns}}}\n")).collect()
+}
+
+/// Adopt judges a change by what its picture draws: a generated schema's 250 added tables are drawn folded into one
+/// card, so the change is bookmarked though it changes over 200 items, while a column added to every table draws each
+/// table changed, so that change is passed over.
+#[test]
+fn adopt_judges_a_schema_change_by_what_its_picture_draws() {
+    let Some(browser) = prerequisites("adopt judging a schema by its drawn size") else {
+        return;
+    };
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let id = "  id Int @id\n";
+    let stamped = "  id Int @id\n  stamp Int\n";
+    let named = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    fs::write(root.join("prisma/schema.prisma"), prisma_schema(&named(&["User"]), id)).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let posts = named(&["User", "Post"]);
+    merge_schema(root, "posts", 7, "Add posts", &prisma_schema(&posts, id));
+    let generated: Vec<String> = posts.iter().cloned().chain((0..250).map(|index| format!("Table{index}"))).collect();
+    merge_schema(root, "generated", 8, "Generate tables", &prisma_schema(&generated, id));
+    merge_schema(root, "stamped", 9, "Stamp every table", &prisma_schema(&generated, stamped));
+
+    let output = cli(root, &browser, &["adopt", "prisma-schema", "--bookmarks", "3", "--json"]);
+    succeeded(&output);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let bookmarked = adopted["bookmarked"].as_array().unwrap();
+    let ids: Vec<&str> = bookmarked.iter().filter_map(|bookmark| bookmark["id"].as_str()).collect();
+    assert_eq!(ids, ["prisma-schema-pr-8", "prisma-schema-pr-7"], "{adopted}");
+    assert!(bookmarked[0]["drawn"]["changes"].as_u64().unwrap() <= 200, "{adopted}");
+    let skipped = &adopted["skipped"][0];
+    assert_eq!(
+        (skipped["change"]["number"].as_u64(), skipped["reason"].as_str()),
+        (Some(9), Some("changes")),
+        "{adopted}"
+    );
+    assert!(skipped["drawn"]["changes"].as_u64().unwrap() > 200, "{adopted}");
+    assert!(stderr.contains("skipped #9 for prisma-schema: its picture draws "), "{stderr}");
 }

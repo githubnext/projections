@@ -136,6 +136,7 @@ export function Row({
   main,
   cells,
   as = 'li',
+  presentsChanges = false,
 }: {
   item: Item
   frame: Frame
@@ -150,10 +151,12 @@ export function Row({
   main: ReactNode
   cells?: ReactNode
   as?: 'div' | 'li'
+  /** Its chips draw a change (`chipsChange`), which the row is read with. */
+  presentsChanges?: boolean
 }) {
   const selectControl = useSelectControl()
-  // Each row is one thing drawn, a change when its item changed.
-  useDrawnItem(isChanged(item.row))
+  // Each row is one thing drawn, a change when its item changed or it presents one.
+  useDrawnItem(isChanged(item.row) || presentsChanges)
   const strength = frame.strength(item)
   const selected = frame.props.selectedId === item.row.id
   const mark = regionFill ? undefined : markOf(item, frame, inherited)

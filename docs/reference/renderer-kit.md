@@ -5312,7 +5312,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, children }: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -5340,6 +5340,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `icon` | `icon?: "application" \| "bytecode" \| "command" \| "credential" \| "event" \| "file" \| "host" \| "job" \| "module" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "route" \| "schema" \| "setting" \| "symbol" \| "table" \| "workload" \| undefined` | The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing. |
 | `id` | `id: string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `identifier?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
+| `joinsChanges` | `joinsChanges?: boolean \| undefined` | A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that change, so it counts among what the picture draws as changes, though its own look doesn't change. |
 | `kind` | `kind?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
 | `label` | `label: ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
 | `mark` | `mark?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |

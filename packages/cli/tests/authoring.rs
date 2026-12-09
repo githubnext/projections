@@ -16,7 +16,13 @@ fn git(root: &Path, args: &[&str]) {
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?} exited with {}: {}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
 }
 
 fn repository(manifest: Option<&str>) -> tempfile::TempDir {
@@ -2517,8 +2523,10 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
     assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
 }
 
+/// Without a browser to draw a change, adopt can't ask what its picture draws, so it judges the change by the items it
+/// changes (`snapshot.rs` has the case where the picture says).
 #[test]
-fn adopting_judges_a_change_by_what_its_picture_draws_and_passes_over_one_too_large_to_read() {
+fn adopting_without_a_browser_passes_over_a_change_with_too_many_changed_items() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("prisma")).unwrap();
@@ -2526,37 +2534,28 @@ fn adopting_judges_a_change_by_what_its_picture_draws_and_passes_over_one_too_la
     fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
+    let posts = format!("{schema}model Post {{\n  id Int @id\n}}\n");
     merge(root, "posts", 7, "Add posts", || {
-        fs::write(
-            root.join("prisma/schema.prisma"),
-            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
-        )
-        .unwrap();
+        fs::write(root.join("prisma/schema.prisma"), &posts).unwrap();
     });
-    // A generated schema: far more tables than a picture can show one by one, all added, so the picture folds them.
+    // A generated schema: far more models than a picture can show readably.
     merge(root, "generated", 8, "Generate tables", || {
         let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
-        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
-        fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
-    });
-    // A column added to every table: each table is drawn, changed.
-    merge(root, "stamped", 9, "Stamp every table", || {
-        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
-        fs::write(
-            root.join("prisma/schema.prisma"),
-            current.replace("  id Int @id\n", "  id Int @id\n  stamp Int\n"),
-        )
-        .unwrap();
+        fs::write(root.join("prisma/schema.prisma"), format!("{posts}{generated}")).unwrap();
     });
 
-    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "3", "--json"]);
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "prisma-schema", "--bookmarks", "1", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_BROWSER", root.join("no-browser"))
+        .output()
+        .unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    // The generated schema changed over 200 items but draws a few, so it is bookmarked; the stamped one is not.
-    let bookmarked = adopted["bookmarked"].as_array().unwrap();
-    let ids: Vec<&str> = bookmarked.iter().filter_map(|bookmark| bookmark["id"].as_str()).collect();
-    assert_eq!(ids, ["prisma-schema-pr-8", "prisma-schema-pr-7"], "{adopted}");
-    assert!(bookmarked[0]["drawn"]["changes"].as_u64().unwrap() <= 200, "{adopted}");
+    // The most-changed readable change is bookmarked instead.
+    assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7", "{adopted}");
+    assert_eq!(adopted["bookmarked"].as_array().unwrap().len(), 1);
     let skipped = &adopted["skipped"][0];
     assert_eq!(
         (
@@ -2564,11 +2563,11 @@ fn adopting_judges_a_change_by_what_its_picture_draws_and_passes_over_one_too_la
             skipped["change"]["number"].as_u64(),
             skipped["reason"].as_str()
         ),
-        (Some("prisma-schema"), Some(9), Some("changes")),
+        (Some("prisma-schema"), Some(8), Some("changes")),
         "{adopted}"
     );
-    assert!(skipped["drawn"]["changes"].as_u64().unwrap() > 200, "{adopted}");
-    assert!(stderr.contains("skipped #9 for prisma-schema: its picture draws "), "{stderr}");
+    assert!(skipped["changes"].as_u64().unwrap() > 200, "{adopted}");
+    assert!(stderr.contains("skipped #8 for prisma-schema: it changed "), "{stderr}");
 }
 
 #[test]
